@@ -17,7 +17,7 @@
   import { clockAt, localDateAt } from '#lib/time/dates.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { shortDay, untilDate } from '#lib/i18n/format.ts';
-  import { toasts, undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
+  import { toasts, undoBanner } from '#lib/ui-state/toast.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { villagerNameOf } from '#lib/ui-state/viewer.ts';
   import { minuteNow } from '#lib/time/clock.ts';
@@ -33,7 +33,7 @@
   import Icon from '../ui/Icon.svelte';
   import NewShare from './NewShare.svelte';
   import { sharesSheet } from './open.svelte.ts';
-  import { clearEnded, copyLink, delHeld, deleting, failText, kindName, listAll, sendLink, setShare, shareVisits, whatOf } from './api.ts';
+  import { clearEnded, copyLink, delHeld, deleting, failText, LOW, kindName, listAll, sendLink, setShare, shareVisits, whatOf } from './api.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -71,9 +71,11 @@
   async function load() {
     status = 'loading';
     if (!online.current) return void (status = 'offline');
+    // (a 削除 held as the read went out and sent before it answers: the read may still hold its row)
+    const held = new Set(deleting);
     const r = await listAll();
     if (r.ok) {
-      rows = r.rows.filter((x) => !deleting.has(x.id));
+      rows = r.rows.filter((x) => !deleting.has(x.id) && !held.has(x.id));
       today = r.today ?? null;
       status = 'ok';
     } else status = r.error === 'offline' ? 'offline' : 'failed';
@@ -97,8 +99,6 @@
     void tick().then(() => root?.querySelector<HTMLElement>(`[data-share-row="${row.id}"] [data-share-send]`)?.focus({ preventScroll: true }));
   }
 
-  /** Its notices docked low, as every sheet's confirmation is (a high banner sits on the title bar and the lead). */
-  const LOW = { low: true };
   const send = (r: ShareRow) => sendLink(shareUrl(r.token), kindName(r.kind, t), t);
   const copy = (r: ShareRow) => copyLink(shareUrl(r.token), t);
 
@@ -118,13 +118,18 @@
     undoBanner(t('share.offDone'), () => void change(r, { off: false }));
   }
 
+  /** A card gone (削除, 全部削除): the focus on what's left in its place (its ⋯ went with it), the ended fold or 新しい共有. */
+  const refocus = () => void tick().then(() => root?.querySelector<HTMLElement>('[data-share-ended], [data-share-new]')?.focus({ preventScroll: true }));
   /** 削除 (an ended share): its card gone at once, the relay's share_del held till the banner ends (取り消す puts it
-   *  back); refused (offline, turned on elsewhere meanwhile), it comes back with why. */
+   *  back); refused offline, it comes back with why; refused otherwise (turned on elsewhere meanwhile), the list as it
+   *  now is (never the old card, to be refused again). */
   function remove(r: ShareRow) {
     rows = (rows ?? []).filter((x) => x.id !== r.id);
-    const h = delHeld(r.id, UNDO_MS, (res) => {
+    refocus();
+    const h = delHeld(r.id, (res) => {
       if (res.ok) return;
-      put(r);
+      if (res.error === 'offline') put(r);
+      else void load();
       toasts.show(failText(res, t, { other: 'share.delFailed' }), 2600, LOW);
     });
     undoBanner(t('share.delDone'), { ...h, undo: () => h.undo() && (put(r), true) });
@@ -133,9 +138,12 @@
   let clearOpen = $state(false);
   async function clear() {
     clearOpen = false;
-    const res = await clearEnded();
+    // (the ones the question counted: one ended since, its undo still open, isn't in it)
+    const ids = ended.map((r) => r.id), gone = new Set(ids);
+    const res = await clearEnded(ids);
     if (!res.ok) return void toasts.show(failText(res, t, { other: 'share.delFailed' }), 2600, LOW);
-    rows = (rows ?? []).filter((r) => shareState(r, Date.now()) === 'live');
+    rows = (rows ?? []).filter((r) => !gone.has(r.id));
+    refocus();
     toasts.show(t('share.clearDone'), 2600, LOW);
   }
 
@@ -208,9 +216,9 @@
   const whoOf = (by: string) => (week.view && (by === 'A' || by === 'B' || by === 'G') ? villagerNameOf(week.view, by) : by);
   const endedOf = (r: ShareRow) => (r.off ? t('share.endedOff', { date: slash(r.off) }) : t('share.endedExp', { date: slash(r.exp) }));
   const KIND_ICON = { trips: 'plane-takeoff', trails: 'mountain', calendar: 'calendar' } as const;
-  /** ✕ from a level: through the sheet's guard (a half-filled 新しい共有 asks first: NewShare's guardForm). */
-  let sheet: { guard(run: () => void): void } | undefined = $state();
-  const close = () => (sheet ? sheet.guard(() => (open = false)) : (open = false));
+  /** ✕ from a level: Sheet's guarded close (a half-filled 新しい共有 asks first: NewShare's guardForm). */
+  let sheet: Sheet | undefined = $state();
+  const close = () => sheet?.close();
 </script>
 
 {#snippet card(r: ShareRow, over: boolean)}
@@ -270,8 +278,8 @@
                 </section>
                 {#if ended.length}
                   <section class="sec">
-                    <button type="button" class="fold sec-label" aria-expanded={endedOpen} data-share-ended data-sfx="tick" onclick={() => (endedOpen = !endedOpen)}>
-                      {t('share.ended')}<span class="n">{ended.length}</span><Icon name={endedOpen ? 'chevron-up' : 'chevron-down'} size={18} />
+                    <button type="button" class="sec-label fold" aria-expanded={endedOpen} data-share-ended data-sfx="tick" onclick={() => (endedOpen = !endedOpen)}>
+                      {t('share.ended')}<span class="n">{ended.length}</span><span class="chev" aria-hidden="true"></span>
                     </button>
                     {#if endedOpen}
                       <button type="button" class="btn small paper clear" data-share-clear data-sfx="open" onclick={() => (clearOpen = true)}><Icon name="trash" />{t('share.clear')}</button>
@@ -293,7 +301,7 @@
 <ActionSheet bind:open={actsOpen} name="share.acts" title={acting ? nameOf(acting) : ''} groups={acting ? actsFor(acting) : []} onpick={act} />
 <ActionSheet bind:open={renewOpen} name="share.renew" title={t('share.renew')} note={t('share.renewNote')} groups={renewActs} onpick={renew} />
 <!-- 終了した共有を全部削除: bulk and for good, so a confirm (docs/design.md "Forms and confirms"), never an undo -->
-<ConfirmSheet bind:open={clearOpen} name="share.clear" title={t('share.clearAsk', { n: ended.length })} verb={t('share.del')} danger yes="share-clear-yes" onyes={() => void clear()}>
+<ConfirmSheet bind:open={clearOpen} name="share.clear" title={t(ended.length === 1 ? 'share.clearAsk1' : 'share.clearAsk', { n: ended.length })} verb={t('share.del')} danger yes="share-clear-yes" onyes={() => void clear()}>
   <p class="ask" data-share-clear-ask><Phrases text={`${t('share.clearNote')}${ended.some((r) => r.kind === 'calendar') ? t('share.clearCal') : ''}`} /></p>
 </ConfirmSheet>
 <!-- a form: ✕ and its one verb (docs/design.md "Forms"), the draft guarded -->
@@ -339,8 +347,6 @@
   .visits { display: grid; gap: 6px; padding-top: 8px; border-top: 2px dashed color-mix(in srgb, var(--lip) 60%, transparent); }
   .visits .span { margin: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .visits ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 240px; overflow: auto; font: 600 var(--fs-s)/1.35 var(--font-ui); font-variant-numeric: tabular-nums; }
-  .fold { appearance: none; border: 0; background: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: var(--hit); padding: 0 4px; margin: 0; text-align: start; }
-  .fold :global(svg) { margin-left: auto; }
   .n { font-family: var(--font-num); font-weight: 600; margin-left: 6px; }
   .ended { display: grid; gap: 8px; }
   .over { opacity: .85; }

@@ -48,6 +48,8 @@ export function purgeShares(sql: Sql): void {
 
 /** `POST /share`: reads a minute in all, a visitor's a minute, a visitor's misses (an unknown token) an hour. */
 const SHARE_READS_PER_MINUTE = 600;
+/** share_clear's ids at most (every kind's links, live and ended, are far fewer). */
+const SHARE_CLEAR_MAX = 500;
 export const SHARE_VISITOR_PER_MINUTE = 30;
 export const SHARE_MISSES_PER_HOUR = 20;
 /** Visits counted an hour from one network (ipNet) on one link: its devices (an iPhone and a Mac on the same Wi-Fi are
@@ -296,7 +298,7 @@ export class ShareCore {
       case 'share_set': return this.set(b);
       case 'share_visits': return this.visits(b);
       case 'share_del': return this.del(b);
-      case 'share_clear': return { ok: true, n: this.dropEnded(iso(this.io.now() + 1)) };
+      case 'share_clear': return this.clear(b);
     }
   }
 
@@ -540,11 +542,20 @@ export class ShareCore {
     this.daySalt(now);
     return { n: this.dropEnded(iso(now - SHARE_ENDED_KEEP_MS)) };
   }
+  /** 終了した共有を全部削除: `share_clear {ids}`, the ended links the phone's confirm counted (each deleted only if still
+   *  ended: one turned on meanwhile stays; one ended since the phone read it, an undo of 無効にする still open, isn't
+   *  in it), how many went. Without `ids` (an older phone's): every ended link. */
+  private clear(b: Rec): Rec & { ok: boolean } {
+    const ids = b.ids;
+    if (ids !== undefined && (!Array.isArray(ids) || ids.length > SHARE_CLEAR_MAX || !ids.every(isShareId))) return fail('bad_request');
+    return { ok: true, n: this.dropEnded(iso(this.io.now() + 1), ids) };
+  }
   /** The links ended (off or expired) before `cut` deleted with their visits and the day's hashes, how many: the
-   *  sweep's, and `share_clear {}`'s (every ended link: `cut` a millisecond past now). Never a calendar. */
-  private dropEnded(cut: string): number {
+   *  sweep's, and share_clear's (`cut` a millisecond past now; `only` those ids). Never a calendar. */
+  private dropEnded(cut: string, only?: readonly string[]): number {
     return this.io.tx(() => {
-      const ids = this.io.sql.exec<{ id: string }>('SELECT id FROM share WHERE min(coalesce(off_at, exp), exp) < ?', cut).toArray().map((r) => r.id);
+      const keep = only && new Set(only);
+      const ids = this.io.sql.exec<{ id: string }>('SELECT id FROM share WHERE min(coalesce(off_at, exp), exp) < ?', cut).toArray().map((r) => r.id).filter((id) => !keep || keep.has(id));
       for (const id of ids) this.dropLink(id);
       return ids.length;
     });

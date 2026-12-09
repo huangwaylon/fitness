@@ -84,8 +84,8 @@ const RELAY_EVENTS = {
   img: { src: 'r', f: { ms: 'n', inB: 'n', ok: 'b', dup: 'b', k: ['hike'], err: ['unauthorized', 'bad_request', 'too_large', 'bad_type', 'bad_dims', 'exif', 'bad_id', 'cap', 'unavailable'] } },
   // 共有リンク (relay/src/share.ts): a link made or changed (`/api`; refused: a bad request or past the caps), a
   // visitor's counted read (`POST /share`; bots, repeats, gone and busy reads say nothing); never the token, the id, an
-  // IP or a hash
-  share: { src: 'r', f: { op: ['make', 'set', 'del', 'clear', 'read'], kind: ['trip', 'trips', 'trails', 'calendar', 'other'], ok: 'b', why: ['bad', 'cap', 'live', 'counted'], ms: 'n' } },
+  // IP or a hash; a 削除 carries no kind (the link's gone), 全部削除 how many went (n)
+  share: { src: 'r', f: { op: ['make', 'set', 'del', 'clear', 'read'], kind: ['trip', 'trips', 'trails', 'calendar', 'other'], ok: 'b', why: ['bad', 'cap', 'live', 'counted'], n: 'n', ms: 'n' } },
   // (2026-12-09) 予定調整カレンダー (relay/src/calendar.ts): a calendar made, edited or deleted over `/api`, its outcome
   // and a refusal's why (cap: past 30 calendars; stale: edited since the editor read it; gone; bad); never a title or
   // a name. The marks say nothing (the req line has the keyed ones; the friends' are unlogged)

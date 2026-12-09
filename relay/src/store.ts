@@ -338,7 +338,9 @@ export class StoreCore {
     const op = SHARE_LOG_OPS[action];
     if (op) {
       const why = r.detail === 'cap' || r.detail === 'live' ? r.detail : 'bad';
-      this.io.log?.('share', { op, kind: shareLogKind((r.row as { kind?: string } | undefined)?.kind ?? body.kind), ok: r.ok, ...(r.ok ? {} : { why }), ms: this.io.now() - t0 });
+      // (a 削除 knows no kind: its link's gone; 全部削除 says how many)
+      const kind: Record<string, string> = op === 'del' || op === 'clear' ? {} : { kind: shareLogKind((r.row as { kind?: string } | undefined)?.kind ?? body.kind) };
+      this.io.log?.('share', { op, ...kind, ok: r.ok, ...(r.ok ? {} : { why }), ...(op === 'clear' && typeof r.n === 'number' ? { n: r.n } : {}), ms: this.io.now() - t0 });
     }
     return r;
   }

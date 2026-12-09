@@ -90,6 +90,26 @@ test('2b 旅行 a trip low in the list → 準備, a camp, 日程 → ‹ → th
   expect(errors).toEqual([]);
 });
 
+// すごろく's menu sits inside 英語's own level: its ‹ restores the menu's scroll, not the leaving 遊び方's (liveScroller's
+// `:scope >`: any `.lvl` round the menu matched before).
+test('2c すごろく’s menu scrolled → 遊び方 → ‹ → the menu where it was', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 330 }); // (short enough that the menu scrolls)
+  await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  await island(page);
+  await fromMenu(page, 'english');
+  await page.locator('dialog[open] [data-en-tab="game"]').click();
+  // (the shown level's: the leaving one is inert while it slides out)
+  const menu = page.locator('dialog[open] [data-sugoroku][data-level="menu"] > .lvl:not([inert]) .sheet-scroll');
+  await menu.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  const was = await menu.evaluate((el) => el.scrollTop);
+  expect(was, 'the menu scrolled').toBeGreaterThan(0);
+  await page.locator('dialog[open] [data-sg-how]').click();
+  await expect(page.locator('dialog[open] [data-sugoroku]')).toHaveAttribute('data-level', 'how');
+  await back(page, 'chevron');
+  await expect(page.locator('dialog[open] [data-sugoroku]')).toHaveAttribute('data-level', 'menu');
+  await expect.poll(() => menu.evaluate((el) => el.scrollTop)).toBeCloseTo(was, -1);
+});
+
 test('3 ごはん search → amount → ‹ ‹ → the meal; a changed amount ✕ asks (WP2)', async ({ page }) => {
   await openFood(page);
   const top = page.locator('dialog[open]').first();

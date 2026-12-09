@@ -3,6 +3,7 @@
   "share.cap": "Up to 20 shares",
   "share.clear": "Delete all ended shares",
   "share.clearAsk": "Delete {n} ended shares?",
+  "share.clearAsk1": "Delete the ended share?",
   "share.clearCal": "The calendars stay.",
   "share.clearDone": "Ended shares deleted",
   "share.clearNote": "Their links and visit records are deleted for good.",

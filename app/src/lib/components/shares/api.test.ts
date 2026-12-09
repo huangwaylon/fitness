@@ -50,11 +50,11 @@ describe('the actions', () => {
       const bodies: Record<string, unknown>[] = [];
       configureTransport({ url: 'https://relay/api', fetch: (async (_u: string, init: RequestInit) => (bodies.push(JSON.parse(String(init.body))), new Response('{"ok":true}'))) as typeof fetch });
       const done = vi.fn();
-      const undone = delHeld('0123456789abcdef', 4000, done);
+      const undone = delHeld('0123456789abcdef', done);
       expect(deleting.has('0123456789abcdef')).toBe(true);
       expect(undone.undo()).toBe(true);
       expect(deleting.size).toBe(0);
-      const h = delHeld('0123456789abcdef', 4000, done);
+      const h = delHeld('0123456789abcdef', done);
       expect(h.hold(null)).toBe(60_000);
       await vi.advanceTimersByTimeAsync(59_000);
       expect(h.hold(2000)).toBe(2000);
@@ -64,8 +64,8 @@ describe('the actions', () => {
       await vi.waitFor(() => expect(done).toHaveBeenCalledWith({ ok: true }));
       expect(deleting.size).toBe(0);
       expect(h.undo()).toBe(false);
-      await clearEnded();
-      expect(bodies.map(({ rid: _r, sid: _s, key: _k, ...b }) => b)).toEqual([{ id: '0123456789abcdef', action: 'share_del' }, { action: 'share_clear' }]);
+      await clearEnded(['0123456789abcdef']);
+      expect(bodies.map(({ rid: _r, sid: _s, key: _k, ...b }) => b)).toEqual([{ id: '0123456789abcdef', action: 'share_del' }, { ids: ['0123456789abcdef'], action: 'share_clear' }]);
     } finally {
       vi.useRealTimers();
     }

@@ -3,7 +3,7 @@
 // (navigator.share where there is one, a cancel no failure; else the clipboard). Plain TS, unit-tested.
 import { post, type ApiResult } from '#lib/sync/transport.ts';
 import { heldFor, type HeldAct } from '#lib/held.ts';
-import { toasts } from '#lib/ui-state/toast.svelte.ts';
+import { toasts, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
 import type { ShareKind, SharePreset, ShareRow, ShareToday, ShareVisit } from '#lib/contract/share.ts';
 
 /** A new link (`share_make`): its kind, `ref` a calendar's id (trips and trails: none), its expiry, `label` its name
@@ -12,18 +12,19 @@ export const makeShare = (o: { kind: ShareKind; ref?: string; days: SharePreset;
   post('share_make', { kind: o.kind, ...(o.ref ? { ref: o.ref } : {}), days: o.days, ...(o.label?.trim() ? { label: o.label.trim() } : {}) });
 export const setShare = (id: string, o: { days?: SharePreset; label?: string; off?: boolean }): Promise<ApiResult<{ row: ShareRow }>> => post('share_set', { id, ...o });
 export const shareVisits = (id: string): Promise<ApiResult<{ row: ShareRow; visits: ShareVisit[] }>> => post('share_visits', { id });
-/** 終了した共有を全部削除 (`share_clear {}`): every ended share, how many. */
-export const clearEnded = (): Promise<ApiResult<{ n: number }>> => post('share_clear', {});
+/** 終了した共有を全部削除 (`share_clear {ids}`): the ended shares the question counted (each deleted only if still ended),
+ *  how many went. */
+export const clearEnded = (ids: readonly string[]): Promise<ApiResult<{ n: number }>> => post('share_clear', { ids });
 
 /** The shares whose 削除 is held (delHeld): a list read meanwhile leaves them out. */
 export const deleting = new Set<string>();
-/** 削除 an ended share: held `ms` first (取り消す on the banner while held, and while it's touched; the page hiding
+/** 削除 an ended share: held for the banner's UNDO_MS first (取り消す on the banner while held, and while it's touched; the page hiding
  *  sends it then: held.ts heldFor, ui-state/toast.svelte.ts undoBanner), then `share_del {id}` sent, `done` with its answer (a
  *  refusal or offline: the caller puts it back). */
-export function delHeld(id: string, ms: number, done: (r: ApiResult<object>) => void): HeldAct {
+export function delHeld(id: string, done: (r: ApiResult<object>) => void): HeldAct {
   deleting.add(id);
   // (keepalive: it may go as the page does)
-  const h = heldFor(ms, () => void post('share_del', { id }, { keepalive: true }).then((r) => (deleting.delete(id), done(r))));
+  const h = heldFor(UNDO_MS, () => void post('share_del', { id }, { keepalive: true }).then((r) => (deleting.delete(id), done(r))));
   return { ...h, undo: () => h.undo() && (deleting.delete(id), true) };
 }
 
@@ -73,8 +74,8 @@ export async function shareOrCopy(url: string, title: string, nav: Partial<Pick<
   return nav.clipboard && (await copyUrl(url, nav as Pick<Navigator, 'clipboard'>)) ? 'copied' : 'failed';
 }
 
-/** Its notices docked low, as every sheet's confirmation is (a high banner sits on the title bar and the lead). */
-const LOW = { low: true };
+/** 共有's notices docked low, as every sheet's confirmation is (a high banner sits on the title bar and the lead). */
+export const LOW = { low: true };
 /** The words of a link passed on (i18n keys): copied, or that it couldn't be. */
 export interface SentWords { copied: string; failed: string }
 const SENT: SentWords = { copied: 'share.copied', failed: 'share.copyFailed' };

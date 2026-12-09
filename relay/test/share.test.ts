@@ -1,5 +1,5 @@
-// 共有 on the relay (src/share.ts, docs/sharing.md): the members' actions as A and B (each
-// other's links too) and the guest's refusal; the caps; the visitor's read (an unknown token and a turned-off link alike,
+// 共有 on the relay (src/share.ts, docs/sharing.md): the members' actions as A, B and the guest (each
+// other's links too); the caps; the visitor's read (an unknown token and a turned-off link alike,
 // an expired one with its date); what is a visit (once, not a bot, not our own phone, not a reload within 30 minutes),
 // the day's salt and its turn, the 500 visits kept, the 90-day sweep, 削除 of ended links (one, all; never a calendar),
 // the limits; the Worker's gate (junk never reaches the record); the dump and its load (an older dump's too); the
@@ -106,7 +106,7 @@ describe('share_del and share_clear (削除, 終了した共有を全部削除)'
     for (const r of [live, off, expired]) await read(r.token);
     api(KEY_A, 'share_set', { id: off.id, off: true });
     expect(api(KEY_B, 'share_del', { id: live.id })).toEqual({ ok: false, error: 'bad_request', detail: 'live' });
-    expect(logged.at(-1)).toEqual(['share', expect.objectContaining({ op: 'del', ok: false, why: 'live' })]);
+    expect(logged.at(-1)).toEqual(['share', { op: 'del', ok: false, why: 'live', ms: expect.any(Number) }]);
     expect(api(KEY_B, 'share_del', { id: off.id })).toEqual({ ok: true });
     expect([count('share', off.id), count('share_visit', off.id), count('share_seen', off.id)]).toEqual([0, 0, 0]);
     // (an expired one: the moment it ends)
@@ -127,10 +127,21 @@ describe('share_del and share_clear (削除, 終了した共有を全部削除)'
     now += 7 * DAY;
     api(KEY_A, 'share_set', { id: off.id, off: true });
     expect(api(KEY_C, 'share_clear')).toEqual({ ok: true, n: 2 });
-    expect(logged.at(-1)).toEqual(['share', expect.objectContaining({ op: 'clear', ok: true })]);
+    expect(logged.at(-1)).toEqual(['share', { op: 'clear', ok: true, n: 2, ms: expect.any(Number) }]);
     expect((api(KEY_A, 'share_list').rows as ShareRow[]).map((r) => r.id)).toEqual([live.id]);
     expect([count('share'), count('share_visit'), count('share_seen')]).toEqual([1, 1, 1]);
     expect(api(KEY_A, 'share_clear')).toEqual({ ok: true, n: 0 });
+  });
+  it('share_clear {ids}: only the ended links the confirm counted; one ended since (an undo of 無効にする still open) and one turned on again stay', async () => {
+    const seen = make(), since = make(), back = make(), live = make();
+    for (const r of [seen, back]) api(KEY_A, 'share_set', { id: r.id, off: true });
+    // (the phone's confirm counted seen and back; then since was turned off, back turned on again)
+    api(KEY_B, 'share_set', { id: since.id, off: true });
+    api(KEY_A, 'share_set', { id: back.id, off: false });
+    expect(api(KEY_C, 'share_clear', { ids: [seen.id, back.id] })).toEqual({ ok: true, n: 1 });
+    expect((api(KEY_A, 'share_list').rows as ShareRow[]).map((r) => r.id).sort()).toEqual([since.id, back.id, live.id].sort());
+    for (const ids of ['x', [1], ['nope'], Array(501).fill(seen.id)]) expect(api(KEY_A, 'share_clear', { ids })).toEqual({ ok: false, error: 'bad_request' });
+    expect(api(KEY_A, 'share_clear', { ids: [] })).toEqual({ ok: true, n: 0 });
   });
   it('a calendar’s ended link deleted (one and all), never its calendar or its marks; the calendar then has no link', () => {
     const c = api(KEY_A, 'cal_save', { title: '旅行', months: ['2026-12'], members: [{ name: 'さくら' }] }) as { cal: { id: string; members: { id: string }[] }; share: ShareRow };

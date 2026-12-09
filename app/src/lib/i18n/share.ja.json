@@ -3,6 +3,7 @@
   "share.cap": "共有は20件までです",
   "share.clear": "終了した共有を全部削除",
   "share.clearAsk": "終了した共有{n}件を削除しますか？",
+  "share.clearAsk1": "終了した共有{n}件を削除しますか？",
   "share.clearCal": "カレンダーは消えません。",
   "share.clearDone": "終了した共有を削除しました",
   "share.clearNote": "リンクと閲覧の記録が消えます。元に戻せません。",

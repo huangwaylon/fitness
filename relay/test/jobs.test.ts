@@ -67,7 +67,7 @@ describe('GitHub', () => {
     expect(c.d).toEqual([['2026-11-24', 3, 1], ['2026-11-26', 1, 0]]);
   });
 
-  it('a run under way past 6 h (GitHub’s stuck queued run) no longer holds the count of the runs after it', () => {
+  it('a run never started past 6 h (GitHub’s stuck queued run) no longer holds the count of the runs after it; one in progress always does', () => {
     const page = [gh(203, 1 * H, { conclusion: 'failure' }), gh(202, 2 * H), gh(201, 7 * H, { status: 'queued', conclusion: null }), gh(200, 8 * H)];
     const a = wfRow(undefined, page, NOW);
     expect(a.r[2]).toMatchObject({ st: 'run', id: 201 });
@@ -77,6 +77,12 @@ describe('GitHub', () => {
     const b = wfRow(undefined, [gh(203, 1 * H), { ...gh(201, 5 * H), status: 'queued', conclusion: null }, gh(200, 8 * H)], NOW);
     expect(b.seen).toBe(200);
     expect(b.d).toEqual([['2026-11-24', 1, 0]]);
+    // (one in progress 7 h in, a long run's, holds it: never skipped, counted once it ends)
+    const c = wfRow(undefined, [gh(203, 1 * H), { ...gh(201, 7 * H), status: 'in_progress', conclusion: null }, gh(200, 8 * H)], NOW);
+    expect(c.seen).toBe(200);
+    const d = wfRow(c, [gh(203, 1 * H), gh(201, 7 * H, { conclusion: 'failure' }), gh(200, 8 * H)], NOW + H);
+    expect(d.seen).toBe(203);
+    expect(d.d).toEqual([['2026-11-24', 2, 1]]);
   });
 
   it('its-bot’s dispatches: a cell per :15/:45 slot the pages cover, ok when a dispatch was created in its first 5 min (app: the bot), else none', () => {
