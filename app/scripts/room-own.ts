@@ -320,7 +320,6 @@ export async function buildOwn(): Promise<void> {
     writeFileSync(join(APP, 'src', 'lib', 'i18n', `tent.${l}.json`), JSON.stringify(names[l], null, 0).replace(/","/g, '",\n"').replace(/^\{/, '{\n').replace(/\}$/, '\n}') + '\n');
 }
 /** Each base's albedo and icon as PNGs (room-own-letters.py's and room-own-digits.py's input). */
-/** Each base's albedo and icon as PNGs (room-own-letters.py's input). */
 function bases(dir = '/tmp/room-own'): void {
   mkdirSync(dir, { recursive: true });
   for (const b of new Set(OWN.map((o) => o.base))) {
