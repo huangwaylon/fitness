@@ -12,6 +12,7 @@
   --c-ink:#4A3A2C;   --c-ink-soft:#6B5544;              /* text (never black) */
   --c-cream:#FFF9E3; --c-paper:#F5E4BC; --c-lip:#E0C48A; /* surfaces + the lip under them. Paper is
                                                            NH's tan list panel, a step darker than the cards */
+  --c-paper-ink:#A88B68;                                 /* an empty photo's glyph on paper (.photo-ph, photoFallback) */
   --c-card:#FFFCF2;                                      /* the white-cream card / button on a panel */
   --c-edge:#937047;                                      /* the brown outline + lip of a tappable cream thing
                                                            (>= 3:1 on paper, cream, card and yuzu) */

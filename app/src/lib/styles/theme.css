@@ -94,7 +94,7 @@ input, textarea, select, [data-kb-scroll] { scroll-margin-bottom: calc(var(--kb,
 
 /* ---------- a photo's empty box (none to show: a trail's thumb, a campsite's): the paper with its glyph in the
    placeholder's brown, as ui/photoFallback draws a photo that can't load ---------- */
-.photo-ph { display: grid; place-items: center; background: var(--c-paper); color: #A88B68; }
+.photo-ph { display: grid; place-items: center; background: var(--c-paper); color: var(--c-paper-ink); }
 
 /* ---------- a map's floating card (トレイル's TrailFloat, 保存した場所's PlaceFloat, 旅行's 地図 stop card): NH's cream
    with the brown edge and its lip, floating over the map; where it sits is its own ---------- */

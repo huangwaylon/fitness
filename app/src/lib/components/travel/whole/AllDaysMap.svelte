@@ -4,7 +4,7 @@
   // (whole/style.ts); the foot row 全体 · ● 11 · ● 12 … focuses a day (fitted, the others faded; onday) or every day.
   // A dot tapped is ringed where it is, the zoom kept, and its card shows 「11:55 ワイトモ鍾乳洞 日程で見る ✕」
   // (日程で見る: onlist). It follows the sheet's `day` and `stop` as they change. Top right: the locate button (the
-  // dot; far from the trip a note, not a flight) and under it the layers button (a trip with candidates: Okinawa's
+  // dot; far from the trip a note, not a flight; none on the viewer's, `readOnly`) and under it the layers button (a trip with candidates: Okinawa's
   // campsites, nature, food, off at first; in the app the saved places near the shown days, `places`, first and on:
   // never on /s). A campsite's dot opens its card (CampSheet), another candidate's its name; a saved place's square its
   // floating card (PlaceFloat). The maps' status (MapStatus): loading, offline (the route alone), 「保存した範囲のみ」 offline with the
@@ -49,8 +49,10 @@
     note?: Record<string, string> | null;
     /** The saved places' layer, made for the shown days' path (TripView's: the app's alone, never /s's). */
     places?: (path: () => [number, number][] | null) => PlacesLayer;
+    /** The friends' viewer's: the trip for reference, no locate button (as its trail maps). */
+    readOnly?: boolean;
   };
-  let { trip, itinerary, day, stop, onday, onlist, active = true, locale = i18n.locale, note = null, places }: Props = $props();
+  let { trip, itinerary, day, stop, onday, onlist, active = true, locale = i18n.locale, note = null, places, readOnly = false }: Props = $props();
 
   const S = {
     all: { ja: '全体', en: 'All' },
@@ -199,7 +201,8 @@
   const areaSaved = $derived(['saved', 'partial', 'saving'].includes(areas.state(`trip-${trip.id}`).k));
   const status = $derived(map.mode === 'failed' ? null : areaSaved && !online.current ? 'saved' : map.mode === 'offline' ? 'offline' : here.note);
   const noteText = $derived(here.note === 'denied' ? pick(MS.refused, locale) : here.note === 'again' ? pick(MS.again, locale) : here.note === 'far' ? t('travel.map.note.far') : undefined);
-  const discs = $derived((rows.length ? 1 : 0) + (map.mode === 'failed' ? 0 : 1));
+  const locatable = $derived(!readOnly && map.mode !== 'failed');
+  const discs = $derived((rows.length ? 1 : 0) + (locatable ? 1 : 0));
   const squares = $derived(saved?.shown ? saved.pts : []);
 </script>
 
@@ -230,7 +233,7 @@
     <MapStatus failed={map.mode === 'failed'} note={status} text={noteText} top="{8 + 48 * discs}px" bottom="{footH}px"
       loading={map.loading} offlineText={t('offline.mapRoute')} onretry={map.draw} />
     <div class="ctl" style:--lyr-max="{Math.max(120, mapH - footH - 64)}px">
-      {#if map.mode !== 'failed'}<LocateDisc size="small" loc={here.state} label={t(`travel.map.locate.${here.state}`)} onclick={locate} />{/if}
+      {#if locatable}<LocateDisc size="small" loc={here.state} label={t(`travel.map.locate.${here.state}`)} onclick={locate} />{/if}
       {#if rows.length}<MapLayers bind:open={layersOpen} label={pick(MS.layers, locale)} {rows} ontoggle={toggle} />{/if}
     </div>
 

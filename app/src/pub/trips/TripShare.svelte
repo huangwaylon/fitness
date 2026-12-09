@@ -1,20 +1,23 @@
 <script lang="ts">
   // A shared trip as a friend sees it (the viewer's trips, docs/sharing.md "The viewer"): the app's trip pages
-  // (components/travel/TripView) without what is ours alone: no saved places on 地図, `note` null (every {p:} value 🔒,
-  // src/pub/i18n/link.ts: 非公開; a private link a locked chip), 持ち物 read-only from the relay's snapshot of the trip
-  // (PackList with no store: `shared`), the note's free values over 準備 (redacted: Redacted's 🔒), and under 日程 and
-  // 準備 whose guide it is and until when the link works. ‹ back to the list (the language is the list's).
+  // (components/travel/TripView) without what is ours alone: 地図 for reference (`readOnly`: no saved places, no locate
+  // button; it and the campsites their own chunks), `note` null (every {p:} value 🔒, src/pub/i18n/link.ts: 非公開; a
+  // private link a locked chip), 持ち物 read-only from the relay's snapshot of the trip (PackList with no store:
+  // `shared`), the note's free values over 準備 (redacted: Redacted's 🔒), and under 日程 and 準備 whose guide it is and
+  // until when the link works. ‹ back to the list (the language is the list's).
   import type { Trip } from '#lib/travel/types.ts';
   import { sharedPackList, type SharedTrip, type ShareTripRef } from '#lib/contract/share.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Lazy from '#lib/components/ui/Lazy.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
-  import TripView from '#lib/components/travel/TripView.svelte';
+  import TripView, { type Parts } from '#lib/components/travel/TripView.svelte';
   import Redacted from '#lib/components/travel/Redacted.svelte';
   import { untilDate } from '#lib/i18n/format.ts';
 
   let { trip, now, exp, shared, onback }: { trip: Trip; now: number; exp: string; shared: SharedTrip; onback: () => void } = $props();
+  /** 地図's map and 準備's campsites each their own chunk, loaded when shown (the viewer is online or shows nothing). */
+  const parts: Parts = { map: () => import('#lib/components/travel/whole/AllDaysMap.svelte'), camps: () => import('#lib/components/travel/CampList.svelte') };
 </script>
 
 {#snippet notes()}
@@ -36,7 +39,7 @@
 {/snippet}
 
 <div class="page">
-  <TripView {trip} {now} note={null} {pack} {onback} backTo={t('travel.title')} prepTop={shared.notes.length ? notes : undefined} {foot} data-share-trip={trip.id} />
+  <TripView {trip} {now} note={null} {pack} {parts} readOnly {onback} backTo={t('travel.title')} prepTop={shared.notes.length ? notes : undefined} {foot} data-share-trip={trip.id} />
 </div>
 
 <style>

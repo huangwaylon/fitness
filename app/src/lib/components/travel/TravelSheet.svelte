@@ -3,6 +3,8 @@
   let jumped = false;
   /** 地図's saved places (the app's alone: the viewer never makes the layer, so never loads the places' store). */
   const placesOf = (path: () => [number, number][] | null) => new PlacesLayer(path);
+  /** 地図's map and 準備's campsites in this chunk (TripView Parts: offline, the map's own note, never a load error). */
+  const parts: Parts = { map: async () => ({ default: AllDaysMap }), camps: async () => ({ default: CampList }) };
 </script>
 
 <script lang="ts">
@@ -28,7 +30,9 @@
   import LoadError from '../ui/LoadError.svelte';
   import TripList from './TripList.svelte';
   import TravelSettings from './TravelSettings.svelte';
-  import TripView, { type Tab } from './TripView.svelte';
+  import TripView, { type Parts, type Tab } from './TripView.svelte';
+  import AllDaysMap from './whole/AllDaysMap.svelte';
+  import CampList from './CampList.svelte';
   import PackList from './PackList.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
   import { packing } from './packing.svelte.ts';
@@ -160,7 +164,7 @@
         {:else if trip}
           <!-- (its id held: a popped trip's view fading out still reads its page) -->
           {@const id = trip.id}
-          <TripView bind:this={view} {trip} {now} note={packing.note(id)} places={placesOf} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail}
+          <TripView bind:this={view} {trip} {now} note={packing.note(id)} {parts} places={placesOf} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail}
             bind:tab={() => tabs[id] ?? 'days', (v) => (tabs[id] = v)} data-trip-view={id}>
             {#snippet pack()}<PackList {trip} store={packing} Art={OfficialArt} />{/snippet}
           </TripView>

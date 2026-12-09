@@ -41,6 +41,7 @@
    *  title). `slug` stays the one truth outside (the sheet's ask, the viewer's history entry, a saved hike): the levels
    *  follow it. */
   let root: HTMLElement | undefined = $state();
+  // (no shared scroller: each level, the list and a trail, scrolls in its own pane and keeps its own scroll)
   const levels = new NavLevels<string>({ scroller: () => null, root: () => root });
   $effect.pre(() => {
     const s = slug;

@@ -60,8 +60,11 @@ unknown alike), busy, offline (もう一度). JA/EN: a small 日本 | EN in ever
 this session. A trail's map has no location or compass discs there (the trails for reference: no hike mode). A level (a trip, a trail) is a history entry (`history.state {lvl}` on the same URL, the `#token` never
 rewritten): the system's back (Safari's, a swipe) is ‹, back to the list on the viewer; forward reopens it; a reload
 starts on the list; another link (hashchange) starts over. A trip's
-pages have the app's tab bar (日程 · 地図 · 準備 · 持ち物, 準備 only with something in it); the list none (its other tab,
-設定, is the phone's own). CSP `<meta>`, `no-referrer`, `noindex`. Tests: `src/pub/*.test.ts`,
+pages are the app's (`travel/TripView.svelte`): its tab bar (日程 · 地図 · 準備 · 持ち物, 準備 only with something in it;
+named 旅行のページ, as the app's), 地図 opening on the day being read (as the app's), 持ち物's categories with their emoji or
+icon (an NH item's art the bag: the viewer loads no NH art); the list none (its other tab, 設定, is the phone's own). The
+trip map is for reference too (no locate button, no saved places), and it and the campsites are their own chunks,
+loaded when shown (the app's are in its sheet's chunk: offline, the map's own note, not a load error). CSP `<meta>`, `no-referrer`, `noindex`. Tests: `src/pub/*.test.ts`,
 `npm run e2e:pub`. **The site:** umeway's `publish.yml` ([template](ops/umeway-publish.yml),
 [README](ops/umeway-README.md)): nightly and by hand, no secrets, builds the fitness commit live on
 island-fund.pages.dev (`robots.txt`: `Disallow: /`).

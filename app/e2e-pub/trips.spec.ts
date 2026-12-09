@@ -1,7 +1,7 @@
 // The friends' viewer, a `trips` share (docs/sharing.md "The viewer", src/pub/trips): a stranger's phone (no key,
 // nothing stored) opens `/#<token>`: the relay's `/share` read once (the token alone in a text/plain
 // body, never a key); the trips list as the app groups it, a trip's guide from the bundle with every private value
-// 🔒, its 持ち物 and notes from the snapshot, ‹ back; 地図 without オフライン用に保存; the gone states (expired with its
+// 🔒, its 持ち物 and notes from the snapshot, ‹ back; 地図 without オフライン用に保存 or the locate button; the gone states (expired with its
 // date, turned off and unknown alike), busy (503 and 429) and offline with もう一度; English by the switch (日本 | EN in
 // the list's title bar, none in a trip's), kept this session. The relay is mocked (hermetic: any other host fails the test); the maps' tiles by e2e/mapTiles.ts.
 import { expect, test as base, type Page } from '@playwright/test';
@@ -91,7 +91,7 @@ test('a stranger opens the link: the list, a trip with 🔒 for every private va
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
 });
 
-test('地図: the trip map, without オフライン用に保存; 地図で見る and 日程で見る hand a stop over; 準備 holds the campsites', async ({ page, relay }) => {
+test('地図: the trip map, without オフライン用に保存 or the locate button (for reference); 地図で見る and 日程で見る hand a stop over; 準備 holds the campsites', async ({ page, relay }) => {
   void relay;
   // (the trip map's stub: its pins as buttons)
   await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
@@ -104,6 +104,7 @@ test('地図: the trip map, without オフライン用に保存; 地図で見る
   await expect(map).toHaveAttribute('data-focus', '3');
   await expect(map).toHaveAttribute('data-selected', 's3-2');
   await expect(page.locator('[data-offline-save], [data-offline-maps], [data-travel-tab="settings"]')).toHaveCount(0);
+  await expect(map.locator('[data-locate]')).toHaveCount(0);
   await map.locator('[data-pin="s3-3"]').tap();
   await map.locator('[data-map-card="s3-3"] [data-map-go]').tap();
   await expect(page.locator('[data-trip-tab="days"]')).toHaveAttribute('aria-current', 'page');

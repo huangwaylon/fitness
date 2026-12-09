@@ -177,3 +177,32 @@ test('a trail is a history entry: the system\'s back is ‹, back on the list, s
   await expect(list(page).locator('[data-trail]')).toHaveCount(3);
   expect(page.url()).toBe(url);
 });
+
+test('focus across the levels: a trail opened focuses its title; ‹ the row or the pin\'s card that opened it; the system\'s back the same', async ({ page, seen }) => {
+  void seen;
+  await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  await open(page, TOKEN);
+  const t = page.locator('[data-trail-view="utsukushigahara"]');
+  const title = t.locator('h2[tabindex="-1"]').first();
+  // (the row's own button, or a card's .hit over it: Trails' opener selector)
+  const opener = list(page).locator('button[data-trail="utsukushigahara"], [data-trail="utsukushigahara"] .hit');
+  await row(page, 'utsukushigahara').click();
+  await expect(title).toBeFocused();
+  await page.getByRole('button', { name: '戻る' }).first().click();
+  await expect(t).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  // the system's back as ‹
+  await row(page, 'utsukushigahara').click();
+  await expect(title).toBeFocused();
+  await page.goBack();
+  await expect(t).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  // from 地図: ‹ back to the pin's card that opened it
+  await page.locator('[data-hike-tab="map"]').click();
+  await page.locator('[data-trails-map] [data-trail-pin="utsukushigahara"]').click();
+  const go = page.locator('[data-trail-float="utsukushigahara"] [data-trail-open]');
+  await go.click();
+  await expect(title).toBeFocused();
+  await page.getByRole('button', { name: '戻る' }).first().click();
+  await expect(go).toBeFocused();
+});

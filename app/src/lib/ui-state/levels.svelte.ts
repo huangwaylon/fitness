@@ -35,7 +35,8 @@ interface Options<L> {
 /** Under each level: where the one below was scrolled, what opened it and how far down the scroller's view that was. */
 type Under = { top: number; focus: string | null; y: number | null };
 
-const visible = (el: Element) => (el as HTMLElement).checkVisibility?.() ?? (el as HTMLElement).offsetParent !== null;
+/** Shown: neither display: none nor visibility: hidden (a KeptPane kept under another page holds its bar's heading). */
+const visible = (el: Element) => (el as HTMLElement).checkVisibility?.({ visibilityProperty: true }) ?? (el as HTMLElement).offsetParent !== null;
 const typing = () => typeof document === 'undefined' || (document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, select, [contenteditable]'));
 
 /** @public (the area packages' level machines) */

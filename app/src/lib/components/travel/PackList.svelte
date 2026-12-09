@@ -229,20 +229,23 @@
   {/if}
 {/snippet}
 
-<ActionSheet name="pack.acts" bind:open={acting} title={targetName} groups={actions} onpick={picked} />
-<Sheet name="pack.ask" bind:open={asking} title={askTitle}
-  confirm={{ verb: ask?.kind === 'reset' ? t('travel.pack.resetAct') : t('travel.pack.delAct'), danger: true, focusNo: true, onyes: yes }}>
-  {#if askNote}<p class="ask"><Phrases text={askNote} /></p>{/if}
-</Sheet>
-<Sheet bind:open={formOpen} title={formTitle} focusField name="pack.form" dirty={() => !!form && form.text !== was}
-  verb={{ label: t('common.save'), disabled: !can, hook: 'pack-save', onclick: () => submit() }}>
-  {#if form}
-    <form id="pack-form" onsubmit={submit}>
-      <input class="input" type="text" data-sfx="none" data-pack-field maxlength={PACK_NAME} enterkeyhint="done" autocomplete="off" aria-label={formTitle}
-        placeholder={form.kind === 'cat' ? t('travel.pack.addCat') : t('travel.pack.addItem')} bind:value={form.text} />
-    </form>
-  {/if}
-</Sheet>
+<!-- 編集's sheets: the app's alone (the viewer's list is read-only) -->
+{#if store}
+  <ActionSheet name="pack.acts" bind:open={acting} title={targetName} groups={actions} onpick={picked} />
+  <Sheet name="pack.ask" bind:open={asking} title={askTitle}
+    confirm={{ verb: ask?.kind === 'reset' ? t('travel.pack.resetAct') : t('travel.pack.delAct'), danger: true, focusNo: true, onyes: yes }}>
+    {#if askNote}<p class="ask"><Phrases text={askNote} /></p>{/if}
+  </Sheet>
+  <Sheet bind:open={formOpen} title={formTitle} focusField name="pack.form" dirty={() => !!form && form.text !== was}
+    verb={{ label: t('common.save'), disabled: !can, hook: 'pack-save', onclick: () => submit() }}>
+    {#if form}
+      <form id="pack-form" onsubmit={submit}>
+        <input class="input" type="text" data-sfx="none" data-pack-field maxlength={PACK_NAME} enterkeyhint="done" autocomplete="off" aria-label={formTitle}
+          placeholder={form.kind === 'cat' ? t('travel.pack.addCat') : t('travel.pack.addItem')} bind:value={form.text} />
+      </form>
+    {/if}
+  </Sheet>
+{/if}
 
 <style>
   .pack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }

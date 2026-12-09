@@ -7,7 +7,7 @@
   // かう: the day's stock (shop/stock.ts: it changes daily), a piece past my かいがら dimmed with how many short, and the
   // fields' starts in rows as うる's: first when the free plots want them (stock.ts startsFirst), else after the stock with
   // a 苗へ chip in its header to jump there (the order as the tab opened); the button says what it costs. Section headers stick while their rows scroll. A sell or a buy shows at once with 取り消す
-  // (store/actions.ts undoBanner). The title bar is the kit's (タヌキ商店, my かいがら, ✕); the twins don't talk in here (their balloon is the room's). A piece picked is the room's too
+  // (ui-state/toast undoBanner). The title bar is the kit's (タヌキ商店, my かいがら, ✕); the twins don't talk in here (their balloon is the room's). A piece picked is the room's too
   // (its card's: `pick`, `why`, `buy`).
   // 全部売る / 全部買う (the user, 2026-11-14): a lead row atop うる and atop 今日の品物, its line what all of it comes to.
   // 全部売る: the pocket whole but the starts and one of today's open おねがい vegetable (sell.ts sellAllOf); 全部買う: the

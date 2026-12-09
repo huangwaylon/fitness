@@ -33,79 +33,69 @@ export interface Feed {
   readonly places?: { pts: readonly MapPlace[]; shown: boolean; small: boolean; sel: MapPlace | null };
 }
 
-/** The engine's holder (TrailMap's MapHost; the tests' own). */
-class Holder {
-  engine = $state.raw<Engine | null>(null);
-}
-
-/** Call in a component's init (its effects end with it). `host` holds the engine (null till made). */
+/** Call in a component's init (its effects end with it). `host` holds the engine, $state (TrailMap's MapHost: null
+ *  till made). */
 export class EngineFeed {
-  #host: { engine: Engine | null };
+  #host: { readonly engine: Engine | null };
   /** The next fix brings the map to it (the locate button before there is one). */
   flyNext = false;
-  get engine(): Engine | null {
-    return this.#host.engine;
-  }
-  set engine(e: Engine | null) {
-    this.#host.engine = e;
-  }
 
-  constructor(feed: Feed, host: { engine: Engine | null } = new Holder()) {
+  constructor(feed: Feed, host: { readonly engine: Engine | null }) {
     this.#host = host;
     $effect(() => {
       const p = feed.prep;
-      this.engine?.setTrack(p);
+      this.#host.engine?.setTrack(p);
     });
     $effect(() => {
       const s = feed.scrub;
-      this.engine?.setScrub(s);
+      this.#host.engine?.setScrub(s);
     });
     // (the camera's mode before the fix: a fix that comes with follow on is followed)
     $effect(() => {
       const c = feed.cam;
-      if (c) this.engine?.setCam(c);
+      if (c) this.#host.engine?.setCam(c);
     });
     $effect(() => {
-      const f = feed.fix, e = this.engine;
+      const f = feed.fix, e = this.#host.engine;
       if (!e) return;
       e.setFix(f, this.flyNext && !!f);
       if (f) this.flyNext = false;
     });
     $effect(() => {
       const h = feed.heading ?? null;
-      this.engine?.setHeading(h);
+      this.#host.engine?.setHeading(h);
     });
     $effect(() => {
       const w = feed.walked ?? null;
-      this.engine?.setWalked(w);
+      this.#host.engine?.setWalked(w);
     });
     $effect(() => {
       const o = feed.off ?? null;
-      this.engine?.setOff(o);
+      this.#host.engine?.setOff(o);
     });
     $effect(() => {
       const n = feed.net;
-      this.engine?.setNet(n?.net ?? null, !!n?.forks, n?.shown ?? true);
+      this.#host.engine?.setNet(n?.net ?? null, !!n?.forks, n?.shown ?? true);
     });
     $effect(() => {
       const h = feed.hl ?? null;
-      this.engine?.setHighlight(h);
+      this.#host.engine?.setHighlight(h);
     });
     $effect(() => {
       const s = !!feed.saved;
-      this.engine?.setSaved(s);
+      this.#host.engine?.setSaved(s);
     });
     $effect(() => {
       const p = feed.places;
-      this.engine?.setPlaces(p?.pts ?? [], p?.shown ?? false, !!p?.small);
+      this.#host.engine?.setPlaces(p?.pts ?? [], p?.shown ?? false, !!p?.small);
     });
     $effect(() => {
       const s = feed.places?.sel ?? null;
-      this.engine?.selectPlace(s);
+      this.#host.engine?.selectPlace(s);
     });
     $effect(() => {
       const b = feed.bottom, t = feed.top;
-      this.engine?.fit(b, t);
+      this.#host.engine?.fit(b, t);
     });
   }
 }

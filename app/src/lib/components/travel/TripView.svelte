@@ -1,12 +1,21 @@
 <script module lang="ts">
+  import type AllDaysMap from './whole/AllDaysMap.svelte';
+  import type CampList from './CampList.svelte';
+
   export type Tab = 'days' | 'map' | 'prep' | 'pack';
+  /** 地図's map and 準備's campsites, through Lazy: the app's already in its chunk (`ready`: a chunk of their own offline
+   *  would be a load error where the map's offline note goes), the viewer's each its own chunk (`import()`). */
+  export interface Parts {
+    map: () => Promise<{ default: typeof AllDaysMap }>;
+    camps: () => Promise<{ default: typeof CampList }>;
+  }
 </script>
 
 <script lang="ts">
   // A trip on the unified kit (docs/design.md §Trips, level 2), the app's and the friends' viewer's alike (src/pub/trips
   // TripShare): its pages under one TabBar, 日程 · 地図 (AllDaysMap: the whole trip; a trip without a map says so there) ·
   // 準備 · 持ち物 (`pack`: the app's PackList on its store, the viewer's on the share's snapshot), the title bar (‹ the
-  // place, ✕ where there is one; `trailing` before it) over them all. 日程 is every day on one page (Itinerary: a
+  // place, ✕ where there is one) over them all. 日程 is every day on one page (Itinerary: a
   // boarding pass a day, the line we're heading to lit during the trip, the page opening on it); 準備 the logistics
   // cards (PrepCard; `prepTop` over them: the viewer's notes), a trip's campsites (Okinawa's: CampList) and the guide's
   // foot. 日程 and 地図 hand each other a day and a stop (lib/travel/itinerary.ts MapTabProps): 地図 opens on the day
@@ -14,7 +23,8 @@
   // the stop's line, opened. Back on 日程 from another page, it is where it was left. `tab` is the sheet's (kept while
   // the app runs). Its private values not in yet (`note` null: offline, or the viewer's never), a line says so, or
   // `foot` does (the viewer's, under 日程 and 準備: given whether any is locked). `places`: the saved places' layer on
-  // 地図 (the app's alone: the viewer's visitor isn't our user).
+  // 地図 (the app's alone: the viewer's visitor isn't our user); `readOnly` (the viewer's): 地図 for reference, no locate
+  // button.
   import { tick, untrack, type Snippet } from 'svelte';
   import type { Trip } from '#lib/travel/types.ts';
   import { itinerary, type MapTabProps, guideLocale } from '#lib/travel/itinerary.ts';
@@ -24,10 +34,9 @@
   import TabBar from '../ui/TabBar.svelte';
   import Icon, { type IconName } from '../ui/Icon.svelte';
   import KeptPane from '../ui/KeptPane.svelte';
+  import Lazy from '../ui/Lazy.svelte';
   import Itinerary from './Itinerary.svelte';
   import PrepCard from './PrepCard.svelte';
-  import AllDaysMap from './whole/AllDaysMap.svelte';
-  import CampList from './CampList.svelte';
   import type { PlacesLayer } from '../map/places/layer.svelte.ts';
   import Txt from './Txt.svelte';
   import { pick } from '#lib/i18n/pair.ts';
@@ -41,24 +50,24 @@
     note: Record<string, string> | null;
     /** 持ち物's page. */
     pack: Snippet;
+    parts: Parts;
     onback: () => void;
     onclose?: () => void;
     /** ‹'s name (旅行), and whether it shows (0: popped, on its way out). */
     backTo?: string;
     depth?: number;
-    /** Before ✕ in the title bar. */
-    trailing?: Snippet;
     /** Over 準備's cards (a 準備 page even with nothing else in it). */
     prepTop?: Snippet;
     /** Under 日程 and 準備, given whether any value is locked (then the top line is left to it). */
     foot?: Snippet<[boolean]>;
     /** 地図's saved places (the app's). */
     places?: (path: () => [number, number][] | null) => PlacesLayer;
+    readOnly?: boolean;
     /** A hike day's トレイル (its trail pushed over this level). */
     ontrail?: (slug: string) => void;
     [data: `data-${string}`]: unknown;
   }
-  let { trip, now, tab = $bindable('days'), note, pack, onback, onclose, backTo, depth = 1, trailing, prepTop, foot, places, ontrail, ...rest }: Props = $props();
+  let { trip, now, tab = $bindable('days'), note, pack, parts, onback, onclose, backTo, depth = 1, prepTop, foot, places, readOnly = false, ontrail, ...rest }: Props = $props();
 
   const locked = $derived(note === null && privateKeys(JSON.stringify(trip)).length > 0);
   const title = $derived(pick(trip.title, i18n.locale));
@@ -129,7 +138,7 @@
 
 <div class="trip" {...rest} data-pane-tab={tab}>
   <div class="hd">
-    <NavBar pad title={tab === 'days' ? title : `${title} · ${tabName}`} {depth} {backTo} closes={onclose ? t('travel.title') : undefined} {trailing} {onback} {onclose} />
+    <NavBar pad title={tab === 'days' ? title : `${title} · ${tabName}`} {depth} {backTo} closes={onclose ? t('travel.title') : undefined} {onback} {onclose} />
   </div>
 
   <div class="mid">
@@ -147,7 +156,7 @@
           </div>
           {#if trip.camps?.length}
             <h2 class="sh">{t('travel.tab.camps')}</h2>
-            <CampList {trip} {note} />
+            <Lazy load={parts.camps}>{#snippet children(Camps)}<Camps {trip} {note} />{/snippet}</Lazy>
           {/if}
           {#if trip.foot}<p class="foot guide"><Txt l={trip.foot} {note} /></p>{/if}
           {@render foot?.(locked)}
@@ -158,7 +167,9 @@
     </div>
 
     <KeptPane shown={tab === 'map'} bind:made={mapMade}>
-      <AllDaysMap bind:this={pane} {...mapProps} active={tab === 'map'} locale={guideLocale(trip, i18n.locale)} {note} {places} />
+      <Lazy load={parts.map}>
+        {#snippet children(Whole)}<Whole bind:this={pane} {...mapProps} active={tab === 'map'} locale={guideLocale(trip, i18n.locale)} {note} {places} {readOnly} />{/snippet}
+      </Lazy>
     </KeptPane>
   </div>
   <TabBar {items} value={tab} label={t('travel.tabs')} attr="trip-tab" onpick={pickTab} />
