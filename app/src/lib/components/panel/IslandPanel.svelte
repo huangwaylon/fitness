@@ -60,7 +60,7 @@
 </script>
 
 <Sheet bind:open tunes label={t('wallet.title')} variant="top" onclose={closed} timed="panel">
-  <div class="titlebar"><NavBar title={date ? shortDay(date) : t('wallet.title')} onback={date ? back : null} onclose={() => (open = false)} sfx="self" /></div>
+  <div class="titlebar"><NavBar title={date ? shortDay(date) : t('wallet.title')} onback={date ? back : null} backTo={t('wallet.title')} closes={t('wallet.title')} onclose={() => (open = false)} sfx="self" /></div>
 
   <div class="panel-body sheet-scroll" bind:this={body}>
     {#if view && me}

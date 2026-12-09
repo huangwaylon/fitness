@@ -31,8 +31,9 @@
   import { i18n, t } from '#lib/i18n/index.ts';
   import Segmented from '#lib/components/ui/Segmented.svelte';
 
-  // (the top level's title bar's trailing control, where the app has ✕: compact, so the title stays centred at 375)
-  const ITEMS = [{ id: 'ja', label: '日本' }, { id: 'en', label: 'EN' }] as const;
+  // (the top level's title bar's trailing control, where the app has ✕: compact, so the title stays centred at 375 (日本語 |
+  // English, /pair's, would leave a calendar's title ~75 px); each read in its own voice)
+  const ITEMS = [{ id: 'ja', label: '日本', lang: 'ja' }, { id: 'en', label: 'EN', lang: 'en' }] as const;
 </script>
 
 <div class="lang"><Segmented items={ITEMS} value={i18n.locale} label={t('link.lang')} attr="share-lang" size="s" onpick={pickLang} /></div>

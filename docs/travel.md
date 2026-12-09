@@ -70,7 +70,7 @@ country and hash; no IP, UA or cookie. The 03:00 cron deletes links 90 days afte
 
 ## Offline
 Caches: [backend](backend.md#service-worker); plan `lib/offline/plan.ts` (≤ 3,000 tiles and 50 MB an area), saved from
-設定 › オフライン地図; past 30 days 更新 (each tile replaced in place, its build on it: one cut short keeps the old ones serving).
+⚙ 設定 › オフライン地図; past 30 days 更新 (each tile replaced in place, its build on it: one cut short keeps the old ones serving).
 The trash (there and on a trail's map) deletes at once with 取り消す (`components/offline/forget.ts`: the tiles kept till the banner
 ends or the page hides; a gone area's is only forgotten, no banner).
 

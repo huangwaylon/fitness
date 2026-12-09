@@ -318,6 +318,12 @@
     bulkPick = { range: ['12:00', '13:00'], open: false };
     bulkRangeOpen = true;
   }
+  /** The range sheet's verb: its slots on every day picked. */
+  function applyBulkRange() {
+    const r = bulkPick.range;
+    bulkRangeOpen = false;
+    if (r) void bulk('range', r);
+  }
 
   // the editor closed: its note goes, and focus back on the day (VoiceOver and the keyboard stay where they were)
   let wasOpen = false;
@@ -437,16 +443,13 @@
   <p class="ask"><Phrases text={t('gym.bulk.resetNote', { n: selAnnounced })} /></p>
 </ConfirmSheet>
 
-<Sheet bind:open={bulkRangeOpen} title={t('gym.bulk.rangeTitle', { n: picked.length })} name="gym.bulk">
+<Sheet bind:open={bulkRangeOpen} title={t('gym.bulk.rangeTitle', { n: picked.length })} name="gym.bulk"
+  verb={{ label: t('gym.bulk.apply', { n: picked.length }), disabled: !bulkPick.range, hook: 'gym-bulk-range-apply', sfx: 'tick', onclick: applyBulkRange }}>
   <div class="isheet" data-gym-bulk-range>
     <GymSlots range={bulkPick.range} onpick={(s) => (bulkPick = pickSlot(bulkPick, s))} />
     {#if bulkPick.range}<p class="line">{t('gym.editor.slots', { range: longRange(bulkPick.range), n: slotCount(bulkPick.range) })}</p>{/if}
     <p class="hint">{bulkPick.open ? t('gym.editor.slotsEnd') : t('gym.editor.slotsHint')}</p>
   </div>
-  {#snippet footer()}
-    <button type="button" class="btn" data-gym-bulk-range-apply data-sfx="tick" aria-disabled={!bulkPick.range}
-      onclick={() => { const r = bulkPick.range; bulkRangeOpen = false; if (r) void bulk('range', r); }}>{t('gym.bulk.apply', { n: picked.length })}</button>
-  {/snippet}
 </Sheet>
 
 <style>

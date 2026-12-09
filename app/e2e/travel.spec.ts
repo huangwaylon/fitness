@@ -1,6 +1,6 @@
 // りょこう (docs/design.md §Trips) on the unified kit: the menu's pill opens the trips' sheet (the island paused under
-// it): the list's boarding passes on its 旅 tab (coming, then これまで; しまの そら便; the stub 「あと 99 日」 /
-// 「いま 2 日目」, a past trip's 「行ってきた」 stamp; km | mi on the 設定 tab), a trip (NZ): the title bar, the tab
+// it): the list's boarding passes, no tab bar (coming, then これまで; しまの そら便; the stub 「あと 99 日」 /
+// 「いま 2 日目」, a past trip's 「行ってきた」 stamp; km | mi on ⚙'s 設定 level), a trip (NZ): the title bar, the tab
 // bar (日程 · 地図 · 準備 · 持ち物), 日程's every day on one page (a boarding pass a day, its stub held at the top; a
 // stop's line and its details on a tap; 地図で見る; the line we're heading to lit by the trip's clock, the page opened
 // on it), 地図 on the day being read, 準備's cards (and Okinawa's campsites: the filter, a site's card), reopening into
@@ -24,17 +24,18 @@ const scroller = (p: Page) => sheet(p).locator('.scroll');
 const days = (p: Page) => sheet(p).locator('[data-itinerary] section[data-day]');
 /** A line by its id ('s3-2'), or a day's lines (its n). */
 const line = (p: Page, k: string | number) => sheet(p).locator(typeof k === 'number' ? `section[data-day="${k}"] [data-line]` : `[data-line="${k}"]`);
-const listTab = (p: Page, id: string) => sheet(p).locator(`[data-travel-tab="${id}"]`);
+const gear = (p: Page) => hdr(p).locator('[data-travel-settings-open]');
+const list = (p: Page) => sheet(p).locator('[data-trip-list]');
 const tripIds = (p: Page) => rows(p).evaluateAll((els) => els.map((e) => [e.getAttribute('data-trip'), e.getAttribute('data-phase')]));
 
-test('the pill opens the list: 旅 (coming first, then これまで), and 設定; ✕ closes', async ({ page }) => {
+test('the pill opens the list (coming first, then これまで), no tab bar, 共有 and ⚙ in its bar; ✕ closes', async ({ page }) => {
   await gotoTrips(page, PINNED_DATE);
   // the island paused under it
   await expect(page.locator('[data-covered][data-sheet]')).toHaveCount(1);
-  // two tabs (a tablist, its panel labelled by the tab), 旅 shown
-  await expect(sheet(page).locator('[data-travel-tab]')).toHaveText(['旅行', '設定']);
-  await expect(listTab(page, 'trips')).toHaveAttribute('aria-selected', 'true');
-  await expect(sheet(page).locator('#travel-panel')).toHaveAttribute('aria-labelledby', 'travel-tab-trips');
+  // one page: no tab bar (as the friends' viewer's list), the bar's tools before ✕
+  await expect(sheet(page).locator('.tabbar')).toHaveCount(0);
+  await expect(hdr(page).locator('[data-share-disc]')).toBeVisible();
+  await expect(gear(page)).toHaveAccessibleName('設定');
   // Zao (Jan 2027) and NZ (Feb 2027) coming, NZ's 99 days counted at home; then the past, newest first, each stamped
   expect(await tripIds(page)).toEqual([['zao', 'soon'], ['nz', 'soon'], ['okinawa', 'past'], ['seattle', 'past']]);
   await expect(sheet(page).locator('[data-trip="nz"] [data-days]')).toHaveText('99');
@@ -52,22 +53,34 @@ test('the pill opens the list: 旅 (coming first, then これまで), and 設定
   await expect(rows(page)).toHaveCount(4);
 });
 
-test('the list tab shown is kept from one opening to the next', async ({ page }) => {
+test('⚙ pushes 設定 over the list: ‹ 旅行に戻る back to ⚙; the next opening on the list', async ({ page }) => {
   await gotoTrips(page, PINNED_DATE);
-  await listTab(page, 'settings').click();
+  await gear(page).click();
+  await expect(hdr(page).locator('h2')).toHaveText('設定');
+  await expect(sheet(page)).toHaveAttribute('data-level', 'settings');
+  await expect(sheet(page).locator('[data-travel-settings]')).toBeVisible();
+  // a level: ‹ named for the list, no tools, ✕ still the sheet's
+  await expect(hdr(page).locator('[data-nav-back]')).toHaveAccessibleName('旅行に戻る');
+  await expect(hdr(page).locator('[data-share-disc], [data-travel-settings-open]')).toHaveCount(0);
+  await hdr(page).locator('[data-nav-back]').click();
+  await expect(list(page)).toBeVisible();
+  await expect(gear(page)).toBeFocused();
+  // closed on 設定, it opens on the list
+  await gear(page).click();
+  await expect(sheet(page).locator('[data-travel-settings]')).toBeVisible();
   await hdr(page).locator('.close').click();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await fromMenu(page, 'travel');
-  await expect(listTab(page, 'settings')).toHaveAttribute('aria-selected', 'true');
-  await expect(sheet(page).locator('[data-travel-settings]')).toBeVisible();
+  await expect(rows(page)).toHaveCount(4);
+  await expect(sheet(page).locator('[data-travel-settings]')).toHaveCount(0);
 });
 
-test('‹ from a trip lands on 旅, on its pass', async ({ page }) => {
+test('‹ from a trip lands on the list, on its pass', async ({ page }) => {
   await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'okinawa');
-  await expect(listTab(page, 'trips')).toHaveCount(0);
+  await expect(list(page)).toHaveCount(0);
   await hdr(page).locator('.back').click();
-  await expect(listTab(page, 'trips')).toHaveAttribute('aria-selected', 'true');
+  await expect(list(page)).toBeVisible();
   await expect(sheet(page).locator('[data-trip="okinawa"]')).toBeFocused();
 });
 
@@ -88,9 +101,9 @@ test('a trip west of Tokyo on its start day at home: 今日, not 明日 (Seattle
   }
 });
 
-test('単位は設定タブに: km | mi kept on this phone, none in the title bar', async ({ page }) => {
+test('単位は設定に: km | mi kept on this phone, none in the title bar', async ({ page }) => {
   await gotoTrips(page, PINNED_DATE);
-  await listTab(page, 'settings').click();
+  await gear(page).click();
   const mi = sheet(page).locator('[data-units="mi"]');
   await expect(mi).toBeVisible();
   await expect(sheet(page).locator('[data-units="km"]')).toHaveAttribute('aria-pressed', 'true');
@@ -103,11 +116,10 @@ test('単位は設定タブに: km | mi kept on this phone, none in the title ba
   await page.reload();
   await islandUp(page);
   await fromMenu(page, 'travel');
-  // (a reload opens on 旅: the tab is the page's memory)
-  await listTab(page, 'settings').click();
+  await gear(page).click();
   await expect(sheet(page).locator('[data-units="mi"]')).toHaveAttribute('aria-pressed', 'true');
   // a trip's pages have none (設定 is the one place)
-  await listTab(page, 'trips').click();
+  await hdr(page).locator('[data-nav-back]').click();
   await pickTrip(page, 'nz');
   await expect(sheet(page).locator('[data-units]')).toHaveCount(0);
 });

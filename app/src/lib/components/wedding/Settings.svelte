@@ -1,10 +1,11 @@
 <script lang="ts">
-  // 結婚式's 設定 (members; the sheet's third tab), grouped dense cards: ふたり (the two names), 式 (the day, the
+  // 結婚式's 設定 (members; the level the bar's ⚙ pushes), grouped dense cards: ふたり (the two names), 式 (the day, the
   // time, the venue; the board's today is Japan's: one wedding, in Japan, no zone to pick), カテゴリ (chips with ×: とりけす on the banner, which
   // says how many tasks wear it; a field to add one), 削除した準備 (each with 元に戻す: a task, or a checklist item
   // removed on its own; one deleted with its task comes back with it) and 完全に削除 (for good, after an action
-  // sheet's ask). A field saves as it's left (its change), each its own wconf row.
-  import { untrack } from 'svelte';
+  // sheet's ask). A field saves as it's left (its change; the level left with one still focused, by Esc or ‹: as it
+  // goes), each its own wconf row.
+  import { onDestroy, untrack } from 'svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import Icon, { type IconName } from '../ui/Icon.svelte';
   import { board } from './board.svelte.ts';
@@ -51,6 +52,10 @@
     board.purge();
     toasts.show(t('wed.set.purged'), 2000, LOW);
   }
+  /** The field being typed in (the level gone under it, with no blur: saved as it goes; never the others, which the
+   *  other phone may have changed meanwhile). */
+  let typing: Key | null = null;
+  onDestroy(() => typing && one(typing));
   const ROWS: Record<'names' | 'ceremony', readonly { k: Key; icon: IconName; type: string; max?: number }[]> = {
     names: [{ k: 'p1', icon: 'heart', type: 'text', max: NAME_CHARS }, { k: 'p2', icon: 'heart', type: 'text', max: NAME_CHARS }],
     ceremony: [{ k: 'date', icon: 'calendar', type: 'date' }, { k: 'time', icon: 'clock', type: 'time' }, { k: 'venue', icon: 'church', type: 'text', max: VENUE_CHARS }]
@@ -61,7 +66,7 @@
   <label class="row">
     <span class="gi"><Icon name={r.icon} size={18} /></span>
     <span class="k">{t(`wed.set.${r.k}`)}</span>
-    <input class="input v" type={r.type} maxlength={r.max} bind:value={f[r.k]} onchange={() => one(r.k)} data-wed-set={r.k} data-sfx="none" />
+    <input class="input v" type={r.type} maxlength={r.max} bind:value={f[r.k]} onchange={() => one(r.k)} onfocus={() => (typing = r.k)} onblur={() => (typing = null)} data-wed-set={r.k} data-sfx="none" />
   </label>
 {/snippet}
 

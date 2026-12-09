@@ -149,8 +149,8 @@
     was = snap(form);
     if (atDue) void tick().then(() => document.getElementById('todo-due-h')?.scrollIntoView({ block: 'start' }));
   }
-  function submit(e: SubmitEvent) {
-    e.preventDefault();
+  /** 保存 (the slim bar's verb, the return key in its text field). */
+  function save() {
     if (!can || !form.id) return;
     const { id, text, note } = form, due = { due: form.due, rem: form.rem, to: [...form.to] };
     form.open = false;
@@ -191,7 +191,7 @@
 
 <Sheet bind:open tunes label={t('todo.title')} variant="full" onclose={closed} timed="todo" keep>
   <div class="td">
-    <NavBar title={t('todo.title')} onclose={() => (open = false)} />
+    <NavBar title={t('todo.title')} closes={t('todo.title')} onclose={() => (open = false)} />
     <div class="td-body sheet-scroll" bind:this={body} data-todo>
       {#if !items.length}<p class="empty" data-todo-empty><Phrases text={t('todo.empty')} /></p>{/if}
       <div class="card dense">
@@ -242,16 +242,15 @@
   </div>
 
   <ActionSheet name="todo.acts" bind:open={acting} title={target?.item.text ?? ''} groups={itemActs} onpick={pickItem} />
-  <Sheet name="todo.form" bind:open={form.open} title={t('todo.editItem')} focusField={!form.atDue} dirty={formDirty}>
-    <form id="todo-form" onsubmit={submit}>
+  <Sheet name="todo.form" bind:open={form.open} title={t('todo.editItem')} focusField={!form.atDue} dirty={formDirty}
+    verb={{ label: t('common.save'), disabled: !can, hook: 'todo-save', onclick: save }}>
+    <form id="todo-form" onsubmit={(e) => (e.preventDefault(), save())}>
+      <!-- (the return key saves: no submit button in the form for it, the verb is the sheet's bar) -->
       <input class="input" type="text" bind:value={form.text} maxlength={TODO_TEXT} enterkeyhint="done" autocomplete="off" data-sfx="none" data-todo-form-field
-        aria-label={t('todo.editItem')} placeholder={t('todo.addItem')} />
+        aria-label={t('todo.editItem')} placeholder={t('todo.addItem')} onkeydown={(e) => e.key === 'Enter' && !e.isComposing && (e.preventDefault(), save())} />
       <textarea class="input note-f" rows="3" bind:value={form.note} maxlength={TODO_NOTE} aria-label={t('todo.note')} placeholder={t('todo.notePh')} data-sfx="none" data-todo-form-note></textarea>
       <DueFields bind:due={form.due} bind:rem={form.rem} bind:to={form.to} {me} />
     </form>
-    {#snippet footer()}
-      <button type="submit" form="todo-form" class="btn" aria-disabled={can ? undefined : 'true'} data-todo-save data-sfx="confirm">{t('common.save')}</button>
-    {/snippet}
   </Sheet>
 </Sheet>
 
@@ -259,7 +258,7 @@
   /* the sheet's column (Sheet's full: edge to edge), the title bar under the safe area */
   .td { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: var(--ui-top) var(--safe-right) 0 var(--safe-left); }
   .td > :global(.navbar) { margin-inline: 6px; }
-  .td-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 4px 16px calc(24px + var(--safe-bottom)); }
+  .td-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 4px var(--side) calc(24px + var(--safe-bottom)); }
   .row :global(svg) { flex: none; }
   .empty { margin: 0; padding: 16px 12px 0; text-align: center; color: var(--text-soft); }
   .item { padding-block: 0; padding-right: 0; }
@@ -280,12 +279,6 @@
   .addf { flex-direction: column; align-items: stretch; gap: 4px; }
   .addrow { display: flex; align-items: center; gap: 8px; }
   .addrow .input { flex: 1; min-width: 0; }
-  /* 追加 with nothing typed: the leaf action faded, not the sunk "can't" look (it read as a cream button that never
-     turned on); the tap still answers with the boop (aria-disabled) */
-  .addrow .btn[aria-disabled='true'] {
-    --fill: var(--c-leaf); --lip-c: var(--c-leaf-edge); color: var(--c-ink); opacity: .45; transform: none;
-    box-shadow: inset 0 0 0 2px var(--lip-c), 0 var(--lip-h) 0 var(--lip-c);
-  }
   .quick { margin: 0 -12px; }
   .date { position: relative; }
   .date.on { background: var(--ctl-sel); color: var(--c-ink); }

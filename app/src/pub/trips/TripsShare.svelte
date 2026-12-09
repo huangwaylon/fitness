@@ -2,8 +2,8 @@
   // The whole trips page as a `trips` share's friend sees it (the viewer, docs/sharing.md "The viewer"): the trips list
   // as the app groups it (TripList: これからの旅, これまで, from the small meta), a trip tapped → its pages (TripShare,
   // its guide loaded from the bundle, 持ち物 and the note's free values from the relay's snapshot), ‹ back to the list.
-  // The language (LangSwitch) in the list's title bar, where the app's ✕ is (the list's only, not a trip's page). No tab bar on the list: the app's other
-  // tab, 設定 (km | mi, offline maps), is this phone's own settings, and the viewer keeps nothing.
+  // The language (LangSwitch) in the list's title bar, where the app's ✕ is (the list's only, not a trip's page). No tab bar on the list, as the app's: its ⚙
+  // (設定: km | mi, offline maps) is this phone's own settings, and the viewer keeps nothing.
   // Read-only: no packing store, no sync.
   import { untrack } from 'svelte';
   import type { Trip, TripId } from '#lib/travel/types.ts';

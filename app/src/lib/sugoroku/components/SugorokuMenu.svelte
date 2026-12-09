@@ -3,7 +3,7 @@
   // running with me in it first, 続きから / 新しいゲーム / 遊び方) → Setup (who plays, each one's level, the length). A game
   // started or resumed plays on its own screen (/sugoroku, SugorokuPlay), this way (`onscreen`); a passed-round one
   // goes there through the save.
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Avatar from '#lib/components/characters/Avatar.svelte';
   import Setup from './Setup.svelte';
@@ -39,8 +39,10 @@
     title?: string;
     /** What ✕ closes, for VoiceOver (「英語を閉じる」). */
     closes?: string;
+    /** The sheet's bar tools before ✕ on the menu (English Study's ⚙, the same on each of its tabs). */
+    tools?: Snippet | null;
   }
-  let { active, onclose, ontop, onscreen, title, closes }: Props = $props();
+  let { active, onclose, ontop, onscreen, title, closes, tools = null }: Props = $props();
   // 遊び方 and だれが遊ぶ？: levels over the menu (ui-state/levels: their motion, ‹ back to the button that opened them)
   let el = $state<HTMLElement>();
   const nav = new NavLevels<'how' | 'setup'>({ scroller: () => liveScroller(el), root: () => el });
@@ -108,7 +110,7 @@
 <div class="sg" data-sugoroku data-level={view} bind:this={el}>
   {#key nav.key}<div class="lvl" in:levelMotion={nav} out:levelMotion={nav}>
   {#if view === 'menu'}
-    <div class="top"><NavBar pad title={title ?? s('title')} {onclose} {closes} /></div>
+    <div class="top"><NavBar pad title={title ?? s('title')} {onclose} {closes} trailing={tools} /></div>
     <div class="body sheet-scroll">
       {#if card && online.cur.log[0]}
         <!-- the online game running with me in it: its card first, 参加 back into its screen -->

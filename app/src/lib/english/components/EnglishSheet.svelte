@@ -1,6 +1,7 @@
 <script lang="ts">
   // English Study's sheet (docs/english.md "The page"), its own chunk: a full sheet on the unified kit, three tabs (ホーム,
-  // フレーズ, すごろく: the kit's TabBar, shown on them only; the one left on remembered for the session: ui-state/tabs)
+  // フレーズ, すごろく: the kit's TabBar, shown on them only; the one left on remembered for the session: ui-state/tabs;
+  // the same bar tools on each: ⚙ → 設定)
   // and the levels pushed over them (ui-state/levels NavLevels: ‹ one back, named after the level below, ✕ the sheet):
   // the library, 聞けたセリフ (home's row, a return's, or まとめ's link: then over the lesson), これまでの記録 (home's row,
   // 今週's link) and a play's page, a clip's lesson, ⚙, and フレーズ over a lesson with nothing to play. A lesson under
@@ -11,6 +12,7 @@
   import TabBar from '#lib/components/ui/TabBar.svelte';
   import Lazy from '#lib/components/ui/Lazy.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
+  import NavButton from '#lib/components/ui/NavButton.svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { english } from '../open.svelte.ts';
@@ -103,6 +105,9 @@
   const nav = $derived({ onback: back, onclose: close, backTo: levels.under, closes });
 </script>
 
+<!-- the tabs' bar tool (each tab's own bar: ホーム, フレーズ, すごろく's menu and its loading bar) -->
+{#snippet gear()}<NavButton kind="tool" icon="gear" label={s('settings')} sfx="open" data-en-gear onclick={() => go({ k: 'settings' }, '[data-en-gear]')} />{/snippet}
+
 <Sheet bind:open tunes label={s('title')} variant="full" timed="english" name="english">
   <div class="en" lang={i18n.locale} data-english data-level={top?.k ?? tab.current} bind:this={el}>
     <div class="panel" id="en-panel" role={shownTab ? 'tabpanel' : undefined} aria-labelledby={shownTab ? `en-tab-${shownTab}` : undefined}>
@@ -135,13 +140,13 @@
             {:else if tab.current === 'game'}
               <!-- 英語すごろく (lib/sugoroku): its own chunk; its title bar while it loads or failed -->
               <Lazy load={() => import('#lib/sugoroku/components/SugorokuMenu.svelte')}>
-                {#snippet children(Game)}<Game active={open} title={s('title')} {closes} onclose={close} ontop={(v) => (gameTop = v)} onscreen={toBoard} />{/snippet}
-                {#snippet bar()}<NavBar pad title={s('title')} {closes} onclose={close} />{/snippet}
+                {#snippet children(Game)}<Game active={open} title={s('title')} {closes} onclose={close} ontop={(v) => (gameTop = v)} onscreen={toBoard} tools={gear} />{/snippet}
+                {#snippet bar()}<NavBar pad title={s('title')} {closes} onclose={close} trailing={gear} />{/snippet}
               </Lazy>
             {:else if tab.current === 'phrases'}
-              <Phrases onhome={home} onclose={close} {closes} />
+              <Phrases onhome={home} onclose={close} {closes} tools={gear} />
             {:else}
-              <Home {closes} onopen={(id) => go({ k: 'lesson', id }, `[data-en-today="${CSS.escape(id)}"] [data-en-start], ${clipRow(id)}`)} onlibrary={() => go({ k: 'library' }, '[data-en-all]')} onhistory={(opener) => (tally('act:english.history.open'), go({ k: 'history' }, opener))} onshelf={() => (tally('act:english.shelf.open'), go({ k: 'shelf' }, '[data-en-shelf-entry]'))} onsettings={() => go({ k: 'settings' }, '[data-en-gear]')} onclose={close} />
+              <Home {closes} onopen={(id) => go({ k: 'lesson', id }, `[data-en-today="${CSS.escape(id)}"] [data-en-start], ${clipRow(id)}`)} onlibrary={() => go({ k: 'library' }, '[data-en-all]')} onhistory={(opener) => (tally('act:english.history.open'), go({ k: 'history' }, opener))} onshelf={() => (tally('act:english.shelf.open'), go({ k: 'shelf' }, '[data-en-shelf-entry]'))} onclose={close} tools={gear} />
             {/if}
           {/if}
         </div>

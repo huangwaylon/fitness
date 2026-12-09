@@ -4,6 +4,7 @@
   "pair.title": "Welcome! Paste your key",
   "pair.hint": "Add to Home Screen first, then open it from there",
   "pair.code": "Your key",
+  "pair.lang": "Language",
   "pair.go": "Connect",
   "pair.wrong": "That key didn't work. Take another look",
   "pair.wait": "Give it a minute, then try again",

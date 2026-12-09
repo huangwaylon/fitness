@@ -91,7 +91,8 @@
   </section>
 {/snippet}
 
-<Sheet bind:open name="places-filter" title={pick(SF.title, L)}>
+<Sheet bind:open name="places-filter" title={pick(SF.title, L)}
+  verb={{ label: pick(SF.show, L).replace('{n}', formatNum(total)), hook: 'places-filter-show', sfx: 'tick', onclick: () => (open = false) }}>
   <div class="pf" data-places-filter>
     <section>
       <h3>{pick(SF.sort, L)}</h3>
@@ -141,9 +142,6 @@
       </section>
     {/if}
   </div>
-  {#snippet footer()}
-    <button type="button" class="btn" data-places-filter-show data-sfx="tick" onclick={() => (open = false)}>{pick(SF.show, L).replace('{n}', formatNum(total))}</button>
-  {/snippet}
 </Sheet>
 
 <style>

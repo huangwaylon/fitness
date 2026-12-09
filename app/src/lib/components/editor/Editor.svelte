@@ -852,7 +852,7 @@
       <h1>島のエディター</h1>
       <span class="live {badge.state}" data-live={badge.state} data-unsent={unsent}>{badge.short}</span>
       {@render history()}
-      <button type="button" class="b3d" data-show3d aria-pressed={show3d} onclick={() => ((show3d = !show3d), (sheet = null))}>3D</button>
+      <button type="button" class="chip s" data-show3d aria-pressed={show3d} onclick={() => ((show3d = !show3d), (sheet = null))}>3D</button>
     </header>
     {#if sheet}
       <section class="sheet" data-sheet={sheet} aria-label={sheet === 'palette' ? '置く' : '島'}>
@@ -913,8 +913,9 @@
 </ConfirmSheet>
 
 {#snippet history()}
-  <button type="button" class="hist" data-undo onclick={undo} disabled={!hist.canUndo} title="Cmd+Z" aria-label="取り消す"><Icon name="undo" size={18} stroke={2.4} /><span>取り消す</span></button>
-  <button type="button" class="hist" data-redo onclick={redo} disabled={!hist.canRedo} title="Cmd+Shift+Z" aria-label="やり直す"><span class="flip"><Icon name="undo" size={18} stroke={2.4} /></span><span>やり直す</span></button>
+  <!-- (the kit's discs, as NavButton's tools) -->
+  <button type="button" class="disc" data-undo onclick={undo} disabled={!hist.canUndo} title="Cmd+Z" aria-label="取り消す"><Icon name="undo" size={20} /></button>
+  <button type="button" class="disc" data-redo onclick={redo} disabled={!hist.canRedo} title="Cmd+Shift+Z" aria-label="やり直す"><span class="flip"><Icon name="undo" size={20} /></span></button>
 {/snippet}
 
 {#snippet riverToggle()}
@@ -1022,12 +1023,12 @@
   .field-ask { display: grid; gap: 10px; padding: 0 0 8px; }
   .field-ask p { margin: 0; line-height: 1.45; }
   /* (the editor's controls, its parts' too: Palette, IslandSize, IssueList; never the kit's NavButton) */
-  :global(:where(.ed) button:not(.disc)) {
+  :global(:where(.ed) button:not(.disc, .chip.s)) {
     font: inherit; font-weight: 700; font-size: 13px; color: var(--c-ink); background: var(--c-card); border: 2px solid var(--c-edge);
     border-radius: 10px; padding: 6px 10px; cursor: pointer;
   }
-  :global(:where(.ed) button:not(.disc)[aria-pressed='true']) { background: var(--c-yuzu); }
-  :global(:where(.ed) button:not(.disc):disabled) { opacity: 0.45; cursor: default; }
+  :global(:where(.ed) button:not(.disc, .chip.s)[aria-pressed='true']) { background: var(--c-yuzu); }
+  :global(:where(.ed) button:not(.disc, .chip.s):disabled) { opacity: 0.45; cursor: default; }
   .ed .danger { border-color: #c4553f; color: #a23a26; }
   .brushes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .ed .swatch { background: var(--c); color: #2c2218; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
@@ -1046,8 +1047,9 @@
   }
   .p3d { height: 260px; border-radius: 12px; overflow: hidden; border: 2px solid var(--c-lip); }
   .bar { display: flex; gap: 6px; }
-  .hist { display: inline-flex; align-items: center; gap: 4px; }
   .flip { display: inline-flex; transform: scaleX(-1); }
+  /* 3D: the kit's small chip, a finger wide */
+  .top .chip { min-width: 44px; justify-content: center; }
   .inspect, .file, .mine { background: var(--c-card); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
   .inspect .foot { margin: -6px 0 0; text-align: center; }
 
@@ -1055,7 +1057,7 @@
   /* ---- a phone: the plan full-bleed, the bar over it, the card or a sheet over the dock ---- */
   .ed.phone { display: block; --dock-h: calc(62px + var(--safe-bottom)); }
   .phone .plan { position: absolute; inset: 0; }
-  .phone :global(button:not(.disc)) { min-height: 44px; font-size: 14px; }
+  .phone :global(button:not(.disc, .chip.s)) { min-height: 44px; font-size: 14px; }
   .phone :global(select), .phone :global(input:not([type='checkbox'])) { font-size: 16px; min-height: 44px; }
   .phone .toast { top: calc(var(--ui-top) + 66px); max-width: calc(100% - 24px); white-space: normal; text-align: center; }
   .top {
@@ -1075,9 +1077,6 @@
     border-radius: 999px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
   }
   .sheet[data-sheet='palette'] { height: 62%; }
-  .phone .hist { min-width: 44px; justify-content: center; padding: 6px; }
-  .phone .hist span:not(.flip) { display: none; }
-  .ed .b3d { min-width: 52px; }
   .dock {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
     padding: 7px calc(8px + var(--safe-right)) calc(var(--safe-bottom) + 7px) calc(8px + var(--safe-left));

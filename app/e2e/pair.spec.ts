@@ -17,3 +17,18 @@ test('the key\'s rule as the check has it; 接続 not yet till then', async ({ p
   await expect(go).toHaveAttribute('aria-disabled', 'false');
   await expect(go).toHaveCSS('outline-style', 'none');
 });
+
+// The language: the kit's Segmented s (the viewer's switch's look), 日本語 | English as 設定 and お金 name them, each in its
+// own voice; a pick is the app's language at once.
+test('日本語 | English: one segmented switch, each name in its own language', async ({ page }) => {
+  await page.goto('pair?date=2026-11-12T12:00');
+  const ja = page.locator('[data-pair-lang="ja"]'), en = page.locator('[data-pair-lang="en"]');
+  await expect(page.locator('.lang .seg')).toHaveAccessibleName('言語');
+  await expect(ja).toHaveText('日本語');
+  await expect(ja).toHaveAttribute('lang', 'ja');
+  await expect(en).toHaveAttribute('lang', 'en');
+  await expect(ja).toHaveAttribute('aria-pressed', 'true');
+  await en.click();
+  await expect(en).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('form button[type=submit]')).toHaveText('Connect');
+});

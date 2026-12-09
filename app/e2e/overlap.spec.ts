@@ -101,7 +101,7 @@ for (const [h, ins] of [[852, IPHONE], [659, SAFARI_BAR]] as const) {
             await page.keyboard.press('Escape');
             await expect(page.locator('dialog[open]')).toHaveCount(1);
           } else if (s === 'wedding categories') {
-            await page.locator('dialog[open] [data-wed-tab=settings]')[how]();
+            await page.locator('dialog[open] [data-wed-settings]')[how]();
             await expect(page.locator('dialog[open] [data-wed-cat-remove]').first()).toBeVisible();
             await clean();
           } else if (s === 'closet') {
@@ -126,7 +126,7 @@ for (const [h, ins] of [[852, IPHONE], [659, SAFARI_BAR]] as const) {
             // 旅行 › 設定's オフライン地図: Okinawa's area gone (its widest row: もう一度 + the trash), the others' sizes
             await expect(page.locator('dialog[open]')).toHaveCount(0);
             await fromMenu(page, 'travel', how);
-            await page.locator('dialog[open] [data-travel-tab="settings"]')[how]();
+            await page.locator('dialog[open] [data-travel-settings-open]')[how]();
             await expect(page.locator('dialog[open] [data-offline-row="trip-okinawa"]')).toHaveAttribute('data-offline-state', 'gone');
             await expect(page.locator('dialog[open] [data-offline-row]')).toHaveCount(3);
             await clean();

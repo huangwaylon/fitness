@@ -13,7 +13,6 @@
   import { HOME_IDS, SHAPES, catalogue, doorPartOf, partOf, type HomeStyle } from '#lib/layout/homes.ts';
   import { withChanges } from '#lib/layout/model.ts';
   import { validate } from '#lib/layout/validate.ts';
-  import { cue } from '#lib/sound/cues.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
   import '#lib/i18n/sheets.ts';
@@ -89,7 +88,6 @@
     if (same || fit) return;
     const op = { sc: 'h' as const, id: `h${who}` as 'hA' | 'hB' | 'hG', at: islandLayout.stamp(), m: style.m, ...(style.w ? { w: style.w } : {}), ...(style.r ? { r: style.r } : {}), ...(style.d ? { d: style.d } : {}), ...(style.f !== undefined ? { f: style.f } : {}) };
     islandLayout.apply([op]);
-    cue('confirm');
     open = false;
   }
 
@@ -170,9 +168,13 @@
   });
 </script>
 
-<Sheet bind:open title={t('homes.title')} name="homes">
+<Sheet bind:open title={t('homes.title')} name="homes" verb={{ label: t('homes.choose'), disabled: same || !!fit, hook: 'home-choose', onclick: choose }}>
   <div class="pick" data-home-picker={who}>
-    <div class="stage"><canvas bind:this={canvas} class="preview" data-home-preview aria-hidden="true"></canvas></div>
+    <!-- (why a look can't be chosen: under the preview, pinned with it, so it shows whatever is scrolled) -->
+    <div class="stage">
+      <canvas bind:this={canvas} class="preview" data-home-preview aria-hidden="true"></canvas>
+      {#if fit && !same}<p class="why" role="status">{t('homes.noFit', { why: fit })}</p>{/if}
+    </div>
     <div class="chips" role="group" aria-label={t('homes.facing')}>
       <span class="lbl sec-label">{t('homes.facing')}</span>
       <button type="button" class="chip" data-sfx="tick" data-home-turn onclick={() => (style = { ...style, f: ((((style.f ?? islandLayout.current.objects.get(HOME_IDS[who])?.f ?? 0) + 1) % 4) as 0 | 1 | 2 | 3) })}><Icon name="rotate" size={18} stroke={2.4} />{t('decor.turn')}</button>
@@ -247,12 +249,6 @@
       {/if}
     {/if}
   </div>
-  {#snippet footer()}
-    <div class="foot">
-      {#if fit && !same}<p class="why" role="status">{t('homes.noFit', { why: fit })}</p>{/if}
-      <button type="button" class="btn" data-home-choose data-sfx="self" aria-disabled={same || !!fit} onclick={choose}>{t('homes.choose')}</button>
-    </div>
-  {/snippet}
 </Sheet>
 
 <style>
@@ -285,7 +281,6 @@
   }
   .door[aria-pressed='true'] { background: var(--ctl-sel); color: var(--c-ink); }
   .door .ico { width: 44px; height: 44px; }
-  .foot { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
-  .why { margin: 0; font: 700 var(--fs-s)/1.4 var(--font-ui); color: var(--text); text-align: center; }
+  .why { margin: 6px 0 0; font: 700 var(--fs-s)/1.4 var(--font-ui); color: var(--text); text-align: center; }
   .why::before { content: '! '; color: var(--coral-text); }
 </style>

@@ -5,7 +5,7 @@
 // who finished it, the old Sheet's tick in a soft line, 完了), 編集 and ＋ in a form sheet (every missing field said
 // at once, the checklist renamed and grown, 削除 with とりけす), the letter (rendered safely, written with the format
 // tools, キャンセル and 保存 over a keyboard; a changed draft's キャンセル and ✕ ask first; an unchanged save sends nothing; two phones' crossed saves:
-// both versions, mine marked, これにする with とりけす, ふたつを合わせる), 設定, the third tab (names, プラン right after typing, categories
+// both versions, mine marked, これにする with とりけす, ふたつを合わせる), 設定, ⚙'s level (names, ‹ right after typing, categories
 // with とりけす, the deleted list, 完全に削除 after its ask) and the guest's board, a member's (`?demo&as=G`). Logic tier:
 // nothing here is drawn 3D. Pictures under SHOTS=<dir>.
 import { expect, test, type Locator, type Page } from './fixtures.ts';
@@ -17,10 +17,13 @@ test.use({ viewport: { width: 393, height: 852 } });
 const DAY = 'date=2026-11-06T12:00';
 /** The board's sheet (its title bar, scroller, ＋ and tab bar). */
 const root = (p: Page) => p.locator('dialog[open] .wd');
+/** The level shown (設定 popped still fading out is inert). */
+const lvl = (p: Page) => root(p).locator('.lvl:not([inert])');
 /** Its one scroller. */
-const sheet = (p: Page) => p.locator('dialog[open] [data-wedding]');
+const sheet = (p: Page) => lvl(p).locator('[data-wedding]');
 const card = (p: Page, id: string) => sheet(p).locator(`[data-wed-task="${id}"]`);
-const bar = (p: Page) => root(p).locator('.navbar');
+const bar = (p: Page) => lvl(p).locator('.navbar');
+const gear = (p: Page) => bar(p).locator('[data-wed-settings]');
 /** The task form (a form sheet over the board). */
 const form = (p: Page) => p.locator('dialog[open]:has(> .inner > [data-wed-form])');
 const banner = (p: Page) => p.locator('dialog[open] .banner');
@@ -47,12 +50,17 @@ async function bannerIn(p: Page, text: string) {
   await played(banner(p));
 }
 
-test('the menu\'s けっこんしき opens the board over the island, with ＋ and the 設定 tab; ✕ closes it', async ({ page }) => {
+test('the menu\'s けっこんしき opens the board over the island, ＋ ⚙ in its bar on both tabs; ✕ closes it', async ({ page }) => {
   await board(page);
   await expect(hudMenu(page)).toHaveAttribute('aria-expanded', 'false');
-  await expect(root(page).locator('[data-wed-tab]')).toHaveText(['プラン', 'メモ', '設定']);
-  await expect(root(page).locator('[data-wed-add]')).toBeVisible();
+  await expect(root(page).locator('[data-wed-tab]')).toHaveText(['プラン', 'メモ']);
   await expect(root(page).locator('[data-wed-tab="plan"]')).toHaveAttribute('aria-current', 'page');
+  // the same tools on every tab (docs/design.md "Tabs")
+  for (const t of ['notes', 'plan']) {
+    await expect(bar(page).locator('[data-wed-add]')).toBeVisible();
+    await expect(gear(page)).toHaveAccessibleName('設定');
+    await root(page).locator(`[data-wed-tab="${t}"]`).click();
+  }
   await expect(sheet(page).locator('[data-wed-tick]').first()).toBeVisible();
   // our photo, in
   await expect.poll(() => sheet(page).locator('[data-wed-top] > img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(1200);
@@ -122,7 +130,7 @@ test('the board calls its tasks 準備, never やること: ＋, show/hide finis
   await expect(form(page)).not.toContainText('やること');
   await form(page).locator('.navbar .close').click();
   await expect(form(page)).toHaveCount(0);
-  await tap(root(page).locator('[data-wed-tab="settings"]'));
+  await tap(gear(page));
   await expect(sheet(page).getByRole('heading', { name: '削除した準備' })).toBeVisible();
   await expect(root(page)).not.toContainText('やること');
 });
@@ -308,7 +316,7 @@ test('a half-filled task form asks before ✕, the backdrop or Esc throw it away
   await expect(sheet(page)).toBeVisible(); // only the form went
 });
 
-test('the ＋ in the title bar before ✕ (プラン only); the last row scrolls clear of the tab bar (659 px tall)', async ({ page }) => {
+test('the ＋ in the title bar before ✕; the last row scrolls clear of the tab bar (659 px tall)', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 659 });
   await board(page);
   // (like every sheet's ＋: in the NavBar's trailing side, ✕ last; review 11-24)
@@ -460,13 +468,13 @@ test('a note saved unchanged after the other phone\'s save sends nothing (no con
   await expect(sheet(page).locator('[data-wed-conflict]')).toHaveCount(0);
 });
 
-test('設定: the names, a category added and removed, a deleted task restored, 完全に削除 after its ask', async ({ page }) => {
+test('⚙ 設定 (a level): the names, a category added and removed, a deleted task restored, 完全に削除 after its ask', async ({ page }) => {
   await board(page);
-  await root(page).locator('[data-wed-tab="settings"]').click();
-  await expect(sheet(page)).toHaveAttribute('data-tab', 'settings');
-  await expect(root(page).locator('[data-wed-tab="settings"]')).toHaveAttribute('aria-current', 'page');
-  await expect(bar(page).locator('.back')).toHaveCount(0);
-  await expect(root(page).locator('[data-wed-add]')).toHaveCount(0);
+  await gear(page).click();
+  await expect(sheet(page)).toHaveAttribute('data-level', 'settings');
+  await expect(bar(page).locator('h2')).toHaveText('設定');
+  await expect(bar(page).locator('.back')).toHaveAccessibleName('結婚式に戻る');
+  await expect(root(page).locator('[data-wed-add], [data-wed-settings], .tabbar')).toHaveCount(0);
   await sheet(page).locator('[data-wed-set="venue"]').fill('も'.repeat(150));
   await sheet(page).locator('[data-wed-set="venue"]').blur();
   await expect(sheet(page).locator('[data-wed-set="venue"]')).toHaveValue('も'.repeat(150));
@@ -490,18 +498,20 @@ test('設定: the names, a category added and removed, a deleted task restored, 
   await shot(page, 'e2e-settings');
   await sheet(page).locator('[data-wed-restore="wdemo07"]').click();
   await expect(sheet(page).locator('[data-wed-deleted]')).toHaveCount(0);
-  // プラン right after typing (no blur first): the name saved, the board still open, on the plan
+  // ‹ right after typing (no blur first): the name saved, the board still open, on the plan
   await sheet(page).locator('[data-wed-set="p1"]').fill('たろうさん');
-  await root(page).locator('[data-wed-tab="plan"]').click();
+  await bar(page).locator('.back').click();
   await bannerIn(page, '保存しました');
   await expect(sheet(page)).toHaveAttribute('data-tab', 'plan');
+  await expect(sheet(page)).not.toHaveAttribute('data-level', 'settings');
+  await expect(gear(page)).toBeFocused();
   await expect(sheet(page).locator('[data-wed-names]')).toHaveText('たろうさん & はなこ');
   await expect(card(page, 'wdemo07')).toBeVisible();
   // delete it again, then for good
   await open(page, 'wdemo07');
   await card(page, 'wdemo07').locator('[data-wed-edit]').click();
   await form(page).locator('[data-wed-remove]').click();
-  await root(page).locator('[data-wed-tab="settings"]').click();
+  await gear(page).click();
   await sheet(page).locator('[data-wed-purge]').click();
   const ask = page.locator('dialog[open]:has(> .inner > .acts)');
   await expect(ask).toContainText('1件');
@@ -511,12 +521,13 @@ test('設定: the names, a category added and removed, a deleted task restored, 
   await expect(sheet(page).locator('[data-wed-deleted]')).toHaveCount(0);
 });
 
-test('the guest’s board is a member’s (2026-11-24): it ticks, with its name, and has every tab', async ({ page }) => {
+test('the guest’s board is a member’s (2026-11-24): it ticks, with its name, and has every tab and tool', async ({ page }) => {
   await board(page, 'G');
   await expect(sheet(page)).not.toHaveAttribute('data-readonly', 'true');
   await expect(sheet(page).locator('[data-wed-days]')).toHaveAttribute('data-wed-days', '336');
-  await expect(root(page).locator('[data-wed-tab]')).toHaveText(['プラン', 'メモ', '設定']);
+  await expect(root(page).locator('[data-wed-tab]')).toHaveText(['プラン', 'メモ']);
   await expect(root(page).locator('[data-wed-add]')).toBeVisible();
+  await expect(gear(page)).toBeVisible();
   await sheet(page).locator('[data-wed-filter="soon"]').click();
   await sheet(page).locator('[data-wed-tick="wdemo03"]').click();
   await expect(card(page, 'wdemo03')).toHaveAttribute('data-done', 'true');

@@ -33,7 +33,7 @@ added), fetched when its lesson opens; home prefetches today's, next, part-way a
 
 ## The page
 Tabs **ホーム · フレーズ · すごろく** ([sugoroku.md](sugoroku.md)), the one left on kept for the session
-(`ui-state/tabs.svelte.ts`); levels pushed over them (`ui-state/levels.svelte.ts`: library, lesson, これまでの記録, ⚙ with
+(`ui-state/tabs.svelte.ts`); levels pushed over them (`ui-state/levels.svelte.ts`: library, lesson, これまでの記録, ⚙ (each tab's) with
 [speech-test](speech-test.md) and 報告した内容; 聞けたセリフ, and フレーズ from a lesson with nothing to play, pushed over the
 lesson, which stays mounted and paused under them). ‹ goes back one level (named for VoiceOver after the one below), ✕
 closes. /sugoroku and /speech are pages: their 「‹ 英語」 goes back (`ui-state/leave.ts`) to the すごろく tab or ⚙.

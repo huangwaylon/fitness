@@ -4,13 +4,14 @@
   // (`data-group="body"`, `data-tab="chart"`), what the specs and the sounds read (a tap on the picked one is silent).
   // `size="s"`: the kit's small one (32 × 40px drawn in a 44px hit, as `.chip.s`); `grow`: its pills share the row's
   // width, each at least its text (すがた's トップス…帽子, in a sideways scroller). An item's `name`: its spoken name where its
-  // label is a symbol (the calendar's ○ △ ✕).
+  // label is a symbol (the calendar's ○ △ ✕); its `lang`: a label in another language than the page's (a language
+  // switch's 日本語 | English, each read in its own voice).
   // `variant="page"`: the health sheet's page switch 健康 | ごはん in its title bar (docs/design.md "Kenkou"; NavBar's
   // `middle`): one cream track, the shown page on the yuzu thumb, its name always shown; drawn 40px, taller than the
   // control pills under it (36) and joined, so it reads as the page, not a filter. A <nav>, the shown one
   // aria-current="page".
   interface Props {
-    items: readonly { id: T; label: string; emoji?: string; name?: string }[];
+    items: readonly { id: T; label: string; emoji?: string; name?: string; lang?: string }[];
     value: T;
     /** The group's accessible name. */
     label: string;
@@ -26,7 +27,7 @@
 
 <svelte:element this={page ? 'nav' : 'div'} class="seg" class:s={size === 's'} class:grow class:page role={page ? undefined : 'group'} aria-label={label}>
   {#each items as it (it.id)}
-    <button type="button" class="sb" class:press={!page} aria-pressed={page ? undefined : value === it.id} aria-current={page && value === it.id ? 'page' : undefined} aria-label={it.name}
+    <button type="button" class="sb" class:press={!page} aria-pressed={page ? undefined : value === it.id} aria-current={page && value === it.id ? 'page' : undefined} aria-label={it.name} lang={it.lang}
       {...{ [`data-${attr}`]: it.id }} data-sfx={value === it.id ? 'none' : 'tick'}
       onclick={() => onpick(it.id)}>{#if it.emoji}<span class="gi" aria-hidden="true" data-emoji={it.emoji}></span>{/if}{it.label}</button>
   {/each}

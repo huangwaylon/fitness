@@ -30,9 +30,10 @@ test('the phone layout: the plan full-bleed, the bar, the dock, every control a 
   const plan = (await page.locator('[data-plan]').boundingBox())!;
   expect([plan.x, plan.width, plan.height]).toEqual([0, 393, 852]);
   await expect(page.locator('.tools, .side')).toHaveCount(0);
-  for (const sel of ['[data-dock]', '[data-undo]', '[data-redo]', '[data-show3d]']) {
+  // (↶ ↷ the kit's discs, 44; 3D the kit's .chip.s, drawn 32 in its 44 hit)
+  for (const [sel, min] of [['[data-dock]', 44], ['[data-undo]', 44], ['[data-redo]', 44], ['[data-show3d]', 32]] as const) {
     for (const b of await page.locator(sel).evaluateAll((es) => es.map((e) => e.getBoundingClientRect()))) {
-      expect(b.height, sel).toBeGreaterThanOrEqual(44);
+      expect(b.height, sel).toBeGreaterThanOrEqual(min);
       expect(b.width, sel).toBeGreaterThanOrEqual(44);
       expect(b.right, sel).toBeLessThanOrEqual(393);
     }

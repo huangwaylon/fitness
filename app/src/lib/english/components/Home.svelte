@@ -7,12 +7,11 @@
   // the one button (始める, 続きから, もう一度（新しい質問）). 今週 (WeekProgress; これまで N本 › the history level), then
   // これまでの記録's and 聞けたセリフ's rows (always: each says when it's empty). ライブラリ: at most five rows (a play left
   // part-way, a finished clip offered again at most once a week (progress.ts reviewOf), the next clips in order, すべて見る ›
-  // the library level). ⚙: 難しめ and 報告した内容. After 7+ days away, once: おかえり. Today's bank (and the
+  // the library level). The bar's ⚙ is the sheet's (EnglishSheet: on every tab). After 7+ days away, once: おかえり. Today's bank (and the
   // next, part-way and offered ones', and フレーズ's deck file) is fetched ahead while idle.
-  import { onMount, untrack } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
-  import NavButton from '#lib/components/ui/NavButton.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import WeekProgress from './WeekProgress.svelte';
   import ClipRow from './ClipRow.svelte';
@@ -31,7 +30,7 @@
   import type { ClipMeta as Clip } from '../catalog.ts';
   import { partnerOf, type Who } from '#lib/types.ts';
 
-  let { onopen, onlibrary, onhistory, onshelf, onsettings, onclose, closes }: { onopen: (id: string) => void; onlibrary: () => void; onhistory: (opener: string) => void; onshelf: () => void; onsettings: () => void; onclose: () => void; closes?: string } = $props();
+  let { onopen, onlibrary, onhistory, onshelf, onclose, closes, tools }: { onopen: (id: string) => void; onlibrary: () => void; onhistory: (opener: string) => void; onshelf: () => void; onclose: () => void; closes?: string; tools: Snippet } = $props();
 
   const m = $derived(week.model);
   const me = $derived<Who>(m?.me ?? 'A');
@@ -105,9 +104,7 @@
 
 <section class="screen" data-en-home>
   <div class="top">
-    <NavBar pad title={s('title')} {onclose} {closes}>
-      {#snippet trailing()}<NavButton kind="tool" icon="gear" label={s('settings')} sfx="open" data-en-gear onclick={onsettings} />{/snippet}
-    </NavBar>
+    <NavBar pad title={s('title')} {onclose} {closes} trailing={tools} />
   </div>
   <div class="body sheet-scroll">
     {#if back}<p class="back" data-en-back><Phrases text={s('back')} /></p>{/if}

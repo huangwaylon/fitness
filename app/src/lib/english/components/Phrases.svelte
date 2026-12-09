@@ -4,7 +4,7 @@
   // 次へ ›. After SET: 「5枚見たよ · これまで N」, もう5枚 / ホームへ. (Its ☆ 復習に入れる fed the self-rated
   // フレーズの復習, retired for 聞けたセリフ on 2026-11-28: shelf.ts.)
   // Never a score. The place is this phone's (deck.ts), so the tab comes back to the same card, face down.
-  import { onMount, untrack } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import LoadError from '#lib/components/ui/LoadError.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import PhraseCard from './PhraseCard.svelte';
@@ -24,8 +24,8 @@
   import { online } from '#lib/ui-state/online.svelte.ts';
   import type { Who } from '#lib/types.ts';
 
-  /** On its tab: the sheet's title, no ‹; pushed over a lesson with nothing to play: フレーズ, ‹ back to it. */
-  let { onhome, onclose, onback = null, title = s('title'), backTo, closes }: { onhome: () => void; onclose: () => void; onback?: (() => void) | null; title?: string; backTo?: string; closes?: string } = $props();
+  /** On its tab: the sheet's title and its tools (⚙), no ‹; pushed over a lesson with nothing to play: フレーズ, ‹ back to it. */
+  let { onhome, onclose, onback = null, title = s('title'), backTo, closes, tools = null }: { onhome: () => void; onclose: () => void; onback?: (() => void) | null; title?: string; backTo?: string; closes?: string; tools?: Snippet | null } = $props();
 
   const me = untrack(() => (week.model?.me ?? 'A') as Who);
   const today = untrack(() => localDateAt(week.model?.now ?? Date.now()));
@@ -104,7 +104,7 @@
 </script>
 
 <section class="screen" data-en-phrases-tab>
-  <div class="top"><NavBar pad {title} {onback} {backTo} {onclose} {closes} /></div>
+  <div class="top"><NavBar pad {title} {onback} {backTo} {onclose} {closes} trailing={tools} /></div>
   <div class="body sheet-scroll">
     {#if ended}
       <article class="card pad end" data-en-deck-end>

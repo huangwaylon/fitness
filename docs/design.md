@@ -138,6 +138,7 @@ One rule app-wide (`ui/nav.test.ts`; its v2 rules list the files still breaking 
 - **Buttons:** `ui/NavButton` (`.disc`, 32 in 44); over a map or the world `float` (`--disc-world` 44 in 48, the
   object's edge, `--sh-float`; top `--hud-top`, sides `--chrome-x` past the safe area); no words but the title.
 - **Tabs:** `TabBar` for sibling sections, `Segmented` for views of the same content; the same bar tools on every tab;
+  設定 a ⚙'s level, never a tab;
   the shown tab remembered for the session (`ui-state/tabs.svelte.ts` rememberTab), a lazySheet's ask read once
   (`take()`); a tap on the shown tab scrolls it to the top.
 - **Forms and confirms:** a form is ✕ + one verb in the slim footer bar (Sheet `verb`: 48 with its padding, above the
@@ -163,8 +164,10 @@ rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
   `Tick`, `StatStrip`, `PhotoBand`, `ProgressBar`, `ActionSheet`, `LoadError` (a failed load's one string
   「読み込めませんでした」, its cause in brackets: （オフライン）), `PhotoPager`
   (photos full screen: a place's, a trail's). **A text field focused:** the one 3px `--focus` ring
-  (`.input`, `.input-box` round a search's input); お金 its accent inside `.fin`. **Controls:** `Segmented` one of ≤ 6,
-  `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected = yuzu. **Can't act** (theme.css, no local look): a
+  (`.input`, `.input-box` round a search's input); お金 its accent inside `.fin`. **Language:** `Segmented` s
+  日本語 | English (/pair; 設定 a select, お金 its own), the viewer's bar 日本 | EN (its title centred at 375); each name
+  its `lang`. **Controls:** `Segmented` one of ≤ 6, `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected =
+  yuzu. **Can't act** (theme.css, no local look): a
   `.btn` or `.chip` sunk, a `.disc` keeps its disc with the glyph faded. **Steppers** (‹ › 今日): `.disc` + Icon 20, 今日
   `.disc.pill`. A row's bare ✕/🗑: `.icon-btn`. **Heads:** a card's title `.card-title` (18, the `.hcard`'s), a group's
   inside a card `.group-head` (15), a section outside the cards `.sec-label`.
@@ -466,8 +469,9 @@ every goal; a sky tap adds one; ≤ 4 bursts.
 旅行 ([travel.md](travel.md)): `travel/TravelSheet.svelte`. <a id="offline-maps"></a>**Offline maps**:
 `offline/SaveButton`, `travel/OfflineMaps`.
 
-- **A trip** (`travel/TripView.svelte`, the app's and the friends' viewer's: `src/pub/trips/TripShare.svelte` hands it
-  the read-only parts): 日程 · 地図 · 準備 · 持ち物.
+- **The list** (`travel/TripList`, the viewer's too): no tab bar; 共有, ⚙ (`travel/TravelSettings`).
+- **A trip** (`travel/TripView`; the viewer's `src/pub/trips/TripShare.svelte` hands it read-only parts):
+  日程 · 地図 · 準備 · 持ち物.
 - **日程** (`travel/Itinerary.svelte`): every day on one page, a boarding pass each (its stub held at the top); a stop:
   arrival, place, one line of how we got there, 「泊」, **未予約** in bold; notes, km, sun, maps only on a tap. Each fact
   once a screen.

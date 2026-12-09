@@ -103,7 +103,7 @@ test('地図: the trip map, without オフライン用に保存 or the locate bu
   const map = page.locator('[data-travel-map]');
   await expect(map).toHaveAttribute('data-focus', '3');
   await expect(map).toHaveAttribute('data-selected', 's3-2');
-  await expect(page.locator('[data-offline-save], [data-offline-maps], [data-travel-tab="settings"]')).toHaveCount(0);
+  await expect(page.locator('[data-offline-save], [data-offline-maps], [data-travel-settings-open]')).toHaveCount(0);
   await expect(map.locator('[data-locate]')).toHaveCount(0);
   await map.locator('[data-pin="s3-3"]').tap();
   await map.locator('[data-map-card="s3-3"] [data-map-go]').tap();

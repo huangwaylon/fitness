@@ -73,7 +73,8 @@ test('2b 旅行 a trip low in the list → 準備, a camp, 日程 → ‹ → th
   await island(page);
   await fromMenu(page, 'travel');
   const sheet = page.locator('dialog[open]'), list = sheet.locator('[data-trip-list]');
-  await sheet.locator('[data-trip="okinawa"]').scrollIntoViewIfNeeded();
+  // (the list scrolled down to its last pass, past where it opens: no tab bar under it, okinawa's is in view at once)
+  await sheet.locator('[data-trip="seattle"]').scrollIntoViewIfNeeded();
   const was = await list.evaluate((el) => el.scrollTop);
   expect(was, 'the list scrolled to the row').toBeGreaterThan(0);
   await sheet.locator('[data-trip="okinawa"]').click();
@@ -210,8 +211,14 @@ test('6 英語 すごろく → /sugoroku → ‹ 英語 → 英語 on すごろ
   await fromMenu(page, 'english');
   await expectLands(page, { sheets: 1, title: 'English Study', canBack: false });
   const en = page.locator('dialog[open] [data-english]');
+  // the same bar tools on every tab: ⚙ before ✕
+  const gear = page.locator('dialog[open] [data-english] .navbar [data-en-gear]');
+  await expect(gear).toBeVisible();
+  await page.locator('dialog[open] [data-en-tab="phrases"]').click();
+  await expect(gear).toBeVisible();
   await page.locator('dialog[open] [data-en-tab="game"]').click();
   await expect(en).toHaveAttribute('data-level', 'game');
+  await expect(gear).toBeVisible();
   // a game on its own screen (one entry pushed from the island's)
   const was = await page.evaluate(() => history.length);
   await page.locator('dialog[open] [data-sg-new]').click();

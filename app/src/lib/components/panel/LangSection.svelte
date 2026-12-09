@@ -11,7 +11,8 @@
 <label class="prow lang">
   <select data-pick="lang" aria-label={t('panel.lang')} value={i18n.locale} data-sfx="none"
     onchange={(e) => { const l = e.currentTarget.value as Locale; if (l !== i18n.locale) setLanguage(l); }}>
-    {#each LANGS as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
+    <!-- (each name in its own voice for VoiceOver) -->
+    {#each LANGS as o (o.id)}<option value={o.id} lang={o.id}>{o.label}</option>{/each}
   </select>
   <span class="chev down" aria-hidden="true"></span>
 </label>

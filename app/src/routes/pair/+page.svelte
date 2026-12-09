@@ -17,7 +17,7 @@
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
   import { replaceUrl } from '#lib/ui-state/leave.ts';
-  import Icon from '#lib/components/ui/Icon.svelte';
+  import Segmented from '#lib/components/ui/Segmented.svelte';
 
   let code = $state('');
   let busy = $state(false);
@@ -25,6 +25,9 @@
   let standalone = $state(true);
 
   const ready = $derived(isKey(code));
+  /** The language switch: the friends' viewer's look (pub/LangSwitch: Segmented s), the app's names (設定's, お金's), each
+   *  read in its own voice; the app's locale. */
+  const LANGS = [{ id: 'ja', label: '日本語', lang: 'ja' }, { id: 'en', label: 'English', lang: 'en' }] as const;
 
   onMount(() => {
     standalone = isStandalone();
@@ -71,9 +74,7 @@
      bottom padding so it can scroll, and on focus the whole form (field + つなぐ) scrolls to just above the keyboard
      (data-kb-scroll). No transform and no sticky lift: either would move the button over the art or the field. -->
 <main class="pair sheet-copy" {@attach withKeyboardInset}>
-  <button type="button" class="lang" data-sfx="tick" onclick={() => setLocale(i18n.locale === 'ja' ? 'en' : 'ja')}>
-    <Icon name="globe" size={18} />{i18n.locale === 'ja' ? 'English' : '日本語'}
-  </button>
+  <div class="lang"><Segmented items={LANGS} value={i18n.locale} label={t('pair.lang')} attr="pair-lang" size="s" onpick={setLocale} /></div>
 
   <div class="port" aria-hidden="true"><OfficialArt key="deco/airport" width="100%" eager /></div>
 
@@ -118,11 +119,8 @@
     gap: 14px; position: relative;
     padding: calc(var(--ui-top) + 60px) calc(var(--side) + var(--safe-right)) calc(var(--safe-bottom) + 20px + var(--kb, 0px)) calc(var(--side) + var(--safe-left));
   }
-  .lang {
-    position: absolute; top: calc(var(--ui-top) + 8px); right: calc(var(--side) + var(--safe-right)); cursor: pointer; min-height: 44px; padding: 0 14px;
-    display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: var(--r-btn); background: var(--c-card); color: var(--c-ink);
-    box-shadow: var(--sh-obj); font: 700 var(--fs-body)/1 var(--font-ui);
-  }
+  /* top-right, as the viewer's title bar has it (a 48px bar's middle) */
+  .lang { position: absolute; top: calc(var(--ui-top) + 8px); right: calc(var(--side) + var(--safe-right)); min-height: 44px; display: flex; align-items: center; }
   .port { width: 220px; margin: 0 auto; }
   /* しずえ's only instruction here: always room for 2 lines, also on compact screens. */
   .pair :global(.talk) { --talk-lines: 2; min-height: calc(var(--pair-host) + 4px); }
