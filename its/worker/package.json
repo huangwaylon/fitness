@@ -8,7 +8,7 @@
     "knip": "knip",
     "test": "vitest run",
     "dev": "wrangler dev",
-    "deploy": "sh scripts/deploy.sh",
+    "deploy": "sh ../../relay/scripts/deploy.sh",
     "its:logs": "node scripts/its-logs.ts",
     "vapid:keys": "node scripts/vapid-keys.ts"
   },
