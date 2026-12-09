@@ -5,7 +5,6 @@
 // 1 km of its places. A trail (USGS or GSI raster): z12–13 within 3 km of its track, z14–16 within 1 km, and a Japan
 // trail's reference trails (hiking/net.ts: never precached, so saved with its area). The zooms are the tiles' own (a
 // 256 px raster tile at z shows at the map's z − 1).
-import { flatM, M_LAT, mLon } from '#lib/contract/geo.ts';
 import { netPath } from '#lib/hiking/net.ts';
 import { TRAIL_SLUGS } from '#lib/hiking/slugs.ts';
 
@@ -59,6 +58,8 @@ export const OFM_MAX_BYTES = 50_000_000;
 /** All saved areas together (the user, 2026-11-07). */
 export const TOTAL_CAP_BYTES = 150_000_000;
 
+/** The earth's mean radius (m): the plan's distances (not contract/geo's 111,320 m a degree: see metres). */
+const R = 6_371_008.8;
 const rad = (d: number) => (d * Math.PI) / 180;
 const n2 = (z: number) => 2 ** z;
 export const tileX = (lon: number, z: number) => Math.min(n2(z) - 1, Math.max(0, Math.floor(((lon + 180) / 360) * n2(z))));
@@ -69,12 +70,20 @@ export const tileY = (lat: number, z: number) => {
 const lonOf = (x: number, z: number) => (x / n2(z)) * 360 - 180;
 const latOf = (y: number, z: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n2(z)))) * 180) / Math.PI;
 
+/** Metres between two points (equirectangular on R: the distances here are a few km). Its own, not contract/geo's
+ *  flatM (111,320 m a degree against R's 111,195): which tiles a saved area holds, and its size, stay as saved
+ *  (flatM dropped a boundary tile from Talapus's plan, 91 → 90: offline.spec, 2026-12-09). */
+function metres(a: LonLat, b: LonLat): number {
+  const k = Math.cos(rad((a[1] + b[1]) / 2));
+  return R * Math.hypot(rad(b[0] - a[0]) * k, rad(b[1] - a[1]));
+}
+
 /** The points along a line, at most `step` m apart (a lone point: itself). */
 function along(line: readonly LonLat[], step: number): LonLat[] {
   const out: LonLat[] = line.length ? [line[0]] : [];
   for (let i = 1; i < line.length; i++) {
     const a = line[i - 1], b = line[i];
-    const n = Math.ceil(flatM(a, b) / step);
+    const n = Math.ceil(metres(a, b) / step);
     for (let k = 1; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
   }
   return out;
@@ -82,13 +91,13 @@ function along(line: readonly LonLat[], step: number): LonLat[] {
 
 /** The tiles at `z` within `m` metres of `p` (the tile's nearest point to it). */
 function near(p: LonLat, m: number, z: number, into: Set<string>): void {
-  const dLat = m / M_LAT, dLon = m / Math.max(0.01 * M_LAT, mLon(p[1]));
+  const dLat = (m / R) * (180 / Math.PI), dLon = dLat / Math.max(0.01, Math.cos(rad(p[1])));
   const x0 = tileX(p[0] - dLon, z), x1 = tileX(p[0] + dLon, z), y0 = tileY(p[1] + dLat, z), y1 = tileY(p[1] - dLat, z);
   for (let x = x0; x <= x1; x++) {
     for (let y = y0; y <= y1; y++) {
       const w = lonOf(x, z), e = lonOf(x + 1, z), n = latOf(y, z), s = latOf(y + 1, z);
       const q: LonLat = [Math.min(e, Math.max(w, p[0])), Math.min(n, Math.max(s, p[1]))];
-      if (flatM(p, q) <= m) into.add(`${z}/${x}/${y}`);
+      if (metres(p, q) <= m) into.add(`${z}/${x}/${y}`);
     }
   }
 }

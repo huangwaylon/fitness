@@ -81,7 +81,7 @@ const ALLOW: Record<string, string[]> = {
   // search's key (food/text.ts), the payload's contract, a locale's type, the phone's key and the relay's URL (sync)
   places: ['contract', 'food', 'i18n', 'sync'],
   // (hiking: a trail's net file saved with its area, plan.ts planTrail)
-  offline: ['contract', 'travel', 'sync', 'hiking'],
+  offline: ['travel', 'sync', 'hiking'],
   // ボット's ジム (docs/bots.md): the gym bot's /status, read and worded for its page, and its
   // /gym/config with the member key (the guards: contract/guards.ts)
   gym: ['i18n', 'sync', 'contract', 'bots'],
