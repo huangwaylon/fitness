@@ -42,7 +42,7 @@
       {@const nights = c.chips.filter((x) => x.pick)}
       <li>
         <button type="button" class="row camp" data-camp={c.id} data-sfx="open" onclick={() => show(c)}>
-          {#if c.photo}<img class="th" src={staticUrl(c.photo.src)} alt="" width="48" height="48" loading="lazy" decoding="async" {@attach photoFallback} />{:else}<span class="th none-ph"><Icon name="tent" size={20} /></span>{/if}
+          {#if c.photo}<img class="th" src={staticUrl(c.photo.src)} alt="" width="48" height="48" loading="lazy" decoding="async" {@attach photoFallback} />{:else}<span class="th photo-ph"><Icon name="tent" size={20} /></span>{/if}
           <span class="tx">
             <span class="nm guide"><Txt l={c.name} {note} />{#each nights as n, i (i)}<span class="sticker"><Txt l={n.text} {note} /></span>{/each}</span>
             <span class="sb guide"><Txt l={c.sub} {note} /> · {c.fromMin === undefined ? t('travel.camps.ferry') : t('travel.camps.drive', { min: c.fromMin })}</span>
@@ -68,9 +68,9 @@
   .list li { position: relative; }
   .list li + li::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1.5px dashed var(--stitch); z-index: 1; pointer-events: none; }
   .camp { width: 100%; }
-  .th { width: 48px; height: 48px; flex: none; border-radius: var(--r-chip); object-fit: cover; background: var(--ctl-off); }
+  .th { width: 48px; height: 48px; flex: none; border-radius: var(--r-chip); }
+  img.th { object-fit: cover; background: var(--ctl-off); }
   /* an outer-island site: no photo of ours */
-  .none-ph { display: grid; place-items: center; color: var(--text-soft); }
   .tx { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: start; }
   .nm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font: 700 var(--fs-body)/1.3 var(--font-ui); }
   .sb { font-size: var(--fs-s); color: var(--text-soft); }

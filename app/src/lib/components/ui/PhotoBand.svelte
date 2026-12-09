@@ -1,8 +1,8 @@
 <script lang="ts">
-  // A photo band (docs/design.md "Unified kit"): a photo across the sheet, `height` px (a trip's hero 150, a trail's
-  // card 120), a soft dark gradient at its foot for the words over it (`children`), and `nav` laid over its top (a
-  // NavBar over). The wedding banner keeps its own markup on this frame.
-  //   <PhotoBand src={trip.photo} height={150}>{#snippet nav()}<NavBar over … />{/snippet}<h2>{trip.title}</h2></PhotoBand>
+  // A photo band (docs/design.md "Unified kit"): a photo across the sheet, `height` px (トレイル's 予定 card: 120), a soft
+  // dark gradient at its foot for the words over it (`children`), and `nav` laid over its top (a NavBar over). The
+  // wedding banner and 旅行's hero (travel/Pass) keep their own markup.
+  //   <PhotoBand src={pic} height={120}>{#snippet nav()}<NavBar over … />{/snippet}<h2>{name}</h2></PhotoBand>
   import { photoFallback } from './photoFallback.ts';
   import type { Snippet } from 'svelte';
 

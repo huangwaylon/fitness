@@ -243,7 +243,7 @@ test('by hand as the guest, offline (no track: the plain page; on the record onc
   await dayAndNight(g, 'trail-user-plain', info.project.name);
   await view(g).locator('.nav.back')[how]();
   expect(await sectionOf(g, 'いつか行く山')).toBe('planned');
-  await expect(mine(g).locator('.band.ph')).toHaveCount(1);
+  await expect(mine(g).locator('.band.photo-ph')).toHaveCount(1);
   await dayAndNight(g, 'trail-user-list-planned', info.project.name);
   // YAMAP's link needs the network
   await add(g, how, 'yamap');

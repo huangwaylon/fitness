@@ -105,7 +105,7 @@
             {#if pic}
               <PhotoBand src={pic} height={120}>{@render foot()}</PhotoBand>
             {:else}
-              <div class="band ph"><Icon name="mountain" size={32} /><div class="foot">{@render foot()}</div></div>
+              <div class="band photo-ph"><Icon name="mountain" size={32} /><div class="foot">{@render foot()}</div></div>
             {/if}
             <span class="sticker lvl {DIFF_TONE[t.diff]}">{pick(DIFF[t.diff], L)}</span>
             {#if !t.user}<span class="atag"><AccessBadges slug={t.slug} /></span>{/if}
@@ -121,7 +121,7 @@
               {#if pic}
                 <img class="thumb" src={pic} alt="" loading="lazy" decoding="async" {@attach photoFallback} />
               {:else}
-                <span class="thumb ph" data-missing><Icon name="mountain" size={24} /></span>
+                <span class="thumb photo-ph" data-missing><Icon name="mountain" size={24} /></span>
               {/if}
               <span class="txt">
                 <span class="name">{pick(t.name, L)}</span>
@@ -176,7 +176,8 @@
   .hit:focus-visible { outline-offset: -3px; }
   /* a compact row: a 56px thumb, three lines, the level's sticker */
   .row.trail { width: 100%; padding: 8px 12px 8px 8px; text-align: start; }
-  .thumb { flex: none; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--ctl-off); }
+  .thumb { flex: none; width: 56px; height: 56px; border-radius: 10px; }
+  img.thumb { object-fit: cover; background: var(--ctl-off); }
   .txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
   .txt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .row .name { font: 700 var(--fs-body)/1.25 var(--font-ui); color: var(--text); }
@@ -184,8 +185,7 @@
   .fig { font: 600 var(--fs-s)/1.3 var(--font-num); color: var(--text); font-variant-numeric: tabular-nums; }
   .row .sticker { flex: none; align-self: center; }
   /* a registered hike's photo: the paper placeholder (ui/photoFallback's look) with a mountain */
-  .ph { display: grid; place-items: center; background: var(--c-paper); color: #A88B68; }
-  .band.ph { position: relative; height: 120px; place-items: start center; padding-top: 22px; overflow: hidden; }
-  .band.ph .foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 12px 9px; color: var(--c-ink); }
+  .band.photo-ph { position: relative; height: 120px; place-items: start center; padding-top: 22px; overflow: hidden; }
+  .band.photo-ph .foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 12px 9px; color: var(--c-ink); }
   .none { margin: 32px 16px; text-align: center; color: var(--text-soft); font-size: var(--fs-s); }
 </style>
