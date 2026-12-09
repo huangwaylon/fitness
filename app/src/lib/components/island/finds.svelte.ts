@@ -20,7 +20,7 @@
 //   ?find=bottle | washed | fragment | mushroom | rare-mushroom (dev or test mode): a bottle, a bottle washing in 1.5 s
 //   after the island opens, this morning's fragments, a mushroom now, or the next dig spot's rare mushroom (the e2e's
 //   hooks); ?seed= varies the island's seed.
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
 import { showCatch } from './catchCard.ts';
 import { timers } from './timers.ts';
 import { hook, islandSeed } from '#lib/world/devHooks.ts';

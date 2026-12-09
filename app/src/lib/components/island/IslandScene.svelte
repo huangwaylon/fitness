@@ -111,8 +111,8 @@
   import { emptySpots, piecesOn, swapsOn } from '#lib/world/fixedDecor.ts';
   import { islandSeed } from '#lib/world/devHooks.ts';
   import { ARCH, DECOR_SLOTS, SCENERY } from '#lib/world/world.ts';
-  import { echo3d } from './echo3d.ts';
-  import { fx3d } from '#lib/world/fx3d.ts';
+  import { echo3d } from './to3d.svelte.ts';
+  import { fx3d } from './to3d.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
 
   interface Props {
@@ -546,7 +546,7 @@
   }
 
   // ---- tap-to-walk (spec §4): a tap on the ground sends my villager there; a cream ring marks the spot ----
-  /** The cream ring where a tap sent a villager (`partner`: theirs, from their phone): the 3D island's (fx3d.ts). */
+  /** The cream ring where a tap sent a villager (`partner`: theirs, from their phone): the 3D island's (to3d.svelte.ts fx3d). */
   const ring = (x: number, z: number, partner = false) => void fx3d('ring', x, z, 0, { v: partner ? '#ddefff' : undefined });
   /** SceneTaps' last step: the tap landed on the ground at (x, z) and nothing else took it. A tap at a building's foot
    *  knocks at its door (walk there, then its line). */

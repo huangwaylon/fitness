@@ -1,7 +1,7 @@
 <script lang="ts">
   // Seasonal particles (design.md "Particles and events"; ≤ 3 in the idle budget): cherry-blossom petals, autumn maple
   // leaves (2, 3 in festival week), snowflakes on a snow day (3): which and how many, for the 3D island to draw
-  // (ambient3d.svelte.ts); summer nights get our fireflies over the grass in front of the camera where it settled
+  // (to3d.svelte.ts ambient3); summer nights get our fireflies over the grass in front of the camera where it settled
   // (mode="fireflies"), and on Toy Day (Dec 24) the same mode sets two presents beside the goal trees: the 3D island's
   // things, no DOM.
   import type { Season } from '#lib/ui-state/theme.svelte.ts';
@@ -11,7 +11,7 @@
   import { scenePreview } from '#lib/ui-state/preview.svelte.ts';
   import { useWorld } from './camera.svelte.ts';
   import { thing, things3 } from '../world3d/things3.ts';
-  import { ambient3 } from './ambient3d.svelte.ts';
+  import { ambient3 } from './to3d.svelte.ts';
   import { HOMES, onGrass, surfaceAt, type Pt } from '#lib/world/world.ts';
   import { site } from './site.svelte.ts';
 
@@ -38,7 +38,7 @@
   );
   const count = $derived(quiet ? (kind ? 1 : 0) : kind === 'petal' || kind === 'maple-leaf' ? (festival ? 3 : 2) : kind === 'snowflake' ? 3 : 0);
   const w = useWorld();
-  // the 3D island draws the fall itself (ambient3d.svelte.ts)
+  // the 3D island draws the fall itself (to3d.svelte.ts ambient3)
   $effect(() => {
     if (mode !== 'fall' || !w.rest.three) return;
     ambient3.kind = kind;

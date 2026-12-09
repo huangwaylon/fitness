@@ -13,7 +13,7 @@
   import { sceneSfx } from './sceneTaps.ts';
   import { timers } from './timers.ts';
   import { VILLAGER } from './scene.ts';
-  import { fx3d } from '#lib/world/fx3d.ts';
+  import { fx3d } from './to3d.svelte.ts';
 
   let { view, people, date }: { view: WeekView; people: PersonId[]; date: string } = $props();
 

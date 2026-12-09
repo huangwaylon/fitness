@@ -155,7 +155,7 @@ export type GoalRow = {
   fruit: { f: string; stage: string; up: boolean; dropping: boolean; grey: number; id3: string; at: readonly [number, number, number] }[];
 };
 
-/** The 3D island's effects as they fired (fx3d.ts: a tap's ring, the high five's zap, a splash, …), oldest first, the
+/** The 3D island's effects as they fired (to3d.svelte.ts fx3d: a tap's ring, the high five's zap, a splash, …), oldest first, the
  *  last `max`: what a spec waits for, however briefly it showed. `at`: the page's clock (ms). */
 export type FxSeen = { kind: string; x: number; z: number; v: string | null; at: number };
 export function fxLog(max = 200) {

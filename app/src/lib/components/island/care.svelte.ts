@@ -27,8 +27,8 @@ import { world as shared } from '#lib/store/world.svelte.ts';
 import { taken as takenBy, takenIds } from '#lib/sync/world-day.ts';
 import { untrack } from 'svelte';
 import { SHOWN, bareRect, drawn3, hitRect, hitSources, pick, type Seen } from './hitbox.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
-import { echo3d } from './echo3d.ts';
+import { fx3d } from './to3d.svelte.ts';
+import { echo3d } from './to3d.svelte.ts';
 import { theme } from '#lib/ui-state/theme.svelte.ts';
 import { site } from './site.svelte.ts';
 

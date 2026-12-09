@@ -17,7 +17,7 @@ import { WATERED, greetOnce, wateredOn } from '#lib/world/sceneDay.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
 
 /** A wild flower as shown today: its art key (a hybrid's colour in its spot), its tap area's height and its model's
  *  width (u). */

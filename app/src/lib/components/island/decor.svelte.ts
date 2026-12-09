@@ -16,13 +16,13 @@ import { livePos } from '../motion/director.svelte.ts';
 import { playSpotOf, yawTo } from './sitting.ts';
 import { startPlay } from './islandPlay.ts';
 import { archTiles, walkable } from '#lib/layout/nav.ts';
-import { echo3d } from './echo3d.ts';
+import { echo3d } from './to3d.svelte.ts';
 import { site } from './site.svelte.ts';
 import { layout } from '#lib/store/layout.svelte.ts';
 import { objMid } from '#lib/layout/model.ts';
 import { isOutdoor } from '#lib/layout/outdoor.ts';
 import { castMe } from '#lib/ui-state/cast.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
 import { tap, type Tap3 } from '../world3d/things3.ts';
 import { familyOf, gadgetOf, insideOf, isGadget, isInstrument, playFrom, PLAY_MS, type Instrument } from '../tent/toggles.ts';
 

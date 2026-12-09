@@ -34,7 +34,7 @@ export interface M3 {
   grey?: number;
   /** Hidden in 3D for now (a fallen fruit mid-drop). */
   off?: boolean;
-  /** Its instance's name (a reaction's echo finds it: echo3d.ts; a mover keeps it as it goes). */
+  /** Its instance's name (a reaction's echo finds it: to3d.svelte.ts echo3d; a mover keeps it as it goes). */
   id: string;
   /** A move to a new spot eases over this long (a critter's walk between its waypoints, as its CSS transition). */
   ms?: number;
@@ -46,7 +46,7 @@ export interface M3 {
    *  water (world3d/swim.ts). */
   wet?: () => { x: number; z: number } | undefined;
   /** It gives off a flourish every `every` ms where it is (a dive spot's bubbles, a firefly, the campfire's flames):
-   *  fx3d.ts' kinds; with no model of its own (`key` ''), only that. `hold`: one flourish held as long as it's shown,
+   *  to3d.svelte.ts Fx3; with no model of its own (`key` ''), only that. `hold`: one flourish held as long as it's shown,
    *  following it (a light: Wisp's glow, a candle's flame, the pair's heart float); `art`: an `art` one's picture. */
   emit?: { kind: string; every: number; v?: string; size?: number; lift?: number; art?: string; hold?: true };
   /** A line from this point (world x, z, lift) to it: a fishing line, a bagworm's thread. */

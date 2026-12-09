@@ -10,6 +10,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 as V3, type Vector3, type Material, type Mesh, type Object3D } from 'three';
 import { turn, wrapAngle } from '#lib/math.ts';
 import { islandProp } from './props3d.ts';
+import { memo } from '#lib/once.ts';
 import { NH_LIFT } from './blank.ts';
 import { VILLAGER_S, type Villager3D } from '../villager3d/villager3d.ts';
 import { loopNow } from '../villager3d/loopClock.ts';
@@ -393,14 +394,8 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
    *  island, as the villager it's put on: props3d.ts), in the head bone's space (model units: the villager's own scale
    *  already on it). */
   const worn = new Map<string, Promise<Object3D | null>>();
-  const wearOf = (key: string): Promise<Object3D | null> => {
-    let p = worn.get(key);
-    if (!p) {
-      p = islandProp(key, { lift: liftL }).then((pr) => pr && (pr.scene.scale.setScalar(pr.key.s / VILLAGER_S), pr.scene));
-      worn.set(key, p);
-    }
-    return p;
-  };
+  const wearOf = (key: string): Promise<Object3D | null> =>
+    memo(worn, key, () => islandProp(key, { lift: liftL }).then((pr) => pr && (pr.scene.scale.setScalar(pr.key.s / VILLAGER_S), pr.scene)));
   // NH's rod in ahead of the first cast (its model's fetch and parse took seconds on a slow phone and on CI's software
   // GL: the line could be out and gone before it was in hand); after the time of day's lift is set (Island3D, at once)
   if (fishing) setTimeout(() => void (disposed || wearOf('tools/rod')), 0);

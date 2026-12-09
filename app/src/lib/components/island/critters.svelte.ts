@@ -14,7 +14,7 @@
 //   `&swim=still`, the e2e's default: a shadow of it never dawdles off its spot; a fish's spot and kind seeded by the
 //   hook and the island seed, `&dice=<seed>` another);
 //   ?sea=<id>|pearl: a bubble spot; ?flea: a tap on my villager always sends a flea off it.
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
 import { angle, angling, nibbled } from '../world3d/fishing3d.ts';
 import { NOTICE_U, cast as castLine, due, pull, step as stepLine, type Around, type Line as MyLine, type Plan, type Step } from '#lib/world/fishing.ts';
 import { moveFast, pace, type CritKind } from '../world3d/pace.ts';

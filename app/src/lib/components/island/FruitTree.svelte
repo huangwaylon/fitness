@@ -46,8 +46,8 @@
   import { partnerTurnTo, turnTo } from './avatar.ts';
   import { world as shared } from '#lib/store/world.svelte.ts';
   import { taken as takenBy } from '#lib/sync/world-day.ts';
-  import { fx3d } from '#lib/world/fx3d.ts';
-  import { echo3d } from './echo3d.ts';
+  import { fx3d } from './to3d.svelte.ts';
+  import { echo3d } from './to3d.svelte.ts';
   import { GOAL_TREES, offBuildingsAt } from '#lib/world/world.ts';
   import { site } from './site.svelte.ts';
   import { recordGoods } from '#lib/store/actions.ts';

@@ -40,9 +40,7 @@
   import { jst, minuteNow } from '#lib/time/clock.ts';
   import { LAMP_GLOW, type Piece } from '#lib/world/fixedDecor.ts';
   import type { Scenery } from '#lib/world/world.ts';
-  import { listen3d, listenPose3d } from '../island/echo3d.ts';
-  import { listenFx3 } from '#lib/world/fx3d.ts';
-  import { ambient3 } from '../island/ambient3d.svelte.ts';
+  import { ambient3, echoes3, onFx3, poses3 } from '../island/to3d.svelte.ts';
   import PLACES from '#lib/world/models.json' with { type: 'json' };
   import { createIsland, islandRenderer, type At, type Island3 } from './engine.ts';
   import { endZooms, fitZoomEnds } from './islandCam.ts';
@@ -853,7 +851,7 @@
     return moving;
   }
 
-  // ---- the season's fall (Particles' rules: ambient3d.svelte.ts): that many falling round the camera ----
+  // ---- the season's fall (Particles' rules: to3d.svelte.ts ambient3): that many falling round the camera ----
   let fallNext = 0;
   function fall(e: Island3, t: number) {
     const { kind, count } = ambient3;
@@ -1277,7 +1275,7 @@
     });
     // the island's reactions (fx3d): the e2e's log of them (__world3d.fxLog)
     fxFired = testHooks() ? fxLog() : null;
-    listenFx3((kind, x, z, lift, o) => {
+    const offFx = onFx3(({ kind, x, z, lift, o }) => {
       fxFired?.add(kind, x, z, o.art ?? o.v, performance.now());
       // (under a sheet no frame runs to end a flourish: the glints' timers went on adding parts, thousands in a long
       // sheet, all dropped on the first frame back; a held one follows its source and comes back with it)
@@ -1286,7 +1284,7 @@
     });
     // (an angler's step: a frame at once, the 「！」 popped in with the bite however idle the island was)
     onAngle(() => e.kick());
-    listenPose3d((id, key) => e.things.swap(id, key ? (keyModel(key)?.m ?? null) : null));
+    const offPose = poses3.on(({ id, key }) => e.things.swap(id, key ? (keyModel(key)?.m ?? null) : null));
     // the layout changed (the editor, a phone's もようがえ): the ground's changed chunks rebuilt (site's own listener,
     // first, has re-derived world.ts and bumped site.rev: the objects, the homes and the ends follow in the day's effect)
     // The new ground's fields and bands are made in the fields' worker (fieldsPrime.ts, as at the launch: a whole river's
@@ -1314,9 +1312,9 @@
     // (a change that landed while the ground was being made ahead, before this listened: its chunks rebuilt now)
     if (groundLayout && !isNow(groundLayout)) rebuild(diffLayouts(groundLayout, layoutNow()).chunks);
     e.water(isWater);
-    listen3d((id, k) => {
-      if (e.things.has(id)) e.things.jiggle(id, k);
-      else e.cards.jiggle(`s:${id}`, k);
+    const offEcho = echoes3.on(({ id, strength }) => {
+      if (e.things.has(id)) e.things.jiggle(id, strength);
+      else e.cards.jiggle(`s:${id}`, strength);
     });
     const off = attachGestures(scene, e, { enabled, top: () => scene.getBoundingClientRect().top, left: () => scene.getBoundingClientRect().left });
     [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
@@ -1514,7 +1512,7 @@
       provideAreaGuards(null);
       boot = timed = null;
       offLayout();
-      listen3d(null);
+      offEcho();
       useIdlePainter(null);
       painter?.dispose();
       painter = null;
@@ -1524,8 +1522,8 @@
       b3 = null;
       p3?.dispose();
       p3 = null;
-      listenPose3d(null);
-      listenFx3(null);
+      offPose();
+      offFx();
       onAngle(null);
       off();
       ro.disconnect();

@@ -56,8 +56,8 @@
   import { partnerTurnTo, turnTo } from './avatar.ts';
   import { t } from '#lib/i18n/index.ts';
   import { onMount, tick, untrack } from 'svelte';
-  import { fx3d } from '#lib/world/fx3d.ts';
-  import { echo3d } from './echo3d.ts';
+  import { fx3d } from './to3d.svelte.ts';
+  import { echo3d } from './to3d.svelte.ts';
   import { pieceSpeaker, sceneryOf } from './scenery.svelte.ts';
   import type { SaySpeaker } from '#lib/world/say.ts';
   import { aboutLine, cropName, openPicker, popAt } from './farmUi.svelte.ts';
@@ -233,7 +233,7 @@
 
   $effect(() => clear);
 
-  /** A ground flourish, the 3D island's (fx3d.ts): a splash (a rare fish's leap: a second, bigger one), sand or grass
+  /** A ground flourish, the 3D island's (to3d.svelte.ts fx3d): a splash (a rare fish's leap: a second, bigger one), sand or grass
    *  kicked up, a bush's leaves, a fire's sparks, a watering (the can tipping over it, the drops, a sparkle; a rare
    *  butterfly or firefly: a glint over it). */
   function ground3(f: Omit<Fx, 'id'>) {

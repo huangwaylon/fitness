@@ -16,7 +16,7 @@ import { sceneSfx } from './sceneTaps.ts';
 import type { World } from './camera.svelte.ts';
 import { tap, thing, type Tap3 } from '../world3d/things3.ts';
 import PLACES from '#lib/world/models.json';
-import { pose3d } from './echo3d.ts';
+import { pose3d } from './to3d.svelte.ts';
 import { site } from './site.svelte.ts';
 import { sitLook } from './sitting.ts';
 import { footprint } from '#lib/world/nav.ts';

@@ -68,7 +68,7 @@ import { handOver, holding, markVeg, myAsk, vegDay } from './vegAsk.svelte.ts';
 import { vegGift, type VegRequest } from '#lib/world/vegRequest.ts';
 import { cropName } from './farmUi.svelte.ts';
 import { loadNames } from './catchLine.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
 
 /** The day Gulliver was woken this session (he stays up for it). */
 let wokeOn: string | null = null;

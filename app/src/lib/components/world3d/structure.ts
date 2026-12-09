@@ -11,6 +11,7 @@ import { lambertAll } from './home.ts';
 import { lean } from './release.ts';
 import { glbLoader, modelFailed } from './gltf.ts';
 import { familyUrl, siteDir } from './models3d.ts';
+import { memo } from '#lib/once.ts';
 
 const FAMILIES = (STRUCTURES as unknown as { families: Record<string, { min: number[]; max: number[]; v: string }> }).families;
 /** A bridge's or a stairs' variant → NH's model. */
@@ -56,9 +57,7 @@ const glbs = new Map<string, Promise<GLTF | null>>();
  *  lower ground; null when it can't load. */
 export async function buildStructure(p: StructurePlace, base?: string): Promise<Group | null> {
   const b = base ?? siteDir('room/structures/');
-  let g = glbs.get(p.family);
-  if (!g) glbs.set(p.family, (g = loader.loadAsync(familyUrl(b, p.family, FAMILIES[p.family]?.v)).then(lean, (e: unknown) => modelFailed('structure: model', p.family, e))));
-  const gl = await g;
+  const gl = await memo(glbs, p.family, () => loader.loadAsync(familyUrl(b, p.family, FAMILIES[p.family]?.v)).then(lean, (e: unknown) => modelFailed('structure: model', p.family, e)));
   if (!gl) return null;
   const root = gl.scene.clone(true);
   lambertAll(root, () => null, true);

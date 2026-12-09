@@ -59,7 +59,7 @@ import { partnerTurnTo, turnTo } from './avatar.ts';
 import { livePos } from '../motion/director.svelte.ts';
 import { tellPartner } from './partnerNews.ts';
 import { actorOf } from '#lib/ui-state/cast.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
 
 type Side = 'mine' | 'partner' | 'third';
 /** A tree shake's leavings as the e2e's hooks list them (things3 probes 'shakes'; Island3D adds each drop's box, its tap

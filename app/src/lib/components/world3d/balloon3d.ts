@@ -8,6 +8,7 @@ import {
   type MeshLambertMaterial, type Object3D
 } from 'three';
 import { islandProp } from './props3d.ts';
+import { memo } from '#lib/once.ts';
 import { NH_LIFT } from './blank.ts';
 import { softDisc } from './cards.ts';
 import { RIG, flying, rigAt } from '#lib/world/balloonFlight.ts';
@@ -34,22 +35,16 @@ export function createBalloon3(add: (o: Object3D) => () => void, heightOf: (x: n
   /** A model (once per art key), its materials the island's soft Lambert, set in a holder so its bottom is at the
    *  holder's origin (the balloon's knot; the present hangs from its top: `top`), `h` u tall. */
   const models = new Map<string, Promise<Object3D | null>>();
-  function model(key: string, h: number, top: boolean): Promise<Object3D | null> {
-    let p = models.get(key);
-    if (!p) {
-      p = islandProp(key, { lift: liftL, byColour: true }).then((pr) => {
-        if (!pr) return null;
-        mats.push(...pr.mats);
-        const b = pr.bounds, s = h / (b.max[1] - b.min[1]), holder = new Group();
-        pr.scene.scale.setScalar(s);
-        pr.scene.position.y = (top ? -b.max[1] : -b.min[1]) * s;
-        holder.add(pr.scene);
-        return holder;
-      });
-      models.set(key, p);
-    }
-    return p;
-  }
+  const model = (key: string, h: number, top: boolean): Promise<Object3D | null> =>
+    memo(models, key, () => islandProp(key, { lift: liftL, byColour: true }).then((pr) => {
+      if (!pr) return null;
+      mats.push(...pr.mats);
+      const b = pr.bounds, s = h / (b.max[1] - b.min[1]), holder = new Group();
+      pr.scene.scale.setScalar(s);
+      pr.scene.position.y = (top ? -b.max[1] : -b.min[1]) * s;
+      holder.add(pr.scene);
+      return holder;
+    }));
 
   const root = new Group();
   root.visible = false;

@@ -17,7 +17,7 @@ import type { World } from './camera.svelte.ts';
 import { thing, things3 } from '../world3d/things3.ts';
 import { blowOut, candlesOut } from '#lib/world/birthday.ts';
 import { MIN_HIT, SHOWN, grow, inside, type Seen } from './hitbox.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
 import { propBox, type Prop } from './deck.svelte.ts';
 
 /** The cake as the e2e's hooks have it (things3 probes 'cake'; Island3D adds `shown` by `id3`): `out` (its candles blown

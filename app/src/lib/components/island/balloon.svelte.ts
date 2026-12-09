@@ -16,7 +16,7 @@ import { surfaceAt } from '#lib/world/world.ts';
 import { site } from './site.svelte.ts';
 import { uiBoxes } from './placement.ts';
 import { buildingZones } from '#lib/layout/clear.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
 import { RIG, balloonModel, fallMs, flying, laneY, moveFlight, planFlight, popFlight, rigAt, setFlight, type Flight, type SkyView } from '#lib/world/balloonFlight.ts';
 import { chooseLanding, footprints, openGround, type LandView } from '#lib/world/presentLanding.ts';
 import { testHooks } from '#lib/ui-state/testMode.ts';
