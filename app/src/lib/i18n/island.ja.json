@@ -1,7 +1,5 @@
 {
   "common.later": "あとで",
-  "common.save": "保存",
-  "common.edit": "編集",
   "sync.syncing": "つうしんちゅう…",
   "sync.offline": "オフライン · タップで つなぐ",
   "sync.retryLabel": "オフライン · {time}に とどいた。タップで つなぐ",
@@ -447,7 +445,6 @@
   "zukan.kind.cast": "なかま",
   "cast.count": "{n}人",
   "panel.shares": "共有",
-  "common.done": "完了",
   "state.saveFailed": "あとでもう一度お試しください",
   "state.storageFull": "端末の空き容量がいっぱいです。記録は島に届きますが、同期が終わるまでアプリを開いたままにしてください",
   "state.storageUnavailable": "この端末には保存できません（プライベートブラウズ？）。同期が終わるまでアプリを開いたままにしてください",
