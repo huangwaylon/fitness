@@ -5,7 +5,8 @@ import { logCustom, removeCustom, saveCustom } from '#lib/store/meals.ts';
 import { count } from '#lib/sync/log.ts';
 import { customDraft, customItem, customOf, type CustomDraft } from './drafts.ts';
 import { isK, type LevelOf, type Picked, type Then } from './levels.ts';
-import { addedTo, type FoodFlowEnv } from './recipeFlow.svelte.ts';
+import type { FoodFlowEnv } from './recipeFlow.svelte.ts';
+import { addedTo, said, undoable } from './logFlow.svelte.ts';
 import { drainPhotos, keepPhoto } from './customPics.svelte.ts';
 
 export class CustomFlow {
@@ -79,14 +80,14 @@ export class CustomFlow {
       void keepPhoto(ph.img, ph.blob).then(drainPhotos);
       this.photo = { img: ph.img };
     }
-    e.said('food.my.saved', { name: v.n });
+    said('food.my.saved', { name: v.n });
     if (!l.then) return e.levels.backOver(isK('search')), true;
     const c: FoodCustom = { ...v, id: res.id, at: 0, who: e.me() };
     if ('meal' in l.then && !l.id) {
       // ほぞんして ついか: one serving logged too, back to the meal's search
       const r = logCustom({ customId: res.id, d: e.date(), m: l.then.meal, g: customGrams(c), u: c.u });
-      if (r.ok) e.said(...addedTo(l.then.meal)), count('act:food.add.custom');
-      return e.logged(r.id), true;
+      if (r.ok) said(...addedTo(l.then.meal)), count('act:food.add.custom');
+      return e.log.logged(r.id), true;
     }
     const p: Picked = { item: customItem(c), cid: res.id, sv: c.g === undefined };
     e.levels.swap('meal' in l.then ? { k: 'amount', meal: l.then.meal, ...p } : { k: 'ritem', ...p });
@@ -99,7 +100,7 @@ export class CustomFlow {
     if (c && removeCustom(id).ok) {
       count('act:food.my.remove');
       const { id: _id, at: _at, who: _who, ...v } = c;
-      this.#e.undoable('food.my.removed', { name: c.n }, () => void saveCustom(v));
+      undoable('food.my.removed', { name: c.n }, () => void saveCustom(v));
     }
     this.#e.levels.backOver(isK('search'));
   }
@@ -110,6 +111,6 @@ export class CustomFlow {
     if (!res.ok || !res.id) return;
     this.savedAs = this.#started = this.#key();
     this.#e.levels.swap({ k: 'custom', id: res.id, then: l.then, who: this.#e.me() });
-    this.#e.said('food.my.copied');
+    said('food.my.copied');
   }
 }
