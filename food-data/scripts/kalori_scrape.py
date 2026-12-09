@@ -21,7 +21,7 @@ older parser, a record without its shop's name, a retryable failure, --refetch-b
 final no-nutrition. A product
 held but in neither its (whole) listing nor the sitemap gets a gone line: its last record, listed false, gone true;
 so does one whose page is a 404 (once: asked again on a new lastmod), and every product of a shop off the index whose
-listing is a 404 (the shop removed). A product that stops giving a record (a final no-nutrition, failed for good)
+listing is a 404 or 410 (the shop removed). A product that stops giving a record (a final no-nutrition, failed for good)
 keeps its last one and isn't asked again at that lastmod.
 
 --data is gzip JSONL (plain without .gz), append-only, one line a fetch (record v2): {shop, id, url, lastmod,
@@ -54,6 +54,7 @@ MAX_ATTEMPTS = int(os.environ.get('MAX_ATTEMPTS', '3'))
 MAX_PASSES = int(os.environ.get('MAX_PASSES', '3'))
 MAX_NET_ERRORS = int(os.environ.get('MAX_NET_ERRORS', '10'))
 MAX_PAGES = 500
+GONE = (404, 410)       # a page or listing that says the thing is gone (410 Gone: kalori.jp's closed shops)
 REDISCOVER_H = 24       # without --since: a shop's listing walked again after this
 DRIFT_STREAK = 5        # pages in a row with kcal in the title and no table
 FIRST_FETCHES = 30      # product pages (200s) a run may answer without one record
@@ -64,7 +65,7 @@ PARSER_VERSION = 3
 RECORDS_FROM = 2        # records from this parser on stand; a line without `parser` is 2's (the test repo's scraper)
 NO_NUTRITION = 'no nutrition published'
 MAX_CHANGED, MAX_MISSING = 0.15, 0.05   # diff: the share of old products with changed values / gone or missing
-# canary pages (a 404 one is skipped: the product ended, not drift): a product with 推定 badges, a drink
+# canary pages (a gone one, 404/410, is skipped: the product ended, not drift): a product with 推定 badges, a drink
 CANARY_LISTING = 'fujisoba'
 CANARY_EST = ('fujisoba', '2764908')
 CANARY_DRINK = ('starbucks', '3106035')
@@ -536,7 +537,8 @@ class Shard:
                 sh['error'] = 'more than %d pages' % MAX_PAGES
                 return
             r = self.http.get(listing_path(slug, page))
-            if r is not None and r[0] == 404 and page == 1 and self.index and slug not in self.index:
+            # off the index, its listing a 404 or 410 Gone (pasela, 12-08: 410, so it sat as discovering for good)
+            if r is not None and r[0] in GONE and page == 1 and self.index and slug not in self.index:
                 self.remove_shop(slug)
                 return
             if r is None or (r[0] != 200 and not (r[0] == 404 and page > 1)):
@@ -567,7 +569,7 @@ class Shard:
             c['next_page'] = 1
 
     def remove_shop(self, slug):
-        """Off the index and its listing a 404: the shop left the site; its products gone, once."""
+        """Off the index and its listing a 404 or 410: the shop left the site; its products gone, once."""
         sh = self.shops[slug]
         sh.pop('crawl', None)
         sh.pop('error', None)
@@ -575,7 +577,7 @@ class Shard:
         for key, rec in sorted(self.have.items()):
             if rec['shop'] == slug and not rec.get('gone'):
                 self.mark_gone(key)
-        self.log('  %s: left the site (off the index, listing 404)' % slug)
+        self.log('  %s: left the site (off the index, listing gone)' % slug)
 
     # which products
     def before(self, at):
@@ -669,7 +671,7 @@ class Shard:
                     raise Stop('%d new no-nutrition marks (over %d), undone' % (len(self.new_nonut), cap), 5)
                 return
             status = what
-        elif r is not None and r[0] in (404, 410):   # final: gone (held) or missing; asked again on a new lastmod
+        elif r is not None and r[0] in GONE:   # final: gone (held) or missing; asked again on a new lastmod
             if key in self.have and not self.have[key].get('gone'):
                 self.mark_gone(key, lastmod)
             self.failures[key] = {'status': r[0], 'gone': True, 'attempts': MAX_ATTEMPTS, 'parser': PARSER_VERSION,
@@ -815,8 +817,8 @@ def check_canary(http, log=print):
     checked = []
     for (s, pid), need_est in ((CANARY_EST, True), (CANARY_DRINK, False)):
         status, html = page(product_path(s, pid))
-        if status == 404:
-            log('canary: %s/%s gone (404), skipped' % (s, pid))
+        if status in GONE:
+            log('canary: %s/%s gone (HTTP %d), skipped' % (s, pid, status))
             continue
         kind, what = classify(html) if status == 200 else ('failed', 'HTTP %d' % status)
         if kind != 'record' or not what['table'] or not what['shop_name'] \

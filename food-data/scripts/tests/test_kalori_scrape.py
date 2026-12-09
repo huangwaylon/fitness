@@ -452,6 +452,7 @@ class Site:
         self.queue = []      # the next answers' statuses, then normal ones
         self.retry_after = '0'
         self.no_links = False
+        self.closed = {}     # slug: the status its listing answers (a shop that left: 404 or 410)
         self.hits = []
         idx = fixture('shops_index.html')
         a = idx.index('<section')
@@ -522,6 +523,8 @@ class Site:
         if path in ('/sitemap-index.xml', '/sitemap-0.xml'):
             return 200, self.sitemap(path != '/sitemap-index.xml')
         m = re.match(r'^/ja/shops/([^/]+)/products/(?:page/(\d+)/)?$', path)
+        if m and m.group(1) in self.closed:
+            return self.closed[m.group(1)], self.missing
         if m and m.group(1) in self.shops:
             h = self.listing_page(m.group(1), int(m.group(2) or 1))
             return (200, h) if h else (404, self.missing)
@@ -745,9 +748,18 @@ class FakeSite(unittest.TestCase):
         self.assertEqual(cov['products']['sitemap_only_pending'], 0)
 
     def test_removed_shop(self):
+        self.removed_shop(404)
+
+    def test_removed_shop_410(self):
+        """kalori.jp answers a closed shop's listing 410 Gone (pasela, 12-08): removed like a 404, never left
+        discovering (the report's coverage --strict red 48133947247, 48216652389)."""
+        self.removed_shop(410)
+
+    def removed_shop(self, status):
         self.menu()
         self.assertEqual(self.scrape(), 0, self.log)
-        del self.site.shops['mame-cafe']   # off the index, its listing a 404, off the sitemap
+        del self.site.shops['mame-cafe']   # off the index, its listing gone, off the sitemap
+        self.site.closed['mame-cafe'] = status
         n = len(self.lines())
         self.assertEqual(self.scrape(), 0, self.log)
         self.assertEqual(sorted((r['id'], r['gone']) for r in self.lines()[n:]), [('201', True), ('202', True)])
@@ -755,6 +767,7 @@ class FakeSite(unittest.TestCase):
         self.settled()
         cov = self.cover()
         self.assertTrue(cov['complete'], cov)
+        del self.site.closed['mame-cafe']
         self.add('mame-cafe', '205', cat='convenience')   # back
         self.assertEqual(self.scrape(), 0, self.log)
         self.assertEqual(self.lines()[-1]['id'], '205')
