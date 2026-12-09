@@ -1,8 +1,8 @@
 # Island Fund: backend
 
 The record (a Durable Object's SQLite on the relay), the live room and the client's sync. The contract (tables, rows,
-replies, bounds) is `app/src/lib/contract/api.ts`, shared by the record (`relay/src/store.ts`) and the client; the relay
-imports only `app/src/lib/contract/` (`deps.test.ts`). Parts and routes: [architecture](architecture.md); operating:
+replies, bounds) is `app/src/lib/contract/api.ts`, shared by the record (`relay/src/store.ts`) and the client; from the app the relay
+imports only `app/src/lib/contract/` (`deps.test.ts`), and its-bot's GitHub App and Web Push code (`its/worker/src/`). Parts and routes: [architecture](architecture.md); operating:
 [runbook](ops/runbook.md); log and costs: [observability](ops/observability.md).
 
 ## Overview
