@@ -140,8 +140,12 @@ test('✓ saves the river to the east coast: one burst, the partner has it, the 
   expect(await kind(partner, 5, 24)).toBe('grass');
   expect(await kind(partner, 9, 24)).toBe('dirt');
   expect(await partner.evaluate(() => (window as unknown as { __layout: { obj(id: string): { x: number; z: number; f: number } } }).__layout.obj('bridge'))).toMatchObject({ x: 14, z: 24, f: 1 });
-  // its ground rebuilt from the fields' worker and swapped in (Island3D's layout listener: no long task on the phone)
-  await expect.poll(() => partner.evaluate(() => (window as unknown as { __world3d: { groundRev(): number } }).__world3d.groundRev()), { timeout: 10_000 }).toBeGreaterThan(0);
+  // its ground rebuilt from the fields' worker and swapped in (Island3D's layout listener: no long task on the phone),
+  // its tab in front as the partner's phone is (a tab behind the editor's: WebKit throttles its timers and frames, the
+  // rebuild late past the wait on a loaded runner; and the worker's answer may take its 4 s (fieldsPrime.ts) before the
+  // main thread makes the fields itself: 20 s for a 3-core runner's WebKit)
+  await partner.bringToFront();
+  await expect.poll(() => partner.evaluate(() => (window as unknown as { __world3d: { groundRev(): number } }).__world3d.groundRev()), { timeout: 20_000 }).toBeGreaterThan(0);
 
   // reloaded: the tool reads the same river from the tiles
   await page.reload();

@@ -1954,8 +1954,9 @@ for (const late of [false, true]) test(`‹ from くわしく: the chain menus c
   }
   await expect(s.locator('[data-food-shops]')).toBeVisible();
   await expect(s.locator('[data-food-open-more]')).toBeFocused();
-  await settled(page);
-  expect(Math.abs((await open.boundingBox())!.y - at)).toBeLessThan(2);
+  // (the row back where it was once the list's last layout is in: a loaded runner's WebKit laid the chips' row out a
+  // frame after the scroll was put back, the row 6 px low for a moment)
+  await expect.poll(async () => Math.abs((await open.boundingBox())!.y - at)).toBeLessThan(2);
 });
 
 // The balance views (docs/design.md "Gohan", the food review's approved features): each meal's protein chip (the leaf's at
