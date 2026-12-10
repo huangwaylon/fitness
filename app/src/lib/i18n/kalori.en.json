@@ -54,7 +54,7 @@
   "kalori.unknown": "Unknown",
   "kalori.sec.latest": "Last changes",
   "kalori.strip.legend.ok": "Published",
-  "kalori.strip.legend.avail": "Held",
+  "kalori.strip.legend.held": "Held",
   "kalori.strip.legend.fail": "Failed",
   "kalori.strip.merged": "published",
   "kalori.strip.held": "held",

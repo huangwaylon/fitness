@@ -103,17 +103,16 @@ export function xLabels(r: Range, plotW: number, today?: LocalDate, px = 46): XL
   return out;
 }
 
+/** A rounded number signed with a true minus (`−`), `+` above 0, `±` at 0, then `abs` of its size: the one way. */
+export const signed = (r: number, abs: (a: number) => string = String): string => (r < 0 ? '−' : r > 0 ? '+' : '±') + abs(Math.abs(r));
+
 /** `+12%` / `−8%` / `±0%` (a true minus sign). */
-export function pctText(c: number): string {
-  const r = Math.round(c * 100);
-  return `${r < 0 ? '−' : r > 0 ? '+' : '±'}${Math.abs(r)}%`;
-}
+export const pctText = (c: number): string => signed(Math.round(c * 100), (a) => `${a}%`);
 
 /** A change in the card's unit: `−0.4%`, `+0.2`, `±0.0 kg` (a true minus sign, one decimal); `–` when there's none yet. */
 export function deltaText(id: GoalId, d: number | null): string {
   if (d === null) return '–';
-  const r = Math.round(d * 10) / 10;
-  return (r < 0 ? '−' : r > 0 ? '+' : '±') + valueText(id, Math.abs(r), 1);
+  return signed(Math.round(d * 10) / 10, (a) => valueText(id, a, 1));
 }
 
 /** A bucket's title, for its callout: the day (formatDate: `11月4日（水）`), or a week's or month's days (`10/27–11/2`). */

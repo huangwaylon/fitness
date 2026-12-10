@@ -1,10 +1,9 @@
-// The Kalori scraper's status (docs/bots.md: ボット › 定期処理's メニューの更新 row, once its own tab): status.json on the `kalori-status` branch,
+// The Kalori scraper's status (docs/bots.md: ボット › 定期処理's メニューの更新 row): status.json on the `kalori-status` branch,
 // written by the scrape and merge workflows (the shape: their contract, `v: 1`; unknown fields and reason codes
 // tolerated), read raw from GitHub (public: no key), a failed read logged as kalori.fail; with the page's view helpers
 // so 定期処理's row (lib/jobs/status.ts, JobRow) stays thin. The verdict is the file's, but for 遅れ: the app's own clock says so too once the
 // scheduled run is a day overdue with no newer run (the workflows can't write a file when they never start).
-import { t } from '#lib/i18n/index.ts';
-import { formatNum } from '#lib/i18n/index.ts';
+import { formatNum, t } from '#lib/i18n/index.ts';
 import { isNum, isRec, isText, numOrNull } from '#lib/contract/guards.ts';
 import { DAY_MS } from '#lib/contract/tokyo.ts';
 import type { CardStrip, CellState, StripCell } from '#lib/strip.ts';
@@ -168,7 +167,6 @@ const overdue = (s: KaloriStatus, now: number): boolean => s.next !== null && no
 
 const TONE: Record<Verdict, BotTone> = { healthy: 'good', running: 'busy', held: 'warn', late: 'warn', failing: 'bad', none: 'idle' };
 const WORD: Record<Verdict, BotWord> = { healthy: 'healthy', running: 'fetching', held: 'held', late: 'late', failing: 'failing', none: 'none' };
-
 
 const isBand = (r: string): boolean => r.startsWith('band_');
 /** The bands of the changes themselves (保留's 変更が多すぎる); the others (item and shop counts, drops): いつもと違う. */
@@ -336,7 +334,7 @@ export function weekStrip(s: KaloriStatus, now: number): Omit<CardStrip, 'next' 
   const i = h ? cells.findIndex((c) => h.t >= c.start && h.t < c.end) : -1;
   return {
     cells, ticks, last: i < 0 ? null : { i, label: mdOf(h!.t) }, summary: t('kalori.strip.summary', n),
-    words: { ok: t('kalori.strip.legend.ok'), warn: t('kalori.strip.legend.avail'), fail: t('kalori.strip.legend.fail') },
+    words: { ok: t('kalori.strip.legend.ok'), warn: t('kalori.strip.legend.held'), fail: t('kalori.strip.legend.fail') },
     empty: s.history.length ? null : { text: t('kalori.strip.first', { time: s.next === null ? t('kalori.unknown') : mdOf(s.next) }) }
   };
 }

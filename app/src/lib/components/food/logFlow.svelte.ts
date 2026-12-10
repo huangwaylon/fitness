@@ -13,7 +13,7 @@ import { week } from '#lib/store/week.svelte.ts';
 import { count } from '#lib/sync/log.ts';
 import type { LocalDate, Who } from '#lib/types.ts';
 import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
-import { addedTo, mealName, said } from './banners.ts';
+import { addedTo, mealName, said, undoable } from './banners.ts';
 import { foodDb, held } from './dbHold.svelte.ts';
 import { quickDraft, quickSnap, customItem, type CustomDraft } from './drafts.ts';
 import { inState, itemOf, loggedCat } from './foodUi.ts';
@@ -244,11 +244,8 @@ export class LogFlow {
   remove(v: FoodEntry): void {
     const e = this.#real(v);
     if (e && removeFood(e.id).ok) {
-      cue('undo');
       count('act:food.remove');
-      toasts.show(t('food.removed', { name: e.f.n }), UNDO_MS, {
-        action: { label: t('common.undo'), run: () => void logFood({ d: e.d, m: e.m, g: e.g, f: e.f }) }
-      });
+      undoable('food.removed', { name: e.f.n }, () => void logFood({ d: e.d, m: e.m, g: e.g, f: e.f }));
     }
     home(this.#e.levels);
   }

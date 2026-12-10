@@ -5,6 +5,7 @@
   import type { FoodEntry, Meal } from '#lib/contract/food.ts';
   import { freshText, type FreshChange } from './fresh.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';
+  import { md } from '#lib/i18n/format.ts';
   import { chainPic, daysText, entryPfcCells, loggedCat, plateOf, recipeOfEntry } from './foodUi.ts';
   import { amountText } from './portions.ts';
   import { held, wantImages } from './dbHold.svelte.ts';
@@ -129,7 +130,7 @@
     </ul>
   {/if}
   {#if repnote}
-    <p class="rf"><button type="button" class="note" data-sfx="tick" data-rep-note={meal} onclick={repnote.dismiss}>{t('food.rep.autoNote', { md: `${+repnote.from.slice(5, 7)}/${+repnote.from.slice(8, 10)}` })}<span class="sr-only">{t('food.rep.autoNoteOk')}</span></button></p>
+    <p class="rf"><button type="button" class="note" data-sfx="tick" data-rep-note={meal} onclick={repnote.dismiss}>{t('food.rep.autoNote', { md: md(repnote.from) })}<span class="sr-only">{t('food.rep.autoNoteOk')}</span></button></p>
   {/if}
   {#if repfresh}
     <p class="rf" data-rep-fresh={meal}><button type="button" class="text-link fresh" data-sfx="confirm" data-rep-fresh-go={meal} onclick={repfresh.run}>{freshText(repfresh.key, repfresh.change)}</button></p>

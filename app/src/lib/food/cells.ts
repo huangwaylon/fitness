@@ -126,7 +126,14 @@ export function plateRects(k: number, n: number, gap: number): [number, number, 
 const ZOOM = 1.35;
 /** Plates drawn, kept to draw again at once (a row scrolled back, the search re-rendered): the last few dozen. */
 const PLATES_MAX = 48;
-const plates = new Map<string, Promise<{ src: CanvasImageSource; whole: boolean }>>();
+type Plate = Promise<{ src: HTMLCanvasElement; whole: boolean }>;
+const plates = new Map<string, Plate>();
+/** A plate let go (evicted, or not whole): out of the map, and its canvas shrunk as freeCanvas does once it is painted
+ *  (a `then` after the draws already waiting on it: they resolve first, in order). */
+function dropPlate(key: string, p: Plate): void {
+  plates.delete(key);
+  void p.then(({ src }) => void (src.width = src.height = 0), () => {});
+}
 const newCanvas = (n: number): HTMLCanvasElement | null => {
   const c = globalThis.document?.createElement('canvas');
   if (c) c.width = c.height = n;
@@ -149,9 +156,9 @@ export async function drawPlate(canvas: HTMLCanvasElement, cells: readonly Plate
     p.catch(() => plates.get(key) === p && plates.delete(key));
   }
   plates.set(key, p);
-  while (plates.size > PLATES_MAX) plates.delete(plates.keys().next().value!);
+  while (plates.size > PLATES_MAX) dropPlate(...plates.entries().next().value!);
   const { src, whole } = await p;
-  if (!whole && plates.get(key) === p) plates.delete(key);
+  if (!whole && plates.get(key) === p) dropPlate(key, p);
   if (!latest()) return;
   if (canvas.width !== n) canvas.width = canvas.height = n;
   const g = canvas.getContext('2d');
@@ -159,7 +166,7 @@ export async function drawPlate(canvas: HTMLCanvasElement, cells: readonly Plate
   g.clearRect(0, 0, n, n);
   g.drawImage(src, 0, 0);
 }
-async function paintPlate(cells: readonly PlateCell[], n: number): Promise<{ src: CanvasImageSource; whole: boolean }> {
+async function paintPlate(cells: readonly PlateCell[], n: number): Plate {
   const c = newCanvas(n);
   if (!c) throw new Error('no canvas');
   const g = c.getContext('2d');

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rangeFor } from '#lib/model/health.ts';
 import { i18n, setLocale } from '#lib/i18n/index.ts';
 import '#lib/i18n/kenkou.ts';
-import { aheadGeo, rangeLabel, spokenRange, weekdayRow, xLabels } from './fmt.ts';
+import { aheadGeo, deltaText, pctText, rangeLabel, signed, spokenRange, weekdayRow, xLabels } from './fmt.ts';
 
 // 2026-11-14 is a Saturday; the plot ~285 pt wide (a 390-pt screen)
 const TODAY = '2026-11-14';
@@ -67,5 +67,14 @@ describe('aheadGeo: 体重’s projection to the axis’s own time scale', () =>
   it('the room past the range is the days to its end (1か月: a bucket a day; 3か月: a week), no quarter-width cap; the points drawn are the extent’s', () => {
     const m = aheadGeo(rangeFor('month', TODAY), a), q = aheadGeo(rangeFor('quarter', TODAY), a);
     expect([m.room, q.room, m.pts, aheadGeo(rangeFor('month', TODAY), null)]).toEqual([13, 13 / 7, [a.from, a.to], { room: 0, pts: [] }]);
+  });
+});
+
+describe('signed: a change with a true minus', () => {
+  it('−, + or ± by the rounded number, then its size as asked', () => {
+    expect([signed(-3), signed(2), signed(0), signed(-0)]).toEqual(['−3', '+2', '±0', '±0']);
+    expect(signed(-0.4, (a) => a.toFixed(1))).toBe('−0.4');
+    expect([pctText(0.124), pctText(-0.08), pctText(0.004)]).toEqual(['+12%', '−8%', '±0%']);
+    expect([deltaText('weight', -0.04), deltaText('weight', null)]).toEqual([`±${deltaText('weight', 0).slice(1)}`, '–']); // (−0.04 rounds to 0: ±)
   });
 });

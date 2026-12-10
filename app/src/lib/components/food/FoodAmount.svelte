@@ -14,6 +14,7 @@
   import FoodThumb from './FoodThumb.svelte';
   import FoodPhoto from './FoodPhoto.svelte';
   import FoodPortion from './FoodPortion.svelte';
+  import NutLine from './NutLine.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { AmountPick } from './amount.svelte.ts';
   import { fibreAt, glossOf, isBroth, kaloriPage, kaloriTrust } from './foodUi.ts';
@@ -86,7 +87,6 @@
   /** A chain menu's (Kalori): its page, and how far its values are the shop's own (販売終了かも too, if it may be gone). */
   const page = $derived(kaloriPage(item));
   const trust = $derived(kaloriTrust(item));
-  const per = g1;
   /** How its values were got: the catalog item's note (an entry's item is its snapshot). */
   const note = $derived(trust ? null : (catalog.note ?? null));
   const fib = $derived(fibreAt(item, a.ok ? a.g : 0));
@@ -102,12 +102,8 @@
     if (check && !checkSeen) (checkSeen = true), count('act:food.check.shown');
   });
   /** More salt or kcal than one sitting holds, whatever the food (amountCheck: a ×20 slipped in), or null: 「量を確認」
-   *  over 表示値を確認, counted once an open. */
+   *  over 表示値を確認. */
   const slip = $derived(a.ok ? amountCheck(n, { name: item.name, g: a.named ? a.shownG : null }) : null);
-  let slipSeen = false;
-  $effect(() => {
-    if (slip && !slipSeen) (slipSeen = true), count('act:food.big.shown');
-  });
   function fix() {
     count('act:food.check.fix');
     onfix?.(a.g, a.u);
@@ -145,16 +141,8 @@
         <p class="k money" aria-live="polite">{formatNum(n.kcal)}<small>kcal</small>{#if !serving || a.named}<small class="g" data-food-g>（{formatNum(a.shownG)}{a.unit}）</small>{/if}</p>
       </div>
     </div>
-    <dl class="nut">
-      <div><dt>{t('food.p')}</dt><dd class="money">{g1(n.p)}{#if n.p !== null}<small>g</small>{/if}</dd></div>
-      <div><dt>{t('food.fa')}</dt><dd class="money">{g1(n.fa)}{#if n.fa !== null}<small>g</small>{/if}</dd></div>
-      <div><dt>{t('food.c')}</dt><dd class="money">{g1(n.c)}{#if n.c !== null}<small>g</small>{/if}</dd></div>
-      <div><dt>{t('food.s')}</dt><dd class="money" data-salt>{g1(n.s)}{#if n.s !== null}<small>g</small>{/if}</dd></div>
-      {#if fib !== null}<div data-food-fib><dt>{t('food.fi')}</dt><dd class="money">{fib.toFixed(1)}<small>g</small></dd></div>{/if}
-    </dl>
-    {#if slip}
-      <div class="chk" data-food-big={slip}><p><b>{t('food.big.head')}</b>{' '}<Phrases text={t(`food.big.${slip}`, { n: formatNum(slip === 'salt' ? Math.round(n.s ?? 0) : slip === 'mix' ? a.shownG : n.kcal) })} /></p></div>
-    {:else if check}
+    <NutLine {n} {fib} {slip} shownG={a.shownG} />
+    {#if check && !slip}
       <div class="chk" data-food-check>
         <p><b>{t('food.check.head')}</b>{' '}<Phrases text={t(`food.check.${check}`)} /></p>
         {#if onfix}<button type="button" class="text-link fix" data-food-fix data-sfx="page" onclick={fix}>{t('food.check.fix')}<span aria-hidden="true"> ›</span></button>{/if}
@@ -166,7 +154,7 @@
       </button>
       {#if page}<a class="kl" href={page} target="_blank" rel="noopener noreferrer" data-sfx="open" data-food-kalori>{t('food.kal.see')}<span aria-hidden="true"> ›</span></a>{/if}
     </div>
-    {#if perOpen}<p class="per money" id="food-per">{formatNum(item.kcal)} kcal · P {per(item.p)} · F {per(item.f)} · C {per(item.c)} · {t('food.s')} {per(item.salt)}{#if typeof item.fib === 'number'} · {t('food.fi')} {per(item.fib)}{/if}</p>{/if}
+    {#if perOpen}<p class="per money" id="food-per">{formatNum(item.kcal)} kcal · P {g1(item.p)} · F {g1(item.f)} · C {g1(item.c)} · {t('food.s')} {g1(item.salt)}{#if typeof item.fib === 'number'} · {t('food.fi')} {g1(item.fib)}{/if}</p>{/if}
   </section>
 
   <section class="card form ctl"><FoodPortion {a} bind:typing />
@@ -246,15 +234,6 @@
   .per-t:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: var(--r-chip); }
   .per-t .chev { margin-left: 2px; vertical-align: -3px; }
   .per { margin: -4px 0 0; font-size: var(--fs-s); color: var(--text-soft); line-height: 1.4; }
-  .nut { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0;
-    padding-top: 10px; border-top: 1.5px dashed var(--stitch); }
-  .nut div { min-width: 0; }
-  /* five (fibre too): each as wide as its label, spread (たんぱく質 whole on an iPhone 15) */
-  .nut:has(> :nth-child(5)) { display: flex; justify-content: space-between; }
-  .nut:has(> :nth-child(5)) div { min-width: auto; }
-  .nut dt { font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .nut dd { margin: 2px 0 0; font-size: var(--fs-body); }
-  .nut small { margin-left: 2px; font-size: var(--fs-s); color: var(--text-soft); }
   .sb {
     appearance: none; border: 0; cursor: pointer; min-height: var(--hit); border-radius: var(--r-pill);
     font: 700 var(--fs-body)/1 var(--font-ui); color: var(--text); background: var(--ctl); box-shadow: var(--sh-ctl);

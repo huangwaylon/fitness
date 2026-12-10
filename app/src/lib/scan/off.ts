@@ -109,10 +109,8 @@ export type OffAnswer = { k: 'item'; item: Item } | { k: 'none' } | { k: 'off' }
 
 /** A code asked of OFF (the barcode only: no cookies, no referrer, nothing else sent). */
 export async function offLookup(code: string, note: string, f: typeof fetch = fetch): Promise<OffAnswer> {
-  const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), OFF_TIMEOUT_MS);
   try {
-    const res = await f(offUrl(code), { signal: ac.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+    const res = await f(offUrl(code), { signal: AbortSignal.timeout(OFF_TIMEOUT_MS), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
     if (res.status === 404) return { k: 'none' };
     if (!res.ok) return { k: 'off' };
     const body = (await res.json()) as { status?: number; product?: OffProduct };
@@ -120,7 +118,5 @@ export async function offLookup(code: string, note: string, f: typeof fetch = fe
     return item ? { k: 'item', item } : { k: 'none' };
   } catch {
     return { k: 'off' };
-  } finally {
-    clearTimeout(timer);
   }
 }

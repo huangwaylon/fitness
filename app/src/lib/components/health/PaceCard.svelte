@@ -13,6 +13,7 @@
   import { t } from '#lib/i18n/index.ts';
   import { md } from '#lib/i18n/format.ts';
   import { monthLabel } from '#lib/i18n/month.ts';
+  import { signed } from '../chart/fmt.ts';
   import ChartCard from '../chart/ChartCard.svelte';
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Phrases from '../ui/Phrases.svelte';
@@ -27,11 +28,8 @@
   }
   let { pace, p, today, period, line }: Props = $props();
 
-  /** One decimal with a true minus: `−0.4`, `+0.2`, `±0.0`. */
-  const signed = (v: number): string => {
-    const r = rateShown(v); // the rounding the verdict is drawn on
-    return `${r < 0 ? '−' : r > 0 ? '+' : '±'}${Math.abs(r).toFixed(1)}`;
-  };
+  /** One decimal with a true minus, at the rounding the verdict is drawn on: `−0.4`, `+0.2`, `±0.0`. */
+  const rateText = (v: number): string => signed(rateShown(v), (a) => a.toFixed(1));
   const kg1 = (v: number) => v.toFixed(1);
   const rate = $derived(pace.stale ? null : pace.rate);
 
@@ -43,7 +41,7 @@
     if (pace.goal === null) return t('health.pace.noGoal');
     if (pace.state === 'drift') return t('health.pace.drift', { dir: t(`health.pace.dir.${pace.drift}`) });
     if (pace.state) return t(`health.pace.${pace.state}`);
-    return pace.calc.rate === null ? needText : t('health.pace.calcOnly', { r: signed(pace.calc.rate) });
+    return pace.calc.rate === null ? needText : t('health.pace.calcOnly', { r: rateText(pace.calc.rate) });
   });
   /** The lines under it: 速め's easy pace, the ETA, or the weigh-ins still wanted under 計算's line. */
   const subs = $derived.by(() => {
@@ -57,11 +55,11 @@
   const gap = $derived(rate !== null && pace.calc.rate !== null && Math.abs(rate - pace.calc.rate) > PACE.gap);
   /** The period's line (週平均 / この1か月 / 3か月で / 1年で, or since the first weigh-in), from the line; none stale. */
   const per = $derived(pace.stale ? null : periodLine(line, period, today, pace.progress?.done ?? null));
-  const perText = $derived(per && (per.kind === 'since' ? t('health.pace.period.since', { n: per.weeks, d: signed(per.d) }) : t(`health.pace.period.${per.kind}`, { d: signed(per.d) })));
+  const perText = $derived(per && (per.kind === 'since' ? t('health.pace.period.since', { n: per.weeks, d: rateText(per.d) }) : t(`health.pace.period.${per.kind}`, { d: rateText(per.d) })));
   /** 推移 ⓘ's lines: how the trend is read, the calculation (or the meals it still wants), and why the two may differ. */
   const notes = $derived([
     ...(rate !== null ? [t('health.pace.note.trend'), t('health.pace.note.window')] : []),
-    pace.calc.rate === null ? t('health.pace.fewDays', { n: pace.calc.days }) : t('health.pace.calc', { r: signed(pace.calc.rate), n: pace.calc.days }),
+    pace.calc.rate === null ? t('health.pace.fewDays', { n: pace.calc.days }) : t('health.pace.calc', { r: rateText(pace.calc.rate), n: pace.calc.days }),
     t('health.pace.note.calc'),
     ...(gap ? [t('health.pace.note.gap')] : []),
     t('health.pace.note.water')
@@ -77,13 +75,13 @@
   {#if pace.progress && !pace.stale}
     <div class="pg">
       <ProgressBar value={pace.progress.share} max={1} decor />
-      <p class="sub" data-pace-progress><Phrases text={t('health.pace.progress', { d: signed(pace.progress.done), left: kg1(pace.progress.left) })} /></p>
+      <p class="sub" data-pace-progress><Phrases text={t('health.pace.progress', { d: rateText(pace.progress.done), left: kg1(pace.progress.left) })} /></p>
     </div>
   {/if}
   {#if perText}<p class="sub" data-pace-period={per!.kind}><Phrases text={perText} /></p>{/if}
   {#if rate !== null || pace.calc.rate !== null}
     <p class="sl">
-      {#if rate !== null}<b class="v" data-pace-rate>{t('health.pace.rate', { r: signed(rate) })}</b><span>{t('health.pace.window')}</span>{/if}
+      {#if rate !== null}<b class="v" data-pace-rate>{t('health.pace.rate', { r: rateText(rate) })}</b><span>{t('health.pace.window')}</span>{/if}
       <button type="button" class="est" data-sfx="tick" aria-expanded={open} aria-controls="pace-{p}-note" onclick={() => (open = !open)}>{t('health.pace.how')} ⓘ</button>
       {#if pace.streak >= PACE.streakMin}<span class="dc" data-pace-streak>{t('health.pace.streak', { n: pace.streak })}</span>{/if}
     </p>

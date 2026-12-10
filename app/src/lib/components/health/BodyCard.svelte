@@ -14,7 +14,7 @@
   import ChartCard from '../chart/ChartCard.svelte';
   import DotChart from '../chart/DotChart.svelte';
   import { goalLabel, goalName, valueText } from './goals.ts';
-  import { deltaText, spokenRange } from '../chart/fmt.ts';
+  import { deltaText, signed, spokenRange } from '../chart/fmt.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';
 
   interface Props {
@@ -44,7 +44,7 @@
   const goal = $derived(hs.people[p].bodyGoals[id]);
   const title = $derived(id === 'bmr' ? t('health.body.bmr') : goalName(id));
   const fmt = $derived((v: number) => (id === 'bmr' ? `${formatNum(Math.round(v))} kcal` : valueText(id, v, 1)));
-  const delta = $derived((d: number) => (id === 'bmr' ? `${d < 0 ? '−' : d > 0 ? '+' : '±'}${formatNum(Math.abs(Math.round(d)))} kcal` : deltaText(id, d)));
+  const delta = $derived((d: number) => (id === 'bmr' ? signed(Math.round(d), (a) => `${formatNum(a)} kcal`) : deltaText(id, d)));
   /** The narrowest axis: 2 kg or 2 points of body fat, 1 of BMI, 40 kcal. */
   const minSpan = $derived(id === 'bmi' ? 1 : id === 'bmr' ? 40 : 2);
   const gl = $derived(id === 'bmr' ? '' : goalLabel(id, goal));

@@ -191,8 +191,7 @@ export class RecipeFlow {
     const res = saveRecipe({ n: this.draft.n, sv: this.draft.sv, it: this.draft.it, cw: this.draft.cw });
     if (!res.ok || !res.id) return;
     this.savedAs = this.#started = JSON.stringify(this.draft);
-    const lv = this.#e.levels;
-    lv.stack = [...lv.stack.slice(0, -1), { k: 'recipe', id: res.id, who: this.#e.me() }];
+    this.#e.levels.swap({ k: 'recipe', id: res.id, who: this.#e.me() });
     said('food.rcp.copied');
   }
   #logging = false;
