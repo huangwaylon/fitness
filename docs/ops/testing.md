@@ -74,8 +74,10 @@ WebGL after a test with sound: one worker per test.
    (nothing for a verified tree; >50 MB of new blobs needs `BIG_PUSH=1`).
    A push changing `src/` or `e2e/` also runs its e2e (`scripts/verifyE2e.ts`): its changed and new specs, then the
    ones named after its files (`fishing3d.ts` → `fishing3d*.spec.ts`), cheapest first to ~3 min of test time, logic
-   mode, Chromium and WebKit, no retry, on mbp3 (`mbp3-run --tb`: the unpushed commit over the cable, `--workers 4`);
-   mbp3 busy or away: here, after the rest. Once per tree (the stamp); `SKIP_E2E=1` skips it.
+   mode, Chromium and WebKit, no retry. Once per tree (the stamp); `SKIP_E2E=1` skips it. A push's heavy steps
+   (`check`, `knip`, vitest, the build) and its e2e run on mbp3, one job (`mbp3-run --tb`: the unpushed commit over the
+   cable, `--workers 4`; `MBP3_FALLBACK=away`: it waits for a slot, this Mac kept free); here only when mbp3 doesn't
+   answer. Here always: the lockfile, relay's knip, quarantine owners, docs-check.
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
 3. `npm run push`: rebase, push, again if main moved; refused while main's newest finished gate is red (it names the
    red jobs and the commits since the last green run: fix it first, or push the fix with `-- --red-ok`). Then `gh run watch -i 30 --exit-status` (the 3-s default spends

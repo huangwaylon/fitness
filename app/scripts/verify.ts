@@ -3,6 +3,7 @@
 //
 //   npm run verify -- [--quick] [--build]
 //   npm run verify -- --push <sha> <base>     the pre-push hook's: what scripts/verifyPlan.ts plans for the push
+//   npm run verify -- --only <a,b> [--build] [--related <file>…]   those steps only (the push's job on mbp3)
 //
 //   deps        `npm ci --dry-run` on a copy of package.json and the lockfile: the ERESOLVE (a peer conflict, typescript 7
 //               against svelte-check's ^5 || ^6: run 42350564692) or the lockfile out of step that kills every job
@@ -19,6 +20,8 @@
 //               of test time): logic mode, Chromium and WebKit, no retry, on mbp3 at the pushed commit (mbp3-run --tb:
 //               over the cable, unpushed is fine); mbp3 busy or away: here once the rest is green, on a free port.
 //               SKIP_E2E=1 leaves it out. The rest of the e2e: `npm run e2e:ci-like`.
+// A push's heavy steps (check, knip, vitest, build) run on mbp3 with its e2e, one job (MBP3_FALLBACK=away: it waits
+// for a slot, this Mac kept free; here only when mbp3 doesn't answer); here: deps, knip-relay, quarantine, docs.
 // A green run (not --quick) on a clean app/ leaves its stamp in the checkout's git dir (`verify-ok`: HEAD, its app/ tree,
 // whether it built): the hook then skips a push of that tree, and runs `quick` for one rebased onto commits that
 // touched none of its files (verifyPlan.ts).
@@ -45,9 +48,11 @@ const readStamp = (): Stamp | null => {
 
 const quick = args.includes('--quick');
 let build = args.includes('--build');
-/** The push's plan (--push): the steps it runs, null for all; `related`, quick's files for vitest. */
-let only: string[] | null = null;
-let related: string[] = [];
+/** The push's plan (--push) or --only: the steps it runs, null for all; `related`, quick's files for vitest. */
+const onlyAt = args.indexOf('--only');
+let only: string[] | null = onlyAt >= 0 ? args[onlyAt + 1].split(',') : null;
+const relatedAt = args.indexOf('--related');
+let related: string[] = relatedAt >= 0 ? args.slice(relatedAt + 1) : [];
 /** The push's e2e (--push): the specs picked, null when not due; `e2eOk`, what the stamp says of them. */
 let e2e: E2ePick | null = null;
 let e2eOk = false;
@@ -108,24 +113,38 @@ const steps: Step[] = [
   ...(build ? [{ name: 'build', cmd: ['npm', 'run', 'build'] }] : []),
 ].filter((s) => !only || only.includes(s.name));
 
-// the e2e: on mbp3 (its own worktree at the pushed commit, its own build, --workers 4 a job); here when it says 75
+// a push's heavy steps and its e2e: on mbp3, one job (its own worktree at the pushed commit, --workers 4 a job);
+// here, the e2e after the rest, when mbp3-run says 75 (away) or 255 (the link dropped)
 const pw = (specs: string[]) => ['npx', 'playwright', 'test', '--project=chromium', '--project=webkit', '--retries=0', '--workers=4', '--reporter=list', '--grep-invert', '@render|@quarantine', ...specs];
 const mbp3 = join(homedir(), '.local/bin/mbp3-run');
-let e2eHere = !!e2e && !existsSync(mbp3);
+const heavy = ['check', 'knip', 'vitest', 'build'];
+const away: Step[] = pushSha && existsSync(mbp3) ? steps.filter((s) => heavy.includes(s.name)) : [];
+let here = !away.length && !(e2e && existsSync(mbp3));
+const local = steps.filter((s) => !away.includes(s));
 if (e2e) {
   const s = e2e.specs.map((f) => f.slice('e2e/'.length, -'.spec.ts'.length));
   console.log(`e2e   ${s.length} spec(s), ~${Math.round(e2e.ms / 1000)} s of test time a browser: ${s.join(', ')}${e2e.left.length ? ` (over the budget: ${e2e.left.length} more)` : ''}`);
-  const remote = `npm run build >build.log 2>&1 || { tail -40 build.log; exit 1; }; E2E_RENDER=none ${pw(e2e.specs).map((a) => (/[|@]/.test(a) ? `'${a}'` : a)).join(' ')}`;
-  if (!e2eHere) steps.push({ name: 'e2e', cmd: [mbp3, '--tb', pushSha, 'app', remote], env: { ...process.env, MBP3_FALLBACK: 'local' } });
 }
+if (!here) {
+  const q = (a: string) => (/[|@]/.test(a) ? `'${a}'` : a);
+  const names = away.map((s) => s.name);
+  const parts = [
+    ...(names.length ? [`node scripts/verify.ts --only ${names.join(',')}${build ? ' --build' : ''}${related.length && names.includes('vitest') ? ` --related ${related.join(' ')}` : ''}`] : []),
+    ...(e2e ? [...(names.includes('build') ? [] : ['{ npm run build >build.log 2>&1 || { tail -40 build.log; exit 1; }; }']), `E2E_RENDER=none ${pw(e2e.specs).map(q).join(' ')}`] : []),
+  ];
+  local.push({ name: 'mbp3', cmd: [mbp3, '--tb', pushSha, 'app', parts.join(' && ')], env: { ...process.env, MBP3_FALLBACK: 'away' } });
+}
+const what = [...away.map((s) => s.name), ...(e2e ? ['e2e'] : [])].join(', ');
 
 // the one sync, before the steps that read .svelte-kit/
-const sync = spawnSync('npx', ['svelte-kit', 'sync'], { encoding: 'utf8' });
-if (sync.status !== 0) {
-  console.log(`FAIL  sync  (npx svelte-kit sync)\n\n${(sync.stdout + sync.stderr).trim()}\n\nverify: red`);
+const sync = () => {
+  const r = spawnSync('npx', ['svelte-kit', 'sync'], { encoding: 'utf8' });
+  if (r.status === 0) return true;
+  console.log(`FAIL  sync  (npx svelte-kit sync)\n\n${(r.stdout + r.stderr).trim()}\n\nverify: red`);
   rmSync(deps, { recursive: true, force: true });
   process.exit(1);
-}
+};
+if (local.some((s) => heavy.includes(s.name))) sync();
 
 const t0 = performance.now();
 const secs = (t: number) => `${((performance.now() - t) / 1000).toFixed(1)}s`;
@@ -150,11 +169,15 @@ const run = (s: Step) => new Promise<void>((done) => {
   p.stderr!.on('data', (d) => (out += d));
   p.on('close', (code) => {
     if (!running.delete(s.name) || failed) return done(); // stopped
-    // (mbp3's slots full, it busier than this Mac, or away: here, after the rest)
-    if (s.name === 'e2e' && (code === 75 || code === 255)) {
-      e2eHere = true;
-      console.log(`e2e   not on mbp3 (${out.trim().split('\n').pop()}): here once the rest is green`);
-    } else if (code === 0) console.log(`ok    ${s.name.padEnd(11)}${secs(t)}${s.name.startsWith('e2e') ? `  ${s.name === 'e2e' ? 'on mbp3' : 'here'}, Chromium + WebKit: ${tally(out)}` : ''}`);
+    // (mbp3 away, or the link dropped: here, after the rest)
+    if (s.name === 'mbp3' && (code === 75 || code === 255)) {
+      here = true;
+      console.log(`mbp3  not there (${out.trim().split('\n').pop()}): ${what} here once the rest is green`);
+    } else if (code === 0) {
+      console.log(`ok    ${s.name.padEnd(11)}${secs(t)}${s.name === 'mbp3' ? `  ${what}${e2e ? `; Chromium + WebKit: ${tally(out)}` : ''}` : s.name === 'e2e-here' ? `  Chromium + WebKit: ${tally(out)}` : ''}`);
+      // (mbp3's own lines, each step's time there)
+      if (s.name === 'mbp3') for (const l of out.split('\n')) if (/^ok {4}/.test(l)) console.log(`      ${l}`);
+    }
     else {
       failed = true;
       console.log(`FAIL  ${s.name.padEnd(11)}${secs(t)}  (${s.cmd.join(' ')})\n\n${out.trim()}\n`);
@@ -165,8 +188,12 @@ const run = (s: Step) => new Promise<void>((done) => {
     done();
   });
 });
-await Promise.all(steps.map(run));
-if (e2e && e2eHere && !failed) {
+await Promise.all(local.map(run));
+if (here && away.length && !failed) {
+  sync();
+  await Promise.all(away.map(run));
+}
+if (e2e && here && !failed) {
   // (this checkout's build: this run's, else built now; the port free, never another checkout's server)
   if (!steps.some((s) => s.name === 'build')) await run({ name: 'build', cmd: ['npm', 'run', 'build'] });
   const free = (p: number): Promise<boolean> => new Promise((ok) => {
@@ -179,7 +206,7 @@ if (e2e && e2eHere && !failed) {
 }
 if (e2e && !failed) e2eOk = true;
 stop();
-console.log(failed ? `verify: red (${secs(t0)})` : `verify: green, ${steps.length + (e2eHere && !steps.some((s) => s.name === 'e2e') ? 1 : 0)} steps in ${secs(t0)}${quick || related.length ? ' (vitest on the changes only)' : ''}`);
+console.log(failed ? `verify: red (${secs(t0)})` : `verify: green, ${steps.length + (e2e ? 1 : 0)} steps in ${secs(t0)}${here || !what ? '' : ` (${what} on mbp3)`}${quick || related.length ? ' (vitest on the changes only)' : ''}`);
 // the stamp: green, not --quick, on a clean app/ (the tree checked is HEAD's), and HEAD the commit pushed
 const head = git('rev-parse', 'HEAD');
 if (!failed && !quick && git('status', '--porcelain', '--', '.') === '' && head && (!pushSha || pushSha === head)) {
