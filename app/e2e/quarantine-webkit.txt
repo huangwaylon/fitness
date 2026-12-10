@@ -18,7 +18,6 @@
 [webkit] › visitor-spot.spec.ts › put the visitors’ spot down: Kicks stands there on both phones
 [webkit] › editor.spec.ts › しまの おおきさ: the longest island (152 rows, the user 2026-11-10: twice the old 76): shift steps the back out to it, an oak near its far end is kept, and a phone scrolls to it and shows it
 [webkit] › editor-river.spec.ts › ✓ saves the river to the east coast: one burst, the partner has it, the bridge moved; reloaded, the same river
-[webkit] › sync-harness.spec.ts › a high-five over the relay: the partner plays the same moment, its banner and hearts once; held while they are away
 [webkit] › visitor-life.spec.ts › celeste arrives and leaves by fly
 [webkit] › visitor-life.spec.ts › jack arrives and leaves by spook
 
@@ -30,10 +29,9 @@
 # owner: トレイル, since 2026-12-09: Linux's fonts set the sheet's lines taller: a 1 px sliver of the chart shows at the peek
 [webkit] › hiking.spec.ts › hike mode: 歩きはじめる (a row under the chart, the sheet opened to it); the strip is the peek (歩いた · のこり · のぼり · 山頂到着 ごろ), fresh fixes; off the route after 3 fixes over 20 s, back on it; the wake switch; 終了 and its 取り消す
 
-# owner: island sync (two phones), since 2026-12-10: Linux WebKit's slow start (run 48459374153, both tries): the
-# second phone's __world3d not up when read (sync-harness), K.K.'s shared point not heard in 10 s (kk-sync); both pass
-# ×2 in macOS WebKit (this Mac, 12-10)
-[webkit] › sync-harness.spec.ts › two phones, one island: a scripted session leaves both (and a phone opening later) with the same state
+# owner: island sync (two phones), since 2026-12-10: Linux WebKit's page crashes as three tabs play the song
+# (page.on('crash'), 2 of 12 in the Playwright Linux image, 12-10, failing at the hush's check as run 48459374153 did);
+# passes in macOS WebKit (25 of 25 on this Mac under load, 12-10)
 [webkit] › kk-sync.spec.ts › K.K. for everyone: A asks, B hears it from the same point; G opening mid-song comes in there; B stops it for all
 
 # owner: トレイル, since 2026-12-10: Linux WebKit decodes and resizes the added photos past the 30 s (run 48459374153,

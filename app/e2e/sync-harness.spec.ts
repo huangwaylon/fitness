@@ -153,7 +153,10 @@ test('two phones, one island: a scripted session leaves both (and a phone openin
     console.log('at the start, A vs B:', diff(JSON.parse(await w<string>(a, 'canon')), JSON.parse(await w<string>(b, 'canon'))), JSON.stringify(await w(a, 'state')), JSON.stringify(await w(b, 'state')), JSON.stringify(await w(a, 'metrics')), JSON.stringify(await w(b, 'metrics')));
     throw e;
   });
-  await quiet(a); // the opening beats are over
+  // both islands up (the tap-walks read each one's 3D island: B's not yet mounted on a loaded runner, Linux WebKit's
+  // slow start, run 48459374153), the opening beats over
+  for (const p of [a, b]) await islandUp(p);
+  await quiet(a);
   for (const p of [a, b]) await w(p, 'go', 300);
   await atRest(a, b);
   const lat: Record<string, number[]> = {};
@@ -163,6 +166,7 @@ test('two phones, one island: a scripted session leaves both (and a phone openin
   // from the page's island: e2e/island.ts lawnTap, never a fixed point the day's things or the layout's may stand on)
   const SPOTS: [number, number][] = [[200, 420], [240, 500], [120, 400], [300, 440], [160, 300], [260, 330], [90, 300]];
   for (const [tapper, watcher] of [[a, b], [b, a], [a, b], [b, a]] as const) {
+    await tapper.bringToFront(); // (the acting phone in front: WebKit throttles a tab behind)
     for (const [sx, sz] of SPOTS) {
       const { at: [x, z], x: cx, y: cy } = await lawnTap(tapper, sx, sz);
       const before = await w<[number, number]>(tapper, 'mine');
@@ -401,7 +405,14 @@ test('a high-five over the relay: the partner plays the same moment, its banner 
   const { open, ctxB, close } = await phones(browser);
   const a = await open('A'), b = await open('B');
   for (const p of [a, b]) await expect.poll(() => w<{ connected: boolean; peer: boolean } | null>(p, 'status').then((s) => !!s?.connected && s.peer), { timeout: 10_000 }).toBe(true);
-  await quiet(a); // the opening beats are over
+  // both islands up and their opening beats over: a moment reaching a B still mounting its island isn't flown (no 3D
+  // island yet to draw the sparkle, to3d fx3d; or heard past its 520 ms flight), the gate's red on 12-09; B in front,
+  // the phone that has to play it in time (WebKit throttles a tab behind)
+  for (const p of [a, b]) {
+    await islandUp(p);
+    await quiet(p);
+  }
+  await b.bringToFront();
   // B watches for the moment, in its page from before the tap: each thing's comings (it showing after it wasn't), so a
   // transient sparkle is seen however late a loaded runner reads it, and a second coming is counted
   const came = await watchComings(b, {
