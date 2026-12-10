@@ -6,7 +6,7 @@ import { configureTransport, post } from './transport.ts';
 import { ackedEvents, enqueue, flush, holdEvent, nextRetryAt, queued, replaceHeld, retryNow, unqueue } from './queue.ts';
 import { applySnapshot, configureCache, loadCache, refreshSnapshot } from './cache.ts';
 import { keyFromHash, setKey } from './pairing.ts';
-import { asRecord } from './fake-record.ts';
+import { asRecord } from './fake-record.fixture.ts';
 import { composeModel } from '#lib/store/view.ts';
 import { buildWeekView } from '#lib/model/week.ts';
 import { emptyRows, mergeRows, maxAt } from '#lib/model/snapshot.ts';

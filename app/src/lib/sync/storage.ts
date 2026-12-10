@@ -94,13 +94,18 @@ export const DEMO = {
   /** localStorage: the demo's layout (store/layout.svelte.ts), both players' tabs'. */
   layout: 'island-demo.layout',
   /** localStorage: the demo's board seen marks (components/board/posts.svelte.ts), by player. */
-  boardSeen: 'island-demo.boardSeen'
+  boardSeen: 'island-demo.boardSeen',
+  /** localStorage: the demo's 畑 pick (DEVICE.farmSeed's). */
+  farmSeed: 'island-demo.farm.seed'
 } as const;
 
 /** This phone's own preferences (not data, never synced; shared by the live app and the demo). */
 export const DEVICE = {
   /** localStorage: `{ music, sfx, volume }` (lib/sound/settings.ts; all off by default). */
   sound: 'island.sound',
+  /** localStorage: `{c, src}`, the crop this phone plants next (store/farm.svelte.ts). The one key outside `island.`:
+   *  kept as it shipped (a rename would need a one-time move, for a pick). */
+  farmSeed: 'farm.seed',
   /** localStorage: the language last shown (`ja` / `en`), so an English launch loads its strings before the first paint
    *  (the `locale` pref stays the truth). */
   locale: 'island.locale',
@@ -215,9 +220,6 @@ export const DEVICE = {
   placesCam: 'island.placesCam',
   /** localStorage: `1` a map had a fix here, `2` the 「毎回たずねられる」 hint shown (components/map/askAgain.ts). */
   geoAsked: 'island.geoAsked',
-  /** localStorage: `true` | `false`: the trail map's 保存した場所 layer on this phone (components/hiking; on by default).
-   *  Superseded by mapPlaces (read once as its fallback). */
-  trailPlaces: 'island.trailPlaces',
   /** localStorage: `true` | `false`: the 保存した場所 layer on this phone's other maps (the trail's, the trip's: one
    *  switch, components/map/places/layer.svelte.ts; on by default; unset, trailPlaces's value). */
   mapPlaces: 'island.mapPlaces',

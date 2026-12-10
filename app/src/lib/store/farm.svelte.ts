@@ -9,7 +9,7 @@ import { UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
 import { together } from './actions.ts';
 import { newId } from '#lib/sync/queue.ts';
 import { CROPS, FARM, isFarmCrop, type Crop, type FarmOp, type FarmSrc } from '#lib/contract/farm.ts';
-import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
+import { DEMO, DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 
 /** A batch waits this long for the next tap (a row of plots planted is one event). */
 const FARM_HOLD_MS = 2000;
@@ -82,7 +82,7 @@ export function buyStarts(picks: Partial<Record<Crop, number>>): SendResult {
 
 // ---- what I plant next (the pick), this phone's (the demo's apart: a pick in `?demo` never carries into the app)
 
-const seedKey = () => (week.demo ? 'island-demo.farm.seed' : 'farm.seed');
+const seedKey = () => (week.demo ? DEMO.farmSeed : DEVICE.farmSeed);
 export interface Seed { c: Crop; src: FarmSrc }
 const seedOf = (x: unknown): Seed | null => {
   const s = x as Partial<Seed> | null;

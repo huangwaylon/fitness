@@ -126,22 +126,16 @@ describe('the saved places layer', () => {
     expect(tagOf('🍜'.repeat(30))).toBe(`${'🍜'.repeat(23)}…`);
   });
 
-  it('its one switch: on by default, the trail map\'s old key read when the new one is unset, a change kept under the new', () => {
+  it('its one switch: on by default, a change kept; one unreadable is unset (on); the trail map\'s old key no longer read', () => {
     const store = new Map<string, string>();
     const kv = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
     expect(placesOn(kv)).toBe(true);
-    store.set(DEVICE.trailPlaces, 'false');
-    expect(placesOn(kv)).toBe(false);
-    setPlacesOn(kv, true);
-    expect([store.get(DEVICE.mapPlaces), placesOn(kv)]).toEqual(['true', true]);
-    expect(placesOn(null)).toBe(true);
-    // the new key, once set, wins over the old either way; one unreadable is unset (the old key's, then on)
+    store.set('island.trailPlaces', 'false');
+    expect(placesOn(kv)).toBe(true);
     setPlacesOn(kv, false);
-    store.set(DEVICE.trailPlaces, 'true');
-    expect(placesOn(kv)).toBe(false);
+    expect([store.get(DEVICE.mapPlaces), placesOn(kv)]).toEqual(['false', false]);
+    expect(placesOn(null)).toBe(true);
     store.set(DEVICE.mapPlaces, '{');
     expect(placesOn(kv)).toBe(true);
-    store.set(DEVICE.trailPlaces, 'false');
-    expect(placesOn(kv)).toBe(false);
   });
 });

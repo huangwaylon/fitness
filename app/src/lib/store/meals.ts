@@ -2,7 +2,7 @@
 // the store's backend and the store recomputes the view with it at once (store/actions.ts).
 import { week } from './week.svelte.ts';
 import type { SendResult } from './backend.ts';
-import { world } from './world.svelte.ts';
+import { opClock, world } from './world.svelte.ts';
 import type { LocalDate, Who } from '#lib/types.ts';
 import { localDateAt } from '#lib/time/dates.ts';
 import {
@@ -17,11 +17,9 @@ import { customs, foodDay, foodEntries, mealItems, recipes, repeats } from '#lib
 // entries change; a typed-in meal never earns ベル.
 
 let foodLast = 0;
-/** An op's time: the relay's clock, never twice the same, after the op it follows. */
-function foodNow(after = 0): number {
-  foodLast = Math.max(Math.round(world.now()), foodLast + 1, after + 1);
-  return foodLast;
-}
+/** An op's time (world.svelte.ts opClock: the relay's clock, never a preview's; never twice the same, after the op it
+ *  follows). */
+const foodNow = (after = 0): number => (foodLast = opClock(foodLast, after));
 
 /** Send a food op as the record will keep it (contract/food.ts foodOp); `{ok:false}` when it isn't one. */
 function sendFood(d: Record<string, unknown>): SendResult {

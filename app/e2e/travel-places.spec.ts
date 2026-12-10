@@ -91,20 +91,20 @@ test('the places near the shown day, nearest first, the far one out; the day chi
   await expect(map(page)).toHaveAttribute('data-places', '2');
 });
 
-// One switch for every map on this phone (DECISIONS 9: DEVICE.mapPlaces, the trail map's old island.trailPlaces read
-// while it's unset): the old key's off is the trip map's too; turned on here, the trail's is on; off there, off here.
+// One switch for every map on this phone (DECISIONS 9: DEVICE.mapPlaces): off is the trip map's too; turned on here,
+// the trail's is on; off there, off here.
 /** Every sheet closed by its ✕ (Esc on a level is ‹: the trip's page is left as it was) */
 async function closeAll(page: Page, how: 'tap' | 'click') {
   for (let k = 0; k < 4 && (await page.locator('dialog[open]').count()); k++) await page.locator('dialog[open] [data-nav-close]:visible').last()[how]();
 }
 
-test('the one switch for every map: the trail’s old key read, turned on here then off on the trail, off here too', async ({ page }, info) => {
+test('the one switch for every map: off, turned on here then off on the trail, off here too', async ({ page }, info) => {
   const how = howOf(info.project.name);
   const track = toTrack(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking', 'tiny.gpx'), 'utf8'));
   await page.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: track }));
   await page.route('**/hiking/net/*.json', (r) => r.fulfill({ status: 404, body: '' }));
-  // (the trail map's switch from before, off; and a place by Kinpu's track, 35.00–35.01 N about 139.000 E)
-  await page.addInitScript(() => localStorage.getItem('island.mapPlaces') ?? localStorage.setItem('island.trailPlaces', 'false'));
+  // (the switch off at the first load; and a place by Kinpu's track, 35.00–35.01 N about 139.000 E)
+  await page.addInitScript(() => sessionStorage.getItem('t.placesSet') ?? (localStorage.setItem('island.mapPlaces', 'false'), sessionStorage.setItem('t.placesSet', '1')));
   await phone(page, [...PLACES, place('t', '峠の茶屋', 35.003, 139.001)]);
   await pane(page).locator('[data-map-day="2"]')[how]();
   const row = await placesRow(page, how);

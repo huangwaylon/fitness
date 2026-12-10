@@ -76,10 +76,8 @@ export class LiveBackend implements Backend {
   /** When the last flush started (SEND_PACE_MS), and the trailing flush armed meanwhile. */
   #flushedAt = -Infinity;
   #paceTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The relay socket (docs/backend.md#push): the record's changes in, `saved` nudges out. */
+  /** The relay socket (docs/backend.md#push): the record's changes in. */
   #live: Live | null = null;
-  /** The record's push (`changed`) reached this phone this session, so it covers events too: no `saved` nudges. */
-  #pushWorks = false;
   #started = false;
   /** The first refresh of this session (the app opening) has run. */
   #opened = false;
@@ -267,16 +265,16 @@ export class LiveBackend implements Backend {
     this.#opened = false;
     keepAcked([]);
     this.#lastFetch = 0;
-    this.#pushWorks = false;
     this.#fetchedFor = '';
-    if (this.#mineTimer) clearTimeout(this.#mineTimer);
-    if (this.#failTimer) clearTimeout(this.#failTimer);
-    this.#mineTimer = this.#failTimer = null;
+    for (const t of [this.#mineTimer, this.#failTimer, this.#pushTimer, this.#reconcileTimer, this.#paceTimer, this.#retryTimer]) if (t) clearTimeout(t);
+    this.#mineTimer = this.#failTimer = this.#pushTimer = this.#reconcileTimer = this.#paceTimer = this.#retryTimer = null;
     this.#fails = 0;
-    // paired as someone else: the socket speaks for the old key
+    // paired as someone else: the socket speaks for the old key, and the shared world for the old person (its rows,
+    // claims and `who` stamped as them: R9c SY-L3; attach clears the day when `me` changes)
     if (this.#live) {
       this.#live.stop();
       this.#live.start();
+      world.attach(this.#live, getStoredMe());
     }
   }
 
@@ -287,8 +285,9 @@ export class LiveBackend implements Backend {
    * is a partner's run of calm ones (CALM_WAIT_MS). A relay from before `sid`: all of mine skipped, as then.
    */
   #sheetChanged(c: SheetChange): void {
-    if (c.at) this.#pushWorks = true;
-    else if (this.#pushWorks) return; // a nudge, and the push already brings events
+    // (a `saved` nudge from an older phone: the relay's own push, `changed` with its `at`, brings every write of the
+    // record to every socket, the writer's too, so nudges are neither sent nor heeded: R9c SY-L4)
+    if (!c.at) return;
     const cache = this.#cache;
     const mine = !!c.at && !!cache && c.who === cache.me && c.what === 'event';
     if (mine && (!c.sid || c.sid === sessionId())) return;
@@ -512,8 +511,6 @@ export class LiveBackend implements Backend {
         this.#host.changed();
       }
     }
-    // the partner's phone fetches now (until the record's push is seen to work)
-    if (r.sent > 0 && !this.#pushWorks) this.#live?.send({ kind: 'saved' });
     if (r.sent > r.stored.length && reconcile) {
       if (this.#reconcileTimer) clearTimeout(this.#reconcileTimer);
       // fresh: a fetch that started before the ack may not have the rows yet

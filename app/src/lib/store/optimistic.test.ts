@@ -9,7 +9,7 @@ import { applySnapshot, type SnapshotCache } from '#lib/sync/cache.ts';
 import { setKey } from '#lib/sync/pairing.ts';
 import { buildWeekView } from '#lib/model/week.ts';
 import { composeModel, notInCache } from './view.ts';
-import { asRecord } from '#lib/sync/fake-record.ts';
+import { asRecord } from '#lib/sync/fake-record.fixture.ts';
 import { mergeRows } from '#lib/model/snapshot.ts';
 import { reduce } from '#lib/model/state.ts';
 

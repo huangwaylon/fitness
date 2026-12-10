@@ -10,7 +10,7 @@ import { addField, addLedgers, addWallets, applySnapshot, dropWallets, cacheWrit
 import { newestLedgers, newestWallets } from './wallets.ts';
 import { readEarly } from './cacheEarly.ts';
 import { setKey } from './pairing.ts';
-import { asRecord } from './fake-record.ts';
+import { asRecord } from './fake-record.fixture.ts';
 
 class Mem implements KV {
   m = new Map<string, string>();

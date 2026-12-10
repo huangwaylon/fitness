@@ -738,6 +738,25 @@ describe('live: liveness (a socket open but carrying nothing)', () => {
     expect(live.metrics!()).toMatchObject({ pending: 0, resent: 2 });
   });
 
+  it('overdue on a live socket past the burst: 12 go again, the rest a gap later, not the next tick (R9c SY-L1)', () => {
+    live.start();
+    const ws = last();
+    ws.welcome();
+    ws.pongs = true;
+    vi.advanceTimersByTime(2100);
+    for (let i = 0; i < 20; i++) live.send({ kind: 'world', op: 'watered', id: `fl:1:${i}` });
+    const copies = () => ws.sent.filter((m) => m.kind === 'world').length;
+    expect(copies()).toBe(20);
+    ws.recv({ kind: 'walk', to: [1, 2], who: 'B', t: Date.now() }); // (the socket hears things)
+    vi.advanceTimersByTime(5000);
+    const burst = copies();
+    expect(burst).toBe(20 + 12);
+    vi.advanceTimersByTime(10);
+    expect(copies()).toBe(burst);
+    vi.advanceTimersByTime(60);
+    expect(copies()).toBe(40);
+  });
+
   it('`busy {c}`: the room turned it away; sent again on the socket after a backoff, kept till acked', () => {
     live.start();
     const ws = last();

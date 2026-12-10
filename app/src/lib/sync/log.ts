@@ -355,8 +355,8 @@ function schedule(ms: number): void {
 function gather(): void {
   if (st.counters.size) {
     const d: LogData = {};
-    for (const [k, v] of [...st.counters].slice(0, 40)) d[k] = v;
-    st.counters.clear();
+    // (a `use` carries 40 at most, contract/log.ts: the rest wait for the next gather, never dropped: R9c SY-L5)
+    for (const [k, v] of [...st.counters].slice(0, 40)) (d[k] = v), st.counters.delete(k);
     st.ring.push({ t: env.now(), l: 1, e: 'use', q: ++st.q, d: cleanData('use', d) });
   }
   for (const [why, n] of Object.entries(st.dropped)) {

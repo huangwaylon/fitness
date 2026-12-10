@@ -409,15 +409,16 @@ export function createLive(o: LiveOptions): Live {
   /** The socket lived STABLE_MS past its welcome. */
   const stable = () => welcomedAt > 0 && Date.now() - welcomedAt >= STABLE_MS;
 
-  /** Look at the outbox when its next ack is due (connected only; what never went on the wire has none). */
-  const armAcks = () => {
+  /** Look at the outbox when its next ack is due (connected only; what never went on the wire has none), not before
+   *  `floor` (ms: a resend burst's next turn). */
+  const armAcks = (floor = 0) => {
     if (ackTimer) clearTimeout(ackTimer);
     ackTimer = null;
     if (!st.connected) return;
     let next = Infinity;
     for (const o of outbox.values()) if (o.at && o.due < next) next = o.due;
     if (next === Infinity) return;
-    ackTimer = setTimeout(acks, Math.max(0, next - Date.now()));
+    ackTimer = setTimeout(acks, Math.max(0, Math.max(next, floor) - Date.now()));
   };
   /** The overdue acks: nothing heard since one went, the socket is asked (a probe: only no answer gives it up; a slow
    *  link's late ack or a frozen tab isn't a dead socket); else (alive, and the room said nothing: over its limit, or it
@@ -426,7 +427,7 @@ export function createLive(o: LiveOptions): Live {
   const acks = () => {
     ackTimer = null;
     const now = Date.now();
-    let n = 0, ask = false;
+    let n = 0, ask = false, capped = false;
     for (const [c, o] of outbox) {
       if (!o.at || o.due > now) continue;
       if (heardAt < o.at) {
@@ -434,7 +435,10 @@ export function createLive(o: LiveOptions): Live {
         o.due = now + ACK_MS + 100; // looked at again after the probe's verdict
         continue;
       }
-      if (n >= RESEND_BURST) break;
+      if (n >= RESEND_BURST) {
+        capped = true;
+        break;
+      }
       if (o.busy) o.busy = false;
       else if (++o.tries >= TRIES_MAX) {
         giveUp(c);
@@ -448,7 +452,8 @@ export function createLive(o: LiveOptions): Live {
       again(o, now);
     }
     if (ask) probe(ACK_MS);
-    armAcks();
+    // (past the burst, the rest a gap later, as after a reconnect: not the next tick, all at once: R9c SY-L1)
+    armAcks(capped ? now + RESEND_GAP_MS : 0);
   };
   /** Send a kept intent again on this socket, its next wait doubled. */
   const again = (o: Out, now: number) => {

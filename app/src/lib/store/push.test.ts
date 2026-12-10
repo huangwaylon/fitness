@@ -6,10 +6,9 @@ import { configureTransport } from '#lib/sync/transport.ts';
 import { configureCache, saveCache } from '#lib/sync/cache.ts';
 import { setKey } from '#lib/sync/pairing.ts';
 import { sessionId } from '#lib/sync/log.ts';
-import type { Intent } from '#lib/contract/live-protocol.ts';
 import type { SheetChange } from '#lib/sync/live.ts';
 import { LiveBackend } from './live.ts';
-import { asRecord } from '#lib/sync/fake-record.ts';
+import { asRecord } from '#lib/sync/fake-record.fixture.ts';
 import type { Host } from './backend.ts';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -191,25 +190,19 @@ describe('LiveBackend: the relay push', () => {
     expect(snapshots).toBe(1);
   });
 
-  it('an acked event nudges the partner until Apps Script\'s push is seen; then nudges are neither sent nor heeded', async () => {
+  it('an acked event sends no nudge, and an older phone\'s nudge is not heeded: the relay\'s push brings every write (R9c SY-L4)', async () => {
     const b = await ready();
     b.send('harvest', { week: '2026-10-26' }, {});
     await settle(0);
     expect(events).toHaveLength(1);
-    expect(relay.sent).toEqual([{ kind: 'saved' } satisfies Intent]);
-    change({ who: 'B', what: 'event' }); // the partner's nudge
-    await settle();
-    expect(snapshots).toBeGreaterThanOrEqual(1);
-    change({ who: 'B', what: 'event', at: LATER, rev: 'r1' }); // the push works
-    await settle(2000);
+    expect(relay.sent).toEqual([]);
     const n = snapshots;
-    change({ who: 'B', what: 'event' });
+    change({ who: 'B', what: 'event' }); // an older phone's nudge
     await settle();
     expect(snapshots).toBe(n);
-    b.send('harvest', { week: '2026-10-26' }, {});
-    await settle(600); // (the trailing flush: store/live.ts SEND_PACE_MS on the real clock)
-    expect(events).toHaveLength(2);
-    expect(relay.sent).toHaveLength(1);
+    change({ who: 'B', what: 'event', at: LATER, rev: 'r1' }); // the push
+    await settle(2000);
+    expect(snapshots).toBeGreaterThan(n);
   });
 
   it('pairing as someone else reconnects the socket with the new key', async () => {

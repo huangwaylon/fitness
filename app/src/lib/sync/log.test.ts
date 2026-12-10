@@ -141,6 +141,16 @@ describe('the ring', () => {
     expect(evs().map((e) => [e.e, e.d])).toEqual([['api.ok', { ms: 2 }], ['use', { 'sheet:island.food': 2, 'act:tally': 1 }]]);
   });
 
+  it('past 40 counters a flush, the rest go with the next one, none lost (R9c SY-L5)', async () => {
+    for (let i = 0; i < 45; i++) count(`act:a${i}`);
+    await flushLog();
+    const first = evs().filter((e) => e.e === 'use').map((e) => Object.keys(e.d ?? {}).length);
+    sent = [];
+    await flushLog();
+    const second = evs().filter((e) => e.e === 'use').map((e) => Object.keys(e.d ?? {}));
+    expect([first, second]).toEqual([[40], [['act:a40', 'act:a41', 'act:a42', 'act:a43', 'act:a44']]]);
+  });
+
   it('a swallowed failure (quiet.ts) is a `swallow:` counter, the caller given its fallback', async () => {
     expect(await quiet(Promise.reject(new Error('offline')), 'food.verify', null)).toBe(null);
     expect(await quiet(Promise.resolve(3), 'food.verify', null)).toBe(3);

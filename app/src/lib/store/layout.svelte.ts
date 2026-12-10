@@ -89,8 +89,8 @@ class IslandLayout extends Synced<LayoutEntry, LayoutOp, LayoutNews> {
   #written: string | null = null;
   #writing = false;
   /** The layout written once per burst of changes (an editor's save, a partner's burst, a storage event), the tick's
-   *  end: a second tab of the app keeps the same copy (its socket replaced this one's, so it hears nothing of mine), so
-   *  what it wrote since is merged in first, never written over (docs/backend.md#live-sync "Two tabs"); unchanged
+   *  end: a second tab of the app keeps the same copy (its own socket hears my ops, and the record has them when nobody
+   *  is here: sync/live.ts `mine`), so what it wrote since is merged in first, never written over (docs/backend.md#live-sync "Two tabs"); unchanged
    *  since this tab's own last write (the text the same), nothing is parsed. */
   #writeSoon(): void {
     if (this.#writing) return;

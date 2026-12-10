@@ -39,8 +39,8 @@ describe('useLocate', () => {
 });
 
 describe('PlacesLayer', () => {
-  it('the places near the path, the one chosen, the switch kept on this phone (its old key the default)', () => {
-    kv.set('island.trailPlaces', 'false');
+  it('the places near the path, the one chosen, the switch kept on this phone', () => {
+    kv.set('island.mapPlaces', 'false');
     store.rows = [place('a', 0.001), place('b', 0.0005), place('far', 0.5)];
     let path: number[][] | null = null;
     const l = new PlacesLayer(() => path);
