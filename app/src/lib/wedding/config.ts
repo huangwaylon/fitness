@@ -1,6 +1,6 @@
-// The wedding board's settings as the board reads them: the record's (contract/wedding.ts wedConfig) over the
-// defaults, as the old board's `config.js` mergeConfig (a setting never set, or cleared, is its default; the categories
-// cleared are the starter list again: wedCats.ts, in Japanese).
+// The wedding board's settings as the board reads them (docs/wedding.md "The sheet"): the record's (contract/wedding.ts
+// wedConfig) over the defaults (a setting never set, or cleared, is its default; the categories cleared are the starter
+// list again: wedCats.ts).
 import type { WConfKey } from '#lib/contract/wedding.ts';
 import { resolveTimeZone } from '#lib/time/zone.ts';
 import { CATEGORIES } from './wedCats.ts';

@@ -1,8 +1,6 @@
-// What counts as a link in けっこんしき (docs/wedding.md "Notes"), and the only place a URL is judged safe to follow:
-// ported from the old board's src/lib/links.js. Pure. Two schemes, allowlisted, tested on the raw characters
-// (`http://` or `https://`, no whitespace, no control characters): a `javascript:` URL, or one smuggled past a
-// blocklist, is shown as the characters typed. Two consumers, one grammar: the note (markdown.ts) and a subtask's
-// title (the same pasted URL live in both).
+// What counts as a link in 結婚式 (docs/wedding.md "The sheet"), the only place a URL is judged safe to follow, for the
+// note (markdown.ts) and a subtask's title alike. Pure. Two schemes allowlisted on the raw characters (no whitespace or
+// control characters): a `javascript:` URL, or one smuggled past a blocklist, is shown as typed.
 
 /** The whole string one URL, anchored at both ends. */
 const SAFE_URL = /^https?:\/\/[^\s]+$/i;

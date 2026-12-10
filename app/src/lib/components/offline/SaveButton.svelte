@@ -39,7 +39,6 @@
     }
   }
 
-
   onMount(() => {
     void areas.refresh();
     return () => clearTimeout(whyTimer);

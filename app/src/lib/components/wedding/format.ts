@@ -1,8 +1,6 @@
-// 結婚式's due line (its months: i18n/month.ts monthLabel). Dates are `YYYY-MM-DD` calendar days (no zone: the
-// board's today is already the board's).
+// 結婚式's due line (docs/wedding.md "The sheet"): the days come from the row's progress (lib/wedding/progress.ts).
 import { t } from '#lib/i18n/index.ts';
 import type { Task } from './view.ts';
-
 
 /** A row's due line by its state (lib/wedding/progress.ts): past due (coral), soon (within SOON_DAYS), nothing
  *  further out, undated or done. */

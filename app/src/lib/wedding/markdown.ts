@@ -1,11 +1,6 @@
-// けっこんしき's note (docs/wedding.md "Notes"): the smallest markdown it can be honest about, and the toolbar's
-// transforms; ported from the old board's src/lib/markdown.js. Pure.
-//
-// It parses to data, never to HTML: Markdown.svelte maps these blocks onto elements, so no HTML string is built and
-// no `{@html}` is used anywhere (the note is written by the members and read by everyone). Four blocks (heading,
-// bullets, numbers, text), two marks (bold, italic) and a link; no images, tables, code, quotes or raw HTML: `<b>`
-// is shown as the characters typed. A link is http/https only (links.ts); anything else, and a marker matching
-// nothing, renders as typed. A single newline is a line break; a blank line separates paragraphs.
+// 結婚式's note (docs/wedding.md "The sheet"): the smallest markdown it can be honest about, and the toolbar's
+// transforms. Pure. It parses to data, never HTML (Markdown.svelte maps the blocks onto elements, no `{@html}`: the note
+// is written by the members and read by everyone); raw HTML, a non-http(s) link or an unmatched marker shows as typed.
 import { safeHref, urlAt } from './links.ts';
 
 export interface Span {
@@ -141,7 +136,8 @@ function spansOf(line: string): Span[] {
   return spans;
 }
 
-/** The document as blocks, in order (one pass, line by line). */
+/** The document as blocks, in order (one pass, line by line): a single newline is a line break, a blank line separates
+ *  paragraphs. */
 export function parseMarkdown(text: string): Block[] {
   const blocks: Block[] = [];
   let open = null as Block | null;

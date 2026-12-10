@@ -1,4 +1,4 @@
-// Dev-only art gallery (Builder A): 404 outside `vite dev`. The gallery is imported only inside the DEV branch, so
+// Dev-only art gallery: 404 outside `vite dev`. The gallery is imported only inside the DEV branch, so
 // the production build has no chunk for it.
 import { error } from '@sveltejs/kit';
 

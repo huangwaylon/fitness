@@ -1,12 +1,7 @@
 <script lang="ts">
-  // カレンダー's sheet (docs/design.md "Island" Menu; the カレンダー tile, a page of its own, its own chunk with its strings):
-  // 予定調整カレンダー, a calendar friends mark through its link (○ △ ✕ a day). Three levels (ui-state/levels.svelte.ts):
-  // the list (CalendarList; ＋ a new one), a calendar (its link's one row: LinkCard, hidden while marking: the task's
-  // screen the board's alone; under it the board: calboard/Board over appIO, my last name kept in island.calMe.<id>;
-  // ⋯ 編集 · 削除) and the form
-  // (CalendarForm, the sheet's verb 作成 / 保存; a draft asks before ‹ ✕ throw it away). 削除 asks first (it takes the
-  // link and everyone's marks), then back to the list with 削除しました. Online only (the relay's actions, never queued):
-  // offline says so, with もう一度. Anyone paired, the guest too. Read again at each opening.
+  // カレンダー's sheet, the menu tile's page (docs/calendar.md; its board: "The board"): three levels, the list
+  // (CalendarList), a calendar (LinkCard over calboard/Board; ⋯ 編集 · 削除, 削除 asked first: it takes everyone's marks)
+  // and the form (CalendarForm). Online only (the relay's actions, never queued); read again at each opening.
   import { untrack } from 'svelte';
   import '#lib/i18n/calendar.ts';
   import { calDataOf, calShareDays, type CalDef, type CalMarks } from '#lib/contract/calendar.ts';

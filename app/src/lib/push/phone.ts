@@ -1,19 +1,6 @@
-// This phone's one Web Push subscription, shared by its consumers (docs/todo.md "Reminders"; its/README.md "Push"):
-// 保養所's 通知 (lib/its/push.ts: the its-bot Worker) and やること's reminders (components/todo/push.ts: the relay). iOS
-// gives a service worker registration one subscription for one applicationServerKey, so both servers sign with the same
-// VAPID pair and are handed the same endpoint. Each consumer has its own switch (off by default, per phone: its DEVICE
-// key) and its own server, which pushClient() wires up; the browser's subscription is let go only when the last consumer
-// that is on turns off (ITS off keeps やること's reminders, and the other way round).
-// A client's switch, on (a tap): the notification permission asked first, in the tap (iOS grants the prompt only to a
-// user gesture: nothing is awaited before it), then the subscription for the server's VAPID key (read from it, never
-// built in) handed to its subscribe route; on only once the server took it. Off: forgotten here first (nothing later
-// re-subscribes), then unsubscribed at the server and, if no other consumer is on, in the browser; a subscribe answered
-// after an off (a refresh or an on still in flight) is not saved and is unsubscribed again. Refresh (opening the page):
-// a phone that is on hands its subscription over again when the endpoint, the key (a rotated pair: unsubscribed and
-// subscribed anew) or the language changed, or a week went by (servers drop one not refreshed), and turns off when the
-// permission was revoked. Hiking's notification is local (noteSupport, askNote: the permission alone). Where it can't work, why (pushSupport): an iPhone's Safari tab (Web Push needs the Home Screen
-// app), an unsupported browser, notifications refused. Nothing here throws; a failure is logged (the consumer's event:
-// a step and the error's name, never an endpoint or a key). Plain TS: the browser is injectable for tests.
+// This phone's one Web Push subscription, shared by 保養所's 通知 (lib/its/push.ts) and やること's reminders
+// (components/todo/push.svelte.ts) (docs/todo.md "Reminders"; its/README.md "Push"); hiking's local notification too
+// (noteSupport, askNote). Nothing throws: a failure is logged (a step, the error's name; never an endpoint or a key).
 import { DEVICE, localKV, readJson, writeJson, type KV } from '#lib/sync/storage.ts';
 import { log } from '#lib/sync/log.ts';
 import { isStandalone } from '#lib/standalone.ts';
@@ -146,8 +133,11 @@ type Body = { endpoint: string; keys?: { p256dh: string; auth: string }; lang?: 
 export type EnableResult = 'on' | 'failed' | 'soon' | Exclude<PushSupport, 'ok'>;
 export type TestResult = 'sent' | 'wait' | 'failed' | 'soon';
 
-/** A consumer's switch over the shared subscription. `post`: its server's routes (read at each call: tests swap it);
- *  `notReady`: an answer meaning the server has no push yet (準備中). */
+/** A consumer's switch over the shared subscription (off by default, per phone: its DEVICE key). iOS gives a service
+ *  worker registration one subscription for one applicationServerKey, so both servers sign with the same VAPID pair
+ *  and are handed the same endpoint; the browser's subscription is let go only when the last consumer on turns off.
+ *  `post`: its server's routes (read at each call: tests swap it); `notReady`: an answer meaning the server has no push
+ *  yet (準備中). */
 export function pushClient<L extends string>(c: PushConsumer, post: () => (route: Route, body: Body) => Promise<PushAnswer>, notReady: (r: PushAnswer) => boolean) {
   const pref = () => prefOf(c);
   const save = (p: PushPref) => savePref(c, p);
@@ -257,7 +247,8 @@ export function pushClient<L extends string>(c: PushConsumer, post: () => (route
       }
     },
 
-    /** Opening the page with the server's key read: a phone that is on keeps the server's copy fresh; a revoked
+    /** Opening the page with the server's key read: a phone that is on hands its subscription over again when the
+     *  endpoint, the key, the language changed or RESYNC_MS went by (servers drop one not refreshed); a revoked
      *  permission turns it off (the server told too). `force`: hand it over whatever. True while it stays on. */
     async refresh(vapid: string | null, lang: L, force = false): Promise<boolean> {
       const p = pref();

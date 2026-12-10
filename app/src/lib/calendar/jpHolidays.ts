@@ -1,7 +1,6 @@
 // Japan's public holidays (祝日法), worked out for any year 2020–2099 (docs/calendar.md "The board"): the fixed days,
 // the Happy Monday ones, the equinoxes by formula (valid 1980–2099), 国民の休日 (a plain day between two holidays) and
-// 振替休日 (a Sunday holiday's next plain day); the 2020 and 2021 Olympic moves. A port of ume-calendar's holidays.js,
-// with each name in both languages. Pure.
+// 振替休日 (a Sunday holiday's next plain day); the 2020 and 2021 Olympic moves. Each name in both languages. Pure.
 import type { Pair } from '#lib/i18n/pair.ts';
 import { addDays, isoWeekday, nthWeekday } from '#lib/time/dates.ts';
 

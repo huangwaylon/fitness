@@ -1,9 +1,7 @@
 <script lang="ts">
-  // 設定 → プロフィール (docs/design.md "Profile"), settings' first section: one read-only row a person, 「ウェイ　男性・
-  // 1990/1/1（35歳）」 (made-up). Locked (2026-11-15): nobody sets or clears it here, the record refuses every profile
-  // pref. The same on every phone (the user, 2026-11-16): the two members and the guest, in that order (A, B, ゲスト);
-  // the record sends everyone's profile to everyone (contract/guest.ts rowsFor). A value an old record never had is
-  // named (性別なし, 生年月日なし); neither: 未設定. The name 15 / 500, the value 15 bold (the dense rows').
+  // 設定 → プロフィール (docs/design.md "Profile"): one read-only row a person, A, B and ゲスト alike on every phone
+  // (contract/guest.ts rowsFor sends everyone's). Locked: nothing sets it here (the record refuses every profile pref).
+  // A value never set is named (性別なし, 生年月日なし); neither: 未設定.
   import type { Who, WeekView } from '#lib/types.ts';
   import { ageAt, profileOf } from '#lib/model/profile.ts';
   import { week } from '#lib/store/week.svelte.ts';

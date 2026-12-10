@@ -1,16 +1,7 @@
 <script lang="ts">
-  // 共有's sheet (docs/sharing.md "The 共有 page"), its own chunk with its strings: one page for every share of every kind,
-  // the menu's 共有 tile's page of its own, or a paper sheet over the page it came from (りょこう's disc, トレイル's;
-  // shares/open.svelte.ts). Two levels (ui-state/levels.svelte.ts): the list (a lead, 新しい共有, the live shares a card
-  // each, the ended ones under a fold) and the new share (NewShare: the kind, the name, the expiry). At the top, small: the friends' reads today against the day's budget
-  // (今日の閲覧 n / 5000). A card: the kind, its name (the audience), what it shows, who made it and until when, then its
-  // views (tapped: its visits); ⋯: 共有… · コピー · 期限を変更 · 名前を変更 · 無効にする (an ended one: 期限を変更,
-  // and 有効にする while it hasn't expired; 削除). Made, a share's card shows 共有… (the system's share sheet, else the
-  // clipboard) and コピー. 無効にする and 削除 act at once, 取り消す on the banner (the kit's delete rule: a 削除 held
-  // till the banner ends, api.ts delHeld); the ended fold's 終了した共有を全部削除 asks first (bulk). A calendar's link
-  // deleted, never its calendar. Online only (the relay's
-  // actions, never queued): offline says so, with もう一度. Anyone paired, the guest too (docs/decisions.md). Read again
-  // at each opening (not kept: a closed sheet holds nothing).
+  // 共有's sheet (docs/sharing.md "The 共有 page"): every share of every kind, as the menu tile's page or a paper sheet
+  // over the page it came from (shares/open.svelte.ts). Two levels: the list and the new share (NewShare). A calendar's
+  // link deleted, never its calendar. Online only (the relay's actions, never queued); read again at each opening.
   import { tick, untrack } from 'svelte';
   import '#lib/i18n/share.ts';
   import { SHARE_LABEL_MAX, SHARE_PRESETS, shareState, shareUrl, type ShareKind, type SharePreset, type ShareRow, type ShareToday, type ShareVisit } from '#lib/contract/share.ts';

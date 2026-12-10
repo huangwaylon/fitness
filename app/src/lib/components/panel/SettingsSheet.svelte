@@ -66,7 +66,7 @@
     if (me.who !== 'G' && sameLook(p, DEFAULT_LOOKS[me.who])) return t('look.usual');
     return mySavedLooks().find((s) => sameLook(s.look, p))?.name ?? null;
   });
-  /** The writes not sent yet (2026-11-08: a stuck queue was invisible): 「未送信 {n}件（最終送信 {time}）」, 送信 sends
+  /** The writes not sent yet (so a stuck queue is visible): 「未送信 {n}件（最終送信 {time}）」, 送信 sends
    *  them now, the set-aside ones too. As the sync chip counts them (unsentStuck): none while every write is in its
    *  hold or fresh. (The view recomputes as one is queued or acked, the minute as one waits: the count follows it.) */
   const unsent = $derived((void week.view, week.demo ? 0 : unsentStuck(minuteNow().getTime())));
