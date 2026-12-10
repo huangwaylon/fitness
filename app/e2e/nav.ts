@@ -50,6 +50,12 @@ const own = (page: Page, hook: 'nav-back' | 'nav-close'): Locator =>
  *  it). After a pop, before a CSS / text locator or a measure that would see the level left. */
 export const popped = (page: Page): Promise<void> => expect(page.locator('[data-lvl-out]')).toHaveCount(0);
 
+/** Every finite animation under `el` ended (a level's slide in, its foot's): a box read next is where it rests. The
+ *  outgoing level gone (`popped`) isn't that: on a loaded runner the incoming one was still ~2 px short of its place
+ *  (food.spec's slim foot, Linux WebKit, 12-10). Infinite ones (a spinner) are left out. */
+export const animsDone = (el: Locator): Promise<void> =>
+  el.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))).then(() => {}));
+
 /** ‹ by one input: the chevron, Esc, or the system's back (page.goBack: the viewer's, a room's). */
 export async function back(page: Page, via: 'chevron' | 'esc' | 'system' = 'chevron'): Promise<void> {
   if (via === 'system') return void (await page.goBack());

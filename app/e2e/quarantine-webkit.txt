@@ -43,3 +43,15 @@
 # owner: ジム bot page, since 2026-12-10: Linux's system fonts lack glyphs the page draws, so WebKit falls back to the
 # app's own Zen Maru subsets too (the "no app font files" check, run 48459374153, both tries); passes ×2 in macOS WebKit
 [webkit] › bare-pages.spec.ts › /gym: its own title and the paper's theme-color, its own font files, no app shell
+
+# owner: island critters, since 2026-12-10: Linux WebKit's input lag: the first tap lands after the walking scorpion
+# moved off its box, so it never rears (1 of 2 in run 48459374153; macOS WebKit 10 of 10 on mbp3)
+[webkit] › bugs.spec.ts › a scorpion: a second tap while it is reared up and it charges off (gone, nothing caught)
+
+# owner: /editor, since 2026-12-10: Linux WebKit loads K.K.'s model past the 20 s wait (1 of 2 in run 48459374153;
+# macOS WebKit 10 of 10 on mbp3)
+[webkit] › editor-preview.spec.ts › the orbit view's turn and zoom redraw the frame, not the shadow map (its sun and shadow camera stay put)
+
+# owner: ごはん scan, since 2026-12-10: under an installed page clock Linux WebKit's fake camera stream may not start
+# playing within 10 s, the scanner held at 'start' (1 of 2 in run 48459374153; macOS WebKit 10 of 10 on mbp3)
+[webkit] › food-scan.spec.ts › a minute without a read: the camera stops, タップして再開 in the box starts it again

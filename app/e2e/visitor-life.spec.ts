@@ -142,7 +142,9 @@ for (const [id, way] of [['wisp', 'float'], ['celeste', 'fly'], ['jack', 'spook'
     await page.goto(`?demo&date=2026-11-04T21:00&visitor=${id}&critter=none&arrive&leave=4000`);
     const v = () => visitorOut(page, id);
     await expect.poll(async () => (await v())?.way).toBe(way);
-    expect(await sawIt(page, phase('arrive'))).toBe(true);
+    // (polled: the visitor's `way` is set as it's placed, its arrive phase recorded a frame later; read at once, Linux
+    // WebKit's slower frames missed it 1 time in 2, 12-10)
+    await expect.poll(() => sawIt(page, phase('arrive'))).toBe(true);
     // (the phases are recorded as they come, so a long wait costs a green run nothing: on a loaded runner the page's
     // first seconds block its main thread, and the arrival's 1.6–2.2 s timer fired 6.3 s after it began, the
     // departure's a few ms later: past the 4 s poll, the CI flakes of 2026-11-09)

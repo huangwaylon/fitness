@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { openFood, openFoodSheet } from './hud.ts';
-import { popped } from './nav.ts';
+import { animsDone, popped } from './nav.ts';
 import { lowContrast } from './contrast.ts';
 
 const DATE = '2026-11-04T12:30';
@@ -64,6 +64,7 @@ async function expectSlimFoot(page: Page, verb = '[data-done]') {
   await popped(page);
   const foot = sheet(page).locator('[data-food-foot]');
   await expect(foot).toHaveCount(1);
+  await animsDone(page.locator('dialog[open]').last());
   const f = (await foot.boundingBox())!, v = (await foot.locator(verb).boundingBox())!;
   expect(f.height).toBeLessThanOrEqual(52);
   expect(f.x + f.width - (v.x + v.width)).toBeLessThanOrEqual(24); // at the trailing edge (the content's)
