@@ -61,7 +61,7 @@ export function useLocate<K extends string = never>(o: {
     };
   });
   $effect(() => () => {
-    watch.stop();
+    watch.dispose();
     clearTimeout(timer);
   });
 

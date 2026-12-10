@@ -37,6 +37,15 @@ describe('the location watch', () => {
     expect(geo.watchPosition).toHaveBeenCalledTimes(2);
   });
 
+  it('disposed (its view gone): a start after it, a permission check answering late, arms no watch (R9c TR-L8)', () => {
+    const { geo } = fakeGeo();
+    const l = new LocWatch(() => {}, geo);
+    l.dispose();
+    l.start();
+    l.visible(true);
+    expect(geo.watchPosition).not.toHaveBeenCalled();
+  });
+
   it('a fix from before the page hid (a screen lock) is stale, told once, till a fresh one comes', () => {
     const { geo, fix } = fakeGeo();
     const seen: boolean[] = [];

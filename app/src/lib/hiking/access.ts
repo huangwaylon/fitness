@@ -1,7 +1,7 @@
 // How each guide trail (trails.ts) is reached from central Tokyo: the modes that work, the usual route, a rough
 // one-way door time, and the season's catches. The Japan six were checked 2026-12-08 against the operators' and
 // prefectures' pages and NAVITIME (sources above each entry; car times are the official "from the IC" figures plus
-// the run out of Tokyo), but every entry stays `confirmed: false` until the user checks it.
+// the run out of Tokyo); an entry is `confirmed: true` once the user checked it (2026-12-09: the six, 9969b85e9).
 // The Washington eight are a flight to Seattle (SEA) and a hire car; their note gives the drive from Seattle.
 // Car times out of Tokyo (checked 2026-12-08) are NEXCO's ドラぷら route search from the Shuto Expwy's Hatsudai
 // entrance (Shinjuku), a weekday 10:00 start, its 渋滞考慮時間 rounded to 5 – 15 min:

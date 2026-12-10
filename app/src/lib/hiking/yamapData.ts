@@ -35,7 +35,7 @@ interface YamapActivityMeta {
 /** A vendored activity: `{v:1, kind:'activity', saved, meta, summits, points}`, points [lon, lat, ele] as the API
  *  sent them (ele = the DEM-corrected altitude, else the raw one), in walk order. `saved` is provenance only:
  *  nothing reads it, so a re-vendor on another day rebuilds byte-identical tracks. */
-export interface YamapActivityEnv {
+interface YamapActivityEnv {
   v: 1;
   kind: 'activity';
   saved: string;
@@ -52,7 +52,7 @@ interface YamapPlanCheckpoint {
 }
 
 /** A vendored plan: `{v:1, kind:'plan', saved, checkpoints}`. The plan's link, party and planner are never read. */
-export interface YamapPlanEnv {
+interface YamapPlanEnv {
   v: 1;
   kind: 'plan';
   saved: string;

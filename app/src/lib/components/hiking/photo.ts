@@ -21,7 +21,7 @@ const draw = (im: CanvasImageSource, w: number, h: number, fit: Fit) => drawFit(
 
 /** A trail photo made from a picked file: its two pictures, their ids and the full one's size; null when it won't
  *  decode or encode. */
-export type HikePhoto = { full: Blob; th: Blob; img: string; thId: string; w: number; h: number };
+type HikePhoto = { full: Blob; th: Blob; img: string; thId: string; w: number; h: number };
 export async function makeHikePhoto(file: Blob): Promise<HikePhoto | null> {
   const d = await decodePhoto(file);
   if (!d) return null;

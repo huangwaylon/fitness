@@ -28,6 +28,9 @@ export class LocWatch {
   /** iOS is asking again at this tap: the hint once the fix comes. */
   private due = false;
   private asks = 0;
+  /** dispose() ran (its view gone): start() does nothing, so a permission check answering late never arms a watch no
+   *  one will stop (GPS on, the location arrow, till a reload: R9c TR-L8). */
+  private dead = false;
 
   private onchange: (w: LocWatch, fresh: boolean) => void;
   private geo: Geo | undefined;
@@ -47,6 +50,7 @@ export class LocWatch {
   /** The locate button: start asking (the permission prompt, the first time), or, already on, nothing new (the caller
    *  re-centres). */
   start(): void {
+    if (this.dead) return;
     if (!this.geo) return this.set('unavailable');
     this.wanted = true;
     if (this.state === 'off' || this.state === 'denied' || this.state === 'unavailable') {
@@ -76,6 +80,12 @@ export class LocWatch {
   stop(): void {
     this.wanted = this.due = false;
     this.clear();
+  }
+
+  /** Stopped for good (its owner's teardown). */
+  dispose(): void {
+    this.dead = true;
+    this.stop();
   }
 
   private watch(): void {
