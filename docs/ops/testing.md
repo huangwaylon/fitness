@@ -76,7 +76,8 @@ WebGL after a test with sound: one worker per test.
    mode, Chromium and WebKit, no retry, on mbp3 (`mbp3-run --tb`: the unpushed commit over the cable, `--workers 4`);
    mbp3 busy or away: here, after the rest. Once per tree (the stamp); `SKIP_E2E=1` skips it.
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
-3. `npm run push`: rebase, push, again if main moved. Then `gh run watch -i 30 --exit-status` (the 3-s default spends
+3. `npm run push`: rebase, push, again if main moved; refused while main's newest finished gate is red (it names the
+   red jobs and the commits since the last green run: fix it first, or push the fix with `-- --red-ok`). Then `gh run watch -i 30 --exit-status` (the 3-s default spends
    the gh token every agent shares: ~3,000 calls an hour a watcher). No per-agent pace: push each green piece; past ~30
    commits on main in an hour (or the gh token under 500), `npm run push` says to batch (soft, never a refusal).
 
