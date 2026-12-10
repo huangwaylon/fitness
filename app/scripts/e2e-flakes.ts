@@ -15,7 +15,8 @@
 // Best effort: the API down, slow (10 s) or the token short of actions:read, it says so and quarantines nothing.
 // FLAKY_CACHE (the plan job's actions/cache): a folder keeping what never changes, each artifact's ledger and each
 // run's trust, so a run fetches only what's new (every run fetching the whole window, ~150 calls, ran the workflow
-// token's hourly quota out on a busy day, 2026-11-18).
+// token's hourly quota out on a busy day, 2026-11-18); and the whole ledger as read, a file a 10-minute slot (SLOT_MS):
+// pushes in the same slot read none of the API (the limits audit, 2026-12-10: a soft ~30 pushes/h).
 // In CI the window ends at the run's own start (GITHUB_RUN_ID).
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -25,7 +26,7 @@ import { ghFetch, ghJson } from './ci.ts';
 import { listLine } from './pwReport.ts';
 
 // (SHARDS: the most flaky-<n> any workflow uploads: the gate's 12)
-const HOURS = 48, MIN_SHAS = 2, MAX_QUARANTINED = 5, SHARDS = 12, RUNNER_FLAKY = 10;
+const HOURS = 48, MIN_SHAS = 2, MAX_QUARANTINED = 5, SHARDS = 12, RUNNER_FLAKY = 10, SLOT_MS = 10 * 60_000;
 type Entry = { key: string; project: string; file: string; line: number; error: string };
 /** a shard's entry: its flaky tests, and (since 2026-11-09) how many tests it ran and how many failed outright */
 export type Ledger = { run: string; sha: string; workflow: string; at: string; flaky: Entry[]; total?: number; failed?: number };
@@ -194,13 +195,30 @@ async function read(): Promise<{ ledgers: Ledger[]; since: Date; until: Date; dr
   return { ledgers, since, until, dropped: inWindow.length - keep.length };
 }
 
+/** read(), kept a 10-minute slot in FLAKY_CACHE (a run in the slot after another's takes its ledger: no API call). */
+async function slotted(): Promise<Awaited<ReturnType<typeof read>>> {
+  const dir = process.env.FLAKY_CACHE ?? '';
+  const f = dir && join(dir, `slot-${Math.floor(Date.now() / SLOT_MS)}.json`);
+  if (f && existsSync(f)) {
+    const v = JSON.parse(readFileSync(f, 'utf8')) as { ledgers: Ledger[]; since: string; until: string; dropped: number };
+    return { ...v, since: new Date(v.since), until: new Date(v.until) };
+  }
+  const got = await read();
+  if (f) {
+    mkdirSync(dir, { recursive: true });
+    for (const old of readdirSync(dir)) if (old.startsWith('slot-')) unlinkSync(join(dir, old));
+    writeFileSync(f, JSON.stringify(got));
+  }
+  return got;
+}
+
 if (import.meta.main) {
   const i = process.argv.indexOf('--out');
   const out = i > 0 ? process.argv[i + 1] : '';
   const t0 = performance.now();
   let got: Awaited<ReturnType<typeof read>> | null = null, why = '';
   try {
-    got = await read();
+    got = await slotted();
   } catch (e) {
     why = String((e as Error)?.message ?? e);
   }
