@@ -12,3 +12,12 @@ describe('the changed specs', () => {
     expect(changedSpecs(files.slice(0, 8))).toHaveLength(8);
   });
 });
+
+describe('the WebKit lane budget', () => {
+  it('cheapest first while the sum fits; a dear one skipped, cheaper after it still taken', async () => {
+    const { withinBudget } = await import('./e2e-changed.ts');
+    const cost = (s: string) => ({ a: 50, b: 200, c: 90, d: 10 })[s] ?? 0;
+    expect(withinBudget(['a', 'b', 'c', 'd'], cost, 150)).toEqual(['d', 'a', 'c']);
+    expect(withinBudget(['b'], cost, 150)).toEqual([]);
+  });
+});

@@ -24,22 +24,31 @@ const ISLAND = { storageState: { cookies: [], origins: [{ origin: `http://127.0.
 
 // E2E_X3 (the gate: the specs a push changed, scripts/e2e-changed.ts): their tests run in projects of their own,
 // chromium-x3 (chromium-x3-solo: SHARED), each 3× and never retried: one failure in three is a flake the push brought, red
-const X3 = (process.env.E2E_X3 ?? '').split(/\s+/).filter(Boolean).map((f) => f.replace(/^e2e\//, ''));
+const specsOf = (v?: string) => (v ?? '').split(/\s+/).filter(Boolean).map((f) => f.replace(/^e2e\//, ''));
+const X3 = specsOf(process.env.E2E_X3);
+// E2E_WK2 (the gate's WebKit lane: the changed specs within its budget, scripts/e2e-changed.ts --budget): webkit-x2
+// (-solo), each test 2× in WebKit, never retried; the webkit project itself keeps them (the WebKit tier runs it whole)
+const WK2 = specsOf(process.env.E2E_WK2);
 const file = (f: string) => new RegExp(`(^|/)${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 /** The specs that change the server for everyone (serve-build.ts `/__e2e/deploy`: the worker's bytes): their three copies
  *  one at a time (chromium-x3-solo), as each runs its own tests in order; at once, one's deploy aborted another's
  *  navigation (sw-update's raceShell test, gate runs 43596052195). */
 /** (money-sw: `/__e2e/deploy-money`, お金's worker and shell.) */
 const SHARED = /(^|\/)(sw-update|money-sw)\.spec\.ts$/;
-const x3 = (p: Project, files: string[]): Project[] => {
-  p.testIgnore = [...[p.testIgnore ?? []].flat(), ...X3.map(file)];
+const repeated = (p: Project, files: string[], n: number): Project[] => {
   const of = (fs: string[], name: string, more: Partial<Project> = {}): Project[] =>
-    fs.length ? [{ ...p, name, testMatch: fs.map(file), testIgnore: [], repeatEach: 3, retries: 0, ...more }] : [];
-  return [...of(files.filter((f) => !SHARED.test(f)), `${p.name}-x3`), ...of(files.filter((f) => SHARED.test(f)), `${p.name}-x3-solo`, { workers: 1 })];
+    fs.length ? [{ ...p, name, testMatch: fs.map(file), testIgnore: [], repeatEach: n, retries: 0, ...more }] : [];
+  return [...of(files.filter((f) => !SHARED.test(f)), `${p.name}-x${n}`), ...of(files.filter((f) => SHARED.test(f)), `${p.name}-x${n}-solo`, { workers: 1 })];
+};
+const x3 = (p: Project, files: string[]): Project[] => {
+  p.testIgnore = [...[p.testIgnore ?? []].flat(), ...files.map(file)];
+  return repeated(p, files, 3);
 };
 // Chromium: the whole suite, gating the deploy until WebKit is green across the board (pages.yml); and what WebKit
 // can't stage, tagged @chromium: stale.spec's deploy (its reload re-requests the very chunk URLs that just failed,
 // which WebKit's modulepreload never fetches again; a real new build has new URLs).
+// the users' browser (the flake hunt: on macOS, Safari's own WebKit; the WebKit tier and the gate's lane: Linux's)
+const webkit: Project = { name: 'webkit', use: { ...devices['iPhone 15'] }, grepInvert: /@chromium/ };
 const chromium: Project = {
   name: 'chromium',
   use: {
@@ -81,10 +90,10 @@ export default defineConfig({
   workers: process.env.CI ? (availableParallelism() >= 4 ? 3 : 2) : undefined,
   reporter: process.env.CI ? [['./e2e/reporters/flaky.ts'], ['list'], ['json', { outputFile: 'playwright-results.json' }]] : 'list',
   projects: [
-    // the users' browser (CI: on macOS, Safari's own WebKit; Linux's draws the island at ~1 frame a second)
-    { name: 'webkit', use: { ...devices['iPhone 15'] }, grepInvert: /@chromium/ },
+    webkit,
     chromium,
-    ...x3(chromium, X3)
+    ...x3(chromium, X3),
+    ...repeated(webkit, WK2, 2)
   ],
   use: {
     baseURL: `http://127.0.0.1:${PORT}${BASE}/`,

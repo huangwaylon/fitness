@@ -22,7 +22,8 @@ when no frame drew (`simTick`; at rest the 12 fps frames step it).
 
 - `plan` (`scripts/e2e-changed.ts`, `e2e-flakes.ts`, `e2e-shards.ts`); `checks` (`check`, `knip`, quarantine owners,
   docs-check, vitest); `e2e-gate` ×12 (every Chromium logic test, no `@render|@quarantine`, on `scripts/serve-build.ts`,
-  split by `e2e/timings.json`; shard 1's build is the `site` artifact). ~5.5 min; 13 of the account's 20 runners.
+  split by `e2e/timings.json`; shard 1's build is the `site` artifact); `e2e-webkit` (the WebKit lane, below). ~7 min;
+  15 of the account's 20 runners (a pull request's shards 4 at a time).
 - `deploy` (`scripts/deploy-gate.ts`): `site` to Pages, then the live URL must serve it with its CSP within 6 min, else
   **Deploy not served**. Before it: `deploy-order.ts` (never older over newer), `deploy-keep.ts` (older hashed files, 3 days, ≤ 3,000),
   `relay-first.ts` (≤ 15 min for the relay). `contract/compat.test.ts` pins `LIVE_V`, `LIVE_VS`, `ROOM_PROTOCOL` per `COMPAT`.
@@ -36,7 +37,8 @@ tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
 
 - **The gate** is the whole Chromium logic tier (a selected gate let through what the full tier found
   after the deploy, 217 h red in 30 days). The specs the push **changed** run 3× unretried (`chromium-x3`; once each
-  over `MAX_CHANGED` 8).
+  over `MAX_CHANGED` 8), and the cheapest of them up to ~150 s of Chromium time 2× unretried in Linux WebKit
+  (`webkit-x2`, the quarantine-webkit list left out): the phones' engine.
 - **Flakes**: CI `retries: 1`; passing on retry is flaky (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:
   auto-quarantined out of the gate (max 5) till its spec changes or 48 h pass without a flake. Locally no retry.
   A WebKit failure that passes in macOS WebKit (mbp3, the phones' engine) is Linux WebKit's own (no mic, slowness,

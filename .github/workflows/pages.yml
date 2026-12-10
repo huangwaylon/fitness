@@ -70,7 +70,8 @@ jobs:
         run: |
           mkdir -p sel
           node scripts/e2e-changed.ts --range "$FROM" HEAD > sel/x3.txt
-          { echo "### Changed specs, each test 3×"; echo; if [ -s sel/x3.txt ]; then sed 's/^/- /' sel/x3.txt; else echo "None."; fi; echo; } >> "$GITHUB_STEP_SUMMARY"
+          node scripts/e2e-changed.ts --range "$FROM" HEAD --budget 150000 > sel/wk2.txt
+          { echo "### Changed specs, each test 3× (Chromium); in WebKit 2×"; echo; if [ -s sel/x3.txt ]; then sed 's/^/- /' sel/x3.txt; else echo "None."; fi; echo; echo "WebKit: $(tr '\n' ' ' < sel/wk2.txt)"; echo; } >> "$GITHUB_STEP_SUMMARY"
           node scripts/e2e-flakes.ts --out sel/quarantine.txt >> "$GITHUB_STEP_SUMMARY"
       # (every test: the gate is the whole Chromium logic tier, A.md 2026-12-10; chromium* takes in chromium-x3, the
       # changed specs ×3; --lead: shard 1 uploads `site` before its tests, ~9 s of its 3 workers)
@@ -184,11 +185,51 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # The gate's WebKit lane (docs/ops/testing.md "The gate"): the push's changed specs, the cheapest up to ~150 s of their
+  # Chromium time (scripts/e2e-changed.ts --budget; Linux WebKit runs ~2× as long), each test 2× in WebKit, never
+  # retried: the phones' engine, where a Chromium-green sheet once froze (memory: test-webkit-new-sheets). Linux
+  # WebKit's own failures stay out (e2e/quarantine-webkit.txt). No changed spec: green in seconds.
+  e2e-webkit:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    env:
+      E2E_RENDER: none
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gate-plan
+          path: app
+      - id: any
+        run: if grep -q . sel/wk2.txt; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "no changed spec for WebKit"; fi
+      - if: steps.any.outputs.go == 'true'
+        uses: ./.github/actions/node-app
+        with:
+          playwright: webkit
+      - if: steps.any.outputs.go == 'true'
+        run: npm run build
+      - if: steps.any.outputs.go == 'true'
+        id: e2e
+        # (the quarantine's lines name the webkit project; the lane's are webkit-x2 and webkit-x2-solo)
+        run: |
+          E2E_WK2="$(tr '\n' ' ' < sel/wk2.txt)"
+          export E2E_WK2
+          for p in webkit-x2 webkit-x2-solo; do sed -E "s/^\[webkit\] › /[$p] › /" e2e/quarantine-webkit.txt; done > wk2-skip.txt
+          npx playwright test --project='webkit-x2*' --test-list-invert wk2-skip.txt --grep-invert "@render|@quarantine" --workers=2 --max-failures=10
+      - if: failure() && steps.e2e.outcome == 'failure'
+        run: node scripts/e2e-report.ts playwright-results.json "Failed in the gate's WebKit lane" >> "$GITHUB_STEP_SUMMARY"
+
   # Once the gate is green, `site` to Cloudflare Pages (secrets: docs/ops/runbook.md §1): `needs` every gate job
   # (`always()`, so a red one is reported here, not skipped), then scripts/deploy-gate.ts on their results, before
   # anything is fetched.
   deploy:
-    needs: [plan, checks, e2e-gate]
+    needs: [plan, checks, e2e-gate, e2e-webkit]
     if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     # (the relay guard's 15 at most, the deploy's own and its 6-min served check)
@@ -241,7 +282,7 @@ jobs:
       # of the gate's jobs (a job added to `needs` and not here is red).
       - if: steps.ready.outputs.go == 'true'
         env:
-          GATE: plan,checks,e2e-gate
+          GATE: plan,checks,e2e-gate,e2e-webkit
           NEEDS: ${{ toJSON(needs) }}
         run: |
           printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"

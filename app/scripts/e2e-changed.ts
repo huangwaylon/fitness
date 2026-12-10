@@ -6,6 +6,10 @@
 //                                               tree too: one e2e/… path a line
 //   node scripts/e2e-changed.ts --range <a> <b> what <b> changed since <a> (CI: a push's `before`..`after`); <a> not a
 //                                               commit here (a new branch, a force push): nothing
+//   … --budget <ms>                             the cheapest of them first up to <ms> of Chromium test time
+//                                               (e2e/timings.json): the gate's WebKit lane (E2E_WK2)
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { git } from './ci.ts';
 
 const MAX_CHANGED = 8;
@@ -16,6 +20,12 @@ const isCommit = (rev: string) => !!rev && !/^0+$/.test(rev) && git('cat-file', 
 export function changedSpecs(files: string[], max = MAX_CHANGED): string[] {
   const specs = [...new Set(files.filter(isSpec))].map((f) => f.replace(/^app\//, '')).sort();
   return specs.length > max ? [] : specs;
+}
+
+/** the cheapest specs first while their summed cost stays within `ms` */
+export function withinBudget(specs: string[], cost: (spec: string) => number, ms: number): string[] {
+  let sum = 0;
+  return [...specs].sort((a, b) => cost(a) - cost(b) || a.localeCompare(b)).filter((s) => (sum + cost(s) <= ms ? ((sum += cost(s)), true) : false));
 }
 
 if (import.meta.main) {
@@ -29,7 +39,13 @@ if (import.meta.main) {
     const base = args[0] ?? 'origin/main';
     files = diff((isCommit(base) && git('merge-base', base, 'HEAD')) || 'HEAD~1');
   }
-  const specs = changedSpecs(files);
+  let specs = changedSpecs(files);
+  const budget = args.includes('--budget') ? Number(args[args.indexOf('--budget') + 1]) : 0;
+  if (budget) {
+    const times = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'e2e', 'timings.json'), 'utf8')) as Record<string, number>;
+    const cost = (spec: string) => Object.entries(times).reduce((a, [k, ms]) => (k.startsWith(`${spec.replace(/^e2e\//, '')} › `) ? a + ms : a), 0);
+    specs = withinBudget(specs, cost, budget);
+  }
   if (!specs.length && files.filter(isSpec).length) console.error(`e2e-changed: ${files.filter(isSpec).length} specs changed (over ${MAX_CHANGED}: a sweep, none ×3)`);
   if (specs.length) console.log(specs.join('\n'));
 }
