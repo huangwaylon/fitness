@@ -1,12 +1,9 @@
 // The recurring months a bank line may be (the bank import's suggestion, import/prepare.ts): recurring.ts's months,
 // near a day. Apart from recurring.ts so the phones' first load (which carries that module whole) never carries this. Pure.
 import { isMonthKey, type FinEntry, type FinTemplate } from '../contract/finance.ts';
+import { dayNum } from '../contract/tokyo.ts';
 import { shiftMonth } from './dates.ts';
 import { fitsAmount, recurringRows, type FinDraft, type Ids } from './recurring.ts';
-
-/** The days from `a` to `b` (`YYYY-MM-DD` each; negative when `b` is earlier), on the calendar, never a zone. @public
- *  (import/prepare.ts) */
-export const daysBetween = (a: string, b: string): number => (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000;
 
 /** A month still to record near a day: the template, the month, its due date and how far the day is from it. */
 export interface RecurringDue {
@@ -33,7 +30,7 @@ export function recurringNear(templates: readonly FinTemplate[], ids: Ids, d: st
   for (const month of [shiftMonth(m, -1), m, shiftMonth(m, 1)])
     for (const r of recurringRows(templates, ids, month)) {
       if (!r.draft || (yen !== undefined && !fitsAmount(r.template, yen))) continue;
-      const off = Math.abs(daysBetween(r.draft.d, d));
+      const off = Math.abs(dayNum(d) - dayNum(r.draft.d));
       if (off <= days) out.push({ template: r.template, month, due: r.draft.d, off, draft: r.draft, deleted: r.deleted });
     }
   return out.sort((a, b) => a.off - b.off);

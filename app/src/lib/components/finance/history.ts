@@ -2,7 +2,7 @@
 // batch, each group named with what it moved the balance by; the feed paged over finlog; the CSV table. Pure.
 import { finEntryOf, finNet, FINLOG_PAGE_MAX, type FinLogQuery, type FinLogRow } from '#lib/contract/finance.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
-import { clockAt, localDateAt } from '#lib/time/dates.ts';
+import { ZONE_OFFSET_MS, clockAt, localDateAt } from '#lib/time/dates.ts';
 import { formatYen } from '#lib/finance/money.ts';
 import { sameData } from '#lib/contract/sameData.ts';
 import type { PersonId } from '#lib/types.ts';
@@ -244,7 +244,7 @@ export async function readWhole(read: LogRead, f: FeedFilter, signal: AbortSigna
 /** A month's window (Tokyo): its first instant and the next month's, as ISO times the rows' `at` compare with. */
 export function monthWindow(month: string): { since: string; until: string } {
   const [y, m] = month.split('-').map(Number);
-  const iso = (yy: number, mm: number) => new Date(Date.UTC(yy, mm - 1, 1) - 9 * 3_600_000).toISOString();
+  const iso = (yy: number, mm: number) => new Date(Date.UTC(yy, mm - 1, 1) - ZONE_OFFSET_MS).toISOString();
   return { since: iso(y, m), until: m === 12 ? iso(y + 1, 1) : iso(y, m + 1) };
 }
 

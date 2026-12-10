@@ -166,17 +166,18 @@ test("a browser tab holding the other member's island key: a code asks before re
   }, KEY_OF.A);
   await page.reload();
   const island = () => page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), JSON.parse(localStorage.getItem('island.queue') ?? '[]').length]);
-  const asked: string[] = [];
-  page.once('dialog', (d) => void (asked.push(d.message()), d.dismiss()));
   await page.locator('[data-fin-pair-field]').fill(record.paircode('B'));
   await press(page.locator('[data-fin-pair-go]'));
+  // (asked on お金's own sheet, in its words: never the browser's confirm())
+  await expect(page.locator('[data-fin-confirm]')).toContainText('ウェイのキー');
+  await press(page.locator('[data-confirm-no]'));
   await expect(page.locator('[data-fin-pair-msg]')).toHaveText('置き換えませんでした。このブラウザの島のキーはそのままです');
-  expect(asked).toEqual([expect.stringContaining('ウェイのキー')]);
+  await expect(page.locator('[data-fin-confirm]')).toHaveCount(0);
   expect(await island()).toEqual([KEY_OF.A, '"A"', 1]);
   // said yes: うめ's, the other person's unsent island event dropped with the key
-  page.once('dialog', (d) => void d.accept());
   await page.locator('[data-fin-pair-field]').fill(record.paircode('B'));
   await press(page.locator('[data-fin-pair-go]'));
+  await press(page.locator('[data-confirm-yes]'));
   await ready(page);
   expect(await island()).toEqual([KEY_OF.B, '"B"', 0]);
   await ctx.close();

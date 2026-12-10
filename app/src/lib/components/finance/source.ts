@@ -2,6 +2,7 @@
 // a toast. A delete, a restore, an edit and a cost's writes start from the row as the ledger has it at the write.
 import { finClean, type FinEntry, type FinTemplate, type FinType } from '#lib/contract/finance.ts';
 import { isFinType } from '#lib/contract/finSlot.ts';
+import { randomHex } from '#lib/contract/hex.ts';
 import { sameData } from '#lib/contract/sameData.ts';
 import type { Ledger } from '#lib/finance/ledger.ts';
 import type { PersonId } from '#lib/types.ts';
@@ -31,10 +32,9 @@ export interface MoneySource {
 /** An op of the money's (fin_e, fin_t, …): what お金's queue, its copy and この端末を外す pick out. */
 export const isFinOp = (e: { type: string }): boolean => isFinType(e.type);
 
-/** 32 random characters: a UUID's hex (without crypto, base 36). */
-const random32 = (): string => globalThis.crypto?.randomUUID?.().replace(/-/g, '') ?? Array.from({ length: 32 }, () => ((Math.random() * 36) | 0).toString(36)).join('');
-/** A new id: `prefix` and `len` (≤ 32) random characters. */
-export const newId = (prefix: string, len = 20): string => prefix + random32().slice(0, len);
+/** A new id: `prefix` and `len` random hex digits (randomHex: crypto.getRandomValues, there in an insecure dev
+ *  context too). */
+export const newId = (prefix: string, len = 20): string => prefix + randomHex(Math.ceil(len / 2)).slice(0, len);
 /** A new entry's id. */
 export const newEntryId = (): string => newId('', 32);
 /** A new recurring cost's id. */

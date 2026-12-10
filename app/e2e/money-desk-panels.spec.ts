@@ -250,13 +250,14 @@ test('この端末: このセッションだけ copies the key to the tab (the i
   await expect.poll(storage).toMatchObject({ key: KEY_OF.A, off: null, tab: null });
 
   // 忘れる: refused at the question, nothing goes; confirmed, all of it
-  page.once('dialog', (d) => void d.dismiss());
   await page.locator('[data-desk-forget]').click();
+  await page.locator('[data-desk-forget-no]').click();
+  await expect(page.locator('[data-desk-forget-ask]')).toHaveCount(0);
   await expect(table(page)).toBeVisible();
   expect((await storage()).key).toBe(KEY_OF.A);
-  await expect(page.locator('[data-desk-forget]')).toBeVisible(); // (the menu still open)
-  page.once('dialog', (d) => void d.accept());
+  await page.locator('[data-desk-key]').click();
   await page.locator('[data-desk-forget]').click();
+  await page.locator('[data-desk-forget-yes]').click();
   await expect(page.locator('[data-desk-pair]')).toBeVisible();
   await expect(table(page)).toHaveCount(0);
   await expect.poll(storage).toEqual({ key: KEY_OF.A, me: '"A"', off: '1', tab: null });
@@ -299,19 +300,18 @@ test('pairing on a browser holding another person’s island key: replaced only 
   await page.goto('money/');
   await expect(page.locator('[data-desk-pair]')).toBeVisible();
   await page.getByRole('checkbox', { name: /This session only/ }).uncheck();
-  const asked: string[] = [];
-  page.once('dialog', (d) => (asked.push(d.message()), void d.dismiss()));
   await page.locator('[data-pair-code]').fill(rec.paircode('A'));
   await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
+  await expect(page.locator('[data-desk-replace-ask]')).toContainText('うめ\'s key');
+  await page.locator('[data-desk-replace-no]').click();
   await expect(page.locator('[data-desk-pair] .err')).toBeVisible();
-  expect(asked).toEqual([expect.stringContaining('うめ\'s key')]);
   const kept = await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), localStorage.getItem('island.queue'), sessionStorage.getItem('island.money.sessionKey')]);
   expect(kept).toEqual(['stale-key', '"B"', '[{"id":"unsent"}]', null]);
 
   // confirmed (a fresh code): replaced, うめ's unsent island events dropped
-  page.once('dialog', (d) => void d.accept());
   await page.locator('[data-pair-code]').fill(rec.paircode('A'));
   await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
+  await page.locator('[data-desk-replace-yes]').click();
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
   const replaced = await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), localStorage.getItem('island.queue')]);
   expect(replaced).toEqual([KEY_OF.A, '"A"', null]);

@@ -145,6 +145,8 @@
   "fin.pair.code": "Pairing code",
   "fin.pair.go": "Connect",
   "fin.pair.replaceAsk": "This browser keeps {name}'s key (the island app). Replacing it means the island in this browser is no longer {name}'s. Replace it?",
+  "fin.pair.replaceTitle": "Replace the island key?",
+  "fin.pair.replace": "Replace",
   "fin.pair.kept": "Not replaced: this browser's island key is unchanged",
   "fin.pair.guestName": "the guest",
   "fin.pair.someoneName": "someone else",

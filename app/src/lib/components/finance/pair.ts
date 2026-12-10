@@ -44,14 +44,14 @@ function replaceAsk(who: Who | null): string {
   return t('fin.pair.replaceAsk', { name });
 }
 
-export type Confirm = (message: string) => boolean;
-const confirmBox: Confirm = (m) => globalThis.confirm?.(m) ?? false;
+/** The question asked (ask.svelte.ts: a ConfirmSheet's), its answer. */
+export type Confirm = (message: string) => boolean | Promise<boolean>;
 
 /** A member's key kept: for this tab (`tab`: the device's key, the island's, left alone and let go of by /money), or
  *  on the device. A browser's island key of another person (or of a person not known: `held` says whose, when a page
- *  found it out) is replaced only when `confirm` says so; refused, nothing is kept (`kept`). Replaced by another
- *  person, theirs go as the island's pairing drops them (setKey: queue, log, outbox, the island's snapshot), with this
- *  device's money copy. */
+ *  found it out) is replaced only when `confirm` says so (none given: never); refused, nothing is kept (`kept`).
+ *  Replaced by another person, theirs go as the island's pairing drops them (setKey: queue, log, outbox, the island's
+ *  snapshot), with this device's money copy. */
 export async function keepKey(key: string, me: PersonId, o: { tab?: boolean; held?: Who | null; confirm?: Confirm } = {}): Promise<'ok' | 'kept'> {
   if (o.tab) {
     writeRaw(sessionKV(), TAB_KEY, key);
@@ -59,7 +59,7 @@ export async function keepKey(key: string, me: PersonId, o: { tab?: boolean; hel
     return 'ok';
   }
   const held = getKey(), was = getStoredMe();
-  if (!ownStorage() && held && held !== key && was !== me && !(o.confirm ?? confirmBox)(replaceAsk(was ?? o.held ?? null))) return 'kept';
+  if (!ownStorage() && held && held !== key && was !== me && !(await o.confirm?.(replaceAsk(was ?? o.held ?? null)))) return 'kept';
   const other = was !== me;
   storeKey(key, me);
   remove(sessionKV(), TAB_KEY);

@@ -145,6 +145,8 @@
   "fin.pair.code": "ペアリングコード",
   "fin.pair.go": "つなぐ",
   "fin.pair.replaceAsk": "このブラウザには{name}のキー（島アプリ）が保存されています。置き換えると、このブラウザの島は{name}のものではなくなります。置き換えますか？",
+  "fin.pair.replaceTitle": "島のキーを置き換えますか？",
+  "fin.pair.replace": "置き換える",
   "fin.pair.kept": "置き換えませんでした。このブラウザの島のキーはそのままです",
   "fin.pair.guestName": "ゲスト",
   "fin.pair.someoneName": "ほかの人",

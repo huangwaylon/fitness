@@ -18,6 +18,7 @@
   import { rulesToPending } from '#lib/finance/import/commit.ts';
   import { IMPORT_SPLIT } from '#lib/finance/import/types.ts';
   import CatPicker from './CatPicker.svelte';
+  import { monthLabel } from '#lib/i18n/month.ts';
   import { catOf, notACat } from './catPick.ts';
 
   interface Props {
@@ -138,9 +139,6 @@
 
   const signed = (y: number): string => (y > 0 ? `+${yen(y)}` : yen(y));
   const empty = $derived(!rows.length ? 'No bank lines yet: import a statement' : status === 'excluded' ? 'No lines not shared' : 'No lines here');
-  const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  /** A month as the totals' heading names it: "November 2026". */
-  const monthName = (m: string): string => `${MONTH_LONG[Number(m.slice(5)) - 1] ?? m} ${m.slice(0, 4)}`;
   /** Why a line's change only unlinks it (its entry a settlement or the other's: never deleted from here). */
   const unlinkWhy = (r: BankRow): string | undefined => (r.e && !ownsEntry(r.e, me) ? `Its ${r.e.k === 's' ? 'settlement' : `${names[r.e.payer]}’s entry`} stays as it is: a change only unlinks this line` : undefined);
 </script>
@@ -222,7 +220,7 @@
     </div>
     <aside class="totals" data-bank-totals>
       {#if shownMonth}
-        <h2 data-bank-totals-month={shownMonth.month}>{monthName(shownMonth.month)} totals</h2>
+        <h2 data-bank-totals-month={shownMonth.month}>{monthLabel(shownMonth.month, { long: true, locale: 'en' })} totals</h2>
         <label>Month <select value={shownMonth.month} onchange={(e) => (month = e.currentTarget.value)} data-bank-month>{#each months as m (m.month)}<option value={m.month}>{m.month}</option>{/each}</select></label>
         <h3>Lines by status</h3>
         <dl>

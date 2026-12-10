@@ -25,6 +25,7 @@
   import type { HistoryTarget } from '../history.ts';
   import Lazy from '../../ui/Lazy.svelte';
   import ConfirmSheet from '../../ui/ConfirmSheet.svelte';
+  import { Ask } from '../ask.svelte.ts';
   import RecurPanel from './RecurPanel.svelte';
   import ConfigPanel from './ConfigPanel.svelte';
   import { movePlan, type CatMove, type MoveRows } from './catMove.ts';
@@ -244,14 +245,18 @@
   let code = $state('');
   let pairSession = $state(true);
   let pairError = $state<string | null>(null);
+  /** keepKey's question over another person's island key (a pairing kept on the device, このセッションだけ unticked);
+   *  asked with the menus closed (their Esc would be the sheet's). */
+  const replace = new Ask();
+  const askReplace = (m: string): Promise<boolean> => (closeMenus(), replace.ask(m));
+  let forgetting = $state(false);
   async function pair(): Promise<void> {
     pairError = null;
-    const r = await store.pair(code, pairSession);
+    const r = await store.pair(code, pairSession, askReplace);
     if (r !== 'ok') pairError = r === 'offline' ? 'You’re offline' : r === 'kept' || r === 'wait' ? t(`fin.pair.${r}`) : 'That code is wrong or has expired';
   }
   function forget(): void {
-    if (!confirm('This removes the Money key and saved data from this computer. To use it again you’ll need a pairing code. The island in this browser stays signed in.')) return;
-    closeMenus();
+    forgetting = false;
     void store.forget();
   }
 </script>
@@ -295,11 +300,11 @@
         <div class="pop right">
           <label class="row"><input type="checkbox" checked={store.sessionOnly} onchange={async (e) => {
             const box = e.currentTarget;
-            await store.setSessionOnly(box.checked);
+            await store.setSessionOnly(box.checked, askReplace);
             box.checked = store.sessionOnly;
           }} data-desk-session />
             This session only<small>Forget the key when the tab closes</small></label>
-          <button type="button" class="danger" onclick={forget} data-desk-forget>Forget</button>
+          <button type="button" class="danger" onclick={() => (closeMenus(), (forgetting = true))} data-desk-forget>Forget</button>
         </div>
       </details>
     </header>
@@ -337,6 +342,9 @@
     <ConfirmSheet name="money.desk.leave" bind:open={() => leaving !== null, (v) => { if (!v) leaving = null; }} title="Discard your Settings changes?" verb="Discard" danger cancel="Keep editing" yes="desk-leave-yes" no="desk-leave-no" onyes={() => { const n = leaving; leaving = null; if (n) show(n, true); }}>
       <p class="ask">The changes on Settings aren’t saved.</p>
     </ConfirmSheet>
+    <ConfirmSheet name="money.desk.forget" bind:open={forgetting} title="Forget the key on this computer?" verb="Forget" danger yes="desk-forget-yes" no="desk-forget-no" onyes={forget}>
+      <p class="ask" data-desk-forget-ask>This removes the Money key and saved data from this computer. To use it again you’ll need a pairing code. The island in this browser stays signed in.</p>
+    </ConfirmSheet>
 
     <!-- the bottom bar: the views as sheet tabs; the status at the right -->
     <footer class="status" data-toast-floor>
@@ -352,6 +360,10 @@
     </footer>
 
   {/if}
+  <!-- (keepKey's question: the pairing screen's, or このセッションだけ unticked) -->
+  <ConfirmSheet name="money.desk.replace" bind:open={() => replace.text !== null, (v) => { if (!v) replace.answer(false); }} title="Replace the island key?" verb="Replace" danger yes="desk-replace-yes" no="desk-replace-no" onyes={() => replace.answer(true)}>
+    <p class="ask" data-desk-replace-ask>{replace.text}</p>
+  </ConfirmSheet>
 </div>
 
 <style>

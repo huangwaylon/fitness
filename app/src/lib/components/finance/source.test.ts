@@ -92,11 +92,13 @@ describe('each action’s op and its toast', () => {
     expect(ids[2]).toMatch(/^t[0-9a-f]{16}$/);
     expect(ids[4]).toMatch(/^dkb[0-9a-f]{20}$/);
   });
-  it('without crypto: still its length, still its own', () => {
-    vi.stubGlobal('crypto', undefined);
+  it('without randomUUID (an insecure dev context): still hex, its length, its own', () => {
+    const real = globalThis.crypto;
+    vi.stubGlobal('crypto', { getRandomValues: (b: Uint8Array<ArrayBuffer>) => real.getRandomValues(b) });
     try {
       const ids = [newEntryId(), newEntryId(), newTemplateId()];
       expect([ids[0].length, ids[2].length, new Set(ids).size]).toEqual([32, 17, 3]);
+      expect(ids[0]).toMatch(/^[0-9a-f]{32}$/);
     } finally {
       vi.unstubAllGlobals();
     }

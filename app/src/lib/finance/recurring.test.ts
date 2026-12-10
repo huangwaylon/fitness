@@ -2,7 +2,7 @@
 // draft, what a month says about each template (scheduled, recorded while live, a deleted one to record again, the draft), the one-tap record
 // with the payer's default, retiring through `to`.
 import { describe, expect, it } from 'vitest';
-import { daysBetween, recurringNear } from './recurringNear.ts';
+import { recurringNear } from './recurringNear.ts';
 import { finTemplateOf, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
 import { dueDate, fitsAmount, instanceDraft, instanceOf, isRecurringInstance, scheduledIn, isRetired, recordableEntry, recurringRows, restoredTemplate, retiredTemplate, unpaidRecurring } from './recurring.ts';
 
@@ -142,6 +142,5 @@ describe('for the bank import’s suggestions', () => {
     // (a charge early in the month finds last month's 31st)
     expect(recurringNear([tpl({ day: 31 })], idsOf(), '2026-11-02', 5).map((r) => r.month)).toEqual(['2026-10']);
     expect(recurringNear([rent], idsOf(), 'nope', 5)).toEqual([]);
-    expect([daysBetween('2026-09-27', '2026-10-01'), daysBetween('2026-10-01', '2026-09-27'), daysBetween('2028-02-28', '2028-03-01')]).toEqual([4, -4, 2]);
   });
 });

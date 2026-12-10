@@ -216,14 +216,12 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
   await expect(page.locator('[data-desk-key]')).toHaveText('Key on this computer');
   await page.locator('[data-desk-key]').click();
   await expect(key).toHaveAttribute('open', '');
-  const asked: string[] = [];
-  page.once('dialog', (d) => (asked.push(d.message()), void d.dismiss()));
   await page.locator('[data-desk-forget]').click();
-  await expect.poll(() => asked).toEqual([expect.stringMatching(/^This removes the Money key.*The island in this browser stays signed in\.$/)]);
+  await expect(page.locator('[data-desk-forget-ask]')).toHaveText(/^This removes the Money key.*The island in this browser stays signed in\.$/);
+  await expect(key).not.toHaveAttribute('open', ''); // (the menu closed for the question)
+  await page.keyboard.press('Escape'); // (Esc is キャンセル: nothing went)
+  await expect(page.locator('[data-desk-forget-ask]')).toHaveCount(0);
   await expect(table(page)).toBeVisible();
-  await expect(key).toHaveAttribute('open', ''); // (refused: nothing went, the menu still open)
-  await page.keyboard.press('Escape');
-  await expect(key).not.toHaveAttribute('open', '');
   await page.locator('[data-desk-export]').click();
   await page.locator('[data-desk-add]').click();
   await expect(menu).not.toHaveAttribute('open', '');

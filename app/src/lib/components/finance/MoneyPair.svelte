@@ -1,7 +1,8 @@
 <script lang="ts">
   // お金's own app's pairing (docs/finance.md "The /money app"): a one-time pairing code (8 letters, `ABCD-EFGH`, 5
   // minutes, once) from a paired phone's 設定, redeemed for this member's key; or the key pasted. Every failure is said
-  // under the field. In お金's palette and type (fin.css), as the desk's pairing; each quoted name kept on one line.
+  // under the field. In お金's palette and type (fin.css), as the desk's pairing; each quoted name kept on one line. In a
+  // browser tab holding another person's island key, FinConfirm asks before it's replaced.
   import Phrases from '../ui/Phrases.svelte';
   import { standaloneMoney as money } from './standalone.svelte.ts';
   import { tabOnly } from './pair.ts';
@@ -11,11 +12,14 @@
   import { withKeyboardInset } from '../ui/keyboardInset.svelte.ts';
   import { t } from './lang.svelte.ts';
   import { caught } from '#lib/quiet.ts';
+  import FinConfirm from './FinConfirm.svelte';
+  import { Ask } from './ask.svelte.ts';
 
   let mode = $state<'code' | 'key'>('code');
   let value = $state('');
   let busy = $state(false);
   let msg = $state('');
+  const replace = new Ask();
 
   /** A code as typed: its 8 letters (no 0 O 1 I; any case, a dash or spaces anywhere), shown `ABCD-EFGH`. */
   const letters = $derived(value.toUpperCase().replace(/[^2-9A-HJ-NP-Z]/g, ''));
@@ -34,7 +38,7 @@
     if (!ready || busy) return;
     busy = true;
     try {
-      const r = mode === 'code' ? await money.redeem(`${letters.slice(0, 4)}-${letters.slice(4)}`) : await money.pairKey(value.trim().toLowerCase());
+      const r = mode === 'code' ? await money.redeem(`${letters.slice(0, 4)}-${letters.slice(4)}`, replace.ask) : await money.pairKey(value.trim().toLowerCase(), replace.ask);
       if (r === 'wrong') ((msg = t('fin.pair.wrong')), (value = ''));
       else if (r === 'wait') msg = t('fin.pair.wait');
       else if (r === 'offline') msg = t('fin.pair.offline');
@@ -71,6 +75,9 @@
     <button type="submit" class="fbtn fbtn--primary fbtn--block" aria-disabled={!ready} disabled={busy} data-fin-pair-go data-sfx="confirm">{t('fin.pair.go')}</button>
   </form>
   <button type="button" class="fbtn fbtn--sm swap" data-fin-pair-swap data-sfx="tick" onclick={swap}>{t(mode === 'code' ? 'fin.pair.useKey' : 'fin.pair.useCode')}</button>
+  {#if replace.text !== null}
+    <FinConfirm title={t('fin.pair.replaceTitle')} body={replace.text} verb={t('fin.pair.replace')} onyes={() => replace.answer(true)} onno={() => replace.answer(false)} />
+  {/if}
 </div>
 
 <style>
