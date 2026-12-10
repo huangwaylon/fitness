@@ -22,3 +22,23 @@ export const storeKeys = (page: Page, store: FileStoreName, clear = false) => pa
     d.close();
   }
 }, [store, clear] as const);
+
+/** A saved map area in lib/offline/store.ts's IndexedDB (`island-offline`): its record and its files' keys (a tile's
+ *  key, a file's URL); null and [] with none. */
+export const savedArea = (page: Page, id: string) => page.evaluate(async (a) => {
+  if (!(await indexedDB.databases()).some((d) => d.name === 'island-offline')) return { rec: null, keys: [] as string[] };
+  const d = await new Promise<IDBDatabase>((ok, no) => {
+    const r = indexedDB.open('island-offline');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+  try {
+    const t = d.transaction(['areas', 'files'], 'readonly');
+    const ask = <T>(q: IDBRequest<T>) => new Promise<T>((ok, no) => ((q.onsuccess = () => ok(q.result)), (q.onerror = () => no(q.error))));
+    const rec = ((await ask(t.objectStore('areas').get(a))) ?? null) as Record<string, unknown> | null;
+    const keys = (await ask(t.objectStore('files').getAllKeys(IDBKeyRange.bound([a, ''], [a, []])))) as [string, string][];
+    return { rec, keys: keys.map((k) => k[1]) };
+  } finally {
+    d.close();
+  }
+}, id);

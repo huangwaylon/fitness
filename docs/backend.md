@@ -198,8 +198,10 @@ may see); the phone refreshes after `PUSH_GATHER_MS`. Web Push for やること:
 only at a safe moment (`ui-state/update.svelte.ts`): back after 5 min away, before its first touch, nothing in hand;
 on a `COMPAT` break or a lost chunk also as it hides. A worker change must serve the previous build's page. Deploys
 keep older builds' hashed files 3 days (`scripts/deploy-keep.ts`). Navigations serve the cached shell, checked behind
-(`checkShell`; `SHELLS_KEPT`). Cache API: shells, audio, food data, English, offline areas, fonts; IndexedDB
-(`blobCache.ts`): models, art, tiles, photos. A feature chunk gives up on the network after 10 s (`netFallback.ts`).
+(`checkShell`; `SHELLS_KEPT`). Cache API: shells, audio, food data, English, fonts; IndexedDB
+(`blobCache.ts`): models, art, tiles, photos; the saved map areas their own (`lib/offline/store.ts`, `island-offline`:
+each file keyed by area and key, the record beside; the worker's `savedFile` first, an area's old Cache API cache moved
+over once by `areas.svelte.ts`, 12-10). A feature chunk gives up on the network after 10 s (`netFallback.ts`).
 What was shown once reads offline (`e2e/offline.spec.ts`); precache `scripts/load-budget.ts PRECACHE`.
 
 ## Tests

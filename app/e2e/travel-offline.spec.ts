@@ -11,16 +11,16 @@ import { PINNED_DATE, expect, test, type Page, type Route } from './fixtures.ts'
 import { fromMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { drawn, gotoTrips, mapReady, mapState, pickTrip, tripsSheet } from './trips.ts';
-import { storeKeys } from './swFiles.ts';
+import { savedArea, storeKeys } from './swFiles.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const howOf = (project: string) => (project.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 const row = (p: Page, id: string) => tripsSheet(p).locator(`[data-offline-row="trip-${id}"]`);
 const act = (p: Page, id: string, a: string) => row(p, id).locator(`[data-offline-act="${a}"]`);
-const AREA = 'island-offline-trip-okinawa';
+const AREA = 'trip-okinawa';
 const FIX = join(import.meta.dirname, 'fixtures', 'travel');
 const CORS = { 'access-control-allow-origin': '*' };
-const hasArea = (page: Page) => page.evaluate((n) => caches.has(n), AREA);
+const hasArea = async (page: Page) => !!(await savedArea(page, AREA)).rec;
 /** The list's ⚙ (設定, a level over it). */
 const gear = (p: Page) => tripsSheet(p).locator('[data-travel-settings-open]');
 
@@ -39,12 +39,12 @@ async function settings(page: Page, how: 'tap' | 'click') {
 
 test('saved from 設定: progress, saved on reopening and offline on the map; the trash asks first', async ({ page, context }, info) => {
   const how = howOf(info.project.name);
-  // (the area's cache deletions counted: an area taken back with 取り消す is never deleted after)
+  // (the area's deletions counted, its record's in the store: an area taken back with 取り消す is never deleted after)
   await page.addInitScript((n) => {
-    const del = CacheStorage.prototype.delete;
-    CacheStorage.prototype.delete = function (name: string) {
-      if (name === n) (globalThis as { areaDels?: number }).areaDels = ((globalThis as { areaDels?: number }).areaDels ?? 0) + 1;
-      return del.call(this, name);
+    const del = IDBObjectStore.prototype.delete;
+    IDBObjectStore.prototype.delete = function (key: IDBValidKey | IDBKeyRange) {
+      if (this.name === 'areas' && key === n) (globalThis as { areaDels?: number }).areaDels = ((globalThis as { areaDels?: number }).areaDels ?? 0) + 1;
+      return del.call(this, key);
     };
   }, AREA);
   const tiles = await holdTiles(page);
@@ -113,14 +113,14 @@ test('saved from 設定: progress, saved on reopening and offline on the map; th
   await undo.focus();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
-  // (UNDO_MS: the banner's 4 s, then the cache let go)
+  // (UNDO_MS: the banner's 4 s, then the area let go)
   await expect(page.locator('.banner')).toHaveCount(0, { timeout: 10_000 });
   await expect.poll(() => hasArea(page), { timeout: 10_000 }).toBe(false);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
   expect(await page.evaluate(() => (globalThis as { areaDels?: number }).areaDels)).toBe(1);
 
-  // saved again, deleted, and the page reloaded at once: unlisted as it went (never back after the reload), its cache
-  // let go then or when 設定 looks again (areas.refresh: WebKit cuts its deletion off with the page)
+  // saved again, deleted, and the page reloaded at once: unlisted and marked as it went (never back after the reload),
+  // the area let go then or when 設定 looks again (areas.refresh finishes a marked one: WebKit cuts its deletion off)
   await fromMenu(page, 'travel', how);
   await gear(page)[how]();
   await act(page, 'okinawa', 'save')[how]();
@@ -137,7 +137,7 @@ test('saved from 設定: progress, saved on reopening and offline on the map; th
 
 test('stopped: 一部のみ, もう一度 goes on; offline: says why; a gone area forgotten without asking', async ({ page, context }, info) => {
   const how = howOf(info.project.name);
-  // NZ saved once, its cache since evicted (Safari): 消えました
+  // NZ saved once, its tiles since evicted (Safari): 消えました
   await page.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
@@ -216,7 +216,7 @@ test.describe('with the worker', () => {
     await expect.poll(async () => (await mapState(page)).stops, { timeout: 15_000 }).toBeGreaterThan(0);
     await expect.poll(async () => (await mapState(page)).settled, { timeout: 15_000 }).toBe(true);
     // no tile the area holds asked of the network (one past its rings may be: the screen is wider than its 3 km band)
-    const held = await page.evaluate(async (n) => (await (await caches.open(n)).keys()).map((r) => r.url).filter((u) => u.endsWith('.pbf')).map((u) => u.split('/planet/_/')[1]), AREA);
+    const held = (await savedArea(page, AREA)).keys.filter((u) => u.endsWith('.pbf')).map((u) => u.split('/planet/_/')[1]);
     expect(held.length).toBeGreaterThan(300);
     expect(missed.map((u) => u.split('/planet/fixture/')[1]).filter((k) => k && held.includes(k))).toEqual([]);
     await context.setOffline(false);

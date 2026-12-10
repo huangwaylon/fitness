@@ -206,9 +206,12 @@ export const DEVICE = {
   /** localStorage: the service worker's cache entries in all, as storage.use last counted them (perf.boot `ents`). */
   cacheEnts: 'island.cacheEnts',
   /** localStorage: `{[id]: {name, source, bytes, at, done, tileVersion}}`: the map areas saved on this phone
-   *  (lib/offline/areas.svelte.ts), a mirror of their caches' manifests: one listed whose cache is gone was evicted
-   *  (「消えました」). */
+   *  (lib/offline/areas.svelte.ts), a mirror of their records (lib/offline/store.ts): one listed the store hasn't was
+   *  evicted (「消えました」); one the store has and this lost is listed again. */
   offlineAreas: 'island.offlineAreas',
+  /** localStorage: `string[]`: the areas a 削除 began on (areas.svelte.ts remove): one cut off as the page went is
+   *  finished at the next look, never listed again. */
+  offlineDeleting: 'island.offlineDeleting',
   /** localStorage: `{slug, d, dir, t, s?}`: the hike under way on this phone (components/hiking/resume.ts): its trail, the metres
    *  along the trail's own route last matched, the way walked, when; no coordinates. 終了 removes it, 12 h without a fix
    *  ends it. Never synced or sent. */

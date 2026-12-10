@@ -3,7 +3,8 @@
 // serveTile: savedFile). Till 12-10 an area was a Cache API cache, one entry a tile (an OpenFreeMap trip up to 3,000):
 // a cold worker's first Cache Storage call costs by the origin's total entries, and each tile asked every area's cache
 // in turn. Here one database of its own (never blobCache's 'island-files': its upgrade drops a store it doesn't list):
-//   files  {a, u, b, t, v, n}: area id, the tile's key (caches.ts tileKey) or the file's URL, the body, its type, the
+//   files  {a, u, b, t, v, n}: area id, the tile's key (caches.ts tileKey) or the file's URL, the body (an ArrayBuffer:
+//          WebKit refuses a Blob in a private or ephemeral session's IndexedDB, a buffer it keeps), its type, the
 //          OpenFreeMap build it is (null: an unversioned source), its bytes; keyed [a, u], indexed by u (any area's copy
 //          answers: an area keeps the build it was saved at, either is a right tile)
 //   areas  the area's record: its manifest, its name, and `have` (each stored key's build), so a resume reads one row,
@@ -31,10 +32,10 @@ export interface AreaRec {
   at: number;
   /** Its name as the save button had it (null: an area moved from its old cache, named by its id). */
   name: L | null;
-  /** Each stored key (a tile's or a file's) and the build it is. */
-  have: Record<string, string | null>;
+  /** Each stored key (a tile's or a file's): the build it is (null: unversioned, or a file) and its bytes. */
+  have: Record<string, { v: string | null; n: number }>;
 }
-type FileRow = { a: string; u: string; b: Blob; t: string; v: string | null; n: number };
+type FileRow = { a: string; u: string; b: ArrayBuffer; t: string; v: string | null; n: number };
 
 const OFFLINE_DB = 'island-offline';
 const V = 1;
@@ -90,9 +91,11 @@ export const offlineReady = async (): Promise<boolean> => !!(await open());
 /** One file of an area (a tile under its key, a plan's file under its URL), replaced if there. Throws on a refusal
  *  (QuotaExceededError: the save stops, saying so). */
 export async function putFile(a: string, u: string, b: Blob, t: string, v: string | null): Promise<void> {
+  // (the body read first: a transaction ends at the first await that isn't its own)
+  const buf = await b.arrayBuffer();
   const d = await need();
   const x = d.transaction('files', 'readwrite');
-  x.objectStore('files').put({ a, u, b, t, v, n: b.size } satisfies FileRow);
+  x.objectStore('files').put({ a, u, b: buf, t, v, n: buf.byteLength } satisfies FileRow);
   await done(x);
 }
 
@@ -180,5 +183,5 @@ export async function savedFile(key: string): Promise<Response | undefined> {
     asks.set(key, [ok]);
     if (asks.size === 1) queueMicrotask(() => void flush());
   });
-  return r && r.b instanceof Blob ? new Response(r.b, { status: 200, headers: { 'content-type': r.t || 'application/octet-stream', 'x-island-bytes': String(r.n) } }) : undefined;
+  return r && r.b instanceof ArrayBuffer ? new Response(r.b, { status: 200, headers: { 'content-type': r.t || 'application/octet-stream', 'x-island-bytes': String(r.n) } }) : undefined;
 }
