@@ -54,8 +54,8 @@ jobs:
       - run: npm test
 
   # The Worker deployed from main once its checks pass (no person: a fix merged is a fix live; wrangler.toml's vars as
-  # committed, MODE too): relay/scripts/deploy.sh, a clean tree at a commit on origin/main. One at a time, the newest
-  # last. No CLOUDFLARE_API_TOKEN secret: skipped with a warning.
+  # committed, MODE too): relay/scripts/deploy.sh, a clean tree at a commit on origin/main. One at a time; a run
+  # whose Worker main has changed since leaves it to that push's run. No CLOUDFLARE_API_TOKEN secret: skipped with a warning.
   deploy:
     needs: [test]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -93,8 +93,11 @@ jobs:
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::no CLOUDFLARE_API_TOKEN secret: gym-bot not deployed"; exit 0; fi
           git fetch -q origin main
-          # (main moved past this run's commit: that push's own run deploys it)
-          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then echo "::notice::main moved on: its own run deploys"; exit 0; fi
+          # (main moved past this run's commit and changed the Worker or a file it bundles: that push's own run deploys;
+          # else this commit's Worker is main's)
+          files=$(node "$(git rev-parse --show-toplevel)/relay/scripts/bundled.ts")
+          # shellcheck disable=SC2086
+          if ! git diff --quiet HEAD origin/main -- . $files; then echo "::notice::main changed the Worker since: its own run deploys"; exit 0; fi
           npm run deploy
           for _ in 1 2 3 4 5 6; do
             got=$(curl -fsS --max-time 10 https://gym-bot.island-fund-relay.workers.dev/health | jq -r .sha 2>/dev/null || true)
