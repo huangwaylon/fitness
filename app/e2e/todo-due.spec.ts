@@ -10,6 +10,7 @@
 // stubbed, the relay's /api/push routes mocked): asked in the tap, handed over, and a chosen person with no phone on
 // named. Shots at 393×852, day and night (SHOTS=<dir>).
 import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures.ts';
+import { animsDone } from './nav.ts';
 import { islandUp } from './island.ts';
 import { newIsland } from './liveRoom.ts';
 import { fromMenu } from './hud.ts';
@@ -174,6 +175,8 @@ test('the disc: today and before counted, coral when overdue; its peek ticks in 
   await expect(disc(a)).toHaveAttribute('data-n', '3');
   await expect(disc(a)).toHaveAttribute('data-over', 'true');
   await expect(disc(a)).toHaveAccessibleName('やること 3けん');
+  // (at rest: the disc pops in with an overshoot (theme's --ease-bounce), so a box read mid-pop was 44.07-44.13 px wide)
+  await animsDone(a.locator('.todo-disc'));
   const [d, h] = [(await disc(a).boundingBox())!, (await a.locator('.hud-health').boundingBox())!];
   expect(d.width).toBe(44);
   expect(Math.round(h.x - (d.x + d.width))).toBe(6);
