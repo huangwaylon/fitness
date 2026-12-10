@@ -4,8 +4,14 @@ import type { Page } from './fixtures.ts';
 
 export type FileStoreName = 'room' | 'art' | 'tiles' | 'photos' | 'foodImg' | 'placePic';
 
-/** A store's URLs (`clear`: emptied first, as a phone that never kept them), [] with no database yet. */
-export const storeKeys = (page: Page, store: FileStoreName, clear = false) => page.evaluate(async ([s, c]) => {
+/** A store's URLs (`clear`: emptied first, as a phone that never kept them), [] with no database yet. Never on WebKit:
+ *  its Playwright contexts are ephemeral, where IndexedDB refuses a Blob, so blobCache.ts keeps nothing there (a put
+ *  dropped quietly) and a spec reading it would test nothing: tag it @chromium (docs/ops/testing.md). */
+export const storeKeys = async (page: Page, store: FileStoreName, clear = false) => {
+  if (page.context().browser()?.browserType().name() === 'webkit') throw new Error('blobCache keeps nothing in WebKit\'s ephemeral contexts (IndexedDB refuses a Blob): tag this spec @chromium');
+  return keysOf(page, store, clear);
+};
+const keysOf = (page: Page, store: FileStoreName, clear: boolean) => page.evaluate(async ([s, c]) => {
   if (!(await indexedDB.databases()).some((d) => d.name === 'island-files')) return [] as string[];
   const d = await new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open('island-files');
