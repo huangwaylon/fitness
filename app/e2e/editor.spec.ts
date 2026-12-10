@@ -78,6 +78,32 @@ test('paint a stroke of sand, take it back with ⌘Z; R turns a bench; Delete ne
   expect(await objAt(page, 'goal-A')).not.toBeNull();
 });
 
+// (the plan drew in full on every pointer move: a fresh hover each, the hottest path of the phone's editor)
+test('the pointer moving within one tile draws the plan no more; onto the next tile, once', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: '塗る' }).click();
+  const [x, y] = await page.evaluate(() => (window as unknown as { __editor: E }).__editor.tileScreen(6, 14));
+  const [nx] = await page.evaluate(() => (window as unknown as { __editor: E }).__editor.tileScreen(7, 14));
+  await page.mouse.move(x, y);
+  // the plan's draws: its clears (plan.ts draw starts with one)
+  await page.evaluate(() => {
+    const w = window as unknown as { __planDraws: number };
+    w.__planDraws = 0;
+    const clear = CanvasRenderingContext2D.prototype.clearRect;
+    CanvasRenderingContext2D.prototype.clearRect = function (...a) {
+      if (this.canvas.closest('[data-editor]')) w.__planDraws++;
+      return clear.apply(this, a);
+    };
+  });
+  // (a move's draw is its effect's, run before the next task: read after the move)
+  const draws = () => page.evaluate(() => (window as unknown as { __planDraws: number }).__planDraws);
+  expect(await draws()).toBe(0);
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x + (i % 3) - 1, y + (i % 2));
+  expect(await draws()).toBe(0);
+  await page.mouse.move(nx, y);
+  expect(await draws()).toBe(1);
+});
+
 test('place from the palette; the check shows a tree in the river', async ({ page }) => {
   await openEditor(page);
   await page.locator('[data-kind="oak"]').click();

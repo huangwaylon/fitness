@@ -218,16 +218,14 @@ export function claimAt(w: World3, doc: Pick<Document, 'elementFromPoint'>, x: n
 
 /** The island's controls a guard stands for (the balloon's is never one: placement.ts). */
 const GUARDED: ReadonlySet<string> = new Set([...ISLAND_CONTROLS].filter((k) => k !== 'balloon'));
-/** The boxes of the tap areas `take` takes (client px, 6 px round each: each area its own, as each of the DOM's buttons
- *  is: a goal tree's canopy and trunk). */
-function tapGuards(w: World3, take: (t: Tap3) => boolean): { x0: number; x1: number; y0: number; y1: number }[] {
-  const out: { x0: number; x1: number; y0: number; y1: number }[] = [];
+/** The guards of the island's controls (a villager, a door, the decor, a goal tree…: no button to measure), with their
+ *  kind and id (placement.ts' guards: provideAreaGuards, Island3D's): client px, 6 px round each (each area its own, as
+ *  each of the DOM's buttons is: a goal tree's canopy and trunk). */
+export function areaGuards(w: World3): { x0: number; x1: number; y0: number; y1: number; kind: string; id: string }[] {
+  const out: { x0: number; x1: number; y0: number; y1: number; kind: string; id: string }[] = [];
   for (const t of tapsNow(w)) {
-    const a = take(t) ? areaOf(w, t) : null;
-    if (a) out.push({ x0: a.l - 6, y0: a.t - 6, x1: a.r + 6, y1: a.b + 6 });
+    const a = GUARDED.has(t.kind) ? areaOf(w, t) : null;
+    if (a) out.push({ x0: a.l - 6, y0: a.t - 6, x1: a.r + 6, y1: a.b + 6, kind: t.kind, id: t.id });
   }
   return out;
 }
-/** The guards of the island's controls (a villager, a door, the decor, a goal tree…: no button to measure) that `keep`
- *  takes, by kind and id (placement.ts' guards: provideAreaGuards, Island3D's). */
-export const areaGuards = (w: World3, keep: (kind: string, id: string) => boolean) => tapGuards(w, (t) => GUARDED.has(t.kind) && keep(t.kind, t.id));

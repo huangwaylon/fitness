@@ -15,7 +15,7 @@
 // warm.ts (the warm-up); types.ts the shapes.
 import { Color, Frustum, Matrix4, PerspectiveCamera, Scene, Vector3, type Mesh, type Sphere } from 'three';
 import { DPR_MOVING, endRenderer, makeRenderer } from '../world3d/stage.ts';
-import { FPS } from '#lib/ui-state/frameRate.ts';
+import { FPS, REST_FPS, REST_MS } from '#lib/ui-state/frameRate.ts';
 import { along, boxCorners, orbitAt, roomScreen, roomView, type Insets } from '../rooms/view.ts';
 import { orbitCam } from '../rooms/orbitCam.ts';
 import { blinkTimer, fpvOf, gpuMem, hopNow } from '../rooms/roomCore.ts';
@@ -35,9 +35,9 @@ import { museumTaps } from './taps.ts';
 import { museumWarmup } from './warm.ts';
 import type { Ctx, Exhibit, Museum, Who } from './types.ts';
 import '#lib/i18n/sheets.ts';
-/** The exhibits' rate (a second) while only they move; no finger on the room for REST_MS (the island's rest:
- *  world3d/engine.ts), REST_FPS: the battery and the phone's heat at rest. */
-const AMBIENT = 30, REST_MS = 2500, REST_FPS = 15;
+/** The exhibits' rate (a second) while only they move; no finger on the room for REST_MS, REST_FPS (the island's rest:
+ *  ui-state/frameRate.ts). */
+const AMBIENT = 30;
 
 const now = () => performance.now();
 /** The top of the tallest thing in the museum (the hall's cornice): the near plane comes down to just over it. */
@@ -535,6 +535,7 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
       if (disposed) return;
       disposed = true;
       loop.dispose();
+      screen.dispose();
       warmup.dispose();
       bake.dispose();
       rview.dispose();

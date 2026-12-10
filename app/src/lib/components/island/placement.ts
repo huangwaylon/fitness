@@ -25,28 +25,46 @@ type StageGeo = NonNullable<ReturnType<typeof stageGeo>>;
 const hard = (el: Element): boolean => !el.closest('.stage') || el.matches('.news, .detail, [data-guard]') || !!el.closest('[data-fx].placed');
 
 /** The island's controls (the decor, a building, a villager…: no button to measure): their tap areas' boxes (client
- *  px, padded 6px) that `keep` takes (by kind and id), from the 3D island (Island3D's: world3d/pick3d.ts areaGuards). */
+ *  px, padded 6px) with their kind and id, from the 3D island (Island3D's: world3d/pick3d.ts areaGuards). */
 type Keep = (kind: string, id: string) => boolean;
-let areaGuards: ((keep: Keep) => Box[]) | null = null;
+type Area = Box & { kind: string; id: string };
+let areaGuards: (() => Area[]) | null = null;
 export const provideAreaGuards = (fn: typeof areaGuards): void => void (areaGuards = fn);
 const ALL = () => true, NONE = () => false, NO_BUILDING = (k: string) => k !== 'building', VILLAGERS = (k: string) => k === 'villager';
 
-/** The UI nothing of ours may cover, in client px: every control but the balloon, a tree's popup and しずえ's box,
- *  padded 6px. `skip`: leave some out; `areas`: the island's tap areas kept (areaGuards: by kind and id). */
-function guards(skip?: (el: Element) => boolean, areas: Keep = ALL): Box[] {
-  const out: Box[] = [];
+/** One look at what nothing of ours may cover (client px, padded 6px): every control but the balloon, a tree's popup
+ *  and しずえ's box (with its element, to filter), and the island's tap areas. Kept for the rest of the task (a
+ *  placement's four tiers, a wander's dozens of candidate spots: one scan of the page and its rects, not one each); the
+ *  next task looks again. */
+type Guard = Box & ({ el: Element } | Area);
+let scanned: Guard[] | null = null;
+function scan(): Guard[] {
+  if (scanned) return scanned;
+  const out: Guard[] = [];
   // [data-guard]: a said line, and the HUD's art drawn past its button (the dumbbell's plates over the pill's ends, the
   // bowl's, the leaf's)
   for (const el of document.querySelectorAll('button, .detail, .news, [data-guard]')) {
     if (el.classList.contains('balloon') || el.closest('[data-fx]:not(.placed)')) continue; // an overlay still being measured
-    if (skip?.(el)) continue;
     // an anchored overlay out of view keeps its last box: not on screen, not in the way
     if (!shownNow(el)) continue;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
-    out.push({ x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 });
+    out.push({ el, x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 });
   }
-  if (areas !== NONE) out.push(...(areaGuards?.(areas) ?? []));
+  out.push(...(areaGuards?.() ?? []));
+  scanned = out;
+  queueMicrotask(() => (scanned = null));
+  return out;
+}
+
+/** The UI nothing of ours may cover, in client px (scan's): `skip`: leave some controls out; `areas`: the island's tap
+ *  areas kept (by kind and id). */
+function guards(skip?: (el: Element) => boolean, areas: Keep = ALL): Box[] {
+  const out: Box[] = [];
+  for (const g of scan()) {
+    if ('el' in g ? skip?.(g.el) : areas === NONE || !areas(g.kind, g.id)) continue;
+    out.push({ x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1 });
+  }
   return out;
 }
 

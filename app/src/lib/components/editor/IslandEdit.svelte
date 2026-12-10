@@ -22,7 +22,7 @@
   import { markerOf, markerSpot, stageOf } from '#lib/layout/spots.ts';
   import { GRID, TILE } from '#lib/layout/grid.ts';
   import { footOf, newObjId, opsBetween, originOf, withChanges, type Layout, type Obj } from '#lib/layout/model.ts';
-  import { validate } from '#lib/layout/validate.ts';
+  import { placeErrors, validate } from '#lib/layout/validate.ts';
   import { layout as store } from '#lib/store/layout.svelte.ts';
   import { site } from '../island/site.svelte.ts';
   import { artUrl } from '#lib/art.ts';
@@ -117,6 +117,16 @@
     const mine = validate(h.l).filter((i) => (i.code === 'visitor-spot' ? i.ids[0] === h.id : i.level === 'error' && i.ids.includes(h.id) && i.code !== 'unreachable'));
     why = mine[0] ? say(mine[0]) : null;
   }
+  /** Whether the held thing (on the ground) passes check's cheap half where it is: on the grid, its own errors and no
+   *  overlap (validate.ts placeErrors), and a visitors' spot where they can stand (spots.ts spotWhy): a part of what
+   *  validate says, so a spot this refuses, check refuses too. */
+  function mayStand(): boolean {
+    const h = withHeld(store.current);
+    if (!h || sel?.on) return true;
+    const o = h.l.objects.get(h.id)!, [w, d] = footOf(h.l, o), [x0, z0] = originOf(h.l, o);
+    if (x0 < 0 || z0 < 0 || x0 + w > GRID.cols || z0 + d > GRID.rows || placeErrors(h.l, o).length) return false;
+    return !(MARKS as readonly string[]).includes(o.k) || !!markerSpot(h.l, o.k as (typeof MARKS)[number])?.at;
+  }
 
   /** Where the middle of the view's ground is (a new thing lands near it). */
   function viewCentre(): [number, number] {
@@ -140,15 +150,18 @@
     const one = def.one ? markerOf(store.current, def.k as (typeof MARKS)[number]) : null;
     // the free tile nearest the middle (rings outward)
     sel = one ? { id: one.id, k: def.k, x, z, f, orig: one } : { id: null, k: def.k, s: def.variants?.[0], x, z, f };
-    check();
-    for (let r = 1; why && r <= 6; r++)
-      for (let dz = -r; dz <= r && why; dz++)
-        for (let dx = -r; dx <= r && why; dx++) {
+    // (each spot by the cheap half first, the whole check, a validate of the island, only where that passes: a crowded
+    // middle tried up to 169 whole checks on one tap)
+    const fits = () => (onto(), mayStand() && (check(), !why));
+    let found = fits();
+    for (let r = 1; !found && r <= 6; r++)
+      for (let dz = -r; dz <= r && !found; dz++)
+        for (let dx = -r; dx <= r && !found; dx++) {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
           sel = { ...sel!, x: x + dx, z: z + dz };
-          check();
+          found = fits();
         }
-    if (why) sel = { ...sel!, x, z };
+    if (!found) sel = { ...sel!, x, z };
     check();
     cue('tick');
   }

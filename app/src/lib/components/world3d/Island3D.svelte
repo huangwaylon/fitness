@@ -1077,7 +1077,7 @@
       return { ...r, foot: world.clientAt(a.x, a.z) as [number, number] };
     };
     reg3.boxes.set('arch', archBox);
-    provideAreaGuards((keep) => areaGuards(world, keep));
+    provideAreaGuards(() => areaGuards(world));
     e.onSwap((on, set, frame) => void (swaps.push([on, set, frame]) > 20 && swaps.shift()));
     // (?ambient= the frames a second of the ambience, anywhere)
     // (not in the e2e's logic mode: nothing's drawn, a frame costs nothing, and the island's life runs in its frames)

@@ -1078,7 +1078,9 @@
     const sw = swapsOn(today);
     return SCENERY.map((x) => (sw[x.id] ? { ...x, key: sw[x.id].key, h: sw[x.id].h } : x));
   });
-  const pieces3 = $derived((void site.rev, piecesOn(today, jst(clock).hour, islandSeed(), ARCH)));
+  // (by the hour, a number: the minute's clock would make a new list each minute, every tap area rebuilt at idle)
+  const hour = $derived(jst(clock).hour);
+  const pieces3 = $derived((void site.rev, piecesOn(today, hour, islandSeed(), ARCH)));
   // (the seasonal spots empty today block no walk: the beach chair out of summer, the sandcastle after the tide, the snowboy melted)
   $effect(() => site.bare(emptySpots(pieces3)));
   /** The seat whose spot is `name` if it's there today (sitting.ts seatOpen: a decor spot's piece of the day its own),

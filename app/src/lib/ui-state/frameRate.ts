@@ -3,3 +3,6 @@
 // draws nothing.
 
 export const FPS = 30;
+/** At rest (no finger for REST_MS) the ambience draws REST_FPS a second, the island and the museum alike (the battery and
+ *  the phone's heat: the user's call, 2026-11-07, "idle stays 12 fps"). */
+export const REST_MS = 2000, REST_FPS = 12;

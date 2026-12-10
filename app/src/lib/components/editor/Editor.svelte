@@ -364,7 +364,10 @@
   }
   function moveTo(px: number, py: number) {
     const tile = tileUnder(view, px, py);
-    hover = tile[0] >= 0 && tile[1] >= 0 && tile[0] < GRID.cols && tile[1] < GRID.rows ? tile : null;
+    // (a new hover only on another tile: the plan draws again on each, and a pointer moves many times within one)
+    const on = tile[0] >= 0 && tile[1] >= 0 && tile[0] < GRID.cols && tile[1] < GRID.rows;
+    if (!on) hover = null;
+    else if (hover?.[0] !== tile[0] || hover[1] !== tile[1]) hover = tile;
     if (!drag) return;
     if (drag.mode === 'pan') {
       view = { ...drag.view!, ox: drag.view!.ox + px - drag.x, oy: drag.view!.oy + py - drag.y };

@@ -18,7 +18,7 @@
   import { testHooks } from '#lib/ui-state/testMode.ts';
   import { planFingers } from './planFingers.ts';
   import { draw, tileUnder, toScreen, zoomAt, type View } from './plan.ts';
-  import { drawRiverHandles, plusTile, riverHit, type RiverHit } from './riverHandles.ts';
+  import { drawRiverHandles, plusTile, riverHit, sameHit, type RiverHit } from './riverHandles.ts';
 
   interface Props {
     /** The island as it is now (the store's). */
@@ -253,7 +253,9 @@
     if (e.pointerType !== 'mouse') return fingers.move(e);
     const [px, py] = local(e);
     if (!drag) {
-      hover = riverHit(view, knots, px, py);
+      // (a new hover only when it's another handle or tile: the plan and its handles draw again on each)
+      const h = riverHit(view, knots, px, py);
+      if (!sameHit(h, hover)) hover = h;
       return;
     }
     if (drag.mode === 'pan') {

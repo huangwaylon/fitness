@@ -40,6 +40,25 @@ describe("a room's screen", () => {
     s.aim(ray, 300, 150);
     expect(ray.ray.direction.z).toBeCloseTo(-1, 5);
   });
+  it('reads the canvas’s box once, not each ask (the bubbles’ every frame); again once it may have moved', () => {
+    const on: Record<string, () => void> = {};
+    vi.stubGlobal('window', { addEventListener: (t: string, f: () => void) => (on[t] = f) });
+    let reads = 0, top = 50;
+    const c = { getBoundingClientRect: () => (reads++, { left: 100, top, width: 400, height: 200 }) } as unknown as HTMLCanvasElement;
+    try {
+      const sc = roomScreen(camera, c);
+      for (let i = 0; i < 50; i++) sc.client(0, 0, 0);
+      sc.aim(new Raycaster(), 300, 150);
+      expect(reads).toBe(1);
+      top = -200; // iOS scrolled the page to a field
+      on.scroll();
+      expect(sc.client(0, 0, 0)).toEqual([300, -100]);
+      expect(reads).toBe(2);
+      sc.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe("a room's view (the two-finger pan on its camera)", () => {

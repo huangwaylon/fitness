@@ -34,7 +34,7 @@ import { drawOff } from '#lib/ui-state/testMode.ts';
 import { DPR_MOVING, endRenderer, makeRenderer, watchContext } from './stage.ts';
 import { DECAY_MS, DECAY_OUT_MS, STOP_V, rubber } from '#lib/touch.ts';
 import { releaseAll, resourcesOf } from './release.ts';
-import { FPS } from '#lib/ui-state/frameRate.ts';
+import { FPS, REST_FPS, REST_MS } from '#lib/ui-state/frameRate.ts';
 import { critWant, pace as critters, pacer } from './pace.ts';
 import type { BootWait } from './boot.ts';
 import type { LOG_ACTIVE_TAGS } from '#lib/contract/log.ts';
@@ -67,7 +67,7 @@ const LEAN = 0.42;
  *  a thing shown or hidden: things.ts) at most every SLOW_SHADOW_MS, while a finger or a fling moves the camera every
  *  MOVING_SHADOW_MS (a crawling bug's speck, a thing at the view's edge: 13 of a pinch's 18 redraws a second), the
  *  rest's in their frame. */
-const REST_MS = 2000, REST_FPS = 12, REST_SHADOW_MS = 250, SLOW_SHADOW_MS = 66, MOVING_SHADOW_MS = 200;
+const REST_SHADOW_MS = 250, SLOW_SHADOW_MS = 66, MOVING_SHADOW_MS = 200;
 /** A fling faster than this (px/ms) rushes (Island3['rushing']): a touch on it only stops it, as iOS's scroll. */
 const RUSH_V = 0.1;
 /** The flourishes' warm-up waits this long after the last held-back batch was drawn (ms): its programs' first uses

@@ -43,11 +43,17 @@ const BASE: Record<Kind, [number, number, number]> = {
   sea: [63, 143, 216], grass: [128, 196, 98], sand: [241, 217, 154], dirt: [201, 162, 107], stone: [180, 176, 166],
   brick: [197, 109, 80], plank: [185, 138, 85], river: [90, 180, 236], pond: [74, 166, 224]
 };
+/** Each kind's colour at each tier, made once (a plan's draw asks for every visible tile's). */
+const colours = new Map<string, string>();
 function tileColour(kind: Kind, tier: number): string {
+  const key = `${kind}${tier}`, had = colours.get(key);
+  if (had) return had;
   const [r, g, b] = BASE[kind];
   const k = kind === 'sea' ? 0 : tier * 0.11;
   const m = (c: number) => Math.round(c + (255 - c) * k);
-  return `rgb(${m(r)},${m(g)},${m(b)})`;
+  const c = `rgb(${m(r)},${m(g)},${m(b)})`;
+  colours.set(key, c);
+  return c;
 }
 const GROUP_COLOUR: Record<string, string> = {
   tree: '#2f8a3f', bush: '#3f9a4f', flower: '#d2589b', rock: '#7d7468', light: '#e6b22e', furniture: '#937047',
@@ -162,10 +168,11 @@ export function draw(ctx: CanvasRenderingContext2D, d: Draw): void {
   if (d.river) drawRiver(ctx, v, d.river, { w: d.w, top: d.inset?.top ?? 0, bottom: d.h - (d.inset?.bottom ?? 0) });
   if (d.coast) drawCoast(ctx, d, d.coast, cA, cB, rA, rB);
   // the objects: big ones first (a thing on a table's top after its table), the selected last
-  const objs = [...l.objects.values()].sort((a, b) => {
-    const [aw, ad] = footOf(l, a), [bw, bd] = footOf(l, b);
-    return bw * bd - aw * ad || +!!a.on - +!!b.on || (d.selected.has(a.id) ? 1 : 0) - (d.selected.has(b.id) ? 1 : 0);
-  });
+  // (each one's footprint taken once, not in every comparison)
+  const objs = [...l.objects.values()].map((o) => {
+    const [w, dd] = footOf(l, o);
+    return { o, area: w * dd, sel: d.selected.has(o.id) ? 1 : 0 };
+  }).sort((a, b) => b.area - a.area || +!!a.o.on - +!!b.o.on || a.sel - b.sel).map((x) => x.o);
   for (const o of objs) {
     const m = d.moved?.get(o.id);
     drawObj(ctx, d, m ? { ...o, x: m.x, z: m.z, f: m.f as Obj['f'], n: undefined } : o, d.selected.has(o.id), !!m);

@@ -174,6 +174,7 @@ export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {})
       if (c.disposed) return;
       c.disposed = true;
       loop.dispose();
+      screen.dispose();
       cam.dispose();
       edit.dispose();
       fx.dispose();

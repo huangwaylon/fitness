@@ -12,6 +12,9 @@ interface PlanKnot {
 }
 /** What the pointer is over: a knot, a segment's "+" (its middle), or a segment's line (where along it, a tile). */
 export type RiverHit = { kind: 'knot'; k: number } | { kind: 'plus'; k: number } | { kind: 'segment'; k: number; tile: [number, number] };
+/** Whether two hits are the same handle (or the same tile of the same segment). */
+export const sameHit = (a: RiverHit | null, b: RiverHit | null): boolean =>
+  a === b || (!!a && !!b && a.kind === b.kind && a.k === b.k && (a.kind !== 'segment' || (b.kind === 'segment' && a.tile[0] === b.tile[0] && a.tile[1] === b.tile[1])));
 const KNOT_HIT = 12;
 const PLUS_HIT = 10;
 const LINE_HIT = 7;

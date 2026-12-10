@@ -82,8 +82,9 @@
     void face.draft?.text;
     void t('board.empty');
     untrack(() => {
-      void fontReady(board.posts.map((p) => p.t).join('') + (face.draft?.text ?? '')).then(draw);
+      const loading = fontReady(board.posts.map((p) => p.t).join('') + (face.draft?.text ?? ''));
       draw();
+      void loading?.then(draw);
     });
   });
 

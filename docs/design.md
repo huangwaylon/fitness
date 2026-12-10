@@ -232,7 +232,7 @@ into a newer build once a session (`ui-state/reload.ts`). Cache rules `scripts/h
 
 ### Frame rate
 ≤ **30** fps (`ui-state/frameRate.ts` FPS) while anything moves, nothing when still; one pacer (`world3d/pace.ts`).
-**At rest** **12** fps (engine.ts REST_FPS), the museum 15; critters drop to 12 after 15 s (CRIT_CALM_MS). One renderer
+**At rest** **12** fps (ui-state/frameRate.ts REST_FPS, the island and the museum); critters drop to 12 after 15 s (CRIT_CALM_MS). One renderer
 (`world3d/stage.ts`), models cached page-wide (`world3d/modelCache.ts`).
 
 ### Buildings
