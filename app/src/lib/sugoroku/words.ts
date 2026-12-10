@@ -37,7 +37,26 @@ export function wordsOf(list: string, everyday: Readonly<Record<string, string>>
     has: (w) => all.has(w) || !!accept?.has(w),
     ja: (w) => everyday[w] ?? '',
     from(rack, score) {
-      const out = sorted.filter((w) => w.length <= rack.length && spellable(w, rack));
+      // (the rack's letters counted once, each word checked against the counts: spellable's copy and splices for each of
+      // ~10k words was most of a turn's time; a tile or word off a–z goes through spellable itself)
+      const have = new Int8Array(26), need = new Int8Array(26);
+      let plain = true;
+      for (const l of rack) {
+        const c = l.length === 1 ? l.charCodeAt(0) - 97 : -1;
+        if (c < 0 || c > 25) plain = false;
+        else have[c]++;
+      }
+      const fits = (w: string): boolean => {
+        if (!plain) return spellable(w, rack);
+        need.fill(0);
+        for (let i = 0; i < w.length; i++) {
+          const c = w.charCodeAt(i) - 97;
+          if (c < 0 || c > 25) return spellable(w, rack);
+          if (++need[c] > have[c]) return false;
+        }
+        return true;
+      };
+      const out = sorted.filter((w) => w.length <= rack.length && fits(w));
       const ev = (w: string) => (w in everyday ? 1 : 0);
       return out.sort((a, b) => ev(b) - ev(a) || score(b) - score(a) || a.length - b.length || (a < b ? -1 : 1));
     },

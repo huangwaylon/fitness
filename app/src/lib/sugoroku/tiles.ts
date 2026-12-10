@@ -45,6 +45,16 @@ function friendly(rack: readonly string[]): boolean {
   return rack.every((l) => (n[l] = (n[l] ?? 0) + 1) <= 2);
 }
 
+/** The seeds (everyday ones, or all) of a length, in seeds.json's order: made once each, not filtered from the whole
+ *  list on each of a refill's 40 tries (a refill was most of a game's fold: the online tests' time). */
+const seedCache = new Map<string, readonly string[]>();
+function seedsOf(everyday: boolean, len: number): readonly string[] {
+  const k = `${everyday ? 'e' : 'a'}${len}`;
+  let c = seedCache.get(k);
+  if (!c) seedCache.set(k, (c = (everyday ? SEEDS.w.slice(0, SEEDS.e) : SEEDS.w).filter((w) => w.length === len)));
+  return c;
+}
+
 /** Pick from one of the seeds (seeds.json): an everyday word 6 times in 10, else any common one. */
 const SEED_LENS: readonly (readonly [number, number])[] = [[5, 3], [6, 3], [7, 2], [8, 1]];
 
@@ -57,8 +67,7 @@ export function refill(keep: readonly string[], bag: readonly string[], r: () =>
   let b = bag.length >= RACK * 2 ? [...bag] : [...bag, ...newBag(r)];
   const room = RACK - keep.length;
   for (let tries = 0; tries < 40; tries++) {
-    const len = pickLen(r), pool = r() < 0.6 ? SEEDS.w.slice(0, SEEDS.e) : SEEDS.w;
-    const cands = pool.filter((w) => w.length === len);
+    const len = pickLen(r), cands = seedsOf(r() < 0.6, len);
     const w = cands[Math.floor(r() * cands.length)];
     if (!w) continue;
     const need = [...w];
