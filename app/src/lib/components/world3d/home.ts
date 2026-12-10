@@ -95,8 +95,10 @@ export async function buildHome(style: HomeStyle, base?: string): Promise<Group 
   const loaded = await Promise.all(parts.map(async ({ family, colour, at }) => {
     const g = await glb(b, family);
     const fam = FAMILIES[family];
-    const swap = new Map<string, Texture | null>();
-    for (const mat of fam?.colours[colour] ?? []) swap.set(mat, (await kept.load(`map:${family}.${colour}.${mat}`, { base: b, family, colour, mat })) as Texture | null);
+    // (a part's colour albedos all at once, not one after another)
+    const mats = fam?.colours[colour] ?? [];
+    const maps = await Promise.all(mats.map((mat) => kept.load(`map:${family}.${colour}.${mat}`, { base: b, family, colour, mat }) as Promise<Texture | null>));
+    const swap = new Map<string, Texture | null>(mats.map((mat, i) => [mat, maps[i]]));
     return { g, swap, at };
   }));
   for (const { g, swap, at } of loaded) {

@@ -510,7 +510,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   });
   /** The ground has been on screen (stats `island`). */
   let island = false;
-  /** linkAhead's, keepLinks' (hold.ts) and warmFx's timers, cleared by dispose. */
+  /** warmFx's wait (hold.ts owns its own timers), cleared by dispose. */
   let fxTimer: ReturnType<typeof setTimeout> | 0 = 0;
   const cpu: number[] = [], gaps: number[] = [], stamps: number[] = [];
   /** What wanted the last frames (the e2e's and perf's: which part keeps the island drawing). */

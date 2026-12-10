@@ -3,7 +3,7 @@
 import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { castIn, float, geo, is3d, isOut, offFrom, openNear, quiet, reelOnBite, settled, tapOn, tapWorld, villager, visitorOut, w3 } from './island';
 
-type Site = { on: boolean; doors: Record<string, [number, number]>; homes: { A: [number, number]; B: [number, number] }; stage: [number, number]; named: Record<string, [number, number]>; grass: [number, number][] };
+type Site = { doors: Record<string, [number, number]>; homes: { A: [number, number]; B: [number, number] }; stage: [number, number]; named: Record<string, [number, number]>; grass: [number, number][] };
 const site = (page: Page) => page.evaluate(() => (window as unknown as { __world: { site(): Site } }).__world.site());
 const world = <R,>(page: Page, fn: string) => page.evaluate(`window.__world.${fn}`) as Promise<R>;
 const ISLAND = `./?demo&date=${PINNED_DATE}`;
@@ -62,7 +62,7 @@ for (const water of ['sea', 'pond', 'river', 'mouth', 'clifftop'] as const)
     // (no wait on the 3D island: the shadow is the DOM's and its water the layout's; CI's software GL is slow to load)
     test.slow();
     await page.goto(`${ISLAND.replace('', '')}&critter=${water === 'sea' ? 'fish' : water}`);
-    await page.waitForFunction(() => (window as unknown as { __world?: { site?(): { on: boolean } } }).__world?.site?.().on);
+    await page.waitForFunction(() => !!(window as unknown as { __world?: { site?(): unknown } }).__world?.site?.());
     // (where its shadow is: __fish, the critters' own)
     const shadow = () => page.evaluate((water) => (window as unknown as { __fish?: { fish(): { water: string; x: number; z: number }[] } }).__fish?.fish().find((f) => f.water === water) ?? null, water);
     await expect.poll(shadow, { timeout: 30_000, message: water }).not.toBeNull();
@@ -107,7 +107,7 @@ test('the editor moves うめ’s home: the phone’s door, walk and tap area fo
   const phone = await context.newPage(), editor = await context.newPage();
   await editor.setViewportSize({ width: 1440, height: 900 });
   await phone.goto(`${ISLAND}&as=B`);
-  await phone.waitForFunction(() => (window as unknown as { __world?: { site?(): { on: boolean } } }).__world?.site?.().on);
+  await phone.waitForFunction(() => !!(window as unknown as { __world?: { site?(): unknown } }).__world?.site?.());
   const before = (await site(phone)).doors['home-B'];
   // its tap area (the door's node, projected on the layout's ground) before the move
   expect(await is3d(phone)).toBe(true);

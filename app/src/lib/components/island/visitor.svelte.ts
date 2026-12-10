@@ -203,7 +203,7 @@ export function useVisitor(w: World, o_: {
       untrack(() => arrive(id, s));
     });
     $effect(() => () => untrack(() => cancel(A)));
-    // the stage moved under them (the island's layout came in after they arrived, or a もようがえ moved the visitors'
+    // the stage moved under them (the island's layout came in after they arrived, or the editor moved the visitors'
     // spot, spots.ts stageOf): they're on the new one at once, as on their next appearance
     let arrivedAt = '';
     $effect(() => {
@@ -948,7 +948,6 @@ export function useVisitor(w: World, o_: {
     const WAKE_MS = 1300;
     // centre stage and the shore in front of it are the visitor's while one is out (the villagers wander elsewhere)
     $effect(() => {
-      if (A !== 'visitor') return;
       presence.visitor = !!(shown && spot);
       return () => (presence.visitor = false);
     });

@@ -25,7 +25,8 @@ import { weedArt } from '#lib/world/dayModels.ts';
 import { take, takenOn } from '#lib/world/sceneDay.ts';
 import { partnerTurnTo, turnTo } from './avatar.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
-import { taken as takenBy, takenIds } from '#lib/sync/world-day.ts';
+import { takenIds } from '#lib/sync/world-day.ts';
+import { claimPick, pickedByMe } from './critterShare.ts';
 import { untrack } from 'svelte';
 import { SHOWN, bareRect, hitRect, hitSources, pick, propBox, type Seen } from './hitbox.ts';
 import { fx3d } from './to3d.svelte.ts';
@@ -71,7 +72,7 @@ export function useCare(w: World, o: {
       void site.rev;
       const { hour, minute } = jst(clock);
       // what was taken today: this phone's own record, and every claim in the shared day (mine too: world-day.ts takenIds)
-      const gone = date === islandDay() ? takenOn(date).union(takenIds(shared.day)) : takenOn(date);
+      const gone = takenOn(date).union(takenIds(shared.day));
       // (what lies out that a weed keeps off and a tile from: the dig spots showing and the day's mushrooms, picked or not:
       // a weed never moves as one is picked)
       const out = [...digSpots(date, gone, seed), ...mushroomsOn(date, seed)];
@@ -124,8 +125,8 @@ export function useCare(w: World, o: {
 
     function pull(weed: Weed) {
       // first wins: claimed at the tap
-      if (!shared.share({ kind: 'pick', id: weed.uid, what: 'weed', at: [Math.round(weed.x), Math.round(weed.y)] }).fresh) return;
-      if ((takenBy(shared.day, weed.uid)?.who ?? shared.me) !== shared.me) return; // the partner pulled it first
+      if (!claimPick(weed.uid, 'weed', weed.x, weed.y)) return;
+      if (!pickedByMe(weed.uid)) return; // the partner pulled it first
       turnTo(weed.x);
       take(date, weed.uid);
       pulled++;

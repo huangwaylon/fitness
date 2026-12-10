@@ -1,4 +1,4 @@
-// The 3D island on its layout (island/site.svelte.ts site.on): the ground is the
+// The 3D island on its layout (island/site.svelte.ts): the ground is the
 // layout's (terrain.ts buildGround), its objects placeObjects' (one model an id: the rock is drawn once), the homes and
 // NH's bridges and stairs stood on it (engine.ts placeGroup), the camera's far end at ウェイ's door; a bench put down in
 // the editor (the island's one もようがえ) is drawn where it went.

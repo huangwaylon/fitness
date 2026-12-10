@@ -119,7 +119,7 @@ export const REACTIONS: Record<ReactionId, Reaction> = {
 
 /** Idle-life actions (design.md "Motion"). */
 export type IdleAction =
-  | 'look' | 'wiggle' | 'hum' | 'hop' | 'wander' | 'peek' | 'daydream' | 'treeshake' | 'chat' | 'dance' | 'stretch';
+  | 'look' | 'wiggle' | 'hop' | 'peek' | 'treeshake' | 'chat' | 'dance' | 'stretch';
 
 interface IdleEntry {
   action: IdleAction;

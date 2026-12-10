@@ -113,11 +113,15 @@ export function useTreeShakes(w: World, o: {
 
   /** What the day's shakes left lying (the shared day: a reload or the partner's phone finds it too), and which of it
    *  fell while this island watched (only those fall; the rest just lie there). */
-  const ground = $derived.by((): Ground => {
+  // what never moves today (dig spots, dug or not; mushrooms), the same on both phones: not made again at each shared
+  // event of the day
+  const still = $derived.by((): Pt[] => {
     void site.rev;
-    const d = world.day, date = islandDay(), seed = islandSeed();
-    // what never moves today (dig spots, dug or not; mushrooms), the same on both phones
-    const still = [...digSpots(date, new Set(), seed).map((s): Pt => [s.x, s.y]), ...mushroomsOn(date, seed).map((m): Pt => [m.x, m.y])];
+    const date = islandDay(), seed = islandSeed();
+    return [...digSpots(date, new Set(), seed).map((s): Pt => [s.x, s.y]), ...mushroomsOn(date, seed).map((m): Pt => [m.x, m.y])];
+  });
+  const ground = $derived.by((): Ground => {
+    const d = world.day;
     // anyone's pick-up takes it at once, mine too (a phone that lost its own record gets my claims back in the replay)
     return { puts: Object.values(d.puts), still, pickedAt: (id) => taken(d, id)?.t };
   });

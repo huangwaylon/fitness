@@ -122,8 +122,8 @@ export interface Island3 {
   // ---- the finger ----
   /** Scroll by a drag of `dy` client px (down: toward まえ). */
   pan(dy: number, dx?: number): void;
-  /** Zoom by a factor, about a screen y (the pinch's middle: the ground there stays put). */
-  zoom(f: number, sy?: number): void;
+  /** Zoom by a factor, about a screen point (the pinch's middle: the ground there stays put). */
+  zoom(f: number, sy?: number, sx?: number): void;
   /** A release's fling (px/ms). */
   fling(vy: number, vx?: number): void;
   touching(on: boolean): void;

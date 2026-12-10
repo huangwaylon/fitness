@@ -20,7 +20,7 @@ import { angle, angling, nibbled } from '../world3d/fishing3d.ts';
 import { NOTICE_U, cast as castLine, due, pull, step as stepLine, type Around, type Line as MyLine, type Plan, type Step } from '#lib/world/fishing.ts';
 import { moveFast, pace, type CritKind } from '../world3d/pace.ts';
 import { timers } from './timers.ts';
-import { fnv1a as seedOf, pickOne, seeded } from '#lib/random.ts';
+import { fnv1a as seedOf, pickOne, seeded, shuffle } from '#lib/random.ts';
 import { hook, hookFlag, islandSeed } from '#lib/world/devHooks.ts';
 import { yieldSky } from './weatherNow.svelte.ts';
 import type { Sky } from '#lib/world/weather.ts';
@@ -43,7 +43,7 @@ import { world as shared } from '#lib/store/world.svelte.ts';
 import { caught } from '#lib/sync/world-day.ts';
 import type { Who } from '#lib/types.ts';
 import type { How } from '#lib/contract/live-protocol.ts';
-import { GLIDE_U, STILL, bubblesAt, bugAt, bugPath, fishPath, groundOk, inWater, legAt, type BugOpts, type Leg } from './critterPath.ts';
+import { GLIDE_U, STILL, bubblesAt, bugAt, bugPath, fishPath, freeIn, groundOk, inWater, legAt, type BugOpts, type Leg } from './critterPath.ts';
 import { tellPartner } from './partnerNews.ts';
 import { actors, inMotion, livePos } from '../motion/director.svelte.ts';
 import type { DiveItem } from '#lib/world/sea.ts';
@@ -167,14 +167,6 @@ export function useCritters(w: World, o: {
       const [sx, sy] = w.screenU(x, z, lift);
       return { x: sx, y: sy };
     };
-    /** A point in a patch passing `ok` (null when there's none to be found: enough tries to find a small phone's gaps). */
-    function freeIn(a: Patch, ok: (p: P3) => boolean): P3 | null {
-      for (let i = 0; i < 48; i++) {
-        const p = { x: between(a.x0, a.x1), z: between(a.z0, a.z1), lift: between(a.l0, a.l1) };
-        if (ok(p)) return p;
-      }
-      return null;
-    }
     function freeSwim(a: Swim, ok: (x: number, z: number) => boolean, r = rand): { x: number; z: number } | null {
       for (let i = 0; i < 40; i++) {
         const p = swimPick(a, r);
@@ -475,7 +467,7 @@ export function useCritters(w: World, o: {
     const mo = critterMotion3d({
       line: () => line, nose: () => nose, lineN: () => lineN, relayNow: () => shared.now(), snapshot: (v) => $state.snapshot(v) as typeof v
     });
-    const { mos, fishId, bugId, len3, fishGlide } = mo;
+    const { mos, balls, fishId, bugId, len3, fishGlide } = mo;
     /** My line's fish, nose to the float from `at` (performance.now() ms) on, for that line (`n`: lineN). */
     let nose: { f: Fish; at: number; n: number } | null = null;
     // the 3D island's frames for them (world3d/pace.ts): a shadow dawdling at the ambient rate (the engine's 30 a
@@ -533,7 +525,7 @@ export function useCritters(w: World, o: {
         void b.x, void b.z, void b.lift, void b.flip, void b.gone;
         if (untrack(() => bugFast(b))) full3('bug', b.ms + 200);
       }
-      for (const id of mos.keys()) if (!ids.has(id)) mos.delete(id);
+      for (const m of [mos, balls]) for (const id of m.keys()) if (!ids.has(id)) m.delete(id);
       if (!ids.size) return;
       pace.ambient++;
       wake();
@@ -631,8 +623,8 @@ export function useCritters(w: World, o: {
         let list = area ? [area] : patches(place);
         // the moth round a lamp; where there's none on screen, round a bush
         if (place === 'lights' && !list.some((a) => seen((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2, a.l0, null))) list = patches('bush').map((a) => ({ ...a, l0: a.l0 + 6, l1: a.l1 + 30 }));
-        for (const a of [...list].sort(() => rand() - 0.5)) {
-          const p = freeIn(a, ok);
+        for (const a of shuffle([...list], rand)) {
+          const p = freeIn(a, ok, rand);
           if (p) {
             spot = p;
             patch = a;
@@ -643,7 +635,7 @@ export function useCritters(w: World, o: {
           // (one in view first; on its own ground where a patch has any, off screen or not: a bench may stand in front of
           // the campfire)
           const seenFirst = [...list].sort((a, b) => +w.inView((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) - +w.inView((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2));
-          for (const a of seenFirst) if ((spot = freeIn(a, (p) => groundOk(place, p.x, p.z)))) { patch = a; break; }
+          for (const a of seenFirst) if ((spot = freeIn(a, (p) => groundOk(place, p.x, p.z), rand))) { patch = a; break; }
           if (!spot) {
             patch = seenFirst[0];
             spot = { x: (patch.x0 + patch.x1) / 2, z: (patch.z0 + patch.z1) / 2, lift: patch.l0 };
@@ -948,34 +940,51 @@ export function useCritters(w: World, o: {
       })
     );
 
-    /** What a tap at client (px, py) is for here, as tap() would take it (no side effect: SceneTaps' claims): my line's reel (`reel`), a bug (`critter`, its species: netted, dug up, or a stalker coming at it), the
-     *  shadow a dive chases (`chase`) or the dive spot's bubbles (`bubbles`); null: none (a bug only startled passes the
-     *  tap on). */
-    function claims(px: number, py: number, seen: Seen = SHOWN, reel = true): { kind: 'reel' | 'critter' | 'chase' | 'bubbles'; id: string } | null {
-      if (line) return reel ? { kind: 'reel', id: '' } : null;
-      if (!geo()) return null;
+    /** What a tap at client (px, py) meets here, decided once for claims() and tap(): my line's reel (`reel`); a bug
+     *  that takes it (`bug`: netted, dug up, or a stalker come at: its act); past a bug only startled
+     *  (`startled`: it flies off, the tap goes on), the shadow a dive chases (`chase`) or the dive spot's bubbles
+     *  (`bubbles`); `none`, or `stop` (a burrower's mound missed: nothing else there takes it either). */
+    type Hit =
+      | { kind: 'reel' }
+      | { kind: 'stop' }
+      | { kind: 'bug'; b: Bug; r: DOMRect; act: ReturnType<typeof stalkTap> | null }
+      | { kind: 'chase'; dv: NonNullable<typeof diving>; startled: Bug | null; r: DOMRect | null }
+      | { kind: 'bubbles'; spot: NonNullable<typeof bubbles>; startled: Bug | null; r: DOMRect | null }
+      | { kind: 'none'; startled: Bug | null; r: DOMRect | null };
+    function resolve(px: number, py: number, seen: Seen, reel: boolean): Hit {
+      if (line) return reel ? { kind: 'reel' } : { kind: 'none', startled: null, r: null };
+      if (!geo()) return { kind: 'none', startled: null, r: null };
+      // (the partner has it already, their villager on the way: it's theirs, the tap goes on to whatever else is there)
       const b = nearestBug(px, py, seen);
+      let startled: Bug | null = null, br: DOMRect | null = null;
       if (b) {
-        const r = bugBox(b);
+        // what it draws: on its tap box (hitbox.ts, at least 44px) it's caught
+        const r = (br = bugBox(b));
         const d = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
+        // (a percher on a trunk: a wider box, 56px, over the tree's own: the critters answer a tap first)
         const swing = inside(grow(r, b.flight === 'perch' ? 56 : undefined), px, py) ? 'catch' : netSwing(d, Math.max(r.width, r.height));
-        if (b.flight === 'stalk' && b.stalk) {
-          const act = stalkTap(b.stalk, swing);
-          if (act === 'rear' || act === 'charge') return { kind: 'critter', id: b.id };
-        }
-        if (b.flight === 'burrow' && swing !== 'catch') return null;
-        if (swing === 'catch') return { kind: 'critter', id: b.id };
+        const act = b.flight === 'stalk' && b.stalk ? stalkTap(b.stalk, swing) : null;
+        if (act === 'rear' || act === 'charge') return { kind: 'bug', b, r, act };
+        if (b.flight === 'burrow') return swing === 'catch' ? { kind: 'bug', b, r, act } : { kind: 'stop' };
+        if (swing === 'catch') return { kind: 'bug', b, r, act };
+        if (swing === 'startle') startled = b;
       }
       const dv = diving;
-      if (dv && onChase(dv, px, py, seen)) return { kind: 'chase', id: '' };
+      if (dv && onChase(dv, px, py, seen)) return { kind: 'chase', dv, startled, r: br };
       const at = w.worldAtClient(px, py);
-      if (!at) return null;
       const spot = bubbles;
-      if (spot && S && hitWorld(at.x, at.z).kind === 'sea' && !theirs(spot.cid) && seen(spot.x, spot.z)) {
+      if (at && spot && S && hitWorld(at.x, at.z).kind === 'sea' && !theirs(spot.cid) && seen(spot.x, spot.z)) {
         const [bx, by] = w.clientAt(spot.x, spot.z), reach = Math.max(S.DIVE_U * w.scaleAt(spot.x, spot.z) * w.view.s, 22);
-        if (Math.hypot(px - bx, py - by) <= reach) return { kind: 'bubbles', id: '' };
+        if (Math.hypot(px - bx, py - by) <= reach) return { kind: 'bubbles', spot, startled, r: br };
       }
-      return null;
+      return { kind: 'none', startled, r: br };
+    }
+    /** What a tap at client (px, py) is for here, as tap() would take it (no side effect: SceneTaps' claims): my line's
+     *  reel, a bug (`critter`, its species), the shadow a dive chases or the dive spot's bubbles; null: none (a bug only
+     *  startled passes the tap on). */
+    function claims(px: number, py: number, seen: Seen = SHOWN, reel = true): { kind: 'reel' | 'critter' | 'chase' | 'bubbles'; id: string } | null {
+      const h = resolve(px, py, seen, reel);
+      return h.kind === 'bug' ? { kind: 'critter', id: h.b.id } : h.kind === 'reel' || h.kind === 'chase' || h.kind === 'bubbles' ? { kind: h.kind, id: '' } : null;
     }
     /** Whether a tap on the water at client (px, py) would cast there (fish()'s, no side effect: SceneTaps' claims), the
      *  water's kind, or null. */
@@ -987,109 +996,90 @@ export function useCritters(w: World, o: {
     /** A tap on the scene (client px), before SceneTaps' own flourishes: true when a critter took it; only what shows there
      *  (`seen`); a line out reels in (`reel`: not on a building's door, which one goes through with it out). */
     function tap(px: number, py: number, seen: Seen = SHOWN, reel = true): boolean {
-      if (line) {
-        if (!reel) return false;
-        reelIn();
-        return true;
+      const h = resolve(px, py, seen, reel);
+      if (h.kind === 'reel') return (reelIn(), true);
+      if (h.kind === 'stop') return false;
+      if (h.kind === 'bug') return bugTapped(h, px, py);
+      if (h.startled) {
+        // it flies off (on both phones); the tap still lands where it was meant (a visitor, a shell, the grass)
+        const b = h.startled, r = h.r!;
+        claim(b.cid, b.id, b.x, b.z, 'flee');
+        sceneSfx('bug-flee');
+        bugLeave(b, true, px < r.left + r.width / 2 ? 1 : -1);
       }
-      const g = geo();
-      if (!g) return false;
-      // (the partner has it already, their villager on the way: it's theirs, the tap goes on to whatever else is there)
-      const b = nearestBug(px, py, seen);
-      if (b) {
-        // what it draws: on its tap box (hitbox.ts, at least 44px) it's caught
-        const r = bugBox(b);
-        const d = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
-        // (a percher on a trunk: a wider box, 56px, over the tree's own: the critters answer a tap first)
-        const swing = inside(grow(r, b.flight === 'perch' ? 56 : undefined), px, py) ? 'catch' : netSwing(d, Math.max(r.width, r.height));
-        const at = { x: (r.left + r.width / 2 - g.r.left) * g.k, y: (r.top + r.height / 2 - g.r.top) * g.k };
-        if (b.flight === 'stalk' && b.stalk) {
-          // NH's tarantula: it rears up when it's come at, charges if you keep coming; settled again, it can be netted
-          const act = stalkTap(b.stalk, swing);
-          if (act === 'rear' || act === 'charge') turnTo(b.x); // no walk: its mood is the game
-          if (act !== 'none') offLegs(b); // (come at, it stays where it is till it charges off or is netted)
-          if (act === 'rear') {
-            b.stalk = 'rear';
-            full3('rear', REAR_MS + 200); // (its front lifted, drawn at once: it may have been resting, its model still)
-            // reared up, on the 3D island too: it lifts its front (bug3) under NH's 「！」 till it settles (the 3D model
-            // had no rear: the first tap showed nothing, the second came while it was reared and it always charged off)
-            fx3d('bang', b.x, b.z, b.lift + 12, { ms: REAR_MS, held: () => isBug(b) && b.stalk === 'rear' });
-            later(() => isBug(b) && b.stalk === 'rear' && (b.stalk = 'settled'), REAR_MS);
-            return true;
-          }
-          if (act === 'charge') {
-            claim(b.cid, b.id, b.x, b.z, 'flee');
-            sceneSfx('bug-flee');
-            const to = w.worldAtClient(px, py) ?? b;
-            const dx = Math.sign(to.x - b.x) || 1;
-            b.stalk = 'calm';
-            Object.assign(b, { ms: 220, flip: dx > 0, x: b.x + clamp(to.x - b.x, -16, 16), z: b.z + clamp(to.z - b.z, -8, 8) });
-            later(() => bugLeave(b, true, -dx), 260);
-            return true;
-          }
-        }
-        if (b.flight === 'burrow') {
-          // dug up: the shovel at the mound, a puff of earth and it's caught; a tap anywhere else leaves it under its
-          // mound. My villager turns to it where it stands (avatar.ts).
-          if (swing !== 'catch') return false;
-          if (b.held) return true;
-          if (!claim(b.cid, b.id, b.x, b.z, 'dig')) return true;
-          b.held = true;
-          turnTo(b.x);
-          digFx(b.x, b.z);
-          sceneSfx('dig');
-          dropBug(b);
-          later(() => {
-            sceneSfx('catch');
-            show(b.id, at.x, at.y, b.cid);
-          }, 260);
-          return true;
-        }
-        if (swing === 'catch') {
-          if (b.held) return true;
-          // first wins: claimed at the tap (the relay's first claim is the catch)
-          offLegs(b); // (netted where it's drawn)
-          if (!claim(b.cid, b.id, b.x, b.z, 'net')) return true;
-          // it holds still where it is (mid-flight included) under the net, swung where it is (my villager turns to it)
-          Object.assign(b, { held: true, ms: 0 });
-          turnTo(b.x);
-          fx3d('swing', b.x, b.z, b.lift, { v: 'net', dir: b.x < site.midX ? -1 : 1 });
-          sceneSfx('net');
-          later(() => {
-            dropBug(b);
-            sceneSfx('catch');
-            show(b.id, at.x, at.y, b.cid);
-          }, 160);
-          return true;
-        }
-        if (swing === 'startle') {
-          // it flies off (on both phones); the tap still lands where it was meant (a visitor, a shell, the grass)
-          claim(b.cid, b.id, b.x, b.z, 'flee');
-          sceneSfx('bug-flee');
-          bugLeave(b, true, px < r.left + r.width / 2 ? 1 : -1);
-        }
-      }
-      const dv = diving;
-      if (dv && onChase(dv, px, py, seen)) {
-        turnTo(dv.x); // no walk: the chase is a timing game
+      if (h.kind === 'chase') {
+        turnTo(h.dv.x); // no walk: the chase is a timing game
         sceneSfx('splash');
-        dived(dv);
+        dived(h.dv);
         return true;
       }
-      const at = w.worldAtClient(px, py);
-      if (!at) return false;
-      const sea = hitWorld(at.x, at.z).kind === 'sea';
-      const spot = bubbles;
-      if (spot && S && sea && !theirs(spot.cid) && seen(spot.x, spot.z)) {
-        const [bx, by] = w.clientAt(spot.x, spot.z), reach = Math.max(S.DIVE_U * w.scaleAt(spot.x, spot.z) * w.view.s, 22);
-        if (Math.hypot(px - bx, py - by) <= reach) {
-          // in place (avatar.ts): my villager turns to the bubbles and the dive plays there; the chase never walks
-          turnTo(spot.x);
-          diveAt(spot);
-          return true;
-        }
+      if (h.kind === 'bubbles') {
+        // in place (avatar.ts): my villager turns to the bubbles and the dive plays there; the chase never walks
+        turnTo(h.spot.x);
+        diveAt(h.spot);
+        return true;
       }
       return false;
+    }
+    /** A bug that takes the tap (resolve's): a stalker rears up or charges off, a burrower is dug up, the rest netted. */
+    function bugTapped({ b, r, act }: Extract<Hit, { kind: 'bug' }>, px: number, py: number): boolean {
+      const g = geo()!, at = { x: (r.left + r.width / 2 - g.r.left) * g.k, y: (r.top + r.height / 2 - g.r.top) * g.k };
+      if (act) {
+        // NH's tarantula: it rears up when it's come at, charges if you keep coming; settled again, it can be netted
+        if (act === 'rear' || act === 'charge') turnTo(b.x); // no walk: its mood is the game
+        if (act !== 'none') offLegs(b); // (come at, it stays where it is till it charges off or is netted)
+        if (act === 'rear') {
+          b.stalk = 'rear';
+          full3('rear', REAR_MS + 200); // (its front lifted, drawn at once: it may have been resting, its model still)
+          // reared up, on the 3D island too: it lifts its front (bug3) under NH's 「！」 till it settles (the 3D model
+          // had no rear: the first tap showed nothing, the second came while it was reared and it always charged off)
+          fx3d('bang', b.x, b.z, b.lift + 12, { ms: REAR_MS, held: () => isBug(b) && b.stalk === 'rear' });
+          later(() => isBug(b) && b.stalk === 'rear' && (b.stalk = 'settled'), REAR_MS);
+          return true;
+        }
+        if (act === 'charge') {
+          claim(b.cid, b.id, b.x, b.z, 'flee');
+          sceneSfx('bug-flee');
+          const to = w.worldAtClient(px, py) ?? b;
+          const dx = Math.sign(to.x - b.x) || 1;
+          b.stalk = 'calm';
+          Object.assign(b, { ms: 220, flip: dx > 0, x: b.x + clamp(to.x - b.x, -16, 16), z: b.z + clamp(to.z - b.z, -8, 8) });
+          later(() => bugLeave(b, true, -dx), 260);
+          return true;
+        }
+      }
+      if (b.flight === 'burrow') {
+        // dug up: the shovel at the mound, a puff of earth and it's caught (a tap anywhere else left it under its mound:
+        // resolve's `stop`). My villager turns to it where it stands (avatar.ts).
+        if (b.held) return true;
+        if (!claim(b.cid, b.id, b.x, b.z, 'dig')) return true;
+        b.held = true;
+        turnTo(b.x);
+        digFx(b.x, b.z);
+        sceneSfx('dig');
+        dropBug(b);
+        later(() => {
+          sceneSfx('catch');
+          show(b.id, at.x, at.y, b.cid);
+        }, 260);
+        return true;
+      }
+      // netted (its swing a catch)
+      if (b.held) return true;
+      // first wins: claimed at the tap (the relay's first claim is the catch)
+      offLegs(b); // (netted where it's drawn)
+      if (!claim(b.cid, b.id, b.x, b.z, 'net')) return true;
+      // it holds still where it is (mid-flight included) under the net, swung where it is (my villager turns to it)
+      Object.assign(b, { held: true, ms: 0 });
+      turnTo(b.x);
+      fx3d('swing', b.x, b.z, b.lift, { v: 'net', dir: b.x < site.midX ? -1 : 1 });
+      sceneSfx('net');
+      later(() => {
+        dropBug(b);
+        sceneSfx('catch');
+        show(b.id, at.x, at.y, b.cid);
+      }, 160);
+      return true;
     }
     /** A tap on the water (SceneTaps, once nothing on it took the tap: a find, a visitor, a tree over it): the cast there
      *  from where my villager stands, or why not. True when it cast. */

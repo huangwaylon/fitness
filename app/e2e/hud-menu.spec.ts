@@ -59,8 +59,8 @@ test('folded by default; the leaf drops the grid (3 labelled rows and カレン�
   await unfoldMenu(page);
   // the rows' labels, then the tiles in one fixed order, each named in kanji (no ずかん: 設定's; no かいがら: the shop)
   await expect(card(page).locator('.grp')).toHaveText(['毎日', 'お出かけ', 'ほか']);
-  // (the three labelled rows and 共有 and 設定's own)
-  await expect(card(page).getByRole('group')).toHaveCount(4);
+  // (the three labelled rows; カレンダー, 共有 and 設定's row is no group: no one name holds them)
+  await expect(card(page).getByRole('group')).toHaveCount(3);
   await expect(card(page).getByRole('group', { name: 'お出かけ' }).getByRole('button')).toHaveCount(3);
   expect(await tiles(page).evaluateAll((ts) => ts.map((t) => t.getAttribute('data-menu-tile')))).toEqual(IDS);
   await expect(tiles(page).locator('.lbl')).toHaveText(NAMES);

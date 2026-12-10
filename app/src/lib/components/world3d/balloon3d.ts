@@ -8,6 +8,7 @@ import {
   type MeshLambertMaterial, type Object3D
 } from 'three';
 import { islandProp } from './props3d.ts';
+import { releaseAll } from './release.ts';
 import { memo } from '#lib/once.ts';
 import { NH_LIFT } from './blank.ts';
 import { softDisc } from './cards.ts';
@@ -37,7 +38,8 @@ export function createBalloon3(add: (o: Object3D) => () => void, heightOf: (x: n
   const models = new Map<string, Promise<Object3D | null>>();
   const model = (key: string, h: number, top: boolean): Promise<Object3D | null> =>
     memo(models, key, () => islandProp(key, { lift: liftL, byColour: true }).then((pr) => {
-      if (!pr) return null;
+      // (one landing after the dispose: nothing kept of it)
+      if (!pr || disposed) return null;
       mats.push(...pr.mats);
       const b = pr.bounds, s = h / (b.max[1] - b.min[1]), holder = new Group();
       pr.scene.scale.setScalar(s);
@@ -112,6 +114,8 @@ export function createBalloon3(add: (o: Object3D) => () => void, heightOf: (x: n
     state: () => last,
     dispose() {
       disposed = true;
+      // (its models' geometries and textures too, as every 3D helper's: release.ts; they've left the scene by now)
+      releaseAll([root]);
       off();
       stringGeo.dispose();
       stringMat.dispose();

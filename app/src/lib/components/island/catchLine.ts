@@ -6,7 +6,6 @@ import { week } from '#lib/store/week.svelte.ts';
 import type { Catch } from '#lib/world/critters.ts';
 
 let chunk: Promise<typeof import('#lib/world/catchLines.ts')['CATCH_LINES']> | null = null;
-/** Starts (or joins) loading the catch lines. */
 /** Starts (or joins) loading the catch lines, and the names with them (the fallback caption names the catch). */
 export const loadLines = () => (chunk ??= Promise.all([import('#lib/world/catchLines.ts'), loadNames()]).then(([m]) => m.CATCH_LINES));
 /** Starts (or joins) loading the catchables' names (i18n/catch.ts, its own chunk). */

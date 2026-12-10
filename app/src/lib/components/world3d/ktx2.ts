@@ -189,6 +189,12 @@ function usedFile(url: string): void {
 
 /** The files fetched lately (a pack's entries are asked for one by one, about together: one fetch). */
 const files = new Map<string, Promise<ArrayBuffer | null>>();
+/** A pack's entries, read once per fetched buffer (a model pack's textures each ask: its header parsed once). */
+const packEntries = new WeakMap<ArrayBuffer, Map<string, [number, number]> | null>();
+function entriesOf(buf: ArrayBuffer): Map<string, [number, number]> | null {
+  if (!packEntries.has(buf)) packEntries.set(buf, entries(buf));
+  return packEntries.get(buf)!;
+}
 /** A KTX2's bytes (a copy: the worker takes them), a file's or a pack entry's; null on any trouble. */
 async function fetchKtx2(w: Where): Promise<ArrayBuffer | null> {
   let f = files.get(w.path);
@@ -199,7 +205,7 @@ async function fetchKtx2(w: Where): Promise<ArrayBuffer | null> {
   }
   const buf = await f;
   if (!buf || w.entry === undefined) return buf && buf.slice(0);
-  const at = entries(buf)?.get(w.entry);
+  const at = entriesOf(buf)?.get(w.entry);
   return at ? buf.slice(at[0], at[0] + at[1]) : null;
 }
 
@@ -253,7 +259,6 @@ type WebpIndex = { packs: string[]; ids: Record<string, number> };
 let webpIndex: Promise<WebpIndex | null> | null = null;
 /** The packs, fetched whole (~1 MB each: the service worker's room cache keeps them), held while in use. */
 const webpPacks = new PackStore({ url: (stem) => site(`room/tex/${stem}.pak`), tag: 'webp', cap: 12_000_000, idleMs: 10_000, dropOnHide: true });
-const packEntries = new WeakMap<ArrayBuffer, Map<string, [number, number]> | null>();
 /** A WebP fallback's bytes (a copy), by its id; null when it can't be had. */
 async function fallbackWebp(id: string): Promise<ArrayBuffer | null> {
   webpIndex ??= quiet(fetch(site(`room/tex/webp.${meta.webp}.json`)).then((r) => (r.ok ? (r.json() as Promise<WebpIndex>) : null)), 'webp.index', null).then((ix) => {
@@ -264,8 +269,7 @@ async function fallbackWebp(id: string): Promise<ArrayBuffer | null> {
   if (!ix || n === undefined) return null;
   const buf = await webpPacks.pack(ix.packs[n]);
   if (!buf) return null;
-  if (!packEntries.has(buf)) packEntries.set(buf, entries(buf));
-  const at = packEntries.get(buf)?.get(id);
+  const at = entriesOf(buf)?.get(id);
   return at ? buf.slice(at[0], at[0] + at[1]) : null;
 }
 

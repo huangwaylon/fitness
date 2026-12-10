@@ -136,9 +136,9 @@ const SCALE: Record<string, number> = {
 };
 /** The high five's star flying between the two, u across at its full size (the DOM zap's, IslandScene's .zap). */
 const ZAP_U = 26;
-/** A villager's mark over its head (NH's float: about a third of its head across), world units across. */
 /** A watered flower's glint across (u: the 2D island's was 8 u). */
 const GLINT_U = 8;
+/** A villager's mark over its head (NH's float: about a third of its head across), world units across. */
 const MARK_U: Record<string, number> = { sparkle: 16, heart: 15, note: 14, zzz: 15, bang: 14, sweat: 11 };
 /** A 「！」's hop's height (u: a bug's rear; the bite's is biteMark.ts's, its pop the same). */
 const HOP_U = 1.6;

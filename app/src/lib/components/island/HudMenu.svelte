@@ -236,7 +236,8 @@
       {@const label = GROUP_LABEL[g.id]}
       <!-- (設定's row, the last, has no label: the user, 2026-11-29) -->
       {#if label}<p class="grp" id="hud-menu-{g.id}" aria-hidden="true">{t(label)}</p>{/if}
-      <div class="row" class:lone={!label} role="group" aria-labelledby={label ? `hud-menu-${g.id}` : undefined} aria-label={label ? undefined : t('island.settings')} data-menu-group={g.id}>
+      <!-- (the unlabelled row, カレンダー, 共有 and 設定: no group, as no one name holds them) -->
+      <div class="row" class:lone={!label} role={label ? 'group' : undefined} aria-labelledby={label ? `hud-menu-${g.id}` : undefined} data-menu-group={g.id}>
         {#each g.items as id (id)}
           {#if id === 'bells'}
             <button type="button" class="tile" style:--hue="var(--tile-bells)" data-hud-bells data-menu-tile="bells" data-bells={bells} data-today={today}

@@ -82,7 +82,7 @@ export function worldHooks(c: HookCtx): { hooks: Record<string, unknown>; drop()
     stops: () => ((l) => (world.three && l ? [l.min, l.max] : [CAMS.mae, CAMS.oku]))(c.limits()),
     /** The island on its layout (site.svelte.ts): whether it reads it, and where its doors, homes and centre stage are
      *  (e2e: the long island). */
-    site: () => ({ on: site.on, doors: Object.fromEntries(BUILDINGS.map((b) => [b.id, doorAt(b.id)])), homes: HOMES, stage: CENTRE_STAGE, named: walkNav().named, grass: LAWN_SPOTS }),
+    site: () => ({ doors: Object.fromEntries(BUILDINGS.map((b) => [b.id, doorAt(b.id)])), homes: HOMES, stage: CENTRE_STAGE, named: walkNav().named, grass: LAWN_SPOTS }),
     /** Where a villager (mine, or `who`'s) steps out of a building's door (buildings.ts outOf). */
     exit: (id: BuildingId, who: Who = castMe()) => outOf(id, who),
     /** What the ground is at a world point and the water a cast there lands in (world.ts: the layout's when on). */

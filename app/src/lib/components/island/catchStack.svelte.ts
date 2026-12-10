@@ -6,7 +6,7 @@
 
 export type CatchWho = 'mine' | 'partner' | 'third';
 export interface CatchCard {
-  n: number; x: number; y: number; art: string; parts: string[]; who?: CatchWho; leaving?: boolean;
+  n: number; x: number; y: number; art: string; parts: string[]; leaving?: boolean;
   /** Pushed out by a newer one: it fades in OUT_MS, not FADE_MS. */
   quick?: boolean;
   /** Plates of a key are one while it shows (harvestPlate.ts `harvest:<crop>`); `hop`: how many joined it. */

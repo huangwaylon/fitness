@@ -1,11 +1,10 @@
 // The island on its layout (docs/island-layout.md "How the 3D island reads it"): world.ts's geometry is the
 // editable layout's (layoutWorld.ts worldOf, swapped in by world.ts setWorld) for the gameplay (the walk, the critters'
 // waters, the fishing, the finds, the doors, the seats, the visitors, the tap areas over the 3D canvas) and the 3D
-// scene alike, and follows every change of it (the editor's, a phone's もようがえ) as it lands.
-//   site.on       the island reads the layout: always (world.ts's own fixed island is only what it is before the
-//                 first sync, and the unit tests')
-//   site.layout   the layout it reads (null when off)
-//   site.nav      the layout's walk grid (layout/nav.ts navOf), or null when off
+// scene alike, and follows every change of it (the editor's) as it lands.
+//   site.layout   the layout it reads (null before the first sync: world.ts's own fixed island till then, and the
+//                 unit tests')
+//   site.nav      the layout's walk grid (layout/nav.ts navOf), or null before it
 //   site.extent   the layout's box (model.ts extentOf: its land's, its shore), site.midX its middle across (midXOf: 195
 //                 on the default island, moved by a lopsided resize)
 //   site.rev      bumped by each change applied (a DOM overlay reading world.ts's values reads it to follow)
@@ -27,9 +26,6 @@ class Site {
   #heard = false;
   #bare: readonly string[] = [];
   #bareKey = '';
-  get on(): boolean {
-    return true;
-  }
   get layout(): Layout | null {
     void this.rev;
     return this.#applied;
@@ -60,7 +56,7 @@ class Site {
       this.#heard = true;
       layout.on(() => this.sync());
     }
-    const want = this.on ? layout.current : null;
+    const want = layout.current;
     if (want === this.#applied) return;
     this.#apply(want);
   }

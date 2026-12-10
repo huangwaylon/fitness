@@ -139,7 +139,8 @@ export function groundOk(place: BugPlace, x: number, z: number): boolean {
  *  a flower's height). */
 export const flowerHeads = (): readonly (P3 & { id: string })[] => FLOWERS.map((f) => ({ id: f.id, x: f.x, z: f.z, lift: Math.round(FLOWER_U * 0.84) }));
 
-function freeIn(a: Patch, ok: (p: P3) => boolean, r: () => number): P3 | null {
+/** A point in a patch passing `ok` (null when there's none to be found: enough tries to find a small phone's gaps). */
+export function freeIn(a: Patch, ok: (p: P3) => boolean, r: () => number): P3 | null {
   for (let i = 0; i < 48; i++) {
     const p = { x: between(r, a.x0, a.x1), z: between(r, a.z0, a.z1), lift: between(r, a.l0, a.l1) };
     if (ok(p)) return p;

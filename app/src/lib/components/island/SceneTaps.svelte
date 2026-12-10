@@ -36,7 +36,7 @@
   import { hitWorld, petalOf, sceneSfx, type SceneHit } from './sceneTaps.ts';
   import { OVER, useWorld } from './camera.svelte.ts';
   import type { Critters } from './critters.svelte.ts';
-  import { OVERLAYS, pickOf } from './probe.ts';
+  import { CONTROLS, OVERLAYS, pickOf } from './probe.ts';
   import { thing, things3, type Claim } from '../world3d/things3.ts';
   import { SHOWN, notBehind, type Seen } from './hitbox.ts';
   import { footprint } from '#lib/world/nav.ts';
@@ -56,8 +56,7 @@
   import { partnerTurnTo, turnTo } from './avatar.ts';
   import { t } from '#lib/i18n/index.ts';
   import { onMount, tick, untrack } from 'svelte';
-  import { fx3d } from './to3d.svelte.ts';
-  import { echo3d } from './to3d.svelte.ts';
+  import { echo3d, fx3d } from './to3d.svelte.ts';
   import { pieceSpeaker, sceneryOf } from './scenery.svelte.ts';
   import type { SaySpeaker } from '#lib/world/say.ts';
   import { aboutLine, cropName, openPicker, popAt } from './farmUi.svelte.ts';
@@ -316,7 +315,7 @@
   }
   /** The island's controls (probe.ts CONTROLS): a tap on one is its, but for a plot under it, a visitor before a door,
    *  a bug in front. */
-  const CONTROL_KINDS: ReadonlySet<string> = new Set(['villager', 'building', 'decor', 'goal', 'row', 'talk', 'board', 'balloon', 'swarm', 'drop', 'ui']);
+  const CONTROL_KINDS: ReadonlySet<string> = new Set(CONTROLS);
   const SCENERY_KINDS: ReadonlySet<string> = new Set(['tree', 'bush', 'campfire', 'sit', 'fixture', 'flower']);
   /** What a tap hit-tests to (probe.ts Picked: a control or a scenery thing, and what else the same area is). */
   type Under = { kind: string; id: string; also?: readonly { kind: string; id: string }[] };

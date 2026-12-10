@@ -10,7 +10,8 @@
 // island (no WebGL) or no lane on screen: none this time. No DOM of its own (R4 step 7): IslandScene starts it while
 // islandLife's `balloon` is up.
 import { untrack } from 'svelte';
-import { sceneSfx, shownNow } from './sceneTaps.ts';
+import { sceneSfx } from './sceneTaps.ts';
+import { shownNow } from './placement.ts';
 import type { World } from './camera.svelte.ts';
 import { surfaceAt } from '#lib/world/world.ts';
 import { site } from './site.svelte.ts';

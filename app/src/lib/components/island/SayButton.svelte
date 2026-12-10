@@ -1,7 +1,7 @@
 <script lang="ts">
   // The phrase picker's door (docs/design.md "Villager taps"): a small round button at the island's bottom right, NH's
   // chat glyph (a speech bubble with three dots) in soft ink on the app's cream. A 44 px target, 36 px drawn, a little
-  // see-through so it stays quiet over the sea. IslandScene places and hides it (a sheet, a popup, もようがえ); a tap
+  // see-through so it stays quiet over the sea. IslandScene places and hides it (a sheet, a popup); a tap
   // opens SayPicker above it.
   //   <SayButton bind:el open={!!picking} onopen={(el) => …} />
   import { t } from '#lib/i18n/index.ts';

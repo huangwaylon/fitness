@@ -34,13 +34,17 @@ export function seatSpots(l: Layout, o: Obj): SeatSpot[] {
   return seatsOf(l, o).map(([name, at], n) => ({ name, at, piece: o.id, kind: o.k, n, lie: liesOn(o.k) }));
 }
 
+/** Each layout's seats by their spot's name, made once (a layout is a revision: never changed after). */
+const named = new WeakMap<Layout, Map<string, SeatSpot>>();
 /** The seat whose spot is `name`, or null. */
 export function seatNamed(l: Layout, name: string): SeatSpot | null {
-  for (const o of l.objects.values()) {
-    const s = seatSpots(l, o).find((q) => q.name === name);
-    if (s) return s;
+  let m = named.get(l);
+  if (!m) {
+    m = new Map();
+    for (const o of l.objects.values()) for (const s of seatSpots(l, o)) if (!m.has(s.name)) m.set(s.name, s);
+    named.set(l, m);
   }
-  return null;
+  return m.get(name) ?? null;
 }
 
 /** A piece's model scale as the 3D island stands it (world3d/objects.ts): the fixed decor at NH's furniture scale, the

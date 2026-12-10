@@ -6,7 +6,7 @@
 // bite, a line read), and so does where on a screen a critter shows (each camera sees its own part of the world).
 // idleLife.svelte.ts plays the villagers' and the visitor's slots, critters.svelte.ts the critters'. Engine-proof:
 // integer world points, squared distances (never Math.hypot), plain string order, mulberry32.
-import { DAY_MS, ZONE_OFFSET_MS } from '#lib/time/dates.ts';
+import { DAY_MS, ZONE_OFFSET_MS, dateOfDayNum, dayNum } from '#lib/time/dates.ts';
 import type { LocalDate } from '#lib/types.ts';
 import type { PersonId as Who, Who as Islander } from '#lib/types.ts';
 import { mulberry32, pickOne } from '#lib/random.ts';
@@ -37,8 +37,6 @@ interface SlotTime {
   month: number;
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
 /**
  * The slot a clock reading falls in, on the relay's clock: `ms` the island's clock (clock.ts now(), so a `?date=`
  * preview moves the slots too), `offset` the relay's clock minus the device's (live.serverNow() − Date.now(); 0 when
@@ -48,15 +46,8 @@ export function slotAt(ms: number, offset = 0): SlotTime {
   const tokyo = ms + offset + ZONE_OFFSET_MS;
   const day = Math.floor(tokyo / DAY_MS);
   const inDay = tokyo - day * DAY_MS;
-  const d = new Date(day * DAY_MS);
-  const slot = Math.floor(inDay / SLOT_MS);
-  return {
-    date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
-    slot,
-    into: inDay - slot * SLOT_MS,
-    hour: Math.floor(inDay / 3_600_000),
-    month: d.getUTCMonth() + 1
-  };
+  const date = dateOfDayNum(day), slot = Math.floor(inDay / SLOT_MS);
+  return { date, slot, into: inDay - slot * SLOT_MS, hour: Math.floor(inDay / 3_600_000), month: +date.slice(5, 7) };
 }
 
 /** How long until the next slot begins (ms, on the device's clock: what a setTimeout waits). */
@@ -67,8 +58,7 @@ export const msToNextSlot = (ms: number, offset = 0): number => SLOT_MS - slotAt
 export const DECIDE_MS = 500;
 
 /** When a slot begins (ms since the epoch, the relay's clock). Slots sit on whole 10 s of the epoch (Tokyo is +9 h). */
-export const slotStart = (date: LocalDate, slot: number): number =>
-  Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) - ZONE_OFFSET_MS + slot * SLOT_MS;
+export const slotStart = (date: LocalDate, slot: number): number => dayNum(date) * DAY_MS - ZONE_OFFSET_MS + slot * SLOT_MS;
 
 /** A PRNG for one kind of decision in one slot ('villager', 'visitor', 'critter:sea', …): the same on both phones. */
 export const slotRand = (date: LocalDate, slot: number, kind: string): (() => number) => dayRand(date, `ambient:${kind}:${slot}`);
@@ -118,7 +108,7 @@ export interface AmbientWorld {
 
 // ---------- what a slot holds ----------
 
-type IdleMove = Exclude<IdleAction, 'wander' | 'chat' | 'dance'>;
+type IdleMove = Exclude<IdleAction, 'chat' | 'dance'>;
 
 export type VillagerBeat =
   /** A small move, `at` ms into the slot. */

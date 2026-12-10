@@ -20,6 +20,7 @@
 // overlay: `caption`, its element given back by `captionEl`).
 import { tick, untrack } from 'svelte';
 import { shuffle } from '#lib/random.ts';
+import { quiet } from '#lib/quiet.ts';
 import type { EmoteIcon } from '#lib/art.ts';
 import { actors, addFx, cancel, place as placeActor, setEmote, setMotion } from '../motion/director.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
@@ -104,7 +105,7 @@ export function useKK(w: World, o_: {
 
     /** His songs (kk.ts: their own chunk, loaded as he first shows). */
     let kkTracks = $state.raw<readonly KKTrack[]>([]);
-    $effect(() => void loadKK().then((l) => (kkTracks = l.tracks)));
+    $effect(() => void quiet(loadKK(), 'kk.load').then((l) => l && (kkTracks = l.tracks)));
     /** His song playing now (the island stage's, for everyone: an island cut-in isn't his), and whether this phone can't
      *  hear it (ミュージック off or muted, or no tap yet). */
     const onStage = $derived(live('isl'));

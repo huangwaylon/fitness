@@ -50,9 +50,9 @@ const syncStats = { ms: 0, max: 0, n: 0 };
 const once = (key: string): boolean => firstOn(SCENE.beat(key), dayKey());
 
 export class IslandLife {
-  /** The page is hidden (the scene pauses its animations). */
   /** The island's opening beats not yet played (its first 700 ms: the greeting, the morning's, the evening's). */
   opening = true;
+  /** The page is hidden (the scene pauses its animations). */
   hidden = $state(typeof document !== 'undefined' && document.hidden); // a scene mounted in a hidden tab starts paused
   balloon = $state(false);
   devFireworks = $state(false);

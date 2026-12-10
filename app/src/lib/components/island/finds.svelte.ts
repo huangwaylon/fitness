@@ -46,7 +46,8 @@ import { eggInDig } from '#lib/world/eggs.ts';
 import { mushroomSpots, mushroomsOn, rareMushroom, type Mushroom } from '#lib/world/mushrooms.ts';
 import { partnerTurnTo, turnTo } from './avatar.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
-import { lying, taken as takenBy, takenIds } from '#lib/sync/world-day.ts';
+import { lying, takenIds } from '#lib/sync/world-day.ts';
+import { claimPick, pickedByMe } from './critterShare.ts';
 import { tellPartner, type PartnerNews } from './partnerNews.ts';
 import { loadCatalogNames } from '#lib/i18n/catalog.ts';
 import { ART_IDS } from '../museum/artIds.ts';
@@ -100,10 +101,7 @@ export function useFinds(w: World, o: {
     const date = $derived(islandDay());
     /** What's gone today: what this phone took, and every claim in the shared day (mine too: a phone that lost its own
      *  record gets them back in the relay's replay; world-day.ts takenIds). */
-    const goneOn = (d: string): Set<string> => {
-      const mine = takenOn(d);
-      return d === islandDay() ? mine.union(takenIds(shared.day)) : mine;
-    };
+    const goneOn = (d: string): Set<string> => takenOn(d).union(takenIds(shared.day));
     /** Both people's wishes for a morning (stars.ts: one fragment each): mine and the partner's. */
     const allWishes = () => {
       const all = { ...wishes() };
@@ -227,11 +225,6 @@ export function useFinds(w: World, o: {
       lifted(x, y, up, art, yaw);
     }
 
-    /** Claim a thing on the ground for me (first wins): false when the partner has it already. */
-    const claim = (uid: string, what: string, x: number, y: number): boolean =>
-      shared.share({ kind: 'pick', id: uid, what, at: [Math.round(x), Math.round(y)] }).fresh;
-    /** Still mine when my villager gets there: the partner's claim may have reached the relay first. */
-    const stillMine = (uid: string) => (takenBy(shared.day, uid)?.who ?? shared.me) === shared.me;
     /** My villager turns to the find (avatar.ts) where it stands, and it's picked up there: lifted while the plate
      *  reads. The find is decided (and the ずかん written) at the tap. */
     function pickHere(x: number, fn: () => void) {
@@ -240,9 +233,9 @@ export function useFinds(w: World, o: {
     }
     const shellYaw = (s: Shell) => (s.tilt * Math.PI) / 180;
     function pickShell(s: Shell) {
-      if (!claim(s.uid, `shell:${s.id}`, s.x, s.y)) return;
+      if (!claimPick(s.uid, `shell:${s.id}`, s.x, s.y)) return;
       pickHere(s.x, () => {
-        if (!stillMine(s.uid)) return;
+        if (!pickedByMe(s.uid)) return;
         const added = recordFind('shell', s.id, `pick:${s.uid}`);
         pickUp(s.uid, s.x, s.y, findArt(s.id), shellYaw(s));
         sceneSfx('shell');
@@ -250,9 +243,9 @@ export function useFinds(w: World, o: {
       });
     }
     function pickFragment(f: Fragment) {
-      if (!claim(f.uid, `fragment:${f.id}`, f.x, f.y)) return;
+      if (!claimPick(f.uid, `fragment:${f.id}`, f.x, f.y)) return;
       pickHere(f.x, () => {
-        if (!stillMine(f.uid)) return;
+        if (!pickedByMe(f.uid)) return;
         recordFind('fragment', f.id, `pick:${f.uid}`);
         pickUp(f.uid, f.x, f.y, findArt(f.id), 0);
         sceneSfx('fragment');
@@ -260,9 +253,9 @@ export function useFinds(w: World, o: {
       });
     }
     function pickBottle(b: Bottle) {
-      if (!claim(b.uid, 'bottle', b.x, b.y)) return;
+      if (!claimPick(b.uid, 'bottle', b.x, b.y)) return;
       pickHere(b.x, () => {
-        if (!stillMine(b.uid)) return;
+        if (!pickedByMe(b.uid)) return;
         pickUp(b.uid, b.x, b.y, findArt('message-bottle'), 0.6);
         sceneSfx('bottle');
         plate(b.x, b.y, 4, findArt('message-bottle'), () => t('beach.bottle', { note: t(`beach.note.${b.note}`) }), 180);
@@ -333,14 +326,14 @@ export function useFinds(w: World, o: {
      *  first one with the plate's second page). On Bunny Day the sky egg is just picked up. */
     function openPresent(p: (typeof presents)[number]) {
       if (p.art.endsWith('sky-egg')) {
-        if (!claim(p.uid, 'sky-egg', p.x, p.y)) return;
+        if (!claimPick(p.uid, 'sky-egg', p.x, p.y)) return;
         return void pickHere(p.x, () => opened(p, null));
       }
       // what's inside is decided at the tap (and claimed with it: the partner's phone shows what I got)
       void catalog().then((C) => {
         // a tree's holds its furniture of the day (the same on every phone); a balloon's is a draw
         const inside = p.tree ? C.treeItem(date, p.tree, seed) : C.pickPresent(date, rand, eggTime(eventNow()), artWanted());
-        if (!claim(p.uid, `present:${inside.kind}:${inside.id}`, p.x, p.y)) return;
+        if (!claimPick(p.uid, `present:${inside.kind}:${inside.id}`, p.x, p.y)) return;
         pickHere(p.x, () => opened(p, inside));
       }, () => {});
     }
@@ -353,7 +346,7 @@ export function useFinds(w: World, o: {
       return ART_IDS.filter((id) => !have.has(findKey('item', id)));
     }
     function opened(p: (typeof presents)[number], inside: Inside | null) {
-      if (!stillMine(p.uid)) return;
+      if (!pickedByMe(p.uid)) return;
       take(date, p.uid);
       taken++;
       if (!inside) {
@@ -374,9 +367,9 @@ export function useFinds(w: World, o: {
       }, () => {});
     }
     function pickMushroom(m: Mushroom) {
-      if (!claim(m.uid, `mushroom:${m.id}`, m.x, m.y)) return;
+      if (!claimPick(m.uid, `mushroom:${m.id}`, m.x, m.y)) return;
       pickHere(m.x, () => {
-        if (!stillMine(m.uid)) return;
+        if (!pickedByMe(m.uid)) return;
         recordGoods(m.id, `pick:${m.uid}`);
         pickUp(m.uid, m.x, m.y, findArt(m.id), m.flip ? Math.PI : 0, 0);
         sceneSfx('mushroom');
@@ -395,9 +388,9 @@ export function useFinds(w: World, o: {
     }
     function digUp(s: DigSpot) {
       const special = rare(s) ? 'rare-mushroom' : egg(s) ? 'earth-egg' : null;
-      if (!claim(s.uid, special ? `dug:${special}` : `fossil:${s.fossil}`, s.x, s.y)) return;
+      if (!claimPick(s.uid, special ? `dug:${special}` : `fossil:${s.fossil}`, s.x, s.y)) return;
       pickHere(s.x, () => {
-        if (!stillMine(s.uid)) return;
+        if (!pickedByMe(s.uid)) return;
         const added = special ? (recordGoods(special, `pick:${s.uid}`), false) : recordFind('fossil', s.fossil, `pick:${s.uid}`);
         take(date, s.uid);
         taken++;

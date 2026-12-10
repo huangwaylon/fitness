@@ -75,8 +75,7 @@ export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => bo
     p.y = e.clientY;
     if (mode === 'pinch') {
       if (pts.size < 2) return;
-      const d = dist();
-      const [a, b] = [...pts.values()];
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       if (pinchD > 0 && d > 0) cam.zoom(d / pinchD, (a.y + b.y) / 2 - top, (a.x + b.x) / 2 - left);
       pinchD = d;
       e.preventDefault();

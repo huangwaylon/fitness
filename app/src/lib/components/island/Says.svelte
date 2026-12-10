@@ -109,11 +109,14 @@
     if (!scene || !st || !s || s.n !== n || !el || !speaker) return false;
     const w = el.offsetWidth, h = el.offsetHeight;
     const src = (seen[id] = speaker.getBoundingClientRect());
-    // never over the speaker or its emote, nor over the other villager's balloon
-    const other = els[id === 'mine' ? 'partner' : 'mine'], extra = [boxOf(src, 4)];
+    // never over the speaker or its emote, nor over another villager's balloon (the partner's, the guest's)
+    const extra = [boxOf(src, 4)];
     const emote = speaker.over?.();
     if (emote?.width) extra.push(boxOf(emote, 2));
-    if (other && shown[id === 'mine' ? 'partner' : 'mine']?.placed) extra.push(boxOf(other.getBoundingClientRect(), 4));
+    for (const o of ['mine', 'partner', 'third'] as const) {
+      const other = els[o];
+      if (o !== id && other && shown[o]?.placed) extra.push(boxOf(other.getBoundingClientRect(), 4));
+    }
     const p = placeBy(scene, w, h, boxOf(src), extra, layer);
     if (!p) return false;
     shift(id, '');

@@ -17,7 +17,7 @@
   import { islandDay, relayOffset } from './ambientClock.ts';
   import { islandIn, releaseWorker } from '#lib/ui-state/swLate.ts';
   import { showAt } from '#lib/world/fireworks.ts';
-  import { hook, hookFlag, hooksOn } from '#lib/world/devHooks.ts';
+  import { hook, hookFlag, hooksOn, islandSeed } from '#lib/world/devHooks.ts';
   import type { PersonId, WeekView, Who } from '#lib/types.ts';
   import { villagerOf } from '#lib/ui-state/viewer.ts';
   import { actorOf, castMe, guestPhone, keepSeen, setCast, setPresence, setPresenceClock, whoOf, type VillagerActor } from '#lib/ui-state/cast.ts';
@@ -59,7 +59,7 @@
   import { IslandLife } from './islandLife.svelte.ts';
   import { VILLAGER, charInView, eventsAt, wildFlower, type Tod } from './scene.ts';
   import type { At } from '../world3d/engine.ts';
-  import { CENTRE_STAGE, FLOWERS, GOAL_TREES, HOMES, flowerById, seatAt, surfaceAt, worldGen, BUILDINGS, type BuildingId } from '#lib/world/world.ts';
+  import { ARCH, CENTRE_STAGE, DECOR_SLOTS, FLOWERS, GOAL_TREES, HOMES, SCENERY, flowerById, seatAt, surfaceAt, worldGen, BUILDINGS, type BuildingId } from '#lib/world/world.ts';
   import { guestSpot, doorAt, partnerOnline } from '#lib/world/buildings.ts';
   import { site } from './site.svelte.ts';
   import { nextChance } from '#lib/ui-state/retry.ts';
@@ -89,6 +89,7 @@
   import { freeSeat, seatNamed, seatOpen, seatPieceAt, seatSpots, sitTimeOf, yieldsSeat, type SeatSpot } from './sitting.ts';
   import { useOf } from '../villager3d/seats3d.ts';
   import { useLoopClock } from '../villager3d/loopClock.ts';
+  import { quiet } from '#lib/quiet.ts';
   import type { GymUse } from '../villager3d/poses.ts';
   import { where } from '#lib/store/where.svelte.ts';
   import { JOIN_SAY_MS, RUN_RING_U_S, linkVillagers, playPartner, playWake } from './villagerSync.ts';
@@ -101,10 +102,7 @@
   import type { ActorId } from '../motion/reactions.ts';
   import { dayKey, jst, minuteNow } from '#lib/time/clock.ts';
   import { emptySpots, piecesOn, swapsOn } from '#lib/world/fixedDecor.ts';
-  import { islandSeed } from '#lib/world/devHooks.ts';
-  import { ARCH, DECOR_SLOTS, SCENERY } from '#lib/world/world.ts';
-  import { echo3d } from './to3d.svelte.ts';
-  import { fx3d } from './to3d.svelte.ts';
+  import { echo3d, fx3d } from './to3d.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
 
   interface Props {
@@ -730,13 +728,12 @@
   // A shaken tree: it shakes where it stands, my villager turning to it (avatar.ts), and what falls falls (treeShakes.svelte.ts:
   // every tree on the island, its drop by its kind; the goal trees' canopies count their own taps, FruitTree).
   /** A tree by id (the same on both phones). */
-  const treeOf = (id: string): ShakeTree | null => treeById(id);
   // (what a shaken tree drops: a branch, now and then a wasp nest)
   // the balloon present while islandLife floats one (balloon.svelte.ts: NH's, flying over the island in 3D)
   $effect(() => {
     if (life.balloon) return untrack(() => useBalloon(world, () => (life.balloon = false)));
   });
-  const shakes = useTreeShakes(world, { onsting: faces.sting, treeOf, rustle: (tr) => rustle(tr, true, true) });
+  const shakes = useTreeShakes(world, { onsting: faces.sting, treeOf: treeById, rustle: (tr) => rustle(tr, true, true) });
   function shakeTree(pid: PersonId, fruitDown = false) {
     shakeAt(goalTree(pid), fruitDown);
   }
@@ -747,7 +744,7 @@
   /** Any other tree (SceneTaps' tap on its art): a tap rustles it; the third quick one is a shake (treeShake.ts). */
   const treeTaps: Record<string, number[]> = {};
   function treeTap(id: string): boolean {
-    const tr = treeOf(id);
+    const tr = treeById(id);
     if (covered || !tr || tr.kind === 'goal') return false;
     const run = shakeTap(treeTaps[id] ?? [], Date.now());
     treeTaps[id] = run.taps;
@@ -783,9 +780,10 @@
       islandLayout.attach(relay ?? demoRelay, me, !!week.demo);
       // (the homes' rooms' sizes: each home's outside follows its room's, homes.ts exteriorOf; the rooms' store loaded
       // after the island's first load, never in it)
-      void import('#lib/store/tent.svelte.ts').then(({ rooms }) => {
-        for (const r of Object.values(rooms)) r.attach(relay ?? demoRelay, me, !!week.demo);
-        roomRows = (t) => Object.values(rooms).forEach((r) => r.rows(t));
+      void quiet(import('#lib/store/tent.svelte.ts'), 'island.rooms').then((m) => {
+        if (!m) return;
+        for (const r of Object.values(m.rooms)) r.attach(relay ?? demoRelay, me, !!week.demo);
+        roomRows = (t) => Object.values(m.rooms).forEach((r) => r.rows(t));
         if (tentRows) roomRows(tentRows);
       });
       demoRelay?.start();
@@ -840,7 +838,7 @@
   setPresenceClock(relayNow);
   // (and a piece's use loops on it: the same rep, yoga pose and climb height on both phones)
   useLoopClock(relayNow);
-  $effect(() => () => setPresenceClock(null));
+  $effect(() => () => (setPresenceClock(null), useLoopClock(null)));
   life.syncSleep();
   const link = linkVillagers({
     share: (w) => void shared.share(w), me: castMe, serverNow: relayNow, enabled: () => true, kept: keepPos, clear: (a, b) => walkClear(walkNav(), a, b)
@@ -875,6 +873,8 @@
       life.syncSleep();
       // (re)connected: once the day's replay is in, my villager as it is here (the room may hold an older walk of it,
       // from a session that ended elsewhere)
+      // (a drop and a reconnect within JOIN_SAY_MS: the earlier join's timer goes, never a joined() after down())
+      if (st.connected !== up) clearTimeout(soon);
       if (st.connected && !up) soon = setTimeout(() => link.joined(), JOIN_SAY_MS);
       if (!st.connected && up) link.down();
       up = st.connected;
@@ -1074,7 +1074,6 @@
   const HalloweenC = $derived(halloweenC.get(nhEvent?.id === 'halloween'));
   const BirthdayC = $derived(birthdayC.get(!!bday.length));
   const WeddingC = $derived(weddingC.get(wedding.arch || wedding.day));
-  // The decorate mode (docs/design.md "Decorating"): its tray and ghost are their own chunk, loaded on the first use.
   // what the 3D island draws today (and scenery.svelte.ts' tap areas: the scenery's seasonal swaps, the fixed decor's pieces)
   const scenery3 = $derived.by(() => {
     void site.rev;

@@ -48,13 +48,12 @@ function build(): Float[] {
   return out;
 }
 let cached: { gen: number; list: Float[] } | null = null;
-/** The floats on the island's waters now: world.ts's, or on the layout (site.on) its river and pond (world.ts's live
+/** The floats on the island's waters now: world.ts's, or on the layout (island/site.svelte.ts) its river and pond (world.ts's live
  *  geometry: rebuilt when it changes, worldGen()). */
 export function floats(): readonly Float[] {
   if (!cached || cached.gen !== worldGen()) cached = { gen: worldGen(), list: build() };
   return cached.list;
 }
-
 
 /** Where a float is at time `t` (ms): along its lap, its yaw, and how much it shows (fading in and out at the lap's
  *  ends). */

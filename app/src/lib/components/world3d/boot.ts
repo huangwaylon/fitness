@@ -205,13 +205,13 @@ export function modelFetches(entries: readonly { name: string; transferSize?: nu
 
 type Clocked = Omit<BootReport, 'progs' | 'progPre' | 'progHit' | 'prog' | 'fieldsMs' | 'fields' | 'sw' | 'warm' | 'net' | 'late' | 'lastM' | 'data' | 'garden' | 'farm'>;
 
-/** The launch's clock: the engine's frames (`frame`), the page's display frames (`tick`), the marks. `done` once
- *  SETTLE_MS past `shown`; spoiled (never done) by the page hidden or the island paused meanwhile: its frames say
- *  nothing then. */
 /** What held a frame back from the island whole (engine.ts onDrawn), or null: nothing. */
 export type BootWait = 'link' | 'models' | 'cards' | null;
 const WAIT = { link: ['sLink', 'msLink'], models: ['sModels', 'msModels'], cards: ['sCards', 'msCards'] } as const;
 
+/** The launch's clock: the engine's frames (`frame`), the page's display frames (`tick`), the marks. `done` once
+ *  SETTLE_MS past `shown`; spoiled (never done) by the page hidden or the island paused meanwhile: its frames say
+ *  nothing then. */
 export function createBootClock(settleMs = SETTLE_MS) {
   const c: Clocked = { mount: 0, first: 0, loaded: 0, shown: 0, long: 0, draw: 0, appear: 0, steps: 0, sLink: 0, msLink: 0, sModels: 0, msModels: 0, sCards: 0, msCards: 0, stepMs: 0 };
   let lastTick = 0, done = false, spoiled = false;

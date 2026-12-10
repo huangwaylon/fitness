@@ -1,7 +1,8 @@
 // The critters in the shared world (critters.svelte.ts; docs/design.md "Shared world"): a catch claimed on the relay
-// (first wins), whose a critter is, and how the partner's catch reads on its line. Plain functions over the world store.
+// (first wins), whose a critter is, and how the partner's catch reads on its line; a thing on the ground picked up
+// (care's weeds, the finds) the same way. Plain functions over the world store.
 import { world as shared } from '#lib/store/world.svelte.ts';
-import { caught } from '#lib/sync/world-day.ts';
+import { caught, taken } from '#lib/sync/world-day.ts';
 import { findArt } from '#lib/world/beach.ts';
 import { critterArt } from '#lib/world/critterBits.ts';
 import type { Catch } from '#lib/world/critters.ts';
@@ -17,6 +18,12 @@ export function claim(cid: string | undefined, what: string, x: number, z: numbe
 export const stillMine = (cid?: string) => !cid || (caught(shared.day, cid)?.who ?? shared.me) === shared.me;
 /** The partner has it (caught, or it got away from them). */
 export const theirs = (cid?: string) => !!cid && !stillMine(cid);
+
+/** Claim a thing on the ground (a weed, a shell, a dig spot…) for me, first wins: false when the partner has it. */
+export const claimPick = (uid: string, what: string, x: number, y: number): boolean =>
+  shared.share({ kind: 'pick', id: uid, what, at: [Math.round(x), Math.round(y)] }).fresh;
+/** A picked thing still mine when its moment comes: the partner's claim may have reached the relay first. */
+export const pickedByMe = (uid: string) => (taken(shared.day, uid)?.who ?? shared.me) === shared.me;
 
 /** What a shared catch's line names (`sea`: the sea creatures' table, once loaded). */
 export const nameOf = (what: string, how: How | undefined, sea: object | null) =>

@@ -252,16 +252,16 @@ export function createLights(scene: Scene): Lights {
     });
     pointsU.uPointN.value = on.lastIndexOf(1) + 1;
     // the halos and the pools: always on with the lamps (a fire's breathe with it)
-    let fire = false;
+    let fire = false, dirty = false;
     spots.forEach((s, k) => {
       const flick = s.kind === 'fire' ? 0.85 + 0.15 * Math.sin(t / 110 + s.seed) : 1;
       // (a fire in reach of the view keeps the ambience going: one at the island's far end needs no frames)
       if (s.kind === 'fire' && !fire && Math.hypot(s.x - cx, (s.z - cz) * 0.85) < FIRE_SEEN) fire = true;
-      halo.i[k] = lvl * (s.kind === 'window' ? 0.55 : 0.8) * flick;
-      pool.i[k] = lvl * (s.kind === 'window' ? 0.35 : 0.5) * flick;
+      const h = lvl * (s.kind === 'window' ? 0.55 : 0.8) * flick, q = lvl * (s.kind === 'window' ? 0.35 : 0.5) * flick;
+      if (halo.i[k] !== h || pool.i[k] !== q) (dirty = true), (halo.i[k] = h), (pool.i[k] = q);
     });
-    halo.geo.getAttribute('aI').needsUpdate = true;
-    pool.geo.getAttribute('aI').needsUpdate = true;
+    // (uploaded only when one changed: a lamp's and a window's are still once the night's level has settled)
+    if (dirty) halo.geo.getAttribute('aI').needsUpdate = pool.geo.getAttribute('aI').needsUpdate = true;
     halo.mesh.visible = pool.mesh.visible = lvl > 0 && spots.length > 0;
     // (a fire's flicker is ambience)
     return moving ? true : fire && lvl > 0 ? 'ambient' : false;

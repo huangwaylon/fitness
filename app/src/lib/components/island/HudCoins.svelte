@@ -56,7 +56,7 @@
     const [tx, tz] = GOAL_TREES[p];
     const x = tx + fruitLean(tx, site.midX) + FRUIT_SPOTS[i][0], z = tz + FRUIT_SPOTS[i][1];
     const w = live(), k = stage ? 390 / stage.width : 1;
-    if (!w) return [x, 600];
+    if (!w) return [195, 600]; // (the stage's foot, its middle: off the island's view, no tree to rise under)
     const [sx, sy] = w.screenU(x, z);
     return [sx, Math.min(sy, w.view.vh * k)];
   };

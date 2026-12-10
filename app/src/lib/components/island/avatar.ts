@@ -46,6 +46,8 @@ let ctx: AvatarCtx | null = null;
 /** Each villager's next step on its own (home, the next point of interest): one timer each, replaced by a new plan. */
 const homeTimers: Partial<Record<Villager, ReturnType<typeof setTimeout>>> = {};
 let followTimer: ReturnType<typeof setTimeout> | undefined;
+/** A meet-up's high five, once both are there (cleared with the island: it played in a room after). */
+let meetTimer: ReturnType<typeof setTimeout> | undefined;
 /** When my villager left home for something (a member's villager follows after FOLLOW_MS), and whose did. */
 const away: { since: number; followed: Villager | null } = { since: 0, followed: null };
 /** A visitor is on the island (visitor.svelte.ts): centre stage is theirs. `beat`: the visitor's turn on idle life's slot,
@@ -158,6 +160,7 @@ export function attachAvatar(c: AvatarCtx): () => void {
     }
     for (const id of ['mine', 'partner', 'third'] as const) clearTimeout(homeTimers[id]);
     clearTimeout(followTimer);
+    clearTimeout(meetTimer);
   };
 }
 
@@ -224,7 +227,7 @@ function run(from: Pt, pts: readonly Pt[], to: Pt, face: Facing | undefined, the
   const me = actors.mine;
   const ms = walkTo('mine', pts, { speed: SPEED.run, from, face, then });
   me.busyUntil = Math.max(me.busyUntil, Date.now() + ms);
-  keepStay(Math.hypot(to[0] - me.home[0], to[1] - me.home[1]) <= 8 ? null : to);
+  keepStay(restAt(to, me.home));
   away.since ||= Date.now();
   clearTimeout(followTimer);
   followTimer = setTimeout(checkFollow, Math.max(0, away.since + FOLLOW_MS - Date.now()) + ms + 50);
@@ -445,7 +448,8 @@ export function meetUp(): number {
     clearTimeout(homeTimers[w.id]);
     walkTo(w.id, w.pts!, { ms, from: w.from, face: face(w.id) });
   }
-  setTimeout(() => highFive(go.map((w) => w.id), face), ms);
+  clearTimeout(meetTimer);
+  meetTimer = setTimeout(() => highFive(go.map((w) => w.id), face), ms);
   for (const w of go) goHomeLater(w.id, ms + 2400 + lingerMs(w.id, 'meet'));
   return ms;
 }

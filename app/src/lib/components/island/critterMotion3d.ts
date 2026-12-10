@@ -174,5 +174,5 @@ export function critterMotion3d(d: Motion3Deps) {
   /** Hidden in 3D: once it's leaving, over its leave's last FADE3_MS (it fades out as it goes). */
   const bugOff = (bp: Bug) => ((b) => b.gone && performance.now() >= b.goneAt + b.ms - FADE3_MS)(srcBug(bp));
 
-  return { mos, fishId, bugId, len3, fishGlide, mirrorFish, mirrorBug, srcBug, fish3, fishYaw, fishMid, bug3, bugYaw, bugOff, ball3, ballRoll, ballOff };
+  return { mos, balls, fishId, bugId, len3, fishGlide, mirrorFish, mirrorBug, srcBug, fish3, fishYaw, fishMid, bug3, bugYaw, bugOff, ball3, ballRoll, ballOff };
 }
