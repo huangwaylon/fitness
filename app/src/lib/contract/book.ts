@@ -13,9 +13,20 @@ export type Queued<R> = R & { queued?: true };
  *  `stale` (acknowledged, nothing kept) or one of the book's refusals `F`. */
 export type Verdict<R, F extends string> = { v: 'append'; row: R; drop: string[] } | { v: 'stale' | F };
 
-/** Whether row `a` beats `b` (the same slot): a removal beats a set; else the later `at`, then G over B over A. */
-export const beats = (a: BookRow, b: BookRow): boolean =>
-  !!a.op.rm !== !!b.op.rm ? !!a.op.rm : a.op.at !== b.op.at ? a.op.at > b.op.at : a.who > b.who;
+/** The record's one last-writer-wins rule, on a flat entry (decor's, the tent's, the board's): a removal beats a set;
+ *  else the later `at`, then G over B over A. */
+export const beatsFlat = (a: { at: number; rm?: boolean; who: Who }, b: { at: number; rm?: boolean; who: Who }): boolean =>
+  !!a.rm !== !!b.rm ? !!a.rm : a.at !== b.at ? a.at > b.at : a.who > b.who;
+/** Whether row `a` beats `b` (the same slot): beatsFlat on its op. */
+export const beats = (a: BookRow, b: BookRow): boolean => beatsFlat({ at: a.op.at, rm: a.op.rm, who: a.who }, { at: b.op.at, rm: b.op.rm, who: b.who });
+
+/** Merge entry `e` into `m` at key `k` when it beats the one there (`beats`): true when it changed the map. */
+export function mergeBy<E>(m: Map<string, E>, k: string, e: E, beats: (a: E, b: E) => boolean): boolean {
+  const was = m.get(k);
+  if (was && (was === e || !beats(e, was))) return false;
+  m.set(k, e);
+  return true;
+}
 
 export abstract class Book<R extends BookRow, F extends string> {
   readonly rows = new Map<string, R>();

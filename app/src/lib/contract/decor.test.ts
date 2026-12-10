@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DECOR_MAX, beats, decorAccept, decorOpOf, mergeDecor, type DecorEntry } from './decor.ts';
+import { DECOR_MAX, decorAccept, decorOpOf, mergeDecor, type DecorEntry } from './decor.ts';
+import { beatsFlat as beats } from './book.ts';
 
 const T = 1_793_000_000_000;
 const set = (id: string, at: number, who: 'A' | 'B' = 'A', more: Partial<DecorEntry> = {}): DecorEntry =>

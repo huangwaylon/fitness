@@ -9,6 +9,7 @@
 // moving or turning carries it, in one op. The same merge as the island's: a removal beats everything, else the latest `at`, then G over B over A; the record
 // keeps each id's latest op. Shared by the record (relay/src/store.ts), the model, the relay protocol and the tent; pure and
 // dependency-free (the items themselves are the app's: components/tent/items.json).
+import { beatsFlat, mergeBy } from './book.ts';
 import { isInt, isMs } from './ops.ts';
 import type { Who } from '../types.ts';
 
@@ -104,13 +105,6 @@ export function tentOpOf(d: Record<string, unknown>): TentOp | null {
   return { sc, id: d.id, at: d.at, item: d.item, x: d.x, z: d.z, f: d.f as Facing, p: d.p, ...(d.on !== undefined ? { on: d.on as string } : {}), ...(d.l !== undefined ? { l: d.l as 0 | 1 } : {}) };
 }
 
-/** Whether entry `a` beats `b` (the same id): a removal beats a set; else the later `at`, then G over B over A. */
-function tentBeats(a: TentEntry, b: TentEntry): boolean {
-  if (!!a.rm !== !!b.rm) return !!a.rm;
-  if (a.at !== b.at) return a.at > b.at;
-  return a.who > b.who;
-}
-
 /** A screen's channel (components/tent/toggles.ts), kept in its light switch's time `at`, its remainder CHANNELS:
  *  the phones' convention, nothing the record checks. */
 export const CHANNELS = 3;
@@ -122,13 +116,7 @@ export const atFor = (at: number, ch: number): number => at + ((((ch - channelOf
 const tentKey = (e: Pick<TentOp, 'id' | 'lt'>): string => (e.lt === undefined ? e.id : `${e.id}/l`);
 
 /** Merge an entry into the map (tentKey → its winning entry): true when it changed it. */
-export function mergeTent(m: Map<string, TentEntry>, e: TentEntry): boolean {
-  const k = tentKey(e);
-  const was = m.get(k);
-  if (was && (was === e || !tentBeats(e, was))) return false;
-  m.set(k, e);
-  return true;
-}
+export const mergeTent = (m: Map<string, TentEntry>, e: TentEntry): boolean => mergeBy(m, tentKey(e), e, beatsFlat);
 
 const isSurface = (id: string) => id === TENT_WALL || id === TENT_FLOOR || id === TENT_ROOM || id === TENT_SIZE;
 /** Whether an entry is a piece in its room that counts toward TENT_MAX: set, not removed, not a light's switch nor a
@@ -172,7 +160,7 @@ export function tentLayout(entries: Iterable<TentEntry>): { pieces: TentPiece[];
 export function tentAccept(held: readonly TentEntry[], e: TentEntry, live?: number): 'append' | 'stale' | 'full' {
   held = held.filter((h) => h.sc === e.sc);
   const same = held.filter((h) => tentKey(h) === tentKey(e));
-  if (same.some((h) => !tentBeats(e, h))) return 'stale';
+  if (same.some((h) => !beatsFlat(e, h))) return 'stale';
   if (e.lt !== undefined) {
     const piece = new Map<string, TentEntry>();
     for (const h of held) if (h.id === e.id && h.lt === undefined) mergeTent(piece, h);

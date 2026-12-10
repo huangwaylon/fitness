@@ -1,5 +1,6 @@
 // The record's load and dump (store.ts): rows that already have their `at` taken by the record's rules, every row
 // written out as `load` takes them (the backup, docs/ops/runbook.md#6-backups).
+import { beatsFlat } from '../../app/src/lib/contract/book.ts';
 import { eventSlot } from '../../app/src/lib/contract/record.ts';
 import { eventSubject, EVENT_TYPES, isId, isIsoAt, isMetricKey, isPersonId, isWho, PREF_KEYS, PROFILE_PREF_KEYS, SNAPSHOT_PAGE_MAX, type Fail, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
@@ -9,7 +10,7 @@ import { layoutOpOf } from '../../app/src/lib/contract/layout.ts';
 import { TodoBook, todoLegacy, todoRowOf, todoSlot } from '../../app/src/lib/contract/todo.ts';
 import { HikeBook, hikeRowOf, hikeSlot } from '../../app/src/lib/contract/hike.ts';
 import { HikePicBook, hikePicRowOf, hikePicSlot } from '../../app/src/lib/contract/hikePic.ts';
-import { boardBeats, boardOpOf } from '../../app/src/lib/contract/board.ts';
+import { boardOpOf } from '../../app/src/lib/contract/board.ts';
 import { isPackType, PackBook, packRowOf, packSlot } from '../../app/src/lib/contract/pack.ts';
 import { isWedType, WedBook, wedRowOf, wedSlot } from '../../app/src/lib/contract/wedding.ts';
 import { ShareCore } from './share.ts';
@@ -164,7 +165,7 @@ export class StoreDump {
       if (!op) return 'skipped';
       const h = this.b.slotRec(`board|${op.id}`, 'board');
       const held = h && isWho(h.person) ? boardOpOf(h.d) : null;
-      if (held && !boardBeats({ ...op, who: person }, { ...held, who: h!.person as Who })) {
+      if (held && !beatsFlat({ ...op, who: person }, { ...held, who: h!.person as Who })) {
         this.b.markId(id);
         return 'had';
       }

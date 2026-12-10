@@ -10,6 +10,7 @@
 import { BREAKS, STRIP } from './text.ts';
 import type { Who } from '../types.ts';
 import { isMs, newOpId } from './ops.ts';
+import { beatsFlat, mergeBy } from './book.ts';
 
 
 /** A post's length at most (characters: code points, so an emoji is one) and its lines at most. NH's board takes
@@ -75,20 +76,8 @@ export function boardOpOf(d: Record<string, unknown>): BoardOp | null {
   return { id: d.id, at: d.at, p: d.p, t };
 }
 
-/** Whether entry `a` beats `b` (the same id): a removal beats a set; else the later `at`, then G over B over A. */
-export function boardBeats(a: BoardEntry, b: BoardEntry): boolean {
-  if (!!a.rm !== !!b.rm) return !!a.rm;
-  if (a.at !== b.at) return a.at > b.at;
-  return a.who > b.who;
-}
-
-/** Merge an entry into the map (id → its winning entry): true when it changed it. */
-export function mergeBoard(m: Map<string, BoardEntry>, e: BoardEntry): boolean {
-  const was = m.get(e.id);
-  if (was && (was === e || !boardBeats(e, was))) return false;
-  m.set(e.id, e);
-  return true;
-}
+/** Merge an entry into the map (id → its winning entry, book.ts beatsFlat): true when it changed it. */
+const mergeBoard = (m: Map<string, BoardEntry>, e: BoardEntry): boolean => mergeBy(m, e.id, e, beatsFlat);
 
 /** The posts: every one set and not removed, the newest BOARD_MAX by when they were first posted, newest first. */
 export function boardPosts(entries: Iterable<BoardEntry>): Post[] {
@@ -126,7 +115,7 @@ export function boardAccept(held: readonly BoardEntry[] | ReadonlyMap<string, Bo
   // a removal is final: whatever comes after it changes nothing
   if (was?.rm) return { v: 'stale' };
   if (!boardMayWrite(e.who, e, was)) return { v: 'forbidden' };
-  if (was && !boardBeats(e, was)) return { v: 'stale' };
+  if (was && !beatsFlat(e, was)) return { v: 'stale' };
   if (!was) {
     // only a new post makes a row of its own (an edit's or a removal's post is gone, or never was)
     if (e.rm || e.p !== e.at) return { v: 'stale' };

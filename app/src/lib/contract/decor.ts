@@ -6,6 +6,7 @@
 // reach the same layout whatever order the ops arrive in; the record keeps only each id's latest op. The phones place
 // the island's furniture in /editor's layout since 11-10 (contract/layout.ts) and no longer draw these: the record
 // (relay/src/storeBooks.ts) and the relay protocol still take them. Pure and dependency-free.
+import { beatsFlat, mergeBy } from './book.ts';
 import { isInt, isMs } from './ops.ts';
 import type { Who } from '../types.ts';
 
@@ -44,20 +45,8 @@ export function decorOpOf(d: Record<string, unknown>): DecorOp | null {
   return { id: d.id, at: d.at, item: d.item, x: d.x, z: d.z, f: d.f as Facing, p: d.p };
 }
 
-/** Whether entry `a` beats `b` (the same id): a removal beats a set; else the later `at`, then G over B over A. */
-export function beats(a: DecorEntry, b: DecorEntry): boolean {
-  if (!!a.rm !== !!b.rm) return !!a.rm;
-  if (a.at !== b.at) return a.at > b.at;
-  return a.who > b.who;
-}
-
-/** Merge an entry into the map (id → its winning entry): true when it changed it. */
-export function mergeDecor(m: Map<string, DecorEntry>, e: DecorEntry): boolean {
-  const was = m.get(e.id);
-  if (was && (was === e || !beats(e, was))) return false;
-  m.set(e.id, e);
-  return true;
-}
+/** Merge an entry into the map (id → its winning entry, book.ts beatsFlat): true when it changed it. */
+export const mergeDecor = (m: Map<string, DecorEntry>, e: DecorEntry): boolean => mergeBy(m, e.id, e, beatsFlat);
 
 /** What the record does with a new op, given the rows it holds (each id's latest, with who sent it): `stale` (an op that
  *  beats it is there: acknowledged, nothing appended), `full` (a new item past the cap: refused), or `append` (and the
@@ -65,7 +54,7 @@ export function mergeDecor(m: Map<string, DecorEntry>, e: DecorEntry): boolean {
  *  (the record's meta: relay/src/store.ts), so `held` need only hold the op's own id's rows. */
 export function decorAccept(held: readonly DecorEntry[], e: DecorEntry, live?: number): 'append' | 'stale' | 'full' {
   const same = held.filter((h) => h.id === e.id);
-  if (same.some((h) => !beats(e, h))) return 'stale';
+  if (same.some((h) => !beatsFlat(e, h))) return 'stale';
   if (!e.rm && !same.length) {
     let n = live ?? 0;
     if (live === undefined) {
