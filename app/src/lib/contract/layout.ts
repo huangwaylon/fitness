@@ -24,7 +24,7 @@ export const CHUNK = 8;
 const CHUNKS_ACROSS = 16, CHUNKS_DEEP = 32;
 /** An object's tile at most (128 across × 256 deep: room for the grid to grow without a relay deploy; deep was 128
  *  until the long island's max doubled, 2026-11-10). The live protocol checks the same (live-protocol.ts). */
-export const X_MAX = CHUNK * CHUNKS_ACROSS - 1, Z_MAX = CHUNK * CHUNKS_DEEP - 1;
+const X_MAX = CHUNK * CHUNKS_ACROSS - 1, Z_MAX = CHUNK * CHUNKS_DEEP - 1;
 /** A tile's side and the grid's corner (world units: lib/layout/grid.ts TILE and GRID's x0, z0 are these). */
 export const TILE = 30, GRID_X0 = -90, GRID_Z0 = -90;
 /** The world's extent (world units): the grid at its largest, and the sea in front of it and to its left as far as the
@@ -33,7 +33,7 @@ export const TILE = 30, GRID_X0 = -90, GRID_Z0 = -90;
 export const WORLD_X = [-230, GRID_X0 + (X_MAX + 1) * TILE] as const, WORLD_Z = [-460, GRID_Z0 + (Z_MAX + 1) * TILE] as const;
 /** A tile's character: kind × 4 + tier, base 36 (lib/layout/grid.ts). */
 /** A chunk's tiles (64 letters); the ids and tokens below are the live protocol's checks too. */
-export const TILE_RE = /^[0-9a-z]{64}$/;
+const TILE_RE = /^[0-9a-z]{64}$/;
 /** At most this many outdoor objects standing at once (the default's and ours; a removed one's row is kept, uncounted). */
 export const LAYOUT_MAX = 1500;
 
@@ -41,14 +41,14 @@ export const LAYOUT_MAX = 1500;
 export const OBJ_ID = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,31}$/;
 /** A terrain chunk's id: `c<cx>x<cz>`, within the chunks across and deep. */
 const CHUNK_RE = /^c(0|[1-9][0-9]?)x(0|[1-9][0-9]?)$/;
-export const isChunkId = (id: string): boolean => {
+const isChunkId = (id: string): boolean => {
   const m = CHUNK_RE.exec(id);
   return m !== null && Number(m[1]) < CHUNKS_ACROSS && Number(m[2]) < CHUNKS_DEEP;
 };
-export const HOME_ID = /^h[ABG]$/;
+const HOME_ID = /^h[ABG]$/;
 export const TOKEN = /^[a-z][a-z0-9-]{0,23}$/;
 /** A home part (homes.json's ids: `NABrickC`, `SimpleAR`). */
-export const PART = /^[A-Za-z0-9.]{1,24}$/;
+const PART = /^[A-Za-z0-9.]{1,24}$/;
 
 
 type ObjOp =

@@ -31,6 +31,10 @@ const REVS: Record<number, { fp: string; note: string }> = {
   2: {
     fp: '8d1d96c21f63',
     note: 'cleanSay / cleanViewText strip invisible characters before NFC (2026-11-29: cleaning twice could change a phrase with a zero-width character inside a combining sequence). An older page cleans such a phrase once more and may show it composed; every ordinary phrase reads the same; no COMPAT'
+  },
+  3: {
+    fp: '9f9c3b5074ab',
+    note: 'a `decor` op is checked by the record\'s own parsers (decorOpOf, tentOpOf, layoutOpOf; 2026-12-10, R9c H2/M6): an outdoor op\'s table top `on` now relayed (dropped before: the partner kept it on the ground), and what the record refuses (an unknown decoration, a switch with a place\'s fields, `p` after `at`) no longer relayed. An older page reading an `on` it drops shows the thing on its tile until the record\'s row (a tie: the ground) — as before; no COMPAT'
   }
 };
 

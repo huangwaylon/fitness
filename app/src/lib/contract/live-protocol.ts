@@ -1,18 +1,21 @@
 // The live relay's wire protocol (docs/backend.md#live-relay), shared by the Worker (relay/, imported by relative path)
 // and the client (live.ts). Intents, not positions: a tap's target and what it did, never a stream of coordinates.
 // Every message is one small JSON object (≤ MAX_BYTES), versioned by `v`, and checked by the same parsers on both
-// sides. Its one import is contract/layout.ts (the layout's bounds, ids and scope rule: the record's).
+// sides. Its imports are the record's own contract parts (layout.ts's bounds, ids and scope rule; decor.ts, tent.ts and
+// layout.ts's op parsers for a `decor` op), all pure.
 
 import type { EventType } from './api.ts';
 import { isRec } from './guards.ts';
-import { HOME_ID, OBJ_ID, PART, TILE_RE, TOKEN, WORLD_X, WORLD_Z, X_MAX, Z_MAX, isChunkId, isRoomScope, scopeMayWrite } from './layout.ts';
+import { decorOpOf, type DecorOp } from './decor.ts';
+import { tentOpOf, type TentOp } from './tent.ts';
+import { OBJ_ID, TOKEN, WORLD_X, WORLD_Z, layoutOpOf, scopeMayWrite, type LayoutOp } from './layout.ts';
 
 export const LIVE_V = 3;
 /** @public (sync/live.ts, relay/) The protocol's revision within LIVE_V (2026-11-22): bumped with every change of this
  *  file's code (compat.test.ts holds each revision's fingerprint and its note), said in the hello (`pr`) and passed on to
  *  the others (`ver`), so a page on an older revision can tell its person to update. A page reads what it can of a newer
  *  revision's messages (intentOf `lax`): an unknown place is "inside somewhere", a point past its extent clamped. */
-export const LIVE_REV = 2;
+export const LIVE_REV = 3;
 /** @public (relay/) The versions the relay speaks: v3 only (the rolling-log world with the guest, `G`:
  *  docs/backend.md#the-guest). v1 and v2 went on 2026-11-05, once every phone's hello said v3 (the log's `ws.hello` then; the phone's `ws.close` `v` since 2026-11-13). */
 export const LIVE_VS = [3] as const;
@@ -240,16 +243,10 @@ export const musicAt = (at: number, t: number): number => (Math.abs(at - t) > MU
 const SONG = /^[a-z0-9-]{1,32}$/;
 
 /** A decor op on the wire: the island's decorations (no scope, contract/decor.ts), a home's room (`sc` t, u, v,
- *  contract/tent.ts) or the island's layout (`sc` o, c, r, h, contract/layout.ts), checked as it's relayed. */
-type DecorWire =
-  | { sc?: 't' | 'u' | 'v'; id: string; at: number; item: string; x: number; z: number; f: number; p: number; on?: string; l?: number; rm?: undefined }
-  | { sc?: 't' | 'u' | 'v' | 'o'; id: string; at: number; rm: true }
-  /** A room light's switch alone (contract/tent.ts, 2026-11-05). */
-  | { sc: 't' | 'u' | 'v'; id: string; at: number; lt: 0 | 1 }
-  | { sc: 'o'; id: string; at: number; k: string; x: number; z: number; f: number; s?: string; rm?: undefined }
-  | { sc: 'c'; id: string; at: number; g: string }
-  | { sc: 'r'; id: 'reset'; at: number }
-  | { sc: 'h'; id: string; at: number; m: string; w?: string; r?: string; d?: string; f?: number };
+ *  contract/tent.ts) or the island's layout (`sc` o, c, r, h, contract/layout.ts), checked as it's relayed by the
+ *  record's own parsers (decorOpOf, tentOpOf, layoutOpOf: never a hand copy of their rules, which drifted: an outdoor
+ *  op's table top `on` was dropped on the wire, 2026-12-10). */
+type DecorWire = (DecorOp & { sc?: undefined }) | TentOp | LayoutOp;
 
 /**
  * The heartbeat (2026-11-05): a fixed message and its fixed answer, which the room's runtime answers by itself without
@@ -428,10 +425,9 @@ const REV = /^[0-9a-z]{1,24}$/;
 const SID = /^[0-9a-z]{6,15}$/;
 /** A decoration's id and its item (contract/decor.ts: the item list is the app's; any token here). */
 const DECOR_ID = /^d[0-9a-z]{6,24}$/;
-/** A home's room: its tiles (a `decor` op's x and z with `sc`: contract/tent.ts ROOM_X, ROOM_Z) and its floor's extent
- *  in model units, across and deep (a drag, a walk: every size's, tent/grid.ts rectOf, grid.test; ±40 till 2026-11-22,
- *  the 8 × 8: an older phone drops a walk or a drag past it, its villager standing where it was last heard). */
-const TENT_X = [-8, 15] as const, TENT_Z = [-8, 7] as const;
+/** A home's room: its floor's extent in model units, across and deep (a drag, a walk: every size's, tent/grid.ts
+ *  rectOf, grid.test; ±40 till 2026-11-22, the 8 × 8: an older phone drops a walk or a drag past it, its villager
+ *  standing where it was last heard). */
 const TENT_UX = [-50, 50] as const, TENT_UZ = [-120, 40] as const;
 /** The museum's extent (model units: every room of museum/plan.ts ROOMS within it, plan.test), a walk's points there.
  *  (±320 till 2026-11-11, the fossils' loop: an older phone drops a walk beyond it, presence only, its villager
@@ -495,32 +491,14 @@ function goneOf(o: Record<string, unknown>): Gone {
 }
 const oneOf = <T extends string>(list: readonly T[]) => (x: unknown): x is T => list.includes(x as T);
 
-/** A layout op's fields (`sc` o, c, r, h: contract/layout.ts layoutOpOf's rules) from `o`, null when malformed, or
- *  undefined when `o` isn't one (another scope, or none). */
-function layoutWire(o: Obj): DecorWire | null | undefined {
-  const id = o.id as string, at = o.at as number;
-  switch (o.sc) {
-    case 'o': {
-      if (!OBJ_ID.test(id)) return null;
-      if (o.rm !== undefined) return o.rm === true ? { sc: 'o', id, at, rm: true } : null;
-      if (typeof o.k !== 'string' || !TOKEN.test(o.k) || !within(o.x, [0, X_MAX]) || !within(o.z, [0, Z_MAX]) || !within(o.f, [0, 3])) return null;
-      if (o.s !== undefined && (typeof o.s !== 'string' || !TOKEN.test(o.s))) return null;
-      return { sc: 'o', id, at, k: o.k, x: o.x as number, z: o.z as number, f: o.f as number, ...(o.s !== undefined ? { s: o.s as string } : {}) };
-    }
-    case 'c':
-      return isChunkId(id) && typeof o.g === 'string' && TILE_RE.test(o.g) ? { sc: 'c', id, at, g: o.g } : null;
-    case 'r':
-      return id === 'reset' ? { sc: 'r', id: 'reset', at } : null;
-    case 'h': {
-      if (!HOME_ID.test(id) || typeof o.m !== 'string' || !TOKEN.test(o.m)) return null;
-      const part = (k: 'w' | 'r' | 'd') => (o[k] === undefined ? {} : typeof o[k] === 'string' && PART.test(o[k] as string) ? { [k]: o[k] as string } : null);
-      const w = part('w'), r = part('r'), d = part('d');
-      if (o.f !== undefined && !within(o.f, [0, 3])) return null;
-      return w && r && d ? { sc: 'h', id, at, m: o.m, ...w, ...r, ...d, ...(o.f !== undefined ? { f: o.f as number } : {}) } : null;
-    }
-    default:
-      return undefined;
-  }
+/** A `decor` intent's own fields (every scope's: decor.ts, tent.ts, layout.ts): what the record's parsers read, the
+ *  message's own (`kind`, `v`, `c`, `who`, `t`) and anything else left out before they check it. */
+const DECOR_KEYS: readonly string[] = ['sc', 'id', 'at', 'rm', 'lt', 'item', 'x', 'z', 'f', 'p', 'on', 'l', 'k', 's', 'g', 'm', 'w', 'r', 'd'];
+/** A decor op from a message's fields, checked as the record checks it (record.ts's chain), or null. */
+function decorWire(o: Obj): DecorWire | null {
+  const d: Obj = {};
+  for (const k of DECOR_KEYS) if (o[k] !== undefined) d[k] = o[k];
+  return decorOpOf(d) ?? tentOpOf(d) ?? layoutOpOf(d);
 }
 
 /** Whether `who` may send a `decor` op of this scope: contract/layout.ts scopeMayWrite, the record's rule.
@@ -594,24 +572,8 @@ function intentOf(o: Obj, lax = false): Intent | null {
     case 'saved':
       return { kind: 'saved' };
     case 'decor': {
-      if (typeof o.id !== 'string' || !isTime(o.at)) return null;
-      const lay = layoutWire(o);
-      if (lay !== undefined) return lay && { kind: 'decor', ...lay };
-      if (!DECOR_ID.test(o.id) || (o.sc !== undefined && !isRoomScope(o.sc))) return null;
-      const room = o.sc !== undefined;
-      const sc = room ? { sc: o.sc as 't' | 'u' | 'v' } : {};
-      if (o.rm !== undefined) return o.rm === true ? { kind: 'decor', ...sc, id: o.id, at: o.at, rm: true } : null;
-      // a room light's switch alone (never its place)
-      if (o.lt !== undefined) return room && (o.lt === 0 || o.lt === 1) ? { kind: 'decor', sc: o.sc as 't' | 'u' | 'v', id: o.id, at: o.at, lt: o.lt } : null;
-      const [xs, zs] = room ? [TENT_X, TENT_Z] : [WORLD_X, WORLD_Z];
-      if (typeof o.item !== 'string' || !TOKEN.test(o.item) || !within(o.x, xs) || !within(o.z, zs) || !within(o.f, [0, 3]) || !isTime(o.p)) return null;
-      // a room's piece on another's surface (`on`: that piece's id), a light's switch (`l`)
-      if (o.on !== undefined && (!room || typeof o.on !== 'string' || !DECOR_ID.test(o.on))) return null;
-      if (o.l !== undefined && (!room || (o.l !== 0 && o.l !== 1))) return null;
-      return {
-        kind: 'decor', ...sc, id: o.id, at: o.at, item: o.item, x: o.x as number, z: o.z as number, f: o.f as number, p: o.p,
-        ...(o.on !== undefined ? { on: o.on as string } : {}), ...(o.l !== undefined ? { l: o.l as number } : {})
-      };
+      const op = decorWire(o);
+      return op && { kind: 'decor', ...op };
     }
     case 'drag': {
       if (typeof o.id !== 'string' || (o.sc !== undefined && o.sc !== 'u' && o.sc !== 'v' && o.sc !== 'o')) return null;

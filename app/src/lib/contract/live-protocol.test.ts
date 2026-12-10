@@ -240,6 +240,12 @@ describe('live protocol: the island layout at the grid\'s far end (o, c ops, wal
   it('relays an object, a chunk, a walk and a drag there', () => {
     const o = { kind: 'decor', sc: 'o', id: 'o1abc', at: T, k: 'bench', x: c, z: GRID.rows - 1, f: 0 };
     expect(parseClient(j(o))).toEqual({ v: 3, ...o });
+    // (a table top's `on` goes through, both ways: the record's own rule; dropped on the wire before 2026-12-10, so the
+    // partner's phone kept the thing on the ground; on itself the record's refusal, the wire's too)
+    const top = { ...o, id: 'olantern1', k: 'lantern', on: 'otable1' };
+    expect(parseClient(j(top))).toEqual({ v: 3, ...top });
+    expect(parseServer(j({ ...top, who: 'B', t: T }))).toEqual({ v: 3, ...top, who: 'B', t: T });
+    for (const bad of [j({ ...top, on: 'olantern1' }), j({ ...top, on: 'NO SUCH' })]) expect(parseClient(bad), bad).toBeNull();
     const ch = { kind: 'decor', sc: 'c', id: lastChunk, at: T, g: '4'.repeat(64) };
     expect(parseClient(j(ch))).toEqual({ v: 3, ...ch });
     const walk = { kind: 'walk', to: [x, z], from: [x, z - 30], via: [[x - 30, z]] };
@@ -282,7 +288,8 @@ describe('live protocol: the tent (v2)', () => {
     const lt = { kind: 'decor', sc: 'u', id: 'dmh1abc2a', at: T, lt: 0 };
     expect(parseClient(j(lt))).toEqual({ v: 3, ...lt });
     expect(parseServer(j({ ...lt, who: 'B', t: T }))).toEqual({ v: 3, ...lt, who: 'B', t: T });
-    expect(parseClient(j({ ...lt, x: 3, item: 'f4041' }))).toEqual({ v: 3, ...lt });
+    // (a switch with a place's fields: the record refuses it, so the room never relays it)
+    expect(parseClient(j({ ...lt, x: 3, item: 'f4041' }))).toBeNull();
     for (const bad of [j({ ...lt, lt: 2 }), j({ ...lt, sc: undefined }), j({ ...lt, sc: 'o', id: 'tree1' })]) expect(parseClient(bad), bad).toBeNull();
     // on another piece's surface
     expect(parseClient(j({ ...set, on: 'dmh1table1' }))).toEqual({ v: 3, ...set, on: 'dmh1table1' });

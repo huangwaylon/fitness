@@ -33,6 +33,9 @@ class FakeSock {
 }
 
 let now = 1_000_000;
+/** A decor op's own time (the sender's ms, as the record's parsers take it: contract/ops.ts isMs), apart from the room's
+ *  test clock. */
+const OP_AT = 1.79e12;
 let socks: FakeSock[];
 let saved: unknown[];
 let held: Held = {};
@@ -275,6 +278,7 @@ describe('the island room', () => {
   });
 
   it('one device, one socket: a hello with `dev` replaces only that device, and the person\'s devices hear each other\'s decor ops', () => {
+    now = OP_AT; // (a decor op's at is a real time: the room checks it against its own clock)
     const hi = (key: string, dev?: string) => {
       const s = join();
       room.message(s, JSON.stringify({ v: 3, kind: 'hello', key, ...(dev ? { dev } : {}) }));
@@ -291,7 +295,7 @@ describe('the island room', () => {
     expect(phone.sent.at(-1)).toMatchObject({ kind: 'presence', who: 'A', on: true });
     expect(b.sent).toEqual([{ v: 3, kind: 'presence', who: 'A', on: true, t: now, re: true }]);
     // the Mac's editor op reaches the phone (and the partner); a presence-only intent stays off my own devices
-    say(mac, { kind: 'decor', sc: 'o', id: 'o1', at: now, k: 'bench', x: 3, z: 4, f: 0 });
+    say(mac, { kind: 'decor', sc: 'o', id: 'o1', at: OP_AT, k: 'bench', x: 3, z: 4, f: 0 });
     expect(phone.sent.at(-1)).toMatchObject({ kind: 'decor', who: 'A', id: 'o1' });
     expect(b.sent.at(-1)).toMatchObject({ kind: 'decor', who: 'A', id: 'o1' });
     phone.sent = [];
@@ -573,12 +577,13 @@ describe('the island room', () => {
   });
 
   it('relays the layout\'s ops and drags at the grid\'s far end (its last row and chunk)', () => {
+    now = OP_AT; // (a decor op's at is a real time: the room checks it against its own clock)
     const a = join(KEY_A);
     const b = join(KEY_B);
     b.sent = [];
     const [x, z] = LAST_LAND;
-    say(a, { kind: 'decor', sc: 'o', id: 'o1', at: now, k: 'bench', x: 19, z: 155, f: 0 });
-    say(a, { kind: 'decor', sc: 'c', id: `c2x${LAST_CHUNK_ROW}`, at: now, g: '4'.repeat(64) });
+    say(a, { kind: 'decor', sc: 'o', id: 'o1', at: OP_AT, k: 'bench', x: 19, z: 155, f: 0 });
+    say(a, { kind: 'decor', sc: 'c', id: `c2x${LAST_CHUNK_ROW}`, at: OP_AT, g: '4'.repeat(64) });
     say(a, { kind: 'drag', sc: 'o', id: 'o1', x, z, f: 0 });
     expect(b.sent.map((m) => m.kind)).toEqual(['decor', 'decor', 'drag']);
     expect(b.sent[1]).toMatchObject({ sc: 'c', id: 'c2x19' });
