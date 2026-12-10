@@ -26,7 +26,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The schedule's run only: none dispatched (its-bot's or by hand, not cancelled) in the last 20 h, else go=false.
+  # The schedule's run only: none dispatched (its-bot's or by hand, not cancelled) in the last 20 h, else go=false. (A
+  # dispatched run GitHub left "queued" with no job, 47900834892, never started: not counted.)
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -42,7 +43,7 @@ jobs:
           go=true
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/e2e-flake-hunt.yml/runs" -f event=workflow_dispatch -f per_page=5 \
-              -f created=">$(date -u -d '20 hours ago' +%FT%TZ)" --jq '[.workflow_runs[] | select(.conclusion != "cancelled")] | length') || n=0
+              -f created=">$(date -u -d '20 hours ago' +%FT%TZ)" --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and (.status == "completed" or .status == "in_progress"))] | length') || n=0
             [ "$n" = 0 ] || go=false
           fi
           echo "dispatched runs in 20 h: ${n:-0}; go=$go"

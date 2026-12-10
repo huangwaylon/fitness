@@ -308,10 +308,14 @@ export function flakeSlot(scheduledTime: number): number | null {
 export const tokyoDayStart = (t: number): number => Math.floor((t + TOKYO_MS) / (24 * HOUR_MS)) * 24 * HOUR_MS - TOKYO_MS;
 export const flakeTodayUrl = (slot: number) =>
   `${FLAKE_WF}/runs?created=${encodeURIComponent(`>=${new Date(tokyoDayStart(slot)).toISOString().slice(0, 19)}Z`)}&per_page=1`;
-const flakeUnfinishedUrl = (status: string) => `${FLAKE_WF}/runs?status=${status}&per_page=1`;
+/** A run of the hunt unfinished, created in the 6 h before the slot (its jobs end by 90 min, a hunt-again's after them):
+ *  an older one is GitHub's ghost, never started and never cancellable (47900834892, "queued" with no job from 12-07
+ *  19:30 UTC: asked about with no window, it skipped every night after). */
+export const flakeUnfinishedUrl = (slot: number) => (status: string) =>
+  `${FLAKE_WF}/runs?status=${status}&created=${encodeURIComponent(`>=${new Date(slot - 6 * HOUR_MS).toISOString().slice(0, 19)}Z`)}&per_page=1`;
 
 /** On a due tick (flakeSlot), dispatch the flake hunt on main (its inputs' defaults) unless one ran today (Tokyo) or one
- *  is unfinished; `done`: the record already has today's dispatch accepted (GitHub not asked). An unknown answer sends
+ *  is unfinished (begun in the last 6 h); `done`: the record already has today's dispatch accepted (GitHub not asked). An unknown answer sends
  *  nothing (the next tick asks again). One line each tick: `its flake-dispatch …`. Never throws. */
 export async function dispatchFlake(token: string | undefined, scheduledTime: number, done = false): Promise<string | null> {
   const slot = flakeSlot(scheduledTime);
@@ -324,7 +328,7 @@ export async function dispatchFlake(token: string | undefined, scheduledTime: nu
   const today = await runCount(token, flakeTodayUrl(slot));
   if (today === null) return say('unknown asked=today');
   if (today > 0) return say('skip why=today');
-  const open = await anyUnfinished(token, flakeUnfinishedUrl);
+  const open = await anyUnfinished(token, flakeUnfinishedUrl(slot));
   if (open === 'unknown') return say('unknown asked=unfinished');
   if (open) return say(`skip why=${open}`);
   const st = await post(token, FLAKE_DISPATCH_URL, { ref: 'main' });

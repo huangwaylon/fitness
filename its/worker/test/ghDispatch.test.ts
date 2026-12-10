@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import example from '../../contract-example.json';
 import type { ItsSettingsInput } from '../../../app/src/lib/its/contract.ts';
 import type { ItsBot } from '../src/bot.ts';
-import { FLAKE_DISPATCH_URL, dispatchFlake, flakeSlot, flakeTodayUrl, healthDispatchUrl, tokyoDayStart } from '../src/dispatch.ts';
+import { FLAKE_DISPATCH_URL, dispatchFlake, flakeSlot, flakeTodayUrl, flakeUnfinishedUrl, healthDispatchUrl, tokyoDayStart } from '../src/dispatch.ts';
 import { forgetTokens } from '../src/ghApp.ts';
 import { GH_BEAT_MS, ghFailing, noteDispatch, type GhDispatch } from '../src/rules.ts';
 import worker from '../src/index.ts';
@@ -212,6 +212,8 @@ describe('the nightly flake hunt', () => {
     expect(await dispatchFlake('tok', NIGHT)).toBe('skip why=today');
     gh.mockImplementation(async (url: string) => Response.json({ total_count: url.includes('status=in_progress') ? 1 : 0, workflow_runs: [] }));
     expect(await dispatchFlake('tok', NIGHT)).toBe('skip why=in_progress');
+    // (unfinished: only a run begun in the 6 h before the slot; an older "queued" is GitHub's ghost, never started)
+    expect(flakeUnfinishedUrl(NIGHT)('queued')).toBe('https://api.github.com/repos/huangwaylon/fitness/actions/workflows/e2e-flake-hunt.yml/runs?status=queued&created=%3E%3D2026-11-25T13%3A30%3A00Z&per_page=1');
     gh.mockImplementation(async () => new Response('', { status: 500 }));
     expect(await dispatchFlake('tok', NIGHT)).toBe('unknown asked=today');
     expect(await dispatchFlake(undefined, NIGHT)).toBe('no_token');
