@@ -136,11 +136,11 @@ the element in WebKit too). End renderers with world3d/stage.ts `endRenderer`, m
 components/map/gl.ts `removeMap`.
 
 ## Load budget
-`npm run build` ends with `scripts/load-budget.ts`: first load ≤ 370 KB JS (355 a warning: the target) and 32 KB CSS
+`npm run build` ends with `scripts/load-budget.ts`: first load ≤ 381 KB JS (366 a warning: the target) and 33 KB CSS
 gzipped, with no three.js, MapLibre or feature sheet (the scene's taps, balloons, phrase picker and board load beside
-the 3D island); precache ≤ 600 files and 4.5 MiB (the museum and editor carried once used); caps for the share page, `/gym`, `/money`
-([finance](../finance.md#budgets)) and English. CI's Node 24 gzips ~0.4 % larger than Homebrew's, so off CI's zlib
-it runs itself under npx's cached Node 24 (`npx -y node@24` fetches it once; offline, sizes ×1.005). Timing:
+the 3D island); precache ≤ 600 files and 4.63 MiB (the museum and editor carried once used); caps for the share page, `/gym`, `/money`
+([finance](../finance.md#budgets)) and English. Gzipped by fflate (pure JS, pinned): the same bytes on every machine and
+Node, ~3 % over Node's zlib (whose builds differ by ±0.5 %). Timing:
 [perf.md](perf.md#measuring).
 
 ## Unused assets
