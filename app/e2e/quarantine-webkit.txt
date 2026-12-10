@@ -1,0 +1,31 @@
+# WebKit's quarantine: the WebKit tier (e2e-webkit.yml) leaves these out (--test-list-invert; docs/ops/testing.md
+# "Flakes"). Each failed both tries in CI's Linux WebKit (run 48293488317) and passes in macOS WebKit, the phones' engine
+# (mbp3, CI=1, ×2). Chromium still runs them. An entry's reason is the comment above it; out once it passes on Linux.
+
+# owner: English (speech, すごろく speaking), since 2026-12-09: Linux WebKit's fake mic records nothing (no WAV bytes,
+# 録音中… never shown)
+[webkit] › speech.spec.ts › paired, the sound on: the mic opens (the session allows it), a take goes as a 16 kHz WAV, the words shown
+[webkit] › speech.spec.ts › an upload that never reached the relay is sent once more, the same WAV: the words shown
+[webkit] › speech.spec.ts › a leave mid-take (the browser’s back): the mic closed, nothing sent; a double tap asks the mic once
+[webkit] › sugoroku-speak.spec.ts › speak → 聞こえた文 → the feedback: the recast, the tip, +2; saying it again +1; 次へ adds them
+[webkit] › sugoroku-speak.spec.ts › an edit is graded again; a great sentence’s other way said
+[webkit] › sugoroku-speak.spec.ts › no answer from /grade in 4 s: praise only, the stars still given
+[webkit] › sugoroku-speak.spec.ts › left mid-take (the game’s 「‹ 英語」): the mic closed, nothing sent; a double tap asks the mic once
+[webkit] › sugoroku-watch.spec.ts › the speaking step: B sees 録音中…, 聞こえた文 and the feedback (the recast, the tip); then its own turn
+
+# owner: island 3D and /editor, since 2026-12-09: Linux WebKit runs a test ~2× Chromium's time (3× at p90): two phones
+# and the world's late start run out of the 30 s (or a 10 s wait)
+[webkit] › visitor-spot.spec.ts › put the visitors’ spot down: Kicks stands there on both phones
+[webkit] › editor.spec.ts › しまの おおきさ: the longest island (152 rows, the user 2026-11-10: twice the old 76): shift steps the back out to it, an oak near its far end is kept, and a phone scrolls to it and shows it
+[webkit] › editor-river.spec.ts › ✓ saves the river to the east coast: one burst, the partner has it, the bridge moved; reloaded, the same river
+[webkit] › sync-harness.spec.ts › a high-five over the relay: the partner plays the same moment, its banner and hearts once; held while they are away
+[webkit] › visitor-life.spec.ts › celeste arrives and leaves by fly
+[webkit] › visitor-life.spec.ts › jack arrives and leaves by spook
+
+# owner: ごはん, since 2026-12-09: Linux WebKit's slow IndexedDB and parse: 3 of the 10 keys kept in the 10 s; the
+# product not found in 20 s
+[webkit] › food-open.spec.ts › the core datasets’ search keys are kept (IndexedDB) for the next open and read back there; a damaged record is built again
+[webkit] › food-scan.spec.ts › a read while the products are arriving (fetched, parsing, indexing): ours found, never offline
+
+# owner: トレイル, since 2026-12-09: Linux's fonts set the sheet's lines taller: a 1 px sliver of the chart shows at the peek
+[webkit] › hiking.spec.ts › hike mode: 歩きはじめる (a row under the chart, the sheet opened to it); the strip is the peek (歩いた · のこり · のぼり · 山頂到着 ごろ), fresh fixes; off the route after 3 fixes over 20 s, back on it; the wake switch; 終了 and its 取り消す

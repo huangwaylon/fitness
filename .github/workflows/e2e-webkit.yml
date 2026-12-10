@@ -1,0 +1,108 @@
+# The WebKit logic tier (docs/ops/testing.md "CI"): every logic test in Linux WebKit as an iPhone 15, the gate's own way
+# (logic mode, retries 1) but never gating: the phones run WebKit and the gate runs Chromium, so this catches what only
+# WebKit breaks within hours, not the nightly hunt's day. 10 shards of 2 workers (Linux WebKit runs a test ~2× its
+# Chromium time, 3× at p90; 3 workers timed tests out), planned by the Chromium times. Linux WebKit's own failures (no
+# mic, slowness, fonts; passing in macOS WebKit, the phones' engine) are entries in e2e/quarantine-webkit.txt, each with
+# its owner and why. A red run opens or comments on the `flake` label's "webkit tier" issue; a green one closes it.
+name: e2e WebKit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-webkit
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # (5 at a time: the gate's 14 of the account's 20 runners stay free)
+      max-parallel: 5
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    defaults:
+      run:
+        working-directory: app
+    env:
+      E2E_RENDER: none
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-app
+        with:
+          playwright: webkit
+      - run: npm run build
+      - run: node scripts/e2e-shards.ts plan 10 shards e2e/timings.json -- --project=webkit --grep-invert "@render|@quarantine" --test-list-invert e2e/quarantine-webkit.txt
+      - id: e2e
+        continue-on-error: true
+        run: npx playwright test --project=webkit --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20 --workers=2
+      - name: Report
+        if: always()
+        env:
+          E2E: ${{ steps.e2e.outcome }}
+        run: |
+          mkdir -p wk
+          node scripts/e2e-report.ts playwright-results.json "Failed in WebKit, shard ${{ matrix.shard }}" > wk/summary.md
+          cat wk/summary.md >> "$GITHUB_STEP_SUMMARY"
+          ANNOTATE=1 node scripts/e2e-report.ts playwright-results.json "WebKit e2e"
+          v=ok
+          [ "$E2E" = success ] || VERDICT=1 node scripts/e2e-report.ts playwright-results.json verdict > /dev/null || v=red
+          echo "$v" > wk/verdict
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wk-${{ matrix.shard }}
+          path: app/wk
+          retention-days: 3
+
+  # The run's verdict → the `flake` label's "webkit tier" issue: a red shard (a test failed both tries, not the browser
+  # crashing) or one with no verdict; all clean closes it.
+  file:
+    needs: e2e
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/scripts/
+            app/scripts/flake-why.ts
+            app/src/lib/jobs/specNames.ts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: wk-*
+          path: wk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          red=0 none=0
+          for i in $(seq 10); do
+            v=$(cat "wk/wk-$i/verdict" 2>/dev/null) || v=
+            case "$v" in ok) ;; red) red=$((red + 1)) ;; *) none=$((none + 1)) ;; esac
+          done
+          where=$(cat wk/wk-*/summary.md 2>/dev/null | grep -E '^- .e2e/' | grep -v 'the browser crashed' | sed -E 's/^- .(e2e\/[^ ]+). .*/\1/' | awk '!s[$0]++') || where=
+          why=
+          [ "$red" = 0 ] || why=$(printf '%s\n' "$where" | node app/scripts/flake-why.ts)
+          [ "$none" = 0 ] || why="${why:+$why; }tier_broken: $none of 10 shards gave no verdict"
+          counts=$(cat wk/wk-*/summary.md 2>/dev/null | head -c 60000) || counts=
+          WHY=$why COUNTS="${counts:-no summaries}" LOOK="docs/ops/testing.md \"CI\" (a WebKit-only failure: fix the app; Linux WebKit's own: e2e/quarantine-webkit.txt)" \
+            .github/scripts/ops-issue.sh flake "webkit tier"
+          [ -z "$why" ]

@@ -30,7 +30,8 @@ when no frame drew (`simTick`; at rest the 12 fps frames step it).
 After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-render` (advisory),
 `coverage` (`contract/`, `sync/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`),
 `timings` (the gate's shard times; `npm run e2e:timings`), `e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its
-own build; the umeway site publishes from the deployed commit nightly). *e2e flake hunt* (nightly): WebKit as an iPhone 15, logic
+own build; the umeway site publishes from the deployed commit nightly). *e2e WebKit* (`e2e-webkit.yml`, on demand for now):
+every logic test in Linux WebKit, 10 shards × 2 workers, 5 at a time, never gating; red → the `Ops: webkit tier` issue. *e2e flake hunt* (nightly): WebKit as an iPhone 15, logic
 tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
 
 - **The gate** is the whole Chromium logic tier (a selected gate let through what the full tier found
@@ -38,6 +39,9 @@ tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
   over `MAX_CHANGED` 8).
 - **Flakes**: CI `retries: 1`; passing on retry is flaky (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:
   auto-quarantined out of the gate (max 5) till its spec changes or 48 h pass without a flake. Locally no retry.
+  A WebKit failure that passes in macOS WebKit (mbp3, the phones' engine) is Linux WebKit's own (no mic, slowness,
+  fonts): an entry in `e2e/quarantine-webkit.txt` under a `# owner: …, why` line (`e2e-quarantine.ts` checks), never a
+  retry or a longer timeout; else fix the app.
 - **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of the gate (annotation: owner, why; over 7 days, the
   nightly hunt's `Ops: quarantine` issue hands it back to its owner, `scripts/quarantine-age.ts`, and closes itself);
   `@logic` never draws; `@chromium` not on WebKit (say why).
