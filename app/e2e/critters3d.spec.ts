@@ -195,13 +195,19 @@ for (const water of ['river', 'pond'] as const)
 
 /** The fishing flow up to my float waiting on the water, the fish swimming up to it (fishing3d.spec's start). */
 async function castAtFish(page: Page): Promise<string> {
-  await page.goto(`?demo&visitor=none&critter=fish&date=${PINNED_DATE}`);
-  expect(await is3d(page)).toBe(true);
-  const id = await modelId(page, 'fish-sea-');
-  // my villager on the beach by the shadow (NH casts from where it stands), and a tap by it
-  await castIn(page, 'sea');
-  await expect.poll(() => float(page), { timeout: 5000 }).toBe('wait');
-  return id;
+  // (till a shadow notices the float: the one shadow wanders, and on a loaded runner it had swum out of NOTICE_U before
+  // the float landed, so it waited 15 s for a bite that never came, 1 in 3 in the macOS hunt, 12-10. What these tests
+  // watch begins at the notice, so a cast nothing noticed is cast again, from a fresh island)
+  for (let i = 0; ; i++) {
+    await page.goto(`?demo&visitor=none&critter=fish&date=${PINNED_DATE}`);
+    expect(await is3d(page)).toBe(true);
+    const id = await modelId(page, 'fish-sea-');
+    // my villager on the beach by the shadow (NH casts from where it stands), and a tap by it
+    await castIn(page, 'sea');
+    await expect.poll(() => float(page), { timeout: 5000 }).toBe('wait');
+    const noticed = () => page.evaluate(() => !!(window as unknown as { __fish: { line(): { fish: string | null } | null } }).__fish.line()?.fish);
+    if (await expect.poll(noticed, { timeout: 8000 }).toBe(true).then(() => true, () => i === 2)) return id;
+  }
 }
 
 test('baited: the fish turns to the float, and each nibble is its nose touching it (backed off between)', { tag: '@logic', annotation: { type: 'logic', description: 'drawn: a nibble (the nose at the float for ~250 ms) sampled frame by frame, which a software-GL frame of 0.5–1 s can’t show' } }, async ({ page }) => {
@@ -246,7 +252,7 @@ async function baited(page: Page): Promise<boolean> {
 }
 
 test('a missed bite: the fish darts away fast with a wiggle, fading as it goes', { tag: '@logic', annotation: { type: 'logic', description: 'drawn: frame-by-frame smoothness, and drawn under software GL the ambience runs at 2 frames a second' } }, async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000); // (castAtFish: up to three casts)
   const id = await castAtFish(page);
   await expect.poll(() => float(page), { timeout: 15_000 }).toBe('bite');
   // no tap: once the bite's window is over it's scared off (the float back up, waiting: NH): every frame from the bite on

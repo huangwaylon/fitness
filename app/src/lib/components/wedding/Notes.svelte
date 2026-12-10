@@ -64,7 +64,9 @@
     <div class="pad">
       <textarea class="field" bind:this={area} bind:value={pad.draft} maxlength={WNOTE_CHARS} aria-label={t('wed.note.field')} data-wed-note-field data-sfx="none"></textarea>
     </div>
-    <div class="tools" role="toolbar" aria-label={t('wed.note.fmt')}>
+    <!-- (the toast's floor: 保存しました sits over the bar, never on キャンセル / 保存; on a keyboard-short screen it covered
+         キャンセル, and a tap there only held the banner) -->
+    <div class="tools" role="toolbar" aria-label={t('wed.note.fmt')} data-toast-floor>
       {#each TOOLS as tl (tl.k)}
         <button type="button" class="tool" aria-label={t(`wed.note.${tl.k}`)} data-wed-fmt={tl.k} data-sfx="tick"
           onpointerdown={(e) => e.preventDefault()} onclick={() => fmt(tl.fn)}><Icon name={tl.icon} size={20} /></button>

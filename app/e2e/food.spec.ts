@@ -495,7 +495,11 @@ test('the goals: set in place on my cards (kcal, protein, salt), shown on the da
   await tray.getByRole('button', { name: '決定' }).click();
   await expect(kcal).toHaveText('目標 2,250 kcal 前後');
   await expect(dlg(page).getByRole('status')).toContainText('カロリーの目標を変更しました');
-  await dlg(page).getByRole('status').getByRole('button', { name: '閉じる' }).click();
+  // (closed, or gone by itself: it glides as the tray's foot leaves and ends at UNDO_MS, so a click may find it moving or
+  // detached; the hunt's WebKit waited 60 s on a closed banner, 12-10)
+  const toastClose = dlg(page).getByRole('status').getByRole('button', { name: '閉じる' });
+  await toastClose.click({ timeout: 5_000 }).catch(() => {});
+  await expect(toastClose).toHaveCount(0);
   // the nutrient tiles: protein's default goal (1.6 g × ウェイ's weigh-in), salt's from the demo's profile (a man: 7.5 g,
   // model/profile.ts saltDefault), fat and carbs none yet
   await expect(sheet(page).locator('[data-nutrient=p] small')).toHaveText(/^目標 \d+\sg\s以上$/); // (no-break spaces: it wraps only after 目標)

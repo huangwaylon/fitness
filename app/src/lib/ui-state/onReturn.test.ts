@@ -1,4 +1,4 @@
-// onReturn.ts: shown again (visible, or pageshow), back online while shown, a window focused while shown (asked for); none while hidden;
+// onReturn.ts: shown again (visible, or a pageshow from the back-forward cache; the load's own isn't one), back online while shown, a window focused while shown (asked for); none while hidden;
 // the stop lets them all go.
 import { afterEach, expect, test, vi } from 'vitest';
 import { onReturn } from './onReturn.ts';
@@ -15,13 +15,15 @@ test('each return said by its why, only while shown; focus only when asked; stop
   const stop = onReturn((why) => got.push(why));
   const focused: string[] = [];
   const stopFocus = onReturn((why) => focused.push(why), { focus: true });
+  const show = (persisted: boolean) => Object.assign(new Event('pageshow'), { persisted });
+  win.dispatchEvent(show(false)); // the load's own: no return
   doc.dispatchEvent(new Event('visibilitychange'));
-  win.dispatchEvent(new Event('pageshow'));
+  win.dispatchEvent(show(true));
   win.dispatchEvent(new Event('online'));
   win.dispatchEvent(new Event('focus'));
   doc.hidden = true;
   doc.dispatchEvent(new Event('visibilitychange'));
-  win.dispatchEvent(new Event('pageshow'));
+  win.dispatchEvent(show(true));
   win.dispatchEvent(new Event('online'));
   win.dispatchEvent(new Event('focus'));
   expect([got, focused]).toEqual([['shown', 'shown', 'online'], ['shown', 'shown', 'online', 'focus']]);

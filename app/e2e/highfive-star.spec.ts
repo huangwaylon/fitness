@@ -41,6 +41,9 @@ test('20 high fives in a row: each flies the star from mine to the partner on bo
     return p;
   };
   const a = await open('A'), b = await open('B');
+  // (A taps, so A's tab in front, as its phone would be: B opened last left A behind, where WebKit throttles a tab's
+  // timers, and A's FIVE_MS release (a timer) came late: high five 9's tap did nothing, the macOS hunt 12-10)
+  await a.bringToFront();
   // both islands in and their opening beats over (B opened last: its models still loading and parsing held its frames
   // through high five 1's flight, the star missing in 11–17 of its mid-flight frames on B, 15 flaky runs in a day)
   for (const p of [a, b]) {
