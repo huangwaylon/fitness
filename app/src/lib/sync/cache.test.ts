@@ -89,6 +89,35 @@ describe('IndexedDB cache', () => {
     expect((await loadCache())?.rows.metrics).toHaveLength(2);
   });
 
+  it('a connection the browser closed is opened again: on its close event, or at the first request that fails on it (R9c M10)', async () => {
+    const conns: IDBDatabase[] = [];
+    const watched = { open: (...a: Parameters<IDBFactory['open']>) => {
+      const r = idb.open(...a);
+      r.addEventListener('success', () => conns.push(r.result));
+      return r;
+    } } as unknown as IDBFactory;
+    configureCache({ indexedDB: watched });
+    expect((await refreshSnapshot()).ok).toBe(true);
+    expect(conns).toHaveLength(1);
+    // closed with no event seen (WebKit's storage process lost): the save's transaction fails, opened again, saved
+    conns[0].close();
+    reply = () => ({ ok: true, me: 'A', rev: 'r1', now: '2026-11-02T06:00:00.000Z', rows: rows(2) });
+    expect((await refreshSnapshot()).ok).toBe(true);
+    await cacheWritten();
+    expect(conns).toHaveLength(2);
+    expect(problems).toEqual([]);
+    // closed with its close event: the next request opens a new one at once
+    conns[1].close();
+    conns[1].onclose?.(new Event('close'));
+    reply = () => ({ ok: true, me: 'A', rev: 'r1', now: '2026-11-02T07:00:00.000Z', rows: rows(3) });
+    expect((await refreshSnapshot()).ok).toBe(true);
+    await cacheWritten();
+    expect(conns).toHaveLength(3);
+    await reload();
+    expect((await loadCache())?.rows.metrics).toHaveLength(3);
+    expect(problems).toEqual([]);
+  });
+
   it('an early read that fails leaves loadCache to read (and report) itself', async () => {
     await refreshSnapshot();
     await reload();

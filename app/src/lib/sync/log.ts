@@ -694,12 +694,18 @@ export function startLog(o: LogStart): () => void {
     isLeaving.now = true;
     leaving();
   };
+  // (back from the back/forward cache: the page didn't go after all. Left set, the chunk-reload rescue stayed off,
+  // chunk.fail unlogged and every error a `leaving` warning for the rest of its life: R9c M9)
+  const back = (e: PageTransitionEvent) => {
+    if (e.persisted) isLeaving.now = false;
+  };
   const online = () => {
     st.nextTry = 0;
     void flushLog();
   };
   document.addEventListener('visibilitychange', vis);
   addEventListener('pagehide', gone);
+  addEventListener('pageshow', back);
   addEventListener('online', online);
   return () => {
     stop = true;
@@ -711,6 +717,7 @@ export function startLog(o: LogStart): () => void {
     removeEventListener('vite:preloadError', chunk);
     document.removeEventListener('visibilitychange', vis);
     removeEventListener('pagehide', gone);
+    removeEventListener('pageshow', back);
     removeEventListener('online', online);
   };
 }

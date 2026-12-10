@@ -95,6 +95,16 @@ describe('a batch to the record', () => {
     expect(ackedEvents().map((e) => e.id)).toEqual([hike.id]);
     expect(queued().map((e) => e.id)).toEqual([trk.id, pref.id]);
   });
+  it('a pref never passes a held write of the same key (a held コーデ delete, then a save: R9c M8, the save was lost)', async () => {
+    const del = enqueue('pref', { key: 'savedLooks', value: [] }, T, 5000); // the delete's undo window
+    const save = enqueue('pref', { key: 'savedLooks', value: [{ id: 'n', name: 'x' }] }, T);
+    const other = enqueue('pref', { key: 'moveGoal', value: 450 }, T); // another key goes
+    const theirs = enqueue('pref', { person: 'B', key: 'savedLooks', value: [] }, T); // another person's too
+    await flush(() => T);
+    expect(bodies.map((b) => b.body.events.map((e: { id: string }) => e.id))).toEqual([[other.id, theirs.id]]);
+    await flush(() => T + 5000);
+    expect(bodies[1].body.events.map((e: { id: string }) => e.id)).toEqual([del.id, save.id]);
+  });
   it('a tally_back never passes a held tally (the record takes one only while the day’s tally covers it)', async () => {
     const tally = enqueue('tally', { date: '2026-11-18', counts: { 'fish:koi': 1 } }, T, 60_000);
     const back = enqueue('tally_back', { date: '2026-11-18', counts: { 'fish:koi': 1 } }, T);

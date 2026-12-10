@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureLog, FLUSH_INFO_MS, flushLog, log, markLeaving, noteHiddenReload, routeError, setDrawnFps, startLog } from './log.ts';
 import type { LogBatch } from '#lib/contract/log.ts';
+import { isLeaving } from './logLite.ts';
 
 const KEY = '3f9a'.repeat(16);
 
@@ -288,5 +289,20 @@ describe('the log started on a phone', () => {
     await flushLog();
     stop();
     expect(asks).toEqual([{ k: 'counts' }, { k: 'counts' }]);
+  });
+
+  it('back from the back/forward cache, the page is no longer leaving (R9c M9); a fresh pageshow or a pagehide alone keep it', () => {
+    const stop = start();
+    const show = (persisted: boolean) => win.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+    win.dispatchEvent(new Event('pagehide'));
+    expect(isLeaving.now).toBe(true);
+    show(false);
+    expect(isLeaving.now).toBe(true);
+    show(true);
+    expect(isLeaving.now).toBe(false);
+    stop();
+    markLeaving();
+    show(true);
+    expect(isLeaving.now).toBe(true); // (stopped: nothing listens)
   });
 });

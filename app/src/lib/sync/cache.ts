@@ -90,6 +90,7 @@ let writes: Promise<unknown> = Promise.resolve();
 export function configureCache(o: { indexedDB: IDBFactory | null }): void {
   idb = o.indexedDB;
   db = null;
+  current = null;
   mem = undefined;
   disk = null;
   orphans = [];
@@ -124,11 +125,20 @@ function open(): Promise<IDBDatabase | null> {
   return db;
 }
 
-/** A connection as this module's: closed for a newer version's page (the next read opens it again, not this closed one). */
+/** The connection open() handed out last (a close of an older one leaves a newer one alone). */
+let current: IDBDatabase | null = null;
+/** A connection as this module's: closed for a newer version's page, or by the browser itself (WebKit's storage
+ *  process lost while the app was away: every request on it fails after; R9c M10): the next read opens it again, not
+ *  this closed one. */
 function keep(d: IDBDatabase): IDBDatabase {
-  d.onversionchange = () => (d.close(), (db = null));
+  current = d;
+  const drop = () => void (current === d && ((current = null), (db = null)));
+  d.onversionchange = () => (d.close(), drop());
+  d.onclose = drop;
   return d;
 }
+/** A request on a connection the browser has closed under us (no close event seen yet). */
+const deadConnection = (e: unknown): boolean => e instanceof DOMException && (e.name === 'InvalidStateError' || e.name === 'UnknownError');
 
 /** The read hooks.client.ts began (cacheEarly.ts readEarly), handed over once (null: none begun, or taken already). */
 function takeEarly(): Promise<EarlyRead | null> | null {
@@ -149,10 +159,18 @@ async function earlyRecords(): Promise<[unknown, IDBValidKey[], unknown[]] | nul
 }
 
 /** One transaction over the store: every request `run` makes commits together, or none does. */
-async function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => T): Promise<T> {
+async function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => T, retried = false): Promise<T> {
   const d = await open();
   if (!d) throw new Error('no IndexedDB');
-  const t = d.transaction(STORE, mode);
+  let t: IDBTransaction;
+  try {
+    t = d.transaction(STORE, mode);
+  } catch (e) {
+    // (a dead connection: opened again, once)
+    if (retried || !deadConnection(e)) throw e;
+    if (current === d) (current = null), (db = null);
+    return tx(mode, run, true);
+  }
   const out = run(t.objectStore(STORE));
   await new Promise<void>((ok, fail) => {
     t.oncomplete = () => ok();

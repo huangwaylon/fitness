@@ -299,10 +299,13 @@ const isHeld = (ev: QueuedEvent, now: number): boolean => ev.tries === 0 && ev.n
  * the order the screen showed (a `spend_void` stamped before its `spend` would be ignored on read); nor does a sell or
  * a buy pass a held tally, sell or buy (the shop: the record checks a sell against the tallies it holds and a buy
  * against the sells, contract/shop.ts), nor a `tally_back` (the record takes one only while the day's tally covers it:
- * a catch given back after a reload, its tally still held). Null: nothing else touches it.
+ * a catch given back after a reload, its tally still held), nor a pref past a held write of the same key and person (a
+ * held コーデ delete, then a save, rename or overwrite: each sends the whole list, so the record must get them in
+ * screen order: prefs fold last row wins, model/state.ts). Null: nothing else touches it.
  */
 function subjectOf(ev: Pick<QueuedEvent, 'type' | 'data'>): string | null {
   if (ev.type === 'tally' || ev.type === 'tally_back' || isLedgerEvent(ev.type) || ev.type === 'farm') return 'shop';
+  if (ev.type === 'pref' && typeof ev.data.key === 'string') return `pref|${String(ev.data.person ?? '')}|${ev.data.key}`;
   return ev.type === 'spend' || ev.type === 'spend_void' ? `spend|${String(ev.data.spendId)}` : null;
 }
 
