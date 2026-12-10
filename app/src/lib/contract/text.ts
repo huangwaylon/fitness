@@ -41,3 +41,13 @@ const lines = new Map<number, Map<string, string>>();
 /** Whether a value is a text as the record keeps it: one clean line (cleanLine) of at most `max` characters, '' only
  *  when `empty`. THE check of the contract's texts (the money's, the board's, the wedding's, the lists'). */
 export const isClean = (v: unknown, max: number, empty = false): v is string => typeof v === 'string' && (v === '' ? empty : cleanLine(v, max) === v);
+
+/** A note as the record keeps it (やること's, a hike's notes): line breaks `\n`, STRIP stripped, tabs a space, each line's end trimmed, no runs of
+ *  blank lines, the whole trimmed, at most `max` characters. '' when nothing is left. Idempotent. */
+export function cleanNote(raw: unknown, max: number): string {
+  if (typeof raw !== 'string') return '';
+  const lines = raw.replace(BREAKS, '\n').replace(STRIP, '').normalize('NFC').replace(/\t/g, ' ').split('\n').map((l) => l.replace(/\s+$/u, ''));
+  const s = lines.filter((l, i) => l !== '' || (i > 0 && lines[i - 1] !== '')).join('\n').replace(/^\s+|\s+$/gu, '');
+  const cps = Array.from(s);
+  return cps.length > max ? cps.slice(0, max).join('').replace(/\s+$/u, '') : s;
+}

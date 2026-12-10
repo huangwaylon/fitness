@@ -7,7 +7,8 @@
 // Pure: the record's admin op (store.ts todoMigrate) reads the rows, writes what this returns, in one transaction.
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import { cleanLine } from '../../app/src/lib/contract/text.ts';
-import { cleanNote, TODO_NOTE, TODO_TEXT, todoOpOf, type TodoItem } from '../../app/src/lib/contract/todo.ts';
+import { TODO_NOTE, TODO_TEXT, todoOpOf, type TodoItem } from '../../app/src/lib/contract/todo.ts';
+import { cleanNote } from '../../app/src/lib/contract/text.ts';
 import { dueOf, type Rem } from '../../app/src/lib/contract/todoDue.ts';
 
 type Rec = Record<string, unknown>;
@@ -47,7 +48,7 @@ export function migrate(lists: OldList[], items: OldItem[], at: number): { moved
     const its = of.get(l.id)!.sort(byOrd);
     const open = its.filter((i) => !i.done), done = its.filter((i) => i.done);
     const line = (i: OldItem) => `${i.done ? '✓ ' : ''}${i.text}${i.due && dueWords(i.due) ? `（${dueWords(i.due)}）` : ''}`;
-    const lines = [...open, ...done].map((i) => cleanNote(line(i)));
+    const lines = [...open, ...done].map((i) => cleanNote(line(i), TODO_NOTE));
     // the lines that fit, the rest counted on the last
     let note = lines.join('\n'), cut = 0;
     while ([...note].length > TODO_NOTE) {

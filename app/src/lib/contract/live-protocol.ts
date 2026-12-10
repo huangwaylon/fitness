@@ -2,10 +2,13 @@
 // and the client (live.ts). Intents, not positions: a tap's target and what it did, never a stream of coordinates.
 // Every message is one small JSON object (≤ MAX_BYTES), versioned by `v`, and checked by the same parsers on both
 // sides. Its imports are the record's own contract parts (layout.ts's bounds, ids and scope rule; decor.ts, tent.ts and
-// layout.ts's op parsers for a `decor` op), all pure.
+// layout.ts's op parsers for a `decor` op; island.ts's ids; the shared guards, ops, tokyo and api helpers), all pure.
 
-import type { EventType } from './api.ts';
-import { isRec } from './guards.ts';
+import { isWho, type EventType, type Who } from './api.ts';
+import { isRec, oneOf } from './guards.ts';
+import { isInt } from './ops.ts';
+import { DAY_MS, ZONE_OFFSET_MS } from './tokyo.ts';
+import { WORLD_ID, WORLD_WHAT } from './island.ts';
 import { decorOpOf, type DecorOp } from './decor.ts';
 import { tentOpOf, type TentOp } from './tent.ts';
 import { OBJ_ID, TOKEN, WORLD_X, WORLD_Z, layoutOpOf, scopeMayWrite, type LayoutOp } from './layout.ts';
@@ -15,7 +18,7 @@ export const LIVE_V = 3;
  *  file's code (compat.test.ts holds each revision's fingerprint and its note), said in the hello (`pr`) and passed on to
  *  the others (`ver`), so a page on an older revision can tell its person to update. A page reads what it can of a newer
  *  revision's messages (intentOf `lax`): an unknown place is "inside somewhere", a point past its extent clamped. */
-export const LIVE_REV = 3;
+export const LIVE_REV = 4;
 /** @public (relay/) The versions the relay speaks: v3 only (the rolling-log world with the guest, `G`:
  *  docs/backend.md#the-guest). v1 and v2 went on 2026-11-05, once every phone's hello said v3 (the log's `ws.hello` then; the phone's `ws.close` `v` since 2026-11-13). */
 export const LIVE_VS = [3] as const;
@@ -31,7 +34,6 @@ export const VIA_MAX = 10;
 const WALK_MS_MAX = 60_000;
 
 /** Who is on the island: the two members, and the guest (`G`). */
-export type Who = 'A' | 'B' | 'G';
 
 /** What my villager did with a tap (the partner's villager plays it too: the tool, the motion): `id` names the thing (a
  *  bush, the rock, a shadow being cast at), `pt` where it is (a world point). `wake`: a dozing villager woke (`id` whose,
@@ -288,7 +290,7 @@ const SEATS_V = /^[0-9a-z]{1,12}$/;
 /** A hello's (or a `ver`'s) PageVer fields, the bad ones left out. */
 function verOf(o: Obj): PageVer {
   return {
-    ...(typeof o.b === 'string' && BUILD.test(o.b) ? { b: o.b } : {}), ...(within(o.pr, [0, 1e6]) ? { pr: o.pr as number } : {}),
+    ...(typeof o.b === 'string' && BUILD.test(o.b) ? { b: o.b } : {}), ...(isInt(o.pr, 0, 1e6) ? { pr: o.pr as number } : {}),
     ...(typeof o.sv === 'string' && SEATS_V.test(o.sv) ? { sv: o.sv } : {})
   };
 }
@@ -415,9 +417,7 @@ export const CLOSE = {
   version: 4004
 } as const;
 
-const ID = /^[\w:.-]{1,32}$/;
-/** What was caught, picked or put: a token, `kind:id` (a find's) or `kind:id:id` (a present's catalog item). */
-const WHAT = /^[a-z][\w:.-]{0,63}$/;
+const ID = WORLD_ID, WHAT = WORLD_WHAT;
 const KEY = /^[0-9a-f]{32,128}$/;
 const AT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const REV = /^[0-9a-z]{1,24}$/;
@@ -437,9 +437,9 @@ const MUSEUM_U = [-560, 560] as const;
 const SHOP_U = [-80, 80] as const;
 /** The places a `tent` is sent with (TentScope but `x`, a page's own). */
 const SENT_SCOPES: readonly TentScope[] = ['u', 'v', 'm', 's'];
-const isTentPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && within(x[0], TENT_UX) && within(x[1], TENT_UZ);
-const isMuseumPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && within(x[0], MUSEUM_U) && within(x[1], MUSEUM_U);
-const isShopPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && within(x[0], SHOP_U) && within(x[1], SHOP_U);
+const isTentPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && isInt(x[0], ...TENT_UX) && isInt(x[1], ...TENT_UZ);
+const isMuseumPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && isInt(x[0], ...MUSEUM_U) && isInt(x[1], ...MUSEUM_U);
+const isShopPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && isInt(x[0], ...SHOP_U) && isInt(x[1], ...SHOP_U);
 
 /** A phrase's length at most (code points; NH's balloon scale). */
 export const SAY_MAX = 20;
@@ -452,44 +452,37 @@ export type SayScope = (typeof SAY_SCOPES)[number];
 const SAY_BREAK = /[\t\n\v\f\r\u0085\u2028\u2029]/gu;
 const SAY_STRIP = /[\p{Cc}\p{Cs}\u00AD\u061C\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB]/gu;
 
-/** A phrase as both phones and the relay keep it: NFC, every control and invisible character out (a run of blanks one
- *  space), trimmed, at most SAY_MAX code points; null when nothing is left (or it isn't text). */
-export function cleanSay(s: unknown): string | null {
+/** A text as both phones and the relay keep it: NFC, every control and invisible character out (a run of blanks one
+ *  space), trimmed, at most `max` code points ('' when nothing is left); null when it isn't text. */
+function liveText(s: unknown, max: number): string | null {
   if (typeof s !== 'string' || s.length > 4 * MAX_BYTES) return null;
   const t = s.replace(SAY_BREAK, ' ').replace(SAY_STRIP, '').normalize('NFC').replace(/\s{2,}/gu, ' ').trim();
-  return Array.from(t).slice(0, SAY_MAX).join('').trim() || null;
+  return Array.from(t).slice(0, max).join('').trim();
 }
-
-/** A view's text as both sides keep it: cleanSay's rules (NFC, no control or invisible characters, trimmed), at most
- *  SGV_TEXT_MAX code points; '' kept (an empty place). Null when it isn't text. */
-function cleanViewText(s: unknown): string | null {
-  if (typeof s !== 'string' || s.length > 4 * MAX_BYTES) return null;
-  const t = s.replace(SAY_BREAK, ' ').replace(SAY_STRIP, '').normalize('NFC').replace(/\s{2,}/gu, ' ').trim();
-  return Array.from(t).slice(0, SGV_TEXT_MAX).join('').trim();
-}
+/** A phrase as both sides keep it (liveText, at most SAY_MAX); null when nothing is left. */
+export const cleanSay = (s: unknown): string | null => liveText(s, SAY_MAX) || null;
+/** A view's text (liveText, at most SGV_TEXT_MAX; '' kept: an empty place). */
+const cleanViewText = (s: unknown): string | null => liveText(s, SGV_TEXT_MAX);
 
 type Obj = Record<string, unknown>;
 const isTime = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e14;
 const isId = (x: unknown): x is string => typeof x === 'string' && ID.test(x);
 const isWhat = (x: unknown): x is string => typeof x === 'string' && WHAT.test(x);
 const isSeq = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0 && (x as number) < 1e15;
-const within = (x: unknown, [lo, hi]: readonly [number, number]): boolean => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi;
 /** A world point within the world's extent (contract/layout.ts WORLD_X, WORLD_Z). @public (tests) */
 export const isWorldPt = (x: unknown): x is readonly [number, number] =>
-  Array.isArray(x) && x.length === 2 && within(x[0], WORLD_X) && within(x[1], WORLD_Z);
+  Array.isArray(x) && x.length === 2 && isInt(x[0], ...WORLD_X) && isInt(x[1], ...WORLD_Z);
 /** A walk's target: a node id, or a world point. */
 const isTarget = (x: unknown): x is Target => isId(x) || isWorldPt(x);
 const isWalkMs = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= WALK_MS_MAX;
 const isVia = (x: unknown): x is Pt[] => Array.isArray(x) && x.length <= VIA_MAX && x.every(isWorldPt);
 const opt = <T>(o: Obj, k: string, ok: (x: unknown) => x is T): boolean => o[k] === undefined || ok(o[k]);
-const isWho = (x: unknown): x is Who => x === 'A' || x === 'B' || x === 'G';
 /** A welcome's `gone`: each person's time, the rest left out. */
 function goneOf(o: Record<string, unknown>): Gone {
   const out: Gone = {};
   for (const w of ['A', 'B', 'G'] as const) if (isTime(o[w])) out[w] = o[w] as number;
   return out;
 }
-const oneOf = <T extends string>(list: readonly T[]) => (x: unknown): x is T => list.includes(x as T);
 
 /** A `decor` intent's own fields (every scope's: decor.ts, tent.ts, layout.ts): what the record's parsers read, the
  *  message's own (`kind`, `v`, `c`, `who`, `t`) and anything else left out before they check it. */
@@ -579,11 +572,12 @@ function intentOf(o: Obj, lax = false): Intent | null {
       if (typeof o.id !== 'string' || (o.sc !== undefined && o.sc !== 'u' && o.sc !== 'v' && o.sc !== 'o')) return null;
       // an outdoor object's drag is in world units (its middle), a room piece's in the room's model units
       const out = o.sc === 'o';
+      const ex: readonly [number, number] = out ? WORLD_X : TENT_UX, ez: readonly [number, number] = out ? WORLD_Z : TENT_UZ;
       if (lax) {
-        const p = clampPt([o.x, o.z], out ? WORLD_X : TENT_UX, out ? WORLD_Z : TENT_UZ);
+        const p = clampPt([o.x, o.z], ex, ez);
         o = { ...o, ...(p ? { x: p[0], z: p[1] } : {}), ...(o.it !== undefined && !(typeof o.it === 'string' && TOKEN.test(o.it)) ? { it: undefined } : {}) };
       }
-      if (typeof o.id !== 'string' || !(out ? OBJ_ID : DECOR_ID).test(o.id) || !within(o.x, out ? WORLD_X : TENT_UX) || !within(o.z, out ? WORLD_Z : TENT_UZ) || !within(o.f, [0, 3])) return null;
+      if (typeof o.id !== 'string' || !(out ? OBJ_ID : DECOR_ID).test(o.id) || !isInt(o.x, ...ex) || !isInt(o.z, ...ez) || !isInt(o.f, 0, 3)) return null;
       if ((o.it !== undefined && (typeof o.it !== 'string' || !TOKEN.test(o.it))) || (o.end !== undefined && o.end !== true)) return null;
       return {
         kind: 'drag', id: o.id as string, x: o.x as number, z: o.z as number, f: o.f as number, ...(o.it !== undefined ? { it: o.it as string } : {}), ...(o.end ? { end: true as const } : {}),
@@ -597,12 +591,12 @@ function intentOf(o: Obj, lax = false): Intent | null {
       }
       // (the museum's and the shop's points over their own extents)
       const ext = o.sc === 'm' ? [MUSEUM_U, MUSEUM_U] : o.sc === 's' ? [SHOP_U, SHOP_U] : [TENT_UX, TENT_UZ];
-      if (lax) o = laxOf(o, ext[0], ext[1], ['to', 'from'], { s: isTime, seat: (x) => typeof x === 'string' && DECOR_ID.test(x), n: (x) => within(x, [0, 7]), lie: (x) => x === true });
+      if (lax) o = laxOf(o, ext[0], ext[1], ['to', 'from'], { s: isTime, seat: (x) => typeof x === 'string' && DECOR_ID.test(x), n: (x) => isInt(x, 0, 7), lie: (x) => x === true });
       if (lax && o.seat === undefined) o = { ...o, n: undefined, lie: undefined };
       const isPt = o.sc === 'm' ? isMuseumPt : o.sc === 's' ? isShopPt : isTentPt;
       if (typeof o.in !== 'boolean' || !opt(o, 'to', isPt) || (o.from !== undefined && !isPt(o.from)) || !opt(o, 's', isTime) || !opt(o, 'ms', isWalkMs)) return null;
       if (o.via !== undefined && !(Array.isArray(o.via) && o.via.length <= VIA_MAX && o.via.every(isPt))) return null;
-      if ((o.seat !== undefined && (typeof o.seat !== 'string' || !DECOR_ID.test(o.seat))) || !opt(o, 'n', (x): x is number => within(x, [0, 7])) || (o.lie !== undefined && o.lie !== true)) return null;
+      if ((o.seat !== undefined && (typeof o.seat !== 'string' || !DECOR_ID.test(o.seat))) || !opt(o, 'n', (x): x is number => isInt(x, 0, 7)) || (o.lie !== undefined && o.lie !== true)) return null;
       if (o.sc !== undefined && !SENT_SCOPES.includes(o.sc as TentScope)) return null;
       // (the shop: walks, nowhere to sit)
       if (o.sc === 's' && o.seat !== undefined) return null;
@@ -625,7 +619,7 @@ function intentOf(o: Obj, lax = false): Intent | null {
       };
     case 'music': {
       if (!oneOf(MUSIC_SRCS)(o.src) || !isTime(o.at)) return null;
-      if (o.song !== undefined && (typeof o.song !== 'string' || !SONG.test(o.song) || !within(o.ms, [1, MUSIC_MS_MAX]))) return null;
+      if (o.song !== undefined && (typeof o.song !== 'string' || !SONG.test(o.song) || !isInt(o.ms, 1, MUSIC_MS_MAX))) return null;
       if (o.song === undefined && o.ms !== undefined) return null;
       if (o.pc !== undefined && (o.src === 'isl' || typeof o.pc !== 'string' || !DECOR_ID.test(o.pc))) return null;
       return {
@@ -634,7 +628,7 @@ function intentOf(o: Obj, lax = false): Intent | null {
       };
     }
     case 'sg': {
-      if (typeof o.g !== 'string' || !SG_GAME.test(o.g) || !within(o.i, [0, SG_MOVES_MAX]) || !oneOf(SG_ACTS)(o.a)) return null;
+      if (typeof o.g !== 'string' || !SG_GAME.test(o.g) || !isInt(o.i, 0, SG_MOVES_MAX) || !oneOf(SG_ACTS)(o.a)) return null;
       const one = (k: string) => o[k] === undefined || o[k] === 1;
       const out: SgIntent = { kind: 'sg', g: o.g, i: o.i as number, a: o.a };
       if (o.a === 'start') {
@@ -642,14 +636,14 @@ function intentOf(o: Obj, lax = false): Intent | null {
         if (o.r !== undefined && (typeof o.r !== 'string' || !SG_RULES.test(o.r))) return null;
         return { ...out, s: o.s, l: o.l, ...(o.r !== undefined ? { r: o.r } : {}) };
       }
-      if (o.i === 0 || !one('h') || !one('u') || !one('p') || !opt(o, 'm', (x): x is number => within(x, [0, 2]))) return null;
+      if (o.i === 0 || !one('h') || !one('u') || !one('p') || !opt(o, 'm', (x): x is number => isInt(x, 0, 2))) return null;
       if (o.a === 'mg') {
         if ((o.b !== 0 && o.b !== 1) || (o.s !== undefined && (typeof o.s !== 'string' || !SG_HERE.test(o.s) || new Set(o.s).size !== o.s.length))) return null;
         return { ...out, b: o.b, ...(o.s !== undefined ? { s: o.s as string } : {}) };
       }
       if (o.a === 'mp') {
-        if (!['w', 'k', 'n', 'y', 'op'].some((f) => o[f] !== undefined) || !opt(o, 'w', (x): x is string => typeof x === 'string' && SG_PLAY_WORD.test(x)) || !opt(o, 'k', (x): x is number => within(x, [0, SG_K_MAX]))
-          || !opt(o, 'n', (x): x is number => within(x, [0, SG_N_MAX])) || !one('y') || !opt(o, 'op', (x): x is string => typeof x === 'string' && SG_CHIP.test(x))) return null;
+        if (!['w', 'k', 'n', 'y', 'op'].some((f) => o[f] !== undefined) || !opt(o, 'w', (x): x is string => typeof x === 'string' && SG_PLAY_WORD.test(x)) || !opt(o, 'k', (x): x is number => isInt(x, 0, SG_K_MAX))
+          || !opt(o, 'n', (x): x is number => isInt(x, 0, SG_N_MAX)) || !one('y') || !opt(o, 'op', (x): x is string => typeof x === 'string' && SG_CHIP.test(x))) return null;
         return {
           ...out, ...(o.w !== undefined ? { w: o.w as string } : {}), ...(o.k !== undefined ? { k: o.k as number } : {}), ...(o.n !== undefined ? { n: o.n as number } : {}),
           ...(o.y ? { y: 1 as const } : {}), ...(o.op !== undefined ? { op: o.op as string } : {})
@@ -669,7 +663,7 @@ function intentOf(o: Obj, lax = false): Intent | null {
       };
     }
     case 'sgv': {
-      if (typeof o.g !== 'string' || !SG_GAME.test(o.g) || !within(o.i, [0, SG_MOVES_MAX]) || !oneOf(SG_PANELS)(o.p) || typeof o.s !== 'string' || !SGV_STATE.test(o.s)) return null;
+      if (typeof o.g !== 'string' || !SG_GAME.test(o.g) || !isInt(o.i, 0, SG_MOVES_MAX) || !oneOf(SG_PANELS)(o.p) || typeof o.s !== 'string' || !SGV_STATE.test(o.s)) return null;
       if (o.x === undefined) return { kind: 'sgv', g: o.g, i: o.i as number, p: o.p, s: o.s };
       if (!Array.isArray(o.x) || o.x.length > SGV_TEXTS) return null;
       const x = o.x.map(cleanViewText);
@@ -705,7 +699,7 @@ export function parseClient(raw: unknown): ClientMsg | null {
     if (typeof o.key !== 'string' || !KEY.test(o.key) || !opt(o, 'since', isTime)) return null;
     const dev = typeof o.dev === 'string' && SID.test(o.dev) ? o.dev : undefined;
     // (a bad `sg` is left out, the hello kept)
-    const g = o.sg as Obj | undefined, sg = g && typeof g === 'object' && typeof g.g === 'string' && SG_GAME.test(g.g) && within(g.n, [0, SG_MOVES_MAX]) ? { g: g.g, n: g.n as number } : undefined;
+    const g = o.sg as Obj | undefined, sg = g && typeof g === 'object' && typeof g.g === 'string' && SG_GAME.test(g.g) && isInt(g.n, 0, SG_MOVES_MAX) ? { g: g.g, n: g.n as number } : undefined;
     return { v, kind: 'hello', key: o.key, ...(o.since !== undefined ? { since: o.since as number } : {}), ...(o.beat === true ? { beat: true as const } : {}), ...(dev ? { dev } : {}), ...(sg ? { sg } : {}), ...verOf(o) };
   }
   if (o.kind === 'ping') return isTime(o.c) ? { v, kind: 'ping', c: o.c } : null;
@@ -785,14 +779,10 @@ export function parseServer(raw: unknown): ServerMsg | null {
 
 // ---------- the shared world's day (docs/backend.md#shared-world) ----------
 
-/** Tokyo's offset from UTC (no daylight saving): the island's day starts at Tokyo midnight (time/dates.ts'
- *  ZONE_OFFSET_MS, restated: no imports here). */
-const TOKYO_MS = 9 * 3600_000;
-const DAY_MS = 86_400_000;
 /** The Tokyo day (days since the epoch) a relay time falls in: the room keeps one day's world. */
-export const tokyoDayNum = (t: number): number => Math.floor((t + TOKYO_MS) / DAY_MS);
+export const tokyoDayNum = (t: number): number => Math.floor((t + ZONE_OFFSET_MS) / DAY_MS);
 /** When Tokyo day `d` begins (ms since the epoch). */
-export const dayStart = (d: number): number => d * DAY_MS - TOKYO_MS;
+export const dayStart = (d: number): number => d * DAY_MS - ZONE_OFFSET_MS;
 
 /** At most one wasp nest per tree per hour (NH), on both phones: the relay refuses a second within the hour. */
 export const NEST_GAP_MS = 3600_000;

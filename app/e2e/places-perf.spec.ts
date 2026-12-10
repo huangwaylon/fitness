@@ -5,7 +5,7 @@ import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu, unfoldMenu } from './hud.ts';
 import { readFileSync } from 'node:fs';
-import { placeRows } from '../src/lib/contract/places.ts';
+import { applyPlaces } from '../src/lib/contract/places.ts';
 import { bigPlaces } from './placesBig.ts';
 import { newRecord } from './record.ts';
 import { manyPlaces, routePlaces } from './places.ts';
@@ -64,7 +64,7 @@ test('perf: the first opening with the copy on the phone, the first rows drawn q
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await newRecord().pair(context, 'A');
   const real = process.env.PLACES_REAL;
-  await routePlaces(page, real ? placeRows(JSON.parse(readFileSync(real, 'utf8'))) : bigPlaces());
+  await routePlaces(page, real ? applyPlaces([], JSON.parse(readFileSync(real, 'utf8'))) : bigPlaces());
   await page.goto('');
   await islandUp(page);
   await fromMenu(page, 'places');

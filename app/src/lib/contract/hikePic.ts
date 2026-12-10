@@ -11,6 +11,7 @@
 // Shared by the record (relay/src/store.ts), the model (model/state.ts) and the sheet; pure and dependency-free.
 import type { Who } from '../types.ts';
 import { AHEAD_MS, isInt, isMs, newOpId, only } from './ops.ts';
+import { isImgId } from './guards.ts';
 import { Book, foldOnce, type Queued, type Verdict } from './book.ts';
 import { HIKE_SLUG } from './hikeStart.ts';
 
@@ -24,10 +25,7 @@ export const HPIC_THUMB_PX = 640;
 export const HPIC_MAX = 300;
 
 const ID = /^p[0-9a-z]{6,24}$/;
-/** A picture's id on the relay: 32 lower-case hex. @public (relay/src/img.ts) */
-export const HPIC_IMG = /^[0-9a-f]{32}$/;
 const isPicId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
-const isImg = (v: unknown): v is string => typeof v === 'string' && HPIC_IMG.test(v);
 const isSlug = (v: unknown): v is string => typeof v === 'string' && HIKE_SLUG.test(v);
 
 /** A new photo's id. */
@@ -43,7 +41,7 @@ export type HikePicRow = { type: 'hike_pic'; who: Who; op: HikePicOp };
 export function hikePicOf(d: Rec, now?: number): HikePicOp | null {
   if (!isPicId(d.id) || !isMs(d.at) || (now !== undefined && d.at > now + AHEAD_MS)) return null;
   if (d.rm !== undefined) return d.rm === true && only(d, ['id', 'at', 'rm']) ? { id: d.id, at: d.at, rm: true } : null;
-  if (!only(d, ['id', 'at', 'slug', 'img', 'th', 'w', 'h']) || !isSlug(d.slug) || !isImg(d.img) || !isImg(d.th)) return null;
+  if (!only(d, ['id', 'at', 'slug', 'img', 'th', 'w', 'h']) || !isSlug(d.slug) || !isImgId(d.img) || !isImgId(d.th)) return null;
   if (!isInt(d.w, 1, HPIC_FULL_PX) || !isInt(d.h, 1, HPIC_FULL_PX)) return null;
   return { id: d.id, at: d.at, slug: d.slug, img: d.img, th: d.th, w: d.w, h: d.h };
 }

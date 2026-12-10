@@ -13,7 +13,7 @@
 // and the food sheet; pure and dependency-free.
 import { isLocalDate } from './api.ts';
 import type { Who } from '../types.ts';
-import { isRec } from './guards.ts';
+import { isImgId, isRec } from './guards.ts';
 import { cleanLine } from './text.ts';
 import { GOALS } from './goals.ts';
 import { isMs, newOpId } from './ops.ts';
@@ -452,7 +452,7 @@ export const recipePortion = (r: RecipeOf): { label: string; g: number } => reci
  *  unknown), `k` kcal and `p`/`fa`/`c`/`s` protein, fat, carbs and salt in one serving: g; null unknown; `fi`
  *  fibre likewise, kept only when known (an older op's `al`, alcohol, left out); `jan` the barcode of the product it was made from (表示値を確認's
  *  直す: its owner's scan and search offer it first), none for one typed in; `img` its picture (a `food_img` row of the
- *  record's, `/img/<img>`: CUSTOM_IMG, the first 128 bits of the SHA-256 of its bytes; since 2026-11-20), `ig` set
+ *  record's, `/img/<img>`: guards.ts isImgId, the first 128 bits of the SHA-256 of its bytes; since 2026-11-20), `ig` set
  *  when that picture is an illustration, not a photo (the イメージ badge; only with `img`)) or removed (final). */
 export type CustomOp =
   | { id: string; at: number; n: string; u: string; g?: number; k: number; p: number | null; fa: number | null; c: number | null; s: number | null; fi?: number; jan?: string; img?: string; ig?: true; rm?: undefined }
@@ -470,8 +470,6 @@ const CUSTOM_ID = /^m[0-9a-z]{6,24}$/;
 /** A custom food's `jan`: a product's barcode as the scanner normalises it (lib/scan/barcode.ts: EAN-8, EAN-13, UPC-A
  *  padded to 13; OFF's own codes up to 14). */
 const CUSTOM_JAN = /^\d{8,14}$/;
-/** A custom food's `img`: 32 lower-case hex (the relay's `/img/<id>`). @public (relay/src/img.ts) */
-export const CUSTOM_IMG = /^[0-9a-f]{32}$/;
 
 /** A new custom food's id. */
 export const newCustomId = (at: number): string => newFoodId(at, 'm');
@@ -489,7 +487,7 @@ export function foodCustomOp(d: unknown): CustomOp | null {
   if (rm !== undefined) return rm;
   if (keys.some((k) => !['id', 'at', 'n', 'u', 'g', 'k', 'p', 'fa', 'c', 's', 'fi', LEGACY, 'jan', 'img', 'ig'].includes(k))) return null;
   if (d.jan !== undefined && (typeof d.jan !== 'string' || !CUSTOM_JAN.test(d.jan))) return null;
-  if (d.img !== undefined && (typeof d.img !== 'string' || !CUSTOM_IMG.test(d.img))) return null;
+  if (d.img !== undefined && !isImgId(d.img)) return null;
   if (d.ig !== undefined && (d.ig !== true || d.img === undefined)) return null;
   const n = cleanLine(d.n, CUSTOM.nameChars);
   const u = cleanLine(d.u, CUSTOM.labelChars);

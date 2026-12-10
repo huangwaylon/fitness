@@ -3,7 +3,8 @@
 // app is on screen) and relays each person's intents to the others (room.ts RoomCore), with the day's shared world,
 // すごろく's games and the real weather in its storage.
 import { DurableObject } from 'cloudflare:workers';
-import { HB_PING, HB_PONG, type Notice, type RecordMark, type Who } from '../../app/src/lib/contract/live-protocol.ts';
+import { HB_PING, HB_PONG, type Notice, type RecordMark } from '../../app/src/lib/contract/live-protocol.ts';
+import type { Who } from '../../app/src/lib/contract/api.ts';
 import { wxWetDays } from '../../app/src/lib/contract/wet.ts';
 import { subprotocolOf, TICKET_HEADER } from './auth.ts';
 import { HELLO_MS, kindOf, RoomCore, SILENT_MS, type Meta, type RoomSaved, type SgRow } from './room.ts';

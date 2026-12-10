@@ -6,7 +6,7 @@
 // friends' viewer at https://umeway.github.io/#<token>, shareUrl). A kind is a registry entry (SHARE_KINDS: the record
 // tables its snapshot may read, its fields, its size at most) served by the relay per visit (`POST /share`, visits
 // counted); a `trails` share's photos by `GET /share/p/…` (sharePicPath). Pure.
-import { isRec } from './guards.ts';
+import { isImgId, isRec } from './guards.ts';
 import { getRandom, isHex, randomHex, type Rand } from './hex.ts';
 import type { CalData } from './calendar.ts';
 import { isLocalDate } from './api.ts';
@@ -220,8 +220,6 @@ export const SHARE_GUIDE_SLUGS = ['lake-22', 'snow-lake', 'lake-valhalla', 'tala
 /** @public (the viewer) */
 export type ShareGuideSlug = (typeof SHARE_GUIDE_SLUGS)[number];
 const isGuideSlug = (v: unknown): v is ShareGuideSlug => (SHARE_GUIDE_SLUGS as readonly unknown[]).includes(v);
-/** A picture on the relay (contract/hikePic.ts `img`, `th`: hike_img's ids). */
-const IMG_ID = /^[0-9a-f]{32}$/;
 /** A trail's photos at most: every person's standing at most (HPIC_MAX each, the three of us), so no photo is ever
  *  left out; a photo's `n` is under it. */
 const TRAIL_PICS_MAX = 3 * HPIC_MAX;
@@ -279,7 +277,7 @@ export function sharedTrailsBuild(src: ShareSource): { trails: SharedTrail[]; fi
     const pics: SharedTrailPic[] = [], got: { img: string; th: string }[] = [], nOf = new Map<string, number>();
     for (const p of src.trailPics(slug)) {
       if (pics.length >= TRAIL_PICS_MAX) break;
-      if (p.slug !== slug || !IMG_ID.test(p.img) || !IMG_ID.test(p.th) || !isDim(p.w) || !isDim(p.h)) continue;
+      if (p.slug !== slug || !isImgId(p.img) || !isImgId(p.th) || !isDim(p.w) || !isDim(p.h)) continue;
       nOf.set(p.id, pics.length);
       pics.push({ n: pics.length, w: p.w, h: p.h });
       got.push({ img: p.img, th: p.th });

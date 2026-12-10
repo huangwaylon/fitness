@@ -3,6 +3,11 @@
 
 /** A plain object (not null, not an array). */
 export const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** One of `list`'s members (a predicate: `oneOf(KINDS)(v)`). */
+export const oneOf = <T extends string>(list: readonly T[]) => (v: unknown): v is T => (list as readonly unknown[]).includes(v);
+/** A picture's id on the relay (`/img/<id>`: a custom food's, a trail's photo and its thumbnail): the first 128 bits
+ *  of the SHA-256 of its bytes, 32 lower-case hex. */
+export const isImgId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 /** A finite number. */
 export const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 /** A string with something besides spaces in it, at most `max` long. */

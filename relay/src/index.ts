@@ -1,7 +1,8 @@
 // The live relay (docs/backend.md#live-relay): a Worker that hands browser WebSockets from the allowed origins to one
 // Durable Object, the island room (roomObject.ts), which relays each person's intents to the other; the record's and
 // the log's objects beside it; the keyed and the public routes; the crons.
-import { LIVE_V, LIVE_VS, type Who } from '../../app/src/lib/contract/live-protocol.ts';
+import { LIVE_V, LIVE_VS } from '../../app/src/lib/contract/live-protocol.ts';
+import type { Who } from '../../app/src/lib/contract/api.ts';
 import { admission, originAllowed, roleOfKey } from './auth.ts';
 import { IslandRoom, type WxHealth } from './roomObject.ts';
 import { IslandStore } from './storeObject.ts';

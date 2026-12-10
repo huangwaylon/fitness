@@ -17,7 +17,8 @@ import { readCapped } from './body.ts';
 import { b64, digestHex, unb64 } from './bytes.ts';
 import type { RelayEvent } from './log.ts';
 import { isWho, type Who } from '../../app/src/lib/contract/api.ts';
-import { CUSTOM_IMG, foodCustomOp } from '../../app/src/lib/contract/food.ts';
+import { foodCustomOp } from '../../app/src/lib/contract/food.ts';
+import { isImgId } from '../../app/src/lib/contract/guards.ts';
 import { HPIC_FULL_PX, HPIC_MAX, hikePicImgs, HikePicBook, hikePicRowOf } from '../../app/src/lib/contract/hikePic.ts';
 import type { RowRec, Sql } from './sql.ts';
 
@@ -127,8 +128,6 @@ export function imgCheck(b: Uint8Array, k: ImgKind = FOOD): { type: ImgType } | 
 
 /** The picture's id: the first 128 bits of its SHA-256, as hex. */
 export const imgId = (b: Uint8Array): Promise<string> => digestHex(b, 16);
-
-const isImgId = (v: unknown): v is string => typeof v === 'string' && CUSTOM_IMG.test(v);
 
 // ---------------------------------------------------------------- the record's table
 

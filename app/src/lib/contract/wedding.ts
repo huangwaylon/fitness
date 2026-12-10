@@ -53,7 +53,6 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** A task's id: the old Sheet's (UUIDs) or one a phone made (newTaskId). */
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const isTaskId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
-const isText = (v: unknown, max: number): v is string => isClean(v, max, true);
 
 /** A new task's id. */
 export const newTaskId = (at: number): string => newOpId('t', at);
@@ -103,9 +102,9 @@ function confValueOk(k: WConfKey, v: unknown): boolean {
   switch (k) {
     case 'p1':
     case 'p2':
-      return isText(v, NAME_CHARS);
+      return isClean(v, NAME_CHARS, true);
     case 'venue':
-      return isText(v, VENUE_CHARS);
+      return isClean(v, VENUE_CHARS, true);
     case 'date':
       return v === '' || isLocalDate(v);
     case 'time':
@@ -113,7 +112,7 @@ function confValueOk(k: WConfKey, v: unknown): boolean {
     case 'tz':
       return v === '' || (typeof v === 'string' && v.length <= 64 && TZ.test(v));
     case 'cats':
-      return Array.isArray(v) && v.length <= WCATS_MAX && v.every((x) => isText(x, WTASK_CAT) && x !== '') && new Set(v).size === v.length;
+      return Array.isArray(v) && v.length <= WCATS_MAX && v.every((x) => isClean(x, WTASK_CAT, true) && x !== '') && new Set(v).size === v.length;
   }
 }
 
@@ -131,7 +130,7 @@ export function wedOpOf(type: string, d: Rec, sent?: { now: number }): WTaskOp |
       if (!isTaskId(d.id)) return null;
       if (d.rm !== undefined) return d.rm === true && only(d, ['id', 'at', 'rm']) ? { id: d.id, at, rm: true } : null;
       if (!only(d, ['id', 'at', 'c', 'title', 'cat', 'due', 'start', 'parent', 'del', 'imported'])) return null;
-      if (!isMs(d.c) || !isText(d.title, WTASK_TITLE) || d.title === '' || !isText(d.cat, WTASK_CAT)) return null;
+      if (!isMs(d.c) || !isClean(d.title, WTASK_TITLE, true) || d.title === '' || !isClean(d.cat, WTASK_CAT, true)) return null;
       const op: WTaskSet = { id: d.id, at, c: d.c, title: d.title, cat: d.cat };
       if (d.parent !== undefined) {
         // one level, no dates

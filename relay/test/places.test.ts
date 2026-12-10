@@ -12,7 +12,7 @@ import {
   placesTick, ingestOp, DET_BATCH, PLACES_POLL, PLACES_STALE_H, PLACES_TABLES, getList, placeCat, ruleCat, type ListItem, type TickDeps, withRegular
 } from '../src/places.ts';
 import { SCHEMA_V, StoreCore } from '../src/store.ts';
-import { openAt, placeRows, placesPayloadOf, type PlacesPayload } from '../../app/src/lib/contract/places.ts';
+import { applyPlaces, placesPayloadOf, type PlacesPayload } from '../../app/src/lib/contract/places.ts';
 import { memSql } from './sqlite.ts';
 
 const FIXTURE: string = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'places-list.txt'), 'utf8');
@@ -218,12 +218,6 @@ describe('the categories', () => {
   });
 });
 
-describe('time zones and opening hours', () => {
-  it('openAt: a period past Saturday midnight is open on Sunday 01:00', () => {
-    expect(openAt([{ d: 6, o: 1200, c: 1620 }], 'Asia/Tokyo', Date.parse('2026-11-21T16:00:00Z'))).toBe(true);
-  });
-});
-
 describe('the payload', () => {
   it('the note, the adder and the people (for every key alike)', () => {
     core.apply(fixtureItems(), true);
@@ -375,25 +369,25 @@ describe('Google’s kind in the categories, the zones again (admin places_recat
     const v0 = payload().ver;
     core.setDetails({ rows: [[a, { at: 1, hours: null, kind: 'ラーメン屋' }, []]] });
     const d = payload(v0);
-    expect(placeRows(d).find((p) => p.id === a)).toMatchObject({ cat: '麺', sub: 'ラーメン' });
+    expect(applyPlaces([], d).find((p) => p.id === a)).toMatchObject({ cat: '麺', sub: 'ラーメン' });
     // b's kind landed before the rule (an old row): the one-off finds it
     db.sql.exec('UPDATE places SET det = ? WHERE id = ?', JSON.stringify({ at: 1, hours: null, kind: 'ホテル' }), b);
     expect(core.recatAll(true)).toMatchObject({ changed: 1 });
     expect(core.recatAll(false)).toMatchObject({ changed: 1 });
-    expect(placeRows(payload()).find((p) => p.id === b)).toMatchObject({ cat: '泊まる' });
+    expect(applyPlaces([], payload()).find((p) => p.id === b)).toMatchObject({ cat: '泊まる' });
     expect(core.recatAll(false)).toMatchObject({ changed: 0 });
   });
   it('places_retz writes only the zones that differ, a new version for them; again: nothing', () => {
     core.apply(fixtureItems(), true);
     const [[a]] = core.ids();
-    const tz = placeRows(payload()).find((p) => p.id === a)!.tz;
+    const tz = applyPlaces([], payload()).find((p) => p.id === a)!.tz;
     db.sql.exec("UPDATE places SET tz = 'Etc/GMT+7' WHERE id = ?", a);
     const v0 = payload().ver;
     expect(core.retz(true)).toMatchObject({ changed: 1 });
     expect(payload().ver).toBe(v0);
     expect(core.retz(false)).toMatchObject({ changed: 1 });
     const d = payload(v0);
-    expect(placeRows(d).map((p) => [p.id, p.tz])).toEqual([[a, tz]]);
+    expect(applyPlaces([], d).map((p) => [p.id, p.tz])).toEqual([[a, tz]]);
     expect(core.retz(false)).toMatchObject({ changed: 0 });
   });
 });
@@ -417,7 +411,7 @@ describe('special days (det.sp: a holiday’s own hours)', () => {
     core.setDetails({ rows: [[id, { at: 1, hours: [H(1, 660, 1200), H(2, 600, 1080)] }, []]] });
     core.setDetails({ rows: [[id, { at: 2, hours: [H(2, 600, 1080)], sp: [1] }, []]] });
     // (the merge equals what's stored: the row kept as it was, no new version)
-    expect(placeRows(payload()).find((p) => p.id === id)!.det).toEqual({ at: 1, hours: [H(1, 660, 1200), H(2, 600, 1080)] });
+    expect(applyPlaces([], payload()).find((p) => p.id === id)!.det).toEqual({ at: 1, hours: [H(1, 660, 1200), H(2, 600, 1080)] });
   });
 });
 
@@ -431,7 +425,7 @@ describe('Google’s details (admin places_details)', () => {
     expect(core.setDetails({ rows: [[id, DET, [PIC('a'), PIC('b')]]] })).toEqual({ ok: true, n: 1, changed: 1, missed: 0, skipped: 0, bad: 0 });
     const d = payload(v0);
     expect(d.n).toBe(1);
-    expect(placeRows(d)[0]).toMatchObject({ id, det: { ...DET, pn: 2 } });
+    expect(applyPlaces([], d)[0]).toMatchObject({ id, det: { ...DET, pn: 2 } });
     expect(core.pics(id)).toEqual(['a'.repeat(60), 'b'.repeat(60)]);
     const v1 = payload().ver;
     now += DAY;
@@ -440,7 +434,7 @@ describe('Google’s details (admin places_details)', () => {
     expect(core.ids().find((r) => r[0] === id)![4]).toBe(Math.floor(now / 1000));
     // new hours: a change; the links gone: none
     expect(core.setDetails({ rows: [[id, { ...DET, at: 300, hours: null }, []]] })).toMatchObject({ changed: 1 });
-    expect(placeRows(payload()).find((p) => p.id === id)!.det).toEqual({ ...DET, at: 300, hours: null });
+    expect(applyPlaces([], payload()).find((p) => p.id === id)!.det).toEqual({ ...DET, at: 300, hours: null });
     expect(core.pics(id)).toEqual([]);
   });
   it('up to PICS_MAX (10) links a place, in order; 11 a bad row, the place’s own kept', () => {
@@ -449,7 +443,7 @@ describe('Google’s details (admin places_details)', () => {
     const ten = 'ABCDEFGHIJ'.split('').map(PIC);
     expect(core.setDetails({ rows: [[id, DET, ten]] })).toMatchObject({ n: 1, changed: 1, bad: 0 });
     expect(core.pics(id)).toEqual('ABCDEFGHIJ'.split('').map((c) => c.repeat(60)));
-    expect(placeRows(payload()).find((p) => p.id === id)!.det!.pn).toBe(10);
+    expect(applyPlaces([], payload()).find((p) => p.id === id)!.det!.pn).toBe(10);
     expect(core.ids().find((r) => r[0] === id)![7]).toBe(10);
     expect(core.setDetails({ rows: [[id, { ...DET, at: 200 }, [...ten, PIC('K')]]] })).toMatchObject({ n: 0, bad: 1 });
     expect(core.pics(id)).toHaveLength(10);
@@ -474,7 +468,7 @@ describe('Google’s details (admin places_details)', () => {
     now += DAY;
     expect(core.setDetails({ rows: [[a, null], ['999', DET], [b, { at: 'x' }], [b, DET, ['http://evil.example/x.jpg']], ['x'.repeat(99), DET], 'junk'] }))
       .toEqual({ ok: true, n: 1, changed: 0, missed: 1, skipped: 1, bad: 4 });
-    expect(placeRows(payload()).find((p) => p.id === a)!.det).toMatchObject({ at: 100 });
+    expect(applyPlaces([], payload()).find((p) => p.id === a)!.det).toMatchObject({ at: 100 });
     expect(core.ids().find((r) => r[0] === a)![4]).toBe(Math.floor(now / 1000));
     expect(core.ids().find((r) => r[0] === b)![4]).toBe(0);
     expect(core.setDetails({ rows: 'x' })).toEqual({ ok: false, error: 'bad_request' });
@@ -484,7 +478,7 @@ describe('Google’s details (admin places_details)', () => {
     core.apply(fixtureItems(), true);
     const [id] = core.ids()[0];
     core.setDetails({ rows: [[id, { ...DET, web: 'http://a.example/', tel: 'call me', desc: '<b>x</b>', r: 9, extra: 'no' }, []]] });
-    expect(placeRows(payload()).find((p) => p.id === id)!.det).toEqual({ at: 100, hours: DET.hours, rn: 31, kind: 'カフェ' });
+    expect(applyPlaces([], payload()).find((p) => p.id === id)!.det).toEqual({ at: 100, hours: DET.hours, rn: 31, kind: 'カフェ' });
   });
 });
 

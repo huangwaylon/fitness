@@ -2,7 +2,8 @@
 // `at`, then who; a removal final), the cap, an older build's list op told apart, the phone's fold (the record's rows
 // taken, its own queued ones judged) and the items as the sheet shows them.
 import { describe, expect, it } from 'vitest';
-import { cleanNote, newTodoId, TodoBook, todoClean, todoFold, todoItems, todoLegacy, todoOpOf, todoRowOf, todoSlot, type TodoEntry } from './todo.ts';
+import { newTodoId, TODO_NOTE, TodoBook, todoClean, todoFold, todoItems, todoLegacy, todoOpOf, todoRowOf, todoSlot, type TodoEntry } from './todo.ts';
+import { cleanNote } from './text.ts';
 import { eventSlot, validEventData } from './record.ts';
 import { guestMayWrite } from './guest.ts';
 
@@ -41,8 +42,8 @@ describe('the op', () => {
     expect((todoClean({ id: 'dabc1234', at: T, text: 'x'.repeat(300), ord: 0, done: 0 }).text as string).length).toBe(200);
     expect(todoClean({ id: 'dabc1234', at: T, text: 'x', note: '\n a \r\n\n\n\tb c  \n', ord: 0, done: 0 }).note).toBe('a\n\n b\nc');
     expect(todoClean({ id: 'dabc1234', at: T, text: 'x', note: ' \n ', ord: 0, done: 0 })).not.toHaveProperty('note');
-    expect([...cleanNote('あ'.repeat(3000))].length).toBe(2000);
-    expect(cleanNote(cleanNote(' a\n\n\nb '))).toBe(cleanNote(' a\n\n\nb '));
+    expect([...cleanNote('あ'.repeat(3000), TODO_NOTE)].length).toBe(2000);
+    expect(cleanNote(cleanNote(' a\n\n\nb ', TODO_NOTE), TODO_NOTE)).toBe(cleanNote(' a\n\n\nb ', TODO_NOTE));
     expect(validEventData('todo', { id: 'dabc1234', at: T, text: 'x', ord: 0, done: 0 }, T)).toBe(true);
     expect(validEventData('todo', { id: 'dabc1234', at: T, text: ' x', ord: 0, done: 0 }, T)).toBe(false);
     expect(eventSlot('todo', 'G', 'G', { id: 'dabc1234' }, T)).toBe('todo|dabc1234');

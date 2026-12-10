@@ -31,8 +31,10 @@ export interface IslandDayData {
 /** Caps that keep a row well under the event data limit (20,000 characters): a busy day is a few dozen of each. */
 export const ISLAND_MAX = { taken: 400, puts: 60, shakes: 120, watered: 160, wishes: 4 } as const;
 
-const ID = /^[\w:.-]{1,32}$/;
-const WHAT = /^[a-z][\w:.-]{0,63}$/;
+/** A world thing's id (a node, a find, a flower: the live protocol's too). */
+export const WORLD_ID = /^[\w:.-]{1,32}$/;
+/** What was caught, picked or put: a token, `kind:id` (a find's) or `kind:id:id` (a present's catalog item). */
+export const WORLD_WHAT = /^[a-z][\w:.-]{0,63}$/;
 /** What a shake can leave (the relay protocol's drops but `none`). */
 const DROPS = ['branch', 'nest', 'bagworm', 'spider', 'coconut'] as const;
 type IslandDrop = (typeof DROPS)[number];
@@ -65,10 +67,10 @@ export function isIslandDay(d: Record<string, unknown>, today?: LocalDate): d is
   const keys = Object.keys(d);
   if (keys.some((k) => !['date', 'taken', 'puts', 'shakes', 'watered', 'wishes', 'at'].includes(k))) return false;
   if (!isLocalDate(d.date) || (today && (d.date > nextDay(today) || d.date < prevDay(today)))) return false;
-  if (!list(d.taken, ISLAND_MAX.taken, (v) => typeof v === 'string' && ID.test(v))) return false;
-  if (!list(d.puts, ISLAND_MAX.puts, (v) => Array.isArray(v) && v.length === 4 && typeof v[0] === 'string' && ID.test(v[0]) && typeof v[1] === 'string' && WHAT.test(v[1]) && isPt([v[2], v[3]]))) return false;
-  if (!list(d.shakes, ISLAND_MAX.shakes, (v) => Array.isArray(v) && v.length === 3 && typeof v[0] === 'string' && ID.test(v[0]) && (DROPS as readonly string[]).includes(v[1] as string) && isInt(v[2], 0, 1e14))) return false;
-  if (!list(d.watered, ISLAND_MAX.watered, (v) => typeof v === 'string' && ID.test(v))) return false;
+  if (!list(d.taken, ISLAND_MAX.taken, (v) => typeof v === 'string' && WORLD_ID.test(v))) return false;
+  if (!list(d.puts, ISLAND_MAX.puts, (v) => Array.isArray(v) && v.length === 4 && typeof v[0] === 'string' && WORLD_ID.test(v[0]) && typeof v[1] === 'string' && WORLD_WHAT.test(v[1]) && isPt([v[2], v[3]]))) return false;
+  if (!list(d.shakes, ISLAND_MAX.shakes, (v) => Array.isArray(v) && v.length === 3 && typeof v[0] === 'string' && WORLD_ID.test(v[0]) && (DROPS as readonly string[]).includes(v[1] as string) && isInt(v[2], 0, 1e14))) return false;
+  if (!list(d.watered, ISLAND_MAX.watered, (v) => typeof v === 'string' && WORLD_ID.test(v))) return false;
   if (!isRec(d.wishes) || Object.keys(d.wishes).length > ISLAND_MAX.wishes) return false;
   for (const [k, n] of Object.entries(d.wishes)) if (!isLocalDate(k) || !isInt(n, 1, 99)) return false;
   return d.at === undefined || isPt(d.at);

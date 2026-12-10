@@ -2,8 +2,8 @@
 // the review's answer to one. Append-only, like spend / spend_void: `eflag` is sent from the sheet (anyone, the guest
 // too), `eflag_done` by the review (`npm run flags` in relay/, any key). Everyone sees every flag (shared
 // content, not anyone's answers). Pure and dependency-free (the relay imports it).
-import { cleanLine } from './text.ts';
-import { isInt } from './ops.ts';
+import { isClean } from './text.ts';
+import { isInt, only } from './ops.ts';
 import { isId } from './api.ts';
 
 /** What looks off (the sheet's chips; その他 the default). */
@@ -51,25 +51,22 @@ export interface EflagDone {
   note?: string;
 }
 
-/** A clean, non-empty text of at most `max` characters, exactly as sent. */
-const textOk = (v: unknown, max: number): v is string => typeof v === 'string' && v !== '' && cleanLine(v, max) === v;
-const keysIn = (d: Record<string, unknown>, keys: readonly string[]) => Object.keys(d).every((k) => keys.includes(k));
 
 function seenOf(v: unknown): EflagSeen | null | undefined {
   if (v === null) return null;
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
   const o = v as Record<string, unknown>;
-  if (!keysIn(o, ['stem', 'answer', 'line']) || !textOk(o.stem, SEEN_MAX) || !textOk(o.answer, SEEN_MAX) || !textOk(o.line, SEEN_MAX)) return undefined;
+  if (!only(o, ['stem', 'answer', 'line']) || !isClean(o.stem, SEEN_MAX) || !isClean(o.answer, SEEN_MAX) || !isClean(o.line, SEEN_MAX)) return undefined;
   return { stem: o.stem, answer: o.answer, line: o.line };
 }
 
 /** An `eflag`'s data, or null when it isn't one (an unknown key, a field out of range, a note not clean). */
 export function eflagOf(d: Record<string, unknown>): Eflag | null {
-  if (!keysIn(d, ['item', 'q', 'kind', 'note', 't', 'v', 'seen'])) return null;
+  if (!only(d, ['item', 'q', 'kind', 'note', 't', 'v', 'seen'])) return null;
   if (typeof d.item !== 'string' || !ITEM_RE.test(d.item) || typeof d.v !== 'string' || !V_RE.test(d.v)) return null;
   if (d.q !== null && !(typeof d.q === 'string' ? Q_RE.test(d.q) : isInt(d.q, 0, 49))) return null;
   if (!(EFLAG_KINDS as readonly unknown[]).includes(d.kind)) return null;
-  if (d.note !== undefined && !textOk(d.note, EFLAG_NOTE)) return null;
+  if (d.note !== undefined && !isClean(d.note, EFLAG_NOTE)) return null;
   if (d.t !== undefined && !(typeof d.t === 'number' && d.t >= 0 && d.t <= 36_000 && Math.round(d.t * 10) === d.t * 10)) return null;
   const seen = seenOf(d.seen);
   // a question's flag says what was shown; a clip's has nothing to quote
@@ -82,7 +79,7 @@ export function eflagOf(d: Record<string, unknown>): Eflag | null {
 
 /** An `eflag_done`'s data, or null. */
 export function eflagDoneOf(d: Record<string, unknown>): EflagDone | null {
-  if (!keysIn(d, ['flag', 'outcome', 'note']) || !isId(d.flag) || (d.outcome !== 'fixed' && d.outcome !== 'kept')) return null;
-  if (d.note !== undefined && !textOk(d.note, EFLAG_NOTE)) return null;
+  if (!only(d, ['flag', 'outcome', 'note']) || !isId(d.flag) || (d.outcome !== 'fixed' && d.outcome !== 'kept')) return null;
+  if (d.note !== undefined && !isClean(d.note, EFLAG_NOTE)) return null;
   return { flag: d.flag, outcome: d.outcome, ...(d.note !== undefined && { note: d.note as string }) };
 }

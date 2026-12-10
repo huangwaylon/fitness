@@ -27,7 +27,7 @@ import { LIMITS, shopPrice } from './rules.ts';
 import { isBirth, isSex } from './profile.ts';
 import { lookPrefOk, lookPrefRead, savedLooksOk } from './look.ts';
 import { menuHiddenOk, menuIdsOk, menuIdsRead } from './menu.ts';
-import { localDateAt, nextDay } from './tokyo.ts';
+import { DAY_MS, localDateAt, nextDay } from './tokyo.ts';
 import { farmOf } from './farm.ts';
 import { CHECK_PAST_DAYS, checkOf, checkSlot } from './checks.ts';
 import { finSlot, isFinType } from './finSlot.ts';
@@ -172,7 +172,7 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
     case 'check': {
       // a member's own daily check on the tree's popup (contract/checks.ts), its day from CHECK_PAST_DAYS back to tomorrow
       const op = checkOf(d), today = localDateAt(now);
-      return op !== null && op.d <= nextDay(today) && op.d >= localDateAt(now - CHECK_PAST_DAYS * 86_400_000);
+      return op !== null && op.d <= nextDay(today) && op.d >= localDateAt(now - CHECK_PAST_DAYS * DAY_MS);
     }
     default:
       // (every EVENT_TYPES member has its case: a type without one is refused)
@@ -194,14 +194,14 @@ export function spendOf(d: Rec, at: number): { spendId: string; item: ShopItemId
   if (!isId(d.spendId) || bells === undefined || d.bells !== bells) return null;
   if (d.day === undefined) return { spendId: d.spendId, item: d.item as ShopItemId, bells, day: own };
   const day = d.day;
-  if (!isLocalDate(day) || day > own || day < localDateAt(at - SPEND_PAST_DAYS * 86_400_000)) return null;
+  if (!isLocalDate(day) || day > own || day < localDateAt(at - SPEND_PAST_DAYS * DAY_MS)) return null;
   return { spendId: d.spendId, item: d.item as ShopItemId, bells, day };
 }
 
 /** How many days before the record's a tally, a give-back or a reward may be dated: a phone offline that
  *  long still sends them. @public (relay/test/shop.test.ts) */
 export const TALLY_PAST_DAYS = 35;
-const oldestDay = (now: number) => localDateAt(now - TALLY_PAST_DAYS * 86_400_000);
+const oldestDay = (now: number) => localDateAt(now - TALLY_PAST_DAYS * DAY_MS);
 
 /** An op's `at` (the sender's clock) at most AHEAD_MS past the record's (a meal's, a decor or board op's: an op no later
  *  than the one held is stale, so a clock far ahead would stamp ops no later edit could beat). */

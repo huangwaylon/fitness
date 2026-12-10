@@ -6,9 +6,9 @@
 // Every write sends the item's whole state: note, due, rem and to carried forward (the latest op wins whole).
 import type { Rem } from '#lib/contract/todoDue.ts';
 import type { Who } from '#lib/types.ts';
-import { cleanNote, newTodoId, TODO_TEXT, todoBookOf, todoItems, type TodoBook, type TodoEntry, type TodoItemView } from '#lib/contract/todo.ts';
+import { newTodoId, TODO_NOTE, TODO_TEXT, todoBookOf, todoItems, type TodoBook, type TodoEntry, type TodoItemView } from '#lib/contract/todo.ts';
 import { ordBetween } from '#lib/contract/pack.ts';
-import { cleanLine } from '#lib/contract/text.ts';
+import { cleanLine, cleanNote } from '#lib/contract/text.ts';
 import type { SendResult } from '#lib/store/backend.ts';
 import { week } from '#lib/store/week.svelte.ts';
 import { opClock } from '#lib/store/world.svelte.ts';
@@ -68,7 +68,7 @@ class Todo {
   /** A new item, last (`due`: the quick chip's date, or 編集's due and reminder kept as a new item: the partner removed
    *  the one edited; `note` its メモ): its id, or null (no text, or can't send). */
   add(text: string, due?: string | Due, note = ''): string | null {
-    const t = cleanLine(text, TODO_TEXT), n = cleanNote(note);
+    const t = cleanLine(text, TODO_TEXT), n = cleanNote(note, TODO_NOTE);
     if (!t || !this.ready) return null;
     const at = this.#now(), id = newTodoId(at);
     const d = typeof due === 'string' ? { due } : dueOp(due ?? {});
@@ -77,7 +77,7 @@ class Todo {
   /** 編集's 保存: the text, the note ('' none) and the due (`due` null: none; `rem` without a due, or `to` without a
    *  `rem`, dropped). */
   edit(id: string, text: string, note: string, due?: Due): boolean {
-    const x = this.#find(id), t = cleanLine(text, TODO_TEXT), n = cleanNote(note);
+    const x = this.#find(id), t = cleanLine(text, TODO_TEXT), n = cleanNote(note, TODO_NOTE);
     if (!x || !t) return false;
     const d = due === undefined ? dueOp(x) : dueOp(due);
     if (t === x.text && n === (x.note ?? '') && sameDue(d, dueOp(x))) return true;

@@ -9,8 +9,8 @@
 // Shared by the record (relay/src/store.ts), the model (model/state.ts) and the sheet; pure and dependency-free.
 import type { Who } from '../types.ts';
 import { isLocalDate, type EventRow } from './api.ts';
-import { BREAKS, cleanLine, STRIP } from './text.ts';
-import { isRec } from './guards.ts';
+import { cleanLine, cleanNote, isClean } from './text.ts';
+import { isRec, oneOf } from './guards.ts';
 import { AHEAD_MS, isInt, isMs, newOpId, only } from './ops.ts';
 import { beats, Book, foldOnce, type Queued, type Verdict } from './book.ts';
 import type { TrackFile } from './hikeTrack.ts';
@@ -56,32 +56,21 @@ export type HikeOp = HikeSet | HikeRm;
 /** A `hike` row as the record holds it, with who sent it. */
 export type HikeRow = { type: 'hike'; who: Who; op: HikeOp };
 
-/** Notes as the record keeps them: STRIP stripped, line breaks one kind, each line's end trimmed, no runs of blank
- *  lines, trimmed, at most HIKE_NOTES characters. Idempotent. */
-function cleanNotes(raw: string): string {
-  const lines = raw.replace(BREAKS, '\n').replace(STRIP, '').normalize('NFC').replace(/\t/g, ' ').split('\n').map((l) => l.replace(/\s+$/u, ''));
-  const s = lines.filter((l, i) => l !== '' || (i > 0 && lines[i - 1] !== '')).join('\n').replace(/^\s+|\s+$/gu, '');
-  const cps = Array.from(s);
-  return cps.length > HIKE_NOTES ? cps.slice(0, HIKE_NOTES).join('').replace(/\s+$/u, '') : s;
-}
-
 /** An op's data with its texts cleaned as the record keeps them (the name and area one clean line, the notes
- *  cleanNotes, empty notes left out): the record cleans what it's sent, then checks it (hikeOpOf). */
+ *  text.ts cleanNote, empty notes left out): the record cleans what it's sent, then checks it (hikeOpOf). */
 export function hikeClean(d: Rec): Rec {
   if (d.rm !== undefined) return d;
   const out: Rec = { ...d };
   if (typeof d.name === 'string') out.name = cleanLine(d.name, HIKE_NAME);
   if (typeof d.area === 'string') out.area = cleanLine(d.area, HIKE_AREA);
   if (typeof d.notes === 'string') {
-    const n = cleanNotes(d.notes);
+    const n = cleanNote(d.notes, HIKE_NOTES);
     if (n) out.notes = n;
     else delete out.notes;
   }
   return out;
 }
 
-const isLine = (v: unknown, max: number, empty = false): v is string => typeof v === 'string' && (empty || v !== '') && cleanLine(v, max) === v;
-const oneOf = <T extends string>(v: unknown, xs: readonly T[]): v is T => (xs as readonly unknown[]).includes(v);
 /** A hike's figures as the record keeps them (the share's too): its km, its climbs (m) and its time 'H:MM'. */
 export const isKm = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000;
 export const isClimb = (v: unknown): v is number => isInt(v, 0, 20_000);
@@ -93,14 +82,14 @@ export function hikeOpOf(d: Rec, now?: number): HikeOp | null {
   if (!isHikeId(d.id) || !isMs(d.at) || (now !== undefined && d.at > now + AHEAD_MS)) return null;
   const id = d.id, at = d.at;
   if (d.rm !== undefined) return d.rm === true && only(d, ['id', 'at', 'rm']) ? { id, at, rm: true } : null;
-  if (!only(d, KEYS) || !isLine(d.name, HIKE_NAME) || !isLine(d.area, HIKE_AREA, true) || !oneOf(d.status, HIKE_STATUS) || !oneOf(d.src, HIKE_SRC)) return null;
+  if (!only(d, KEYS) || !isClean(d.name, HIKE_NAME) || !isClean(d.area, HIKE_AREA, true) || !oneOf(HIKE_STATUS)(d.status) || !oneOf(HIKE_SRC)(d.src)) return null;
   if (d.date !== undefined && !isLocalDate(d.date)) return null;
   if (d.ref !== undefined && (d.src !== 'yamap' || typeof d.ref !== 'string' || !REF.test(d.ref))) return null;
   if (d.km !== undefined && !isKm(d.km)) return null;
   if ((d.gainM !== undefined && !isClimb(d.gainM)) || (d.downM !== undefined && !isClimb(d.downM))) return null;
   if (d.time !== undefined && !isHikeTime(d.time)) return null;
-  if (d.diff !== undefined && !oneOf(d.diff, HIKE_DIFF)) return null;
-  if (d.notes !== undefined && (typeof d.notes !== 'string' || d.notes === '' || cleanNotes(d.notes) !== d.notes)) return null;
+  if (d.diff !== undefined && !oneOf(HIKE_DIFF)(d.diff)) return null;
+  if (d.notes !== undefined && (typeof d.notes !== 'string' || d.notes === '' || cleanNote(d.notes, HIKE_NOTES) !== d.notes)) return null;
   const op: HikeSet = { id, at, name: d.name, area: d.area, status: d.status, src: d.src };
   for (const k of ['date', 'ref', 'km', 'gainM', 'downM', 'time', 'diff', 'notes'] as const) if (d[k] !== undefined) (op as Rec)[k] = d[k];
   return op;
@@ -171,7 +160,7 @@ export function trackFileOf(d: unknown): TrackFile | null {
   if (!Array.isArray(d.pts) || d.pts.length < 2 || !Array.isArray(d.wpts) || d.wpts.length > 30) return null;
   for (const p of d.pts as unknown[]) if (!Array.isArray(p) || p.length !== 3 || !isCoord(p[0], LON) || !isCoord(p[1], LAT) || !isEle(p[2])) return null;
   for (const w of d.wpts as unknown[]) {
-    if (!isRec(w) || !only(w, ['lon', 'lat', 'name']) || !isCoord(w.lon, LON) || !isCoord(w.lat, LAT) || !isLine(w.name, HIKE_NAME, true)) return null;
+    if (!isRec(w) || !only(w, ['lon', 'lat', 'name']) || !isCoord(w.lon, LON) || !isCoord(w.lat, LAT) || !isClean(w.name, HIKE_NAME, true)) return null;
   }
   return { v: 1, len: d.len, pts: d.pts as TrackFile['pts'], wpts: d.wpts as TrackFile['wpts'] };
 }

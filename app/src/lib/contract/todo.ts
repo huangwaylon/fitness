@@ -12,7 +12,8 @@
 // Shared by the record (relay/src/store.ts), the model (model/state.ts) and the sheet's store
 // (components/todo/todo.svelte.ts); pure and dependency-free (the plain text rules: contract/text.ts).
 import type { Who } from '../types.ts';
-import { BREAKS, cleanLine, isClean, STRIP } from './text.ts';
+import { cleanLine, cleanNote, isClean } from './text.ts';
+import { isWho } from './api.ts';
 import { AHEAD_MS, isMs, newOpId, only } from './ops.ts';
 import { beats, Book, foldOnce, type Queued, type Verdict } from './book.ts';
 import { dueOf, remFits, type Rem } from './todoDue.ts';
@@ -38,15 +39,6 @@ type TodoOp = TodoItem | TodoRm;
 /** A `todo` row as the record holds it, with who sent it. */
 export type TodoRow = { type: 'todo'; who: Who; op: TodoOp };
 
-/** A note as the record keeps it: line breaks `\n`, STRIP stripped, tabs a space, each line's end trimmed, no runs of
- *  blank lines, the whole trimmed, at most `max` characters. '' when nothing is left. Idempotent. */
-export function cleanNote(raw: unknown, max = TODO_NOTE): string {
-  if (typeof raw !== 'string') return '';
-  const lines = raw.replace(BREAKS, '\n').replace(STRIP, '').normalize('NFC').replace(/\t/g, ' ').split('\n').map((l) => l.replace(/\s+$/u, ''));
-  const s = lines.filter((l, i) => l !== '' || (i > 0 && lines[i - 1] !== '')).join('\n').replace(/^\s+|\s+$/gu, '');
-  const cps = Array.from(s);
-  return cps.length > max ? cps.slice(0, max).join('').replace(/\s+$/u, '') : s;
-}
 
 /** An op's data with its texts cleaned as the record keeps them (the text one clean line, the note cleanNote, an empty
  *  one gone): the record cleans what it's sent, then checks it (todoOpOf). */
@@ -55,7 +47,7 @@ export function todoClean(d: Rec): Rec {
   const out: Rec = { ...d };
   if (typeof d.text === 'string') out.text = cleanLine(d.text, TODO_TEXT);
   if (typeof d.note === 'string') {
-    const n = cleanNote(d.note);
+    const n = cleanNote(d.note, TODO_NOTE);
     if (n) out.note = n;
     else delete out.note;
   }
@@ -64,7 +56,7 @@ export function todoClean(d: Rec): Rec {
 
 const isOrd = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= ORD_MAX;
 /** A reminder's people: 1–3 distinct of A, B, G. */
-const isTo = (v: unknown): v is Who[] => Array.isArray(v) && v.length >= 1 && v.length <= 3 && new Set(v).size === v.length && v.every((x) => x === 'A' || x === 'B' || x === 'G');
+const isTo = (v: unknown): v is Who[] => Array.isArray(v) && v.length >= 1 && v.length <= 3 && new Set(v).size === v.length && v.every(isWho);
 
 /** A `todo` op's data, its known keys only, each well-formed (texts already clean), or null. `now`: the record's clock
  *  (an `at` more than a day past it is refused); omitted, no bound. */
@@ -73,7 +65,7 @@ export function todoOpOf(d: Rec, now?: number): TodoOp | null {
   const id = d.id, at = d.at;
   if (d.rm !== undefined) return d.rm === true && only(d, ['id', 'at', 'rm']) ? { id, at, rm: true } : null;
   if (!isOrd(d.ord) || !only(d, ['id', 'at', 'text', 'note', 'ord', 'done', 'due', 'rem', 'to']) || !isClean(d.text, TODO_TEXT) || (d.done !== 0 && d.done !== 1)) return null;
-  if (d.note !== undefined && (typeof d.note !== 'string' || d.note === '' || cleanNote(d.note) !== d.note)) return null;
+  if (d.note !== undefined && (typeof d.note !== 'string' || d.note === '' || cleanNote(d.note, TODO_NOTE) !== d.note)) return null;
   const item: TodoItem = { id, at, text: d.text, ...(d.note !== undefined && { note: d.note as string }), ord: d.ord, done: d.done };
   if (d.due === undefined) return d.rem === undefined && d.to === undefined ? item : null;
   const due = dueOf(d.due);

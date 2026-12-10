@@ -35,6 +35,10 @@ const REVS: Record<number, { fp: string; note: string }> = {
   3: {
     fp: '9f9c3b5074ab',
     note: 'a `decor` op is checked by the record\'s own parsers (decorOpOf, tentOpOf, layoutOpOf; 2026-12-10, R9c H2/M6): an outdoor op\'s table top `on` now relayed (dropped before: the partner kept it on the ground), and what the record refuses (an unknown decoration, a switch with a place\'s fields, `p` after `at`) no longer relayed. An older page reading an `on` it drops shows the thing on its tile until the record\'s row (a tie: the ground) — as before; no COMPAT'
+  },
+  4: {
+    fp: 'aa9dcf98297e',
+    note: 'no wire change (2026-12-10, R9c CT-L3): the contract\'s one helper each (ops.ts isInt for `within`, api.ts isWho and Who, guards.ts oneOf, tokyo.ts ZONE_OFFSET_MS and DAY_MS, island.ts\'s ids), cleanSay and cleanViewText one liveText. Every message reads as before; no COMPAT'
   }
 };
 

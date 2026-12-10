@@ -37,7 +37,6 @@ export interface FinBank {
 /** A balance at most, either sign (yen). */
 const BAL_MAX = 100_000_000_000;
 
-const isText = (v: unknown, max: number): v is string => isClean(v, max, true);
 
 /** A line from an op's data, its known keys only, each well-formed (texts already clean, the memo NFKC), or null: its
  *  id `<P>:…`, a key (contract/bankKey.ts) naming its own account, date and yen; yen never 0, a decision `x` or `v`
@@ -47,13 +46,13 @@ export function finBankOf(d: Rec): FinBank | null {
   if (!isFinId(d.id) || !ownerOfId(d.id) || !isAcct(d.acct) || !isLocalDate(d.d) || !isInt(d.yen, -FIN_AMT_MAX, FIN_AMT_MAX) || d.yen === 0) return null;
   const k = parseBankKey(d.id);
   if (!k || k.acct !== d.acct || k.d !== d.d || k.yen !== d.yen) return null;
-  if ((d.bal !== null && !isInt(d.bal, -BAL_MAX, BAL_MAX)) || !isText(d.memo, FIN_DESC) || d.memo.normalize('NFKC') !== d.memo) return null;
+  if ((d.bal !== null && !isInt(d.bal, -BAL_MAX, BAL_MAX)) || !isClean(d.memo, FIN_DESC, true) || d.memo.normalize('NFKC') !== d.memo) return null;
   if (d.gone !== undefined && !isMs(d.gone)) return null;
   if (d.x !== undefined && (!isFinId(d.x) || d.v !== undefined)) return null;
   if (d.v !== undefined && d.v !== 'p' && d.v !== 'n') return null;
-  if (d.cat !== undefined && (d.v !== 'p' || !isText(d.cat, FIN_CAT))) return null;
+  if (d.cat !== undefined && (d.v !== 'p' || !isClean(d.cat, FIN_CAT, true))) return null;
   if (d.r !== undefined && (typeof d.r !== 'string' || !RULE_ID.test(d.r) || (d.x === undefined && d.v === undefined))) return null;
-  if (d.note !== undefined && !isText(d.note, FIN_DESC)) return null;
+  if (d.note !== undefined && !isClean(d.note, FIN_DESC, true)) return null;
   return {
     id: d.id, acct: d.acct, d: d.d, yen: d.yen, bal: d.bal as number | null, memo: d.memo,
     ...(d.gone !== undefined && { gone: d.gone as number }), ...(d.x !== undefined && { x: d.x as string }),
