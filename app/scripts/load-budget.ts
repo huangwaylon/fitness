@@ -6,12 +6,42 @@
 // cap the build fails: make what grew lazy, or raise the cap here with the reason. Each hard cap sits ≥ 4 % over what
 // the build measures (a few KB of drift is no red gate); the island's first JS has a soft target too (FIRST_JS_SOFT, a
 // warning: launch speed itself is judged from the phones' perf.boot).
+// Sized by CI's zlib: off it (a Mac's Homebrew Node), it runs itself again under Node 24 (CI's), npx's cached copy
+// (`npx -y node@24` fetches one, once).
 //   node scripts/load-budget.ts
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { precachable } from '../src/service-worker/caches.ts';
 import { SHARDS } from '../src/lib/english/catalog.ts';
+
+/** Node 24's binary as npx keeps it (~/.npm/_npx/<hash>/node_modules/node, the newest 24.x), else fetched by
+ *  `npx -y node@24` (~50 MB, once: a cached run costs nothing, npx's own registry check ~3 s); null offline. */
+const node24 = (): string | null => {
+  const npx = join(homedir(), '.npm/_npx');
+  const found = (existsSync(npx) ? readdirSync(npx) : []).flatMap((h) => {
+    try {
+      const v = (JSON.parse(readFileSync(join(npx, h, 'node_modules/node/package.json'), 'utf8')) as { version: string }).version;
+      const bin = join(npx, h, 'node_modules/node/bin/node');
+      return v.startsWith('24.') && existsSync(bin) ? [{ v: v.split('.').map(Number), bin }] : [];
+    } catch {
+      return [];
+    }
+  }).sort((a, b) => b.v[1] - a.v[1] || b.v[2] - a.v[2]);
+  if (found.length) return found[0].bin;
+  const r = spawnSync('npx', ['-y', 'node@24', '-p', 'process.execPath'], { encoding: 'utf8', timeout: 180_000 });
+  return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+};
+if (!/motley/.test(process.versions.zlib ?? '')) {
+  const bin = node24();
+  if (bin) {
+    console.log(`load-budget: zlib ${process.versions.zlib}, not CI's: under Node 24 (${bin.replace(homedir(), '~')})`);
+    const r = spawnSync(bin, [import.meta.filename, ...process.argv.slice(2)], { stdio: 'inherit' });
+    if (r.status !== null) process.exit(r.status);
+  }
+}
 
 const APP = join(import.meta.dirname, '..');
 const BUILD = join(APP, 'build-pages');
@@ -19,8 +49,8 @@ const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
 /** The first load's caps (gzipped) and the install-time precache's. Why each is what it is: `git log -p` on this file.
  *  (Gzipped as CI gzips: Node's own builds bundle Chromium's zlib (`1.3.x-motley`), which comes out ~0.4 % larger than
  *  a Mac's Homebrew Node on the system's zlib 1.2.12, ~1.5 KB of the first load. On any other zlib each size is scaled
- *  by ZLIB_SCALE, so a local run fails where CI would; `npx node@24 scripts/load-budget.ts` after a build gives CI's
- *  numbers exactly.) */
+ *  by ZLIB_SCALE, so a local run fails where CI would, when no Node 24 is to be had (offline, before npx fetched one);
+ *  else the run above is under Node 24, CI's numbers exactly.) */
 // (360 on 2026-12-05: the bare pages' first loads lost the island's figures, log and copy (お金 146 → 104.5 KB), and
 // Rolldown split the modules then shared by fewer pages into more, smaller chunks, ~5 KB of chunk overhead. 355 again
 // on 12-07: the rooms' seat shapes out of the first load (tent/seats-own.json, ~3 KB) and homes.json slimmed:
@@ -77,7 +107,7 @@ const LAZY_SOURCES = [
   'src/lib/components/finance/MoneySheet.svelte'
 ];
 
-/** 1 on CI's zlib (Node's bundled one); else a little over the ~0.4 % it gzips larger (see FIRST_JS). */
+/** 1 on CI's zlib (Node's bundled one); else (no Node 24 to run under) a little over the ~0.4 % it gzips larger. */
 const ZLIB_SCALE = /motley/.test(process.versions.zlib ?? '') ? 1 : 1.005;
 /** Bytes gzipped, as CI's zlib would size them. */
 const gzLen = (b: Buffer | string): number => Math.ceil(gzipSync(b).length * ZLIB_SCALE);
@@ -239,7 +269,7 @@ walk(BUILD);
 if (pre > PRECACHE) fail.push(`the precache is ${kb(pre)} on the wire (≤ ${kb(PRECACHE)})`);
 if (preFiles > PRECACHE_FILES) fail.push(`the precache is ${preFiles} files (≤ ${PRECACHE_FILES})`);
 
-if (ZLIB_SCALE !== 1) console.log(`load-budget: zlib ${process.versions.zlib}, not CI's: sizes scaled ×${ZLIB_SCALE} (CI's exact: npx node@24 scripts/load-budget.ts)`);
+if (ZLIB_SCALE !== 1) console.log(`load-budget: zlib ${process.versions.zlib}, not CI's, and no Node 24 (npx -y node@24 fetches it): sizes scaled ×${ZLIB_SCALE}`);
 console.log(`first load (gzipped): JS ${kb(js)}, CSS ${kb(css)}, ${first.size} files, index.html ${kb(gzLen(html))} (its import map); /gym JS ${kb(gym.js)}, CSS ${kb(gym.css)}, fonts ${kb(gymFontBytes)}; /money JS ${kb(money.js)}, CSS ${kb(money.css)}, a fresh container ${kb(moneyFresh)} (${moneyList.length} files); precache ${preFiles} files, ${(pre / 1048576).toFixed(2)} MB on the wire; English Study's sheet ${kb(englishGz)}, ${banks.length} banks, ${deck.length} deck files ≤ ${kb(deckGz)}`);
 if (js > FIRST_JS_SOFT && js <= FIRST_JS) console.log(`load-budget: warn: the first load's JS is ${kb(js)} gzipped, past the ${kb(FIRST_JS_SOFT)} target (≤ ${kb(FIRST_JS)} fails): make something lazy soon`);
 if (fail.length) {

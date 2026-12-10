@@ -62,6 +62,10 @@ WebGL after a test with sound: one worker per test.
    mode over the money's folders, a test-only export red unless `@internal (exported for the tests)` or `@public (who)`),
    vitest, quarantine owners, docs-check (rename a heading and its citations together). `.githooks/pre-push` runs it planned by `scripts/verifyPlan.ts`
    (nothing for a verified tree; >50 MB of new blobs needs `BIG_PUSH=1`).
+   A push changing `src/` or `e2e/` also runs its e2e (`scripts/verifyE2e.ts`): its changed and new specs, then the
+   ones named after its files (`fishing3d.ts` → `fishing3d*.spec.ts`), cheapest first to ~3 min of test time, logic
+   mode, Chromium and WebKit, no retry, on mbp3 (`mbp3-run --tb`: the unpushed commit over the cable, `--workers 4`);
+   mbp3 busy or away: here, after the rest. Once per tree (the stamp); `SKIP_E2E=1` skips it.
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
 3. `npm run push`: rebase, push, again if main moved. Then `gh run watch -i 30 --exit-status` (the 3-s default spends
    the gh token every agent shares: ~3,000 calls an hour a watcher).
@@ -127,8 +131,9 @@ components/map/gl.ts `removeMap`.
 `npm run build` ends with `scripts/load-budget.ts`: first load ≤ 370 KB JS (355 a warning: the target) and 32 KB CSS
 gzipped, with no three.js, MapLibre or feature sheet (the scene's taps, balloons, phrase picker and board load beside
 the 3D island); precache ≤ 600 files and 4.5 MiB (the museum and editor carried once used); caps for the share page, `/gym`, `/money`
-([finance](../finance.md#budgets)) and English. CI's Node 24 gzips ~0.4 % larger than Homebrew's: check a cap with
-`npx node@24 scripts/load-budget.ts`. Timing: [perf.md](perf.md#measuring).
+([finance](../finance.md#budgets)) and English. CI's Node 24 gzips ~0.4 % larger than Homebrew's, so off CI's zlib
+it runs itself under npx's cached Node 24 (`npx -y node@24` fetches it once; offline, sizes ×1.005). Timing:
+[perf.md](perf.md#measuring).
 
 ## Unused assets
 `npm run unused` (read-only: safe/used/unsure); confirm with `npm run unused:probe -- <port> /tmp/seen.txt` against

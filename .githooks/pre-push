@@ -1,7 +1,8 @@
 #!/bin/sh
 # Blocks a push whose checks are red (docs/ops/testing.md "Before you push"). A push that changes app/ runs
 # `npm run verify -- --push <sha> <base>` in app/ on the working tree (uncommitted changes under app/ are named in a
-# warning): every check and, when the push changed what it reads, the build; nothing for the app/ tree the last green
+# warning): every check and, when the push changed what it reads, the build; for a push changing src/ or e2e/, its
+# specs in Chromium and WebKit on mbp3 (SKIP_E2E=1 skips them); nothing for the app/ tree the last green
 # verify of this checkout ran on, and only the tests the files reach when a rebase brought only files the push didn't
 # change (scripts/verifyPlan.ts). One that changes only docs/ or README.md runs the docs check. Its own exit
 # code, never a pipe's. And the repo's growth: the blobs new to the remote, over 10 MB a warning, over 50 MB refused

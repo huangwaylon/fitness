@@ -9,14 +9,17 @@
 //          brought, each verified by its own pusher and gated by CI) and none of them global: vitest on the tests
 //          those files and the push's reach (`vitest related`), and the docs check
 //   full   anything else: every step, the build when the push changed what the build reads
+// And the push's e2e (scripts/verifyE2e.ts, on mbp3): for every plan but a skip or a quick whose stamp ran them (the
+// rebase's commits were each gated by their pushers): `e2eDue`.
 
-/** The last green verify of a checkout: the commit and app/ tree it ran on, and whether the build was among its steps. */
-export type Stamp = { commit: string; tree: string; build: boolean };
+/** The last green verify of a checkout: the commit and app/ tree it ran on, whether the build was among its steps, and
+ *  whether the push's e2e were (or had nothing to run). */
+export type Stamp = { commit: string; tree: string; build: boolean; e2e?: boolean };
 export type PushPlan = { kind: 'skip' | 'build' | 'full' } | { kind: 'quick'; files: string[] };
 
 /** Files (repo paths) whose change can break what no import graph shows: the toolchain, the lockfile, the configs, the
  *  checks themselves, the static files tests read by path. Brought by a rebase, they mean a full verify. */
-const GLOBAL = /^app\/(package(-lock)?\.json|vite\.config\.ts|svelte\.config\.js|tsconfig\.json|knip\.json|playwright\.config\.ts|src\/no-network\.setup\.ts|src\/app\.d\.ts|scripts\/verify(Plan)?\.ts|static\/)/;
+const GLOBAL = /^app\/(package(-lock)?\.json|vite\.config\.ts|svelte\.config\.js|tsconfig\.json|knip\.json|playwright\.config\.ts|src\/no-network\.setup\.ts|src\/app\.d\.ts|scripts\/verify(Plan|E2e)?\.ts|static\/)/;
 
 /** Whether a changed file (repo path) is read by `npm run build`: not a spec, a unit test, a doc, the design sources,
  *  or a script the build doesn't run. */
@@ -37,3 +40,7 @@ export function pushPlan(stamp: Stamp | null, tree: string, ours: readonly strin
   if (needBuild && !stamp.build) return { kind: 'full' };
   return { kind: 'quick', files: [...new Set([...apart, ...ours])].filter((f) => /^app\/(src|scripts)\/.*\.(ts|svelte)$/.test(f)) };
 }
+
+/** Whether the push's e2e run: not for a plan from a stamp that ran them (`skip`, `build`: the same tree; `quick`: only
+ *  others' files apart, gated by their own pushers). */
+export const e2eDue = (plan: PushPlan, stamp: Stamp | null): boolean => !(stamp?.e2e && plan.kind !== 'full');

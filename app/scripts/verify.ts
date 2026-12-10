@@ -14,17 +14,22 @@
 //   vitest      npx vitest run (--quick: only the tests this branch's changes reach, `--changed` from where it left origin/main)
 //   quarantine  scripts/e2e-quarantine.ts: every quarantined test has an owner
 //   docs        scripts/docs-check.ts: the docs' links, anchors and paths, and the code's citations of them, resolve
-//   build       --build: npm run build (the headers, load-budget's precache limit)
-// No e2e: that's `npm run e2e:ci-like`.
+//   build       --build: npm run build (the headers, load-budget's limits, judged by Node 24's zlib as CI's)
+//   e2e         --push only, for a push changing app/src/** or app/e2e/** (scripts/verifyE2e.ts picks the specs, ~3 min
+//               of test time): logic mode, Chromium and WebKit, no retry, on mbp3 at the pushed commit (mbp3-run --tb:
+//               over the cable, unpushed is fine); mbp3 busy or away: here once the rest is green, on a free port.
+//               SKIP_E2E=1 leaves it out. The rest of the e2e: `npm run e2e:ci-like`.
 // A green run (not --quick) on a clean app/ leaves its stamp in the checkout's git dir (`verify-ok`: HEAD, its app/ tree,
 // whether it built): the hook then skips a push of that tree, and runs `quick` for one rebased onto commits that
 // touched none of its files (verifyPlan.ts).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { createServer } from 'node:net';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { git } from './ci.ts';
-import { buildReads, pushPlan, type Stamp } from './verifyPlan.ts';
+import { pickSpecs, specCost, type E2ePick } from './verifyE2e.ts';
+import { buildReads, e2eDue, pushPlan, type Stamp } from './verifyPlan.ts';
 
 const args = process.argv.slice(2);
 const lines = (s: string | null) => (s ? s.split('\n').filter(Boolean) : []);
@@ -43,6 +48,9 @@ let build = args.includes('--build');
 /** The push's plan (--push): the steps it runs, null for all; `related`, quick's files for vitest. */
 let only: string[] | null = null;
 let related: string[] = [];
+/** The push's e2e (--push): the specs picked, null when not due; `e2eOk`, what the stamp says of them. */
+let e2e: E2ePick | null = null;
+let e2eOk = false;
 const pushAt = args.indexOf('--push');
 const pushSha = pushAt >= 0 ? args[pushAt + 1] : '';
 const was = readStamp();
@@ -52,9 +60,22 @@ if (pushSha) {
   const apart = was && git('cat-file', '-e', `${was.commit}^{commit}`) !== null ? lines(git('diff', '--name-only', was.commit, pushSha, '--', '.')) : null;
   const plan = pushPlan(was, git('rev-parse', `${pushSha}:app`) ?? '', ours, apart);
   const at = was?.commit.slice(0, 9);
-  if (plan.kind === 'skip') {
+  if (!e2eDue(plan, was)) e2eOk = true;
+  else if (process.env.SKIP_E2E) console.log('verify: SKIP_E2E set: no e2e');
+  else {
+    const specs = lines(git('ls-tree', '--name-only', '--full-tree', pushSha, 'app/e2e/')).filter((f) => f.endsWith('.spec.ts')).map((f) => f.slice('app/'.length));
+    let timings: Record<string, number> = {};
+    try { timings = JSON.parse(git('show', `${pushSha}:app/e2e/timings.json`) ?? '{}'); } catch { /* none: each spec its guess */ }
+    e2e = pickSpecs(ours, specs, specCost(timings));
+    if (!e2e.specs.length) (e2e = null), (e2eOk = true);
+  }
+  if (plan.kind === 'skip' && !e2e) {
     console.log(`verify: app/ as verified at ${at}: nothing to run`);
     process.exit(0);
+  }
+  if (plan.kind === 'skip') {
+    console.log(`verify: app/ as verified at ${at}: the e2e`);
+    only = [];
   }
   if (plan.kind === 'build') {
     console.log(`verify: app/ as verified at ${at}, without the build: the build`);
@@ -73,7 +94,7 @@ for (const f of ['package.json', 'package-lock.json']) copyFileSync(f, join(deps
 // (three-dot: what this branch changed, not what origin/main did since)
 const since = quick ? git('merge-base', 'origin/main', 'HEAD') || 'origin/main' : '';
 
-type Step = { name: string; cmd: string[]; cwd?: string };
+type Step = { name: string; cmd: string[]; cwd?: string; env?: NodeJS.ProcessEnv };
 const relayKnip = existsSync('../relay/node_modules/.bin/knip');
 if (!relayKnip && !only) console.log('skip  knip-relay (no relay/node_modules: npm ci in relay/)');
 const steps: Step[] = [
@@ -86,6 +107,17 @@ const steps: Step[] = [
   { name: 'docs', cmd: ['node', 'scripts/docs-check.ts'] },
   ...(build ? [{ name: 'build', cmd: ['npm', 'run', 'build'] }] : []),
 ].filter((s) => !only || only.includes(s.name));
+
+// the e2e: on mbp3 (its own worktree at the pushed commit, its own build, --workers 4 a job); here when it says 75
+const pw = (specs: string[]) => ['npx', 'playwright', 'test', '--project=chromium', '--project=webkit', '--retries=0', '--workers=4', '--reporter=list', '--grep-invert', '@render|@quarantine', ...specs];
+const mbp3 = join(homedir(), '.local/bin/mbp3-run');
+let e2eHere = !!e2e && !existsSync(mbp3);
+if (e2e) {
+  const s = e2e.specs.map((f) => f.slice('e2e/'.length, -'.spec.ts'.length));
+  console.log(`e2e   ${s.length} spec(s), ~${Math.round(e2e.ms / 1000)} s of test time a browser: ${s.join(', ')}${e2e.left.length ? ` (over the budget: ${e2e.left.length} more)` : ''}`);
+  const remote = `npm run build >build.log 2>&1 || { tail -40 build.log; exit 1; }; E2E_RENDER=none ${pw(e2e.specs).map((a) => (/[|@]/.test(a) ? `'${a}'` : a)).join(' ')}`;
+  if (!e2eHere) steps.push({ name: 'e2e', cmd: [mbp3, '--tb', pushSha, 'app', remote], env: { ...process.env, MBP3_FALLBACK: 'local' } });
+}
 
 // the one sync, before the steps that read .svelte-kit/
 const sync = spawnSync('npx', ['svelte-kit', 'sync'], { encoding: 'utf8' });
@@ -107,16 +139,22 @@ const stop = () => {
 };
 process.on('SIGINT', () => { stop(); process.exit(130); });
 
-await Promise.all(steps.map((s) => new Promise<void>((done) => {
+/** Playwright's tally (`12 passed (1.1m)`, `1 failed`…), for the e2e's line. */
+const tally = (out: string) => out.split('\n').map((l) => l.trim()).filter((l) => /^\d+ (passed|failed|flaky|skipped|did not run)/.test(l)).join(', ');
+const run = (s: Step) => new Promise<void>((done) => {
   const t = performance.now();
-  const p = spawn(s.cmd[0], s.cmd.slice(1), { cwd: s.cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(s.cmd[0], s.cmd.slice(1), { cwd: s.cwd, env: s.env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   running.set(s.name, p);
   let out = '';
   p.stdout!.on('data', (d) => (out += d));
   p.stderr!.on('data', (d) => (out += d));
   p.on('close', (code) => {
     if (!running.delete(s.name) || failed) return done(); // stopped
-    if (code === 0) console.log(`ok    ${s.name.padEnd(11)}${secs(t)}`);
+    // (mbp3's slots full, it busier than this Mac, or away: here, after the rest)
+    if (s.name === 'e2e' && (code === 75 || code === 255)) {
+      e2eHere = true;
+      console.log(`e2e   not on mbp3 (${out.trim().split('\n').pop()}): here once the rest is green`);
+    } else if (code === 0) console.log(`ok    ${s.name.padEnd(11)}${secs(t)}${s.name.startsWith('e2e') ? `  ${s.name === 'e2e' ? 'on mbp3' : 'here'}, Chromium + WebKit: ${tally(out)}` : ''}`);
     else {
       failed = true;
       console.log(`FAIL  ${s.name.padEnd(11)}${secs(t)}  (${s.cmd.join(' ')})\n\n${out.trim()}\n`);
@@ -126,14 +164,27 @@ await Promise.all(steps.map((s) => new Promise<void>((done) => {
     }
     done();
   });
-})));
+});
+await Promise.all(steps.map(run));
+if (e2e && e2eHere && !failed) {
+  // (this checkout's build: this run's, else built now; the port free, never another checkout's server)
+  if (!steps.some((s) => s.name === 'build')) await run({ name: 'build', cmd: ['npm', 'run', 'build'] });
+  const free = (p: number): Promise<boolean> => new Promise((ok) => {
+    const sv = createServer().once('error', () => ok(false)).once('listening', () => sv.close(() => ok(true)));
+    sv.listen(p, '127.0.0.1');
+  });
+  let port = 4600;
+  while (port < 4700 && !(await free(port))) port++;
+  if (!failed) await run({ name: 'e2e-here', cmd: pw(e2e.specs), env: { ...process.env, E2E_RENDER: 'none', E2E_PORT: String(port) } });
+}
+if (e2e && !failed) e2eOk = true;
 stop();
-console.log(failed ? `verify: red (${secs(t0)})` : `verify: green, ${steps.length} steps in ${secs(t0)}${quick || related.length ? ' (vitest on the changes only)' : ''}`);
+console.log(failed ? `verify: red (${secs(t0)})` : `verify: green, ${steps.length + (e2eHere && !steps.some((s) => s.name === 'e2e') ? 1 : 0)} steps in ${secs(t0)}${quick || related.length ? ' (vitest on the changes only)' : ''}`);
 // the stamp: green, not --quick, on a clean app/ (the tree checked is HEAD's), and HEAD the commit pushed
 const head = git('rev-parse', 'HEAD');
 if (!failed && !quick && git('status', '--porcelain', '--', '.') === '' && head && (!pushSha || pushSha === head)) {
   const tree = git('rev-parse', 'HEAD:app');
   // (the build: run now, or by the stamp's run, as the push's own files were then: verifyPlan.ts quick)
-  if (tree) writeFileSync(stampFile, JSON.stringify({ commit: head, tree, build: build || (only !== null && !!was?.build) } satisfies Stamp));
+  if (tree) writeFileSync(stampFile, JSON.stringify({ commit: head, tree, build: build || (only !== null && !!was?.build), e2e: e2eOk } satisfies Stamp));
 }
 process.exit(failed ? 1 : 0);
