@@ -1545,9 +1545,11 @@ describe('the room\'s log (2026-11-22: what never reached webSocketClose, what i
   });
 
   it('room.shut: a replaced socket (with whose it was), a bad key, a socket silent before its hello', () => {
-    join(KEY_A);
+    const old = join(KEY_A);
     now += 3000;
     join(KEY_A);
+    // (what the replaced one still delivers goes nowhere: never shut again as a socket without its hello, R9c RB-L2)
+    room.message(old, JSON.stringify({ v: 3, kind: 'walk', to: [0, 0] }));
     join('d4'.repeat(16));
     const x = join();
     now += HELLO_MS;

@@ -12,6 +12,8 @@ import { served } from './weather.ts';
 export interface Meta {
   who: Who | null;
   opened: number;
+  /** Replaced by a newer hello of its device (its `opened` kept for room.close's secs): let go, as `opened` 0 is. */
+  gone?: true;
   v?: LiveV;
   /** The socket's own id (made at open, 2026-11-05): a walk's order is its socket's (admit). */
   sk?: string;
@@ -339,7 +341,7 @@ export class RoomCore<S extends Sock> {
     const now = this.io.now();
     const meta = this.io.meta(s);
     // a socket let go (swept, or making room) before its hello: whatever it says now goes nowhere
-    if (!meta || (!meta.who && meta.opened === 0)) return;
+    if (!meta || (!meta.who && (meta.opened === 0 || meta.gone))) return;
     // heard from: not silent (sweepSilent)
     if (meta.who && now - (meta.hd ?? 0) >= HEARD_EVERY_MS) this.io.setMeta(s, { ...meta, hd: now });
     const msg = parseClient(raw);
@@ -474,7 +476,7 @@ export class RoomCore<S extends Sock> {
     for (const old of was) {
       // drop it from the room first, so its close doesn't announce me gone
       const om = this.io.meta(old);
-      this.io.setMeta(old, { who: null, opened: om?.opened ?? 0 });
+      this.io.setMeta(old, { who: null, opened: om?.opened ?? 0, gone: true });
       this.shut(old, CLOSE.replaced, 'replaced', om);
     }
     const t = this.io.now();
@@ -664,7 +666,7 @@ export class RoomCore<S extends Sock> {
     for (const s of this.io.sockets()) {
       const m = this.io.meta(s);
       if (!m || m.who) continue;
-      if (m.opened === 0) continue; // already let go
+      if (m.opened === 0 || m.gone) continue; // already let go
       const due = m.opened + HELLO_MS;
       if (due <= now) {
         this.io.setMeta(s, { who: null, opened: 0 });
@@ -682,7 +684,7 @@ export class RoomCore<S extends Sock> {
     // (a ticketed one never: it proved a key before it got here, and has its hello's time like any)
     const waiting = this.io.sockets().filter((s) => {
       const m = this.io.meta(s);
-      return m && !m.who && m.opened !== 0 && !m.tk;
+      return m && !m.who && m.opened !== 0 && !m.gone && !m.tk;
     }).sort((x, y) => this.io.meta(x)!.opened - this.io.meta(y)!.opened);
     let n = 0;
     while (waiting.length - n >= MAX_PENDING) {
