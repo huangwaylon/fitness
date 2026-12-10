@@ -34,11 +34,14 @@ const node24 = (): string | null => {
   const r = spawnSync('npx', ['-y', 'node@24', '-p', 'process.execPath'], { encoding: 'utf8', timeout: 180_000 });
   return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null;
 };
-if (!/motley/.test(process.versions.zlib ?? '')) {
+// (once: the run under Node 24 never runs itself again, whatever its zlib says. Node 24.24's bundled zlib is `1.4-…`,
+// not `motley`: on mbp3, 2026-12-10, each run re-ran itself under the same binary, hundreds deep, load 600)
+const ON_24 = process.version.startsWith('v24.');
+if (!ON_24 && !/motley/.test(process.versions.zlib ?? '') && !process.env.LOAD_BUDGET_RERUN) {
   const bin = node24();
   if (bin) {
     console.log(`load-budget: zlib ${process.versions.zlib}, not CI's: under Node 24 (${bin.replace(homedir(), '~')})`);
-    const r = spawnSync(bin, [import.meta.filename, ...process.argv.slice(2)], { stdio: 'inherit' });
+    const r = spawnSync(bin, [import.meta.filename, ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, LOAD_BUDGET_RERUN: '1' } });
     if (r.status !== null) process.exit(r.status);
   }
 }
@@ -108,7 +111,7 @@ const LAZY_SOURCES = [
 ];
 
 /** 1 on CI's zlib (Node's bundled one); else (no Node 24 to run under) a little over the ~0.4 % it gzips larger. */
-const ZLIB_SCALE = /motley/.test(process.versions.zlib ?? '') ? 1 : 1.005;
+const ZLIB_SCALE = ON_24 || /motley/.test(process.versions.zlib ?? '') ? 1 : 1.005;
 /** Bytes gzipped, as CI's zlib would size them. */
 const gzLen = (b: Buffer | string): number => Math.ceil(gzipSync(b).length * ZLIB_SCALE);
 const base = (process.env.BASE_PATH ?? '').replace(/\/$/, '');
