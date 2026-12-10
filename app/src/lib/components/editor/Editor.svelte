@@ -110,7 +110,7 @@
 
   function send(next: Layout): number {
     const now = store.current;
-    const ops = opsBetween(now, next, store.stamp());
+    const ops = opsBetween(now, next, store.stamp(), me);
     if (!ops.length) return 0;
     const took = store.apply(ops);
     sent += took.length;

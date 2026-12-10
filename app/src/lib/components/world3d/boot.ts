@@ -10,7 +10,8 @@ import { DEVICE, localKV, readJson } from '#lib/sync/storage.ts';
 
 /** After `shown`, the frames are watched this much longer (the follow-up frames: the shadows, the flourishes' warm-up). */
 const SETTLE_MS = 1000;
-/** A watch not over by then is let go, unreported (it asks for a frame each display frame while it runs). */
+/** A watch not over this long after it began (or the page came to the front) is let go, unreported (it asks for a
+ *  frame each display frame while it runs). */
 const WATCH_MAX_MS = 30_000;
 
 export interface BootReport {
@@ -303,7 +304,7 @@ export function watchBoot(extra: (m: Clocked) => Pick<BootReport, 'progs' | 'pro
   if (back) returned = true;
   launched = true;
   // (hidden before the mount: a reload out of sight, its marks time away; the watch itself ends at a hide)
-  const clock = createBootClock(), sw = swState(), hid = pageHid() || document.hidden;
+  const clock = createBootClock(), sw = swState(), hid = pageHid() || document.hidden, began = performance.now();
   let raf = 0;
   const stop = () => {
     cancelAnimationFrame(raf);
@@ -318,7 +319,8 @@ export function watchBoot(extra: (m: Clocked) => Pick<BootReport, 'progs' | 'pro
     // (a sheet over the island before it stood whole: no engine frame comes, so no `shown`; the watch ends there, or
     // it would ask for a frame under the sheet each display frame, e2e/sheet-idle)
     clock.tick(t, paused());
-    if (clock.spoiled() || t > WATCH_MAX_MS) return stop();
+    // (the watch's own age, from its start or the page's front if it began out of sight: `t` is the page's)
+    if (clock.spoiled() || t - Math.max(began, frontAt ?? began) > WATCH_MAX_MS) return stop();
     if (!clock.done()) return void (raf = requestAnimationFrame(loop));
     stop();
     if (back) {

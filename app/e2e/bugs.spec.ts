@@ -4,7 +4,7 @@
 // flowers. Each keeps clear of every control and is a ずかん find, never ベル. `?critter=<id>` brings one on at once.
 import { expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
-import { BUTTONS, critter, geo, isOut, loaded3d, mid, quiet, tapAt, tapBox, type W3 as World3, openDemo } from './island.ts';
+import { BUTTONS, critter, geo, isOut, loaded3d, mid, pointOn, quiet, tapAt, tapBox, type W3 as World3, openDemo } from './island.ts';
 import { CATCH_LINES } from '../src/lib/world/catchLines.ts';
 import { PERCH_3D, REAR_MS, type Perch } from '../src/lib/world/critters.ts';
 import { hudBells } from './hud.ts';
@@ -73,6 +73,23 @@ test('a tap on my villager sends a flea hopping off into the grass; a tap on it 
   await page.waitForTimeout(2600); // its first hop lands in the grass
   await tapBug(page, 'flea');
   await expect(page.locator('[data-fx="catch"]')).toContainText(said('flea'));
+});
+
+// (critters.svelte.ts fromBush, from SceneTaps' bush tap: dead for weeks once, when the tap passed the bush's x for its id)
+test('a shaken bush lets a bug out (its 1 in 3 dice, loaded for the tap)', async ({ page }) => {
+  // (Math.random through a queue the test fills: the bush's dice are the critters' Math.random)
+  await page.addInitScript(() => {
+    const real = Math.random, w = window as { __dice?: number[] };
+    Math.random = () => w.__dice?.shift() ?? real();
+  });
+  await open(page, '&date=2026-07-10T12:00');
+  await quiet(page);
+  const bugsOut = () => page.evaluate(() => (window as unknown as { __world3d: World3 }).__world3d.critters().filter((c) => c.water === null && !c.gone).length);
+  expect(await bugsOut()).toBe(0);
+  const p = (await pointOn(page, 'bush', 'plumeria-w'))!;
+  await page.evaluate(() => ((window as { __dice?: number[] }).__dice = Array(40).fill(0.05)));
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(bugsOut).toBe(1);
 });
 
 // (a bug on a trunk netted where it's drawn: the 3D perch test below; where each kind is: critters.test)

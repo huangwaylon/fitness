@@ -754,6 +754,8 @@ export class Engine {
     const token = this.#token, wrap = ++this.#wrapToken, key = a.key;
     const stale = () =>
       token !== this.#token || wrap !== this.#wrapToken || a.key !== key || this.#decks[this.#front] !== a || document.hidden;
+    // stale: the wrap let go only while it's still this one's (a newer track's own hand-off, its timer, are left be)
+    const bail = () => void (wrap === this.#wrapToken && this.#cancelWrap());
     this.#wrapping = true;
     b.gain.gain.cancelScheduledValues(0);
     b.gain.gain.value = 0;
@@ -765,11 +767,11 @@ export class Engine {
       await loaded;
     }
     const tail = (Number.isFinite(b.el.duration) ? b.el.duration : a.el.duration) - end;
-    if (stale() || !(tail > 1)) return void (this.#wrapping = false);
+    if (stale() || !(tail > 1)) return void (wrap === this.#wrapToken && (this.#wrapping = false));
     // wait until the playing deck is inside the copy
     const toTail = end + WRAP.into - a.el.currentTime;
     if (toTail > 0) await wait(toTail * 1000);
-    if (stale()) return this.#cancelWrap();
+    if (stale()) return bail();
     let lag = 0.03; // the incoming deck's start-up delay, learnt on each try
     let target = wrapTarget(a.el.currentTime, end, tail - 1);
     if (target === null) {
@@ -784,11 +786,11 @@ export class Engine {
     try {
       await b.el.play();
     } catch {
-      return this.#cancelWrap();
+      return bail();
     }
     for (let i = 0; i < WRAP.tries; i++) {
       await wait(50);
-      if (stale()) return this.#cancelWrap();
+      if (stale()) return bail();
       target = wrapTarget(a.el.currentTime, end, tail - 0.4);
       if (target === null) break;
       const off = target - b.el.currentTime;
@@ -797,7 +799,7 @@ export class Engine {
       b.el.currentTime = target + lag;
       await firstEvent(b.el, ['seeked'], 250);
     }
-    if (stale()) return this.#cancelWrap();
+    if (stale()) return bail();
     const now = ctx.currentTime;
     const ga = a.gain.gain, gb = b.gain.gain;
     gb.cancelScheduledValues(0);

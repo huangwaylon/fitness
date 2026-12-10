@@ -494,6 +494,27 @@ describe('a room’s music (places.ts)', () => {
   });
 });
 
+describe('the loop hand-off (session.ts WRAP)', () => {
+  it('a hand-off gone stale in its tail wait (a door’s track meanwhile) leaves the new track’s own hand-off armed', async () => {
+    const { e, decks } = await unlocked();
+    void e.setTrack('sunny/10', { ...HOUR, end: 100 });
+    await settle();
+    const hourDeck = decks.find((d) => !d.paused)!, other = decks.find((d) => d !== hourDeck)!;
+    hourDeck.currentTime = 99; // a second before its period's end: the idle deck readies the copy
+    hourDeck.fire('seeked');
+    await vi.advanceTimersByTimeAsync(0);
+    other.fire('loadedmetadata');
+    await vi.advanceTimersByTimeAsync(0); // waiting ~1.1 s for the tail
+    const ROOM: MusicTrack = { file: 'places/shop.m4a', start: 0, end: 50 };
+    void e.setTrack('place/shop', ROOM, true, 'door');
+    await settle(); // the old hand-off wakes in here, stale
+    expect([e.track, other.paused]).toEqual(['place/shop', false]);
+    other.currentTime = 47; // the room's track near its own end when its hand-off's timer comes
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(hourDeck.src).toBe(other.src); // its copy being readied on the idle deck
+  });
+});
+
 describe('a shared stage’s song (`from`: docs/sound-sync.md)', () => {
   const SONG: MusicTrack = { file: 'kk/kk-march.m4a', start: 0 };
   it('starts where the song is now, the offset taken after a slow fetch', async () => {

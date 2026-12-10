@@ -343,16 +343,18 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     from: Cam;
     to: Cam;
     done: () => void;
+    /** Only once it's there (never when the next move cuts it short). */
+    arrived?: () => void;
   }
   let focus: { back: { z: number; k: number; x: number } } | null = null, move: Move | null = null;
   /** NH's dolly: a cubic in and out. */
   const camNow = (): Cam => ({ z: camZ, k: zoomK, fk, x: fx, y: fy, pitch: fpitch, drop: fdrop });
-  function moveTo(to: Cam, ms: number): Promise<void> {
+  function moveTo(to: Cam, ms: number, arrived?: () => void): Promise<void> {
     move?.done();
     vel = 0;
     settling = false;
     return new Promise((done) => {
-      move = { t0: now(), ms: Math.max(1, ms), from: camNow(), to, done };
+      move = { t0: now(), ms: Math.max(1, ms), from: camNow(), to, done, arrived };
       activity('move', ms + 100);
     });
   }
@@ -371,6 +373,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     aim();
     if (k >= 1) {
       move = null;
+      m.arrived?.();
       m.done();
       return false;
     }
@@ -395,7 +398,8 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   function restore(ms = 600): Promise<void> {
     if (!focus) return Promise.resolve();
     const back = focus.back;
-    return moveTo({ ...camNow(), z: back.z, k: back.k, fk: 0 }, ms).then(() => {
+    // (cut short by a focus move, it never arrives: that one frames now, the focus kept for the next restore)
+    return moveTo({ ...camNow(), z: back.z, k: back.k, fk: 0 }, ms, () => {
       focus = null;
       camZ = rawZ = back.z;
       zoomK = rawK = back.k;

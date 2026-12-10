@@ -5,7 +5,7 @@
   // not fit where the home stands (its door stays put: model.ts originOf) is refused here, so the island stays valid;
   // the change goes out as the home's `h` op (store/layout.svelte.ts), every phone's island and the editor live.
   import Icon from '../ui/Icon.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
   import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
   import PICK from '#lib/layout/homes-picker.json' with { type: 'json' };
@@ -42,10 +42,10 @@
     return j < 0 ? '' : cell((j % cols) * step + PICK.pad, PICK.iconY + Math.floor(j / cols) * step + PICK.pad, PICK.icon, px);
   };
 
-  // the look being chosen (from the home's own)
+  // the look being chosen (from the home's own as it opens: an island change landing meanwhile keeps the choice)
   let style = $state<HomeStyle>({ m: 'campsite' });
   $effect(() => {
-    if (open) style = { ...islandLayout.home(who) };
+    if (open) style = untrack(() => ({ ...islandLayout.home(who) }));
   });
   const wall = $derived(partOf('wall', style.w));
   const roof = $derived(partOf('roof', style.r));

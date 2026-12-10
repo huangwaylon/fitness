@@ -188,8 +188,9 @@ export function doorOf(layout: Layout, o: Obj): { at: [number, number]; tiles: [
 // ---- from one layout to another (the editor's save, an import) ------------------------------------------------------
 
 /** The ops that turn layout `a` into `b`, at `at` (each its own time, so a burst keeps its order): the chunks that
- *  differ, the objects added, moved or turned, and removed, the homes' looks that changed (only `mine` when given). */
-export function opsBetween(a: Layout, b: Layout, at: number): LayoutOp[] {
+ *  differ, the objects added, moved or turned, and removed, the homes' looks that changed (only `mine` when given: a
+ *  home's look is its owner's alone, contract/layout.ts scopeMayWrite). */
+export function opsBetween(a: Layout, b: Layout, at: number, mine?: Who): LayoutOp[] {
   const out: LayoutOp[] = [];
   let t = at;
   for (let i = 0; i < CHUNKS_X * CHUNKS_Z; i++) {
@@ -204,7 +205,7 @@ export function opsBetween(a: Layout, b: Layout, at: number): LayoutOp[] {
   for (const id of a.objects.keys()) if (!b.objects.has(id)) out.push({ sc: 'o', id, at: t++, rm: true });
   for (const who of ['A', 'B', 'G'] as const) {
     const x = a.homes[who], y = b.homes[who];
-    if (x.m === y.m && x.w === y.w && x.r === y.r && x.d === y.d && x.f === y.f) continue;
+    if ((mine && who !== mine) || x.m === y.m && x.w === y.w && x.r === y.r && x.d === y.d && x.f === y.f) continue;
     out.push({ sc: 'h', id: `h${who}`, at: t++, m: y.m, ...(y.w ? { w: y.w } : {}), ...(y.r ? { r: y.r } : {}), ...(y.d ? { d: y.d } : {}), ...(y.f !== undefined ? { f: y.f } : {}) });
   }
   return out;
@@ -269,7 +270,8 @@ export function fromJson(j: unknown): Layout | null {
   const homes = { ...DEFAULT_HOMES };
   for (const who of ['A', 'B', 'G'] as const) {
     const h = o.homes?.[who];
-    if (h && typeof h.m === 'string') homes[who] = { m: h.m, ...(h.w ? { w: String(h.w) } : {}), ...(h.r ? { r: String(h.r) } : {}), ...(h.d ? { d: String(h.d) } : {}) };
+    if (h && typeof h.m === 'string')
+      homes[who] = { m: h.m, ...(h.w ? { w: String(h.w) } : {}), ...(h.r ? { r: String(h.r) } : {}), ...(h.d ? { d: String(h.d) } : {}), ...(Number.isInteger(h.f) && h.f! >= 0 && h.f! <= 3 ? { f: h.f } : {}) };
   }
   return new Layout(codes, objects, homes);
 }

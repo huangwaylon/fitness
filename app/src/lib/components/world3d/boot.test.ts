@@ -80,6 +80,37 @@ describe('the launch clock (perf.boot)', () => {
     }
   });
 
+  it('a return more than 30 s into the page is watched to its end and logged (perf.back): the watch’s age, not the page’s', async () => {
+    vi.resetModules();
+    const logged: string[] = [];
+    vi.doMock('#lib/sync/log.ts', async (real) => ({ ...(await real<typeof import('#lib/sync/log.ts')>()), log: (k: string) => void logged.push(k), pageHid: () => false }));
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('document', { hidden: false, addEventListener() {}, removeEventListener() {} });
+    try {
+      const { watchBoot: watch } = await import('./boot.ts');
+      const x = () => ({ progs: 1, fieldsMs: 0, fields: 'cache' as const });
+      watch(x, () => false)!.stop(); // the launch
+      frames.length = 0;
+      vi.spyOn(performance, 'now').mockReturnValue(40_000); // back from a room 40 s into the page
+      const w = watch(x, () => false)!;
+      expect(w.back).toBe(true);
+      w.clock.mount(40_000);
+      w.clock.frame(40_010, 40_020, 'link');
+      w.clock.loaded(40_030);
+      for (const t of [40_033, 40_050]) frames.shift()?.(t);
+      w.clock.frame(40_060, 40_070, null);
+      for (const t of [40_083, 40_600, 41_100]) frames.shift()?.(t);
+      expect(logged).toEqual(['perf.back']);
+      expect(frames).toHaveLength(0);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+      vi.doUnmock('#lib/sync/log.ts');
+    }
+  });
+
   it('counts the models from the network, and reads the service worker', () => {
     expect(modelFetches([
       { name: 'https://x/room/world3d/tree.glb?v=3', transferSize: 0 },

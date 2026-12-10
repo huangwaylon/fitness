@@ -1,6 +1,7 @@
 // What changed between two layouts (docs/island-layout.md "API for the 3D scene"), pure: the terrain chunks to
 // rebuild (a paint stroke touches one or two) and the objects to add, move (or turn, or restyle) and remove, so the
-// scene changes only those. A home whose style changed counts as moved (its model and footprint follow the style).
+// scene changes only those. A home whose style changed (or its facing, its owner's look too) counts as moved (its model
+// and footprint follow the style).
 import { CHUNKS_X, CHUNKS_Z, chunkString } from './grid.ts';
 import { WHO_OF_HOME } from './homes.ts';
 import type { Layout, Obj } from './model.ts';
@@ -14,7 +15,7 @@ export interface LayoutDiff {
 
 const sameStyle = (a: Layout, b: Layout, who: 'A' | 'B' | 'G') => {
   const x = a.homes[who], y = b.homes[who];
-  return x.m === y.m && x.w === y.w && x.r === y.r && x.d === y.d;
+  return x.m === y.m && x.w === y.w && x.r === y.r && x.d === y.d && x.f === y.f;
 };
 
 export function diffLayouts(a: Layout, b: Layout): LayoutDiff {

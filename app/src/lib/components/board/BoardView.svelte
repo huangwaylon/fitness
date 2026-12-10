@@ -66,7 +66,8 @@
   let edge = $state<HTMLElement>();
   /** Frame the face (again): under the HUD (or, writing, the visible part's top) and above the controls. */
   async function frame(ms: number) {
-    if (mode !== '3d' || !three?.focus || !bar || !root) return;
+    // (closing: the camera on its way back, never framed here again: the keyboard still going down, iOS's scroll)
+    if (leaving || mode !== '3d' || !three?.focus || !bar || !root) return;
     const [fx, fz] = inFront(at, FACE.z * BOARD_S);
     // in the canvas's px (the 3D island's: the engine frames in them; iOS's scroll moves it with the page)
     const c = (document.querySelector('[data-w3d]') ?? root).getBoundingClientRect();

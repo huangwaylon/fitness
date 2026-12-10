@@ -181,6 +181,16 @@ describe('the ops over it', () => {
     const again = layoutOf(ops.map((o) => as('A', o)));
     expect(toJson(again)).toEqual(toJson(b));
   });
+  test('an export with a turned home imports as it was; an import sends only my home’s look', () => {
+    const a = defaultLayout();
+    const turned = withChanges(a, { homes: { B: { ...a.homes.B, f: 1 } } });
+    const back = fromJson(JSON.parse(JSON.stringify(toJson(turned))))!;
+    expect([back.homes.B.f, back.objects.get('home-B')!.f]).toEqual([1, 1]);
+    expect(opsBetween(turned, back, T0)).toEqual([]);
+    // over an island with B's home unturned: A's editor sends no h op for it (the record takes only the owner's)
+    expect(opsBetween(a, back, T0, 'A').filter((o) => o.sc === 'h')).toEqual([]);
+    expect(opsBetween(a, back, T0, 'B').filter((o) => o.sc === 'h')).toEqual([expect.objectContaining({ id: 'hB', f: 1 })]);
+  });
   test('JSON round-trips and refuses junk', () => {
     const j = toJson(defaultLayout());
     expect(toJson(fromJson(JSON.parse(JSON.stringify(j)))!)).toEqual(j);

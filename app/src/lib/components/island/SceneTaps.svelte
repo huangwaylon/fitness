@@ -301,9 +301,6 @@
     const s = SCENERY.find((t) => t.id === id);
     return s ? { x: s.x, z: s.z, h: s.h } : null;
   }
-  /** A shaken bush lets a bug out now and then (critters.svelte.ts' hook, at the bush: world x, z and the height of its top). */
-  const bushBug = (x: number, z: number, lift: number) =>
-    (critters as unknown as { fromBush?: (x: number, z: number, lift: number) => void } | undefined)?.fromBush?.(x, z, lift);
 
   /** Whether the click comes from the pointerdown that closed a tree's popup (IslandScene marks it in the capture phase,
    *  before this sees the pointerdown): that tap only closes it. */
@@ -507,7 +504,7 @@
     turnTo(b.x);
     echo3d(id);
     spawn({ kind: 'bush', x: b.x, y: b.z, lift: b.h * 0.62, v: shed(season) });
-    bushBug(b.x, b.z, b.h * 0.7);
+    critters?.fromBush(id); // now and then a bug flies out (critters.svelte.ts)
     sceneSfx('bush');
   }
 

@@ -8,7 +8,7 @@
 // keyboard and its bar) and checks the field and its controls lie in the visible part, the face above them;
 // `SHOTS=<dir>` writes `board-keyboard.png`.
 import { expect, test, type BrowserContext, type Page, PINNED_DATE } from './fixtures.ts';
-import { boardUnseen, islandUp, tapBoard } from './island.ts';
+import { boardUnseen, islandUp, settled, tapBoard, w3 } from './island.ts';
 import { RELAY_ORIGIN } from './relay.ts';
 import { KEYBOARD_PX, aboveKeyboard, fakeKeyboard, keyboard } from './keyboard.ts';
 import { hudMenu } from './hud.ts';
@@ -292,5 +292,31 @@ test('writing with the keyboard up: the field, its controls and the face with th
   expect(await drawn(page)).toEqual(['やっぱり やめ', text]);
   await view(page).getByRole('button', { name: 'キャンセル' }).click();
   expect(await drawn(page)).toEqual([text]);
+});
+
+// (engine.ts restore: a focus move cutting into it, BoardView's re-frame as the visible part changed, used to leave the
+// camera in the board's framing with no focus to go back from, till the island remounted)
+test('the keyboard still going down as the board closes (a note just posted): the camera comes back exactly where it was', async ({ page }) => {
+  await fakeKeyboard(page);
+  await page.goto(`?demo&date=${DATE}`);
+  await islandUp(page);
+  await settled(page);
+  const cam = () => w3(page, (w) => w.view());
+  const was = await cam();
+  await openBoard(page);
+  await expect(view(page)).toHaveAttribute('data-board-view', '3d');
+  await expect(view(page)).toHaveAttribute('data-ready', 'true', { timeout: 10_000 });
+  await view(page).getByRole('button', { name: '書き込む' }).click();
+  await view(page).getByRole('textbox', { name: 'メモ' }).fill('またね');
+  await keyboard(page, KEYBOARD_PX);
+  await view(page).getByRole('button', { name: '貼る' }).click();
+  // 戻る at once, iOS's keyboard (the field blurred) still on its way down: the visible part changes as the camera
+  // dollies back
+  await view(page).getByRole('button', { name: '戻る' }).click();
+  await keyboard(page, 0);
+  await expect(view(page)).toBeHidden();
+  await settled(page);
+  const now = await cam();
+  for (const k of ['camZ', 'zoom', 'camX'] as const) expect(Math.abs(now[k] - was[k]), k).toBeLessThan(0.5);
 });
 

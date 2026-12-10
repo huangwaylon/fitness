@@ -801,11 +801,10 @@ export function useCritters(w: World, o: {
       return spawnBug('flea', { from: { x, z, lift: 34 }, area: { x0: x - 90, x1: x + 90, z0: z - 50, z1: z + 16, l0: 0, l1: 0 }, stay });
     }
 
-    /** A shaken bush lets a bug out now and then (SceneTaps' bush tap: its scenery id, 'hedge-<i>', or the hedge's
-     *  index): it flutters round that bush. */
-    function fromBush(which: string | number) {
+    /** A shaken bush lets a bug out now and then (SceneTaps' bush tap: its scenery id or 'hedge-<i>'): it flutters
+     *  round that bush. */
+    function fromBush(id: string) {
       if (bugs.length >= MAX_BUGS) return;
-      const id = typeof which === 'number' ? `hedge-${which}` : which;
       const b = bushes().find((s) => s.id === id);
       if (!b) return;
       const { month, hour } = jst(now());
@@ -1234,6 +1233,6 @@ export type Critters = {
   onCritter(px: number, py: number): boolean;
   fromRock(x?: number, z?: number): void;
   fromVillager(): void;
-  fromBush(which: string | number): void;
+  fromBush(id: string): void;
 };
 

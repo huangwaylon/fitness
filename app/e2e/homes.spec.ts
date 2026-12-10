@@ -103,6 +103,32 @@ test('いえを かえる: うめ picks a Japanese house for hers; the other pho
   await expect.poll(facing).toBe((f0 + turns) % 4);
 });
 
+// (HomePicker once took the look afresh on every island change, the half-picked one lost: the partner at /editor, a
+// queued row landing, another tab)
+test('いえを かえる keeps the look being picked while an island change lands', async ({ context }) => {
+  const b = await context.newPage();
+  await openRoom(b, 'B', 'B');
+  await b.locator('[data-home-look]').click();
+  await b.locator('[data-shape="NC"]').click();
+  await expect(b.locator('[data-shape="NC"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(b.locator('[data-home-choose]')).not.toHaveAttribute('aria-disabled', 'true');
+  // ウェイ's tab moves the rock (an op in the demo's shared storage: a storage event in うめ's)
+  const a = await context.newPage();
+  await a.goto(`${Q}&as=A`);
+  await a.waitForFunction(() => (window as unknown as { __layout?: unknown }).__layout);
+  type L = { __layout: { obj(id: string): { k: string; x: number; z: number; f: number } | null } };
+  const rockX = (p: Page) => p.evaluate(() => (window as unknown as L).__layout.obj('rock')?.x);
+  const x0 = await rockX(b);
+  await a.evaluate(() => {
+    const ops = JSON.parse(localStorage.getItem('island-demo.layout') ?? '[]') as { at: number }[];
+    const at = Math.max(Date.now(), ...ops.map((o) => o.at + 1)), r = (window as unknown as L).__layout.obj('rock')!;
+    localStorage.setItem('island-demo.layout', JSON.stringify([...ops, { sc: 'o', id: 'rock', at, k: r.k, x: r.x + 1, z: r.z, f: r.f, who: 'A' }]));
+  });
+  await expect.poll(() => rockX(b)).toBe(x0! + 1);
+  await expect(b.locator('[data-shape="NC"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(b.locator('[data-home-choose]')).not.toHaveAttribute('aria-disabled', 'true');
+});
+
 // ---- on a record (e2e/record.ts): a paired phone sends the real way, the record checks and keeps it, a phone opening
 // later reads it there (2026-11-03: the edit tray took the tent's room in every home, so うめ's and the guest's arranging
 // never left the phone) ----
