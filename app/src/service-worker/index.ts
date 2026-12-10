@@ -9,6 +9,7 @@ import { openApp, showPush } from './notify.ts';
 import { boundedCache as bounded } from './bounded.ts';
 import { blobCache, type FileStore } from './blobCache.ts';
 import { fetchWithin, netOrSaved } from './netFallback.ts';
+import { savedFile } from '../lib/offline/store.ts';
 import { swCounter, SW_COUNTS_CACHE } from './counts.ts';
 import { HIKE_PHOTO_PENDING, isOwnPhotoUrl, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING, ownPhotoEvict, ownPhotoFetch } from './caches.ts';
 import { artEvict, foodImgEvict, fetchKeep, MAP_META_CACHE, PHOTO_CAP_BYTES, PHOTO_FRESH_MS, TILE_CAP_BYTES, TILE_CAP_N, TILE_FRESH_MS, LIVE_KEY, liveShells, bytesEvict, carried, isSavedArea, SAVE_HEADER, saveFetch, savedTile, carryPlan, isGuidePhoto, isTileJson, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, FOOD_CACHE, foodImgFetch, ENGLISH_CACHE, englishFetch, isEnglishData, isFoodImg, placePicEvict, offlineMiss, isPlacePic, placePicFetch, ROOM_INDEX, SHELL, foodFetch, roomEvict, roomFiles, type RoomIndex, isAudio, isShellOf, fetchShared, staleFonts, isFoodData, isCritterArt, isDecorArt, isFont, isRoomAsset, isVillagerArt, installStatics, copyChunks, dedupeShells, keepShell, marked, netLog, type Steps, checkShell, checkLog, CHECK_MS, type Checked, freshNow, fromOlder, FRESH_KEY, STATIC_HASHES, type StaticFile, lruEvict, olderDroppable, olderShells, precachable, staleCaches, staleUse, warmable } from './caches.ts';
@@ -182,8 +183,8 @@ function island(): void {
   const placePicUsed = boundedCache(PLACE_PIC_FILES, '__place-pic-index', (idx, now) => placePicEvict(idx, now));
   const ownPhotoUsed = boundedCache(OWN_PHOTO_CACHE, '__own-photo-index', (idx) => ownPhotoEvict(idx));
 
-  /** The saved areas' caches (offline phase B, lib/offline/save.ts), listed again at most every 2 s (a burst of tiles
-   *  asks once). */
+  /** The saved areas' caches from before 12-10 (lib/offline/store.ts holds them now; areas.svelte.ts moves an old one
+   *  over), listed again at most every 2 s (a burst of tiles asks once): looked in after the store, till none is left. */
   let areas: { at: number; names: Promise<string[]> } | null = null;
   const savedAreas = (): Promise<string[]> => {
     if (!areas || Date.now() - areas.at > 2000) areas = { at: Date.now(), names: caches.keys().then((k) => k.filter(isSavedArea), () => []) };
@@ -196,7 +197,7 @@ function island(): void {
   async function serveTile(event: FetchEvent, key: string): Promise<Response> {
     const seen = TILE_FILES;
     if (event.request.headers.has(SAVE_HEADER)) return saveFetch(event.request, seen, key, (r) => fetch(r));
-    const saved = await savedTile(caches, await savedAreas(), key);
+    const saved = (await savedFile(key)) ?? (await savedTile(caches, await savedAreas(), key));
     if (saved) return saved;
     // offline, a tile neither saved nor seen isn't asked of the network at all (a map past its saved area)
     return swrFetch(event.request, seen, (r) => (self.navigator.onLine === false ? Promise.reject(new TypeError('offline')) : fetch(r)), (p) => event.waitUntil(p), { key, freshMs: TILE_FRESH_MS, used: (k, n) => event.waitUntil(tileUsed(k, n).catch(() => {})) });
@@ -306,7 +307,7 @@ function island(): void {
       if (tile) event.respondWith(serveTile(event, tile));
       else if (isTileJson(url)) {
         event.respondWith(caches.open(MAP_META_CACHE).then((cache) => tileJsonFetch(req, cache, (r) => fetch(r), (p) => event.waitUntil(p))).catch(() => null)
-          .then(async (res) => (res?.ok ? res : ((await savedTile(caches, await savedAreas(), req.url)) ?? res ?? Response.error()))));
+          .then(async (res) => (res?.ok ? res : ((await savedFile(req.url)) ?? (await savedTile(caches, await savedAreas(), req.url)) ?? res ?? Response.error()))));
       }
       return; // the relay (the record, the room): always live
     }
@@ -436,7 +437,7 @@ function island(): void {
         const cache = PHOTO_FILES;
         const net = swrFetch(req, cache, (r) => fetch(r, { cache: 'no-cache' }), (p) => event.waitUntil(p), { freshMs: PHOTO_FRESH_MS, used: (k, n) => event.waitUntil(photoUsed(k, n).catch(() => {})) }).catch(() => null);
         // (a weak network: the saved copy after NET_FALLBACK_MS, at once offline: netFallback.ts)
-        const res = await netOrSaved(net, async () => savedTile(caches, await savedAreas(), req.url), { online: navigator.onLine });
+        const res = await netOrSaved(net, async () => (await savedFile(req.url)) ?? savedTile(caches, await savedAreas(), req.url), { online: navigator.onLine });
         // (a photo none of: a quiet 504, not the network's error — caches.ts offlineMiss; a trail's net file keeps it)
         return res.type === 'error' && /\.(webp|jpe?g|png|avif)$/i.test(url.pathname) ? offlineMiss() : res;
       })());
