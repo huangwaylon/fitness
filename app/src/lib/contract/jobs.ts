@@ -7,7 +7,7 @@ import { isNum, isRec } from './guards.ts';
 export type JobGroup = 'server' | 'github' | 'bot';
 export type JobId =
   | 'tick' | 'wx' | 'places' | 'nightly' | 'backup'
-  | 'health' | 'its-health' | 'places-pull' | 'places-details' | 'e2e-flake-hunt' | 'kalori-scrape' | 'kalori-watch' | 'pages' | 'relay' | 'e2e-logic-full'
+  | 'health' | 'its-health' | 'places-pull' | 'places-details' | 'e2e-flake-hunt' | 'e2e-webkit' | 'kalori-scrape' | 'kalori-watch' | 'pages' | 'relay' | 'e2e-logic-full'
   | 'dispatch' | 'gym';
 
 const MIN = 60_000, H = 60 * MIN, D = 24 * H;
@@ -25,6 +25,7 @@ export const JOBS: readonly { id: JobId; group: JobGroup; every: number | null; 
   { id: 'places-pull', group: 'github', every: 30 * MIN, at: '2026-11-24T00:15+09:00' },
   { id: 'places-details', group: 'github', every: D, at: '2026-11-24T03:30+09:00' },
   { id: 'e2e-flake-hunt', group: 'github', every: D, at: '2026-11-24T04:30+09:00' },
+  { id: 'e2e-webkit', group: 'github', every: 12 * H, at: '2026-11-24T06:00+09:00' },
   { id: 'kalori-watch', group: 'github', every: 6 * H, at: '2026-11-24T03:29+09:00' },
   { id: 'kalori-scrape', group: 'github', every: 7 * D, at: '2026-11-25T02:41+09:00' },
   { id: 'pages', group: 'github', every: null },

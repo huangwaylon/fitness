@@ -157,11 +157,11 @@ const SECTIONS: Record<Exclude<SectionId, 'cf'>, readonly RowKey[]> = {
   data: ['wx', 'places-pull', 'places', 'places-details', MENU],
   yours: ['backup', 'nightly'],
   behind: ['tick', 'dispatch', 'health'],
-  ship: ['pages', 'relay', 'e2e-logic-full', 'e2e-flake-hunt']
+  ship: ['pages', 'relay', 'e2e-logic-full', 'e2e-webkit', 'e2e-flake-hunt']
 };
 const FOLDS: ReadonlySet<SectionId> = new Set(['behind', 'ship']);
-/** The flake hunt's failures are the `flake` issue's, never the verdict's nor Needs you's. */
-const FLAKE: JobId = 'e2e-flake-hunt';
+/** The flake hunt's and the WebKit tier's failures are the `flake` issue's, never the verdict's nor Needs you's. */
+const FLAKE: ReadonlySet<RowKey> = new Set<JobId>(['e2e-flake-hunt', 'e2e-webkit']);
 /** What a job starts: the server timer the weather and the places' sorting (relay/src/index.ts scheduled), its-bot's
  *  dispatch the dispatched workflows (relay/src/jobs.ts DISPATCHED). Late or stopped, its dependents wait on it. */
 const DEPS: Partial<Record<JobId, readonly JobId[]>> = { tick: ['wx', 'places'], dispatch: ['health', 'its-health', 'places-pull'] };
@@ -181,7 +181,7 @@ export interface SectionView {
 }
 export interface Layout { needs: Item[]; sections: SectionView[] }
 
-const trouble = (x: Item) => (x.tone === 'bad' || x.tone === 'warn') && x.key !== FLAKE;
+const trouble = (x: Item) => (x.tone === 'bad' || x.tone === 'warn') && !FLAKE.has(x.key);
 
 /** The jobs' health, a dependent of a late or stopped job waiting on it (neutral) rather than late itself. */
 function healths(s: JobsView, now: number): Map<JobId, { row: JobRow; h: RowHealth }> {
@@ -230,7 +230,7 @@ function foldOf(id: SectionId, items: readonly Item[]): { fold: boolean; tone: T
   for (const x of items) n[what(x)]++;
   const summary = !items.length ? '' : n.ok === items.length ? t('jobs.fold.all', { n: formatNum(n.ok) })
     : (['ok', 'waiting', 'new', 'trouble'] as const).filter((k) => n[k]).map((k) => t(`jobs.fold.${k}`, { n: formatNum(n[k]) })).join(' · ');
-  const fold = FOLDS.has(id) && items.every((x) => x.key === FLAKE || what(x) === 'ok' || what(x) === 'new');
+  const fold = FOLDS.has(id) && items.every((x) => FLAKE.has(x.key) || what(x) === 'ok' || what(x) === 'new');
   return { fold, tone: worstTone(items.map((x) => x.tone), 'idle'), summary };
 }
 
@@ -273,7 +273,7 @@ const WORD: Record<Tone, BotWord> = { bad: 'failing', warn: 'trouble', unknown: 
  *  said too. 「!」 for a failing row or limit, an open alert, Chain menus held or alerting, or a bot's own 「!」. */
 function verdictOf_(s: JobsView, now: number, svc: readonly SvcIn[] = []): VerdictView & { needsLook: boolean; bad: RowKey[]; warn: RowKey[] } {
   const { needs, sections } = layout_(s, now, svc, usageView_(s.usage, now));
-  const counted = [...needs, ...sections.flatMap((x) => x.items).filter((x) => x.kind !== 'cf' && x.key !== FLAKE)];
+  const counted = [...needs, ...sections.flatMap((x) => x.items).filter((x) => x.kind !== 'cf' && !FLAKE.has(x.key))];
   const nameOf = (x: Item) => (x.kind === 'job' ? jobName_(x.key) : x.kind === 'svc' ? t(`jobs.svc.${x.id}`) : t('jobs.say.at', { name: x.u.name, pct: x.u.pct }));
   const names = (xs: Item[]) => listOf(xs.length > 3 ? [...xs.slice(0, 2).map(nameOf), t('jobs.say.others', { n: xs.length - 2 })] : xs.map(nameOf));
   const bad = needs.filter((x) => x.tone === 'bad'), warn = needs.filter((x) => x.tone === 'warn');

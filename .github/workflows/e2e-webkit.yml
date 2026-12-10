@@ -7,9 +7,10 @@
 name: e2e WebKit
 
 on:
-  # twice a day: 06:00 and 15:00 Tokyo (never 03:00-03:45, the relay's batch), and on demand
+  # every 12 h: 06:00 and 18:00 Tokyo (the Jobs page's cadence, contract/jobs.ts; never 03:00-03:45, the relay's
+  # batch), and on demand
   schedule:
-    - cron: '0 21,6 * * *'
+    - cron: '0 21,9 * * *'
   workflow_dispatch:
 
 permissions:

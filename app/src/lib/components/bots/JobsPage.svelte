@@ -83,7 +83,7 @@
 
 {#snippet rowOf(x: Item, copy: boolean)}
   {#if x.kind === 'job'}
-    <JobRow row={x.row} h={x.h} kalori={x.key === 'kalori-scrape' ? (data?.kalori ?? null) : null} issue={x.key === 'e2e-flake-hunt' && flake ? issueUrl(flake.n) : null} {now}
+    <JobRow row={x.row} h={x.h} kalori={x.key === 'kalori-scrape' ? (data?.kalori ?? null) : null} issue={(x.key === 'e2e-flake-hunt' || x.key === 'e2e-webkit') && flake ? issueUrl(flake.n) : null} {now}
       open={openId === x.key} ontoggle={() => toggle(x.key)} onopen={(tab) => onopen?.(tab)} />
   {:else if x.kind === 'svc'}
     {@const sv = services[x.id]}

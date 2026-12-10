@@ -146,7 +146,7 @@ describe('the folds', () => {
     const s = status(JOBS.map((j) => row(j.id, j.id === 'relay' ? [] : [{ t: NOW - 5 * MIN, st: 'ok' }])));
     const by = Object.fromEntries(layout(s, NOW, [], null).sections.map((x) => [x.id, x]));
     expect([by.behind.fold, by.behind.summary, by.behind.tone]).toEqual([true, 'All 3 OK', 'good']);
-    expect([by.ship.fold, by.ship.summary]).toEqual([true, '3 OK · 1 not run yet']);
+    expect([by.ship.fold, by.ship.summary]).toEqual([true, '4 OK · 1 not run yet']);
     expect([by.bots.foldable, by.data.foldable, by.yours.foldable, by.behind.foldable]).toEqual([false, false, false, true]);
   });
 });
@@ -189,7 +189,7 @@ describe('メニュー (the Kalori scraper) as a row, and the sections', () => {
       ['data', ['wx', 'places-pull', 'places', 'places-details', 'kalori-scrape']],
       ['yours', ['backup', 'nightly']],
       ['behind', ['tick', 'dispatch', 'health']],
-      ['ship', ['pages', 'relay', 'e2e-logic-full', 'e2e-flake-hunt']]
+      ['ship', ['pages', 'relay', 'e2e-logic-full', 'e2e-webkit', 'e2e-flake-hunt']]
     ]);
     expect(of(s).length).toBe(JOBS.length - 1);
     expect(verdictOf(s, NOW)).toMatchObject({ tone: 'good', sentence: 'All 15 OK. Nothing to do.', needsLook: false });
