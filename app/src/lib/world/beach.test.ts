@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BEACH, BEACH_GAP, BOTTLE_STAY, DIGS_A_DAY, DIG_SPOTS, FOSSILS, FOSSIL_SETS, FRAGMENTS, MAX_SHELLS, NOTES, SHELLS, bottleAt, digSpots,
+  BEACH, BEACH_GAP, BOTTLE_STAY, DIGS_A_DAY, FOSSILS, FOSSIL_SETS, FRAGMENTS, MAX_SHELLS, NOTES, SHELLS, bottleAt, digSpots,
   fragmentsOn, shellOdds, shellsAt, zodiacOf
 } from './beach.ts';
 import { addDays } from '#lib/time/dates.ts';
+import { DIG_SPOTS } from './world.ts';
 import jaMainCore from '#lib/i18n/ja.json';
 import jaMainIsland from '#lib/i18n/island.ja.json';
 const jaMain = { ...jaMainCore, ...jaMainIsland };

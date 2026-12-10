@@ -3,6 +3,10 @@
 // (WORLD_2D) until the island applies its editable layout (site.svelte.ts: setWorld(worldOf(layout)), always on the
 // live island), then the layout's: the DOM nodes over the 3D canvas, the walk, the critters and the 3D scene all read
 // the same live bindings. The unit tests and the layout scripts read the fixed ones.
+// The `export let`s are live bindings on purpose (R3 M1, R9a-M30b: a world() accessor over 50 importers was judged not
+// worth it): an import sees setWorld's value at each read, so read them where they're used, never copied at a module's
+// top level (`const X = SEA_SWIM` keeps the fixed island's for good); a module that needs one as a value of its own
+// wraps it in a getter (care.ts ROCK). deps.test checks.
 
 import SCATTER from './scatter.json' with { type: 'json' };
 import type { LayoutNav } from '#lib/layout/nav.ts';

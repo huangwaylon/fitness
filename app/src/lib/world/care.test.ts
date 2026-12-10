@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hybridsOf, HYBRID_ODDS, MAX_WEEDS, hybridFor, rockTap, weedsAt } from './care.ts';
-import { DIG_SPOTS, LAWN, digSpots, layoutSpots, useSpots } from './beach.ts';
+import { digSpots, layoutSpots, useSpots } from './beach.ts';
+import { DIG_SPOTS, LAWN_SPOTS as LAWN } from './world.ts';
 import { defaultLayout } from '#lib/layout/model.ts';
 import { mulberry32 } from '#lib/random.ts';
 import { WILD } from './scene.ts';

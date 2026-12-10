@@ -367,6 +367,36 @@ describe('world3d\'s modules and the island (R3 M7, R9a-M30)', () => {
   });
 });
 
+describe('world.ts\'s live bindings (R3 M1, R9a-M30b)', () => {
+  it('are never copied at a module\'s top level (a copy keeps the fixed island\'s value after setWorld)', () => {
+    const lets = [...readFileSync(join(LIB, 'world/world.ts'), 'utf8').matchAll(/^export let ([A-Z_0-9]+)/gm)].map((m) => m[1]);
+    expect(lets.length).toBeGreaterThan(20);
+    const bad: string[] = [];
+    for (const f of files(LIB)) {
+      if (f.endsWith('world/world.ts') || f.endsWith('.test.ts')) continue;
+      const src = readFileSync(f, 'utf8');
+      const names = new Set<string>();
+      for (const [, list] of src.matchAll(/import \{([^}]*)\} from '(?:#lib\/world\/world\.ts|\.\/world\.ts|(?:\.\.\/)+world\/world\.ts)'/g))
+        for (const part of list.split(',')) {
+          const [orig, as] = part.replace(/\btype\s+/, '').trim().split(/\s+as\s+/);
+          if (lets.includes(orig)) names.add(as ?? orig);
+        }
+      if (!names.size) continue;
+      // a top-level const or let (a .svelte file's script at two spaces) whose value reads one outside a function or a getter
+      const top = f.endsWith('.svelte') ? /^ {2}(?:export )?(?:const|let) [\w$]+(?::[^=]+)? = (.*)$/ : /^(?:export )?(?:const|let) [\w$]+(?::[^=]+)? = (.*)$/;
+      src.split('\n').forEach((line, i) => {
+        const rhs = top.exec(line)?.[1];
+        if (!rhs || /^\$derived/.test(rhs)) return;
+        for (const n of names) {
+          const at = new RegExp(`(?<![\\w.$])${n}(?![\\w$])`).exec(rhs)?.index;
+          if (at !== undefined && !/=>|\bfunction\b|\bget\s+\w+\(/.test(rhs.slice(0, at))) bad.push(`${relative(LIB, f)}:${i + 1}: ${n}`);
+        }
+      });
+    }
+    expect(bad).toEqual([]);
+  });
+});
+
 describe('scenery is never rewarded', () => {
   it('model/bells.ts and scoring/* never import model/finds.ts (the ずかん) or the island scenery, even indirectly', () => {
     const finds = join(LIB, 'model/finds.ts');
