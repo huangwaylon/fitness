@@ -78,8 +78,13 @@ test('the keyboard up: the full sheet stays full (the layout’s height, not inn
 test('the field read into chips: time words at once, a category on a space or Enter, Backspace takes the last; the chips’ subs; none found and 条件を全部外す', async ({ page, context }, info) => {
   const how = howOf(info.project.name);
   await phone(page, context);
+  // (typed before the list is in, as a fast thumb on a slow line: read as it lands)
+  let land!: () => void;
+  const held = new Promise<void>((r) => (land = r));
+  await page.route(/\/places(\?|$)/, async (route) => (await held, route.fallback()));
   await openPlaces(page, how);
   await type(page, '営業中');
+  land();
   await expect(qchips(page)).toHaveText(['営業中']);
   await expect(field(page)).toHaveValue('');
   // 12:00 Wednesday: 5 open (かりそめ Fri/Sat nights, 見本 weekends, 例題の湯 from 15:00, おためし from 17:00, まぼろし

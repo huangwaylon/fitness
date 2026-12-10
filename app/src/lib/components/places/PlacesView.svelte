@@ -94,6 +94,13 @@
     typed = new Set([...typed, ...r.chips.map(chipKey)]);
     text = r.text;
   }
+  // (a word typed before the list came in, its keys read nothing: read as the list lands, as its last key would have)
+  let hadIx = false;
+  $effect(() => {
+    const has = !!ix;
+    if (has && !hadIx) untrack(() => text && read());
+    hadIx = has;
+  });
   /** The chips the field made (typed: a search, the whole list's), not the chip row's taps (those keep browse). */
   let typed = $state.raw(new Set<string>());
   function onkey(e: KeyboardEvent) {
