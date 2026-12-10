@@ -38,7 +38,8 @@ tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
   over `MAX_CHANGED` 8).
 - **Flakes**: CI `retries: 1`; passing on retry is flaky (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:
   auto-quarantined out of the gate (max 5) till its spec changes or 48 h pass without a flake. Locally no retry.
-- **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of gate and full tier (annotation: owner, why);
+- **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of the gate (annotation: owner, why; over 7 days, the
+  nightly hunt's `Ops: quarantine` issue hands it back to its owner, `scripts/quarantine-age.ts`, and closes itself);
   `@logic` never draws; `@chromium` not on WebKit (say why).
 - **Logic mode** (`E2E_RENDER=none`, `ui-state/testMode.ts`): engines run, never draw; maps are stubs.
 - `BASE_PATH=/x` for build and e2e alike; `csp.spec.ts` fails on any CSP violation; map tiles answered locally.

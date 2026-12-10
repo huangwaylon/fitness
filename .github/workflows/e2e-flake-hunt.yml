@@ -186,11 +186,16 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
-          # (the reason's line: app/scripts/flake-why.ts on lib/jobs/specNames.ts, run by Node as is)
+          # (the reason's line: app/scripts/flake-why.ts on lib/jobs/specNames.ts, run by Node as is; the specs and their
+          # history, without old blobs, for the quarantine's ages: git blame)
+          fetch-depth: 0
+          filter: blob:none
           sparse-checkout: |
             .github/scripts/
             app/scripts/flake-why.ts
+            app/scripts/quarantine-age.ts
             app/src/lib/jobs/specNames.ts
+            app/e2e/
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -221,3 +226,14 @@ jobs:
           counts=$(cat flake/flake-*/summary.md 2>/dev/null | head -c 60000) || counts=
           WHY=$why COUNTS="${counts:-no summaries}" LOOK="docs/ops/testing.md \"CI\" (\`npm run e2e:flakes\`; quarantine: \`npm run e2e:quarantine\`)" \
             .github/scripts/ops-issue.sh flake "flake hunt"
+      # A test tagged @quarantine over 7 days goes back to its owner: the `flake` label's "quarantine" issue names each
+      # (place, age, owner); it closes itself once none is (scripts/quarantine-age.ts).
+      - name: The quarantine issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          out=$(node app/scripts/quarantine-age.ts --days 7)
+          WHY=$(printf '%s\n' "$out" | head -1) COUNTS=$(printf '%s\n' "$out" | tail -n +2) LOOK="docs/ops/testing.md \"CI\" (Flakes): fix the test or delete it" \
+            .github/scripts/ops-issue.sh flake quarantine
