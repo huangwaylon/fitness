@@ -87,7 +87,7 @@ export async function sendLink(url: string, title: string, t: T, words: SentWord
   if (how === 'copied') toasts.show(t(words.copied), 2600, LOW);
   else if (how === 'failed') toasts.show(t(words.failed), 2600, LOW);
 }
-/** コピー: the link to the clipboard, said on a low banner (`words` as sendLink's). @public (components/calendar: LinkCard) */
-export async function copyLink(url: string, t: T, words: SentWords = SENT): Promise<void> {
-  toasts.show(t((await copyUrl(url)) ? words.copied : words.failed), 2600, LOW);
+/** コピー (共有's cards): the link to the clipboard, said on a low banner. */
+export async function copyLink(url: string, t: T): Promise<void> {
+  toasts.show(t((await copyUrl(url)) ? SENT.copied : SENT.failed), 2600, LOW);
 }

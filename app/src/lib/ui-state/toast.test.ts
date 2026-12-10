@@ -27,10 +27,17 @@ writeFileSync(join(dir, 'toast.mjs'), compileModule(js, { generate: 'client', fi
 const on: Record<string, (() => void)[]> = {};
 vi.stubGlobal('addEventListener', (type: string, f: () => void) => (on[type] ??= []).push(f));
 const pagehide = () => on.pagehide?.forEach((f) => f());
-type Mod = Pick<typeof import('./toast.svelte.ts'), 'toasts'> & { Toasts: typeof ToastsT };
-const [{ Toasts, toasts }, { heldFor }, $] = (await Promise.all([
+type Mod = Pick<typeof import('./toast.svelte.ts'), 'toasts' | 'clipName'> & { Toasts: typeof ToastsT };
+const [{ Toasts, toasts, clipName }, { heldFor }, $] = (await Promise.all([
   import(/* @vite-ignore */ pathToFileURL(join(dir, 'toast.mjs')).href), import(/* @vite-ignore */ heldUrl), import(/* @vite-ignore */ runtime)
 ])) as [Mod, typeof import('../held.ts'), Client];
+
+describe('a name on the one-line banner (clipName)', () => {
+  it('kept whole up to its length; longer, cut to it with …, by character (an emoji one)', () => {
+    expect([clipName('牛乳', 12), clipName('あいうえおかきくけこさし', 12), clipName('あいうえおかきくけこさしす', 12), clipName('🥛🥚🍞', 2)])
+      .toEqual(['牛乳', 'あいうえおかきくけこさし', 'あいうえおかきくけこさ…', '🥛…']);
+  });
+});
 
 describe('the banner from an effect', () => {
   it('a show() inside an effect runs it once, an undo showing or not (no loop on the banner it sets)', () => {

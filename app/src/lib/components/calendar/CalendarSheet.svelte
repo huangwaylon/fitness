@@ -117,9 +117,9 @@
     levels.backTo(0);
     toasts.show(t('cal.gone'), 2600, { low: true });
   }
-  /** A calendar gone: its board stopped, its kept name and unsent marks dropped from this phone. */
+  /** A calendar gone: its board stopped (when it's the one open), its kept name and unsent marks dropped from this phone. */
   function forget(id: string) {
-    stop();
+    if (sync?.data.id === id) stop();
     calStore(id).clear();
   }
   /** The list's row of a calendar as it now is (a new one first). */
@@ -159,7 +159,8 @@
     const r = await makeShare({ kind: 'calendar', ref: s.cal.id, days: calShareDays(s.cal.months, Date.now()) });
     linkBusy = false;
     if (!r.ok) return void toasts.show(failText(r, t, { cap: 'cal.linkCap', offline: 'cal.offline', other: 'cal.saveFailed' }), 2600, { low: true });
-    shown = { ...s, share: r.row };
+    // (another calendar opened meanwhile: its link only the list's; the page shown is that one's)
+    if (shown?.cal.id === s.cal.id) shown = { ...shown, share: r.row };
     put(s.cal, r.row);
   }
   const liveShare = $derived(shown?.share && shareState(shown.share, now) === 'live' ? shown.share : null);
@@ -180,8 +181,9 @@
     if (!r.ok) return void toasts.show(t(r.error === 'offline' ? 'cal.delOffline' : 'cal.delFailed'), 2600, { low: true });
     forget(s.cal.id);
     cals = (cals ?? []).filter((c) => c.id !== s.cal.id);
-    shown = null;
-    levels.backTo(0);
+    // (another calendar opened meanwhile: that one stays shown)
+    if (shown?.cal.id === s.cal.id) shown = null;
+    if (showing(s.cal.id)) levels.backTo(0);
     toasts.show(t('cal.deleted'), 2600, { low: true });
   }
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureTransport } from '#lib/sync/transport.ts';
 import { i18n } from '#lib/i18n/index.ts';
 import { calDraftOf, calName } from '#lib/contract/calendar.ts';
-import { delCal, getCal, listCals, markCal, monthsText, pastedNames, rowProblems, saveCal } from './api.ts';
+import { delCal, getCal, listCals, markCal, monthsText, pastedNames, rowProblems, saveCal, takeBulk } from './api.ts';
 import { appIO } from './appIO.ts';
 
 vi.mock('#lib/sync/storage.ts', async (orig) => ({ ...(await orig<object>()), getKey: () => 'a'.repeat(64) }));
@@ -66,10 +66,12 @@ describe('the words', () => {
     expect(monthsText(['2026-12', '2027-01'], 'ja')).toBe('12月（2026）・1月（2027）');
     i18n.locale = 'en';
     try {
-      expect(monthsText(['2027-01', '2027-02'], 'en')).toBe('Jan · Feb 2027');
+      expect(monthsText(['2027-01', '2027-02'])).toBe('Jan · Feb 2027');
     } finally {
       i18n.locale = 'ja';
     }
+    // (a locale asked is the month names' too, whatever the app's)
+    expect(monthsText(['2027-01', '2027-02'], 'en')).toBe('Jan · Feb 2027');
   });
 });
 
@@ -83,6 +85,13 @@ describe('the names', () => {
     expect(r.filter((c) => c.problem === 'over').map((c) => c.name)).toEqual(['p27', 'p28', 'p29']);
     expect(pastedNames('うめ', ['うめ'])[0].problem).toBe('dup');
     expect(pastedNames('x', Array.from({ length: 30 }, (_, i) => `n${i}`))[0].problem).toBe('over');
+  });
+  it('the box taken (まとめて追加, 保存): its sound names as rows, the flagged ones left in it, a twin of a row too', () => {
+    let n = 0;
+    const r = takeBulk([{ k: 'a', id: 'm1', name: 'うめ' }], 'ウェイ\nうめ\nあいうえおかきくけこさしすせそたち\nはな', () => `n${++n}`);
+    expect(r.rows).toEqual([{ k: 'a', id: 'm1', name: 'うめ' }, { k: 'n1', name: 'ウェイ' }, { k: 'n2', name: 'はな' }]);
+    expect(r.bulk).toBe('うめ\nあいうえおかきくけこさしすせそたち');
+    expect(takeBulk([], '', () => 'x')).toEqual({ rows: [], bulk: '' });
   });
   it('編集’s rows: empty, a twin, too long', () => {
     expect(rowProblems([{ name: 'a' }, { name: ' ' }, { name: 'A' }, { name: 'あ'.repeat(17) }, { name: 'あ'.repeat(16) }])).toEqual([null, 'empty', 'dup', 'long', null]);

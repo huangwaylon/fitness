@@ -28,8 +28,8 @@
   import type { Filter } from './view.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { perWho, villagerNameOf } from '#lib/ui-state/viewer.ts';
-  import { DEVICE, localKV } from '#lib/sync/storage.ts';
-  import { toasts } from '#lib/ui-state/toast.svelte.ts';
+  import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
+  import { clipName, toasts } from '#lib/ui-state/toast.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
@@ -45,8 +45,7 @@
   let filter = $state<Filter>('all');
   let held = $state(new Set<string>());
   let expanded = $state<string | null>(null);
-  const kv = localKV();
-  let showDone = $state(kv?.getItem(DEVICE.weddingDone) === '1');
+  let showDone = $state(!!readJson<number>(localKV(), DEVICE.weddingDone));
   let body: HTMLElement | undefined = $state();
   /** The form: open, on which task (null: a new one), and a fresh one each opening. */
   let form = $state({ open: false, id: null as string | null, n: 0 });
@@ -90,11 +89,8 @@
   function setShowDone(v: boolean) {
     showDone = v;
     held = new Set();
-    try {
-      kv?.setItem(DEVICE.weddingDone, v ? '1' : '0');
-    } catch {
-      /* the pref lasts this opening only */
-    }
+    // (1 | 0, as it always was; not stored: the pref lasts this opening only)
+    writeJson(localKV(), DEVICE.weddingDone, v ? 1 : 0);
   }
   function tickTask(id: string, done: boolean) {
     held = new Set([...held, id]);
@@ -109,8 +105,7 @@
     expanded = id;
     held = new Set([...held, id]);
     // (a long title clipped: the toast confirms, the list shows it whole)
-    const cs = [...name];
-    toasts.show(t('wed.added', { title: cs.length > 16 ? `${cs.slice(0, 15).join('')}…` : name }), 2400, { low: true });
+    toasts.show(t('wed.added', { title: clipName(name, 16) }), 2400, { low: true });
     await tick();
     body?.querySelector(`[data-wed-task="${id}"]`)?.scrollIntoView({ block: 'nearest' });
   }

@@ -16,7 +16,7 @@
   import MonthChips from './MonthChips.svelte';
   import MemberPaste from './MemberPaste.svelte';
   import MemberRows from './MemberRows.svelte';
-  import { getCal, pastedNames, rowProblems, saveCal, type CalDraft, type MemberRow } from './api.ts';
+  import { getCal, pastedNames, rowProblems, saveCal, takeBulk, type CalDraft, type MemberRow } from './api.ts';
   import { failText } from '../shares/api.ts';
   import { rowMarked } from '#lib/calendar/summary.ts';
 
@@ -78,16 +78,14 @@
   let bulkN = 0;
   /** 編集's まとめて追加 box still holding names: the sound ones added as rows (never lost to 保存), the flagged ones
    *  left in it, said. */
-  function takeBulk() {
+  function bulkToRows() {
     if (!editing || !bulk.trim()) return;
-    const names = pastedNames(bulk, rows.map((r) => r.name));
-    rows = [...rows, ...names.filter((c) => !c.problem).map((c) => ({ k: `b${++bulkN}`, name: c.name }))];
-    bulk = names.filter((c) => c.problem).map((c) => c.name).join('\n');
+    ({ rows, bulk } = takeBulk(rows, bulk, () => `b${++bulkN}`));
   }
 
   export function submit(): void {
     if (busy) return;
-    takeBulk();
+    bulkToRows();
     tried = true;
     if (problem) return;
     if (goneMarked.length) asking = true;

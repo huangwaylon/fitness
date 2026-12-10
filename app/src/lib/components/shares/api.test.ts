@@ -109,8 +109,8 @@ describe('sendLink / copyLink: the outcome on a low banner, in the caller’s wo
     await sendLink(URL_, 'x', t);
     expect(toasts.current).toBeNull();
     vi.stubGlobal('navigator', { clipboard: { writeText: async () => { throw new Error('denied'); } } });
-    await copyLink(URL_, t, CAL);
-    expect(toasts.current).toMatchObject({ text: 'cal.copyFailed', low: true });
+    await copyLink(URL_, t);
+    expect(toasts.current).toMatchObject({ text: 'share.copyFailed', low: true });
   });
 });
 

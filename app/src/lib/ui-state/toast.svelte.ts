@@ -31,6 +31,8 @@ type ToastOptions = Pick<Toast, 'action' | 'reaction' | 'person' | 'npc' | 'code
 
 /** An undo's window: its banner's life, and how long the act it can take back is held before it is sent. */
 export const UNDO_MS = 4000;
+/** A name as the one-line banner quotes it: `n` characters at most (code points), a longer one cut with `…`. */
+export const clipName = (s: string, n: number): string => ((cs) => (cs.length > n ? `${cs.slice(0, n - 1).join('')}…` : s))([...s]);
 /** The banner's slide-out before it is dropped. @internal (exported for the tests) */
 export const TOAST_OUT_MS = 200;
 /** A notice that came while an undo showed waits for it to go; older than this by then, it is dropped. @internal (exported for the tests) */

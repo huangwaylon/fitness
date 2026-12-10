@@ -21,7 +21,7 @@ export const markCal = (id: string, m: string, c: CalCell[], keepalive = false):
 /** A calendar's months in words, by year: `1月・2月（2027）`, `12月（2026）・1月（2027）`; `Jan · Feb 2027`. */
 export function monthsText(months: readonly string[], locale = i18n.locale): string {
   const years = new Map<string, string[]>();
-  for (const m of [...months].sort()) years.set(m.slice(0, 4), [...(years.get(m.slice(0, 4)) ?? []), monthName(Number(m.slice(5, 7)))]);
+  for (const m of [...months].sort()) years.set(m.slice(0, 4), [...(years.get(m.slice(0, 4)) ?? []), monthName(Number(m.slice(5, 7)), { locale })]);
   return [...years].map(([y, ms]) => (locale === 'ja' ? `${ms.join('・')}（${y}）` : `${ms.join(' · ')} ${y}`)).join(locale === 'ja' ? '・' : ', ');
 }
 
@@ -42,6 +42,11 @@ export function pastedNames(text: string, before: readonly string[] = []): Paste
 
 /** A member row of 編集 (`k` its key on screen; `id` a kept member's). */
 export interface MemberRow { k: string; id?: string; name: string }
+/** The まとめて追加 box taken: its sound names added as rows (`key` each one's), the flagged ones left in it. */
+export function takeBulk(rows: readonly MemberRow[], bulk: string, key: () => string): { rows: MemberRow[]; bulk: string } {
+  const names = pastedNames(bulk, rows.map((r) => r.name));
+  return { rows: [...rows, ...names.filter((c) => !c.problem).map((c) => ({ k: key(), name: c.name }))], bulk: names.filter((c) => c.problem).map((c) => c.name).join('\n') };
+}
 /** Each row's problem (its name cleaned: calName): empty, another's twin (the later one), past CAL_NAME_MAX
  *  characters; else null. */
 export function rowProblems(rows: readonly { name: string }[]): ('empty' | 'dup' | 'long' | null)[] {

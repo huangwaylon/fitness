@@ -35,13 +35,12 @@
   import { week } from '#lib/store/week.svelte.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import { toasts, undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
+  import { toasts, clipName, undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
   /** A name on the one-line snackbar at most (characters). */
   const BANNER_NAME = 12;
-  const clip = (s: string): string => ((cs) => (cs.length > BANNER_NAME ? `${cs.slice(0, BANNER_NAME - 1).join('')}…` : s))([...s]);
 
   const items = $derived(todo.items);
   const doneN = $derived(items.filter((i) => i.done).length);
@@ -156,7 +155,7 @@
     form.open = false;
     // the other phone removed it meanwhile: said on the one snackbar, its action keeps the edit as a new item
     if (!items.some((i) => i.id === id)) {
-      toasts.show(t('todo.goneWhileEditing', { name: clip(text.trim()) }), UNDO_MS, { action: { label: t('todo.keepAsNew'), run: () => void todo.add(text, due, note) } });
+      toasts.show(t('todo.goneWhileEditing', { name: clipName(text.trim(), BANNER_NAME) }), UNDO_MS, { action: { label: t('todo.keepAsNew'), run: () => void todo.add(text, due, note) } });
       return;
     }
     todo.edit(id, text, note, due);
@@ -182,7 +181,7 @@
     if (a === 'edit') openItem(x.item);
     else if (a === 'up' && i > 0) todo.move(x.item.id, i - 1);
     else if (a === 'down' && i >= 0) todo.move(x.item.id, i + 1);
-    else if (a === 'del') undoBanner(t('todo.removed', { name: clip(x.item.text) }), todo.removeHeld(x.item.id, UNDO_MS));
+    else if (a === 'del') undoBanner(t('todo.removed', { name: clipName(x.item.text, BANNER_NAME) }), todo.removeHeld(x.item.id, UNDO_MS));
   }
   function clearDone() {
     undoBanner(t('todo.cleared', { n: doneN }), todo.clearDoneHeld(UNDO_MS));

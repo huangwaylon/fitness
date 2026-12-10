@@ -8,7 +8,7 @@
   import Phrases from '../ui/Phrases.svelte';
   import Icon from '../ui/Icon.svelte';
   import MemberPaste from './MemberPaste.svelte';
-  import { pastedNames, rowProblems, type MemberRow } from './api.ts';
+  import { pastedNames, rowProblems, takeBulk, type MemberRow } from './api.ts';
 
   let { rows = $bindable(), bulk = $bindable() }: { rows: MemberRow[]; bulk: string } = $props();
 
@@ -28,11 +28,7 @@
   let bulkOpen = $state(false);
   /** (names left in it, 保存's flagged ones: kept in sight) */
   const bulkShown = $derived(bulkOpen || bulk.trim() !== '');
-  function addBulk() {
-    const names = pastedNames(bulk, rows.map((r) => r.name));
-    rows = [...rows, ...names.filter((c) => !c.problem).map((c) => ({ k: key(), name: c.name }))];
-    bulk = names.filter((c) => c.problem).map((c) => c.name).join('\n');
-  }
+  const addBulk = () => ({ rows, bulk } = takeBulk(rows, bulk, key));
 </script>
 
 <div class="rows" bind:this={box}>

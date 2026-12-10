@@ -311,6 +311,41 @@ test('a link turned off: リンクを作成 makes a new one, for the days the mo
   expect(await sheet(a).locator('[data-cal-link]').getAttribute('data-cal-url')).not.toContain(was.token);
 });
 
+test('a link still on its way when ‹ opens another calendar: that one stays shown as it is; the first’s link on the list', async ({ browser, browserName }) => {
+  const how = howOf(browserName), rec = newRecord();
+  const a = await phone(browser, rec, 'A', how === 'tap');
+  const first = await made(a), second = await call(a, { action: 'cal_save', title: '花見', months: ['2027-04'], members: [{ name: 'うめ' }] });
+  expect(second.ok).toBe(true);
+  // (both links off: the second's page then shows リンクを作成, sunk while a link is being made)
+  for (const r of (await call(a, { action: 'share_list' })).rows) expect((await call(a, { action: 'share_set', id: r.id, off: true })).ok).toBe(true);
+  // (share_make held until the other calendar is open)
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  let asked = 0;
+  await a.route(`${RELAY_ORIGIN}/**`, async (route) => {
+    if (!route.request().postData()?.includes('"share_make"')) return route.fallback();
+    asked++;
+    await held;
+    return route.fallback();
+  });
+  await openCal(a, how, first.id);
+  await sheet(a).locator('[data-cal-make-link]')[how]();
+  await expect.poll(() => asked).toBe(1);
+  await sheet(a).locator('[data-nav-back]')[how]();
+  await sheet(a).locator(`[data-cal-row="${second.cal.id}"]`)[how]();
+  const make = sheet(a).locator('[data-cal-make-link]');
+  await expect(make).toHaveAttribute('aria-disabled', 'true');
+  release();
+  // the reply taken (the button up again): the second's page still has no link, the first's never written over it
+  await expect(make).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(sheet(a).locator('[data-cal-link]')).toHaveAttribute('data-cal-link', 'none');
+  await expect(sheet(a)).toHaveAttribute('data-level', 'cal');
+  // ‹ the list: the first's row has its new link
+  await sheet(a).locator('[data-nav-back]')[how]();
+  await expect(sheet(a).locator(`[data-cal-row="${first.id}"] [data-cal-row-link="live"]`)).toBeVisible();
+  await expect(sheet(a).locator(`[data-cal-row="${second.cal.id}"] [data-cal-row-link="live"]`)).toHaveCount(0);
+});
+
 test('a save after another phone changed the same thing: the form as it now is, the other’s title kept', async ({ browser, browserName }) => {
   const how = howOf(browserName), rec = newRecord();
   const a = await phone(browser, rec, 'A', how === 'tap'), b = await phone(browser, rec, 'B', how === 'tap');

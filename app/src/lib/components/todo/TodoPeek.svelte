@@ -13,7 +13,7 @@
   import { todoSheet } from './open.svelte.ts';
   import { peekOf, peekWhen, type DueRow } from './dueLabel.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
-  import { undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
+  import { clipName, undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
   import type { SendResult } from '#lib/store/backend.ts';
   import { t } from '#lib/i18n/index.ts';
 
@@ -27,7 +27,6 @@
   const MAX_ROWS = 6;
   /** A name on the one-line snackbar at most (characters). */
   const NAME = 12;
-  const clip = (s: string): string => ((cs) => (cs.length > NAME ? `${cs.slice(0, NAME - 1).join('')}…` : s))([...s]);
 
   /** Ticked while it's up: still listed, struck through; its held send (取り消す, or a second tap, takes it back). */
   const kept = new SvelteSet<string>();
@@ -42,7 +41,7 @@
     if (!res.ok || !v) return;
     kept.add(r.id);
     held.set(r.id, res);
-    undoBanner(t('todo.ticked', { name: clip(r.text) }), res);
+    undoBanner(t('todo.ticked', { name: clipName(r.text, NAME) }), res);
   }
 
   type Day = 'past' | 'today' | 'tomorrow';
