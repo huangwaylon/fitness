@@ -175,14 +175,12 @@
     "world3d.spec.ts": 1
   },
   "liveCounts": {
-    "editor-catalogue.spec.ts": 1,
     "english-lesson.spec.ts": 1,
     "english-phrases.spec.ts": 1,
     "its.spec.ts": 3,
     "picker.spec.ts": 1,
     "pond.spec.ts": 1,
-    "room-catalogue.spec.ts": 2,
     "tent-shelf.spec.ts": 2,
-    "zukan.spec.ts": 7
+    "zukan.spec.ts": 6
   }
 }

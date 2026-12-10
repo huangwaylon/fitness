@@ -8,6 +8,7 @@ import O from '../src/lib/layout/outdoor.json' with { type: 'json' };
 test.use({ viewport: { width: 393, height: 852 } });
 const DAY = PINNED_DATE, NIGHT = '2026-11-04T21:00';
 const PIECES = O.pieces as Record<string, { t: string; h: number; w: number; d: number }>;
+const GYROIDS = Object.keys(PIECES).filter((c) => PIECES[c].t === 'gyroid').map((c) => `nh-${c}`).sort();
 
 type Sel = { id: string | null; k: string; x: number; z: number; why: string | null };
 type IE = { sel(): Sel | null; tileScreen(c: number, r: number): [number, number] | null };
@@ -49,9 +50,9 @@ const PUT = [['furniture', 'f12688', 5, 13], ['light', 'f13312', 12, 13], ['town
 for (const [time, date] of [['day', DAY], ['night', NIGHT]] as const)
   test(`pieces of the outdoor catalogue put down in the editor stand on the island at NH’s scale (${time})`, async ({ page }) => {
     const ed = await openEditor(page.context(), `demo&date=${date}`);
-    // the gyroids' tab holds all 36
+    // the gyroids' tab holds every one the catalogue has (its ids, not a number: the catalogue grows)
     await ed.locator('[data-tab="gyroid"]').click();
-    await expect(ed.locator('[data-island-item^="nh-"]')).toHaveCount(36);
+    await expect.poll(() => ed.locator('[data-island-item^="nh-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-island-item')!).sort())).toEqual(GYROIDS);
     const put: [string, string][] = [];
     for (const [tab, code, c, r] of PUT) put.push([code, await putDown(ed, tab, `nh-${code}`, c, r)]);
     await ed.close();

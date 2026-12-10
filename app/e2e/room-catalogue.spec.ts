@@ -12,6 +12,8 @@ import more from '../src/lib/components/tent/more.json' with { type: 'json' };
 const ITEMS = { ...base.items, ...more.items } as Record<string, { rug?: number; gy?: number; pk?: unknown }>;
 const RUGS = Object.keys(ITEMS).filter((c) => ITEMS[c].rug);
 const WALLS = [...base.walls, ...more.walls];
+/** The tray's tab as it stands: its pieces' codes, sorted (held to the catalogue's, never to a number of them). */
+const tabCodes = (page: Page) => page.locator('[data-tent-items] [data-tent-item]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tent-item')!).sort());
 
 test.use({ viewport: { width: 393, height: 852 } });
 
@@ -48,9 +50,9 @@ test('a packed rug and a packed wallpaper from もようがえ: placed and on th
   const asked = packs(page);
   await seed(page, '2026-11-04', []);
   await openTent(page);
-  // NH's 209 rugs in ラグ (the starter set's first); the last is packed
+  // every one of NH's rugs in ラグ (the starter set's first); the last is packed
   await page.locator('[data-tab="rugs"]').click();
-  await expect(page.locator('[data-tent-items] [data-tent-item]')).toHaveCount(209);
+  await expect.poll(() => tabCodes(page)).toEqual([...RUGS].sort());
   const rug = RUGS.at(-1)!;
   expect(ITEMS[rug].pk).toBeDefined();
   const it = page.locator(`[data-tent-item="${rug}"]`);
@@ -64,7 +66,7 @@ test('a packed rug and a packed wallpaper from もようがえ: placed and on th
   expect(asked.some((a) => a.startsWith('i-rug'))).toBe(true);
   // a wallpaper past the tent's first set (NH's aurora wall: packed, with its glow)
   await page.locator('[data-tab="wall"]').click();
-  await expect(page.locator('[data-tent-items] [data-tent-item]')).toHaveCount(WALLS.length);
+  await expect.poll(() => tabCodes(page)).toEqual([...WALLS].sort());
   const wall = page.locator('[data-tent-item="w13609"]');
   await wall.scrollIntoViewIfNeeded();
   await wall.click();

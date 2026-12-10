@@ -6,6 +6,7 @@ import { BUGS, FISH } from '../src/lib/world/critters.ts';
 import { POND_FISH } from '../src/lib/world/pondFish.ts';
 import { FOSSILS, FOSSIL_SETS, SHELLS, digSpots } from '../src/lib/world/beach.ts';
 import { SEA } from '../src/lib/world/sea.ts';
+import { CAST } from '../src/lib/world/visitorRoles.ts';
 import { addDays } from '../src/lib/time/dates.ts';
 import { readFileSync } from 'node:fs';
 import { fossilOnScreen, islandUp } from './island.ts';
@@ -251,5 +252,6 @@ test('なかま: NH’s special characters by where we meet them, the ones with 
   await expect(cast.locator('[data-cast-id="timmy"]')).toContainText('まめきち');
   await expect(cast.locator('[data-cast-id="katrina"]')).toContainText('ハッケミィ');
   await expect(cast.locator('[data-cast-id="porter"]')).toContainText('えきいんさん');
-  await expect(cast.locator('[data-cast-id]')).toHaveCount(63);
+  // every one of the cast (its ids: it grows with the visitors)
+  await expect.poll(() => cast.locator('[data-cast-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-cast-id')!).sort())).toEqual(CAST.map(([id]) => id).sort());
 });
