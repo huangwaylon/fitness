@@ -130,7 +130,7 @@ the App (Actions, Contents and Issues read/write, webhook off; Issues: the relay
 ```sh
 cd its/worker && npm ci
 npm run check && npm run knip && npm test   # CI: .github/workflows/its.yml
-npm run deploy                              # clean tree at a commit on origin/main
+npm run deploy                              # by hand: clean tree at a commit on origin/main (its.yml deploys main's itself once green)
 curl -s https://its-bot.island-fund-relay.workers.dev/health
 ```
 

@@ -85,7 +85,7 @@ Why 4 days: the gym allows 3 reservations at a time.
 ```sh
 cd gym && npm ci
 npm run check && npm run knip && npm test   # CI: .github/workflows/gym.yml
-npm run deploy                              # clean gym/ at a commit on origin/main
+npm run deploy                              # by hand: clean gym/ at a commit on origin/main (gym.yml deploys main's itself once green)
 curl -s https://gym-bot.island-fund-relay.workers.dev/health   # {"ok":true,"mode":"bot","sha":…}
 ```
 

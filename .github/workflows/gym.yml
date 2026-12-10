@@ -1,5 +1,5 @@
 # The gym bot's checks (gym/README.md): type-check, knip (unused files and exports) and unit tests of gym/.
-# Deploying stays manual (`npm run deploy` from gym/, needs the Cloudflare login).
+# On main, green, the Worker is deployed (the `deploy` job, no person).
 name: Gym bot checks
 
 on:
@@ -52,3 +52,53 @@ jobs:
       - run: npm run check
       - run: npm run knip
       - run: npm test
+
+  # The Worker deployed from main once its checks pass (no person: a fix merged is a fix live; wrangler.toml's vars as
+  # committed, MODE too): relay/scripts/deploy.sh, a clean tree at a commit on origin/main. One at a time, the newest
+  # last. No CLOUDFLARE_API_TOKEN secret: skipped with a warning.
+  deploy:
+    needs: [test]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: gym-bot-deploy
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: gym
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          # (the history without its blobs: deploy.sh's origin/main check; the files the Worker bundles)
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /gym/
+            /app/src/lib/contract/
+            /app/src/lib/types.ts
+            /app/src/lib/gym/contract.ts
+            /relay/src/auth.ts
+            /relay/src/body.ts
+            /relay/scripts/
+            /.github/actions/
+      - uses: ./.github/actions/node-app
+        with:
+          dir: gym
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::no CLOUDFLARE_API_TOKEN secret: gym-bot not deployed"; exit 0; fi
+          git fetch -q origin main
+          # (main moved past this run's commit: that push's own run deploys it)
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then echo "::notice::main moved on: its own run deploys"; exit 0; fi
+          npm run deploy
+          for _ in 1 2 3 4 5 6; do
+            got=$(curl -fsS --max-time 10 https://gym-bot.island-fund-relay.workers.dev/health | jq -r .sha 2>/dev/null || true)
+            [ "$got" = "$(git rev-parse --short HEAD)" ] && { echo "live: $got" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+            sleep 10
+          done
+          echo "::error::https://gym-bot.island-fund-relay.workers.dev/health says '$got', not $(git rev-parse --short HEAD)"; exit 1

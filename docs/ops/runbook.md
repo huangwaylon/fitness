@@ -23,7 +23,7 @@ dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron
 | e2e-flake-hunt.yml [Flaky-test hunt] | `30 19 * * *` | its-bot 04:30 | testing.md "CI" | failures, `hunt_broken` → `flake` |
 | kalori-scrape.yml [Chain menus] | `41 17 * * 2` | Wed 02:41; its-bot if missed | §13 | status.json |
 | kalori-watch.yml | `29 */6 * * *` | schedule only | §13: late, stuck, the deploy | → `kalori-alert` |
-| Deploy UI [Site deploy], e2e logic full [Full test run], Relay checks [Relay deploy] | — | a push | testing.md, §8 | the red run, mailed |
+| Deploy UI [Site deploy], e2e logic full [Full test run], Relay checks [Relay deploy], ITS booker checks, Gym bot checks | — | a push | testing.md, §8; its-bot and gym-bot deploy themselves from main once green (its.yml, gym.yml `deploy`) | the red run, mailed |
 | automerge.yml | — | a check's end on a Dependabot PR | merges it when every check is green (majors too: their own PRs), retrying a merge main moved under, dispatches relay.yml / pages.yml; no PR waits on a person | red: its failed jobs re-run once, then left open; a failed merge comments. A `.github/workflows` bump needs the App's token (secrets `GH_APP_ID`, `GH_APP_KEY`; the App with Workflows + Pull requests: write) |
 | restore drill | — | by hand, monthly | §6 | — |
 
