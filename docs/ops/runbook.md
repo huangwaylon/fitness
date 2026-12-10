@@ -196,7 +196,7 @@ How it works: [food-data "Kalori"](../food-data.md#kalori). One run at a time; i
 |---|---|
 | `drift`, `nonut` | fix fixtures (`food-data/scripts/tests/fixtures/`) and parsers, bump `PARSER_VERSION` (`RECORDS_FROM` if records change); the next day's catch-up runs it |
 | `limits`, `incomplete` | none: the retry round, else the next day's catch-up (recurring: lower `total_rate`) |
-| `diff_gate` (> 15 % changed or 5 % gone) | if right, dispatch with `allow_big_diff` |
+| `diff_gate` (> 15 % changed or 5 % gone) | none: held 48 h, the catch-up publishes it with `allow_big_diff` and it merges as past a band (the deploy check reverts on red Food data checks); sooner by hand: dispatch with `allow_big_diff` |
 | `tests`, `main_moved` | held (1): the next day's catch-up redoes it (`main_moved` passes then); a red test stays red till fixed |
 | `crash`, `publish`, `update`, `reverted` | the job's log, fix, dispatch or (3) |
 | `deploy_failed` | `gh run rerun <id>` or undo (2) |

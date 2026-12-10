@@ -143,7 +143,8 @@ export const kaloriUnfinishedUrl = (status: string) => `${KALORI_WF}/runs?status
 // 12-09 needed someone to dispatch again once fixed): from the next day, at the weekly hour, while the accepted dataset
 // (status.json on kalori-status: main's KALORI_TAG's) is older than this week's slot, one default run a day (no
 // `weekly`: it continues kalori-wip's round where the last stopped, against main as it is then: a fix merged
-// meanwhile, a main moved past a held update). Nothing when a run is unfinished or one was created in the last 20 h.
+// meanwhile, a main moved past a held update; a diff gate held 48 h published past it). Nothing when a run is
+// unfinished or one was created in the last 20 h.
 export const KALORI_STATUS_URL = `${REPO_URL}/contents/status.json?ref=kalori-status`;
 const KALORI_CATCHUP_GAP_MS = 20 * HOUR_MS;
 /** A catch-up's ticks: half an hour from an hour past 17:41 UTC (a day missed is the next day's: a few asks a day,
@@ -164,15 +165,25 @@ export function kaloriCatchUpSlot(scheduledTime: number): number | null {
   return today - ((day - KALORI_DAY + 7) % 7) * 24 * HOUR_MS;
 }
 
-/** The accepted dataset's date (status.json `dataset.date`, YYYY-MM-DD), '' when it names none, null: no answer. */
-async function acceptedDate(token: string): Promise<string | null> {
+/** A week held by the diff gate (status.json's reasons say `diff_gate`: over 15 % changed or 5 % gone) this long is
+ *  published past it by the catch-up (`allow_big_diff`): a site's bad day has passed by then, a redesign hasn't; the
+ *  merge then goes as past a band, and the deploy check reverts it on red Food data checks. */
+export const KALORI_BIG_DIFF_MS = 48 * HOUR_MS;
+
+/** The status as the catch-up reads it: the accepted dataset's date (YYYY-MM-DD, '' when it names none), its reasons
+ *  and since when its alert is up (ms, 0 none); null: no answer. */
+async function kaloriStatus(token: string): Promise<{ date: string; reasons: string[]; since: number } | null> {
   try {
     const res = await gh(token, KALORI_STATUS_URL);
     const body = res.ok ? ((await res.json()) as { content?: unknown }) : null;
     if (typeof body?.content !== 'string') return null;
-    const st = JSON.parse(atob(body.content.replace(/\s+/g, ''))) as { dataset?: { date?: unknown } };
+    const st = JSON.parse(atob(body.content.replace(/\s+/g, ''))) as { dataset?: { date?: unknown }; reasons?: unknown; alert?: { since?: unknown } | null };
     const date = st.dataset?.date;
-    return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '';
+    return {
+      date: typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '',
+      reasons: Array.isArray(st.reasons) ? st.reasons.filter((r): r is string => typeof r === 'string') : [],
+      since: typeof st.alert?.since === 'number' ? st.alert.since : 0,
+    };
   } catch {
     return null;
   }
@@ -189,17 +200,18 @@ export async function catchUpKalori(token: string | undefined, scheduledTime: nu
     return what;
   };
   if (!token) return say('no_token');
-  const date = await acceptedDate(token);
-  if (date === null) return say('unknown asked=status');
-  if (date >= new Date(slot).toISOString().slice(0, 10)) return say('skip why=accepted');
+  const st = await kaloriStatus(token);
+  if (st === null) return say('unknown asked=status');
+  if (st.date >= new Date(slot).toISOString().slice(0, 10)) return say('skip why=accepted');
   const today = await runCount(token, kaloriTodayUrl(scheduledTime));
   if (today === null) return say('unknown asked=today');
   if (today > 0) return say('skip why=today');
   const open = await anyUnfinished(token, kaloriUnfinishedUrl);
   if (open === 'unknown') return say('unknown asked=unfinished');
   if (open) return say(`skip why=${open}`);
-  const st = await post(token, KALORI_DISPATCH_URL, { ref: 'main' });
-  return say(st === 204 ? 'sent status=204' : `refused status=${st}`);
+  const big = st.reasons.includes('diff_gate') && st.since > 0 && scheduledTime - st.since >= KALORI_BIG_DIFF_MS;
+  const code = await post(token, KALORI_DISPATCH_URL, { ref: 'main', ...(big ? { inputs: { allow_big_diff: 'true' } } : {}) });
+  return say(code === 204 ? `sent status=204${big ? ' big=1' : ''}` : `refused status=${code}`);
 }
 
 /** Any run of a workflow unfinished (queued, running…: UNFINISHED, one query each): the status seen, null (none) or
@@ -273,7 +285,7 @@ async function post(token: string, url: string, body: unknown): Promise<number> 
 
 /** The status a `sent …` / `refused …` outcome line carries (dispatchKalori, dispatchFlake), else null (nothing sent). */
 const sentStatus = (what: string | null): number | null => {
-  const m = /^(?:sent|refused) status=(\d+)$/.exec(what ?? '');
+  const m = /^(?:sent|refused) status=(\d+)(?: |$)/.exec(what ?? '');
   return m ? Number(m[1]) : null;
 };
 

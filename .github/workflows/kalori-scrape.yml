@@ -701,9 +701,11 @@ jobs:
             --tests-ok "$(cat "$RUNNER_TEMP/update/ok")" --flags "$flags" --out "$RUNNER_TEMP/gates/gates.json" > "$RUNNER_TEMP/gates.md"
           cat "$RUNNER_TEMP/gates.md" >> "$GITHUB_STEP_SUMMARY"
           g="$RUNNER_TEMP/gates/gates.json"
-          # merge: every gate passed, or only bands (band_*) failed: a big week merges too, its bands noted
+          # merge: every gate passed, or only bands (band_*) failed: a big week merges too, its bands noted; or a run
+          # published past the diff gate (allow_big_diff: by hand, or its-bot's catch-up after 48 h held by it) with
+          # only bands besides: the deploy check reverts it on red Food data checks
           { echo "ok=$(jq -r 'if .ok then 1 else 0 end' "$g")"; echo "reasons=$(jq -r '.reasons | join(",")' "$g")"
-            echo "merge=$(jq -r 'if .ok or (.reasons | all(startswith("band_"))) then 1 else 0 end' "$g")"
+            echo "merge=$(jq -r 'if .ok or (.reasons | all(startswith("band_") or . == "diff_gate")) then 1 else 0 end' "$g")"
             echo "digest=$(sha256sum < "$g" | cut -d' ' -f1)"; } >> "$GITHUB_OUTPUT"
       # (for the status job: the limits and the drops)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

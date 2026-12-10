@@ -7,7 +7,7 @@ import { KALORI_DISPATCH_URL, KALORI_STATUS_URL, UNFINISHED, catchUpKalori, disp
 // Tuesday 2026-12-08's slot; Wednesday 12-09 19:00 UTC a catch-up tick
 const SLOT = Date.parse('2026-12-08T17:41:00Z');
 const at = (iso: string) => Date.parse(`${iso}:00Z`);
-const status = (date: string | null) => Response.json({ content: btoa(JSON.stringify(date === null ? { v: 1 } : { v: 1, dataset: { date } })) });
+const status = (date: string | null, more: object = {}) => Response.json({ content: btoa(JSON.stringify(date === null ? { v: 1, ...more } : { v: 1, dataset: { date }, ...more })) });
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -72,6 +72,18 @@ describe('catchUpKalori', () => {
     expect(await catchUpKalori('tok', at('2026-12-08T18:50'))).toBeNull();
     expect(f).not.toHaveBeenCalled();
     expect(warn.mock.calls.map((c) => c[0])).toEqual(['its kalori-catchup unknown asked=status', 'its kalori-catchup unknown asked=status', 'its kalori-catchup refused status=403', 'its kalori-catchup no_token']);
+  });
+
+  it('held by the diff gate 48 h: published past it (allow_big_diff); held less, or another reason: a default run', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const now = at('2026-12-11T18:50');
+    for (const [since, reasons, big] of [[now - 48 * 3_600_000, ['diff_gate'], true], [now - 47 * 3_600_000, ['diff_gate'], false], [now - 72 * 3_600_000, ['incomplete'], false], [0, ['diff_gate'], false]] as const) {
+      const f = stub({ date: status('2026-12-03', { reasons, alert: since ? { since } : null }) });
+      expect(await catchUpKalori('tok', now)).toBe(big ? 'sent status=204 big=1' : 'sent status=204');
+      expect(JSON.parse(String(f.mock.calls.at(-1)![1]!.body))).toEqual(big ? { ref: 'main', inputs: { allow_big_diff: 'true' } } : { ref: 'main' });
+    }
+    stub({ date: status('2026-12-03', { reasons: ['diff_gate'], alert: { since: now - 50 * 3_600_000 } }) });
+    expect((await dispatchDue('tok', now, { active: false, flakeDone: true })).filter((p) => p.wf === 'kalori-scrape')).toEqual([{ wf: 'kalori-scrape', st: 204 }]);
   });
 
   it('the tick reports the catch-up’s dispatch as kalori-scrape’s', async () => {
