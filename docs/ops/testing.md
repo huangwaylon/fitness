@@ -56,6 +56,18 @@ tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
 ## CI cost
 Queue time is the cost: batch pushes, measure locally. Heavy dispatch-only runs in 02:00–07:00 JST, never 03:00–03:45.
 
+**The gate's speed (measured 12-10, settled: don't re-derive).** A shard job takes ~5–6.5 min: checkout and `npm ci`
+~25 s, its own build 20–40 s, the tests 300–342 s. A build-once job doesn't help: the 12 builds run side by side, so a
+shared one only moves ~60 s plus an upload and a download onto every shard's path (it would save ~6 runner-minutes).
+The tests' time is spread over ~1,600 tests (median 5 s, p90 10.5 s; those over 10 s 28 % of it, literal sleeps ~3 %),
+and 36 worker slots divide it: X s cut from tests is ~X/36 s of wall, so trimming the slow ones barely moves the gate.
+An island boot (goto → `islandUp`) is ~0.9 s on mbp3, ~1.5 s at 4× CPU throttle, mostly the JS parse and compile of
+~400 requests in each fresh context (the KTX2 textures cost nothing: 404ing them all changed nothing). The three
+levers, each declined: more shards (the account's 20-runner ceiling), merging tests that boot the same island only
+to read it (≤ ~40 s of wall for real test churn), fewer, bigger chunks at boot (a product trade: how updates fetch).
+A ~6.5-min gate is fine. Fix a slow test at its cause when it's found (a hold past a give-up that no longer exists),
+not for the gate's sake.
+
 ## Run it locally
 ```sh
 cd app && npm run build                                # e2e tests the build
