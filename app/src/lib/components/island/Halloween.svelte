@@ -9,7 +9,7 @@
   import { clearAt, guardsU, stageGeo } from './placement.ts';
   import { PUMPKIN_U } from './scene.ts';
   import { useWorld } from './camera.svelte.ts';
-  import { thing, things3 } from '../world3d/things3.ts';
+  import { probe, thing } from '../world3d/things3.ts';
   import { CAMPSITE, onLayout, type Pt } from '#lib/world/world.ts';
   import { site } from './site.svelte.ts';
   import { nearestWalkable, walkGeo } from '#lib/world/walkGraph.ts';
@@ -69,11 +69,7 @@
     });
   });
   // the e2e's row (things3 probe 'halloween'): day or night, and each pumpkin out (lit: a night's lantern)
-  $effect(() => {
-    const r = things3(w), row = () => ({ when: night ? 'night' : 'day', pumpkins: out.map((p) => ({ ...p, lit: night })) });
-    r.probes.set('halloween', row);
-    return () => void (r.probes.get('halloween') === row && r.probes.delete('halloween'));
-  });
+  $effect(() => probe(w, { probes: { halloween: () => ({ when: night ? 'night' : 'day', pumpkins: out.map((p) => ({ ...p, lit: night })) }) } }));
 </script>
 
 <!-- the evening's wash over the sky, under the 3D canvas (the island's own is the 3D light's) -->

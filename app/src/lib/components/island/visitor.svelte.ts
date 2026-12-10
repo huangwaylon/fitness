@@ -46,7 +46,7 @@ import { VILLAGER } from './scene.ts';
 import { BUILDINGS, CENTRE_STAGE } from '#lib/world/world.ts';
 import { site } from './site.svelte.ts';
 import type { World } from './camera.svelte.ts';
-import { figure, thing, things3 } from '../world3d/things3.ts';
+import { figure, probe, thing, things3 } from '../world3d/things3.ts';
 import { beachedAt, onBeach, visitorLine, visitorNow, type VisitorId } from '#lib/world/visitors.ts';
 import { ROLES, fortuneOf, giftOf, isSpecial, npcIcon, type SpecialId } from '#lib/world/visitorRoles.ts';
 import { findKey, findsView } from '#lib/model/finds.ts';
@@ -998,7 +998,7 @@ export function useVisitor(w: World, o_: {
     };
     // The e2e's row and box (things3 probes and boxes `visitor:<slot>`: its box by id, its foot the point it stands on).
     $effect(() => {
-      const r = things3(w), key = `visitor:${A}`;
+      const key = `visitor:${A}`;
       const row = (): VisitorRow | null => {
         const s = spot;
         if (!shown || !s) return null;
@@ -1014,14 +1014,7 @@ export function useVisitor(w: World, o_: {
       };
       // (and the visit's end now: __world3d.leave)
       const go = () => untrack(depart);
-      r.probes.set(key, row);
-      r.probes.set(`leave:${A}`, go);
-      r.boxes.set(key, box);
-      return () => {
-        if (r.probes.get(key) === row) r.probes.delete(key);
-        if (r.probes.get(`leave:${A}`) === go) r.probes.delete(`leave:${A}`);
-        if (r.boxes.get(key) === box) r.boxes.delete(key);
-      };
+      return probe(w, { probes: { [key]: row, [`leave:${A}`]: go }, boxes: { [key]: box } });
     });
 
     api = {

@@ -14,6 +14,7 @@
 //   `&swim=still`, the e2e's default: a shadow of it never dawdles off its spot; a fish's spot and kind seeded by the
 //   hook and the island seed, `&dice=<seed>` another);
 //   ?sea=<id>|pearl: a bubble spot; ?flea: a tap on my villager always sends a flea off it.
+import { mount } from './mount.svelte.ts';
 import { fx3d } from './to3d.svelte.ts';
 import { angle, angling, nibbled } from '../world3d/fishing3d.ts';
 import { NOTICE_U, cast as castLine, due, pull, step as stepLine, type Around, type Line as MyLine, type Plan, type Step } from '#lib/world/fishing.ts';
@@ -74,10 +75,6 @@ export function useCritters(w: World, o: {
   enabled: () => boolean;
 }) {
   const enabled = o.enabled;
-  // (onMount's: once, untracked, its cleanup with the root)
-  const mount = (fn: () => void | (() => void)) => {
-    $effect(() => untrack(fn));
-  };
   let api!: Critters;
   const stop = $effect.root(() => {
 
@@ -801,14 +798,19 @@ export function useCritters(w: World, o: {
       return spawnBug('flea', { from: { x, z, lift: 34 }, area: { x0: x - 90, x1: x + 90, z0: z - 50, z1: z + 16, l0: 0, l1: 0 }, stay });
     }
 
+    /** `?bush=bug` (dev or test mode): every shaken bush lets a bug out; under the e2e's `?critter=none` (their
+     *  default) none does (one out took the next tap meant for the bush). */
+    const bushHook = hook('bush'), noCritters = hook('critter') === 'none';
     /** A shaken bush lets a bug out now and then (SceneTaps' bush tap: its scenery id or 'hedge-<i>'): it flutters
      *  round that bush. */
     function fromBush(id: string) {
-      if (bugs.length >= MAX_BUGS) return;
+      if (bugs.length >= MAX_BUGS || (noCritters && bushHook !== 'bug')) return;
       const b = bushes().find((s) => s.id === id);
       if (!b) return;
       const { month, hour } = jst(now());
-      const bid = bushBug(month, hour, rand, yieldSky.sky);
+      // (forced: its 1 in 3 roll won, the rest of its dice as they fall)
+      let won = bushHook === 'bug';
+      const bid = bushBug(month, hour, () => (won ? ((won = false), 0) : rand()), yieldSky.sky);
       if (bid) putBug(bid, 'bush', b.x, b.z);
     }
 

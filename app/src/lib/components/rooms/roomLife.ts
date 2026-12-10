@@ -13,6 +13,7 @@ import { art, artUrl, villagerArt } from '#lib/art.ts';
 import { resolveLook } from '#lib/villagers/look.ts';
 import { lookOf as wornOf } from '#lib/store/look.ts';
 import type { WeekView, Who } from '#lib/types.ts';
+import { villagerOf } from '#lib/ui-state/viewer.ts';
 import type { RoomLook } from './roomCore.ts';
 import { person3, type Dirs } from '../person3d/person3d.ts';
 import { madeGL, type GLCanvas } from './madeGL.ts';
@@ -25,7 +26,7 @@ export const ROOM_DIRS: Dirs = { villagers: staticUrl('room/villagers3d/'), play
 /** Who draws `w` in a room (roomCore.ts RoomLook): person3d with the look worn, its villager's render, a human player
  *  cardless. */
 export function roomLook(w: Who, view: WeekView): RoomLook {
-  const villager = w === 'G' ? view.guest.villager : view.people[w].villager;
+  const { villager } = villagerOf(view, w);
   const person = person3(w, wornOf(w), villager, ROOM_DIRS);
   const l = resolveLook({ villager: person.villager, person: w });
   const key = villagerArt(l.id), a = art(key), url = artUrl(key);

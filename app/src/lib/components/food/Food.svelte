@@ -32,6 +32,7 @@
   import '#lib/i18n/kenkou.ts'; // けんこう's: the period dropdown
   import { untrack, type Snippet } from 'svelte';
   import type { LocalDate, Who } from '#lib/types.ts';
+  import { perWho, villagerOf } from '#lib/ui-state/viewer.ts';
   import { MEALS, RECIPE, WEEKDAYS, type Meal } from '#lib/contract/food.ts';
   import { customs, foodDay, foodEntries, foodGoals, pfcTintGoals, recipes, recipeView, repeatOn, repeats, uncounted } from '#lib/model/food.ts';
   import { lowKcal, mealProteinTarget } from '#lib/model/profile.ts';
@@ -87,10 +88,8 @@
     if (me === 'G' || foodEntries(m.state, 'G').length || repeats(m.state, 'G').length) all.push('G');
     return [me, ...all.filter((w) => w !== me)];
   });
-  const names = $derived<Record<Who, string>>({
-    A: view?.people.A.villagerName ?? 'A', B: view?.people.B.villagerName ?? 'B', G: view?.guest.villagerName ?? 'G'
-  });
-  const villagerOf = (w: Who) => (w === 'G' ? (view?.guest.villager ?? null) : (view?.people[w].villager ?? null));
+  const names = $derived(perWho((w) => (view ? villagerOf(view, w).villagerName : w)));
+  const lookOf = (w: Who) => (view ? villagerOf(view, w).villager : null);
 
   /** ごはん's tabs, in order (a new one: its id here, its string, its art and its branch below). */
   const TABS = ['log', 'chart'] as const;
@@ -253,7 +252,7 @@
   });
   /** My custom foods made from a product (表示値を確認's 直す), by its barcode: my scan and search offer them first. */
   const myJans = $derived(byJan(allCustoms, me));
-  const ownerOf = (who: Who) => ({ who, name: names[who], villager: villagerOf(who) });
+  const ownerOf = (who: Who) => ({ who, name: names[who], villager: lookOf(who) });
   const lf = new LogFlow({
     levels, me: () => me, date: () => date, today: () => today, mine: () => mine, order: () => order, names: () => names, entries: () => myEntries,
     meal: byMeal, customs: () => allCustoms, root: () => root
@@ -347,7 +346,7 @@
 {#snippet whoPill()}
   <!-- whose day, in the title bar (NavBar's lead) -->
   <Pick kind="who" value={who} options={order.map((id) => ({ id, label: names[id] }))} label={t('food.who')} onpick={setWho}
-    person={{ p: who, villager: villagerOf(who) }} compact />
+    person={{ p: who, villager: lookOf(who) }} compact />
 {/snippet}
 
 <div class="food" bind:this={root}>

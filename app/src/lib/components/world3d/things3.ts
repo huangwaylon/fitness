@@ -195,6 +195,18 @@ export const tap = (w: World3, list: readonly Tap3[]) => () => {
   return () => list.forEach((t, i) => m.get(keys[i]) === t && m.delete(keys[i]));
 };
 
+/** Put the e2e's probes and boxes (by name) on the island, in an effect (`$effect(() => probe(w, {…}))`): its cleanup
+ *  takes back only those still its own (a later one of the same name stays). */
+export function probe(w: World3, o: { probes?: Record<string, () => unknown>; boxes?: Record<string, Registry['boxes'] extends Map<string, infer B> ? B : never> }): () => void {
+  const r = things3(w), ps = Object.entries(o.probes ?? {}), bs = Object.entries(o.boxes ?? {});
+  for (const [k, f] of ps) r.probes.set(k, f);
+  for (const [k, f] of bs) r.boxes.set(k, f);
+  return () => {
+    for (const [k, f] of ps) if (r.probes.get(k) === f) r.probes.delete(k);
+    for (const [k, f] of bs) if (r.boxes.get(k) === f) r.boxes.delete(k);
+  };
+}
+
 function put<T>(w: World3, map: Map<string, T>, id: string, e: T): () => void {
   const r = things3(w);
   map.set(id, e);

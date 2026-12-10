@@ -38,7 +38,7 @@ import { presence, turnTo } from './avatar.ts';
 import { VILLAGER } from './scene.ts';
 import { site } from './site.svelte.ts';
 import type { World } from './camera.svelte.ts';
-import { figure, thing, things3 } from '../world3d/things3.ts';
+import { figure, probe, thing } from '../world3d/things3.ts';
 import { KK_MODES, KK_SEAT, kkAct, kkBye, kkEmote, kkGreeting, kkMode, kkSpot, type KKMode } from './kkSlider.ts';
 import type { Choice } from '#lib/world/pager.ts';
 import type { SaySpeaker } from '#lib/world/say.ts';
@@ -289,7 +289,6 @@ export function useKK(w: World, o_: {
     };
     // The e2e's row and box (things3 probes and boxes 'kk': his foot the point he sits on).
     $effect(() => {
-      const r = things3(w);
       const row = (): KKRow | null => (spot ? {
         id: 'kk', slot: null, stage: null, phase: null, way: null, asleep: null, motion: st.motion ?? null, vegAsk: null, walking: false,
         mode, playing: !!playing, card: false, emote: !!st.emote, fx: st.fx.map((f) => f.kind), treat: false, heart: false, mumble: null
@@ -298,12 +297,7 @@ export function useKK(w: World, o_: {
         const b = figBox(), s = spot;
         return b && s ? { left: b.left, top: b.top, width: b.right - b.left, height: b.bottom - b.top, foot: [...w.clientAt(s.x, s.z)] as [number, number] } : null;
       };
-      r.probes.set('kk', row);
-      r.boxes.set('kk', box);
-      return () => {
-        if (r.probes.get('kk') === row) r.probes.delete('kk');
-        if (r.boxes.get('kk') === box) r.boxes.delete('kk');
-      };
+      return probe(w, { probes: { kk: row }, boxes: { kk: box } });
     });
 
     api = {

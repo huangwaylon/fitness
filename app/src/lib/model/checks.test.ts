@@ -9,8 +9,8 @@ import { RULES } from '#lib/config/rules.ts';
 import { reduce } from './state.ts';
 import { allChecked, dayChecks, toggleValue } from './checks.ts';
 import { weekBells } from './bells.ts';
+import { jst } from './testRows.ts';
 
-const jst = (date: string, hm: string) => new Date(`${date}T${hm}:00+09:00`).toISOString();
 let n = 0;
 const check = (at: string, p: PersonId | 'G', d: string, k: string, v: boolean | null): EventRow => [at, p, `c${++n}`, 'check', JSON.stringify({ d, k, v })];
 const DAY = '2026-11-19';

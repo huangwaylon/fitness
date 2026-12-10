@@ -5,7 +5,8 @@
 // shop). ベル are computed from the goals on read and never from a pick-up. This phone's own record (`fruit-day` in localStorage, sync/storage.ts
 // SCENE): the other phone keeps its own, and losing it only puts a fruit back on the ground.
 import type { PersonId, RingFruit } from '#lib/types.ts';
-import { localKV, readJson, SCENE, writeJson } from '#lib/sync/storage.ts';
+import { SCENE } from '#lib/sync/storage.ts';
+import { dayRecord } from './dayRecord.ts';
 import { RING_FRUITS } from '#lib/config/rules.ts';
 
 /** A tree's fruit: today's four goals' (RING_FRUITS) and the gold one of a day with all four met (2026-11-16). */
@@ -29,12 +30,9 @@ interface FruitDay { date: string; dropped: string[]; picked: string[] }
 
 export const fruitId = (p: PersonId, f: TreeFruit): string => `${p}:${f}`;
 
+const record = dayRecord(SCENE.fruit, { dropped: [] as string[], picked: [] as string[] });
 /** This phone's record of `date` (another date, or nothing kept, starts empty). */
-export function fruitDay(date: string): FruitDay {
-  const d = readJson<Partial<FruitDay>>(localKV(), SCENE.fruit);
-  if (!d || d.date !== date || !Array.isArray(d.dropped) || !Array.isArray(d.picked)) return { date, dropped: [], picked: [] };
-  return { date, dropped: d.dropped, picked: d.picked };
-}
+export const fruitDay = (date: string): FruitDay => record.read(date);
 
 /** Where a fruit is: `met` today's goal, `day` this phone's record. A met fruit not yet seen dropped falls. */
 export function stageOf(id: string, met: boolean, day: FruitDay): FruitStage {
@@ -47,7 +45,7 @@ function add(date: string, list: 'dropped' | 'picked', id: string): FruitDay {
   const d = fruitDay(date);
   if (d[list].includes(id)) return d;
   const next = { ...d, [list]: [...d[list], id] };
-  writeJson(localKV(), SCENE.fruit, next);
+  record.patch(date, next);
   return next;
 }
 

@@ -41,7 +41,7 @@ import { caught, lying, taken } from '#lib/sync/world-day.ts';
 import type { Drop, Pt } from '#lib/contract/live-protocol.ts';
 import { VILLAGER } from './scene.ts';
 import { OVER, type World } from './camera.svelte.ts';
-import { tap, thing, things3, type Tap3 } from '../world3d/things3.ts';
+import { probe, tap, thing, type Tap3 } from '../world3d/things3.ts';
 import { sceneSfx } from './sceneTaps.ts';
 import { waspMusic } from '#lib/sound/sound.svelte.ts';
 import type { BugId } from '#lib/world/critters.ts';
@@ -460,7 +460,6 @@ export function useTreeShakes(w: World, o: {
 
   // The e2e's lists (things3 probes 'shakes'), from the shakes' state.
   $effect(() => {
-    const r = things3(w);
     const rows = (): ShakesRows => ({
       drops: [
         ...lyingNow.map((b) => (b.what === 'branch' ? { what: 'branch', id: b.tree, item: null } : { what: 'coconut', id: b.id, item: null })),
@@ -471,8 +470,7 @@ export function useTreeShakes(w: World, o: {
       swarms: swarm ? [{ side: swarm.side, stung: swarm.stung }] : [],
       dangles: dangler ? [{ bug: dangler.bug, up: dangler.up }] : []
     });
-    r.probes.set('shakes', rows);
-    return () => void (r.probes.get('shakes') === rows && r.probes.delete('shakes'));
+    return probe(w, { probes: { shakes: rows } });
   });
 
   return { shaken };

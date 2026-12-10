@@ -39,13 +39,13 @@ const WATER: Record<TankId, { deep: number; top: number; caustic: number; glow: 
   river: { deep: 0x23604f, top: 0x7cc8ac, caustic: 0.28, glow: 0x9fe0c4 }
 };
 
-export const WATER_VERT = /* glsl */ `
+const WATER_VERT = /* glsl */ `
 varying vec2 vUv; varying vec3 vPos;
 void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vPos = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 // the water's back and floor: its colour by depth (deep below, light above), caustics (three sines folded: NH's
 // shimmering net of light) and soft rays from the surface, lit past its colours (GLOW: the tanks the room's light);
 // uFloor 1 on the floor (caustics over the sand, no rays)
-export const WATER_FRAG = /* glsl */ `
+const WATER_FRAG = /* glsl */ `
 uniform float uTime; uniform vec3 uDeep; uniform vec3 uTop; uniform float uCaustic; uniform float uFloor; uniform float uNight;
 varying vec2 vUv; varying vec3 vPos;
 const float GLOW = 1.6;
@@ -136,9 +136,46 @@ interface School {
 }
 
 /** A tank's bounds as a sphere (the camera's test: its fish culled by it, its water stepped only on screen). */
-function sphereOf(b: Box): Sphere {
+export function sphereOf(b: Box): Sphere {
   const c = new Vector3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
   return new Sphere(c, Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2);
+}
+
+/** A tank's water colours: deep, at the top, the caustics' strength and the glass's tint. */
+export type TankTint = { deep: number; top: number; caustic: number; glow: number };
+/** The tanks' static parts, the aquarium's and the sea creatures' (seaLife.ts): batched (a mesh a material), a box, a
+ *  tank's water (its back, or its floor's caustics) and its glass, its materials into `mats`; `done` adds them to the
+ *  group, the glass over all else and the caustics over the sand. */
+export function tankShell(u: { uTime: { value: number }; uNight: { value: number } }, mats: Material[]) {
+  const batch = batcher(), at = new Matrix4(), glasses = new Set<Material>();
+  const box = (b: Box, m: Material) =>
+    batch.add(new BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0), m, at.makeTranslation((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2));
+  const water = (w: TankTint, floor: boolean) => {
+    // (one-sided: the backdrop faces its tank's front, unseen from behind (the cutaway's camera past the front wall), the caustics up)
+    const m = new ShaderMaterial({
+      vertexShader: WATER_VERT, fragmentShader: WATER_FRAG,
+      uniforms: { ...u, uDeep: { value: new Color(w.deep) }, uTop: { value: new Color(w.top) }, uCaustic: { value: w.caustic }, uFloor: { value: floor ? 1 : 0 } },
+      ...(floor ? { transparent: true, depthWrite: false, blending: AdditiveBlending } : {})
+    });
+    // (the floor's caustics lie on the sand; flat and additive: one pass, not a back then a front)
+    if (floor) {
+      decal(m, 1);
+      m.forceSinglePass = true;
+    }
+    m.userData.floor = floor;
+    mats.push(m);
+    return m;
+  };
+  /** A tank's glass (faint: the water's own colour over what swims in it); one pass: no depth written and one colour,
+   *  its back and front panes in either order are the same. */
+  const glass = (w: TankTint, opacity: number) => {
+    const g = new MeshBasicMaterial({ color: w.glow, transparent: true, opacity, depthWrite: false, side: DoubleSide, forceSinglePass: true });
+    mats.push(g);
+    glasses.add(g);
+    return g;
+  };
+  const done = (group: Group) => batch.done(group, (m) => (glasses.has(m) ? 4 : m.userData.floor ? 1 : 0));
+  return { batch, at, box, water, glass, done };
 }
 
 
@@ -153,29 +190,10 @@ export function buildAquarium(kit: Kit, list: readonly Specimen[], clock: () => 
   const sand = kit.lambert({ map: kit.tex('fish-sand', [3, 1]) });
   const dark = kit.lambert({ color: 0x0a1424 });
   // the tanks' bases, water, glass and frames: static, a mesh a material (batcher), not one a piece
-  const batch = batcher(), at = new Matrix4();
-  const box = (b: Box, m: Material) =>
-    batch.add(new BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0), m, at.makeTranslation((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2));
-  const waterMat = (id: TankId, floor: boolean) => {
-    const w = WATER[id];
-    // (one-sided: the backdrop faces its tank's front, unseen from behind (the cutaway's camera past the front wall), the caustics up)
-    const m = new ShaderMaterial({
-      vertexShader: WATER_VERT, fragmentShader: WATER_FRAG,
-      uniforms: { uTime, uNight, uDeep: { value: new Color(w.deep) }, uTop: { value: new Color(w.top) }, uCaustic: { value: w.caustic }, uFloor: { value: floor ? 1 : 0 } },
-      ...(floor ? { transparent: true, depthWrite: false, blending: AdditiveBlending } : {})
-    });
-    // (the floor's caustics lie on the sand; flat and additive: one pass, not a back then a front)
-    if (floor) {
-      decal(m, 1);
-      m.forceSinglePass = true;
-    }
-    m.userData.floor = floor;
-    mats.push(m);
-    return m;
-  };
+  const { batch, at, box, water, glass, done } = tankShell({ uTime, uNight }, mats);
+  const waterMat = (id: TankId, floor: boolean) => water(WATER[id], floor);
   const bubbleMat = new ShaderMaterial({ vertexShader: BUBBLE_VERT, fragmentShader: BUBBLE_FRAG, uniforms: { uTime, uPx: { value: 260 * Math.min(2, window.devicePixelRatio || 1) } }, transparent: true, depthWrite: false });
   mats.push(bubbleMat);
-  const glasses = new Set<Material>();
 
   // ---- the tanks ----
   const spheres = new Map<TankId, Sphere>(TANKS.map((t) => [t.id, sphereOf(t.box)]));
@@ -200,12 +218,8 @@ export function buildAquarium(kit: Kit, list: readonly Specimen[], clock: () => 
       bubbleBase.push(w.x0 + 2 + (w.x1 - w.x0 - 4) * r1, w.y0, w.z0 + 2 + (w.z1 - w.z0 - 4) * r2, w.y1 - w.y0);
       bubblePhase.push((i * 0.618) % 1);
     }
-    // its glass (one pane each side, faint: the water's own colour over what swims in it, a deep tank darker) and its
-    // frame's edges (open below: its floor is the sand's top)
-    // (one pass: no depth written and one colour, its back and front panes in either order are the same)
-    const g = new MeshBasicMaterial({ color: WATER[id].glow, transparent: true, opacity: id === 'deep' ? 0.24 : 0.16, depthWrite: false, side: DoubleSide, forceSinglePass: true });
-    mats.push(g);
-    glasses.add(g);
+    // its glass (one pane each side, a deep tank darker) and its frame's edges (open below: its floor is the sand's top)
+    const g = glass(WATER[id], id === 'deep' ? 0.24 : 0.16);
     const gb = pc.glass;
     batch.add(openBox(gb.x1 - gb.x0, gb.y1 - gb.y0, gb.z1 - gb.z0, ['-y']), g, at.makeTranslation((gb.x0 + gb.x1) / 2, (gb.y0 + gb.y1) / 2, (gb.z0 + gb.z1) / 2));
     for (const f of pc.frame) box(f, frame);
@@ -222,8 +236,7 @@ export function buildAquarium(kit: Kit, list: readonly Specimen[], clock: () => 
     pts.renderOrder = 3;
     group.add(pts);
   }
-  // (the glass over all else, the caustics over the sand)
-  geos.push(...batch.done(group, (m) => (glasses.has(m) ? 4 : m.userData.floor ? 1 : 0)));
+  geos.push(...done(group));
 
   const light = tankLight(kit, TANKS.map((t) => ({ box: t.box, top: waterOf(t).y1 })));
   group.add(light.lip.mesh);

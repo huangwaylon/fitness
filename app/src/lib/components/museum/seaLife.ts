@@ -4,20 +4,20 @@
 // (static/room/world3d/critters/sea/), scaled to its place. The drifters (a jellyfish, the squid, the nautilus) bob in
 // the reef tank's water, the rest lie still on the sand. The water and the glass are the aquarium's (aquarium.ts WATER_*);
 // static, batched; the drifters ask for frames only while on screen (at the ambient rate).
-import { AdditiveBlending, BoxGeometry, Color, DoubleSide, Group, Matrix4, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Sphere, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
+import { Group, PlaneGeometry, type BufferGeometry, type Material, type Object3D, type Sphere } from 'three';
 import type { Exhibit, Kit } from './types.ts';
 import type { Rect } from './plan.ts';
-import { WATER_FRAG, WATER_VERT, tankLight } from './aquarium.ts';
+import { sphereOf, tankLight, tankShell, type TankTint } from './aquarium.ts';
 import { lookAt } from './look.ts';
-import { faceOf, piecesOf, waterOf, type Box, type Tank } from './tanks.ts';
-import { batcher, decal, openBox } from './geometry.ts';
+import { faceOf, piecesOf, waterOf, type Tank } from './tanks.ts';
+import { openBox } from './geometry.ts';
 import { MIN_ACROSS, SEA_MUSEUM_MODEL, SEA_SPOTS, SEA_TANKS, type SeaTankId } from './seaTanks.ts';
 import type { Specimen } from './species.ts';
 import { modelBounds } from '../world3d/models3d.ts';
 import M from './models.json' with { type: 'json' };
 
 const MODELS = M.models as Record<string, { min: number[]; max: number[] }>;
-const WATER: Record<SeaTankId, { deep: number; top: number; caustic: number; glow: number }> = {
+const WATER: Record<SeaTankId, TankTint> = {
   reef: { deep: 0x154f86, top: 0x64cae8, caustic: 0.28, glow: 0x86d6f2 },
   pool: { deep: 0x226a88, top: 0x84d8e4, caustic: 0.32, glow: 0xa8e6ee }
 };
@@ -43,22 +43,8 @@ export function buildSeaLife(kit: Kit, list: readonly Specimen[]): Exhibit {
   let disposed = false;
   const frameMat = kit.lambert({ color: 0x3a4a5a });
   const sand = kit.lambert({ map: kit.tex('fish-sand', [2, 1]) });
-  const batch = batcher(), at = new Matrix4();
-  const box = (b: Box, m: Material) => batch.add(new BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0), m, at.makeTranslation((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2));
-  const glasses = new Set<Material>();
-  const water = (id: SeaTankId, floor: boolean) => {
-    const w = WATER[id];
-    // (one-sided: the backdrop faces its tank's front, unseen from behind (the cutaway's camera past the front wall), the caustics up)
-    const m = new ShaderMaterial({
-      vertexShader: WATER_VERT, fragmentShader: WATER_FRAG,
-      uniforms: { uTime, uNight, uDeep: { value: new Color(w.deep) }, uTop: { value: new Color(w.top) }, uCaustic: { value: w.caustic }, uFloor: { value: floor ? 1 : 0 } },
-      ...(floor ? { transparent: true, depthWrite: false, blending: AdditiveBlending } : {})
-    });
-    if (floor) (decal(m, 1), (m.forceSinglePass = true));
-    m.userData.floor = floor;
-    mats.push(m);
-    return m;
-  };
+  const shell = tankShell({ uTime, uNight }, mats), { batch, at, box } = shell;
+  const water = (id: SeaTankId, floor: boolean) => shell.water(WATER[id], floor);
   const spheres = new Map<SeaTankId, Sphere>();
   for (const st of SEA_TANKS) {
     const t = st as unknown as Tank, b = st.box, w = waterOf(t), pc = piecesOf(t);
@@ -69,17 +55,15 @@ export function buildSeaLife(kit: Kit, list: readonly Specimen[]): Exhibit {
       batch.add(new PlaneGeometry(bk.w, w.y1 - w.y0), water(st.id, false), at.makeRotationY(bk.yaw).setPosition(bk.x, (w.y0 + w.y1) / 2, bk.z));
     }
     batch.add(new PlaneGeometry(w.x1 - w.x0, w.z1 - w.z0), water(st.id, true), at.makeRotationX(-Math.PI / 2).setPosition((w.x0 + w.x1) / 2, w.y0 + 0.08, (w.z0 + w.z1) / 2));
-    const g = new MeshBasicMaterial({ color: WATER[st.id].glow, transparent: true, opacity: st.id === 'pool' ? 0.2 : 0.16, depthWrite: false, side: DoubleSide, forceSinglePass: true });
-    mats.push(g);
-    glasses.add(g);
+    const g = shell.glass(WATER[st.id], st.id === 'pool' ? 0.2 : 0.16);
     const gb = pc.glass;
     batch.add(openBox(gb.x1 - gb.x0, gb.y1 - gb.y0, gb.z1 - gb.z0, ['-y']), g, at.makeTranslation((gb.x0 + gb.x1) / 2, (gb.y0 + gb.y1) / 2, (gb.z0 + gb.z1) / 2));
     for (const f of pc.frame) box(f, frameMat);
     // the tide pool's surface, faint (it's looked down into)
     if (st.id === 'pool') batch.add(new PlaneGeometry(w.x1 - w.x0, w.z1 - w.z0), g, at.makeRotationX(-Math.PI / 2).setPosition((w.x0 + w.x1) / 2, w.y1, (w.z0 + w.z1) / 2));
-    spheres.set(st.id, new Sphere(new Vector3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2));
+    spheres.set(st.id, sphereOf(b));
   }
-  geos.push(...batch.done(group, (m) => (glasses.has(m) ? 4 : m.userData.floor ? 1 : 0)));
+  geos.push(...shell.done(group));
 
   // ---- the creatures: each in its place, a drifter bobbing ----
   const ids = list.filter((s) => s.kind === 'sea' && SEA_SPOTS.has(s.id)).map((s) => s.id);

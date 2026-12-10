@@ -14,11 +14,12 @@ import { localDateAt } from '#lib/time/dates.ts';
 import { CAKE } from '#lib/world/world.ts';
 import { site } from './site.svelte.ts';
 import type { World } from './camera.svelte.ts';
-import { thing, things3 } from '../world3d/things3.ts';
+import { probe, thing } from '../world3d/things3.ts';
 import { blowOut, candlesOut } from '#lib/world/birthday.ts';
 import { MIN_HIT, SHOWN, grow, inside, type Seen } from './hitbox.ts';
 import { fx3d } from './to3d.svelte.ts';
-import { propBox, type Prop } from './deck.svelte.ts';
+import type { Prop } from './deck.svelte.ts';
+import { propBox } from './hitbox.ts';
 
 /** The cake as the e2e's hooks have it (things3 probes 'cake'; Island3D adds `shown` by `id3`): `out` (its candles blown
  *  out) and its model's box. */
@@ -80,17 +81,10 @@ export function useCake(w: World, o: { enabled: () => boolean; on: () => boolean
     }
 
     // The e2e's row (things3 probes 'cake') and box ('cake').
-    $effect(() => {
-      const r = things3(w);
-      const row = (): CakeRow | null => (on() ? { out, id3: 'cake', box: box() } : null);
-      const b = () => (on() ? { ...box(), foot: [...w.clientAt(at[0], at[1])] as [number, number] } : null);
-      r.probes.set('cake', row);
-      r.boxes.set('cake', b);
-      return () => {
-        if (r.probes.get('cake') === row) r.probes.delete('cake');
-        if (r.boxes.get('cake') === b) r.boxes.delete('cake');
-      };
-    });
+    $effect(() => probe(w, {
+      probes: { cake: (): CakeRow | null => (on() ? { out, id3: 'cake', box: box() } : null) },
+      boxes: { cake: () => (on() ? { ...box(), foot: [...w.clientAt(at[0], at[1])] as [number, number] } : null) }
+    }));
     api = { tap, claims };
   });
   return Object.assign(api, { stop });

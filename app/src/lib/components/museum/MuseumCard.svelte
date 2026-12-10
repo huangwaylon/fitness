@@ -22,7 +22,8 @@
   import '#lib/i18n/catch.ts'; // a skeleton's name, an artwork's real title (t: in the language on screen)
   import { countOf, type Totals } from '#lib/model/tally.ts';
   import { GUEST } from '#lib/config/rules.ts';
-  import type { WeekView, Who } from '#lib/types.ts';
+  import type { WeekView } from '#lib/types.ts';
+  import { perWho, villagerOf } from '#lib/ui-state/viewer.ts';
   import { bare } from '#lib/world/critterBits.ts';
 
   let { shown, counts, view, onclose, dock = 'top' }: { shown: Shown; counts: Totals; view: WeekView; onclose: () => void; dock?: 'top' | 'bottom' } = $props();
@@ -43,8 +44,8 @@
         ? t(`art.real.${shown.id}`)
         : null
   );
-  const names = $derived<Record<Who, string>>({ A: view.people.A.villagerName, B: view.people.B.villagerName, G: view.guest.villagerName });
-  const villagers = $derived<Record<Who, string | null>>({ A: view.people.A.villager, B: view.people.B.villager, G: view.guest.villager });
+  const names = $derived(perWho((w) => villagerOf(view, w).villagerName));
+  const villagers = $derived(perWho((w) => villagerOf(view, w).villager));
   const who = $derived(shown.found.person);
   const finder = $derived(who === 'G' && names.G !== GUEST.villager ? t('zukan.guestName', { name: names.G }) : names[who]);
   const date = $derived(`${Number(shown.found.date.slice(5, 7))}/${Number(shown.found.date.slice(8, 10))}`);

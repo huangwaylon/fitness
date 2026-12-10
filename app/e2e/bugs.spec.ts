@@ -76,18 +76,12 @@ test('a tap on my villager sends a flea hopping off into the grass; a tap on it 
 });
 
 // (critters.svelte.ts fromBush, from SceneTaps' bush tap: dead for weeks once, when the tap passed the bush's x for its id)
-test('a shaken bush lets a bug out (its 1 in 3 dice, loaded for the tap)', async ({ page }) => {
-  // (Math.random through a queue the test fills: the bush's dice are the critters' Math.random)
-  await page.addInitScript(() => {
-    const real = Math.random, w = window as { __dice?: number[] };
-    Math.random = () => w.__dice?.shift() ?? real();
-  });
-  await open(page, '&date=2026-07-10T12:00');
+test('a shaken bush lets a bug out (?bush=bug: its 1 in 3 roll won)', async ({ page }) => {
+  await open(page, '&date=2026-07-10T12:00&bush=bug');
   await quiet(page);
   const bugsOut = () => page.evaluate(() => (window as unknown as { __world3d: World3 }).__world3d.critters().filter((c) => c.water === null && !c.gone).length);
   expect(await bugsOut()).toBe(0);
   const p = (await pointOn(page, 'bush', 'plumeria-w'))!;
-  await page.evaluate(() => ((window as { __dice?: number[] }).__dice = Array(40).fill(0.05)));
   await page.mouse.click(p.x, p.y);
   await expect.poll(bugsOut).toBe(1);
 });

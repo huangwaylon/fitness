@@ -27,8 +27,7 @@
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
   import type { Filter } from './view.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { villagerNameOf } from '#lib/ui-state/viewer.ts';
-  import type { Who } from '#lib/types.ts';
+  import { perWho, villagerNameOf } from '#lib/ui-state/viewer.ts';
   import { DEVICE, localKV } from '#lib/sync/storage.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
@@ -54,7 +53,7 @@
 
   const canEdit = $derived(board.canEdit);
   const view = $derived(week.view);
-  const names = $derived<Record<Who, string>>({ A: view ? villagerNameOf(view, 'A') : 'A', B: view ? villagerNameOf(view, 'B') : 'B', G: view ? villagerNameOf(view, 'G') : 'G' });
+  const names = $derived(perWho((w) => (view ? villagerNameOf(view, w) : w)));
   const tasks = $derived(board.tasks);
   const formTask = $derived(form.id ? (tasks.find((x) => x.id === form.id) ?? null) : null);
   const writing = $derived(pad.editing && tab === 'notes');

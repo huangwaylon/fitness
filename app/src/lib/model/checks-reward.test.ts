@@ -3,6 +3,7 @@
 // keeps what it had at its lock. Here RULES.checks is mocked to 3.
 import { describe, expect, it, vi } from 'vitest';
 import type { EventRow } from '#lib/contract/api.ts';
+import { jst } from './testRows.ts';
 
 vi.mock('#lib/config/rules.ts', async (orig) => {
   const m = await orig<typeof import('#lib/config/rules.ts')>();
@@ -11,7 +12,6 @@ vi.mock('#lib/config/rules.ts', async (orig) => {
 const { reduce } = await import('./state.ts');
 const { weekBells } = await import('./bells.ts');
 
-const jst = (date: string, hm: string) => new Date(`${date}T${hm}:00+09:00`).toISOString();
 let n = 0;
 const check = (at: string, d: string, k: string, v: boolean | null): EventRow => [at, 'A', `c${++n}`, 'check', JSON.stringify({ d, k, v })];
 const WK = '2026-11-16', DAY = '2026-11-19';

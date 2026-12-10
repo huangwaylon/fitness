@@ -2,7 +2,7 @@
 // truth, so the only data is the Shortcut's rows; the goals (`pref` moveGoal / goalWeight) may be set for either
 // person (`data.person`).
 import { describe, expect, it } from 'vitest';
-import type { EventRow, MetricRow, SnapshotRows } from '#lib/contract/api.ts';
+import type { SnapshotRows } from '#lib/contract/api.ts';
 import type { PersonId } from '#lib/types.ts';
 import { weekDays } from '#lib/time/dates.ts';
 import { moveGoalOn, reduce, stepsGoalOn } from './state.ts';
@@ -10,16 +10,13 @@ import { buildWeekView } from './week.ts';
 import { metricAsOf } from './inputs.ts';
 import { bellsLedger, weekBells } from './bells.ts';
 import { dayDetail } from './history.ts';
+import { events, jst, jstMs, metric } from './testRows.ts';
+const ms = jstMs, ev = events();
 
 // A week of the economy: Sunday 19:30 = 11-22, the lock = Wednesday 11-25 04:00 JST.
 const WK = '2026-11-16';
 const DAYS = weekDays(WK);
-const jst = (date: string, hm: string) => new Date(`${date}T${hm}:00+09:00`).toISOString();
-const ms = (date: string, hm: string) => Date.parse(jst(date, hm));
 
-let n = 0;
-const ev = (at: string, person: PersonId, type: string, data: object): EventRow => [at, person, `e${++n}`, type as EventRow[3], JSON.stringify(data)];
-const metric = (at: string, person: PersonId, date: string, m: MetricRow[3], v: number): MetricRow => [at, person, date, m, v];
 
 /** A good week for both: steps, 30 exercise minutes, Move, Stand. */
 function goodWeek(): SnapshotRows {

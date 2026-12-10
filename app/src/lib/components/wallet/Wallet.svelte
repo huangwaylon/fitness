@@ -13,7 +13,7 @@
   import Purchases from './Purchases.svelte';
   import Bells from '../ui/Bells.svelte';
   import BellsLog from '../kiroku/BellsLog.svelte';
-  import type { PersonId, ShopItemId, Who } from '#lib/types.ts';
+  import type { PersonId, ShopItemId } from '#lib/types.ts';
   import { bellsLedger, type LedgerSpend } from '#lib/model/bells.ts';
   import { SHOP, shopPrice } from '#lib/contract/rules.ts';
   import { walletFill } from './fill.ts';
@@ -22,7 +22,7 @@
   import { buy as buyItem, ownBalance, undoSpend } from '#lib/store/actions.ts';
   import { formatBells, t } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';
-  import { mine } from '#lib/ui-state/viewer.ts';
+  import { mine, perWho, villagerOf } from '#lib/ui-state/viewer.ts';
 
   /** A day of the ledger tapped (the panel pushes it). */
   let { onday }: { onday: (date: string) => void } = $props();
@@ -33,8 +33,8 @@
   const m = $derived(week.model);
   /** The rewards' prices now (contract/rules.ts shopPrice). */
   const prices = $derived(Object.fromEntries(SHOP.map((x) => [x.id, shopPrice(x.id, m?.now ?? 0) ?? x.bells])) as Record<ShopItemId, number>);
-  const names = $derived({ A: view?.people.A.villagerName ?? 'A', B: view?.people.B.villagerName ?? 'B', G: view?.guest.villagerName ?? 'G' } as Record<Who, string>);
-  const villagers = $derived({ A: view?.people.A.villager ?? null, B: view?.people.B.villager ?? null, G: view?.guest.villager ?? null } as Record<Who, string | null>);
+  const names = $derived(perWho((w) => (view ? villagerOf(view, w).villagerName : w)));
+  const villagers = $derived(perWho((w) => (view ? villagerOf(view, w).villager : null)));
   const order = $derived<PersonId[]>([view?.me ?? 'A', view?.partner ?? 'B']);
   const ledger = $derived(m ? bellsLedger(m.state, m.now) : null);
   /** The buys, newest first. */

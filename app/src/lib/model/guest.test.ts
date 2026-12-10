@@ -8,13 +8,11 @@ import { countOf, tallyTotals } from './tally.ts';
 import { buildWeekView } from './week.ts';
 import { walletAt, weekBells } from './bells.ts';
 import { rowsFor } from '#lib/contract/guest.ts';
-import type { EventRow, MetricRow, SnapshotRows } from '#lib/contract/api.ts';
-import type { Who } from '#lib/types.ts';
+import type { MetricRow, SnapshotRows } from '#lib/contract/api.ts';
+import { events, jst } from './testRows.ts';
+const at = jst, ev = events();
 
 const WK = '2026-11-09';
-const at = (date: string, hm = '12:00') => new Date(`${date}T${hm}:00+09:00`).toISOString();
-let n = 0;
-const ev = (when: string, person: Who, type: string, data: object): EventRow => [when, person, `e${++n}`, type as EventRow[3], JSON.stringify(data)];
 
 describe('the guest’s rows', () => {
   const rows: SnapshotRows = {

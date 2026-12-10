@@ -6,6 +6,7 @@ import { DECOR_SLOTS, DECOR_U, type DecorSlot } from './world.ts';
 import { dayWeather } from './weather.ts';
 import { eventAt, eggTime } from './events.ts';
 import { addDays } from '#lib/time/dates.ts';
+import { mdOf, snowGround } from '#lib/ui-state/season.ts';
 import PLACES from './models.json';
 
 const MU = PLACES as unknown as Record<string, { mu: [number, number] }>;
@@ -25,15 +26,13 @@ export interface Piece {
   open?: boolean;
 }
 
-/** month × 100 + day: Apr 1 is 401. */
-const mdOf = (date: string) => Number(date.slice(5, 7)) * 100 + Number(date.slice(8, 10));
 /** Whether md is in [a, b] (a range may wrap the new year: Dec 15 – Jan 6 is 1215…106). */
 const within = (md: number, a: number, b: number) => (a <= b ? md >= a && md <= b : md >= a || md <= b);
 
 /** NH's windows (northern hemisphere): the blossom days, the foliage, the summer, the new year's pieces. */
 export const WINDOWS = {
   blossom: [401, 410], foliage: [1016, 1210], summer: [601, 915], illumi: [1215, 106], kadomatsu: [1226, 107],
-  bambooShoot: [225, 521], nuts: [901, 1210], mushroom: [1101, 1130], winter: [1211, 224]
+  bambooShoot: [225, 521], nuts: [901, 1210], mushroom: [1101, 1130]
 } as const satisfies Record<string, readonly [number, number]>;
 const on = (md: number, w: keyof typeof WINDOWS) => within(md, WINDOWS[w][0], WINDOWS[w][1]);
 
@@ -48,7 +47,7 @@ export const CASTLE_HOURS = [5, 18] as const;
 
 /** The snowboy's melting stage today (0 built … 3 a puddle), or null: built on a snow day, a stage a day after. */
 export function snowboyStage(date: string, seed?: string): number | null {
-  if (!on(mdOf(date), 'winter') && !on(mdOf(addDays(date, -3)), 'winter')) return null;
+  if (!snowGround(mdOf(date)) && !snowGround(mdOf(addDays(date, -3)))) return null;
   for (let d = 0; d <= 3; d++) {
     const p = dayWeather(addDays(date, -d), seed).pattern;
     if (p === 'snow' || p === 'heavy-snow') return d;

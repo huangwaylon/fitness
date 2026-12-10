@@ -19,6 +19,7 @@
   import { showAt } from '#lib/world/fireworks.ts';
   import { hook, hookFlag, hooksOn } from '#lib/world/devHooks.ts';
   import type { PersonId, WeekView, Who } from '#lib/types.ts';
+  import { villagerOf } from '#lib/ui-state/viewer.ts';
   import { actorOf, castMe, guestPhone, keepSeen, setCast, setPresence, setPresenceClock, whoOf, type VillagerActor } from '#lib/ui-state/cast.ts';
   import Villager from '../characters/Villager.svelte';
   import Avatar from '../characters/Avatar.svelte';
@@ -147,8 +148,10 @@
   const sideOf = (pid: Who): 'left' | 'right' => (pid === 'A' ? 'left' : 'right');
   /** Who each villager actor draws: its person, name and look, today's ベル (null: the guest's, which has none). */
   type Look = { person: Who; villagerName: string; villager: string | null; bells: number | null; worn: Worn };
-  const lookOf = (w: Who): Look => (w === 'G' ? { person: 'G', villagerName: view.guest.villagerName, villager: view.guest.villager, bells: null, worn: wornOf('G') }
-    : { person: w, villagerName: view.people[w].villagerName, villager: view.people[w].villager, bells: view.people[w].today.bells, worn: wornOf(w) });
+  const lookOf = (w: Who): Look => {
+    const { villagerName, villager } = villagerOf(view, w);
+    return { person: w, villagerName, villager, bells: w === 'G' ? null : view.people[w].today.bells, worn: wornOf(w) };
+  };
   const homeOf = (w: Who): readonly [number, number] => (w === 'G' ? guestSpot() : HOMES[w]);
   const VILLAGERS = ['mine', 'partner', 'third'] as const;
   const sides = $derived.by(() => {

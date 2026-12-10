@@ -5,7 +5,7 @@
 // species; a shadow's (`fish`, `pond`), the float's, the dive spot's and the chased shadow's a point, where each one's
 // middle is drawn now. Called in the critters' root: its effects go with it.
 import { untrack } from 'svelte';
-import { things3 } from '../world3d/things3.ts';
+import { probe } from '../world3d/things3.ts';
 import { hooksOn } from '#lib/world/devHooks.ts';
 import { drawn3 } from './hitbox.ts';
 import { theirs } from './critterShare.ts';
@@ -49,7 +49,7 @@ export function critterProbes(w: World, c: Probed) {
     ...c.bugs().map((b) => ({ id: b.id, place: b.place, water: null, pool: null, flight: b.flight, stalk: b.flight === 'stalk' ? (b.stalk ?? null) : null, shape: null, gone: b.gone, fled: !!b.fled, sat: b.sat, box: c.bugBox(b) }))
   ];
   $effect(() => {
-    const r = things3(w), boxes = {
+    const boxes = {
       critter: critterBox,
       // (what one draws: its 3D model's silhouette, the first of its species, a shadow's by its water)
       'drawn:critter': (id: string) => {
@@ -61,12 +61,7 @@ export function critterProbes(w: World, c: Probed) {
       bubbles: () => ((b) => (b ? at0(w.clientAt(b.x, b.z)) : null))(c.bubbles()),
       chase: () => ((p) => (p ? at0(p) : null))(c.chaseAt())
     }, probes = { critters: critterList, dive: () => ((d) => ({ bubbles: c.bubbles()?.item ?? null, dive: d ? (d.chase ? 'chase' : 'splash') : null }))(c.diving()) };
-    for (const [k, f] of Object.entries(boxes)) r.boxes.set(k, f);
-    for (const [k, f] of Object.entries(probes)) r.probes.set(k, f);
-    return () => {
-      for (const [k, f] of Object.entries(boxes)) if (r.boxes.get(k) === f) r.boxes.delete(k);
-      for (const [k, f] of Object.entries(probes)) if (r.probes.get(k) === f) r.probes.delete(k);
-    };
+    return probe(w, { boxes, probes });
   });
   // (onMount's: once, untracked)
   $effect(() => untrack(() => {

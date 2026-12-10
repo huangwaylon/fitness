@@ -14,23 +14,26 @@ export type Foliage = 'blossom' | 'green' | 'fall' | 'snow';
 
 export const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 
-/** Month-day as a sortable number (Apr 3 → 403). */
-const md = (d: Date) => {
+/** Month-day as a sortable number (Apr 3 → 403): an instant's (Tokyo's) or a 'YYYY-MM-DD' date's. */
+export function mdOf(d: Date | string): number {
+  if (typeof d === 'string') return Number(d.slice(5, 7)) * 100 + Number(d.slice(8, 10));
   const { month, day } = jst(d);
   return month * 100 + day;
-};
+}
+/** Snow on the ground (NH's northern winter): December 11 – February 24. */
+export const snowGround = (md: number): boolean => md >= 1211 || md < 225;
 
 export function seasonFor(d: Date): Season {
-  const x = md(d);
-  if (x >= 1211 || x < 225) return 'winter';
+  const x = mdOf(d);
+  if (snowGround(x)) return 'winter';
   if (x < 601) return 'spring';
   if (x < 916) return 'summer';
   return 'autumn';
 }
 
 export function foliageFor(d: Date): Foliage {
-  const x = md(d);
-  if (x >= 1211 || x < 225) return 'snow';
+  const x = mdOf(d);
+  if (snowGround(x)) return 'snow';
   if (x >= 401 && x <= 410) return 'blossom';
   if (x >= 1016) return 'fall';
   return 'green';

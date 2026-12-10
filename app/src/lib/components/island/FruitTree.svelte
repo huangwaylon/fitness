@@ -39,7 +39,7 @@
   import { week } from '#lib/store/week.svelte.ts';
   import { FRUIT_SPOTS, fruitLean, FRUIT_U, OAK_AR, TREE, TREE_FRUIT } from './scene.ts';
   import { useWorld } from './camera.svelte.ts';
-  import { tap as tap3, thing, things3, type Tap3 } from '../world3d/things3.ts';
+  import { probe, tap as tap3, thing, type Tap3 } from '../world3d/things3.ts';
   import { GOLD_ART, fruitDay, fruitGoods, fruitId, fruitMet, greyAt, markDropped, markPicked, stageOf, type TreeFruit } from '#lib/world/fruitDay.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { shakeTap } from './treeShake.ts';
@@ -247,15 +247,10 @@
   });
   // the e2e's row (things3 probe goal:<tree>): its popup open, the glints, and each fruit shown (its stage, up in the
   // canopy or down, its drop playing, its grey: greyAt), `id3` its model's (Island3D's box('fruit'))
-  $effect(() => {
-    const r = things3(w), key = `goal:${person.person}`;
-    const row = () => ({
-      open, glints: allMet,
-      fruit: spots.filter((s) => s.shown && s.stage !== 'gone').map((s) => ({ f: s.f, stage: s.stage, up: !s.down, dropping: falling.includes(s.f), grey: s.greyE2e, id3: fruitId3(s.f), at: s.at }))
-    });
-    r.probes.set(key, row);
-    return () => void (r.probes.get(key) === row && r.probes.delete(key));
-  });
+  $effect(() => probe(w, { probes: { [`goal:${person.person}`]: () => ({
+    open, glints: allMet,
+    fruit: spots.filter((s) => s.shown && s.stage !== 'gone').map((s) => ({ f: s.f, stage: s.stage, up: !s.down, dropping: falling.includes(s.f), grey: s.greyE2e, id3: fruitId3(s.f), at: s.at }))
+  }) } }));
 
   // ---- on the island (things3: the 3D island draws them): the tree's tap areas, its fruit in the canopy (NH's model on
   // the canopy's front, greyed by progress) and, once met, the same instance on its ground spot (its fall: `ms`) ----

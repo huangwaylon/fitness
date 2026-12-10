@@ -3,21 +3,17 @@
 // fragments, the flowers it watered today and the hybrid it last greeted. In localStorage (sync/storage.ts SCENE): losing it only puts a shell back on the sand.
 import { localKV, readJson, SCENE, writeJson } from '#lib/sync/storage.ts';
 import { addWish, type Wishes } from './stars.ts';
+import { dayRecord } from './dayRecord.ts';
 
-interface Day { date: string; picked: string[] }
-
-const read = (date: string): Day => {
-  const d = readJson<Day>(localKV(), SCENE.day);
-  return d && d.date === date && Array.isArray(d.picked) ? d : { date, picked: [] };
-};
+const day = dayRecord(SCENE.day, { picked: [] as string[] });
 
 /** The uids taken on `date`. */
-export const takenOn = (date: string): Set<string> => new Set(read(date).picked);
+export const takenOn = (date: string): Set<string> => new Set(day.read(date).picked);
 
 /** Remember a uid taken on `date` (a new date starts a fresh list). */
 export function take(date: string, uid: string): void {
-  const d = read(date);
-  if (!d.picked.includes(uid)) writeJson(localKV(), SCENE.day, { date, picked: [...d.picked.slice(-199), uid] });
+  const { picked } = day.read(date);
+  if (!picked.includes(uid)) day.patch(date, { picked: [...picked.slice(-199), uid] });
 }
 
 /** Greet `key` (today's hybrid: `date|id|flower`, flowers.svelte.ts) once on this phone: `show` it unless it was
@@ -37,20 +33,15 @@ export function wishes(): Wishes {
 /** One more wish, for `day`'s morning (`today`: older mornings are dropped). */
 export const wish = (day: string, today: string): void => void writeJson(localKV(), SCENE.wish, addWish(wishes(), day, today));
 
-interface Garden { date: string; watered: string[] }
+const garden = dayRecord(SCENE.garden, { watered: [] as string[] });
 
 /** Remember a flower watered today (and tell the flowers: a watered one glitters for the day). */
 export function water(date: string, id: string): void {
-  const g = readJson<Garden>(localKV(), SCENE.garden);
-  const watered = g && g.date === date ? (g.watered ?? []) : [];
-  // (an older build's `hybrid` beside them is dropped: today's hybrid is the shared day's, IslandScene)
-  if (!watered.includes(id)) writeJson(localKV(), SCENE.garden, { date, watered: [...watered, id] });
+  const { watered } = garden.read(date);
+  if (!watered.includes(id)) garden.patch(date, { watered: [...watered, id] });
   if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent(WATERED));
 }
 /** The event `water` sends. */
 export const WATERED = 'island:watered';
 /** The flowers watered on `date` (none on another day). */
-export function wateredOn(date: string): string[] {
-  const g = readJson<Garden>(localKV(), SCENE.garden);
-  return g && g.date === date ? (g.watered ?? []) : [];
-}
+export const wateredOn = (date: string): string[] => garden.read(date).watered;

@@ -14,6 +14,7 @@ import { showerAt } from './meteor.ts';
 import { gameWet, showerNight } from '#lib/contract/wet.ts';
 import { FIREWORKS_FROM, weddingDay } from './wedding.ts';
 import { ZONE_OFFSET_MS, addDays } from '#lib/time/dates.ts';
+import { mdOf, snowGround } from '#lib/ui-state/season.ts';
 
 /** The sky at an hour: fine, cloudy (NH's 曇り: fine for the game's rules, only its look differs; the real weather's),
  *  rain, a downpour, snow. */
@@ -125,11 +126,8 @@ const LETTER: Record<WxSky, Sky> = { c: 'clear', o: 'cloudy', r: 'rain', h: 'hea
 /** A rainbow comes in the first fine hour of these after rain (NH: by day), once a day. */
 const RAINBOW_HOURS = [7, 17] as const;
 
-/** Snow on the ground (ui-state/season.ts: December 11 – February 24): what falls from the sky then is snow (NH). */
-export function snowSeason(date: string): boolean {
-  const md = Number(date.slice(5, 7)) * 100 + Number(date.slice(8, 10));
-  return md >= 1211 || md < 225;
-}
+/** Snow on the ground (ui-state/season.ts snowGround): what falls from the sky then is snow (NH). */
+export const snowSeason = (date: string): boolean => snowGround(mdOf(date));
 
 /** The hours held fine whatever Tokyo is doing (NH's promise): the fireworks (August Sundays 19:00–24:00, New Year's
  *  23:00–01:00), a meteor shower's night (20:00–04:00) and our wedding night (from its fireworks, 19:00). The days

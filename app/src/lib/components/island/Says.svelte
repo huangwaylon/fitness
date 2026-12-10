@@ -10,12 +10,12 @@
   // in the scene's own box.
   //   <Says bind:this={says} scene={el} />   says.say('mine', text, speaker, { name, colour })
   import { tick } from 'svelte';
-  import { TAIL_IN, placeBy, type Side } from './placement.ts';
+  import { placeBy, type Side } from './placement.ts';
   import { tagInk } from '#lib/world/pager.ts';
   import { SAY_MS } from '#lib/world/say.ts';
   import type { Box } from '#lib/world/geom.ts';
   import type { SaySpeaker } from '#lib/world/say.ts';
-  import { followOf } from './balloonFollow.ts';
+  import { followOf, tailOf, watchSpeaker } from './balloonFollow.ts';
 
   let { scene }: { scene?: HTMLElement } = $props();
 
@@ -118,28 +118,20 @@
     if (!p) return false;
     shift(id, '');
     follows[id] = followOf(speaker, src, p.side);
-    const vert = p.side === 'top' || p.side === 'bottom';
-    const tail = vert
-      ? Math.max(-w / 2 + TAIL_IN, Math.min(w / 2 - TAIL_IN, (src.left + src.right) / 2 - p.x))
-      : Math.max(-h / 2 + TAIL_IN, Math.min(h / 2 - TAIL_IN, src.top + Math.min(24, src.height * 0.3) - p.y));
+    const tail = tailOf(w, h, src, p);
     Object.assign(s, { x: p.x - st.left, y: p.y - st.top, tail, side: p.side, placed: true });
     return true;
   }
 
-  /** Follow the speaker while it shows (a move lasting 3 looks, as Talk's); close if the speaker goes. */
+  /** Follow the speaker while it shows (balloonFollow.ts watchSpeaker, as Talk's); close if the speaker goes. */
   function watch(id: Id, n: number) {
-    let moved = 0;
-    timers[id].watch = setInterval(() => {
-      const s = shown[id], speaker = speakers[id];
-      if (s?.n !== n || !speaker) return clearInterval(timers[id].watch);
-      if (!speaker.isConnected) return hush(id);
-      if (held) return;
-      const r = speaker.getBoundingClientRect(), was = seen[id];
-      if (!was || Math.abs(r.left - was.left) + Math.abs(r.top - was.top) < 8) return void (moved = 0);
-      if (++moved < 3) return;
-      s.follow = true;
-      if (!at(id, n)) hush(id);
-    }, 200);
+    timers[id].watch = watchSpeaker({
+      live: () => shown[id]?.n === n, speaker: () => speakers[id], seen: () => seen[id], held: () => held, gone: () => hush(id),
+      moved: () => {
+        shown[id]!.follow = true;
+        if (!at(id, n)) hush(id);
+      }
+    });
   }
 </script>
 

@@ -4,12 +4,10 @@ import { dailyGoalOn, reduce } from './state.ts';
 import { ROSTER_IDS } from '#lib/villagers/roster.ts';
 import type { EventRow, SnapshotRows } from '#lib/contract/api.ts';
 import type { PersonId } from '#lib/types.ts';
+import { events, jst } from './testRows.ts';
+const at = jst, ev = events();
 
 const WK = '2026-11-09'; // a paid week
-const at = (date: string, hm = '12:00') => new Date(`${date}T${hm}:00+09:00`).toISOString();
-let n = 0;
-const ev = (when: string, person: PersonId, type: string, data: object | string): EventRow =>
-  [when, person, `e${++n}`, type as EventRow[3], typeof data === 'string' ? data : JSON.stringify(data)];
 const rows = (events: EventRow[], more: Partial<SnapshotRows> = {}): SnapshotRows => ({ metrics: [], events, ...more });
 
 describe('reduce: rows', () => {

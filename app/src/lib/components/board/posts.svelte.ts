@@ -15,6 +15,7 @@ import { DEMO, LIVE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { resolveLook } from '#lib/villagers/look.ts';
 import { artUrl, villagerArt } from '#lib/art.ts';
 import type { Who } from '#lib/types.ts';
+import { villagerOf } from '#lib/ui-state/viewer.ts';
 
 const NONE: readonly BoardRow[] = [];
 const postsOf = foldOnce((rows: readonly BoardRow[]) => boardPosts(boardFold(rows).values()));
@@ -39,10 +40,9 @@ class BoardPosts {
   /** A post's author as the board shows them: their villager's name, and their head's image (null: none). */
   author(who: Who): { name: string; icon: string | null } {
     const v = week.view;
-    const name = who === 'G' ? (v?.guest.villagerName ?? '') : (v?.people[who]?.villagerName ?? '');
-    const pick = who === 'G' ? v?.guest.villager : v?.people[who]?.villager;
-    const look = resolveLook({ villager: pick ?? null, person: who });
-    return { name, icon: artUrl(villagerArt(look.id, true)) };
+    const p = v ? villagerOf(v, who) : null;
+    const look = resolveLook({ villager: p?.villager ?? null, person: who });
+    return { name: p?.villagerName ?? '', icon: artUrl(villagerArt(look.id, true)) };
   }
 
   mayEdit(p: Post): boolean {

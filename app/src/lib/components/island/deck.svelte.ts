@@ -13,9 +13,9 @@ import { hookFlag } from '#lib/world/devHooks.ts';
 import { TAPE_DECK } from '#lib/world/world.ts';
 import { site } from './site.svelte.ts';
 import type { World } from './camera.svelte.ts';
-import { thing, things3 } from '../world3d/things3.ts';
+import { probe, thing } from '../world3d/things3.ts';
 import { sceneSfx } from './sceneTaps.ts';
-import { MIN_HIT, SHOWN, drawn3, grow, inside, type Seen } from './hitbox.ts';
+import { MIN_HIT, SHOWN, grow, inside, propBox, type Seen } from './hitbox.ts';
 import { cutInSong, live, request } from '#lib/sound/stage.svelte.ts';
 import { onStageStart } from '#lib/sound/stageStart.svelte.ts';
 import { dayKey, jst, minuteNow } from '#lib/time/clock.ts';
@@ -37,13 +37,6 @@ export interface DeckRow { state: 'on' | 'ready' | 'idle'; hint: boolean; id3: s
  *  5.4u a unit, as NH has it beside them), its tap area that high. */
 const UP = 39.5;
 
-/** A prop's box on screen (client px): its model's silhouette (drawn3), till that's in one `wd` × `ht` u on its foot. */
-export function propBox(w: World, id: string, x: number, z: number, wd: number, ht: number) {
-  const r = drawn3(w, id);
-  if (r) return { left: r.left, top: r.top, width: r.width, height: r.height };
-  const [cx, cy] = w.clientAt(x, z), k = w.scaleAt(x, z) * w.view.s;
-  return { left: cx - (wd * k) / 2, top: cy - ht * k, width: wd * k, height: ht * k };
-}
 /** The tape deck on island `w`: its effects in a root of their own (`stop` with the scene). */
 export function useDeck(w: World, o: {
   /** Live, not covered by a sheet, page visible. */
@@ -109,17 +102,10 @@ export function useDeck(w: World, o: {
     }
 
     // The e2e's row (things3 probes 'deck') and box ('deck').
-    $effect(() => {
-      const r = things3(w);
-      const row = (): DeckRow => ({ state: playing ? 'on' : ready ? 'ready' : 'idle', hint: !playing && ready, id3: 'tape-deck', box: box() });
-      const b = () => ({ ...box(), foot: [...w.clientAt(spot[0], spot[1])] as [number, number] });
-      r.probes.set('deck', row);
-      r.boxes.set('deck', b);
-      return () => {
-        if (r.probes.get('deck') === row) r.probes.delete('deck');
-        if (r.boxes.get('deck') === b) r.boxes.delete('deck');
-      };
-    });
+    $effect(() => probe(w, {
+      probes: { deck: (): DeckRow => ({ state: playing ? 'on' : ready ? 'ready' : 'idle', hint: !playing && ready, id3: 'tape-deck', box: box() }) },
+      boxes: { deck: () => ({ ...box(), foot: [...w.clientAt(spot[0], spot[1])] as [number, number] }) }
+    }));
     api = { tap, claims };
   });
   return Object.assign(api, { stop });

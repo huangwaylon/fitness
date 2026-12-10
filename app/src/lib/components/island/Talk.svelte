@@ -18,10 +18,10 @@
   // not when a new line replaces it. `read`: the last page's time left alone (ms; a brief greeting's shorter), `avoid`:
   // boxes it keeps off besides (client px: the museum's plaques).
   import { tick } from 'svelte';
-  import { TAIL_IN, placeBy, type Side } from './placement.ts';
+  import { placeBy, type Side } from './placement.ts';
   import type { Box } from '#lib/world/geom.ts';
   import type { SaySpeaker } from '#lib/world/say.ts';
-  import { followOf } from './balloonFollow.ts';
+  import { followOf, tailOf, watchSpeaker } from './balloonFollow.ts';
   import { TYPE_MS, arrow, paginate, split, tagInk, tapBox, typeOne, typing, type Choice, type PagerState } from '#lib/world/pager.ts';
 
   let { scene }: { scene?: HTMLElement } = $props();
@@ -188,11 +188,7 @@
     if (!p) return false;
     shift('');
     follow = followOf(speaker, src, p.side);
-    // the tail: along the balloon's edge facing the speaker, at its head (from above or below) or upper part (beside)
-    const side = p.side === 'top' || p.side === 'bottom';
-    const tail = side
-      ? Math.max(-box.width / 2 + TAIL_IN, Math.min(box.width / 2 - TAIL_IN, (src.left + src.right) / 2 - p.x))
-      : Math.max(-box.height / 2 + TAIL_IN, Math.min(box.height / 2 - TAIL_IN, from.y0 + Math.min(24, (from.y1 - from.y0) * 0.3) - p.y));
+    const tail = tailOf(box.width, box.height, src, p);
     const bx = p.x - st.left, by = p.y - st.top;
     // the answers' row: centred in the room at the balloon's foot
     Object.assign(said, { x: bx, y: by, tail, side: p.side, placed: true, mx: bx - said.mw / 2, my: by + box.height / 2 - 10 - said.mh });
@@ -217,18 +213,13 @@
       });
       sized.observe(el);
     }
-    let moved = 0;
-    watcher = setInterval(() => {
-      if (said?.n !== n || !speaker) return clearInterval(watcher);
-      if (!speaker.isConnected) return close();
-      // (the camera moving: carried by track, out of sight while they are, placed again once it settles)
-      if (held) return void (moved = 0);
-      const r = speaker.getBoundingClientRect();
-      if (!seen || Math.abs(r.left - seen.left) + Math.abs(r.top - seen.top) + Math.abs(r.width - seen.width) < 8) return void (moved = 0);
-      if (++moved < 3) return;
-      said.follow = true;
-      if (!at(n)) close();
-    }, 200);
+    watcher = watchSpeaker({
+      live: () => said?.n === n, speaker: () => speaker, seen: () => seen, held: () => held, gone: close,
+      moved: () => {
+        said!.follow = true;
+        if (!at(n)) close();
+      }
+    });
   }
 </script>
 

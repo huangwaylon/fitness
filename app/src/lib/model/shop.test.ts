@@ -10,11 +10,11 @@ import { stockOf, buyPrice } from '#lib/contract/stock.ts';
 import { caughtOf, isShopEvent, sellPrice, shopLedger, shopRowOf } from '#lib/contract/shop.ts';
 import type { EventRow } from '#lib/contract/api.ts';
 import type { Who } from '#lib/types.ts';
+import { events } from './testRows.ts';
+const ev = events();
 
 const D = '2026-11-04';
 const at = (hm: string, date = D) => new Date(`${date}T${hm}:00+09:00`).toISOString();
-let n = 0;
-const ev = (when: string, person: Who, type: string, data: object, id = `e${++n}`): EventRow => [when, person, id, type as EventRow[3], JSON.stringify(data)];
 const item = stockOf(D)[0];
 const price = buyPrice(item)!;
 

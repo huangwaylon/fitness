@@ -8,6 +8,7 @@
   import Cast from './Cast.svelte';
   import type { ZukanKind } from './zukan.ts';
   import type { PersonId, Who } from '#lib/types.ts';
+  import { perWho, villagerOf } from '#lib/ui-state/viewer.ts';
   import { findsView } from '#lib/model/finds.ts';
   import { zukanTotals } from '#lib/model/tally.ts';
   import { week } from '#lib/store/week.svelte.ts';
@@ -22,8 +23,8 @@
   // a member's lists the guest once it has found or caught anything
   const guestFound = $derived(!!m && (m.state.finds.some((f) => f.person === 'G') || m.state.tallies.some((r) => r.person === 'G') || (m.state.ledgers?.G?.z?.v as unknown[] | undefined)?.length));
   const order = $derived<Who[]>(view?.viewer === 'G' ? ['G', 'A', 'B'] : guestFound ? [me, partner, 'G'] : [me, partner]);
-  const names = $derived<Record<Who, string>>({ A: view?.people.A.villagerName ?? 'A', B: view?.people.B.villagerName ?? 'B', G: view?.guest.villagerName ?? 'G' });
-  const villagers = $derived<Record<Who, string | null>>({ A: view?.people.A.villager ?? null, B: view?.people.B.villager ?? null, G: view?.guest.villager ?? null });
+  const names = $derived(perWho((w) => (view ? villagerOf(view, w).villagerName : w)));
+  const villagers = $derived(perWho((w) => (view ? villagerOf(view, w).villager : null)));
   const finds = $derived(m ? findsView(m.state) : null);
 </script>
 

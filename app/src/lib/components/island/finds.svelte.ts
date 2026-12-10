@@ -20,12 +20,13 @@
 //   ?find=bottle | washed | fragment | mushroom | rare-mushroom (dev or test mode): a bottle, a bottle washing in 1.5 s
 //   after the island opens, this morning's fragments, a mushroom now, or the next dig spot's rare mushroom (the e2e's
 //   hooks); ?seed= varies the island's seed.
+import { mount } from './mount.svelte.ts';
 import { fx3d } from './to3d.svelte.ts';
 import { showCatch } from './catchCard.ts';
 import { timers } from './timers.ts';
 import { hook, islandSeed } from '#lib/world/devHooks.ts';
 import type { World } from './camera.svelte.ts';
-import { thing, things3 } from '../world3d/things3.ts';
+import { probe, thing } from '../world3d/things3.ts';
 import { untrack } from 'svelte';
 import { i18n, t } from '#lib/i18n/index.ts';
 import { jst, minuteNow } from '#lib/time/clock.ts';
@@ -35,7 +36,7 @@ import { partnerOf } from '#lib/types.ts';
 import { recordFind, recordGoods } from '#lib/store/actions.ts';
 import { hitWorld, sceneSfx } from './sceneTaps.ts';
 import { loadNames } from './catchLine.ts';
-import { SHOWN, bareRect, drawn3, hitRect, hitSources, pick, type Seen } from './hitbox.ts';
+import { SHOWN, bareRect, hitRect, hitSources, pick, propBox, type Seen } from './hitbox.ts';
 import { bottleAt, bottleNow, digSpots, findArt, fragmentsOn, shellsAt, type Bottle, type DigSpot, type Fragment, type Shell } from '#lib/world/beach.ts';
 import { take, takenOn, wish as addWish, wishes } from '#lib/world/sceneDay.ts';
 import { fragmentsDue, wishDays } from '#lib/world/stars.ts';
@@ -86,9 +87,6 @@ export function useFinds(w: World, o: {
   enabled: () => boolean;
 }): Finds & { stop: () => void } {
   const { enabled } = o;
-  const mount = (fn: () => void | (() => void)) => {
-    $effect(() => untrack(fn));
-  };
   let api!: Finds;
   const stop = $effect.root(() => {
     const seed = islandSeed();
@@ -452,14 +450,10 @@ export function useFinds(w: World, o: {
     const SIZE: Record<string, readonly [number, number, 'stand' | 'mid']> = {
       shell: [32, 32, 'mid'], fragment: [24, 24, 'mid'], bottle: [28, 28, 'mid'], dig: [26, 18, 'mid'], mushroom: [26, 26, 'stand']
     };
-    /** Where a thing's model is drawn on screen (client px): its silhouette (by its thing's id), or till its model is
-     *  in, a box its size round its foot. */
-    function drawnBox(kind: string, x: number, z: number, id3: string, size?: number): { left: number; top: number; width: number; height: number } {
-      const r = drawn3(w, id3);
-      if (r) return { left: r.left, top: r.top, width: r.width, height: r.height };
-      const [cx, cy] = w.clientAt(x, z), k = w.scaleAt(x, z) * w.view.s;
+    /** Where a find's model is drawn on screen (client px): its silhouette, or till its model is in, a box its size. */
+    function drawnBox(kind: string, x: number, z: number, id3: string, size?: number) {
       const [sw, sh, how] = size ? [size, size, 'stand' as const] : SIZE[kind];
-      return { left: cx - (sw * k) / 2, top: how === 'stand' ? cy - sh * k : cy - (sh * k) / 2, width: sw * k, height: sh * k };
+      return propBox(w, id3, x, z, sw, sh, how);
     }
     interface Lying { kind: string; id: string | null; uid: string; x: number; z: number; id3: string; size?: number; tree?: string | null; go: () => void }
     /** Every find lying out now, where it is (one riding a wave in, where the wave has it). */
@@ -576,21 +570,12 @@ export function useFinds(w: World, o: {
     // The e2e's lists and boxes (things3 probes 'finds', 'digs'; boxes 'find': by kind or uid, its foot the point it lies
     // on), all from the finds' state and the 3D island.
     $effect(() => {
-      const r = things3(w);
       const rows = (): FindRow[] => lyingNow().map((l) => ({
         kind: l.kind, id: l.id, uid: l.uid, tree: l.tree ?? null, fall: l.kind === 'present' && falling.has(l.uid), id3: l.id3,
         foot: [...w.clientAt(l.x, l.z)], box: boxOf(l)
       }));
-      const digs = () => spots.map((s) => [s.x, s.y] as [number, number]);
       const box = (id: string) => ((f) => (f ? { ...f.box, foot: f.foot } : null))(rows().find((f) => f.kind === id || f.uid === id));
-      r.probes.set('finds', rows);
-      r.probes.set('digs', digs);
-      r.boxes.set('find', box);
-      return () => {
-        if (r.probes.get('finds') === rows) r.probes.delete('finds');
-        if (r.probes.get('digs') === digs) r.probes.delete('digs');
-        if (r.boxes.get('find') === box) r.boxes.delete('find');
-      };
+      return probe(w, { probes: { finds: rows, digs: () => spots.map((s) => [s.x, s.y] as [number, number]) }, boxes: { find: box } });
     });
 
     api = { tap, claims, present, wish };
