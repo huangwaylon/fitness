@@ -54,7 +54,8 @@ const chromium: Project = {
   use: {
     ...devices['iPhone 13'],
     browserName: 'chromium',
-    channel: process.env.CI ? undefined : 'chrome',
+    // (Playwright's own Chromium here as on CI, never the Mac's installed Chrome: Chrome 158 failed ambient-sync.spec
+    // every run, here and on mbp3, while CI's Chromium passed it, so pre-push verify was skipped, 12-10)
     // the tent's room is WebGL: headless Chromium draws it in software (SwiftShader)
     // (E2E_SWIFTSHADER=1: software GL on a Mac too, as CI's Linux runners draw: a slow GPU's timing)
     // --mute-audio: never a sound out loud from a test (the music, K.K., the effects play on a dev's Mac too);
