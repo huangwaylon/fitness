@@ -23,7 +23,7 @@ test('home: today’s clip, the week, the library; the lesson never locks: 質�
   await expect(thumb).toHaveAttribute('src', 'https://i.ytimg.com/vi/lm2MpPpkGL8/hqdefault.jpg');
   await expect(thumb).toHaveAttribute('referrerpolicy', 'no-referrer');
   await expect(sheet(page).locator('[data-en-today]')).toContainText('Friends · ゆっくり · 職場 · 6問');
-  await expect(sheet(page).locator('[data-en-lib] [data-en-clip]')).toHaveCount(3);
+  await expect(sheet(page).locator('[data-en-lib] [data-en-clip]')).toHaveCount(3); // pinned: the card's next three (a UI cap)
   await expect(sheet(page).locator('[data-en-lib] [data-en-clip="waitress"]')).toHaveCount(0);
   await expect(sheet(page).locator('[data-en-all]')).toHaveText(new RegExp(`すべて見る（${CLIPS.length}本）`));
   await start(page);

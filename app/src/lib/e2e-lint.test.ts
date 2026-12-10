@@ -8,7 +8,8 @@
 //   fetches, so the worker of a build that knows the real relay would reach it (review 5: unauthorized requests from
 //   fake keys in the production log); but a spec whose browser has the e2e's own proxy (PROXIED: every host refused
 //   but a stand-in relay answered in the test);
-// - ratchets on the flaky patterns (fixed waits, wall-clock sampling, long tests, text selectors): each rule's count
+// - ratchets on the flaky patterns (fixed waits, wall-clock sampling, long tests, text selectors) and on counts of
+//   shipped content (liveCounts): each rule's count
 //   per file, with today's counts the ceiling in e2e/budgets.json. Over a ceiling (or any in a file not listed) fails;
 //   under one is fine, and `UPDATE_BUDGETS=1 npx vitest run src/lib/e2e-lint` writes the ceilings down to the counts
 //   (never up: a raise is a hand edit, and a reviewer's question).
@@ -139,8 +140,110 @@ const hits = (text: string, re: RegExp) => code(text).reduce((n, l) => n + (l.ma
 
 const ms = (s: string) => Number(s.replace(/_/g, ''));
 
-type Rule = { only?: (f: string) => boolean; count: (text: string) => number; fix: string };
+type Rule = { only?: (f: string) => boolean; count: (text: string, f?: string) => number; lines?: (text: string, f: string) => number[]; fix: string };
 const spec = (f: string) => f.endsWith('.spec.ts');
+
+// liveCounts: a count asserted against content that ships and grows (english.spec red for 66 gate runs on 11-16..18:
+// the library got more clips than it counted, then paged them at 20; hiking's trails, the catalogue's pieces). Two
+// shapes, each a count matcher (toHaveCount, toHaveLength, `.length` / `.count()` toBe):
+// - a literal of 2 or more on a hook of shipped content (CONTENT: the trails, the catalogue's pieces, ずかん's grids and
+//   cast, English's clips): the spec's own seeds (?demo, its record, a route) are counted by any other hook;
+// - an expected number from a live collection's size (`CLIPS.length`, `Object.keys(ROSTER).length`, a filter of one):
+//   an ALL_CAPS import from src/, a constant made from a src/ JSON, a helper's export or a local derived from one.
+//   Bounded by `Math.min(` (a page of 20) it's a relation, not a total.
+// A count the spec fixes itself on a content hook (its own seeds in a filtered view, a UI cap) says so: `// pinned: why`.
+const CONTENT = /\[data-(?:trail|trail-pin|tent-item|island-item|cast-id|en-clip|en-colrow|en-bank)\b|\[data-zukan-grid\]|h4\.set\b|\.tile\.unknown/;
+const MATCHER = /\.(?:toHaveCount|toHaveLength)\(|(?:\.length|\.count\(\))\)\.(?:toBe|toEqual)\(/g;
+const CAPS = /^[A-Z][A-Z0-9_]*$/;
+const SIZE = /\.(?:length|size)\b|\bObject\.(?:keys|values|entries)\(/;
+
+/** The expected argument from `(` on: up to its first top-level `,` or its closing `)`. */
+function argAt(l: string, from: number): string {
+  let depth = 0;
+  for (let i = from; i < l.length; i++) {
+    const c = l[i];
+    if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) {
+      if (depth === 0) return l.slice(from, i);
+      depth--;
+    } else if (c === ',' && depth === 0) return l.slice(from, i);
+  }
+  return l.slice(from);
+}
+
+/** A name used as a collection (sized, filtered, mapped), not one member's property (`okinawa.days`). */
+const asCollection = (n: string) => new RegExp(`\\b${n}\\b(?!\\s*\\.(?!(?:length|size|filter|map|flatMap|slice|concat|reduce)\\b)|\\s*\\[|\\s*\\.(?:find|at)\\()`);
+
+const liveMemo = new Map<string, { coll: Set<string>; num: Set<string> }>();
+/** The file's live collections (`coll`) and the numbers made from their sizes (`num`). */
+function liveIn(f: string, text: string): { coll: Set<string>; num: Set<string> } {
+  const memo = liveMemo.get(f);
+  if (memo) return memo;
+  const coll = new Set<string>(), num = new Set<string>(), json = new Set<string>();
+  liveMemo.set(f, { coll, num });
+  for (const m of text.matchAll(/^import\s+(?!type\b)(\w+)?\s*,?\s*(?:\{([^}]*)\})?\s*from\s+'([^']+)'/gm)) {
+    const [, def, named, from] = m;
+    const names = (named ?? '').split(',').map((s) => s.trim()).filter((s) => s && !s.startsWith('type ')).map((s) => s.split(/\s+as\s+/).at(-1)!);
+    if (from.startsWith('../src/')) {
+      if (def && from.endsWith('.json')) json.add(def);
+      for (const n of names) if (CAPS.test(n)) coll.add(n);
+    } else if (from.startsWith('./') && existsSync(join(E2E, from))) {
+      const theirs = liveIn(from.slice(2), src(from.slice(2)));
+      for (const n of names) if (theirs.coll.has(n)) coll.add(n);
+    }
+  }
+  for (const l of code(text)) {
+    const m = /^\s*(?:export\s+)?const\s+(\{[^}]*\}|\w+)\s*(?::[^=]+)?=\s*(.+)$/.exec(l);
+    if (!m) continue;
+    const lhs = m[1].startsWith('{') ? [...m[1].matchAll(/(?::\s*)?(\w+)\s*(?=,|\}|$)/g)].map((x) => x[1]) : [m[1]];
+    const rhs = m[2];
+    if (/['"`][./]*src\/lib\//.test(rhs) || [...json].some((j) => new RegExp(`\\b${j}\\b`).test(rhs))) {
+      for (const n of lhs) if (CAPS.test(n)) coll.add(n);
+      continue;
+    }
+    const used = [...coll].filter((n) => asCollection(n).test(rhs));
+    if (!used.length) continue;
+    for (const n of lhs) (SIZE.test(rhs) ? num : coll).add(n);
+  }
+  return { coll, num };
+}
+
+/** The definitions a subject's names point at: the nearest `const|let|function name` above it, else a helper's export. */
+const helperDefs = new Map<string, string>();
+for (const f of files.filter((f) => !spec(f)))
+  for (const m of src(f).matchAll(/^export\s+(?:async\s+)?(?:const|function)\s+(\w+)[^\n]*/gm)) helperDefs.set(m[1], m[0]);
+function defsOf(lines: string[], at: number, subject: string): string {
+  let out = '';
+  for (const [n] of subject.matchAll(/\b[a-zA-Z_]\w*\b/g)) {
+    const re = new RegExp(`^\\s*(?:export\\s+)?(?:async\\s+)?(?:const|let|function)\\s+${n}\\b`);
+    let k = at - 1;
+    while (k >= 0 && !re.test(lines[k])) k--;
+    out += ' ' + (k >= 0 ? lines[k] : (helperDefs.get(n) ?? ''));
+  }
+  return out;
+}
+
+function liveCountLines(text: string, f: string): number[] {
+  const lines = text.split('\n');
+  const { coll, num } = liveIn(f, text);
+  const out: number[] = [];
+  lines.forEach((l, i) => {
+    if (comment(l) || /\/\/ pinned:/.test(l)) return;
+    for (const m of l.matchAll(MATCHER)) {
+      const exp = argAt(l, m.index + m[0].length).trim();
+      const subject = l.slice(0, m.index);
+      const literal = /^\d[\d_]*$/.test(exp) && ms(exp) >= 2 && CONTENT.test(subject + defsOf(lines, i, subject));
+      const derived =
+        !/\bMath\.min\(/.test(exp) &&
+        ([...num].some((n) => new RegExp(`\\b${n}\\b`).test(exp)) || (SIZE.test(exp) && [...coll].some((n) => asCollection(n).test(exp))));
+      if (literal || derived) {
+        out.push(i + 1);
+        break;
+      }
+    }
+  });
+  return out;
+}
 
 const RULES: Record<string, Rule> = {
   waits: {
@@ -161,6 +264,12 @@ const RULES: Record<string, Rule> = {
     only: spec,
     count: (t) => hits(t, /\bgetByText\(|\bhasText:/g),
     fix: "find it by role or a data-* hook (getByRole('button', { name }), [data-tab=…]): the text is product copy and moves"
+  },
+  liveCounts: {
+    only: spec,
+    count: (t, f = '') => liveCountLines(t, f).length,
+    lines: liveCountLines,
+    fix: "count what the spec seeds, not what ships: pin a fixture (its own record, a ?demo variant, a route mock), or assert a relation (≥ 1, the one it added is there, Math.min(20, n) for a page)"
   }
 };
 
@@ -170,7 +279,7 @@ let budgets: Budgets = existsSync(BUDGETS) ? JSON.parse(readFileSync(BUDGETS, 'u
 function counts(rule: Rule): Record<string, number> {
   const out: Record<string, number> = {};
   for (const f of files.filter(rule.only ?? (() => true))) {
-    const n = rule.count(src(f));
+    const n = rule.count(src(f), f);
     if (n) out[f] = n;
   }
   return out;
@@ -199,7 +308,8 @@ describe('the e2e stay under their budgets (e2e/budgets.json)', () => {
       const over = Object.entries(now[k]).filter(([f, n]) => n > (ceil[f] ?? 0));
       const under = Object.entries(ceil).filter(([f, max]) => (now[k][f] ?? 0) < max);
       if (under.length) console.info(`e2e/budgets.json ${k}: ${under.map(([f]) => f).join(', ')} under the ceiling; lower it: UPDATE_BUDGETS=1 npx vitest run src/lib/e2e-lint`);
-      expect(over.map(([f, n]) => `${f}: ${n} (${k}), ${ceil[f] ?? 0} allowed. Instead: ${rule.fix}`)).toEqual([]);
+      const at = (f: string) => (rule.lines ? ` (lines ${rule.lines(src(f), f).join(', ')})` : '');
+      expect(over.map(([f, n]) => `${f}: ${n} (${k})${at(f)}, ${ceil[f] ?? 0} allowed. Instead: ${rule.fix}`)).toEqual([]);
     });
 
   it('the counts read code, not comments', () => {
@@ -208,5 +318,23 @@ describe('the e2e stay under their budgets (e2e/budgets.json)', () => {
     expect(RULES.longTests.count('test.setTimeout(30_000);\ntest.setTimeout(45_000);\n  test.slow();\n// test.slow()')).toBe(2);
     expect(RULES.wallClock.count('const t = performance.now(); requestAnimationFrame(f);')).toBe(2);
     expect(RULES.textSelectors.count("page.getByText('x'); locator('li', { hasText: 'y' })")).toBe(2);
+  });
+
+  it('liveCounts: literal totals of shipped content and live collections’ sizes, not pages, structure or seeds', () => {
+    const live = [
+      "import { CLIPS } from '../src/lib/english/clips/index.ts';",
+      "import { okinawa } from '../src/lib/travel/trips/okinawa.ts';",
+      "const parks = CLIPS.filter((c) => c.show === 'parks');",
+      "const cards = (p: Page) => p.locator('[data-trail]');",
+      'await expect(cards(page)).toHaveCount(14);', // a literal on shipped content
+      "await expect(page.locator('[data-en-clip]')).toHaveCount(CLIPS.length);", // a live total
+      'expect(rows.length).toBe(parks.length);', // a filter of one
+      'await expect(rows).toHaveCount(Math.min(20, parks.length));', // a page: a relation
+      "await expect(page.locator('[data-tab]')).toHaveCount(5);", // UI structure
+      'await expect(days).toHaveCount(okinawa.days.length);', // one trip's own days, not a collection's size
+      "await expect(page.locator('[data-tent-item]')).toHaveCount(2); // pinned: the spec's two finds",
+      'await expect(cards(page)).toHaveCount(1);' // the one
+    ].join('\n');
+    expect(liveCountLines(live, 'x.spec.ts')).toEqual([5, 6, 7]);
   });
 });

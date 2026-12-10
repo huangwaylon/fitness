@@ -212,7 +212,7 @@ test.describe('ours from the start (2026-11-22)', () => {
     // a find of 11-22: in 新着 with NEW; picked and placed
     await page.locator('[data-tab="fresh"]').tap();
     await expect.poll(() => shown(page)).toEqual(expect.arrayContaining(['f90001', 'f90002', 'f90003']));
-    expect(await shown(page)).toHaveLength(3);
+    expect(await shown(page)).toHaveLength(3); // pinned: 11-22's three gifts, the only pieces got in 新着's 14 days (nothing seeded)
     await expect(page.locator('[data-tent-item="f90001"] [data-new]')).toBeVisible();
     await page.locator('[data-tent-item="f90001"]').tap();
     await page.locator('[data-act="place"]').tap();

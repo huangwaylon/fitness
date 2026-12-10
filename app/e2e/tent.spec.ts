@@ -236,7 +236,7 @@ test('みつけた: what either of us found in a balloon that NH has a model of,
   await page.locator('[data-tent-sort]').click();
   await page.locator('[data-filter="src:find"]').click();
   await page.locator('dialog[open] .navbar button.nav.close').click();
-  await expect(page.locator('[data-tent-item]')).toHaveCount(2);
+  await expect(page.locator('[data-tent-item]')).toHaveCount(2); // pinned: the spec's two finds
   expect(await page.locator('[data-tent-item]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tent-item')))).toEqual(['f290', 'f287']);
   await expect(page.locator('[data-tent-item="f287"]')).toHaveAccessibleName('エクササイズバイク');
   await page.locator('[data-tent-item="f287"]').click();

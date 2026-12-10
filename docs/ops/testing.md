@@ -97,7 +97,11 @@ quirk). Editor: [island-layout.md](../island-layout.md).
 
 ## Guardrails
 `src/lib/e2e-lint.test.ts` caps per file (`e2e/budgets.json`): `waits`, `wallClock`, `longTests` (over 30 s),
-`textSelectors`. Lower with `UPDATE_BUDGETS=1 npx vitest run src/lib/e2e-lint`.
+`textSelectors`, `liveCounts`. Lower with `UPDATE_BUDGETS=1 npx vitest run src/lib/e2e-lint`. `liveCounts`: a count
+matcher (`toHaveCount`, `toHaveLength`, `.length` / `.count()` `toBe`) whose number is a literal ≥ 2 on a hook of
+shipped content (`CONTENT`: trails, the rooms' and editor's pieces, ずかん's grids and cast, English's clips), or a live
+collection's size (an ALL_CAPS import from `src/`, a constant from a `src/` JSON, a local filtered from one), unless
+`Math.min(`. A count the spec fixes itself on such a hook (its seeds in a filtered view, a UI cap): `// pinned: why`.
 
 ## Writing a stable spec
 Run a new spec `--repeat-each=10` and its file `--workers=8`. Read and tap in one frame (`tapAt`) or pin the scene;
@@ -106,6 +110,11 @@ wait on state (`expect.poll`, `__world.idle()`, `__world3d.camStill()`, `data-*`
 (whole-px scroll, `scrollBy`, no CDP); two phones: `bringToFront()` the acting tab, poll the other; tap a pill only at
 rest (`e2e/hud.ts unfoldMenu`); fish via e2e/island.ts `toTheWater`, `castIn`, `reelOnBite`; route failing chunks just
 before the tap (`e2e/stale.spec.ts`); phone width 390/393 px; screenshots only under `SHOTS=<dir>`.
+
+Count what the spec seeds, never what ships: content grows on its own (english.spec held the gate red 66 runs on
+11-16..18 as the library outgrew its counts). Pin a fixture (the spec's record, a `?demo` variant, a route mock) or
+assert a relation: ≥ 1, the one it added is there, the list against its own chip's count, `Math.min(20, n)` for a page,
+a grid that draws every one against the module's ids (`toEqual` on the sorted ids, not a count).
 
 ## Memory
 `e2e/leaks.spec.ts` and `e2e/leaks-sheets.spec.ts` check after round trips and a forced GC that no WebGL context,
