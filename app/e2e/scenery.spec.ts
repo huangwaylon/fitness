@@ -3,6 +3,7 @@
 import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { camTo, feetOf, float, fxSince, geo, islandUp, lawnTap, oku, pageNow, piece, pointOn, tapOn, type W3 } from './island.ts';
 import { hudBells } from './hud.ts';
+import { animsDone } from './nav.ts';
 
 /** The island is up (its first paint: now and then over 5 s under CI's load). */
 const islandReady = (page: Page) => islandUp(page, { timeout: 15_000 });
@@ -45,17 +46,22 @@ test('scenery taps play a flourish and change nothing; trees, villagers and the 
   const bells = await bellsRow.getAttribute('aria-label');
   const url = page.url();
 
-  // (open lawn is a walk: my villager runs there, its tap ring on the ground instead of a dust puff)
-  const taps: [string, () => Promise<{ x: number; y: number }>, string | { fx: string }][] = [
-    ['bush', async () => (await pointOn(page, 'bush', 'plumeria-w'))!, { fx: 'leaves' }], // the white plumeria at the beach's edge (the ground's flourishes: the 3D island's, fxLog)
-    // (one of the front lawn's: in view at まえ)
-    ['flower', async () => (await pointOn(page, 'flower', (await geo(page)).FLOWERS.filter((f) => f.z < 600).sort((a, b) => a.z - b.z)[0].id))!, { fx: 'drops' }],
-    ['grass', () => lawn(page), { fx: 'ring' }],
-    ['sun', () => orb(page), '[data-fx="sun"]']
-  ];
-  for (const [name, at, sel] of taps) {
-    const t0 = await pageNow(page), { x, y } = await at();
+  // (open lawn is a walk: my villager runs there, its tap ring on the ground instead of a dust puff; the bush and the
+  // flower frame-locked: the island may still re-fit its camera as it opens)
+  const click = async (at: () => Promise<{ x: number; y: number }>) => {
+    const { x, y } = await at();
     await page.mouse.click(x, y);
+  };
+  const taps: [string, () => Promise<unknown>, string | { fx: string }][] = [
+    ['bush', () => tapOn(page, 'bush', 'plumeria-w'), { fx: 'leaves' }], // the white plumeria at the beach's edge (the ground's flourishes: the 3D island's, fxLog)
+    // (one of the front lawn's: in view at まえ)
+    ['flower', async () => tapOn(page, 'flower', (await geo(page)).FLOWERS.filter((f) => f.z < 600).sort((a, b) => a.z - b.z)[0].id), { fx: 'drops' }],
+    ['grass', () => click(() => lawn(page)), { fx: 'ring' }],
+    ['sun', () => click(() => orb(page)), '[data-fx="sun"]']
+  ];
+  for (const [name, tap, sel] of taps) {
+    const t0 = await pageNow(page);
+    await tap();
     if (typeof sel === 'string') await expect(page.locator(sel), name).toHaveCount(1);
     else await expect.poll(() => fxSince(page, sel.fx, t0), { message: name }).toBe(1);
     await expect(page.locator('dialog[open]'), name).toHaveCount(0);
@@ -76,8 +82,11 @@ test('scenery taps play a flourish and change nothing; trees, villagers and the 
   // the trees: a canopy tap opens its popup; a tap on the scenery then only closes it (no flourish)
   await tapOn(page, 'goal', 'A');
   await expect(page.locator('.detail')).toHaveCount(1);
-  // (lawn outside the popup's box, once the camera is still: a tap inside it never closes it, IslandScene)
+  // (lawn outside the popup's box, once the camera is still and the popup has popped in: a tap inside it never closes
+  // it, IslandScene; its box read mid if-pop (scale 0 → 1.15 → 1, 360 ms) was short of where it rests, and the lawn
+  // "below" it lay under it then: .detail still 1, flaky 12-10)
   await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { camStill(): boolean } }).__world3d.camStill())).toBe(true);
+  await animsDone(page.locator('.detail'));
   const pop = (await page.locator('.detail').boundingBox())!;
   const below = await page.evaluate((y) => (window as unknown as { __world3d: { ground(x: number, y: number): { x: number; z: number } } }).__world3d.ground(205, y), Math.min(page.viewportSize()!.height - 60, pop.y + pop.height + 70));
   const g = await lawnTap(page, below.x, below.z);

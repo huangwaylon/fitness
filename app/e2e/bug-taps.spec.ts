@@ -49,6 +49,14 @@ const theBug: Aim<null> = (w) => {
   }
   return null;
 };
+/** `theBug`, once my villager's button is over it where it's drawn (a tap there is the chain's: the bug in front). */
+const bugUnderMine: Aim<null> = (w) => {
+  for (let n = 0; n < 60; n++) {
+    const at = w.__world3d.modelAt(`bug-${n}`);
+    if (at) return at[0] > 15 && at[0] < innerWidth - 15 && at[1] > 60 && at[1] < innerHeight - 50 && w.__world3d.pick(at[0], at[1])?.kind === 'villager' ? at : null;
+  }
+  return null;
+};
 
 for (const [id, date] of [['robust-cicada', '2026-07-15T11:00'], ['golden-stag', '2026-07-15T21:00']] as const)
   test(`a ${id} flying in to its trunk: a tap where it's drawn nets it`, async ({ page }) => {
@@ -104,19 +112,18 @@ test('a tarantula rears up in 3D under a 「！」 at the first tap; settled, a 
 test('a bug in front of my villager: a tap on it nets it, not my villager', async ({ page }) => {
   test.slow();
   await open(page, 'critter=grasshopper&date=2026-07-15T11:00');
-  let at: [number, number] | null = null;
-  await expect.poll(async () => (at = await drawn(page)), { timeout: 15_000 }).not.toBeNull();
+  await expect.poll(() => drawn(page), { timeout: 15_000 }).not.toBeNull();
   await page.waitForTimeout(800);
-  // my villager stood right at it (its button over the bug on screen; the grasshopper hops: again till it covers it)
+  // my villager stood right at it (its button over the bug on screen; the grasshopper hops: again till it covers it),
+  // the tap in the frame its button is over the bug (frame-locked): the cover was read 150 ms after the put and tapped
+  // a round trip later, and a grasshopper hopping off my villager just put by it was gone from under it by then, every
+  // try for the 20 s on a loaded runner (flaky 12-09)
   let tries = 0;
   const covered = async () => {
     const w = await page.evaluate(() => { const w = (window as unknown as { __world3d: W3 }).__world3d; for (let n = 0; n < 60; n++) { const p = w.where(`bug-${n}`); if (p) return [p.x, -p.z]; } return null; });
-    await page.evaluate(([x, z]) => (window as unknown as { __world: { put(x: number, z: number): void } }).__world.put(x, z), [w![0], w![1] - [2, 6, 10][tries++ % 3]] as const);
-    await page.waitForTimeout(150);
-    at = await drawn(page);
-    if (!at || (await page.evaluate(([x, y]) => (window as unknown as { __world3d: W3 }).__world3d.pick(x, y)?.kind, at)) !== 'villager') return false;
-    await page.mouse.click(at[0], at[1]); // (at once: it hops)
-    return true;
+    if (!w) return false;
+    await page.evaluate(([x, z]) => (window as unknown as { __world: { put(x: number, z: number): void } }).__world.put(x, z), [w[0], w[1] - [2, 6, 10][tries++ % 3]] as const);
+    return tapAt(page, bugUnderMine, null, { clear: null, mouse: true, timeout: 1500, message: 'my villager over the bug' }).then(() => true, () => false);
   };
   await expect.poll(covered, { timeout: 20_000, intervals: [100] }).toBe(true);
   await expect.poll(() => cues(page)).toContain('scene-catch');

@@ -27,8 +27,9 @@ export type W3 = {
   camStill(): boolean;
   /** Nothing moving: no gesture, fling, settle or activity (the engine's idle). */
   idle(): boolean;
-  /** `drawn`: false in the logic tier (E2E_RENDER=none: the frames run, nothing is drawn, `calls` 0). */
-  stats(): { frames: number; calls: number; loading: number; lamps: number; points: number; drawn: boolean; paused: boolean };
+  /** `drawn`: false in the logic tier (E2E_RENDER=none: the frames run, nothing is drawn, `calls` 0); `why`: what wanted
+   *  the last frame (engine.ts: `~name` the ambience's only). */
+  stats(): { frames: number; calls: number; loading: number; lamps: number; points: number; drawn: boolean; paused: boolean; why: string[] };
   view(): { camZ: number; zoom: number; pitch: number; camX: number };
   limits(): { min: number; max: number };
   client(x: number, z: number, lift?: number): [number, number];
@@ -314,10 +315,11 @@ export const tapBox = (page: Page, kind: BoxKind, id = '', o: { clear?: readonly
 export const tapThing = (page: Page, id: string, { lift = 0 }: { lift?: number } = {}) =>
   tapAt(page, (w, [id, lift]) => w.__world3d.modelAt(id, lift), [id, lift] as const, { clear: null, message: `the 3D model ${id}, shown` });
 
-/** The 3D island at rest: its camera still and nothing moving (polled; a villager wandering by doesn't count). */
+/** The 3D island at rest: its camera still and nothing moving (polled; a villager wandering by doesn't count). Not at
+ *  rest, the poll's value says what keeps it going (the camera, the engine's frame wants: `why`). */
 export async function settled(page: Page) {
   await ready3d(page);
-  await expect.poll(() => w3(page, (w) => w.camStill() && w.idle()), { timeout: 20_000, message: 'the 3D island at rest' }).toBe(true);
+  await expect.poll(() => w3(page, (w) => (w.camStill() && w.idle()) || `${w.camStill() ? '' : 'the camera; '}${w.stats().why.join(' ')}`), { timeout: 20_000, message: 'the 3D island at rest' }).toBe(true);
 }
 
 /** The camera to world z and held there (again till it holds: the scene may still re-fit its camera as it opens, a

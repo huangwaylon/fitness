@@ -4,7 +4,7 @@
 // and answers there; nothing walks.
 import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
-import { careOut, findCount, findsOut, islandUp, quiet, type W3 } from './island.ts';
+import { camTo, careOut, findCount, findsOut, islandUp, quiet, settled, tapAt, type Aim, type W3 } from './island.ts';
 import type { BoxKind } from '../src/lib/components/island/probe.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
@@ -58,18 +58,21 @@ test('trees answer at their leaves and their base: a goal tree’s popup, an oak
 
 test('a bush, a flower, the rock and a weed answer at their middle and their base', async ({ page }) => {
   await open(page, '&rock=clonk'); // (no bug out from under the rock, to be netted by the next tap)
-  await world(page, 'go', 380);
-  await page.waitForTimeout(500);
+  // (held there and at rest, and each tap frame-locked below: the boxes were read once, the camera a fixed 500 ms after
+  // its go, and the base tapped 700 ms and a round trip after the middle's, unlocked: the base is the box's last 6 px,
+  // and a camera still coming to rest or the bush's own jiggle from the middle's tap had it off the bush, "bush
+  // mid-bush-1 at its base", flaky in 2 runs of 2 commits, 12-10)
+  await camTo(page, 380);
   const home = await world<[number, number]>(page, 'mine');
   /** The first care thing of `kind` (rock, weed) drawn on screen clear of the HUD and the screen's foot, nothing else's
-   *  tap area at its foot (a villager on an outing, a flower): its art's box. */
+   *  tap area at its foot (a villager on an outing, a flower): its uid. */
   const onScreen = (kind: string) =>
     page.evaluate((kind) => {
       const w = (window as unknown as { __world3d: W3 }).__world3d;
       return w.care().find((c) => {
         const [x, y] = c.foot;
         return c.kind === kind && c.shown && y >= 200 && y <= innerHeight - 80 && x >= 30 && x <= innerWidth - 30 && !w.pick(x, y);
-      })?.box ?? null;
+      })?.uid ?? null;
     }, kind);
   /** The first scenery `kind` drawn on screen so (`drawn`), a tap at its middle and its base its own (`pick`). */
   const shown = (kind: 'bush' | 'flower') =>
@@ -82,29 +85,40 @@ test('a bush, a flower, the rock and a weed answer at their middle and their bas
         return own(r.top + r.height / 2) && own(r.top + r.height - Math.min(6, r.height * 0.12));
       }) ?? null;
     }, kind);
-  const at = async (b: { x: number; mid: number; base: number }, cue: string, what: string) => {
-    for (const y of [b.mid, b.base]) {
+  /** Thing (`kind`, `id`)'s middle or `base` (a few px up from its foot) as drawn at the tap (a care thing's art by its
+   *  uid, a scenery thing's `drawn`), once a tap there is its own (the scene's chain claims a care thing, the tap areas
+   *  pick the scenery): tapAt's aim. */
+  const point: Aim<readonly [string, string, boolean]> = (w, [kind, id, base]) => {
+    const W = w.__world3d, care = kind === 'rock' || kind === 'weed';
+    const r = care ? W.care().find((c: { uid: string }) => c.uid === id)?.box : W.drawn(kind, id);
+    if (!r?.width) return null;
+    const x = r.left + r.width / 2, y = base ? r.top + r.height - Math.min(6, r.height * 0.12) : r.top + r.height / 2;
+    const c = W.claim(x, y), p = c ? null : W.pick(x, y);
+    const own = care ? c?.kind === 'care' && c.id === id : !c && (!p || [p, ...p.also].some((t: { kind: string; id: string }) => t.kind === kind && t.id === id));
+    return own ? [x, y] : null;
+  };
+  const at = async (kind: string, id: string, cue: string, what: string) => {
+    for (const base of [false, true]) {
       await cues(page, { drain: true });
-      await page.mouse.click(b.x, y);
-      await expect.poll(() => page.evaluate((c) => (window as { __cues?: string[] }).__cues!.includes(c), cue), { message: `${what} at ${y === b.mid ? 'its middle' : 'its base'}` }).toBe(true);
-      await page.waitForTimeout(700);
+      await tapAt(page, point, [kind, id, base] as const, { clear: null, mouse: true, message: `${what}'s ${base ? 'base' : 'middle'}, its own` });
+      await expect.poll(() => page.evaluate((c) => (window as { __cues?: string[] }).__cues!.includes(c), cue), { message: `${what} at ${base ? 'its base' : 'its middle'}` }).toBe(true);
+      await settled(page); // (its answer played out: a bush's jiggle, the drops)
     }
   };
   for (const [kind, cue] of [['bush', 'scene-bush'], ['flower', 'scene-water']] as const) {
     const id = await shown(kind);
     expect(id, kind).not.toBeNull();
-    await at(await drawnOf(page, kind, id!), cue, `${kind} ${id}`);
+    await at(kind, id!, cue, `${kind} ${id}`);
   }
   const rock = await onScreen('rock');
   expect(rock, 'the rock').not.toBeNull();
-  await at(spans(rock!), 'scene-clonk', 'the rock');
+  await at('rock', rock!, 'scene-clonk', 'the rock');
   // a weed: pulled from a tap at its base
   const weeds = async () => (await careOut(page, 'weed')).length;
   const n = await weeds();
   const s = await onScreen('weed');
   if (s) {
-    const b = spans(s);
-    await page.mouse.click(b.x, b.base);
+    await tapAt(page, point, ['weed', s, true] as const, { clear: null, mouse: true, message: 'the weed’s base, its own' });
     await expect.poll(weeds).toBe(n - 1);
   }
   expect(await world<[number, number]>(page, 'mine')).toEqual(home);
