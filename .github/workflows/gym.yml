@@ -24,6 +24,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # (a hung job no longer holds a runner for GitHub's 6 h default)
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: gym

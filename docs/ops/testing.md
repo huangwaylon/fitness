@@ -63,7 +63,8 @@ WebGL after a test with sound: one worker per test.
    vitest, quarantine owners, docs-check (rename a heading and its citations together). `.githooks/pre-push` runs it planned by `scripts/verifyPlan.ts`
    (nothing for a verified tree; >50 MB of new blobs needs `BIG_PUSH=1`).
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
-3. `npm run push`: rebase, push, again if main moved. Then `gh run watch`, then the full tier.
+3. `npm run push`: rebase, push, again if main moved. Then `gh run watch -i 30 --exit-status` (the 3-s default spends
+   the gh token every agent shares: ~3,000 calls an hour a watcher).
 
 ## Hermetic
 Every e2e is sealed (e2e/fixtures.ts header; import Playwright from it). The clock pinned at `PINNED_DATE` (Wednesday
