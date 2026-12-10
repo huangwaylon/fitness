@@ -443,6 +443,9 @@ export interface ShareToday { n: number; max: number }
 export const SHARE_DAY_MAX = 5_000;
 /** @public (relay/src/share.ts) */
 export const SHARE_LINK_DAY_MAX = 1_000;
+/** A trails share's photos a Tokyo day (thumbs and full pictures, `GET /share/p/…`), their own count: still inside the
+ *  day's SHARE_DAY_MAX, never its page's SHARE_LINK_DAY_MAX. @public (relay/src/share.ts) */
+export const SHARE_LINK_PIC_DAY_MAX = 3_000;
 /** A visit as its owners see it: when, the device class, the country (Cloudflare's, '' unknown), the day's first for
  *  this visitor. @public (relay/src/share.ts) */
 export interface ShareVisit { at: string; dev: ShareDev; cc: string; fresh: boolean }

@@ -18,7 +18,7 @@ import { hikeCoverOf, hikePicsBySlug } from '../../app/src/lib/contract/hikePic.
 import { hikeStartOf } from '../../app/src/lib/contract/hikeStart.ts';
 import {
   devOf, isBotUa, isShareId, isShareKind, isSharePreset, isShareToken, newShareId, newShareToken, shareExp, shareLabel, shareRefOk, shareSnapshot, SHARE_REF,
-  SHARE_DAY_MAX, SHARE_ENDED_KEEP_MS, SHARE_LABEL_MAX, SHARE_LINK_DAY_MAX, SHARE_LINKS_MAX, SHARE_READ_MAX, SHARE_REPEAT_MS, SHARE_VISITS_KEPT, SHARE_VISITS_SHOWN,
+  SHARE_DAY_MAX, SHARE_ENDED_KEEP_MS, SHARE_LABEL_MAX, SHARE_LINK_DAY_MAX, SHARE_LINK_PIC_DAY_MAX, SHARE_LINKS_MAX, SHARE_READ_MAX, SHARE_REPEAT_MS, SHARE_VISITS_KEPT, SHARE_VISITS_SHOWN,
   sharedTrailsBuild, sharePicOf, type ShareAction, type ShareDev, type ShareKind, type ShareSource, type SharePicIn, type SharePicSize, type SharePreset, type ShareReadReply,
   type ShareRow, type SharedTrailFiles, type ShareToday, type ShareVisit
 } from '../../app/src/lib/contract/share.ts';
@@ -129,7 +129,7 @@ export interface ShareIO {
  *  (`told`; `wt` the marks'). Put in batches (saveDay): every DAY_PUT_EVERY-th request, DAY_PUT_MS after the last put,
  *  at a budget's reach and at the day's turn, so a restart may undercount by < DAY_PUT_EVERY (the object is let go
  *  after a short idle: a count kept in memory alone came back short, 12-08). */
-interface ShareDay { day: string; n: number; per: Record<string, number>; told: boolean; w: number; wt: boolean }
+interface ShareDay { day: string; n: number; per: Record<string, number>; pics: Record<string, number>; told: boolean; w: number; wt: boolean }
 const DAY_KEY = 'share_day';
 const DAY_PUT_EVERY = 10, DAY_PUT_MS = 30_000;
 /** The `trails` snapshot and its photos' pictures (one for every `trails` share), held: a trail row kept, or this
@@ -222,11 +222,11 @@ export class ShareCore {
     if (!this.day) {
       const k = this.io.kv?.get<ShareDay>(DAY_KEY);
       this.day = isRec(k) && k.day === day && typeof k.n === 'number' && isRec(k.per)
-        ? { day, n: k.n, per: { ...k.per }, told: k.told === true, w: typeof k.w === 'number' ? k.w : 0, wt: k.wt === true }
+        ? { day, n: k.n, per: { ...k.per }, pics: isRec(k.pics) ? { ...(k.pics as Record<string, number>) } : {}, told: k.told === true, w: typeof k.w === 'number' ? k.w : 0, wt: k.wt === true }
         : null;
     }
     if (this.day?.day !== day) {
-      this.day = { day, n: 0, per: {}, told: false, w: 0, wt: false };
+      this.day = { day, n: 0, per: {}, pics: {}, told: false, w: 0, wt: false };
       this.saveDay(now, true);
     }
     return this.day;
@@ -255,11 +255,12 @@ export class ShareCore {
     this.saveDay(now, reached);
     return true;
   }
-  /** One share's read against its day's (SHARE_LINK_DAY_MAX): false past it (uncounted). */
-  private chargeLink(id: string, now: number): boolean {
-    const d = this.today(now), n = d.per[id] ?? 0;
-    if (n >= SHARE_LINK_DAY_MAX) return false;
-    d.per[id] = n + 1;
+  /** One share's read against its day's (SHARE_LINK_DAY_MAX; a trails share's photos their own, SHARE_LINK_PIC_DAY_MAX:
+   *  friends browsing a big share's pictures never make its page busy): false past it (uncounted). */
+  private chargeLink(id: string, now: number, pic = false): boolean {
+    const d = this.today(now), per = pic ? d.pics : d.per, n = per[id] ?? 0;
+    if (n >= (pic ? SHARE_LINK_PIC_DAY_MAX : SHARE_LINK_DAY_MAX)) return false;
+    per[id] = n + 1;
     return true;
   }
   /** The friends' reads today and the day's budget (share_list's `today`). */
@@ -527,7 +528,7 @@ export class ShareCore {
     if (!this.charge(now)) return { status: 503, spent: true };
     const r = this.byToken(a.t, now);
     if (r?.kind !== 'trails' || r.end) return { status: 404 };
-    if (!this.chargeLink(r.id, now)) return { status: 503 };
+    if (!this.chargeLink(r.id, now, true)) return { status: 503 };
     const f = this.trailsOf('files').get(a.key)?.[a.n];
     const img = f ? this.io.himg?.(a.s === 'th' ? f.th : f.img) : null;
     return img ? { status: 200, type: img.type, bytes: img.bytes } : { status: 404 };

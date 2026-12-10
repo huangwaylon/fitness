@@ -671,7 +671,7 @@ describe('the friends’ day (ShareCore: every share’s reads and photos togeth
     expect(api(KEY_A, 'share_list').today.n).toBe(13);
   });
 
-  it('one share past 1,000 reads a day is busy 503 (not `spent`); the others go on', async () => {
+  it('one share past 1,000 reads a day is busy 503 (not `spent`); the others go on; a trails share\'s photos their own 3,000', async () => {
     mk(5000);
     const a = make(), b = make();
     for (let i = 0; i < 1000; i++) {
@@ -682,10 +682,13 @@ describe('the friends’ day (ShareCore: every share’s reads and photos togeth
     const r = await read(a.token, { ip: '192.0.2.9' });
     expect([r.status, r.reply, r.spent]).toEqual([503, { ok: false, error: 'busy' }, undefined]);
     expect((await read(b.token, { ip: '192.0.2.9' })).status).toBe(200);
-    // (a trails share's photos count toward its own day the same)
+    // (a trails share's photos count apart, 3,000 a day: its page stays readable past 1,000 of them)
     const c = makeT();
     const p = () => store.share.pic({ t: c.token, key: 'ono-yama', n: 0, s: 'th' });
     for (let i = 0; i < 1000; i++) expect(p().status).toBe(404);
+    expect(p().status).toBe(404);
+    expect((await read(c.token, { ip: '192.0.2.10' })).status).toBe(200);
+    for (let i = 0; i < 1999; i++) p();
     expect(p()).toEqual({ status: 503 });
   });
 });

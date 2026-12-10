@@ -35,7 +35,8 @@ export const IMG_GC_MS = 3_600_000;
 export const HIMG_MAX = 1_048_576;
 const HIMG_PX = HPIC_FULL_PX, HIMG_MIN_PX = 16;
 export const HIMG_LIVE_MAX = 2 * HPIC_MAX;
-const HIMG_DAY_MAX = 80;
+// (300 on 2026-12-10, the limits audit: 80 was 40 photos a person a day, low for a long hike; a photo ~14 rows written)
+const HIMG_DAY_MAX = 300;
 
 export type ImgType = 'image/jpeg' | 'image/webp';
 export type ImgErr = 'unauthorized' | 'bad_request' | 'too_large' | 'bad_type' | 'bad_dims' | 'exif' | 'bad_id' | 'cap' | 'unavailable';

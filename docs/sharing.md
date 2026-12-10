@@ -88,7 +88,7 @@ All cheap in Durable Object writes (`relay/src/share.ts`, `relay/src/gate.ts`):
   restart undercounts by ≤ 9). Past it: 503 busy, and the Worker's isolate shuts both routes until Tokyo's next
   midnight (`ShareStop`). Reached: one warn `share.budget` and `/health/log`'s `shareFull` (health.yml alerts).
 - **A share's day:** 1,000 requests, reads and marks together (`SHARE_LINK_DAY_MAX`), then busy (503) for that share
-  alone. **The marks' day:** 2,000 mark writes, all calendars together (`CAL_MARK_DAY_MAX`; `share.budget`
+  alone; a trails share's photos count apart, 3,000 a day (`SHARE_LINK_PIC_DAY_MAX`). **The marks' day:** 2,000 mark writes, all calendars together (`CAL_MARK_DAY_MAX`; `share.budget`
   `what: mark` once), then busy; and busy while the write guard sheds (its answer held 60 s: `writesCached`).
 - **The gate** (before any object): 503 past 60 % of the account's day of Worker or DO requests, 429 past a network's
   minute in the isolate (`/share` 30, the pictures 120, `/share/mark` 20); `gate.refused` logged at most a line a

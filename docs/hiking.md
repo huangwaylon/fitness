@@ -85,7 +85,7 @@ Anyone's photos on any trail (guide or registered), seen by all three, the guest
   sender's alone, final; 300 standing a person) and `hike_cover` `{slug, pic}` (the card's photo; null: the default,
   the shipped photo, else its oldest). The bytes: the relay's `hike_img` ([backend](backend.md#pictures)): a picture
   (long edge ≤ 1600 px) and a thumb (≤ 640 px: the list's band and row, the strip), each ≤ 1 MB, made on the phone with
-  no Exif or location; 80 uploads a role a UTC day; backed up in bundles of their own ([runbook §6](ops/runbook.md#6-backups)).
+  no Exif or location; 300 uploads a role a UTC day; backed up in bundles of their own ([runbook §6](ops/runbook.md#6-backups)).
 - **On the phone** (`components/hiking/photos.svelte.ts`, `photo.ts`): decoded by an `<img>` (orientation applied),
   redrawn into canvases (WebP, WebKit's JPEG stepped down to fit; every APP1/APP13 cut); the op queued at once, the
   pictures in the Cache API's `island-hike-photo-pending-v1` till `POST /himg` takes them (`sync/picQueue.ts`, as
