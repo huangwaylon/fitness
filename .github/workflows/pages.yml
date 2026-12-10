@@ -120,6 +120,9 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # (a pull request's 4 at a time: a Dependabot batch of 3 PRs at 12 each held all 20 runners and main's gate queued
+      # behind them, 12-10; main's gate all 12 at once)
+      max-parallel: ${{ github.event_name == 'pull_request' && 4 || 12 }}
       matrix:
         # (`e2e-gate` in the deploy's GATE is the matrix as a whole: red when any shard is)
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
