@@ -300,6 +300,9 @@ export class YtPlayer {
     const m = readMessage(e.data);
     if (!m) return;
     this.#heard = true;
+    // (a frame answering after the hello's timeout, slow cellular: it is there after all, ready; never YouTube's own
+    // onError, which names its `error`: R9b E-L1)
+    if (this.state === 'error' && this.error === null) this.state = 'ready';
     const info = m.info as Record<string, unknown> | number | null | undefined;
     switch (m.event) {
       case 'onReady':

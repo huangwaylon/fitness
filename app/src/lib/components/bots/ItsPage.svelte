@@ -24,7 +24,7 @@
   import { changedParts, draftOf, nightGrid, removeDate, sameDraft, settingsSummary, toInput, toggleColumn, toggleNight, type Draft } from '#lib/its/draft.ts';
   import { PRESETS, applyPreset, dateRows, hotelParts, hotelRows, hotelSummary, presetOf, setSearch, toggleSearch, type HotelRow, type ListRow } from '#lib/its/hotels.ts';
   import { bookingRows } from '#lib/its/bookings.ts';
-  import { attentionLines, controlLine, eventLines, hotelHint, saveError, savedLine, stopsAtBooked } from '#lib/its/view.ts';
+  import { attentionLines, controlLine, eventLines, hotelHint, intervalText, saveError, savedLine, stopsAtBooked } from '#lib/its/view.ts';
   import { driver } from '#lib/its/bot.ts';
   import { pushOn } from '#lib/its/push.ts';
   import ItsNotify from './ItsNotify.svelte';
@@ -248,8 +248,9 @@
     poll.schedule();
   }
 
-  const intervals = INTERVALS_SEC.map((s) => ({ id: String(s), label: s < 60 ? t('its.interval.s', { n: s }) : t('its.interval.m', { n: s / 60 }) }));
-  const guests = Array.from({ length: GUESTS_MAX - GUESTS_MIN + 1 }, (_, i) => ({ id: String(GUESTS_MIN + i), label: t('its.guestsN', { n: GUESTS_MIN + i }) }));
+  // ($derived: a 言語 change while the page is up words them again: R9b B-L1)
+  const intervals = $derived(INTERVALS_SEC.map((s) => ({ id: String(s), label: intervalText(s) })));
+  const guests = $derived(Array.from({ length: GUESTS_MAX - GUESTS_MIN + 1 }, (_, i) => ({ id: String(GUESTS_MIN + i), label: t('its.guestsN', { n: GUESTS_MIN + i }) })));
 </script>
 
 {#snippet hotel(r: ListRow)}

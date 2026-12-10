@@ -10,13 +10,15 @@
   import { metaById } from '../data.ts';
   import { flagsOf } from '../flags.ts';
   import { s } from '../i18n.ts';
+  import { i18n } from '#lib/i18n/index.ts';
   import { harderOn, setHarder } from '../prefs.ts';
   import { cue } from '#lib/sound/cues.ts';
 
   let { onback, onclose, backTo, closes }: { onback: () => void; onclose: () => void; backTo?: string; closes?: string } = $props();
   const flags = $derived(flagsOf(week.model?.state.eflag ?? []));
   const open = $derived(flags.filter((f) => !f.done).length);
-  const when = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'short' });
+  // (the reader's language, Tokyo's clock: R9b E-L4, it was ja-JP in English too)
+  const when = $derived(new Intl.DateTimeFormat(i18n.locale === 'en' ? 'en-US' : 'ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'short' }));
   const formatWhen = (iso: string) => (iso ? when.format(new Date(iso)) : '');
   /** A flag's question as the flag saw it (its stem). */
   const stemOf = (f: (typeof flags)[number]['flag']) => f.seen?.stem?.replaceAll('*', '') ?? String(f.q);

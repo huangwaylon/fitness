@@ -115,7 +115,8 @@ export interface DayRow {
 }
 
 /** What an app change did (runtime.changes), worded by each side. */
-export type ChangeKind = 'any' | 'skip' | 'range' | 'reset' | 'from' | 'unfrom' | 'interval' | 'pause' | 'resume';
+export const CHANGE_KINDS = ['any', 'skip', 'range', 'reset', 'from', 'unfrom', 'interval', 'pause', 'resume'] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export interface Change {
   t: number;
   by: Member;

@@ -42,14 +42,15 @@ export function boardOf(key?: string | null): Board | null {
   return b;
 }
 
-/** The board for `seed`: the first try that keeps every rule (the tests: one within TRIES, whatever the seed). */
-const TRIES = 60;
+/** Tries at most before giving up (a seed's board comes far sooner; layout.test builds every seed it uses). */
+const MAX_TRIES = 600;
+/** The board for `seed`: the first try that keeps every rule. */
 export function generate(seed: string, key = layoutKey(seed)): Board {
   const family = familyOf(seed);
   for (let t = 0; ; t++) {
     const b = attempt(seed, t, family, key);
     if (b && !problems(b).length) return b;
-    if (t >= TRIES * 10) throw new Error(`no board for ${seed}`);
+    if (t >= MAX_TRIES) throw new Error(`no board for ${seed}`);
   }
 }
 

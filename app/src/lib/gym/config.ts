@@ -10,6 +10,7 @@ import { isNum, isRec, isText } from '#lib/contract/guards.ts';
 import { GYM_URL } from './status.ts';
 import { takeEarly } from './early.ts';
 import {
+  CHANGE_KINDS,
   INTERVALS, at, isDay, isSlotClock,
   type ActInput, type Change, type ChangeKind, type DayRow, type GymConfig, type OpenSlot, type Rule, type StatusDay
 } from './contract.ts';
@@ -20,7 +21,6 @@ const str = (x: unknown): x is string => isText(x, 2000);
 const optStr = (x: unknown): string | null | undefined => (x === null ? null : str(x) ? x : undefined);
 const optNum = (x: unknown): number | null | undefined => (x === null || x === undefined ? null : isNum(x) ? x : undefined);
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
-const CHANGE_KINDS: readonly string[] = ['any', 'skip', 'range', 'reset', 'from', 'unfrom', 'interval', 'pause', 'resume'];
 
 function parseDay(x: unknown): StatusDay | null {
   if (!isRec(x) || !isDay(x.day) || !str(x.date) || !str(x.rule)) return null;
@@ -44,7 +44,7 @@ function parseRow(x: unknown): DayRow | null {
 
 /** A change, or null when garbled (left out). */
 function parseChange(x: unknown): Change | null {
-  if (!isRec(x) || !isNum(x.t) || (x.by !== 'A' && x.by !== 'B') || !CHANGE_KINDS.includes(x.a as string) || !str(x.who) || !str(x.text)) return null;
+  if (!isRec(x) || !isNum(x.t) || (x.by !== 'A' && x.by !== 'B') || !(CHANGE_KINDS as readonly string[]).includes(x.a as string) || !str(x.who) || !str(x.text)) return null;
   if (x.d !== null && !isDay(x.d)) return null;
   return {
     t: x.t, by: x.by, who: x.who.slice(0, 40), a: x.a as ChangeKind, d: x.d as string | null, text: x.text,

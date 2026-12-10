@@ -84,3 +84,30 @@ describe('cue', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('the hello', () => {
+  it('a frame answering only after the hello timed out (slow cellular) is ready after all; YouTube\'s own onError stays (R9b E-L1)', async () => {
+    const { YtPlayer } = await import('./player.svelte.ts');
+    vi.useFakeTimers();
+    let onMsg: ((e: unknown) => void) | undefined;
+    vi.stubGlobal('addEventListener', (_: string, f: (e: unknown) => void) => void (onMsg = f));
+    vi.stubGlobal('removeEventListener', () => {});
+    const win = { postMessage: () => {} };
+    const frame = { contentWindow: win, addEventListener: () => {}, removeEventListener: () => {} } as unknown as HTMLIFrameElement;
+    const p = new YtPlayer(frame);
+    const say = (event: string, info: unknown) => onMsg!({ origin: YT_ORIGIN, source: win, data: JSON.stringify({ event, info }) });
+    vi.advanceTimersByTime(13_000);
+    expect([p.state, p.error]).toEqual(['error', null]);
+    say('onReady', null);
+    expect(p.state).toBe('ready');
+    say('onStateChange', 1);
+    expect(p.state).toBe('playing');
+    say('onError', 150);
+    expect([p.state, p.error]).toEqual(['error', 150]);
+    say('infoDelivery', { currentTime: 3 });
+    expect(p.state).toBe('error');
+    p.destroy();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+});

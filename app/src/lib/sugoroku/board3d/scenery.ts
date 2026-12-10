@@ -14,7 +14,8 @@ import { END_R, RIVER_HALF, STONE_R, STONE_T, bridges, toWorld } from './plan.ts
 type Kind = SpaceKind;
 /** Each kind's stone (Board.svelte's fills): ことば cream, ダブル sky, ぶん mint, 絵 peach, イベント lilac, the ends yuzu. */
 const KIND_COLOUR: Record<Kind, number> = { word: 0xfff9e3, double: 0x84b9e9, sentence: 0x9ce1d0, picture: 0xf7c9a8, event: 0xd7c3f5, start: 0xffd84d, goal: 0xffd84d };
-const MARK: Record<Kind, string> = { start: s('kind.start'), word: 'A', double: '×2', sentence: '文', picture: '絵', event: '!', goal: s('kind.goal') };
+/** (read as the atlas is drawn, not at module load: the ends' words in the language then: R9b S-L9) */
+const markOf = (k: Kind): string => ({ start: s('kind.start'), word: 'A', double: '×2', sentence: '文', picture: '絵', event: '!', goal: s('kind.goal') })[k];
 const KINDS = Object.keys(KIND_COLOUR) as Kind[];
 /** A みんなで！ stone's top (its body a ことば's, what it plays as once played): rose, two heads; the atlas's cell 7. */
 const MINI_CELL = 7, MINI_COLOUR = 0xf2bccf;
@@ -44,7 +45,7 @@ function atlas(areas: readonly AreaId[], notes: ReadonlyMap<AreaId, string>): Ca
     g.fillText(text, x + PX / 2, y + PX / 2 + size * 0.04, PX - 10);
   };
   const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-  KINDS.forEach((k, i) => cell(i, hex(KIND_COLOUR[k]), MARK[k], INK, k === 'start' || k === 'goal' ? 26 : k === 'double' ? 54 : 64));
+  KINDS.forEach((k, i) => cell(i, hex(KIND_COLOUR[k]), markOf(k), INK, k === 'start' || k === 'goal' ? 26 : k === 'double' ? 54 : 64));
   // みんなで！: two heads and shoulders
   {
     const x = (MINI_CELL % CELLS) * PX, y = Math.floor(MINI_CELL / CELLS) * PX;

@@ -165,7 +165,7 @@ export const DEVICE = {
   /** localStorage: the Tokyo date whose midnight Happy New Year! this phone played (lib/sound/sound.svelte.ts: once,
    *  not again after a reload). */
   newYearIntro: 'island.newYearIntro',
-  /** localStorage: `{who, clips: {[id]: Saved}}`: English Study's place in each clip begun on this phone (its question,
+  /** localStorage: `{[who]: {[id]: Saved}}`: English Study's place in each clip begun on this phone, each player's (its question,
    *  the answers, the study time not sent yet: lib/english/session.ts), so a lesson left resumes there. */
   englishLesson: 'island.english.lesson',
   /** localStorage: `{[who]: day}`: the last study day English Study's おかえりなさい was shown for (once a gap). */

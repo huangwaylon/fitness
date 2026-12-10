@@ -6,6 +6,9 @@ import { bookingRows, needOf, type BookingRow } from './bookings.ts';
 import { t } from '#lib/i18n/index.ts';
 import '#lib/i18n/its.ts';
 import '#lib/i18n/bots.ts';
+
+/** A check interval in words: 「30秒ごと」 / 「5分ごと」 (the draft's summary, the status line, 設定's choices). */
+export const intervalText = (sec: number): string => (sec < 60 ? t('its.interval.s', { n: sec }) : t('its.interval.m', { n: sec / 60 }));
 import { MIN_MS, clockAt, localDateAt } from '#lib/contract/tokyo.ts';
 import { gridStarts, stripTicks, type CardStrip, type CellState, type StripCell } from '#lib/strip.ts';
 import type { BotTone, BotWord, Fact, VerdictView } from '#lib/bots/types.ts';
@@ -58,7 +61,7 @@ const liveOf = (s: ItsStatus): boolean => !!s.runner && s.now - s.runner.lastSee
  *  and the 成果 term (予約{n}: the stays ahead; 不調: 最後の成功). */
 export function edges(s: ItsStatus, rows: readonly BookingRow[], now: number): { next: string | null; outcome: string | null } {
   const r = s.runner;
-  const every = s.settings.intervalSec < 60 ? t('its.interval.s', { n: s.settings.intervalSec }) : t('its.interval.m', { n: s.settings.intervalSec / 60 });
+  const every = intervalText(s.settings.intervalSec);
   const next = s.mode === 'off' || s.settings.paused ? null : liveOf(s) ? t('its.key.every', { every }) : t('its.key.wait');
   const outcome = TONE[s.verdict] === 'bad'
     ? t('bots.strip.lastOk', { time: neverOr(r?.lastOkAt, now) })

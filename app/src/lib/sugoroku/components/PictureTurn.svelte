@@ -35,7 +35,8 @@
   // till then, or failing, 次へ alone)
   let Step = $state.raw<typeof import('./SpeakStep.svelte').default | null>(null);
   let stepAsked = false;
-  const askStep = () => !stepAsked && ((stepAsked = true), import('./SpeakStep.svelte').then((m) => (Step = m.default), () => {}));
+  // (a chunk that failed is asked again at the next want: R9b S-L8)
+  const askStep = () => !stepAsked && ((stepAsked = true), import('./SpeakStep.svelte').then((m) => (Step = m.default), () => void (stepAsked = false)));
   if (untrack(() => speak)) askStep();
   $effect(() => void (mirror?.speak && askStep()));
   /** The step's state as it is (my turn, online), for the view. */

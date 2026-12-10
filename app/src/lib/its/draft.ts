@@ -6,6 +6,7 @@ import type { BookingRow, BookingState } from './bookings.ts';
 import { t } from '#lib/i18n/index.ts';
 import '#lib/i18n/its.ts';
 import { shortDay } from '#lib/i18n/when.ts';
+import { intervalText } from './view.ts';
 import { localDateAt, monthWeeks, type MonthDay } from '#lib/contract/tokyo.ts';
 
 // ---- The draft ----
@@ -119,7 +120,7 @@ export function toggleColumn(d: Draft, grid: readonly NightCell[][], col: number
 /** 設定's folded rows' summaries (docs/bots.md): 施設 「探す12・除外4」, 間隔と人数 「15秒・2人」, 通知 「オフ・自動で確定」
  *  (this phone's push, `push`, then 自動で確定 while on; `p`: hotels.ts hotelParts). */
 export function settingsSummary(d: Draft, p: Record<'search' | 'off', readonly unknown[]>, push: boolean): { hotels: string; detail: string; notify: string } {
-  const every = d.intervalSec < 60 ? t('its.interval.s', { n: d.intervalSec }) : t('its.interval.m', { n: d.intervalSec / 60 });
+  const every = intervalText(d.intervalSec);
   return {
     hotels: t('its.set.hotels', { n: p.search.length, off: p.off.length }), detail: [every, t('its.guestsN', { n: d.guests })].join('・'),
     notify: [t(push ? 'its.set.on' : 'its.set.off'), ...(d.autoConfirm ? [t('its.set.auto')] : [])].join('・')

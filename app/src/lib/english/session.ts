@@ -22,11 +22,19 @@ export interface Saved {
 }
 
 const KEEP = 8;
-type Store = { who: Who; clips: Record<string, Saved> };
+/** `{ [who]: { [clip]: Saved } }`, KEEP a player (R9b E-L6: till 12-10 one `{ who, clips }`, the last player's alone: B
+ *  saving on A's phone dropped A's places; read as that player's till its first save). */
+type Store = Partial<Record<Who, Record<string, Saved>>>;
+type Old = { who: Who; clips: Record<string, Saved> };
 
+function store(): Store {
+  const s = readJson<Store | Old>(localKV(), DEVICE.englishLesson);
+  if (!s || typeof s !== 'object') return {};
+  return 'clips' in s && 'who' in s ? { [s.who]: s.clips } : (s as Store);
+}
 function all(who: Who): Record<string, Saved> {
-  const s = readJson<Store>(localKV(), DEVICE.englishLesson);
-  return s && s.who === who && s.clips && typeof s.clips === 'object' ? s.clips : {};
+  const c = store()[who];
+  return c && typeof c === 'object' ? c : {};
 }
 
 /** My saved place in a clip at version `v`, or null. */
@@ -48,7 +56,7 @@ export const partWays = (who: Who): { id: string; v: string; at: number; n: numb
 export function save(who: Who, id: string, s: Saved): void {
   const clips = { ...all(who), [id]: s };
   const ids = Object.keys(clips).sort((a, b) => clips[b].t - clips[a].t).slice(0, KEEP);
-  writeJson(localKV(), DEVICE.englishLesson, { who, clips: Object.fromEntries(ids.map((k) => [k, clips[k]])) });
+  writeJson(localKV(), DEVICE.englishLesson, { ...store(), [who]: Object.fromEntries(ids.map((k) => [k, clips[k]])) } satisfies Store);
 }
 
 /** Whether おかえりなさい was shown for a gap that ended after `last` (then not again). */
