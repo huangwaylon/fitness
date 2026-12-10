@@ -4,4 +4,5 @@
 import ja from './its.ja.json';
 import { addStrings } from './index.ts';
 
-addStrings(ja, () => import('./its.en.json'));
+/** 保養所's English alone (the Jobs page reads its rows in English on any phone: i18n/jobs.ts). */
+export const itsEnglish = addStrings(ja, () => import('./its.en.json'));

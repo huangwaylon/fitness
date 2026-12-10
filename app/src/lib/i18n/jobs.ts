@@ -7,9 +7,11 @@ import en from './jobs.en.json';
 import { addCatalog } from './index.ts';
 import { botsEnglish } from './bots.ts';
 import { islandEnglish } from './island.ts';
+import { gymEnglish } from './gym.ts';
+import { itsEnglish } from './its.ts';
 import { swallowed } from '#lib/quiet.ts';
 
 addCatalog({ ja: en, en });
-// (bots.*, the island's (the tab's name: bots.say, bots.attention) and the shared en.json alone, never every part's
-// English: R9c UI-L3)
-void Promise.all([botsEnglish.load(), islandEnglish.load()]).catch(() => swallowed('i18n.en'));
+// (the parts the page reads, in English on any phone: bots.*, the island's (the tab's name: bots.say,
+// bots.attention), ジム's and 保養所's rows (gym.*, its.*), and the shared en.json; never every part's: R9c UI-L3)
+void Promise.all([botsEnglish, islandEnglish, gymEnglish, itsEnglish].map((p) => p.load())).catch(() => swallowed('i18n.en'));
