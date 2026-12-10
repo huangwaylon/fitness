@@ -13,7 +13,7 @@ import { newRecord } from './record.ts';
 import { KEYS, RELAY_ORIGIN } from './relay.ts';
 import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
-import { friendRead, sentOf, stubSend } from './sendStubs.ts';
+import { friendRead, sentAfter, sentOf, stubSend } from './sendStubs.ts';
 
 test.use({ viewport: { width: 393, height: 659 } });
 type Rec = ReturnType<typeof newRecord>;
@@ -110,7 +110,7 @@ test('a member makes a 1年 link to the trips page; a fresh phone with no key re
   await expect(row(a)).toContainText('2027/11/4まで');
   await row(a).locator('[data-share-copy]')[how]();
   await row(a).locator('[data-share-send]')[how]();
-  const { copied, shared } = await sentOf(a);
+  const { copied, shared } = await sentAfter(a, { copied: 1, shared: 1 });
   expect(copied).toHaveLength(1);
   expect(copied[0]).toMatch(/^https:\/\/umeway\.github\.io\/#[A-Za-z0-9_-]{22}$/);
   expect(shared).toEqual([{ url: copied[0], title: '旅行' }]);
@@ -151,7 +151,7 @@ test("the link's life: a visit counted on the owner's list, 無効にする ends
   await level(a).locator('[data-share-make]')[how]();
   await expect(row(a)).toContainText('2027/11/4まで');
   await row(a).locator('[data-share-copy]')[how]();
-  const { copied } = await sentOf(a);
+  const { copied } = await sentAfter(a, { copied: 1 });
   const v = await visitor(browser, rec, touch);
   expect(await friendRead(v.page, copied[0])).toMatchObject({ ok: true, kind: 'trips' });
 
@@ -285,7 +285,7 @@ test("トレイル's share disc and the menu's 共有 tile open 共有; a new �
   await expect(level(a).locator('[data-share-today]')).toHaveText('今日の閲覧 0 / 5000');
   await shots(a, 'owner-trails-made', browserName);
   await card.locator('[data-share-copy]')[how]();
-  const { copied } = await sentOf(a);
+  const { copied } = await sentAfter(a, { copied: 1 });
   expect(copied).toEqual([expect.stringMatching(/^https:\/\/umeway\.github\.io\/#[A-Za-z0-9_-]{22}$/)]);
   await card.locator('[data-share-more]')[how]();
   await expect(a.locator('dialog[open] [data-share-act-rename]')).toBeVisible();
