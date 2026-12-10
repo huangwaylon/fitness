@@ -103,17 +103,18 @@ export const dayIn = (at: number, tz: string): number => Math.floor(weekMin(at, 
 /** 'H:MM' (a minute of the day; 24:00 as 0:00 the next day, said by the caller). */
 export const hm = (min: number): string => `${Math.floor(min / 60) % 24}:${String(min % 60).padStart(2, '0')}`;
 
-/** The week view's day rows, 月 to 日: each day's periods as 'H:MM–H:MM' (past midnight 翌H:MM; a whole day 24時間),
- *  [] for a day it doesn't open. */
-export function weekRows(hours: readonly Period[]): { d: number; spans: string[] }[] {
+/** The week view's day rows, 月 to 日: each day's periods as 'H:MM–H:MM' (past midnight 翌H:MM, English H:MM+1; a whole
+ *  day 24時間, 24 h), [] for a day it doesn't open. */
+export function weekRows(hours: readonly Period[], L: 'ja' | 'en' = 'ja'): { d: number; spans: string[] }[] {
+  const ja = L === 'ja';
   const by = new Map<number, string[]>();
   const add = (d: number, s: string) => by.set(d, [...(by.get(d) ?? []), s]);
   for (const p of [...hours].sort((a, b) => a.d - b.d || a.o - b.o)) {
     if (p.o === 0 && p.c - p.o >= DAY) {
-      for (let k = 0; k < Math.floor((p.c - p.o) / DAY); k++) add((p.d + k) % 7, '24時間');
+      for (let k = 0; k < Math.floor((p.c - p.o) / DAY); k++) add((p.d + k) % 7, ja ? '24時間' : '24 h');
       continue;
     }
-    add(p.d, `${hm(p.o)}–${p.c > DAY ? `翌${hm(p.c - DAY)}` : hm(p.c)}`);
+    add(p.d, `${hm(p.o)}–${p.c > DAY ? (ja ? `翌${hm(p.c - DAY)}` : `${hm(p.c - DAY)}+1`) : hm(p.c)}`);
   }
   return [1, 2, 3, 4, 5, 6, 0].map((d) => ({ d, spans: [...new Set(by.get(d) ?? [])] }));
 }

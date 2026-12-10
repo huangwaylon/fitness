@@ -125,4 +125,28 @@ describe('the places store', () => {
     expect(m.places.rows!.map((r) => r.id)).toEqual(['7']);
     expect(h.urls).toEqual([]);
   });
+
+  it('back online: a fetch only while a view holds the store, at once after a failed fetch, else not within the minute (R9c lead 3)', async () => {
+    const on: (() => void)[] = [];
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('addEventListener', (e: string, f: () => void) => e === 'online' && on.push(f));
+    answer('offline');
+    await m.places.load();
+    expect(m.places.net).toBe('offline');
+    const n = h.urls.length;
+    on[0](); // nobody holds it: nothing
+    await Promise.resolve();
+    expect(h.urls.length).toBe(n);
+    const release = m.places.hold();
+    answer(full([row('1')], 1));
+    on[0](); // held, the last fetch failed: at once
+    await vi.waitFor(() => expect(m.places.net).toBe('ok'));
+    expect(h.urls.length).toBe(n + 1);
+    on[0](); // ok within the minute: nothing
+    await Promise.resolve();
+    expect(h.urls.length).toBe(n + 1);
+    release();
+    release(); // (once only)
+    vi.unstubAllGlobals();
+  });
 });

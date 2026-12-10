@@ -1,7 +1,7 @@
 // 保存した場所's list on this phone (docs/places.md "Data"): the copy (cache.ts) read first, then `GET /places` with the
 // phone's key (`?since=` the copy's version: a delta merged by the contract's applyPlaces), the result kept again.
 // Read by the map page and by the trail map's layer (each loads on view; refreshed at most once a minute, and on
-// coming back online once a view has loaded it). No timer: nothing runs while neither is open. A delta that changes
+// coming back online while one of them is open: hold()). No timer: nothing runs while neither is open. A delta that changes
 // nothing keeps the rows (and so the index) as they were. Another person paired on this phone: their copy, read
 // afresh. The outcome of the last fetch: ok, offline (unreached), refused
 // (no key, not this key's) or failed; never a place's name or position in a log (keyed.ts logs the endpoint and the
@@ -47,6 +47,8 @@ class Places {
   private ix: { rows: Place[]; people: string[]; lex: number; ix: Index } | null = null;
   private tables: { rows: Place[]; t: { facets: FacetTable; descs: DescTable } } | null = null;
   private listening = false;
+  /** The views open on the store (the map page, a map's layer): `online` refreshes only while one is. */
+  private holders = 0;
   private lex: Promise<unknown> | null = null;
 
   /** The facets and descriptions of these rows (their details), built once a list. */
@@ -105,12 +107,23 @@ class Places {
   async load(force = false, sync = false): Promise<void> {
     if (!this.listening && typeof window !== 'undefined') {
       this.listening = true;
-      addEventListener('online', () => void this.load(true));
+      // (back online, while a view is open: at once after a failed fetch, else once a minute as any refresh. Before,
+      // every `online` fetched, open or not: iOS fires offline/online pairs at each Wi-Fi ↔ LTE handoff; R9c lead 3)
+      addEventListener('online', () => {
+        if (this.holders > 0 && (this.net !== 'ok' || Date.now() - this.last > AGAIN_MS)) void this.load(true);
+      });
     }
     this.samePerson();
     if (sync) void this.askLexicon();
     await (this.read ??= this.readCopy());
     if (force || Date.now() - this.last > AGAIN_MS) await this.fetch();
+  }
+
+  /** A view open on the store, till the release it returns. */
+  hold(): () => void {
+    this.holders++;
+    let held = true;
+    return () => void (held && ((held = false), (this.holders = Math.max(0, this.holders - 1))));
   }
 
   /** Re-paired as someone else since the read: forget the rows (a fetch in flight for the other one is dropped). */

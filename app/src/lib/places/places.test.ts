@@ -152,6 +152,9 @@ describe('the hours', () => {
     expect(rows[5].spans).toEqual(['11:00–15:00', '17:30–21:00', '18:00–翌2:00']);
     expect(rows[6].spans).toEqual([]);
     expect(weekRows([{ d: 0, o: 0, c: 10080 }]).every((r) => r.spans[0] === '24時間')).toBe(true);
+    // in English (R9c TR-L1)
+    expect(weekRows([{ d: 6, o: 1080, c: 1560 }], 'en')[5].spans).toEqual(['18:00–2:00+1']);
+    expect(weekRows([{ d: 0, o: 0, c: 10080 }], 'en')[0].spans).toEqual(['24 h']);
   });
   it('the sync’s age', () => {
     expect(ago(NOW - 30_000, NOW, 'ja')).toBe('たった今');

@@ -34,6 +34,7 @@ export class PlacesLayer {
     $effect(() => {
       if (this.#path()) untrack(() => void places.load());
     });
+    $effect(() => places.hold());
   }
 
   toggle(): void {

@@ -27,6 +27,7 @@
   import Sheet from '../ui/Sheet.svelte';
   import NavBar from '../ui/NavBar.svelte';
   import LoadError from '../ui/LoadError.svelte';
+  import Lazy from '../ui/Lazy.svelte';
   import TripList from './TripList.svelte';
   import TravelSettings from './TravelSettings.svelte';
   import TripView, { type Parts, type Tab } from './TripView.svelte';
@@ -73,10 +74,7 @@
   /** The trip shown, the trail over it (Esc: a map's place card first). */
   let view: { escape(): boolean; mapped(): boolean } | undefined = $state();
   let trailView: { escape(): boolean } | undefined = $state();
-  /** The trail level's chunk (loaded on the first トレイル tap). */
-  let trailLevel: Promise<typeof import('../hiking/TrailLevel.svelte')> | null = $state.raw(null);
   function openTrail(slug: string) {
-    trailLevel ??= import('../hiking/TrailLevel.svelte');
     levels.go({ k: 'trail', slug }, `[data-trail-open="${slug}"]`);
   }
   const trip = $derived(sel ? (guides[sel] ?? null) : null);
@@ -165,14 +163,14 @@
         {/if}
       </div>
     {/key}
-    {#if trailSlug && trailLevel && sel}
+    {#if trailSlug && sel}
+      <!-- (its own chunk through Lazy, as every lazy part: a chunk a deploy removed reloads into the newer build, and
+           もう一度 after a weak signal's failure isn't the same failed import again: R9c UI-L4) -->
       <div class="trail" in:levelMotion={levels} out:levelMotion={levels}>
-        {#await trailLevel then m}
-          <m.default bind:this={trailView} slug={trailSlug} backTo={tripTitle(sel)} onback={() => levels.back()} onclose={close} />
-        {:catch}
-          <div class="top"><NavBar pad depth={1} backTo={tripTitle(sel)} onback={() => levels.back()} onclose={close} /></div>
-          <LoadError text={t('common.loadFailed')} onretry={() => (trailLevel = import('../hiking/TrailLevel.svelte'))} />
-        {/await}
+        <Lazy load={() => import('../hiking/TrailLevel.svelte')}>
+          {#snippet bar()}<div class="top"><NavBar pad depth={1} backTo={tripTitle(sel)} onback={() => levels.back()} onclose={close} /></div>{/snippet}
+          {#snippet children(T)}<T bind:this={trailView} slug={trailSlug} backTo={tripTitle(sel)} onback={() => levels.back()} onclose={close} />{/snippet}
+        </Lazy>
       </div>
     {/if}
   </div>

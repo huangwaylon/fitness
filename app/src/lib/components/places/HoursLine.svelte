@@ -30,7 +30,7 @@
   {#if open}
     <table class="wk" data-week aria-label={pick(S.week, L)}>
       <tbody>
-        {#each weekRows(hours) as r (r.d)}
+        {#each weekRows(hours, L) as r (r.d)}
           <tr class:today={r.d === today} class:off={!r.spans.length} data-day={r.d}>
             <th scope="row">{weekday(r.d, L)}</th>
             <td>{r.spans.length ? r.spans.join('  ') : pick(S.dayOff, L)}</td>

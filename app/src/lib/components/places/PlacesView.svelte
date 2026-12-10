@@ -31,7 +31,7 @@
   import { fmtDist } from '#lib/units.ts';
   import { homeOf } from '#lib/places/geo.ts';
   import type { LL } from '#lib/contract/geo.ts';
-  import { S, SF, SORT_LABEL, ago } from '#lib/places/strings.ts';
+  import { S, SF, SORT_LABEL, count, synced } from '#lib/places/strings.ts';
   import { useLocate } from '../map/locate.svelte.ts';
   import MapSheet from '../map/MapSheet.svelte';
   import { DragSheet, STRIP } from '../map/sheet.svelte.ts';
@@ -51,6 +51,7 @@
 
   // ---- the data
   void places.load(false, true);
+  $effect(() => places.hold());
   const ix = $derived(places.index);
   // the vocabulary a typed word reads (search.ts: made on its first read), in a quiet moment once the rows are drawn,
   // not in the opening's task nor on the first key; the field's focus makes it if that moment hasn't come (a word typed
@@ -414,13 +415,13 @@
   const stale = $derived(places.syncedAt !== null && now - places.syncedAt > 86_400_000);
   // the scope switch 「この範囲 214 | 全体 3,412件」 once the map has said its view (the active side yuzu), then 「同期 2時間前」;
   // before it 「3,412件」 or a search's 「12 / 3,412件」 (offline: 「オフライン」 first)
-  const sync = $derived(places.syncedAt ? `同期 ${ago(places.syncedAt, now, L)}` : '');
+  const sync = $derived(places.syncedAt ? synced(places.syncedAt, now, L) : '');
   const viewN = $derived(inView ? inView.list.length : box && ix && all ? search(ix, chips, text, { now, me, view: viewAt, sort, box }).list.length : null);
   const scopeOn = $derived(!!places.rows?.length && viewN !== null && !!all);
   const lead = $derived.by(() => {
     const rows = places.rows, g = all?.list.length ?? 0;
     if (!rows) return '';
-    return places.net === 'offline' ? pick(S.offline, L) : scopeOn ? '' : filtered ? `${formatNum(g)} / ${formatNum(rows.length)}件` : `${formatNum(rows.length)}件`;
+    return places.net === 'offline' ? pick(S.offline, L) : scopeOn ? '' : filtered ? `${formatNum(g)} / ${count(formatNum(rows.length), L)}` : count(formatNum(rows.length), L);
   });
   /** A word that matched nothing is left out of the search, and said so (in the sync's place). */
   const ignored = $derived(all?.ignored.length ? pick(SF.ignored, L).replace('{w}', all.ignored.join(' ')) : '');
@@ -486,7 +487,7 @@
         </ChipRow>{/if}
         {#if parts.length || scopeOn}<div class="meta" data-places-meta role="status">{#if stale}<span class="stale" aria-hidden="true"></span>{/if}{#if scopeOn}<span
           class="scope" role="group"><button type="button" data-places-scope="view" data-sfx="tick" aria-pressed={scope === 'view'} onclick={() => moved()}>{pick(S.inView, L)} {formatNum(viewN ?? 0)}</button><button
-          type="button" data-places-scope="all" data-sfx="tick" aria-pressed={scope === 'all'} onclick={showAll}>{pick(S.whole, L)} {formatNum(all?.list.length ?? 0)}件</button></span>{/if}<span class="mtt">{#each parts as part, k (k)}{k ? ' · ' : ''}{part}{/each}</span></div>{/if}
+          type="button" data-places-scope="all" data-sfx="tick" aria-pressed={scope === 'all'} onclick={showAll}>{pick(S.whole, L)} {count(formatNum(all?.list.length ?? 0), L)}</button></span>{/if}<span class="mtt">{#each parts as part, k (k)}{k ? ' · ' : ''}{part}{/each}</span></div>{/if}
       </div>
       <div class="list sheet-scroll" class:peek={sheet.state === 'peek'} bind:this={listEl} bind:clientHeight={listH} onscroll={() => ((scrollTop = listEl!.scrollTop), scrollTop <= 0 && unhold())}
         {...sheet.list} {@attach sheet.pull} data-places-list role="region" aria-label={pick(S.list, L)}>
@@ -510,7 +511,7 @@
             <p><Phrases text={pick(S.none, L)} /></p>
             <span class="acts">
               {#each relaxed as r (r.key)}
-                <button type="button" class="btn small paper" data-places-relax={r.key} data-sfx="tick" onclick={r.go}>{r.label} · {formatNum(r.n)}件</button>
+                <button type="button" class="btn small paper" data-places-relax={r.key} data-sfx="tick" onclick={r.go}>{r.label} · {count(formatNum(r.n), L)}</button>
               {/each}
               <button type="button" class="btn small paper" data-places-clear data-sfx="tick" onclick={clearAll}>{pick(S.clearAll, L)}</button>
             </span>
