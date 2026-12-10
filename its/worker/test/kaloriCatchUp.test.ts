@@ -2,7 +2,7 @@
 // the next day at the weekly hour, one default run a day, with no person; nothing once accepted, while a run is
 // unfinished or one was created in the last 20 h; an unknown answer sends nothing. A stubbed fetch.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KALORI_DISPATCH_URL, KALORI_STATUS_URL, UNFINISHED, catchUpKalori, dispatchDue, kaloriCatchUpSlot, kaloriTodayUrl, kaloriUnfinishedUrl, tickDue } from '../src/dispatch.ts';
+import { KALORI_BIG_DIFF_MS, KALORI_DISPATCH_URL, KALORI_STATUS_URL, UNFINISHED, catchUpKalori, dispatchDue, kaloriCatchUpSlot, kaloriTodayUrl, kaloriUnfinishedUrl, tickDue } from '../src/dispatch.ts';
 
 // Tuesday 2026-12-08's slot; Wednesday 12-09 19:00 UTC a catch-up tick
 const SLOT = Date.parse('2026-12-08T17:41:00Z');
@@ -77,7 +77,7 @@ describe('catchUpKalori', () => {
   it('held by the diff gate 48 h: published past it (allow_big_diff); held less, or another reason: a default run', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const now = at('2026-12-11T18:50');
-    for (const [since, reasons, big] of [[now - 48 * 3_600_000, ['diff_gate'], true], [now - 47 * 3_600_000, ['diff_gate'], false], [now - 72 * 3_600_000, ['incomplete'], false], [0, ['diff_gate'], false]] as const) {
+    for (const [since, reasons, big] of [[now - KALORI_BIG_DIFF_MS, ['diff_gate'], true], [now - KALORI_BIG_DIFF_MS + 3_600_000, ['diff_gate'], false], [now - 72 * 3_600_000, ['incomplete'], false], [0, ['diff_gate'], false]] as const) {
       const f = stub({ date: status('2026-12-03', { reasons, alert: since ? { since } : null }) });
       expect(await catchUpKalori('tok', now)).toBe(big ? 'sent status=204 big=1' : 'sent status=204');
       expect(JSON.parse(String(f.mock.calls.at(-1)![1]!.body))).toEqual(big ? { ref: 'main', inputs: { allow_big_diff: 'true' } } : { ref: 'main' });
