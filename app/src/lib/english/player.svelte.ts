@@ -68,7 +68,7 @@ export function captionsOf(info: unknown, depth = 0): CcInfo | null {
 const HELLO_MS = 12_000;
 /** A play asked this long ago that hasn't started: `stuck`. */
 const STUCK_MS = 2_500;
-/** A seek's deliveries from before it are let go this long at most. */
+/** A seek's (or a speed's) deliveries from before it are let go this long at most. */
 const SEEK_MS = 3_000;
 /** A segment plays on this long past its end (s): a word's tail, the embed's own lag, never cut. */
 const SEG_TAIL = 0.4;
@@ -101,6 +101,8 @@ export class YtPlayer {
    *  a keyframe's, never holds the segment's stop back). */
   #seek: number | null = null;
   #seekAt = 0;
+  /** A speed on its way: deliveries saying another ignored until one says it (or SEEK_MS has passed). */
+  #rateSet: { r: number; at: number } | null = null;
   #heard = false;
   /** The last play asked has started (playing or buffering since). */
   #started = true;
@@ -161,6 +163,7 @@ export class YtPlayer {
   /** The speed (one the frame offers). */
   setRate(r: number): void {
     this.rate = r;
+    this.#rateSet = { r, at: performance.now() };
     this.#cmd('setPlaybackRate', [r]);
   }
 
@@ -318,7 +321,13 @@ export class YtPlayer {
         if (typeof info.playerState === 'number') this.#set(stateOf(info.playerState));
         if (typeof info.duration === 'number' && info.duration > 0) this.duration = info.duration;
         if (Array.isArray(info.availablePlaybackRates)) this.rates = info.availablePlaybackRates.filter((r): r is number => typeof r === 'number');
-        if (typeof info.playbackRate === 'number') this.rate = info.playbackRate;
+        if (typeof info.playbackRate === 'number') {
+          const set = this.#rateSet; // (a delivery sent before the frame had a new speed says the old one: let go)
+          if (!set || info.playbackRate === set.r || performance.now() - set.at >= SEEK_MS) {
+            this.#rateSet = null;
+            this.rate = info.playbackRate;
+          }
+        }
         this.#setCaptionsInfo(info);
         const t = info.currentTime;
         if (typeof t === 'number' && Number.isFinite(t)) {

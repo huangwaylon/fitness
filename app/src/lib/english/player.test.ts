@@ -111,3 +111,32 @@ describe('the hello', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('the speed', () => {
+  it('a delivery sent before the frame had a new speed never puts the old one back (CatchLine skipped its full-speed reward)', async () => {
+    const { YtPlayer } = await import('./player.svelte.ts');
+    vi.useFakeTimers();
+    let onMsg: ((e: unknown) => void) | undefined;
+    vi.stubGlobal('addEventListener', (_: string, f: (e: unknown) => void) => void (onMsg = f));
+    vi.stubGlobal('removeEventListener', () => {});
+    const win = { postMessage: () => {} };
+    const frame = { contentWindow: win, addEventListener: () => {}, removeEventListener: () => {} } as unknown as HTMLIFrameElement;
+    const p = new YtPlayer(frame);
+    const say = (event: string, info: unknown) => onMsg!({ origin: YT_ORIGIN, source: win, data: JSON.stringify({ event, info }) });
+    say('onReady', null);
+    say('infoDelivery', { playbackRate: 1 });
+    p.setRate(0.75);
+    say('infoDelivery', { playbackRate: 1 });
+    expect(p.rate).toBe(0.75);
+    say('infoDelivery', { playbackRate: 0.75 });
+    say('infoDelivery', { playbackRate: 1.5 }); // (set on YouTube's own side now: taken)
+    expect(p.rate).toBe(1.5);
+    p.setRate(1);
+    vi.advanceTimersByTime(3_000);
+    say('infoDelivery', { playbackRate: 0.5 }); // (the frame never took it: what it says, in the end)
+    expect(p.rate).toBe(0.5);
+    p.destroy();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+});

@@ -56,7 +56,7 @@ test('聞き取りチャレンジ at まとめ: no text first, a tile out of ord
   await expect(card).toHaveAttribute('data-state', 'done');
   await expect(card.locator('[data-en-catch-done]')).toHaveAttribute('data-en-catch-done', 'helped');
   await expect(card.locator('[data-en-catch-ja]')).toContainText(LINE.ja);
-  expect((await ytCommands(page)).slice(n2).find((c) => c[0] === 'setPlaybackRate')?.[1]).toEqual([1]);
+  await expect.poll(async () => (await ytCommands(page)).slice(n2).find((c) => c[0] === 'setPlaybackRate')?.[1]).toEqual([1]);
   // the karaoke: every chunk lit by the end of the replay
   await expect(card.locator('.slot.lit')).toHaveCount(LINE.tiles.length, { timeout: 8000 });
   await expect(card.locator('[data-en-catch-saved]')).toBeVisible();
