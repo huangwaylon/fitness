@@ -18,7 +18,7 @@ import { b64, digestHex, unb64 } from './bytes.ts';
 import type { RelayEvent } from './log.ts';
 import { isWho, type Who } from '../../app/src/lib/contract/api.ts';
 import { foodCustomOp } from '../../app/src/lib/contract/food.ts';
-import { isImgId } from '../../app/src/lib/contract/guards.ts';
+import { isImgId } from '../../app/src/lib/contract/hex.ts';
 import { HPIC_FULL_PX, HPIC_MAX, hikePicImgs, HikePicBook, hikePicRowOf } from '../../app/src/lib/contract/hikePic.ts';
 import type { RowRec, Sql } from './sql.ts';
 

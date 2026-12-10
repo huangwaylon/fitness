@@ -86,7 +86,7 @@ const SPECS: Record<string, Spec> = {
   // group stretching's tape deck (island/deck.svelte.ts)
   'deco/tape-deck': [96, 'Tape_Deck_NH_Icon.png'],
   // Game-derived replacements for hand-drawn chrome.
-  // a shaken tree's branch, on the ground to pick up (island/TreeShakes.svelte)
+  // a shaken tree's branch, on the ground to pick up (island/treeShakes.svelte.ts)
   'finds/tree-branch': [64, 'Tree_Branch_NH_Inv_Icon.png'],
   // a shaken palm's coconuts (NH: a coconut palm drops its two when shaken)
   'finds/coconut': [64, 'Coconut_NH_Inv_Icon.png'],

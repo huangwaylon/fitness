@@ -11,7 +11,7 @@
 // Shared by the record (relay/src/store.ts), the model (model/state.ts) and the sheet; pure and dependency-free.
 import type { Who } from '../types.ts';
 import { AHEAD_MS, isInt, isMs, newOpId, only } from './ops.ts';
-import { isImgId } from './guards.ts';
+import { isImgId } from './hex.ts';
 import { Book, foldOnce, type Queued, type Verdict } from './book.ts';
 import { HIKE_SLUG } from './hikeStart.ts';
 

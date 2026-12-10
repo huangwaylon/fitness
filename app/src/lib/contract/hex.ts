@@ -16,3 +16,7 @@ export function isHex(n: number): (v: unknown) => v is string {
   const re = new RegExp(`^[0-9a-f]{${2 * n}}$`);
   return (v): v is string => typeof v === 'string' && re.test(v);
 }
+
+/** A picture's id on the relay (`/img/<id>`: a custom food's, a trail's photo and its thumbnail): the first 128 bits
+ *  of the SHA-256 of its bytes. */
+export const isImgId = isHex(16);

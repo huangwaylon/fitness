@@ -6,8 +6,8 @@
 // friends' viewer at https://umeway.github.io/#<token>, shareUrl). A kind is a registry entry (SHARE_KINDS: the record
 // tables its snapshot may read, its fields, its size at most) served by the relay per visit (`POST /share`, visits
 // counted); a `trails` share's photos by `GET /share/p/…` (sharePicPath). Pure.
-import { isImgId, isRec } from './guards.ts';
-import { getRandom, isHex, randomHex, type Rand } from './hex.ts';
+import { isRec } from './guards.ts';
+import { getRandom, isHex, isImgId, randomHex, type Rand } from './hex.ts';
 import type { CalData } from './calendar.ts';
 import { isLocalDate } from './api.ts';
 import { HIKE_AREA, HIKE_DIFF, HIKE_NAME, HIKE_STATUS, isClimb, isHikeTime, isKm, trackFileOf, type HikeDiff, type HikeStatus } from './hike.ts';
