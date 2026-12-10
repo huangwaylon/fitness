@@ -319,15 +319,18 @@ describe('resync (rev, docs/backend.md#revision)', () => {
     reply = () => ({ ok: true, me: 'A', now: '2026-11-02T06:00:00.000Z', rev: 'r1', rows: { metrics: [['2026-11-02T05:30:00.000Z', 'A', '2026-11-02', 'steps', 9000]] } });
     const r = await refreshSnapshot();
     expect(calls.map((c) => c.since)).toEqual([undefined, '2026-11-02T01:00:00.000Z']);
+    // (the cache's epoch said with its `since`: a relay in another answers the head alone)
+    expect(calls.map((c) => c.rev)).toEqual([undefined, 'r1']);
     expect(r.ok && r.cache.rows.metrics).toHaveLength(2);
   });
 
-  it('a new rev drops the cache and fetches everything (a row deleted by hand disappears)', async () => {
+  it('a new rev drops the cache and fetches everything (a row deleted by hand disappears; the since read the head alone)', async () => {
     reply = () => ({ ok: true, me: 'A', now: '2026-11-02T05:00:00.000Z', rev: 'r1', rows: rows(3) });
     await refreshSnapshot();
     reply = (b) => ({ ok: true, me: 'A', now: '2026-11-02T06:00:00.000Z', rev: 'r2', rows: b.since ? { metrics: [] } : rows(1) });
     const r = await refreshSnapshot();
     expect(calls.map((c) => c.since)).toEqual([undefined, '2026-11-02T02:00:00.000Z', undefined]);
+    expect(calls.map((c) => c.rev)).toEqual([undefined, 'r1', undefined]);
     expect(r.ok && r.cache.rows.metrics).toHaveLength(1);
     expect(r.ok && r.cache.rev).toBe('r2');
     await reload();
