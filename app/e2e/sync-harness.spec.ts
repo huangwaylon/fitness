@@ -148,15 +148,15 @@ test('two phones, one island: a scripted session leaves both (and a phone openin
       console.log('status', JSON.stringify(await w(a, 'status')), JSON.stringify(await w(b, 'status')), JSON.stringify(await w(a, 'metrics')), JSON.stringify(await w(b, 'metrics')));
       throw e;
     });
+  // both islands up before the join is judged and the tap-walks read them (B's 3D island not yet mounted on a loaded
+  // runner: Linux WebKit's slow start, run 48459374153; its join's word late past joined's 5 s, the gate's run 48495977122)
+  for (const p of [a, b]) await islandUp(p);
   await joined(a, b);
   await expect.poll(async () => (await w<State>(a, 'state')).day === (await w<State>(b, 'state')).day, { timeout: 10_000 }).toBe(true).catch(async (e) => {
     console.log('at the start, A vs B:', diff(JSON.parse(await w<string>(a, 'canon')), JSON.parse(await w<string>(b, 'canon'))), JSON.stringify(await w(a, 'state')), JSON.stringify(await w(b, 'state')), JSON.stringify(await w(a, 'metrics')), JSON.stringify(await w(b, 'metrics')));
     throw e;
   });
-  // both islands up (the tap-walks read each one's 3D island: B's not yet mounted on a loaded runner, Linux WebKit's
-  // slow start, run 48459374153), the opening beats over
-  for (const p of [a, b]) await islandUp(p);
-  await quiet(a);
+  await quiet(a); // the opening beats are over
   for (const p of [a, b]) await w(p, 'go', 300);
   await atRest(a, b);
   const lat: Record<string, number[]> = {};
