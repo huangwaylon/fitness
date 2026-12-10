@@ -294,7 +294,7 @@ export class StoreCore {
     if (!isRec(rows) || !LOAD_TABLES.every((k) => rows[k] === undefined || Array.isArray(rows[k]))) return { ok: false, error: 'bad_request' };
     const r = this.dumper.import(rows as ImportRows);
     if (r.metrics + r.events) this.base.tellAll();
-    return { ok: true, ...r, counts: this.dumper.counts() };
+    return { ok: true, ...r };
   }
 
   private route(body: unknown, bytes: number): Reply {
@@ -1039,7 +1039,7 @@ export class StoreCore {
     if (!Array.isArray(o.img)) return { ok: false, error: 'bad_request' };
     const out = { added: 0, had: 0, skipped: 0 };
     for (const r of o.img as unknown[]) out[Array.isArray(r) ? await imgLoad(this.io.sql, r, isWho, IMG_KINDS[kind]) : 'skipped']++;
-    return { ok: true, ...out, counts: this.dumper.counts() };
+    return { ok: true, ...out };
   }
 
   /**

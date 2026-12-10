@@ -221,8 +221,9 @@ export interface ArchiveRun {
 }
 
 export interface ArchiveIO {
-  /** The rows counted, and the dump's text a page at a time (store.ts dumpText, read once). */
-  dump(): { pieces: Iterable<string>; metrics: number; events: number };
+  /** The dump's text a page at a time (store.ts dumpText, read once); `empty`: no metrics or no events (EXISTS: never a
+   *  count(*) over the record); `rows` the metrics and events streamed, read once the text is out. */
+  dump(): { pieces: Iterable<string>; empty: boolean; rows: { metrics: number; events: number } };
   gh: Omit<GitHub, 'token'> & { token?: string };
   recipient?: string;
   now(): number;
@@ -238,14 +239,15 @@ export async function runArchive(io: ArchiveIO): Promise<ArchiveRun> {
   let step = 'dump';
   try {
     const d = io.dump();
-    if (!d.metrics || !d.events) return end({ ok: false, st: 'empty', metrics: d.metrics, events: d.events });
+    if (d.empty) return end({ ok: false, st: 'empty' });
     const z = await gzip(d.pieces);
+    const { metrics, events } = d.rows;
     step = 'encrypt';
     const bytes = await encrypt(z.bytes, io.recipient);
     const t2 = io.now();
     step = 'github';
     const u = await upload({ ...io.gh, token: io.gh.token }, assetName(slot), bytes);
-    return end({ ok: true, st: 'ok', kB: Math.round(bytes.length / 1024), rawkB: Math.round(z.raw / 1024), metrics: d.metrics, events: d.events, kept: u.kept, del: u.del, upMs: io.now() - t2 });
+    return end({ ok: true, st: 'ok', kB: Math.round(bytes.length / 1024), rawkB: Math.round(z.raw / 1024), metrics, events, kept: u.kept, del: u.del, upMs: io.now() - t2 });
   } catch (e) {
     if (e instanceof ArchiveError) return end({ ok: false, st: 'github', step: e.step, http: e.http });
     return end({ ok: false, st: e instanceof Error && /^\w{1,40}$/.test(e.name) ? e.name : 'Error', step });

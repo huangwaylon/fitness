@@ -368,8 +368,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     const recipient = this.env.ARCHIVE_RECIPIENT?.trim();
     const r = await runArchive({
       dump: () => {
-        const c = this.core.dumper.counts();
-        return { metrics: c.metrics, events: c.events, pieces: this.core.dumper.dumpText() };
+        const rows = { metrics: 0, events: 0 };
+        return { empty: !this.core.dumper.holds('metrics') || !this.core.dumper.holds('events'), pieces: this.core.dumper.dumpText(undefined, rows), rows };
       },
       gh, recipient, now: Date.now
     });

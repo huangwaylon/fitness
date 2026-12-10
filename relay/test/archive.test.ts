@@ -206,7 +206,7 @@ describe('a run', () => {
   let recipient: string;
   let id: string;
   const io = (o: Partial<ArchiveIO> = {}): ArchiveIO => ({
-    dump: () => ({ pieces: ['{"ok":true,"rev":"e1","rows":{"metrics":[[1]],', '"events":[[2]],"uploads":[],"held":[]}}\n'], metrics: 1, events: 1 }),
+    dump: () => ({ pieces: ['{"ok":true,"rev":"e1","rows":{"metrics":[[1]],', '"events":[[2]],"uploads":[],"held":[]}}\n'], empty: false, rows: { metrics: 1, events: 1 } }),
     gh: { fetch: f.fetch, token: TOKEN, repo: 'o/r', tag: 'dumps' }, recipient, now: () => (t += 5), ...o
   });
   beforeEach(async () => {
@@ -225,7 +225,7 @@ describe('a run', () => {
   });
   it('without a token: no_token, no call; an empty record: nothing uploaded; GitHub refusing: its step and status only', async () => {
     expect(await runArchive(io({ gh: { fetch: f.fetch, repo: 'o/r', tag: 'dumps' } }))).toMatchObject({ ok: false, st: 'no_token' });
-    expect(await runArchive(io({ dump: () => ({ pieces: [], metrics: 0, events: 3 }) }))).toMatchObject({ ok: false, st: 'empty' });
+    expect(await runArchive(io({ dump: () => ({ pieces: [], empty: true, rows: { metrics: 0, events: 3 } }) }))).toMatchObject({ ok: false, st: 'empty' });
     expect(f.calls).toEqual([]);
     const bad = fakeGitHub({ fail: { method: 'POST', status: 403 } });
     const r = await runArchive(io({ gh: { fetch: bad.fetch, token: TOKEN, repo: 'o/r', tag: 'dumps' } }));

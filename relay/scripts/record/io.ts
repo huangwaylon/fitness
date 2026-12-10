@@ -81,7 +81,8 @@ const HPH_LOAD_CHARS = 3_000_000;
 
 /** Rows into the record in `at` order, CHUNK at a time. The stored ledger (its rows, log and mark) goes with the first
  *  chunk that carries an event (the record seeds an empty record's ledgers from its rows otherwise: 2026-12-07, a
- *  restore lost every かいがら), else with the last. Returns the record's counts after it. */
+ *  restore lost every かいがら), else with the last. Returns the record's counts after it (`counts`, asked once at the
+ *  end: a count(*) a table reads every row, so a load's chunks never count: 2026-12-10, R9c H3). */
 export async function loadVia(call: Call, rows: DumpRows, say: (s: string) => void = () => {}, chunk = CHUNK): Promise<unknown> {
   // the pictures first (an op naming one shows it at once), IMG_CHUNK a request (~87 kB each as base64)
   for (let i = 0; i < (rows.img ?? []).length; i += IMG_CHUNK) {
@@ -94,7 +95,6 @@ export async function loadVia(call: Call, rows: DumpRows, say: (s: string) => vo
   const ledger = { ledger: rows.ledger ?? [], ledger_log: rows.ledger_log ?? [], ledger_only: ledgerOnlyOf(rows) };
   let ledgerSent = !ledger.ledger.length && !ledger.ledger_log.length && !ledger.ledger_only.length;
   let sum = { metrics: 0, events: 0, uploads: 0, skipped: 0 };
-  let last: unknown = null;
   // CHUNK rows a request, fewer when they're big (a hike_trk row is up to 60 KB; the admin body's cap is 4 M chars)
   for (let i = 0; i < all.length || !ledgerSent;) {
     const part: DumpRows = { metrics: [], events: [], uploads: [], held: [] };
@@ -107,23 +107,22 @@ export async function loadVia(call: Call, rows: DumpRows, say: (s: string) => vo
     }
     const withLedger = !ledgerSent && (part.events.length > 0 || i >= all.length);
     if (withLedger) ledgerSent = true;
-    const r = (await call({ op: 'load', rows: { ...part, ...(withLedger ? ledger : {}) } })) as typeof sum & { counts: unknown; ok: boolean };
+    const r = (await call({ op: 'load', rows: { ...part, ...(withLedger ? ledger : {}) } })) as typeof sum & { ok: boolean };
     if (!r.ok) throw new Error(`load: ${JSON.stringify(r)}`);
     sum = { metrics: sum.metrics + r.metrics, events: sum.events + r.events, uploads: sum.uploads + r.uploads, skipped: sum.skipped + r.skipped };
-    last = r.counts;
   }
   // 共有リンク's links, then their visits (by id: idempotent; a restore to before a revocation revives it: runbook §6);
   // 行きたい場所's places (by id; the next tick syncs the list again); the shared money's log (by seq); the calendars,
   // then their members' marks (a mark row needs its calendar)
   for (const tab of ['share', 'share_visit', 'places', 'fin_log', 'cal', 'cal_mark'] as const) {
     for (let i = 0; i < (rows[tab] ?? []).length; i += chunk) {
-      const r = (await call({ op: 'load', rows: { [tab]: rows[tab].slice(i, i + chunk) } })) as { ok: boolean; skipped: number; fin_clash?: number; counts: unknown } & Record<string, unknown>;
+      const r = (await call({ op: 'load', rows: { [tab]: rows[tab].slice(i, i + chunk) } })) as { ok: boolean; skipped: number; fin_clash?: number } & Record<string, unknown>;
       if (!r.ok) throw new Error(`load ${tab}: ${JSON.stringify(r)}`);
       // (a fin_log seq the record holds with other content: never written over, said here)
       say(`${tab} ${JSON.stringify({ added: r[tab] ?? 0, skipped: r.skipped, ...(r.fin_clash ? { clash: r.fin_clash } : {}) })}`);
-      last = r.counts;
     }
   }
+  const last = ((await call({ op: 'counts' })) as { counts?: unknown }).counts ?? null;
   say(`loaded ${JSON.stringify(sum)} record now ${JSON.stringify(last)}`);
   return last;
 }

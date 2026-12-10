@@ -271,7 +271,13 @@ export class StoreDump {
     return 'added';
   }
 
-  /** Row counts per table (the import's check, the runbook): the dumped tables' (DUMP_SPEC) and the ids'. */
+  /** Whether `table` holds a row (one read: the backup's empty check, never a count). */
+  holds(table: 'metrics' | 'events'): boolean {
+    return this.b.io.sql.exec(`SELECT 1 AS x FROM ${table} LIMIT 1`).toArray().length > 0;
+  }
+
+  /** Row counts per table (the admin `counts`: the runbook's check after a restore, asked once): the dumped tables'
+   *  (DUMP_SPEC) and the ids'. Each a count(*): every row read, so never on a load's every chunk. */
   counts(): Record<string, number> {
     const n = (t: string) => Number(this.b.io.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM ${t}`).toArray()[0]?.n ?? 0);
     const out: Record<string, number> = {};
@@ -303,7 +309,7 @@ export class StoreDump {
    * pages run in (at, seq) order, so a row written between two of them (its `at` after every row handed out) is in a
    * later page or not at all; a new epoch under it (a restore) throws (`epoch`: the run is tried again).
    */
-  *dumpText(page = DUMP_TEXT_PAGE): Generator<string> {
+  *dumpText(page = DUMP_TEXT_PAGE, seen?: Partial<Record<string, number>>): Generator<string> {
     const rev = this.b.rev();
     const sql = this.b.io.sql;
     // (the audit by seq, as uploadRows: a load's rows may come in after newer ones)
@@ -314,6 +320,7 @@ export class StoreDump {
           ? sql.exec<T & { seq: number; at: string }>(`SELECT seq, ${cols} FROM ${tab} WHERE seq > ? ORDER BY seq LIMIT ?`, seq, page)
           : sql.exec<T & { seq: number; at: string }>(`SELECT seq, ${cols} FROM ${tab} WHERE at >= ? AND (at > ? OR seq > ?) ORDER BY at, seq LIMIT ?`, at, at, seq, page)).toArray();
         if (!rs.length) return;
+        if (seen) seen[tab] = (seen[tab] ?? 0) + rs.length;
         yield sep + rs.map((r) => JSON.stringify(row(r))).join(',');
         sep = ',';
         ({ at, seq } = rs[rs.length - 1]);

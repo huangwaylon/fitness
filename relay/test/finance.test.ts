@@ -431,7 +431,8 @@ describe('fin_log: append-only, in the op’s transaction', () => {
     expect((store.dumper.dumpPage({ limit: 1 }) as any).rows.fin_log).toEqual(dump.fin_log);
     const db2 = memSql();
     const s2 = storeOf(db2, () => now);
-    expect(s2.load({ rows: dump })).toMatchObject({ ok: true, fin_log: 2, counts: expect.objectContaining({ fin_log: 2 }) });
+    expect(s2.load({ rows: dump })).toMatchObject({ ok: true, fin_log: 2 });
+    expect(s2.dumper.counts()).toMatchObject({ fin_log: 2 });
     expect(s2.load({ rows: dump })).toMatchObject({ ok: true, fin_log: 0 });
     expect(s2.dumper.dump().rows.fin_log).toEqual(dump.fin_log);
     expect(s2.fin.check()).toMatchObject({ drift: false, n: 0 });

@@ -24,7 +24,7 @@ function record() {
   // the admin ops the tool calls, as storeObject.ts dispatches them; the reply through JSON (as over the wire)
   const call = async (body: object): Promise<Record<string, unknown>> => {
     const o = body as Record<string, unknown>;
-    const r = o.op === 'dump' ? { rev: store.rev(), ...store.dumper.dumpPage(o) } : o.op === 'imgdump' ? store.imgDump(o) : o.op === 'load' ? store.load(o) : o.op === 'imgload' ? await store.imgLoad('food', o) : { ok: false };
+    const r = o.op === 'dump' ? { rev: store.rev(), ...store.dumper.dumpPage(o) } : o.op === 'imgdump' ? store.imgDump(o) : o.op === 'load' ? store.load(o) : o.op === 'imgload' ? await store.imgLoad('food', o) : o.op === 'counts' ? { ok: true, counts: store.dumper.counts() } : { ok: false };
     return JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
   };
   return { box, db, store, send, call };
@@ -61,7 +61,12 @@ describe('a dump by the record tool loads back with its stored ledger', () => {
     expect(dumpCounts(dump.rows)).toMatchObject({ ledger: t.store.dumper.counts().ledger, ledger_log: t.store.dumper.counts().ledger_log });
     expect(dump.rows.ledger_only).toHaveLength(1);
     const u = record();
-    await loadVia(u.call, dump.rows, () => {}, 1);
+    // (the record counted once, at the end: never on each chunk, whose count(*)s read the record over again)
+    const ops: string[] = [];
+    const back = await loadVia((b) => (ops.push(String((b as { op: string }).op)), u.call(b)), dump.rows, () => {}, 1);
+    expect(ops.filter((o) => o === 'counts')).toHaveLength(1);
+    expect(ops.at(-1)).toBe('counts');
+    expect(back).toEqual(u.store.dumper.counts());
     expect(state(u.store)).toEqual(want);
     expect(u.store.dumper.counts()).toMatchObject({ ledger: t.store.dumper.counts().ledger, ledger_log: t.store.dumper.counts().ledger_log, events: t.store.dumper.counts().events });
     // and the restored record goes on as the live one would
