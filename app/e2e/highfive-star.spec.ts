@@ -31,8 +31,8 @@ const until = (p: Page, t: number) => p.evaluate((t) => ((window as unknown as {
 /** IslandScene's FIVE_MS: a tap on the partner while their last high five is under way does nothing. */
 const FIVE_MS = 2400;
 
-test('20 high fives in a row: each flies the star from mine to the partner on both phones, the first one too, for its whole flight', { tag: '@logic', annotation: { type: 'logic', description: 'drawn: a 0.5 s flight sampled frame by frame, which a software-GL frame of 0.5–1 s can’t show' } }, async ({ browser }) => {
-  test.setTimeout(150_000);
+test('8 high fives in a row: each flies the star from mine to the partner on both phones, the first one too, for its whole flight', { tag: '@logic', annotation: { type: 'logic', description: 'drawn: a 0.5 s flight sampled frame by frame, which a software-GL frame of 0.5–1 s can’t show' } }, async ({ browser }) => {
+  test.setTimeout(90_000);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const open = async (who: 'A' | 'B') => {
     const p = await ctx.newPage();
@@ -52,7 +52,10 @@ test('20 high fives in a row: each flies the star from mine to the partner on bo
   }
   const mx = () => a.evaluate(() => (window as unknown as { __world: { mine(): [number, number] } }).__world.mine()[0]);
   const px = () => a.evaluate(() => (window as unknown as { __world: { partner(): [number, number] } }).__world.partner()[0]);
-  for (let i = 0; i < 20; i++) {
+  // (8, was 20 since aba445712, the user's "sometimes don't appear": the gate's slowest test at 61 s, each round FIVE_MS
+  // of wall time; 8 keep the first and a run in a row on every push, and the nightly hunt's ×3 repeats are the long
+  // search, fitness-5e 12-10)
+  for (let i = 0; i < 8; i++) {
     const [m0, p0] = [await mx(), await px()];
     const wa = watch(a), wb = watch(b);
     // (the tap's own time, in the page as its click comes: read before the click, Playwright's checks before it lands

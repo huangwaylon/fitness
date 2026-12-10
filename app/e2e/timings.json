@@ -520,7 +520,7 @@
  "health.spec.ts › 体重のペース’s period line: from 体重’s line, the period’s own words (週平均…先週比, この1か月, 3か月で / 1年で or since the first weigh-in); the pace stays 4 weeks": 4934,
  "hermetic.spec.ts › a `?date=` wins; a page that sets its device clock owns it; a second phone's context is pinned too": 4379,
  "hermetic.spec.ts › the scene clock is the pinned day (its noon: day, autumn, its seeded sky clear), whatever the real date": 1609,
- "highfive-star.spec.ts › 20 high fives in a row: each flies the star from mine to the partner on both phones, the first one too, for its whole flight": 60906,
+ "highfive-star.spec.ts › 8 high fives in a row: each flies the star from mine to the partner on both phones, the first one too, for its whole flight": 27400,
  "hiking-photos.spec.ts › 写真を追加 → the strip → full screen → リストの写真 on the list → 削除, 取り消す, 削除": 19296,
  "hiking-places.spec.ts › drawn: a square tapped opens its card, its name tagged over it": 11610,
  "hiking-places.spec.ts › drawn: the squares near the track, turned with the map, toggled off": 9620,
