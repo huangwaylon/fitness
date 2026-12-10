@@ -6,7 +6,7 @@
 // one more and ~700 DOM nodes a すがた visit (the page-wide white stand-in texture's listeners: world3d/stage.ts).
 import { PINNED_DATE, expect, test } from './fixtures.ts';
 import { close } from './nav.ts';
-import { BASE, loaded3d, nav } from './island.ts';
+import { BASE, loaded3d, nav, villager } from './island.ts';
 import { hideAndShow, measure, watch, watched, type Probe } from './memory.ts';
 import { roomUp } from './rooms.ts';
 import { fixtureTiles, mapReady, mapsDrawn, openTrip, tripsSheet } from './trips.ts';
@@ -72,6 +72,35 @@ test('the rooms and the home picker, in and out: no WebGL context or window list
   expect(after.ab - first.ab, 'ArrayBuffers (MB)').toBeLessThan(1.5);
   expect(after.nodes - first.nodes, 'DOM nodes alive, attached or not').toBeLessThan(400);
   expect(after.heap - first.heap, 'JS heap (MB)').toBeLessThan(6);
+});
+
+// The villagers' worn props (world3d/villagers.ts wearOf: a birthday's hats, NH's rod, loaded on every island): each
+// Villagers3 its own cache, its clones sharing their source's geometry and materials, never disposed by hand (R9a-M9,
+// regraded): going into a room takes the island's renderer and them with it. Proven here, not assumed.
+test('the villagers\' hats and rod: a room and back three times leaves no island renderer behind', { tag: '@chromium' }, async ({ page }) => {
+  await watch(page);
+  const BDAY = '?demo&date=2027-03-04T12:00&as=B';
+  await page.goto(BDAY);
+  await loaded3d(page);
+  const hats = async () => (await Promise.all(['mine', 'partner'].map((s) => villager(page, s)))).filter((a) => a?.hat).length;
+  await expect.poll(hats, { message: 'both wear their birthday hats' }).toBe(2);
+  const inTent: number[] = [];
+  const trip = async () => {
+    await nav(page, `${BASE}/tent${BDAY}`);
+    await roomUp(page, 'tent', { frames: 1 });
+    inTent.push((await measure(page)).gl);
+    await nav(page, `${BASE}/${BDAY}`);
+    await loaded3d(page);
+    await expect.poll(hats).toBe(2);
+  };
+  await trip();
+  const first = await measure(page);
+  for (let i = 0; i < 2; i++) await trip();
+  const after = await measure(page);
+  expect(inTent, 'WebGL contexts alive in the tent (its own only: the island with its hats and rod gone)').toEqual([1, 1, 1]);
+  expect(after.gl, 'WebGL contexts alive after three').toBeLessThanOrEqual(first.gl);
+  test.info().annotations.push({ type: 'memory', description: `worn props: ArrayBuffers ${first.ab} → ${after.ab} MB, JS heap ${first.heap} → ${after.heap} MB` });
+  expect(after.ab - first.ab, 'ArrayBuffers (MB)').toBeLessThan(1.5);
 });
 
 // The rooms' decoded models (components/rooms/roomCaches.ts): the museum's let go of as it's left (a few visits a month,
