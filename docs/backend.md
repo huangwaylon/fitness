@@ -77,7 +77,7 @@ relay first. **The look** ([players.md](players.md), `contract/look.ts`): `look`
 | `ingest` | Shortcut fields ([Ingest](#ingest)) | `{ok, metrics, skipped?, warnings?}` |
 | `event` | `id, type, data` | `{ok, duplicate?, wallets?, ledgers?, field?}` (a repeated `id` is a duplicate) |
 | `events` | `events: [{id, type, data, group?}]` (≤ `EVENTS_MAX`, group ≤ `GROUP_MAX`) | `{ok, results, wallets?, ledgers?, field?}` |
-| `snapshot` | `since?`, `fseq?`, `page?` (≤ `SNAPSHOT_PAGE_MAX`), `after?` | `{ok, me, now, rev, rows, next?, wallets?, ledgers?, field?}` |
+| `snapshot` | `since?`, `fseq?`, `rev?` (the cache's epoch: another, the head alone), `page?` (≤ `SNAPSHOT_PAGE_MAX`), `after?` | `{ok, me, now, rev, rows, next?, wallets?, ledgers?, field?}` |
 | `uploads` / `whoami` / `health` | (`health`: no key) | last 20 audit rows / `{me, build}` / `{build}` |
 | `share_*` | 共有's: [sharing](sharing.md#the-model) (`contract/share.ts`) | |
 | `cal_*` | 予定調整カレンダー: [below](#calendar-api) | |
@@ -143,7 +143,8 @@ second tab's snapshot-cache save (its meta read in the write's transaction) make
   stepped by each op in its transaction, never below 0; `ledger_log` 60 days; `ledgercheck` at 03:00. `F|field` folds
   the `farm` rows (meta `farm|t6h` names the rules), sent when changed or `seq` ≠ the phone's `fseq`, and with every
   `farm` ack. A refused `farm` says its first op's reason; dropped ops log `farm.refused`.
-- **Snapshot size:** a year of three is ~50–100k rows (3–6 MB): paged.
+- **Snapshot size:** a year of three is ~50–100k rows (3–6 MB): paged, a page one merged read of both tables
+  (`storeRows.ts` rowsPage: the rows it sends and one more).
 - **Restore:** `/api` is `unavailable` until the restart; a new epoch ([runbook §6](ops/runbook.md#6-backups)).
 
 ## Live relay

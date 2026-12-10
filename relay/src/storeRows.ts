@@ -46,51 +46,51 @@ export function lateRows<T extends Record<string, Bind>>(sql: Sql, tab: 'metrics
 /** The rows a caller never gets (the guest's: store.ts), skipped by rowsPage as it reads. */
 export interface Hide { m: (r: MetricRow) => boolean; e: (r: EventRow) => boolean }
 
+/** A page's one read: both tables' rows after a cursor merged in (at, table, seq) order (metrics first at an `at`),
+ *  so it reads the rows it hands out and one more, never a table's `limit` it then leaves (R9c snapshot trim: the
+ *  two reads of 2 (limit + 1) rows a page read twice what a whole fetch sent). Binds: the cursor's at twice and the
+ *  metrics' seq floor, the same for events, the rows. */
+const PAGE_SQL = `SELECT 0 AS k, seq, ${METRIC_COLS}, NULL AS id, NULL AS type, NULL AS data FROM metrics WHERE at >= ? AND (at > ? OR seq > ?)
+  UNION ALL SELECT 1, seq, at, person, NULL, NULL, NULL, id, type, data FROM events WHERE at >= ? AND (at > ? OR seq > ?)
+  ORDER BY at, k, seq LIMIT ?`;
+type PageRow = MetricCols & EventCols & { k: 0 | 1; seq: number };
+
 /**
  * A page of the rows after `since`: the next `limit` in (at, table, seq) order after `after` (null: the first page,
  * which also brings the late rows), with the cursor of its last row when there are more (`next`). The pages together
  * are rowsSince(since); a row written between two pages comes in a later one (its `at` is after every row handed
- * out before), so a phone that applies the pages together has the record as of the last one. Reads ≤ 2 (limit + 1)
- * rows from the `at` indexes.
- * `hide`: rows left out and not counted; the read goes on past them (another 2 (limit + 1) at a time) until the page
- * has `limit` rows or the rows end, so `next` is always the last row the page holds (never a hidden row's place) and a
- * run of hidden rows never stalls the paging.
+ * out before), so a phone that applies the pages together has the record as of the last one. Reads limit + 1 rows
+ * (PAGE_SQL).
+ * `hide`: rows left out and not counted; the read goes on past them (the page's missing rows + 1 at a time) until the
+ * page has `limit` rows or the rows end, so `next` is always the last row the page holds (never a hidden row's place)
+ * and a run of hidden rows never stalls the paging.
  */
 export function rowsPage(sql: Sql, since: string, after: Cursor | null, limit: number, hide?: Hide): { rows: SnapshotRows; next: string | null } {
   let c: Cursor = after ?? { at: since, t: 'e', seq: SEQ_MAX };
-  const take = <T extends Record<string, Bind>>(tab: 'metrics' | 'events', t: 'm' | 'e', cols: string) => {
-    // the rows of one `at` go metrics first, then events: past an event's row none of that `at`'s metrics are left
-    const floor = c.t === t ? c.seq : t === 'm' ? SEQ_MAX : -1;
-    return sql.exec<T & { seq: number; at: string }>(`SELECT seq, ${cols} FROM ${tab} WHERE at >= ? AND (at > ? OR seq > ?) ORDER BY at, seq LIMIT ?`, c.at, c.at, floor, limit + 1)
-      .toArray();
-  };
   const metrics: (MetricCols & { seq: number })[] = [], events: (EventCols & { seq: number })[] = [];
   let n = 0, last: string | null = null, more: boolean;
   for (;;) {
-    const ms = take<MetricCols>('metrics', 'm', METRIC_COLS), es = take<EventCols>('events', 'e', EVENT_COLS);
-    // a table read in full (limit + 1 rows) may have more past its last: the merge stops at its end, the next read
-    // starts there
-    const mFull = ms.length > limit, eFull = es.length > limit;
-    // merged in (at, table, seq) order: the first `limit` shown
-    let i = 0, j = 0;
-    while (n < limit && (i < ms.length || j < es.length) && !(mFull && i === ms.length) && !(eFull && j === es.length)) {
-      const m = ms[i], e = es[j];
-      if (m && (!e || m.at <= e.at)) {
-        i++;
-        c = { at: m.at, t: 'm', seq: m.seq };
-        if (hide?.m(metricRow(m))) continue;
-        metrics.push(m);
-      } else {
-        j++;
-        c = { at: e.at, t: 'e', seq: e.seq };
+    // (the rows of one `at` go metrics first, then events: past an event's row none of that `at`'s metrics are left)
+    const want = limit - n;
+    const rs = sql.exec<PageRow>(PAGE_SQL, c.at, c.at, c.t === 'm' ? c.seq : SEQ_MAX, c.at, c.at, c.t === 'e' ? c.seq : -1, want + 1).toArray();
+    let i = 0;
+    for (; i < rs.length && n < limit; i++) {
+      const r = rs[i];
+      c = { at: r.at, t: r.k ? 'e' : 'm', seq: r.seq };
+      if (r.k) {
+        const e = { seq: r.seq, at: r.at, person: r.person, id: r.id, type: r.type, data: r.data };
         if (hide?.e(eventRow(e))) continue;
         events.push(e);
+      } else {
+        const m = { seq: r.seq, at: r.at, person: r.person as PersonId, date: r.date, metric: r.metric, value: r.value };
+        if (hide?.m(metricRow(m))) continue;
+        metrics.push(m);
       }
       last = `${c.at}|${c.t}|${c.seq}`;
       n++;
     }
-    more = i < ms.length || j < es.length || (mFull && i === ms.length) || (eFull && j === es.length);
-    // (without `hide` one read always fills the page: limit + 1 rows a table)
+    // (a read of want + 1 rows may have more past its last)
+    more = i < rs.length || rs.length > want;
     if (n >= limit || !more) break;
   }
   if (!after && since) {

@@ -649,6 +649,20 @@ describe('import (rows that already have their `at`)', () => {
     a('event', { id: 'e1', type: 'harvest', data: { week: '2026-10-26' } });
     expect(a('snapshot').rows.events.at(-1)[0]).toBe('2026-11-01T02:00:00.001Z');
   });
+
+  it('a `since` read from a cache of another epoch (`rev`) is the head alone, its rows never read (R9c snapshot trim)', () => {
+    store.dumper.import(rows);
+    const since = '2026-10-01T00:00:00.000Z', rev = a('snapshot').rev;
+    expect(a('snapshot', { since, rev }).rows.events.length).toBeGreaterThan(0);
+    const r0 = db.reads();
+    const other = a('snapshot', { since, rev: 'e0', page: 4000 });
+    expect(other).toMatchObject({ ok: true, rev, rows: { metrics: [], events: [] } });
+    expect(other.next).toBeUndefined();
+    expect(db.reads() - r0).toBeLessThan(5);
+    // (a first fetch reads everything whatever it says; a bad one refused)
+    expect(a('snapshot', { rev: 'e0' }).rows.events.length).toBeGreaterThan(0);
+    expect(a('snapshot', { since, rev: 5 })).toEqual({ ok: false, error: 'bad_request' });
+  });
 });
 
 describe('telemetry', () => {

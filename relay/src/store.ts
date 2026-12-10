@@ -369,6 +369,9 @@ export class StoreCore {
     // the stored field's `seq` the phone holds (0: none; absent: an app from before 2026-11-25, by `since` alone)
     if (body.fseq !== undefined && !(Number.isInteger(body.fseq) && (body.fseq as number) >= 0)) return fail('bad_request');
     const fseq = body.fseq as number | undefined;
+    // the epoch the phone's cache is in (`rev`, 2026-12-10, R9c snapshot trim): another, and a `since` read is the
+    // head alone, its rows never read (the phone fetches everything: they'd be thrown away, ~3k rows after a restore)
+    if (body.rev !== undefined && !(typeof body.rev === 'string' && body.rev.length <= 64)) return fail('bad_request');
     // the money's rows alone (`kinds`: `fin` the members' types, `bank` the caller's own bank lines: contract/finSlot.ts
     // SNAPSHOT_KINDS; members only, route): no metrics, wallets or ledgers. A kind picks the rows; rowsFor still decides each
     if (body.kinds !== undefined && !(typeof body.kinds === 'string' && Object.hasOwn(SNAPSHOT_KINDS, body.kinds))) return fail('bad_request');
@@ -390,6 +393,7 @@ export class StoreCore {
     // everything (an older build too: it starts over on any rev but its cache's)
     const cut = this.base.meta(TOMB_META);
     if (since && cut && since < cut) return { ...head(), rev: `${this.base.rev()}${TOMB_REV}`, rows: { metrics: [], events: [] } };
+    if (since && body.rev !== undefined && body.rev !== this.base.rev() && body.kinds === undefined) return { ...head(), rows: { metrics: [], events: [] } };
     if (body.kinds !== undefined) {
       const kind = body.kinds as SnapshotKind;
       // (`bank`: read by person, the caller's own: never another's row read, then dropped)

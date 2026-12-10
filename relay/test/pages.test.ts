@@ -98,6 +98,19 @@ describe('the paged snapshot', () => {
     }
   });
 
+  it('a whole fetch reads about the rows it sends (one merged read a page: R9c snapshot trim; two tables\' pages read twice that)', () => {
+    load();
+    const r0 = db.reads();
+    const p = fetchAll(KEY_A, 1000);
+    const sent = p.metrics.length + p.events.length, read = db.reads() - r0;
+    // (each page's own reads besides its rows: the head and the wallets, here ~80 a page as no ledger is stored yet and
+    // each is a fold of its rows; the record's own are a row each. The two tables' reads: ~1.7 × sent)
+    expect(read).toBeLessThan(sent + p.pages * 100);
+    // the guest's: its hidden rows read as it pages past them, never a page's worth more
+    const g0 = db.reads(), g = fetchAll(KEY_C, 1000);
+    expect(db.reads() - g0).toBeLessThan(sent + g.pages * 100);
+  });
+
   it('a page cut inside one ingest (rows sharing an `at`) and between the tables loses and repeats nothing', () => {
     a('ingest', { dates: 'Oct 1, 2026\nOct 2, 2026\nOct 3, 2026', steps: '1\n2\n3', exercise_minutes: '4\n5\n6' });
     a('event', { id: 'e1', type: 'harvest', data: { week: '2026-10-26' } });
