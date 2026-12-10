@@ -58,7 +58,7 @@ echoed and logged as `rid=`. Tokens compared in constant time. Run ids `${GITHUB
 - **開始's dispatch**: `workflow_dispatch` of its-runner.yml on main, recorded before asking (204 ok, 0 no answer).
   None while MODE is off, with no date, while a lease's run works, or within 2 min of an unanswered one.
 - **The cron's dispatches** (`dispatch.ts` `dueHealth`): health.yml, its-health.yml, places-pull.yml at :15/:45;
-  its-health.yml at :00/:30 too while active; places-details.yml 18:30 UTC; kalori-scrape.yml Tue from 18:41 UTC;
+  its-health.yml at :00/:30 too while active; places-details.yml 18:30 UTC; kalori-scrape.yml Tue from 18:41 UTC (weekly), and on other days at 18:41–19:11 a default run while this week's refresh isn't accepted (`catchUpKalori`: status.json's dataset older than the slot, no run in 20 h, none unfinished);
   e2e-flake-hunt.yml from 19:30 UTC once a day. Results: `/health/its`'s `dispatches` (`st`, `by`: `app`).
 - **Logs** (Workers Logs 3 days, `npx wrangler tail`): `its <op> key=value`, `its refused status= why= path=`. No
   keys or tokens.

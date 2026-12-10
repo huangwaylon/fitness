@@ -6,7 +6,7 @@
 # ITS runner 1 and suumo 8, and the ITS runner's successor and the deploys need room; a shard's rate is total_rate/20, so 8/20 of it at once), a retry (a new run of the shards that hit the site's limits, exit 2 or 3, or whose job
 # was lost), the report (coverage, the diff against the accepted release; complete and within the diff's limits:
 # publish), the update (kalori.json built without write access; then a commit on main, past a band too: noted, no
-# person's gate; a failed test or a main moved meanwhile: a branch, held, the next week redoes it), the status (status.json on the `kalori-status` branch, which the
+# person's gate; a failed test or a main moved meanwhile: a branch, held, its-bot's next-day catch-up redoes it), the status (status.json on the `kalori-status` branch, which the
 # app's bots tab reads: the only alert, no issue, no mail; then pages.yml and food-data.yml dispatched), the deploy check (the dispatched deploy's outcome). Runners are fresh IPs, so a retry needs no cool-down. Weekly, and by hand: a scheduled run has no inputs, so
 # every input has its default as a fallback (`inputs.x || 'default'`) and behaves as a default dispatch. GitHub drops
 # scheduled runs: its-bot's cron dispatches the week's (`weekly`) from an hour past the schedule when no run is this
@@ -584,8 +584,8 @@ jobs:
   # this job's own (update-build's must equal them). Within every band, or past band_* ones only (no
   # person's gate: the status notes the bands passed, the deploy check reverts on red Food data checks): the commit onto
   # main (re-applied while main's food files are still BASE's, else held: main_moved); the status job writes the status,
-  # then dispatches the deploy. A failed test, or main_moved: the branch kalori-update/<tag> (no PR), held; the next
-  # weekly run redoes the update. Its verdict and reasons go to the status job.
+  # then dispatches the deploy. A failed test, or main_moved: the branch kalori-update/<tag> (no PR), held; its-bot's
+  # next-day catch-up redoes the update. Its verdict and reasons go to the status job.
   update-merge:
     needs: [report, update-build]
     if: needs.report.outputs.tag != '' && github.ref == 'refs/heads/main'
@@ -758,7 +758,7 @@ jobs:
           echo "::warning::the push to main lost 5 races: held (main_moved)"
           echo "moved=1" >> "$GITHUB_OUTPUT"
       # Held (a failed test, or main moved): the commit on BASE as kalori-update/<tag>, no PR (no person's gate: the
-      # next weekly run redoes the update on main as it is then); its compare page is the status's link.
+      # next day's catch-up, its-bot's catchUpKalori, redoes the update on main as it is then); its compare page is the status's link.
       - name: Held, a branch
         id: held
         if: steps.commit.outputs.changed == '1' && (steps.gates.outputs.merge != '1' || steps.merge.outputs.moved == '1')

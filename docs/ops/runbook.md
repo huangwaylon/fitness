@@ -177,12 +177,12 @@ The same with `KEY_C` (§3), no Shortcut. Send them:
 "Investigating" (Gmail is the ground truth); Chain menus §13.
 
 ## 13. Refresh Kalori
-How it works: [food-data "Kalori"](../food-data.md#kalori). One run at a time; its-bot dispatches a missed week. Pause:
+How it works: [food-data "Kalori"](../food-data.md#kalori). One run at a time; its-bot dispatches a missed week, and from the next day redoes a week not accepted on main (one default run a day at 18:41 UTC, `its kalori-catchup`: a red round, a held update, a fix merged since), so none waits on a person. Pause:
 `gh workflow disable` both kalori workflows (cancel a queued retry too). The `KALORI_TAG` release must be published.
 
 1. **Past the bands** merges anyway (no PR waits on anyone); status.json notes the bands. Reject a release: undo (2),
    `gh release delete <tag> --cleanup-tag`. **Held** (`tests`, `main_moved`): branch `kalori-update/<tag>`, no PR; the next
-   weekly run redoes it, or dispatch now.
+   day's catch-up redoes it on main as it is then.
 2. **Undo an automatic merge:** `git revert` "Kalori: <tag> (auto)", push, `gh workflow run pages.yml --ref main`, then
    `GH_REPO=huangwaylon/fitness .github/scripts/kalori-status.sh undo --tag <tag> --fetch-py
    food-data/scripts/fetch.py --kalori app/static/food/kalori.json`.
@@ -194,10 +194,10 @@ How it works: [food-data "Kalori"](../food-data.md#kalori). One run at a time; i
 
 | Status | Do |
 |---|---|
-| `drift`, `nonut` | fix fixtures (`food-data/scripts/tests/fixtures/`) and parsers, bump `PARSER_VERSION` (`RECORDS_FROM` if records change), dispatch |
-| `limits`, `incomplete` | dispatch (recurring: lower `total_rate`) |
+| `drift`, `nonut` | fix fixtures (`food-data/scripts/tests/fixtures/`) and parsers, bump `PARSER_VERSION` (`RECORDS_FROM` if records change); the next day's catch-up runs it |
+| `limits`, `incomplete` | none: the retry round, else the next day's catch-up (recurring: lower `total_rate`) |
 | `diff_gate` (> 15 % changed or 5 % gone) | if right, dispatch with `allow_big_diff` |
-| `tests`, `main_moved` | held (1): fix a red test; `main_moved` redoes itself next week (or dispatch) |
+| `tests`, `main_moved` | held (1): the next day's catch-up redoes it (`main_moved` passes then); a red test stays red till fixed |
 | `crash`, `publish`, `update`, `reverted` | the job's log, fix, dispatch or (3) |
 | `deploy_failed` | `gh run rerun <id>` or undo (2) |
 | `late` (none in 8 days), `stuck` (a run > 2 days, or `running` 8 h with no run) | `gh run cancel <id>` if stuck; dispatch |

@@ -1,7 +1,7 @@
 // GitHub workflow_dispatch of the runner's workflow (README "How it works"), for 開始 and the watchdog: a run starts in
 // about a minute instead of at the next scheduled one; the watchdog's look at the workflow's unfinished runs, and its
 // cancel of a hung one. And the health workflows on time (dispatchHealth: docs/ops/observability.md "The alert"),
-// Kalori's weekly refresh (dispatchKalori) and the nightly flake hunt (dispatchFlake). Each takes a token (the GitHub
+// Kalori's weekly refresh (dispatchKalori) and its daily catch-up (catchUpKalori), and the nightly flake hunt (dispatchFlake). Each takes a token (the GitHub
 // App's: ghApp.ts ghAuth, the caller's); none, nothing is sent and the schedule starts the run.
 import type { Dispatch } from './rules.ts';
 import { errName } from './env.ts';
@@ -138,6 +138,70 @@ export const kaloriRecentUrl = (slot: number) =>
   `${KALORI_WF}/runs?created=${encodeURIComponent(`>=${new Date(slot - KALORI_RECENT_MS).toISOString().slice(0, 19)}Z`)}&per_page=100`;
 export const kaloriUnfinishedUrl = (status: string) => `${KALORI_WF}/runs?status=${status}&per_page=1`;
 
+// ---- Kalori's catch-up: a week whose refresh isn't on main redone each day, no person needed ----
+// The weekly run red (the site drifted, a shard crashed, a round left incomplete, an update held: 5 of 6 weeks to
+// 12-09 needed someone to dispatch again once fixed): from the next day, at the weekly hour, while the accepted dataset
+// (status.json on kalori-status: main's KALORI_TAG's) is older than this week's slot, one default run a day (no
+// `weekly`: it continues kalori-wip's round where the last stopped, against main as it is then: a fix merged
+// meanwhile, a main moved past a held update). Nothing when a run is unfinished or one was created in the last 20 h.
+export const KALORI_STATUS_URL = `${REPO_URL}/contents/status.json?ref=kalori-status`;
+const KALORI_CATCHUP_GAP_MS = 20 * HOUR_MS;
+/** A catch-up's ticks: half an hour from an hour past 17:41 UTC (a day missed is the next day's: a few asks a day,
+ *  clear of the flake hunt's 19:30). */
+const KALORI_CATCHUP_TRIES_MS = 30 * 60_000;
+export const kaloriTodayUrl = (now: number) =>
+  `${KALORI_WF}/runs?created=${encodeURIComponent(`>=${new Date(now - KALORI_CATCHUP_GAP_MS).toISOString().slice(0, 19)}Z`)}&per_page=1`;
+
+/** This week's slot (the last Tuesday 17:41 UTC) when `scheduledTime` is a catch-up tick (any other day, from an hour
+ *  past 17:41 UTC, for half an hour); else null. */
+export function kaloriCatchUpSlot(scheduledTime: number): number | null {
+  const d = new Date(scheduledTime);
+  const day = d.getUTCDay();
+  if (day === KALORI_DAY) return null;
+  const today = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), KALORI_H, KALORI_M);
+  const after = scheduledTime - today;
+  if (after < KALORI_WAIT_MS || after >= KALORI_WAIT_MS + KALORI_CATCHUP_TRIES_MS) return null;
+  return today - ((day - KALORI_DAY + 7) % 7) * 24 * HOUR_MS;
+}
+
+/** The accepted dataset's date (status.json `dataset.date`, YYYY-MM-DD), '' when it names none, null: no answer. */
+async function acceptedDate(token: string): Promise<string | null> {
+  try {
+    const res = await gh(token, KALORI_STATUS_URL);
+    const body = res.ok ? ((await res.json()) as { content?: unknown }) : null;
+    if (typeof body?.content !== 'string') return null;
+    const st = JSON.parse(atob(body.content.replace(/\s+/g, ''))) as { dataset?: { date?: unknown } };
+    const date = st.dataset?.date;
+    return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '';
+  } catch {
+    return null;
+  }
+}
+
+/** On a catch-up tick (kaloriCatchUpSlot): a default run on main when this week's refresh isn't accepted (the dataset
+ *  dated before the slot's UTC day), no run was created in the last 20 h and none is unfinished. An unknown answer
+ *  sends nothing (the next tick asks again). One line each tick: `its kalori-catchup …`. Never throws. */
+export async function catchUpKalori(token: string | undefined, scheduledTime: number): Promise<string | null> {
+  const slot = kaloriCatchUpSlot(scheduledTime);
+  if (slot === null) return null;
+  const say = (what: string) => {
+    (what.startsWith('sent') || what.startsWith('skip') ? console.log : console.warn)(`its kalori-catchup ${what}`);
+    return what;
+  };
+  if (!token) return say('no_token');
+  const date = await acceptedDate(token);
+  if (date === null) return say('unknown asked=status');
+  if (date >= new Date(slot).toISOString().slice(0, 10)) return say('skip why=accepted');
+  const today = await runCount(token, kaloriTodayUrl(scheduledTime));
+  if (today === null) return say('unknown asked=today');
+  if (today > 0) return say('skip why=today');
+  const open = await anyUnfinished(token, kaloriUnfinishedUrl);
+  if (open === 'unknown') return say('unknown asked=unfinished');
+  if (open) return say(`skip why=${open}`);
+  const st = await post(token, KALORI_DISPATCH_URL, { ref: 'main' });
+  return say(st === 204 ? 'sent status=204' : `refused status=${st}`);
+}
+
 /** Any run of a workflow unfinished (queued, running…: UNFINISHED, one query each): the status seen, null (none) or
  *  'unknown' (no answer, a refusal or another body). */
 async function anyUnfinished(token: string, url: (status: string) => string): Promise<string | null | 'unknown'> {
@@ -261,15 +325,16 @@ export interface Posted { wf: string; st: number }
 /** Everything a cron tick dispatches (the health workflows, Kalori's weekly run, the flake hunt), at once: each POST's
  *  status. `flakeDone`: today's flake hunt already accepted. Never throws. */
 export async function dispatchDue(token: string | undefined, scheduledTime: number, o: { active: boolean; flakeDone: boolean }): Promise<Posted[]> {
-  const [health, kalori, flake] = await Promise.all([
+  const [health, kalori, catchUp, flake] = await Promise.all([
     dispatchHealth(token, scheduledTime, o.active),
     dispatchKalori(token, scheduledTime),
+    catchUpKalori(token, scheduledTime),
     dispatchFlake(token, scheduledTime, o.flakeDone),
   ]);
-  const k = sentStatus(kalori), f = sentStatus(flake);
+  const k = sentStatus(kalori) ?? sentStatus(catchUp), f = sentStatus(flake);
   return [...health, ...(k === null ? [] : [{ wf: 'kalori-scrape', st: k }]), ...(f === null ? [] : [{ wf: 'e2e-flake-hunt', st: f }])];
 }
 
-/** A tick that may dispatch anything (dueHealth with `active`, Kalori's or the flake hunt's window). */
+/** A tick that may dispatch anything (dueHealth with `active`, Kalori's weekly or catch-up window, the flake hunt's). */
 export const tickDue = (scheduledTime: number, active: boolean): boolean =>
-  dueHealth(scheduledTime, active).length > 0 || kaloriSlot(scheduledTime) !== null || flakeSlot(scheduledTime) !== null;
+  dueHealth(scheduledTime, active).length > 0 || kaloriSlot(scheduledTime) !== null || kaloriCatchUpSlot(scheduledTime) !== null || flakeSlot(scheduledTime) !== null;
