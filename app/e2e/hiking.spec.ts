@@ -25,6 +25,9 @@ test.use({ viewport: { width: 393, height: 852 } });
 const TRACK = toTrack(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking', 'tiny.gpx'), 'utf8'));
 const sheet = (p: Page) => p.locator('dialog[open] [data-hiking]');
 const cards = (p: Page) => sheet(p).locator('[data-trail]');
+/** A region chip's own count (すべて · 日本 · ワシントン州): the list is held to it, never to a number of trails (the guide
+ *  grows: docs/ops/testing.md "Writing a stable spec"). */
+const regionN = async (p: Page, r: 'all' | 'jp' | 'us') => Number(await sheet(p).locator(`[data-trail-list] [data-region="${r}"] .n`).textContent());
 
 async function openTrails(page: Page, draw = false, net: unknown = null, date = PINNED_DATE) {
   if (!draw) await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
@@ -36,11 +39,14 @@ async function openTrails(page: Page, draw = false, net: unknown = null, date = 
   // its pills in place)
   await islandUp(page);
   await fromMenu(page, 'hiking');
-  await expect(cards(page)).toHaveCount(14);
+  const all = await regionN(page, 'all');
+  expect(all).toBeGreaterThan(1);
+  await expect(cards(page)).toHaveCount(all);
+  return all;
 }
 
 test('the list: 予定 (a photo card), 行きたい and 歩いた (rows); the region and level chips, the sort sheet; a row opens its trail, ‹ back, ✕ closes', async ({ page }) => {
-  await openTrails(page);
+  const all = await openTrails(page);
   const list = sheet(page).locator('[data-trail-list]');
   const order = () => cards(page).evaluateAll((xs) => xs.map((x) => x.getAttribute('data-trail')));
   await expect(list.locator('.ttl')).toHaveText('梅ちゃんのトレイル');
@@ -55,21 +61,27 @@ test('the list: 予定 (a photo card), 行きたい and 歩いた (rows); the re
   await expect(sheet(page).locator('[data-trail="akagi-kurobi"] .sub')).toHaveText('2026年11月7日（土）');
 
   await list.locator('[data-region="jp"]').click();
-  await expect(cards(page)).toHaveCount(6);
+  const jp = await regionN(page, 'jp');
+  expect(jp).toBeLessThan(all);
+  await expect(cards(page)).toHaveCount(jp);
   await list.locator('[data-filter="hard"]').click();
   await expect(list.locator('[data-filter="hard"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(cards(page)).toHaveCount(1); // 富士山
-  await list.locator('[data-filter="moderate"]').click(); // any of the levels
-  await expect(cards(page)).toHaveCount(6);
+  await list.locator('[data-filter="moderate"]').click(); // any of the levels: more than 上級's one, still 日本's
+  await expect.poll(() => cards(page).count()).toBeGreaterThan(1);
+  expect(await cards(page).count()).toBeLessThanOrEqual(jp);
   await list.locator('[data-region="us"]').click();
   await list.locator('[data-filter="moderate"]').click();
   await list.locator('[data-filter="veryhard"]').click();
-  await expect(cards(page)).toHaveCount(4);
+  // ワシントン州's 上級 and 最上級: some of its trails, not all
+  const us = await regionN(page, 'us');
+  await expect.poll(() => cards(page).count()).toBeLessThan(us);
+  expect(await cards(page).count()).toBeGreaterThan(0);
   // すべて clears the region and the levels
   await expect(list.locator('[data-region="all"]')).toHaveAttribute('aria-pressed', 'false');
   await list.locator('[data-region="all"]').click();
   await expect(list.locator('[data-region="all"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(cards(page)).toHaveCount(14);
+  await expect(cards(page)).toHaveCount(all);
 
   await list.locator('[data-sort]').click();
   await page.locator('dialog[open] [data-sort-dist]').click();
@@ -160,7 +172,7 @@ test('a trail: the peek shows the whole chart; the scrub moves the map\'s dot an
 // How each trail is reached from Tokyo (lib/hiking/access.ts) on its row and its pin's card, softer with a ? till checked.
 test('the tabs: リスト · 地図; every trail a pin, its card (the access from Tokyo) opens the trail (東京から in its sheet); ‹ back on 地図; Esc, ✕ and empty map close the card', async ({ page }, info) => {
   const how = howOf(info.project.name);
-  await openTrails(page);
+  const all = await openTrails(page);
   const lake = sheet(page).locator('[data-trail="lake-22"]');
   await expect(lake.locator('[data-access]')).toHaveAttribute('data-access', 'flight car');
   await expect(lake.locator('[data-access]')).toHaveAttribute('data-confirmed', '0');
@@ -174,7 +186,7 @@ test('the tabs: リスト · 地図; every trail a pin, its card (the access fro
   await expect(map).toBeVisible();
   await expect(sheet(page).locator('[data-trail-list]')).toBeHidden();
   await expect(map.locator('[data-mode]')).toHaveAttribute('data-mode', 'stub');
-  await expect(map.locator('[data-trail-pin]')).toHaveCount(14);
+  await expect(map.locator('[data-trail-pin]')).toHaveCount(all);
   await expect(map.locator('[data-at="jp"]')).toHaveCount(1);
   await expect(map.locator('[data-frame="jp"][aria-pressed="true"]')).toBeVisible();
 
