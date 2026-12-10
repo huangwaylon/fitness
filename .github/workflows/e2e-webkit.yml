@@ -56,8 +56,10 @@ jobs:
           SPECS: ${{ inputs.specs }}
         run: |
           case "$SPECS" in *[!A-Za-z0-9_./:\ -]*) echo "::error::specs: paths only"; exit 1;; esac
+          # (by hand the quarantine runs too: a hunt is how an entry is proven or lifted)
+          if [ -n "$SPECS" ]; then skip=(); else skip=(--test-list-invert e2e/quarantine-webkit.txt); fi
           # shellcheck disable=SC2086
-          node scripts/e2e-shards.ts plan 10 shards e2e/timings.json -- --project=webkit --grep-invert "@render|@quarantine" --test-list-invert e2e/quarantine-webkit.txt $SPECS
+          node scripts/e2e-shards.ts plan 10 shards e2e/timings.json -- --project=webkit --grep-invert "@render|@quarantine" "${skip[@]}" $SPECS
       - id: e2e
         continue-on-error: true
         env:
