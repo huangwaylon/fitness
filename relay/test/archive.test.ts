@@ -338,8 +338,8 @@ describe('the bots’ state', () => {
   });
   it('the day before’s counts from each bot’s X-Bot-Day header, on the line (2026-11-24); another day’s or junk: none', async () => {
     const day = (bot: string, x: unknown) => () => Promise.resolve(new Response(JSON.stringify(bot === 'its' ? ITS : GYM), { headers: { 'X-Bot-Day': JSON.stringify(x) } }));
-    const r = await runBots(io({ bots: { its: day('its', { d: '2026-11-10', rep: 120, runErr: 2, disp: 1, dispFail: 0, inc: 1, alert: 0, push: 3, pushFail: 1 }), gym: day('gym', { d: '2026-11-10', checks: 96, fail: 1, down: 0, push: 2, pushFail: 0, acts: 4, other: 9 }) } }));
-    expect(r).toMatchObject({ its: 'ok', gym: 'ok', itsRep: 120, itsRunErr: 2, itsDisp: 1, itsDispFail: 0, itsInc: 1, itsAlert: 0, itsPush: 3, itsPushFail: 1, gymChecks: 96, gymFail: 1, gymDown: 0, gymPush: 2, gymPushFail: 0, gymActs: 4 });
+    const r = await runBots(io({ bots: { its: day('its', { d: '2026-11-10', rep: 120, runErr: 2, disp: 1, dispFail: 0, inc: 1, alert: 0, push: 3, pushFail: 1 }), gym: day('gym', { d: '2026-11-10', checks: 96, fail: 1, down: 0, push: 2, pushFail: 0, acts: 4, views: 6, pageViews: 2, other: 9 }) } }));
+    expect(r).toMatchObject({ its: 'ok', gym: 'ok', itsRep: 120, itsRunErr: 2, itsDisp: 1, itsDispFail: 0, itsInc: 1, itsAlert: 0, itsPush: 3, itsPushFail: 1, gymChecks: 96, gymFail: 1, gymDown: 0, gymPush: 2, gymPushFail: 0, gymActs: 4, gymViews: 6, gymPageViews: 2 });
     expect(r).not.toHaveProperty('other');
     expect(botDay('gym', JSON.stringify({ d: '2026-11-09', checks: 1 }), '2026-11-10')).toEqual({});
     expect(botDay('gym', '{', '2026-11-10')).toEqual({});

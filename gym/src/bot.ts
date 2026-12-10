@@ -45,7 +45,8 @@ interface Runtime {
 
 /** Checks run (an idle one isn't), those with a program failed (fail) or all (down), pushes sent and failed, the
  *  app's changes. */
-type DayKey = 'checks' | 'fail' | 'down' | 'push' | 'pushFail' | 'acts';
+/** (`views`: /gym/config read by the app's sheet; `pageViews` by /gym, the LINE menu's link: which one the members use) */
+type DayKey = 'checks' | 'fail' | 'down' | 'push' | 'pushFail' | 'acts' | 'views' | 'pageViews';
 type OpenKept = [start: number, program: Program['key']][];
 type Days = { cur: { d: string } & Partial<Record<DayKey, number>>; prev: ({ d: string } & Partial<Record<DayKey, number>>) | null };
 
@@ -170,8 +171,11 @@ export class GymBot extends DurableObject<Env> implements Bot {
     };
   }
 
-  /** GET /gym/config: 📋 設定を見る's answer, for the app (actions.ts GymConfig); like getStatus, reads only. */
-  async getConfig(): Promise<GymConfig> {
+  /** GET /gym/config: 📋 設定を見る's answer, for the app (actions.ts GymConfig); counted as a view (`link`: /gym's,
+   *  the LINE menu's link key), the day's counts saved (one small put: a few a day). */
+  async getConfig(link = false): Promise<GymConfig> {
+    this.count(link ? 'pageViews' : 'views');
+    await this.save();
     return config(this);
   }
 

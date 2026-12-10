@@ -377,6 +377,8 @@ describe('/api’s req meta', () => {
     expect(JSON.stringify(ing.meta)).not.toMatch(/68\.4|4000|99999999/);
     // a snapshot's page size (0: an app from before paging asked for every row at once)
     expect([call({ key: KEY_A, action: 'snapshot' }).meta.pg, call({ key: KEY_A, action: 'snapshot', page: 4000 }).meta.pg]).toEqual([0, 4000]);
+    // a money snapshot's kinds (the /money app's and the desk's reads: the bare pages log nothing of their own)
+    expect([call({ key: KEY_A, action: 'snapshot', kinds: 'fin', page: 500 }).meta.k, call({ key: KEY_A, action: 'snapshot', kinds: 'bank', page: 500 }).meta.k, call({ key: KEY_A, action: 'snapshot' }).meta.k]).toEqual(['fin', 'bank', undefined]);
     expect([call({ action: 'whoami', key: 'f'.repeat(64) }).meta.st, apiWithMeta(s, '{x', roleOf).meta.st, call({ key: KEY_C, action: 'ingest' }).meta]).toEqual(['unauthorized', 'bad_request', expect.objectContaining({ st: 'forbidden', role: 'G' })]);
   });
 

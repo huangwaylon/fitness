@@ -8,7 +8,7 @@ const RELAY_EVENTS = {
   // rw, rr: the rows the record wrote and read for it (SQLite cursors: the Free plan's 100k rows written a day); kh, on
   // `unauthorized`: the first 4 hex of the SHA-256 of the key it presented (never the key: a stale device, an e2e's
   // fake and a stranger told apart)
-  req: { src: 'r', f: { action: LOG_ACTIONS, st: LOG_STATUS, ms: 'n', inB: 'n', outB: 'n', n: 'n', rej: 'n', why: 't', m: 'n', sk: 'n', w: 'n', dup: 'n', exc: 't', pg: 'n', rw: 'n', rr: 'n', kh: 't' } },
+  req: { src: 'r', f: { action: LOG_ACTIONS, st: LOG_STATUS, ms: 'n', inB: 'n', outB: 'n', n: 'n', rej: 'n', why: 't', m: 'n', sk: 'n', w: 'n', dup: 'n', exc: 't', pg: 'n', k: ['fin', 'bank'], rw: 'n', rr: 'n', kh: 't' } },
   // rw: the rows the room wrote (its storage puts) since it last said (the Free plan's rows written a day)
   // dv (2026-11-24): the socket's hello `dev` (this device and tab), as the phone's ws.close says it: one socket joined
   // across the two (with the time)
@@ -55,7 +55,7 @@ const RELAY_EVENTS = {
   // the Tokyo day before (their X-Bot-Day header): its-bot's runner reports, those with a scan error, dispatches and
   // those refused, watchdog incidents and alerts, pushes sent and failed; gym-bot's checks, those failed (gymDown: every
   // program), LINE pushes sent and failed, the app's changes
-  "cron.backup": { src: 'r', f: { ok: 'b', st: 't', step: 't', http: 'n', kB: 'n', rawkB: 'n', metrics: 'n', events: 'n', kept: 'n', del: 'n', ms: 'n', upMs: 'n', rw: 'n', rr: 'n', fails: 'n', force: 'b', imgDel: 'n', imgLive: 'n', imgDangling: 'n', himgDel: 'n', himgLive: 'n', himgDangling: 'n', hph: 't', hphN: 'n', hphKB: 'n', hphMore: 'n', hphMs: 'n', its: 't', gym: 't', itsKB: 'n', gymKB: 'n', itsN: 'n', gymV: 'n', botsMs: 'n', by: ['app', 'pat'], appErr: ['mint_failed', 'install_missing', 'key_bad'], appHttp: 'n', itsRep: 'n', itsRunErr: 'n', itsDisp: 'n', itsDispFail: 'n', itsInc: 'n', itsAlert: 'n', itsPush: 'n', itsPushFail: 'n', gymChecks: 'n', gymFail: 'n', gymDown: 'n', gymPush: 'n', gymPushFail: 'n', gymActs: 'n' } },
+  "cron.backup": { src: 'r', f: { ok: 'b', st: 't', step: 't', http: 'n', kB: 'n', rawkB: 'n', metrics: 'n', events: 'n', kept: 'n', del: 'n', ms: 'n', upMs: 'n', rw: 'n', rr: 'n', fails: 'n', force: 'b', imgDel: 'n', imgLive: 'n', imgDangling: 'n', himgDel: 'n', himgLive: 'n', himgDangling: 'n', hph: 't', hphN: 'n', hphKB: 'n', hphMore: 'n', hphMs: 'n', its: 't', gym: 't', itsKB: 'n', gymKB: 'n', itsN: 'n', gymV: 'n', botsMs: 'n', by: ['app', 'pat'], appErr: ['mint_failed', 'install_missing', 'key_bad'], appHttp: 'n', itsRep: 'n', itsRunErr: 'n', itsDisp: 'n', itsDispFail: 'n', itsInc: 'n', itsAlert: 'n', itsPush: 'n', itsPushFail: 'n', gymChecks: 'n', gymFail: 'n', gymDown: 'n', gymPush: 'n', gymPushFail: 'n', gymActs: 'n', gymViews: 'n', gymPageViews: 'n' } },
   // where: the code that caught it (a cron call's, a nightly job's, the room's, the record's background work: imggc,
   // remind, notify, restored, restoring, alarm, wx); its class and its scrubbed message; warn when it recovers by itself
   "do.error": { src: 'r', f: { where: 't', name: 't', msg: 'msg' } },

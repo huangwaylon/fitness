@@ -289,7 +289,7 @@ export function botCount(bot: Bot, x: unknown): number | null {
 const BOT_DAY_HEADER = 'X-Bot-Day';
 const BOT_DAY: Record<Bot, Record<string, string>> = {
   its: { rep: 'itsRep', runErr: 'itsRunErr', disp: 'itsDisp', dispFail: 'itsDispFail', inc: 'itsInc', alert: 'itsAlert', push: 'itsPush', pushFail: 'itsPushFail' },
-  gym: { checks: 'gymChecks', fail: 'gymFail', down: 'gymDown', push: 'gymPush', pushFail: 'gymPushFail', acts: 'gymActs' }
+  gym: { checks: 'gymChecks', fail: 'gymFail', down: 'gymDown', push: 'gymPush', pushFail: 'gymPushFail', acts: 'gymActs', views: 'gymViews', pageViews: 'gymPageViews' }
 };
 
 /** A bot's header's counts for `day` (the slot's Tokyo day before), its line's names; none when it's another day's or

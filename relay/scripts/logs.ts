@@ -258,6 +258,22 @@ function report(rows: Row[], since: number): void {
   }
   table('Swallowed (caught and let go: use swallow:, every one)', ['n', 'what'], [...swallow.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => [n, k.slice(8)]));
   table('Usage (counters)', ['n', 'what'], [...use.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, n]) => [n, k]));
+  // the pages that log nothing of their own (bare: no sync/log.ts): /money and the desk by their money reads (req `k`),
+  // /gym by gym-bot's day counts on the backup line (gymViews: the app's sheet, gymPageViews: /gym from LINE), the
+  // friends' viewer by its counted visits (`share`)
+  const fin = req.filter((r) => r.d.action === 'snapshot' && r.d.k);
+  const backups = rows.filter((r) => r.ev === 'cron.backup');
+  const tot = (f: string) => backups.reduce((n, r) => n + (Number(r.d[f]) || 0), 0);
+  const visits = rows.filter((r) => r.ev === 'share');
+  table('Bare pages (no log of their own)', ['page', 'reads', 'sessions', 'who'], [
+    ...(['fin', 'bank'] as const).map((k) => {
+      const xs = fin.filter((r) => r.d.k === k);
+      return [k === 'fin' ? '/money + desk (money reads)' : 'desk (bank lines)', xs.length, new Set(xs.map((r) => r.sid).filter(Boolean)).size, countBy(xs, (r) => r.role ?? '-').map(([w, ys]) => `${w} ${ys.length}`).join(', ')];
+    }),
+    ['/gym from LINE (config reads, nightly)', tot('gymPageViews'), '-', '-'],
+    ['ジム sheet (config reads, nightly)', tot('gymViews'), '-', '-'],
+    ['friends\' viewer (counted visits, share events)', visits.length, '-', '-']
+  ].filter((r) => Number(r[1]) > 0));
   // (the failed fetches, and the daily health since 2026-11-13: every ok fetch before)
   const cron = rows.filter((r) => r.ev === 'cron.wx'), failed = cron.filter((r) => r.d.ok !== true);
   if (cron.length) console.log(`\nWeather: ${failed.length} failed${failed.length ? ` (${[...new Set(failed.map((r) => r.d.fail).filter(Boolean))].join(', ')})` : ''}; ${cron.length - failed.length} ok rows`);

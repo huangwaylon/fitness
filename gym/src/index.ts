@@ -100,7 +100,7 @@ async function config(req: Request, env: Env): Promise<Response> {
   if (!m) return refusal('config', anyKey(env) ? 'unauthorized' : 'no_keys', cors);
   let answer;
   try {
-    answer = await bot(env).getConfig();
+    answer = await bot(env).getConfig(m.via !== '');
   } catch (e) {
     console.error(`config failed ${e instanceof Error ? e.name : typeof e}`);
     return Response.json({ ok: false, error: 'failed' }, { status: 500, headers: { ...cors, 'Cache-Control': 'no-store' } });

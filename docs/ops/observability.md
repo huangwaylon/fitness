@@ -50,6 +50,7 @@ first, the oldest counted (`log.drop` `pending`). Errors carry `sheet`. Off in t
 - Recovered failures: warn `do.error`; a cron's or job's: error (a job's once a day), scrubbed `msg`; a lost alarm
   `do.alarm`. `cron.backup` carries the App's mint failure and the bots' counts. `dv` joins `ws.hello`, `room.*`,
   `ws.close`. `cron.places`: a pull's change or refusal. `cf.usage`: Jobs' usage read failing or well again.
+- **The bare pages** (`/money`, `/gym`, the friends' viewer: no log of their own, by design): read from the relay's side, no new rows: a money read's `req` says `k` (`fin`: the /money app's and the desk's, `bank`: the desk's lines), gym-bot's day counts `gymViews` (the app's ジム sheet) and `gymPageViews` (/gym from LINE) ride `cron.backup`, the viewer's counted visits are `share`; the report's "Bare pages" table.
 - **The money** (counts only): `fin.import` (a run's dry / added / dup / bad, ms), `fin.pair` (a code minted
   or redeemed; the minute's first `busy`), `req` `forbidden` `why: 'fin'` (a guest at the gate).
 - **Nightly jobs** (`nightly.ts`): ledger check, the money check (`fin.check`: each slot against its last fin_log row

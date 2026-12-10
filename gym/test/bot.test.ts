@@ -476,6 +476,16 @@ describe('the day’s counts (X-Bot-Day: the relay’s 03:00 backup line, 2026-1
     gym = await start();
     expect(JSON.parse((await gym.dayLine())!)).toEqual({ d: day, checks: 3, down: 1, push: 1, pushFail: 1 });
   });
+
+  it('the config\'s reads: the app\'s sheet (views) and /gym from the LINE menu\'s link (pageViews), kept across an eviction', async () => {
+    await gym.getConfig();
+    await gym.getConfig();
+    await gym.getConfig(true);
+    const day = today();
+    vi.setSystemTime(NOW + 24 * 60 * MIN);
+    gym = await start();
+    expect(JSON.parse((await gym.dayLine())!)).toEqual({ d: day, views: 2, pageViews: 1 });
+  });
 });
 
 describe('いま空いている枠 (/gym/config open, 2026-11-24)', () => {

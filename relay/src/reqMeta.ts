@@ -28,6 +28,9 @@ export interface ReqMeta {
   exc?: string;
   /** A snapshot's page size (0: unpaged, an app from before paging). */
   pg?: number;
+  /** A money snapshot's kinds (`fin`: the /money app's and the desk's read; `bank`: the desk's own lines): the bare
+   *  pages log nothing of their own, so their use is read here. */
+  k?: 'fin' | 'bank';
   /** The rows the record wrote and read for it (its SQLite cursors' counts: the Free plan's rows a day). */
   rw?: number;
   /** Refused `unauthorized` at the Worker: the presented key's hash (storeRoute.ts keyHash). */
@@ -108,7 +111,10 @@ export function apiWithMeta(core: StoreCore, text: string, roleOf: (key: unknown
       meta.why = ruleOf(isRec(sent[i]) ? sent[i].type : undefined, x);
     }
   } else if (action === 'event' && r.duplicate === true) meta.dup = 1;
-  else if (action === 'snapshot') meta.pg = typeof b.page === 'number' ? b.page : 0;
+  else if (action === 'snapshot') {
+    meta.pg = typeof b.page === 'number' ? b.page : 0;
+    if (b.kinds === 'fin' || b.kinds === 'bank') meta.k = b.kinds;
+  }
   else if (action === 'ingest') {
     meta.m = typeof r.metrics === 'number' ? r.metrics : 0;
     if (typeof r.skipped === 'number') meta.sk = r.skipped;
