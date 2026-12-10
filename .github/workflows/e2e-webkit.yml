@@ -11,7 +11,15 @@ on:
   # batch), and on demand
   schedule:
     - cron: '0 21,9 * * *'
+  # (by hand: `specs` to hunt a Linux WebKit failure in just those files, `repeat` times each, retries off)
   workflow_dispatch:
+    inputs:
+      specs:
+        description: Spec files only (e2e/x.spec.ts[:line] …), else every test
+        default: ''
+      repeat:
+        description: Runs of each test (with specs)
+        default: '1'
 
 permissions:
   contents: read
@@ -43,10 +51,22 @@ jobs:
         with:
           playwright: webkit
       - run: npm run build
-      - run: node scripts/e2e-shards.ts plan 10 shards e2e/timings.json -- --project=webkit --grep-invert "@render|@quarantine" --test-list-invert e2e/quarantine-webkit.txt
+      # (specs and repeat reach the shell through env: spec paths and digits only)
+      - env:
+          SPECS: ${{ inputs.specs }}
+        run: |
+          case "$SPECS" in *[!A-Za-z0-9_./:\ -]*) echo "::error::specs: paths only"; exit 1;; esac
+          # shellcheck disable=SC2086
+          node scripts/e2e-shards.ts plan 10 shards e2e/timings.json -- --project=webkit --grep-invert "@render|@quarantine" --test-list-invert e2e/quarantine-webkit.txt $SPECS
       - id: e2e
         continue-on-error: true
-        run: npx playwright test --project=webkit --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20 --workers=2
+        env:
+          REPEAT: ${{ inputs.specs && inputs.repeat || '1' }}
+          RETRIES: ${{ inputs.specs && '0' || '1' }}
+        run: |
+          case "$REPEAT$RETRIES" in ''|*[!0-9]*) echo "::error::repeat is not a number"; exit 1;; esac
+          if ! grep -q . shards/${{ matrix.shard }}.txt; then echo "nothing in this shard"; exit 0; fi
+          npx playwright test --project=webkit --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20 --workers=2 --repeat-each="$REPEAT" --retries="$RETRIES"
       - name: Report
         if: always()
         env:
@@ -70,7 +90,8 @@ jobs:
   # crashing) or one with no verdict; all clean closes it.
   file:
     needs: e2e
-    if: always()
+    # (a hand hunt of a few specs reports in its own summary, never on the issue)
+    if: always() && !inputs.specs
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -32,7 +32,8 @@ After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-render` (advisory)
 `coverage` (`contract/`, `sync/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`),
 `timings` (the gate's shard times; `npm run e2e:timings`), `e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its
 own build; the umeway site publishes from the deployed commit nightly). *e2e WebKit* (`e2e-webkit.yml`, 06:00 and 18:00 Tokyo, and on demand):
-every logic test in Linux WebKit, 10 shards × 2 workers, 5 at a time, never gating; red → the `Ops: webkit tier` issue. *e2e flake hunt* (nightly): WebKit as an iPhone 15, logic
+every logic test in Linux WebKit, 10 shards × 2 workers, 5 at a time, never gating; red → the `Ops: webkit tier` issue;
+by hand `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts those alone (retries off, no issue). *e2e flake hunt* (nightly): WebKit as an iPhone 15, logic
 tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
 
 - **The gate** is the whole Chromium logic tier (a selected gate let through what the full tier found
