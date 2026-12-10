@@ -1,7 +1,7 @@
 // 行きたい場所's contract (contract/places.ts): the payload's check, the rows it reads into, a delta's merge, the
-// guest's columns, the link and the opening hours.
+// guest's columns and the link (the opening hours: places/hours.ts).
 import { describe, expect, it } from 'vitest';
-import { applyPlaces, isPlaceSub, openAt, picsOf, picTokenOf, picUrl, placeRows, placesPayload, placesPayloadOf, placeUrl, PLACE_CAT_KEYS, type Place } from './places.ts';
+import { applyPlaces, isPlaceSub, picsOf, picTokenOf, picUrl, placesPayload, placesPayloadOf, placeUrl, PLACE_CAT_KEYS, type Place } from './places.ts';
 
 const row = (id: string, added: number, o: Partial<Place> = {}): Place => ({
   id, name: `場所${id}`, lat: 35.1, lng: 139.2, addr: '東京都', cat: '麺', sub: 'ラーメン', added, hours: null, tz: 'Asia/Tokyo', web: '', note: 'n', by: 0, ...o
@@ -13,12 +13,12 @@ describe('the payload', () => {
     const rows = [row('1', 10, { det: null }), row('2', 20, { hours: [{ d: 1, o: 600, c: 1320 }], det })];
     const m = placesPayload(rows, { ver: 3, full: true, syncedAt: 5, people: ['A'] });
     expect(placesPayloadOf(JSON.parse(JSON.stringify(m)))).not.toBeNull();
-    expect(placeRows(m)).toEqual(rows);
+    expect(applyPlaces([], m)).toEqual([...rows].reverse()); // (newest added first)
     const g = placesPayload(rows, { ver: 3, full: true, syncedAt: 5 });
     expect(placesPayloadOf(g)).not.toBeNull();
     expect(g.cols.note).toBeUndefined();
     expect(g.people).toBeUndefined();
-    expect(placeRows(g)[0]).not.toHaveProperty('note');
+    expect(applyPlaces([], g)[0]).not.toHaveProperty('note');
   });
   it('refuses a column of the wrong length, an unknown category or a bad period', () => {
     const p = placesPayload([row('1', 1)], { ver: 1, full: true, syncedAt: null });
@@ -31,9 +31,9 @@ describe('the payload', () => {
   it('reads an odd det as none, never refusing the list; a payload without dets (an older relay) has none', () => {
     const p = placesPayload([row('1', 1), row('2', 2)], { ver: 1, full: true, syncedAt: null });
     const odd = placesPayloadOf(JSON.parse(JSON.stringify({ ...p, cols: { ...p.cols, det: [{ at: 'x' }, { at: 1, hours: null, web: 'http://a', desc: '<i>', pn: 11, extra: 1 }] } })))!;
-    expect(placeRows(odd).map((r) => r.det)).toEqual([null, { at: 1, hours: null }]);
+    expect(applyPlaces([], odd).map((r) => r.det)).toEqual([{ at: 1, hours: null }, null]);
     const { det: _d, ...cols } = p.cols;
-    expect(placeRows(placesPayloadOf({ ...p, cols })!)[0]).not.toHaveProperty('det');
+    expect(applyPlaces([], placesPayloadOf({ ...p, cols })!)[0]).not.toHaveProperty('det');
   });
   it('photo tokens: a link’s base read, a sized URL made, a /places/pics answer checked', () => {
     const t = 'A'.repeat(40);
@@ -62,18 +62,5 @@ describe('the rest', () => {
   it('links by cid, else by coordinates', () => {
     expect(placeUrl({ id: '123', name: 'x', lat: 1, lng: 2 })).toBe('https://maps.google.com/?cid=123');
     expect(placeUrl({ id: 'f:0x1:0x2', name: 'x', lat: 1.5, lng: 2 })).toContain('query=1.5,2');
-  });
-  it('open at: in the place’s zone, past midnight, wrapping Saturday night, unknown', () => {
-    const fri18 = Date.parse('2026-11-20T09:00:00Z'); // Friday 18:00 Tokyo
-    const sat0130 = Date.parse('2026-11-20T16:30:00Z'); // Saturday 01:30 Tokyo
-    const h = [{ d: 5, o: 1080, c: 1560 }];
-    expect(openAt(h, 'Asia/Tokyo', fri18)).toBe(true);
-    expect(openAt(h, 'Asia/Tokyo', sat0130)).toBe(true);
-    expect(openAt(h, 'Asia/Tokyo', fri18 - 3_600_000)).toBe(false);
-    expect(openAt(h, 'Europe/London', fri18)).toBe(false); // 09:00 Friday in London
-    const satLate = [{ d: 6, o: 1320, c: 1680 }]; // Saturday 22:00 to Sunday 04:00
-    expect(openAt(satLate, 'Asia/Tokyo', Date.parse('2026-11-21T17:00:00Z'))).toBe(true); // Sunday 02:00
-    expect(openAt([{ d: 0, o: 0, c: 10080 }], 'Asia/Tokyo', fri18)).toBe(true);
-    expect(openAt(null, 'Asia/Tokyo', fri18)).toBeNull();
   });
 });

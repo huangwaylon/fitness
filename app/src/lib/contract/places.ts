@@ -121,7 +121,7 @@ export interface Place {
   /** Always null now (the relay's OpenStreetMap hours, dropped 2026-11-24: the details' `det` instead); kept so older
    *  builds' check (placesPayloadOf) still takes the payload. */
   hours: Period[] | null;
-  /** Its IANA time zone (the hours' and openAt's). */
+  /** Its IANA time zone (the hours': places/hours.ts). */
   tz: string;
   /** Always '' now (as `hours`). */
   web: string;
@@ -210,7 +210,7 @@ export function placesPayloadOf(j: unknown): PlacesPayload | null {
 }
 
 /** A payload's rows as objects (note and by only when the payload has them). */
-export function placeRows(p: PlacesPayload): Place[] {
+function placeRows(p: PlacesPayload): Place[] {
   const c = p.cols, out: Place[] = [];
   for (let i = 0; i < p.n; i++) {
     const r: Place = { id: c.id[i], name: c.name[i], lat: c.lat[i], lng: c.lng[i], addr: c.addr[i], cat: c.cat[i], sub: c.sub[i], added: c.added[i], hours: c.hours[i], tz: c.tz[i], web: c.web[i] };
@@ -249,23 +249,4 @@ export function placesPayload(rows: readonly Place[], o: { ver: number; full: bo
 export function placeUrl(p: Pick<Place, 'id' | 'name' | 'lat' | 'lng'>): string {
   if (/^\d+$/.test(p.id)) return `https://maps.google.com/?cid=${p.id}`;
   return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
-}
-
-/** The minute of the week (0 = Sunday 00:00) at `at` (epoch ms) in `tz` (the app's "closes at"). @public */
-export function weekMinute(at: number, tz: string): number {
-  const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
-  const parts = Object.fromEntries(f.formatToParts(new Date(at)).map((x) => [x.type, x.value]));
-  const d = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
-  return d * 1440 + Number(parts.hour) * 60 + Number(parts.minute);
-}
-
-/** Whether the place is open at `at` (epoch ms): null when its hours are unknown. A period past Saturday midnight
- *  wraps to Sunday. */
-export function openAt(hours: readonly Period[] | null, tz: string, at: number): boolean | null {
-  if (!hours) return null;
-  const m = weekMinute(at, tz);
-  return hours.some((p) => {
-    const o = p.d * 1440 + p.o, c = p.d * 1440 + p.c;
-    return (m >= o && m < c) || (c > WEEK_MIN && m < c - WEEK_MIN);
-  });
 }
