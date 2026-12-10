@@ -467,6 +467,78 @@ describe('ambience', () => {
   });
 });
 
+describe('rendered off the main thread (render.worker.ts), and let go of', () => {
+  type Ask = { n: number; bed?: string; synth?: string; sr?: number };
+  /** A worker answering each ask 5 ms later with 0.1 s of samples (a real render is seconds long). */
+  class FakeWorker {
+    static asks: Ask[] = [];
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    onerror: (() => void) | null = null;
+    postMessage(a: Ask) {
+      FakeWorker.asks.push(a);
+      const rate = a.sr ?? 22_050;
+      setTimeout(() => this.onmessage?.({ data: { n: a.n, data: new Float32Array(rate / 10), rate } }), 5);
+    }
+    terminate() {}
+  }
+  const asked = (k: 'bed' | 'synth', id: string) => FakeWorker.asks.filter((a) => a[k] === id).length;
+  beforeEach(() => {
+    FakeWorker.asks = [];
+    vi.stubGlobal('Worker', FakeWorker);
+  });
+
+  it('a procedural bed comes from the worker: its samples, nothing rendered here', async () => {
+    const { e, ctx } = await unlocked();
+    const n = ctx.sources.length;
+    const p = e.setAmbient([{ id: 'crickets', gain: 0.35 }]);
+    await vi.advanceTimersByTimeAsync(20);
+    await p;
+    expect(asked('bed', 'crickets')).toBe(1);
+    const loop = ctx.sources.slice(n).find((s) => s.loop)!;
+    expect((loop.buffer as { duration: number }).duration).toBeCloseTo(2205 / ctx.sampleRate, 5); // (the worker's 2205 samples)
+  });
+
+  it('keeps the sounding beds and the last other set only; ミュージック off lets go of all but the sounding', async () => {
+    const { e } = await unlocked();
+    const set = async (id: 'waves' | 'wind' | 'rain') => {
+      const p = e.setAmbient([{ id, gain: 0.4 }]);
+      await vi.advanceTimersByTimeAsync(20);
+      await p;
+    };
+    await set('waves');
+    await set('wind');
+    await set('waves'); // back through a door: kept, no render
+    expect([asked('bed', 'waves'), asked('bed', 'wind')]).toEqual([1, 1]);
+    await set('rain'); // the hour's rain: wind is two sets back, let go of
+    await set('wind');
+    expect(asked('bed', 'wind')).toBe(2);
+    e.release();
+    await vi.advanceTimersByTimeAsync(1000);
+    await set('rain'); // (kept as the last set before release; let go of by it)
+    expect(asked('bed', 'rain')).toBe(2);
+  });
+
+  it('a long placeholder isn’t rendered ahead: its first cue renders it there and plays it; two kept at most', async () => {
+    const { e, ctx } = await unlocked();
+    await vi.advanceTimersByTimeAsync(30_000); // the prerender's idle slots, all of them
+    expect(FakeWorker.asks.filter((a) => a.synth)).toEqual([]);
+    const n = ctx.sources.length;
+    e.play('riff-keys');
+    await vi.advanceTimersByTimeAsync(20);
+    expect(asked('synth', 'riff-keys')).toBe(1);
+    const src = ctx.sources.slice(n).find((s) => s.at !== null)!;
+    expect((src.buffer as { duration: number }).duration).toBeCloseTo(0.1, 5); // (the worker's)
+    for (const id of ['riff-strings', 'riff-drums', 'riff-keys'] as const) {
+      e.play(id);
+      await vi.advanceTimersByTimeAsync(4000);
+    }
+    expect(asked('synth', 'riff-keys')).toBe(2); // let go of after two others
+    e.play('riff-drums');
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(asked('synth', 'riff-drums')).toBe(1);
+  });
+});
+
 describe('a room’s music (places.ts)', () => {
   it('crossfades in over the hour’s and back out; the hour’s file stays while pinned, the room’s is let go', async () => {
     const { e, decks } = await unlocked();

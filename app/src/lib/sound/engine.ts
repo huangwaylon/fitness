@@ -21,6 +21,7 @@ import type { SoundSettings } from './settings.ts';
 import { quiet } from '#lib/quiet.ts';
 import { once } from '#lib/once.ts';
 import { setAudioSession } from './audioSession.ts';
+import { offThread, renderOff } from './offThread.ts';
 
 /** The music when muffled (a sheet or the phone is up: NH muffles its BGM under the phone and menus). */
 const MUFFLE_HZ = 900;
@@ -32,6 +33,13 @@ const LAZY_LATE_MS = 2500;
 /** Lazy files kept decoded at once: the oldest goes first. A radio jingle is 7.6–14.5 s mono, decoded at the context's
  *  rate (48 kHz on an iPhone) as 32-bit floats: 1.5–2.8 MB of PCM each. */
 const LAZY_CAP = 2;
+/** The placeholders rendered ahead first (the jingles heard soonest). */
+const FIRST: readonly SynthId[] = ['chime', 'fanfare', 'heart', 'miles'];
+/** A placeholder this long (s) or longer but those (the rooms' riffs, the stretch song, the music box, the tick-tock: ~40 s
+ *  of the catalogue's 74, ~7.6 MB at 48 kHz) isn't rendered ahead: on its first cue, off the main thread
+ *  (render.worker.ts), then kept, LONG_CAP at most. */
+const LONG_S = 1.5, LONG_CAP = 2;
+const isLong = (s: Synth, id: SynthId) => !FIRST.includes(id) && s.durationOf(id) >= LONG_S;
 /** After ミュージック goes off (release), the files are let go once the fade-out is over. */
 const RELEASE_MS = 1000;
 /** How many files fetched ahead only (prefetch) are kept beyond the track's and the pins (K.K.'s two offered songs). */
@@ -126,6 +134,9 @@ export class Engine {
   #lazyKept: SoundId[] = [];
   #lazyLoading = new Map<SoundId, Promise<void>>();
   #lazyFailed = new Map<SoundId, number>();
+  /** The long placeholders rendered (LONG_S), oldest first (LONG_CAP), and those being rendered off the main thread. */
+  #longKept: SoundId[] = [];
+  #longRendering = new Map<SoundId, Promise<void>>();
   #limiter = new VoiceLimiter();
   #live = new Map<number, AudioBufferSourceNode>();
   #decks: Deck[] = [];
@@ -144,7 +155,10 @@ export class Engine {
   #ahead: string[] = [];
   /** The sounding layers and their buffers, by bed and variant (`birds:spring`). */
   #ambient = new Map<string, { src: AudioBufferSourceNode; gain: GainNode }>();
+  /** Kept for the layers sounding and the last other set asked for (a door's, the hour's: back without a render),
+   *  never every bed a day's hours and weathers asked (up to ~14 MB); all but the sounding ones go with release(). */
   #ambientBuffers = new Map<string, Promise<AudioBuffer | null>>();
+  #ambientWas = new Set<string>();
   /** The procedural beds' chunk (offline before it came: the next change tries again). */
   #beds = once(() => import('./ambientSynth.ts'));
   #ambientToken = 0;
@@ -291,8 +305,8 @@ export class Engine {
   #prerender(): void {
     if (this.#prerendering || !this.ctx || !this.#synth) return;
     this.#prerendering = true;
-    const first: SynthId[] = ['chime', 'fanfare', 'heart', 'miles'];
-    const order = [...first, ...SYNTH_IDS.filter((id) => !first.includes(id))];
+    const synth = this.#synth;
+    const order = [...FIRST, ...SYNTH_IDS.filter((id) => !FIRST.includes(id) && !isLong(synth, id))];
     const step = () => {
       const ctx = this.ctx;
       const s = this.#levels;
@@ -398,17 +412,47 @@ export class Engine {
    *  then kept). Null while the renderer is still loading. */
   #buffer(ctx: AudioContext, id: SoundId): AudioBuffer | null {
     let b = this.#buffers.get(id);
-    const kept = b && SOUNDS[id].lazy ? this.#lazyKept.indexOf(id) : -1;
-    if (kept >= 0) this.#lazyKept.push(...this.#lazyKept.splice(kept, 1)); // the newest again
+    for (const list of [this.#lazyKept, this.#longKept]) {
+      const kept = b ? list.indexOf(id) : -1;
+      if (kept >= 0) list.push(...list.splice(kept, 1)); // the newest again
+    }
     const like = SOUNDS[id].like;
     if (!b && like) return this.#buffer(ctx, like);
     if (!b && this.#synth) {
-      const data = this.#synth.render(id as SynthId, ctx.sampleRate);
-      b = ctx.createBuffer(1, data.length, ctx.sampleRate);
-      b.getChannelData(0).set(data);
-      this.#buffers.set(id, b);
+      const long = isLong(this.#synth, id as SynthId);
+      // (a long one off the main thread: null till it's in, the cue played then if soon: play)
+      if (long && offThread()) {
+        void this.#renderLong(ctx, id as SynthId);
+        return null;
+      }
+      b = this.#keep(ctx, id, this.#synth.render(id as SynthId, ctx.sampleRate), ctx.sampleRate, long);
     }
     return b ?? null;
+  }
+
+  /** A placeholder's samples as its buffer, kept (a long one in #longKept, the oldest past LONG_CAP let go of). */
+  #keep(ctx: AudioContext, id: SoundId, data: Float32Array, rate: number, long: boolean): AudioBuffer {
+    const b = ctx.createBuffer(1, data.length, rate);
+    b.getChannelData(0).set(data);
+    this.#buffers.set(id, b);
+    if (long) {
+      this.#longKept.push(id);
+      while (this.#longKept.length > LONG_CAP) this.#buffers.delete(this.#longKept.shift()!);
+    }
+    return b;
+  }
+  /** A long placeholder rendered off the main thread (once at a time); its promise, done once it's kept (or failed:
+   *  the next cue renders it here). */
+  #renderLong(ctx: AudioContext, id: SynthId): Promise<void> {
+    let p = this.#longRendering.get(id);
+    if (!p) {
+      p = renderOff({ synth: id, sr: ctx.sampleRate }).then((r) => {
+        this.#longRendering.delete(id);
+        if (r && !this.#buffers.has(id)) this.#keep(ctx, id, r.data, r.rate, true);
+      });
+      this.#longRendering.set(id, p);
+    }
+    return p;
   }
 
   /** The context a cue may use now, or null. Running, or resuming inside the tap that unlocked it (session.ts
@@ -441,9 +485,13 @@ export class Engine {
     }
     const buf = this.#buffer(ctx, id);
     if (!buf) {
-      // the renderer is still loading (the first tap): play when it arrives, if that's soon
+      // the renderer is still loading (the first tap), or a long placeholder is being rendered: play when it's in, if
+      // that's soon
       const t0 = clock();
-      if (!late) void this.#loadSynth().then(() => clock() - t0 < LATE_MS && this.play(id, o, true));
+      if (!late)
+        void this.#loadSynth()
+          .then(() => (this.#buffer(ctx, id), this.#longRendering.get((SOUNDS[id].like ?? id) as SynthId)))
+          .then(() => clock() - t0 < LATE_MS && this.play(id, o, true));
       return;
     }
     const def = SOUNDS[id];
@@ -586,6 +634,7 @@ export class Engine {
     this.#releaseTimer = setTimeout(() => {
       if (this.track) return;
       this.#trimBlobs([]);
+      for (const key of [...this.#ambientBuffers.keys()]) if (!this.#ambient.has(key)) this.#ambientBuffers.delete(key);
       for (const d of this.#decks) {
         if (d.key || !d.el.paused || !d.el.getAttribute('src')) continue;
         d.el.removeAttribute('src');
@@ -874,11 +923,20 @@ export class Engine {
     this.#held = false;
   }
 
-  /** A bed's buffer: its file when the manifest names one, else the procedural bed (ambientSynth.ts, its own chunk),
-   *  rendered when the main thread is idle, one bed at a time. */
+  /** A bed's buffer: its file when the manifest names one, else the procedural bed (ambientSynth.ts), rendered off
+   *  the main thread (render.worker.ts: one bed was a 17–66 ms task on a Mac, 2–3× on the phone), or without a worker
+   *  here (its own chunk) when the main thread is idle, one bed at a time. */
   #bed(ctx: AudioContext, l: AmbientLayer): Promise<AudioBuffer | null> {
     const path = AUDIO.ambient[l.id];
     if (path) return this.#decode(path);
+    return renderOff({ bed: l.id, v: l.v }).then((r) => {
+      if (!r) return this.#bedHere(ctx, l);
+      const b = ctx.createBuffer(1, r.data.length, r.rate);
+      b.getChannelData(0).set(r.data);
+      return b;
+    });
+  }
+  #bedHere(ctx: AudioContext, l: AmbientLayer): Promise<AudioBuffer | null> {
     return this.#beds().then(
       (m) =>
         new Promise((done) =>
@@ -903,6 +961,8 @@ export class Engine {
     const token = ++this.#ambientToken;
     const keyOf = (l: AmbientLayer) => (l.v ? `${l.id}:${l.v}` : l.id);
     const want = new Map(layers.map((l) => [keyOf(l), l]));
+    for (const key of [...this.#ambientBuffers.keys()]) if (!want.has(key) && !this.#ambientWas.has(key) && !this.#ambient.has(key)) this.#ambientBuffers.delete(key);
+    if (want.size) this.#ambientWas = new Set(want.keys());
     for (const [key, a] of this.#ambient) {
       if (want.has(key)) {
         a.gain.gain.setTargetAtTime(want.get(key)!.gain, ctx.currentTime, 0.5);
