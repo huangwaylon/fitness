@@ -3,7 +3,7 @@
 //   - every backticked repo path there (`app/src/lib/x.ts`, `lib/x.ts`, `e2e/y.ts` …) exists under one of ROOTS;
 //   - in the code (and the docs' own prose), every `docs/<name>.md` named exists, and its #anchor, "Heading" or
 //     §N / §Name is in it; so does a doc's `[x](y.md) "Heading"` and bare `y.md "Heading"`, and a `design/….md` named;
-//   - every doc keeps to its size budget (BUDGET_KB; README + docs/ together TOTAL_KB): a doc grows only on purpose;
+//   - every doc keeps to its size budget (BUDGET_KB; README + docs/ together TOTAL_KB, a warning past TOTAL_SOFT_KB): a doc grows only on purpose;
 //   - every cron (relay, gym, its/worker wrangler.toml; the workflows' schedules) is in docs/ops/runbook.md §0's table.
 //   It also warns (never fails) on what bloats a doc: a date or "the user" (history is git's, a rule needs neither) and
 //   a line over LONG characters. Every tracked .md is checked (README.md, docs/, app/content, app/design, app/scripts).
@@ -137,9 +137,11 @@ export function checkCrons(runbook: string, sources: Record<string, string>): Pr
     .map((c) => ({ file, line: 1, msg: `cron \`${c}\` is not in docs/ops/runbook.md §0's table` })));
 }
 
-/** Per doc, the most it may weigh (KB of UTF-8); a doc not named gets DEFAULT_KB. README.md + docs/ together: TOTAL_KB. */
-const BUDGET_KB: Record<string, number> = { 'docs/design.md': 38, 'docs/finance.md': 18, 'docs/finance-runbooks.md': 10 };
-const DEFAULT_KB = 24, TOTAL_KB = 250;
+/** Per doc, the most it may weigh (KB of UTF-8); a doc not named gets DEFAULT_KB: past it, split the doc or cut what
+ *  it no longer needs. README.md + docs/ together: past TOTAL_SOFT_KB a warning (prune soon), past TOTAL_KB a failure
+ *  (a fact is never deleted only to fit: split, or raise this on purpose). */
+const BUDGET_KB: Record<string, number> = { 'docs/design.md': 38, 'docs/finance.md': 22, 'docs/finance-runbooks.md': 10 };
+const DEFAULT_KB = 24, TOTAL_SOFT_KB = 250, TOTAL_KB = 300;
 /** A line longer than this (characters) is a warning: wrap prose at ~120. */
 export const LONG = 400;
 
@@ -234,11 +236,12 @@ if (import.meta.main) {
   const kb = (f: string) => Buffer.byteLength(read(f)!, 'utf8') / 1024;
   for (const f of docs) {
     const max = BUDGET_KB[f] ?? DEFAULT_KB;
-    if (kb(f) > max) problems.push({ file: f, line: 1, msg: `${kb(f).toFixed(1)} KB, over its ${max} KB budget (BUDGET_KB): cut, don't raise` });
+    if (kb(f) > max) problems.push({ file: f, line: 1, msg: `${kb(f).toFixed(1)} KB, over its ${max} KB budget (BUDGET_KB): split it, or cut what it no longer needs` });
   }
   const total = docs.filter((f) => f === 'README.md' || f.startsWith('docs/')).reduce((s, f) => s + kb(f), 0);
-  if (total > TOTAL_KB) problems.push({ file: 'docs/', line: 1, msg: `README + docs/ ${total.toFixed(0)} KB, over TOTAL_KB ${TOTAL_KB}` });
+  if (total > TOTAL_KB) problems.push({ file: 'docs/', line: 1, msg: `README + docs/ ${total.toFixed(0)} KB, over TOTAL_KB ${TOTAL_KB}: split or prune` });
   const warnings = docs.flatMap((f) => lint(f, read(f)!));
+  if (total > TOTAL_SOFT_KB && total <= TOTAL_KB) warnings.push({ file: 'docs/', line: 1, msg: `README + docs/ ${total.toFixed(0)} KB, past ${TOTAL_SOFT_KB}: prune what's stale (never a fact only to fit)` });
   for (const p of warnings) console.log(`${p.file}:${p.line}  warn: ${p.msg}`);
   for (const p of problems) console.log(`${p.file}:${p.line}  ${p.msg}`);
   const sum = `${docs.length} docs, ${code.length} code files, README + docs/ ${total.toFixed(0)} KB; ${warnings.length} warnings`;

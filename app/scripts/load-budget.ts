@@ -2,8 +2,10 @@
 // the island can paint (its scripts, modulepreloads and stylesheets: the root layout's and the island page's, the
 // static imports of each) ≤ FIRST_JS / FIRST_CSS gzipped; none of it three.js, MapLibre nor a feature's sheet (each
 // lazy: imported when opened); and the service worker's install-time precache (service-worker/caches.ts precachable)
-// ≤ PRECACHE. Bytes only, no timing (docs/ops/testing.md): deterministic per build. Over one, the build fails: make
-// what grew lazy, or raise the cap here with the reason.
+// ≤ PRECACHE_FILES files and PRECACHE bytes. Bytes only, no timing (docs/ops/testing.md): deterministic per build. Over a
+// cap the build fails: make what grew lazy, or raise the cap here with the reason. Each hard cap sits ≥ 4 % over what
+// the build measures (a few KB of drift is no red gate); the island's first JS has a soft target too (FIRST_JS_SOFT, a
+// warning: launch speed itself is judged from the phones' perf.boot).
 //   node scripts/load-budget.ts
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -24,9 +26,14 @@ const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
 // on 12-07: the rooms' seat shapes out of the first load (tent/seats-own.json, ~3 KB) and homes.json slimmed:
 // 355.6 → 351.9 KB. 12-08: CI's 355.0 (the 共有 opener's preload list), 349.5 with the lazy imports' preload lists
 // leaving out what their chunk has loaded (vite.config.ts preloadSkipLoaded, ~5.5 KB))
-const FIRST_JS = 355 * 1024;
-const FIRST_CSS = 70 * 1024;
-const PRECACHE = 3.6 * 1024 * 1024;
+// (2026-12-10, the limits audit: 370 hard, 355 the soft target; the CSS 70 → 32, ~24 measured, so it catches a regression;
+// the precache by its file count, what an install's launch pays per entry, ≤ 600 (563), and 4.5 MiB (3.52): an update
+// copies unchanged chunks, so the bytes are a fresh install's only)
+const FIRST_JS = 370 * 1024;
+const FIRST_JS_SOFT = 355 * 1024;
+const FIRST_CSS = 32 * 1024;
+const PRECACHE = 4.5 * 1024 * 1024;
+const PRECACHE_FILES = 600;
 /** English Study's sheet chunk with the library's index. */
 const ENGLISH_SHEET = 80 * 1024;
 /** ジム's page (/gym, build-pages/gym.html: the LINE menu's link, LINE's browser, cold, no service worker, often on
@@ -43,7 +50,8 @@ const GYM_FONTS = 170 * 1024;
  *  kit's Sheet, Lazy and bars ~8, its own ~21: the form and the pairing are chunks of their own, precached), so 147.
  *  2026-12-05: 104.5 (CI's Node ~105), so 107: the toasts' and the error page's figures (ui/islandKit.svelte.ts), the log
  *  (sync/logLite.ts) and the island's copy (i18n/island.ts) out of every bare page's first load. */
-const MONEY_FIRST_JS = 107 * 1024;
+// (112 on 2026-12-10: 106.1 measured, 0.8 % headroom; the ≥ 4 % rule)
+const MONEY_FIRST_JS = 112 * 1024;
 const MONEY_FIRST_CSS = 21 * 1024;
 const MONEY_FRESH = 300 * 1024;
 /** フレーズ's deck files (lib/english/catalog.ts SHARDS), each gzipped at most. */
@@ -229,9 +237,11 @@ const walk = (d: string) => {
 };
 walk(BUILD);
 if (pre > PRECACHE) fail.push(`the precache is ${kb(pre)} on the wire (≤ ${kb(PRECACHE)})`);
+if (preFiles > PRECACHE_FILES) fail.push(`the precache is ${preFiles} files (≤ ${PRECACHE_FILES})`);
 
 if (ZLIB_SCALE !== 1) console.log(`load-budget: zlib ${process.versions.zlib}, not CI's: sizes scaled ×${ZLIB_SCALE} (CI's exact: npx node@24 scripts/load-budget.ts)`);
 console.log(`first load (gzipped): JS ${kb(js)}, CSS ${kb(css)}, ${first.size} files, index.html ${kb(gzLen(html))} (its import map); /gym JS ${kb(gym.js)}, CSS ${kb(gym.css)}, fonts ${kb(gymFontBytes)}; /money JS ${kb(money.js)}, CSS ${kb(money.css)}, a fresh container ${kb(moneyFresh)} (${moneyList.length} files); precache ${preFiles} files, ${(pre / 1048576).toFixed(2)} MB on the wire; English Study's sheet ${kb(englishGz)}, ${banks.length} banks, ${deck.length} deck files ≤ ${kb(deckGz)}`);
+if (js > FIRST_JS_SOFT && js <= FIRST_JS) console.log(`load-budget: warn: the first load's JS is ${kb(js)} gzipped, past the ${kb(FIRST_JS_SOFT)} target (≤ ${kb(FIRST_JS)} fails): make something lazy soon`);
 if (fail.length) {
   console.error(`load-budget: ${fail.join('; ')}`);
   process.exit(1);
