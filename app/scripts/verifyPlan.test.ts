@@ -38,6 +38,6 @@ describe('pushPlan', () => {
 describe('buildReads', () => {
   it('the build reads the source, the static files, the configs and its own scripts; not specs, tests, docs or the checks', () => {
     for (const f of ['app/src/lib/x.ts', 'app/src/routes/+page.svelte', 'app/static/a.png', 'app/vite.config.ts', 'app/scripts/headers.ts', 'app/scripts/load-budget.ts', 'app/package.json']) expect(buildReads(f), f).toBe(true);
-    for (const f of ['app/e2e/a.spec.ts', 'app/e2e/fixtures.ts', 'app/src/lib/x.test.ts', 'app/scripts/e2e-impact.ts', 'app/scripts/verify.ts', 'app/scripts/verifyPlan.ts', 'app/scripts/push.ts', 'app/design/avatar', 'docs/backend.md']) expect(buildReads(f), f).toBe(false);
+    for (const f of ['app/e2e/a.spec.ts', 'app/e2e/fixtures.ts', 'app/src/lib/x.test.ts', 'app/scripts/e2e-changed.ts', 'app/scripts/verify.ts', 'app/scripts/verifyPlan.ts', 'app/scripts/push.ts', 'app/design/avatar', 'docs/backend.md']) expect(buildReads(f), f).toBe(false);
   });
 });

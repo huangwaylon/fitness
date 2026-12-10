@@ -1,7 +1,7 @@
 // けんこう (design.md "Kenkou"): the health popup for the trainer (the HUD's dumbbell). Open it, switch the period,
 // page through the history (‹ ›, a drag on a chart, きょう), tap a bar for its numbers, switch whose data (one person
 // at a time: whose data in the title bar left of けんこう, the かつどう / からだ switch with the period beside it), each
-// goal at its card's upper right (setting them: demo.spec; with no data yet: health-goals.spec, in the gate set), 体's
+// goal at its card's upper right (setting them: demo.spec; with no data yet: health-goals.spec), 体's
 // pace card (its rules: model/pace.test.ts); on `?demo` and a longer `?demo&weeks=60`, at 390 and 320.
 import { expect, test, type Page } from './fixtures.ts';
 

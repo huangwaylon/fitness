@@ -20,7 +20,7 @@ when no frame drew (`simTick`; at rest the 12 fps frames step it).
 ## CI (`.github/workflows/pages.yml`)
 *Deploy UI* runs on a push touching `app/**` (docs: `docs.yml`; relay: `relay.yml`, runbook §8). Jobs wait by `needs`.
 
-- `plan` (`scripts/e2e-impact.ts`, `e2e-flakes.ts`, `e2e-shards.ts`); `checks` (`check`, `knip`, quarantine owners,
+- `plan` (`scripts/e2e-changed.ts`, `e2e-flakes.ts`, `e2e-shards.ts`); `checks` (`check`, `knip`, quarantine owners,
   docs-check, vitest); `e2e-gate` ×12 (every Chromium logic test, no `@render|@quarantine`, on `scripts/serve-build.ts`,
   split by `e2e/timings.json`; shard 1's build is the `site` artifact). ~5.5 min; 13 of the account's 20 runners.
 - `deploy` (`scripts/deploy-gate.ts`): `site` to Pages, then the live URL must serve it with its CSP within 6 min, else
@@ -37,7 +37,7 @@ tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
   after the deploy, 217 h red in 30 days). The specs the push **changed** run 3× unretried (`chromium-x3`; once each
   over `MAX_CHANGED` 8).
 - **Flakes**: CI `retries: 1`; passing on retry is flaky (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:
-  auto-quarantined out of the gate (max 5, never the gate set) till its spec changes. Locally no retry.
+  auto-quarantined out of the gate (max 5) till its spec changes or 48 h pass without a flake. Locally no retry.
 - **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of gate and full tier (annotation: owner, why);
   `@logic` never draws; `@chromium` not on WebKit (say why).
 - **Logic mode** (`E2E_RENDER=none`, `ui-state/testMode.ts`): engines run, never draw; maps are stubs.

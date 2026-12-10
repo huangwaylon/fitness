@@ -32,11 +32,10 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # (the flaky ledger's artifacts, and the deployments: the commit live on the site)
+    # (the flaky ledger's artifacts)
     permissions:
       contents: read
       actions: read
-      deployments: read
     defaults:
       run:
         working-directory: app
@@ -44,7 +43,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-          # (the base to diff against, and where a force-pushed one meets HEAD: the history, without its old blobs)
+          # (the push's own commits to diff, and the specs' last changes for the flaky ledger: the history, without its old blobs)
           fetch-depth: 0
           filter: blob:none
           # (without app/static/ and english-captions/: 550 of the tree's 600 MB, 10 s of the plan's checkout; the plan
@@ -64,11 +63,14 @@ jobs:
           restore-keys: flaky-ledgers-
       - env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          # (the specs the push changed, ×3: a push's own commits, a pull request's since its base; over 8, none)
+          FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
           E2E_RENDER: none
           FLAKY_CACHE: ${{ runner.temp }}/flaky-cache
         run: |
-          node scripts/e2e-impact.ts ${BASE:+--base "$BASE"} --out sel >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p sel
+          node scripts/e2e-changed.ts --range "$FROM" HEAD > sel/x3.txt
+          { echo "### Changed specs, each test 3×"; echo; if [ -s sel/x3.txt ]; then sed 's/^/- /' sel/x3.txt; else echo "None."; fi; echo; } >> "$GITHUB_STEP_SUMMARY"
           node scripts/e2e-flakes.ts --out sel/quarantine.txt >> "$GITHUB_STEP_SUMMARY"
       # (every test: the gate is the whole Chromium logic tier, A.md 2026-12-10; chromium* takes in chromium-x3, the
       # changed specs ×3; --lead: shard 1 uploads `site` before its tests, ~9 s of its 3 workers)

@@ -26,8 +26,6 @@ export function eachTest(report: PwReport): PwTest[] {
 
 /** A test's id across runs: file › describe… › title. */
 export const testKey = (file: string, titles: string[]) => [file, ...titles].join(' › ');
-/** The spec file a key names. */
-export const fileOfKey = (key: string) => key.split(' › ')[0];
 /** A line of a `--test-list` / `--test-list-invert` file: a test (by its key) or a whole file, in one project. */
 export const listLine = (project: string, keyOrFile: string) => `[${project}] › ${keyOrFile}`;
 

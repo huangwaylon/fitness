@@ -1,7 +1,7 @@
 // Two phones' live sync through what a phone's network does to them (docs/backend.md#live-sync): the relay's real
 // room and record in the test's process (e2e/liveRoom.ts), each phone its own browser context, in the logic tier's way
 // (nothing drawn). What the reviewer's two-phone experiments found, each kept as a regression (kill, an intent made
-// offline and the app killed before it went: sync-offline.spec.ts, in the gate set):
+// offline and the app killed before it went: sync-offline.spec.ts):
 //   E15  a 3.5 s app switch while the partner writes: the record's change is fetched on coming back
 //   E14  the relay closes the socket (1012, a deploy) while the partner writes: fetched after the reconnect
 //   dead a socket that stays open and carries nothing: found out and replaced, what was sent goes again

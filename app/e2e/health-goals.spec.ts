@@ -1,4 +1,4 @@
-// けんこう's goals with no Health data yet (design.md "Kenkou"), in the gate set: a new couple's popup has every card
+// けんこう's goals with no Health data yet (design.md "Kenkou"): a new couple's popup has every card
 // with its goal, saying there's nothing yet, and a goal set from it sticks. The rest of the popup: health.spec.ts.
 import { expect, test, type Page } from './fixtures.ts';
 

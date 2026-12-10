@@ -1,16 +1,13 @@
-// The flaky ledger (docs/ops/testing.md "Flakes"): every logic-tier run (the gate's shards, the full logic tier after
-// the deploy) uploads its flaky tests (e2e/reporters/flaky.ts: failed, then passed on the retry) as an artifact
+// The flaky ledger (docs/ops/testing.md "Flakes"): every gate run's logic-tier shards upload its flaky tests (e2e/reporters/flaky.ts: failed, then passed on the retry) as an artifact
 // flaky-<shard>; this reads the last 48 h of them from the GitHub API. A flake counts only on a commit
 // that has its spec's last change (a fix to the spec ends its count; one after is "flaky after its fix"). A test flaky
-// in runs of 2 commits or more is auto-quarantined: the gate leaves it out (`playwright test --test-list-invert`), the full logic tier still runs it,
+// in runs of 2 commits or more is auto-quarantined: the gate leaves it out (`playwright test --test-list-invert`; the nightly WebKit hunt still runs it),
 // and it comes back by itself once its spec changes or 48 h pass without a flake. At most 5, the worst (most commits, then most runs, then
-// the latest); the rest that qualify are a warning each. Never a test of the gate set (e2e/gate.json: a warning
-// instead). Each one quarantined is a warning on its spec naming its owner: the spec's last commit. A shard where
+// the latest); the rest that qualify are a warning each. Each one quarantined is a warning on its spec naming its owner: the spec's last commit. A shard where
 // most tests failed or were flaky (or 10 flaky at once) is the runner, not the tests: its entry is left out of the
 // tally and named in the summary. No commit, no tag: the @quarantine tag is for a test that's broken, with an owner
 // (scripts/e2e-quarantine.ts).
-// Only this repo's own runs on main count (a push or a dispatch, or the full logic tier after
-// one), never a fork's pull request, which writes its artifacts itself; an entry's run and commit are the API's.
+// Only this repo's own runs on main count (a push or a dispatch, or a workflow_run after one), never a fork's pull request, which writes its artifacts itself; an entry's run and commit are the API's.
 //
 //   npm run e2e:flakes                     the ledger: each flaky test, how often, where, the last error
 //   node scripts/e2e-flakes.ts --out <f>   (the gate's checks job) <f>: the auto-quarantined tests as a
@@ -25,7 +22,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync,
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { ghFetch, ghJson } from './ci.ts';
-import { fileOfKey, listLine } from './pwReport.ts';
+import { listLine } from './pwReport.ts';
 
 // (SHARDS: the most flaky-<n> any workflow uploads: the gate's 12)
 const HOURS = 48, MIN_SHAS = 2, MAX_QUARANTINED = 5, SHARDS = 12, RUNNER_FLAKY = 10;
@@ -50,11 +47,11 @@ function unzipOne(zip: Buffer): Buffer {
 /** a shard whose tests mostly broke (flaky or failed), or 10 flaky at once: the runner (a slow or sick VM), not the tests */
 export const runnerTrouble = (l: Ledger) => l.flaky.length >= RUNNER_FLAKY || (!!l.total && 2 * (l.flaky.length + (l.failed ?? 0)) > l.total);
 
-/** the tests flaky in runs of at least `minShas` commits, worst first (commits, runs, the latest); the gate set's held
- *  back, the worst `max` of the rest quarantined and the others over the cap; a runner's trouble left out. `current`:
+/** the tests flaky in runs of at least `minShas` commits, worst first (commits, runs, the latest); the
+ *  worst `max` quarantined and the others over the cap; a runner's trouble left out. `current`:
  *  whether a commit has the spec file's last change: a flake before it isn't counted (`fixed`: how many weren't, so a
  *  test with both is flaky after its fix) */
-export function tally(ledgers: Ledger[], gate: string[] = [], { minShas = MIN_SHAS, max = MAX_QUARANTINED, current = (_file: string, _sha: string): boolean => true } = {}) {
+export function tally(ledgers: Ledger[], { minShas = MIN_SHAS, max = MAX_QUARANTINED, current = (_file: string, _sha: string): boolean => true } = {}) {
   const by = new Map<string, { key: string; project: string; where: string; runs: Set<string>; shas: Set<string>; error: string; at: string; fixed: number }>();
   const before = new Map<string, number>();
   const runner = ledgers.filter(runnerTrouble);
@@ -75,9 +72,7 @@ export function tally(ledgers: Ledger[], gate: string[] = [], { minShas = MIN_SH
   for (const [id, n] of before) if (by.has(id)) by.get(id)!.fixed = n;
   const all = [...by.values()].sort((a, b) => b.shas.size - a.shas.size || b.runs.size - a.runs.size || b.at.localeCompare(a.at));
   const due = all.filter((t) => t.shas.size >= minShas);
-  const inGate = (t: (typeof all)[number]) => gate.includes(fileOfKey(t.key));
-  const held = due.filter(inGate), rest = due.filter((t) => !inGate(t));
-  return { all, quarantined: rest.slice(0, max), over: rest.slice(max), held, runner };
+  return { all, quarantined: due.slice(0, max), over: due.slice(max), runner };
 }
 
 /** who owns a quarantined test: its spec's last commit (sha, date, subject); '' outside a git checkout */
@@ -91,7 +86,7 @@ function owner(file: string) {
 
 /** whether `sha` has `file`'s last change (`git merge-base --is-ancestor`). Not sure: yes. That is a commit not on
  *  this history (not an ancestor of HEAD or origin/main: rewritten away, or not fetched), whether or not its objects
- *  are in the clone, so CI (which may hold a rewritten-away base e2e-impact fetched) and a local clone agree. */
+ *  are in the clone, so CI (which may hold a rewritten-away commit) and a local clone agree. */
 function lastChange() {
   const last = new Map<string, string>();
   const known = new Map<string, boolean>();
@@ -125,7 +120,6 @@ function lastChange() {
   };
 }
 
-const gateSet = () => Object.keys((JSON.parse(readFileSync(join(import.meta.dirname, '..', 'e2e', 'gate.json'), 'utf8')) as { specs: Record<string, string> }).specs);
 
 async function read(): Promise<{ ledgers: Ledger[]; since: Date; until: Date; dropped: number }> {
   const signal = AbortSignal.timeout(10_000);
@@ -210,7 +204,7 @@ if (import.meta.main) {
   } catch (e) {
     why = String((e as Error)?.message ?? e);
   }
-  const { all, quarantined, over, held, runner } = tally(got?.ledgers ?? [], gateSet(), { current: lastChange() });
+  const { all, quarantined, over, runner } = tally(got?.ledgers ?? [], { current: lastChange() });
   if (out) writeFileSync(out, quarantined.map((t) => listLine(t.project, t.key)).join('\n') + (quarantined.length ? '\n' : ''));
   // (workflow commands on stderr: stdout is the summary)
   const at = (t: (typeof all)[number]) => `file=app/${t.where.replace(/:(\d+)$/, ',line=$1')}`;
@@ -218,7 +212,6 @@ if (import.meta.main) {
   if (out) {
     for (const t of quarantined) console.error(`::warning ${at(t)},title=Auto-quarantined (flaky)::${t.key} [${t.project}]: flaky in runs of ${t.shas.size} commits; out of the gate till its spec changes or 48 h pass without a flake. Owner: ${owners.get(t) || 'unknown'}`);
     for (const t of over) console.error(`::warning ${at(t)},title=Flaky, over the quarantine's cap::${t.key} [${t.project}]: flaky in runs of ${t.shas.size} commits; ${MAX_QUARANTINED} worse ones are quarantined, this one still gates`);
-    for (const t of held) console.error(`::warning ${at(t)},title=Flaky gate test (never auto-quarantined)::${t.key} [${t.project}]: flaky in runs of ${t.shas.size} commits. Fix it now: it's in the gate set (e2e/gate.json)`);
     if (runner.length) console.error(`::warning title=Flaky ledger::${runner.length} shard run(s) mostly broken: the runner, not the tests; left out of the tally (${runner.map((l) => l.run).join(', ')})`);
   }
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
@@ -227,14 +220,13 @@ if (import.meta.main) {
   if (!got) console.log(`### Auto-quarantine\n\nThe flaky ledger couldn't be read (${why}, ${secs} s): nothing left out.`);
   else if (out) {
     console.log(`### Auto-quarantined (${quarantined.length}): flaky in runs of ${MIN_SHAS}+ commits in ${HOURS} h, the worst ${MAX_QUARANTINED} at most\n`);
-    console.log(quarantined.length ? `Left out of the gate (the full logic tier still runs them); back by themselves once their spec changes (a fix) or after ${HOURS} h without a flake. Fix the cause (docs/ops/testing.md "Flakes").\n\n${quarantined.map((t) => `${line(t)} Owner: ${owners.get(t) || 'unknown'}`).join('\n')}\n` : 'None.\n');
+    console.log(quarantined.length ? `Left out of the gate (the nightly WebKit hunt still runs them); back by themselves once their spec changes (a fix) or after ${HOURS} h without a flake. Fix the cause (docs/ops/testing.md "Flakes").\n\n${quarantined.map((t) => `${line(t)} Owner: ${owners.get(t) || 'unknown'}`).join('\n')}\n` : 'None.\n');
     if (over.length) console.log(`**Over the cap, still in the gate (${over.length}):** fix these too.\n\n${over.map(line).join('\n')}\n`);
-    if (held.length) console.log(`**Flaky in the gate set (e2e/gate.json), never left out: fix now.**\n\n${held.map(line).join('\n')}\n`);
     if (runners) console.log(runners);
     console.log(`(${got.ledgers.length} ledger entries, ${got.dropped} not this repo's main, ${secs} s)`);
   } else {
     console.log(`The flaky ledger, ${got.since.toISOString().slice(0, 16)} to ${got.until.toISOString().slice(0, 16)} UTC: ${got.ledgers.length} runs with a flaky test, ${all.length} tests, ${quarantined.length} quarantined${over.length ? ` (${over.length} more over the cap)` : ''}\n`);
     if (runners) console.log(runners);
-    for (const t of all) console.log(`${quarantined.includes(t) ? `QUARANTINED (owner: ${owners.get(t) || 'unknown'}) ` : over.includes(t) ? 'OVER CAP ' : held.includes(t) ? 'GATE (held) ' : ''}${line(t).slice(2)}`);
+    for (const t of all) console.log(`${quarantined.includes(t) ? `QUARANTINED (owner: ${owners.get(t) || 'unknown'}) ` : over.includes(t) ? 'OVER CAP ' : ''}${line(t).slice(2)}`);
   }
 }

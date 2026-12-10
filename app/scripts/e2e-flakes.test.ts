@@ -11,12 +11,6 @@ describe('the flaky ledger', () => {
     expect(quarantined.map((t) => t.key)).toEqual(['a.spec.ts › x']);
   });
 
-  it("never a gate set spec's test: held, for a warning", () => {
-    const { quarantined, held } = tally([run(1, 'a', ['boot.spec.ts › x', 'a.spec.ts › x']), run(2, 'b', ['boot.spec.ts › x', 'a.spec.ts › x'])], ['boot.spec.ts']);
-    expect(quarantined.map((t) => t.key)).toEqual(['a.spec.ts › x']);
-    expect(held.map((t) => t.key)).toEqual(['boot.spec.ts › x']);
-  });
-
   it('more than 5 qualifying: the worst 5 quarantined (commits, then runs, then the latest), the rest over the cap', () => {
     const keys = Array.from({ length: 7 }, (_, i) => `a.spec.ts › t${i}`);
     const t = tally([run(1, 'a', keys), run(2, 'b', keys.slice(1)), run(3, 'c', ['a.spec.ts › t6']), run(4, 'c', ['a.spec.ts › t5'])]);
@@ -29,10 +23,10 @@ describe('the flaky ledger', () => {
     const flakes = [run(1, 'a', ['a.spec.ts › x', 'b.spec.ts › y']), run(2, 'b', ['a.spec.ts › x', 'b.spec.ts › y']), run(3, 'c', ['a.spec.ts › x']), run(4, 'd', ['a.spec.ts › x'])];
     // a.spec.ts changed in c: a and b came before it; b.spec.ts never changed in the window
     const current = (file: string, sha: string) => file !== 'e2e/a.spec.ts' || sha >= 'c';
-    const t = tally(flakes, [], { current });
+    const t = tally(flakes, { current });
     expect(t.all.map((q) => [q.key, q.shas.size, q.fixed])).toEqual([['a.spec.ts › x', 2, 2], ['b.spec.ts › y', 2, 0]]);
     // fixed in d instead: one flake since, not quarantined
-    const later = tally(flakes, [], { current: (file, sha) => file !== 'e2e/a.spec.ts' || sha >= 'd' });
+    const later = tally(flakes, { current: (file, sha) => file !== 'e2e/a.spec.ts' || sha >= 'd' });
     expect(later.quarantined.map((q) => q.key)).toEqual(['b.spec.ts › y']);
     expect(later.all.find((q) => q.key === 'a.spec.ts › x')).toMatchObject({ fixed: 3 });
   });
