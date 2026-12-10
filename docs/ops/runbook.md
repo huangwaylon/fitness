@@ -88,7 +88,9 @@ The record is the only copy of buys, settings and the shared money (`fin_*`, `fi
 
 **Restore:** a bookmark from before the bad change (§9), or `load <file>` into an empty record, then `rev`; then
 `fincheck` ([finance runbooks](../finance-runbooks.md#restore): a digest drift stays till understood and `ack`ed);
-re-check the 共有 page's links (a restore revives links turned off since). **A bot:** from its decrypted file (`rm` it
+re-check the 共有 page's links (a restore revives links turned off since); then each phone opens once online and syncs
+before anyone edits on one left offline (the dump keeps no replaced op's id: a long-queued resend would count as new).
+**A bot:** from its decrypted file (`rm` it
 after), its README's "Operations".
 
 **The restore drill** (monthly, this Mac, ~3 min; the decrypted record never leaves it): in `mkdir -m 700

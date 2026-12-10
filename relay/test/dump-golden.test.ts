@@ -90,7 +90,10 @@ const NOT_DUMPED: Record<string, string> = {
   hike_img: 'its own bundles after the dump (hikeBak.ts, runbook §6)',
   img_count: 'derived from the picture tables',
   meta: "the record's own state (epoch, clock, marks): a restore starts its own",
-  ids: 'every event id ever accepted: a load marks the events it brings',
+  // (4c, 12-10: phones resend only un-acked ops, so after a restore a long-replaced id coming back is near-impossible;
+  // every id ever in each nightly dump would cost size and a format change for that: runbook §6 has the phones sync
+  // first)
+  ids: 'every event id ever accepted: a load marks only the events it brings',
   fin_pair: 'one-time pairing codes, minutes long',
   admin_seen: "the admin's signatures seen (a replay guard, 5 minutes)",
   share_seen: "a link's visitors seen (its unique count; emptied as share.ts says)",
