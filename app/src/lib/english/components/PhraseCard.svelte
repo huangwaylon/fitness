@@ -64,7 +64,7 @@
   {/if}
   {#if open}
     {#if video}
-      <button type="button" class="btn small sky hear" data-sfx="tick" data-en-deck-hear disabled={!player || player.state === 'loading'} onclick={hear}>
+      <button type="button" class="btn small sky hear" data-sfx="tick" data-en-deck-hear aria-disabled={!player || player.state === 'loading' || undefined} onclick={hear}>
         <Icon name="play" size={18} />{s('prHear')}
       </button>
     {/if}

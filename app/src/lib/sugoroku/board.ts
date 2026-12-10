@@ -151,7 +151,12 @@ export function routesFrom(b: Board, i = 0): number[][] {
 
 /** A fork's two ways as its sign reads: the area each goes into, its steps to where they meet again (the first space
  *  both reach; the way's later forks taken as 0), and the kinds on the way (the meeting space left out). */
-export function waysAt(b: Board, fork: number): { area: AreaId; steps: number; kinds: Partial<Record<StoneKind, number>> }[] {
+/** A stone's mark (the board's and the 3D stones' alike; the ends' are their own: the flat board none, the 3D one its word). */
+export const STONE_MARK = { word: 'A', double: '×2', sentence: '文', picture: '絵', event: '!' } as const;
+
+/** Each way of a fork: its area, its steps to where they meet, what's on it, and `kind` against the other (近道 short,
+ *  遠回り long, even): the sign's word and the turn's, one reading. */
+export function waysAt(b: Board, fork: number): { area: AreaId; steps: number; kinds: Partial<Record<StoneKind, number>>; kind: 'short' | 'long' | 'even' }[] {
   const next = b.spaces[fork].next;
   const walk = (j: number) => {
     const out = [j];
@@ -160,10 +165,14 @@ export function waysAt(b: Board, fork: number): { area: AreaId; steps: number; k
   };
   const [a, c] = next.map(walk);
   const meet = a.find((x) => c.includes(x)) ?? b.goal;
-  return [a, c].map((path) => {
+  const ways = [a, c].map((path) => {
     const on = path.slice(0, path.indexOf(meet));
     const kinds: Partial<Record<StoneKind, number>> = {};
     for (const k of on) kinds[stoneKind(b.spaces[k])] = (kinds[stoneKind(b.spaces[k])] ?? 0) + 1;
     return { area: b.spaces[path[0]].area, steps: on.length + 1, kinds };
+  });
+  return ways.map((w, i) => {
+    const other = ways[1 - i].steps;
+    return { ...w, kind: w.steps < other ? 'short' : w.steps > other ? 'long' : 'even' } as const;
   });
 }

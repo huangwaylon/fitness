@@ -13,7 +13,7 @@
   import { flashNote } from './note.svelte.ts';
   import { LEVEL } from '../../game.ts';
   import { chainCheck, chainHint, chainRack, chainTurn, letterOf, type ChainState } from '../../mini/chain.ts';
-  import { stagePlay } from '../../mini/hands.ts';
+  import { stageTimer } from './stageTimer.svelte.ts';
   import type { Ctx, Play } from '../../mini/types.ts';
   import type { Who } from '#lib/types.ts';
   import { s as tr } from '../../i18n.ts';
@@ -66,12 +66,7 @@
   });
 
   // the turn's timer: its `next` (online the seats one after another; passed round this phone's)
-  $effect(() => {
-    if (!live || (mode === 'online' && !seat)) return;
-    const at = stage, wait = turnMs + (mode === 'online' ? seatIdx * 1500 : 0);
-    const id = setTimeout(() => play(stagePlay(at), seat ?? turn), wait);
-    return () => clearTimeout(id);
-  });
+  stageTimer(() => (!live || (mode === 'online' && !seat) ? null : { stage, ms: turnMs, online: mode === 'online', seatIdx, who: seat ?? turn }), (p, w) => play(p, w));
 </script>
 
 <div class="ch" data-sg-chain={s.chain.length} data-sg-ch-turn={turn}>

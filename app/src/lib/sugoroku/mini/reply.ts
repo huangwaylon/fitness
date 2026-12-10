@@ -9,7 +9,7 @@
 // sheet's). Stars to everyone present: 2 a reply found, +2 when all four were found with no おしい.
 import { seeded, shuffle } from '#lib/random.ts';
 import type { Who } from '#lib/types.ts';
-import { isStage } from './hands.ts';
+import { isStage, landerAt } from './hands.ts';
 import { capStars } from './stars.ts';
 import type { Deal, Hand, MiniGame, MiniMade, Play, Result } from './types.ts';
 
@@ -44,7 +44,7 @@ export const cardLine = (ex: Exchange, card: number): [string, string] => (card 
 
 function dealRounds(d: Deal, EXCHANGES: readonly Exchange[]): ReplyRound[] {
   const r = seeded(`${d.seed}:reply`), n = d.seats.length;
-  const from = Math.max(0, d.seats.findIndex((s) => s.who === d.lander));
+  const from = landerAt(d.seats, d.lander);
   const low = Math.min(...d.seats.map((s) => s.level));
   // (the table's level's lines not yet played; all played: its level's again, never an A2 line at a やさしい table. A
   // game plays ≤ 6 stones × 4, under the 63 A1 lines: the fallback never changed a deal, so no RULES bump)

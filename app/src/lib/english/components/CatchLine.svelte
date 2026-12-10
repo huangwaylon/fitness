@@ -79,7 +79,7 @@
   {@render head()}
   {#if !heard}
     <p class="how"><Phrases text={s('catchHow')} /></p>
-    <button type="button" class="btn sky go" data-sfx="tick" disabled={!player || player.state === 'loading'} data-en-catch-play onclick={listen}>
+    <button type="button" class="btn sky go" data-sfx="tick" aria-disabled={!player || player.state === 'loading' || undefined} data-en-catch-play onclick={listen}>
       <Icon name="play" />{s('catchPlay')}
     </button>
   {:else}

@@ -7,7 +7,7 @@ import {
   MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, Shape, ShapeGeometry
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { riverY, waysAt, type AreaId, type Board, type SpaceKind } from '#lib/sugoroku/board.ts';
+import { STONE_MARK, riverY, waysAt, type AreaId, type Board, type SpaceKind } from '#lib/sugoroku/board.ts';
 import { s } from '#lib/sugoroku/i18n.ts';
 import { END_R, RIVER_HALF, STONE_R, STONE_T, bridges, toWorld } from './plan.ts';
 
@@ -15,7 +15,7 @@ type Kind = SpaceKind;
 /** Each kind's stone (Board.svelte's fills): ことば cream, ダブル sky, ぶん mint, 絵 peach, イベント lilac, the ends yuzu. */
 const KIND_COLOUR: Record<Kind, number> = { word: 0xfff9e3, double: 0x84b9e9, sentence: 0x9ce1d0, picture: 0xf7c9a8, event: 0xd7c3f5, start: 0xffd84d, goal: 0xffd84d };
 /** (read as the atlas is drawn, not at module load: the ends' words in the language then: R9b S-L9) */
-const markOf = (k: Kind): string => ({ start: s('kind.start'), word: 'A', double: '×2', sentence: '文', picture: '絵', event: '!', goal: s('kind.goal') })[k];
+const markOf = (k: Kind): string => (k === 'start' ? s('kind.start') : k === 'goal' ? s('kind.goal') : STONE_MARK[k]);
 const KINDS = Object.keys(KIND_COLOUR) as Kind[];
 /** A みんなで！ stone's top (its body a ことば's, what it plays as once played): rose, two heads; the atlas's cell 7. */
 const MINI_CELL = 7, MINI_COLOUR = 0xf2bccf;
@@ -142,7 +142,7 @@ export function buildIsland(b: Board): Group {
     const ws = waysAt(b, f);
     ws.forEach((w, i) => {
       if (!b.signs.some((sg) => sg.i === BOARD[f].next[i])) return;
-      const other = ws[1 - i].steps, kind = w.steps < other ? 'short' : w.steps > other ? 'long' : 'even';
+      const kind = w.kind;
       notes.set(w.area, `${kind === 'even' ? '' : s(`way.${kind}`, { a: '' }).replace(/^の/, '')} ${s('way.steps', { n: w.steps })}`.trim());
     });
   }

@@ -1,8 +1,10 @@
 // 聞き取りチャレンジ's lines, made at build time (docs/english.md "Catch the line"; vite.config.ts english-data): a live
 // question's `line`, every word found in order in YouTube's auto captions near its segment, cut by the caption words'
 // own times, with its chunks and 1–2 distractors. Pure: the caller reads the files.
-import type { CatchLine, Clip, Question } from './types.ts';
+import type { CatchLine, Clip } from './types.ts';
 import { normWord as norm, type CaptionWord as Word } from './json3.ts';
+import { GROUP_OF } from './draw.ts';
+import { SHOW_NAMES } from './names.ts';
 
 /** The line's words spoken within this long at most (first word's start to last word's end), s. */
 export const MAX_SPAN = 6;
@@ -15,7 +17,6 @@ const NEAR = 3;
 /** Lines a clip at most (the lesson draws 2). */
 const PER_CLIP = 8;
 /** The skills whose line is the point (a form item first: its line is what the question asked to hear). */
-const FORM = new Set<Question['skill']>(['dict', 'sound', 'phrase', 'marker']);
 
 /** The tiles a line at most, and at least (fewer: no line). */
 export const MAX_TILES = 6;
@@ -27,9 +28,7 @@ const GLUE = new Set('a an the my your his her our their its to of in on at for 
 const WEAK = new Set(("i you he she we they it this that is are was were be been will would can could do does did don't can't won't " +
   "i'm you're we're they're it's that's he's she's i'll you'll i've if and but so or not just").split(' '));
 /** The shows' people: a line's first word kept capitalized when it's one of them. */
-const NAMES = new Set(('Rachel Ross Monica Chandler Joey Phoebe Gunther Janice Emma Ben Carol Susan Mike Michael Dwight Jim Pam Ryan Andy ' +
-  'Angela Kevin Oscar Stanley Phyllis Creed Meredith Kelly Toby Erin Darryl Jan Holly Gabe Leslie Ron Ann April Tom Chris Jerry Donna Craig ' +
-  'Garry Carly Sam Freddie Spencer Gibby Lewbert Terry').split(' '));
+const NAMES = SHOW_NAMES;
 
 /** A line's words as tiles show them: its punctuation dropped (an apostrophe kept), the first word lower case unless
  *  it's I (I'm, I'll…) or a name (NAMES, or `names`: the clip's words capitalized mid-sentence), so no tile gives the
@@ -136,7 +135,7 @@ export function catchLinesOf(c: Clip, cw: readonly Word[]): CatchLine[] {
   if (!cw.length) return [];
   const live = c.questions.filter((q) => !q.retired);
   const seen = new Set<string>(), out: CatchLine[] = [];
-  const ranked = live.toSorted((a, b) => +FORM.has(b.skill) - +FORM.has(a.skill) || (a.level === 'B1' ? 0 : 1) - (b.level === 'B1' ? 0 : 1));
+  const ranked = live.toSorted((a, b) => +(GROUP_OF[b.skill] === 'F') - +(GROUP_OF[a.skill] === 'F') || (a.level === 'B1' ? 0 : 1) - (b.level === 'B1' ? 0 : 1));
   const allLines = live.flatMap((q) => plainLine(q.line) ?? []);
   const names = new Set(live.flatMap((q) => [...(q.line ?? '').matchAll(/(?<=[a-z,] )[A-Z][a-z]+/g)].map((m) => m[0])));
   for (const q of ranked) {

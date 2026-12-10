@@ -29,18 +29,18 @@
 
 <div class="ctl" data-yt-controls aria-disabled={!ready || undefined}>
   <div class="row">
-    <button type="button" class="disc" data-sfx="tick" disabled={!ready} aria-label={playing ? s('pause') : s('play')} data-yt-toggle={playing ? 'pause' : 'play'} onclick={toggle}>
+    <button type="button" class="disc" data-sfx="tick" aria-disabled={!ready || undefined} aria-label={playing ? s('pause') : s('play')} data-yt-toggle={playing ? 'pause' : 'play'} onclick={toggle}>
       <Icon name={playing ? 'pause' : 'play'} size={18} stroke={2.4} />
     </button>
     <input type="range" class="scrub" min="0" max={dur || 1} step="0.1" value={player?.time ?? 0} style:--v="{dur ? Math.min(100, ((player?.time ?? 0) / dur) * 100) : 0}%" disabled={!ready || !dur}
       aria-label={s('seek')} aria-valuetext={`${clock(player?.time ?? 0)} / ${clock(dur)}`} data-yt-scrub oninput={(e) => seek(+e.currentTarget.value)} />
     <span class="time" data-yt-clock>{clock(player?.time ?? 0)}{#if dur}{` / ${clock(dur)}`}{/if}</span>
-    <button type="button" class="chip big" data-sfx="tick" disabled={!ready} aria-pressed={cc !== 'off'} aria-label={s('ccNext', { now: s(`cc.${cc}`), next: s(`cc.${NEXT[cc]}`) })} data-yt-cc={cc}
+    <button type="button" class="chip big" data-sfx="tick" aria-disabled={!ready || undefined} aria-pressed={cc !== 'off'} aria-label={s('ccNext', { now: s(`cc.${cc}`), next: s(`cc.${NEXT[cc]}`) })} data-yt-cc={cc}
       onclick={() => oncc(NEXT[cc])}>{s('ccNow', { now: s(`cc.${cc}`) })}</button>
   </div>
   {#if !compact}
     <div class="row">
-      <button type="button" class="chip big" data-sfx="tick" disabled={!ready} data-yt-back5 onclick={() => player?.seek((player?.now() ?? 0) - 5)}>{s('back5')}</button>
+      <button type="button" class="chip big" data-sfx="tick" aria-disabled={!ready || undefined} data-yt-back5 onclick={() => player?.seek((player?.now() ?? 0) - 5)}>{s('back5')}</button>
       {#if slow}
         <button type="button" class="chip big" data-sfx="tick" aria-pressed={player?.rate === 0.75} data-yt-rate={player?.rate} onclick={() => player?.setRate(player.rate === 0.75 ? 1 : 0.75)}>0.75×</button>
       {/if}

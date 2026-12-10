@@ -53,8 +53,8 @@
   const ph = $derived(g.phase);
 
   /** A fork's two ways as its sign reads: the area's 近道 / 遠回り, its steps and what's on it (the rare kinds). */
-  const ways = $derived(board.forks.includes(cur.pos) ? waysAt(board, cur.pos).map((w, i, all) => {
-    const other = all[1 - i].steps, kind = w.steps < other ? 'short' : w.steps > other ? 'long' : 'even';
+  const ways = $derived(board.forks.includes(cur.pos) ? waysAt(board, cur.pos).map((w) => {
+    const kind = w.kind;
     const extra = (['double', 'picture', 'event', 'sentence'] as const).filter((k) => w.kinds[k]).sort((a, b) => (w.kinds[b] ?? 0) - (w.kinds[a] ?? 0)).slice(0, 2);
     return { title: s(`way.${kind}`, { a: s(`area.${w.area}`) }), note: [s('way.steps', { n: w.steps }), ...extra.map((k) => `${s(`kind.${k}`)}${w.kinds[k]}`)].join(' · ') };
   }) : null);

@@ -11,7 +11,7 @@
   import { PICTURES, choicesFor, lettersFor } from '../../pictures.ts';
   import Pic from '../Pic.svelte';
   import { spellWord, type SpellState } from '../../mini/spell.ts';
-  import { stagePlay } from '../../mini/hands.ts';
+  import { stageTimer } from './stageTimer.svelte.ts';
   import type { Play } from '../../mini/types.ts';
   import type { Who } from '#lib/types.ts';
   import { s as tr } from '../../i18n.ts';
@@ -87,13 +87,7 @@
   // ---- online: the step's timer (the word shown, then the round's end), the seats one after another. It reads only
   // the step (not `s`, a new object on every fold: a finder's pick mustn't restart the round's clock).
   const stage = $derived(s.stage), gave = $derived(s.gave), inRound = $derived(!!round);
-  $effect(() => {
-    if (mode !== 'online' || !seat || !live || !inRound) return;
-    const at = stage, wait = roundMs + seatIdx * 1500;
-    void gave;
-    const id = setTimeout(() => play(stagePlay(at)), wait);
-    return () => clearTimeout(id);
-  });
+  stageTimer(() => (mode !== 'online' || !seat || !live || !inRound ? null : (void gave, { stage, ms: roundMs, online: true, seatIdx })), (p, w) => play(p, w));
 </script>
 
 <div class="sp" data-sg-spell={s.r} data-sg-spell-role={role}>

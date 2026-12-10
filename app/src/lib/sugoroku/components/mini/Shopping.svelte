@@ -15,7 +15,7 @@
   import { PICTURES } from '../../pictures.ts';
   import Pic from '../Pic.svelte';
   import { BOXES, FRAMES, basketRight, lineJa, requestCheck, requestCode, rightSlots, shopRequest, slotText, type ShoppingState, type Slot } from '../../mini/shopping.ts';
-  import { stagePlay } from '../../mini/hands.ts';
+  import { stageTimer } from './stageTimer.svelte.ts';
   import type { Play } from '../../mini/types.ts';
   import type { Who } from '#lib/types.ts';
   import { s as tr } from '../../i18n.ts';
@@ -122,12 +122,7 @@
   });
 
   // ---- online: the step's timer (the list sent as written, then the round's end), the seats one after another
-  $effect(() => {
-    if (mode !== 'online' || !seat || !live || !round) return;
-    const st = stage, wait = (sent ? fillMs : askMs) + seatIdx * 1500;
-    const id = setTimeout(() => play(stagePlay(st)), wait);
-    return () => clearTimeout(id);
-  });
+  stageTimer(() => (mode !== 'online' || !seat || !live || !round ? null : { stage, ms: sent ? fillMs : askMs, online: true, seatIdx }), (p, w) => play(p, w));
   const request = $derived(shopRequest(s));
 </script>
 

@@ -4,6 +4,7 @@
   // (session.ts); `listen` rows carry the study time; failures go to english.fail.
   import { onDestroy, untrack } from 'svelte';
   import LoadError from '#lib/components/ui/LoadError.svelte';
+  import { randomHex } from '#lib/contract/hex.ts';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import { count } from '#lib/sync/log.ts';
@@ -24,7 +25,8 @@
   import { TV_GM } from '#lib/contract/listen.ts';
   import type { CcMode, YtPlayer } from '../player.svelte.ts';
   import { againOf, answersOf, blank, dictate, heard, pick, reveal, review, settled, stepped, unansweredOf, type QState, type Review } from '../lesson.ts';
-  import { choiceOrder, draw, historyOf, seedOf } from '../draw.ts';
+  import { GROUP_OF, choiceOrder, draw, historyOf, seedOf } from '../draw.ts';
+  import { splitUse } from '../phrases.ts';
   import { newActive, sent, tick, touched, type Active } from '../active.ts';
   import { loadSaved, partWay, save } from '../session.ts';
   import { bankNow, loadBank } from '../data.ts';
@@ -155,7 +157,7 @@
   }
   $effect(() => {
     void at;
-    void JSON.stringify(st);
+    void $state.snapshot(st);
     void sentDay;
     void bank;
     untrack(keep);
@@ -172,7 +174,7 @@
   function writeRow(finished: boolean): void {
     act = tick(act, performance.now(), now());
     const ms = Math.round(Math.min(act.unsent, 3_600_000));
-    const g = `tv${Date.now().toString(36).slice(-6)}${Math.floor(Math.random() * 1296).toString(36).padStart(2, '0')}`;
+    const g = `tv${randomHex(4)}`;
     // (the answers in a finished play's rows only up to its まとめ: a later one would read as the next play's, draw.ts historyOf)
     week.send('listen', { d: dayNow(), g, gm: TV_GM, u: id, ms, ...(finished && { f: 1 }), r: finished || !sentDay ? answersOf(qs, st) : [] });
     act = sent(act);
@@ -311,25 +313,23 @@
    *  a card was friction for an A2 reader), always at the reveal; a listening item's choices' too (a
    *  form item's never before answering: it would answer it). Nothing recorded. */
   let jaAll = $state(false);
-  const FORM = new Set<Question['skill']>(['marker', 'phrase', 'sound', 'dict']);
   /** A meaning item's choices in Japanese first, their English under them once answered (first-try gist ~50 %,
    *  pragma ~33 % with English choices: what was missed was reading three English readings of a scene, not hearing it). */
   const MEANING = new Set<Question['skill']>(['gist', 'infer', 'pragma', 'attitude', 'who', 'humor']);
   const jaOn = $derived(!!cur?.r || jaAll);
   const jaFirst = $derived(!!q?.choicesJa && MEANING.has(q.skill));
   /** The choices' Japanese 訳を見る shows (a listening item's: not a form one's, nor a meaning one's, already in it). */
-  const choiceJa = $derived(!!q?.choicesJa && !FORM.has(q.skill) && !jaFirst);
+  const choiceJa = $derived(!!q?.choicesJa && GROUP_OF[q.skill] !== 'F' && !jaFirst);
   /** まとめ's 今日のフレーズ: the `use` of the first scene to hear again, else of the first phrase item (else the first
    *  item's), as its English and its Japanese (the note's「English（日本語）」). */
   const today = $derived.by(() => {
     if (!end) return null;
     const x = qs[again[0] ?? qs.findIndex((y) => y.skill === 'phrase')] ?? qs[0];
     if (!x?.use) return null;
-    const [en, ja] = x.use.split('（');
-    return { en: en.trim(), ja: ja?.replace(/）\s*$/, '') ?? '' };
+    return splitUse(x.use);
   });
   /** An again row's words: the line heard there (the key words' stars dropped), else the phrase to use. */
-  const phrase = (x: Question) => x.line?.replaceAll('*', '') ?? x.use.split('（')[0];
+  const phrase = (x: Question) => x.line?.replaceAll('*', '') ?? splitUse(x.use).en;
   /** A segment as the sheet says it, m:ss in whole seconds (57.3–63.45 → 0:57〜1:04), as the player's clock. */
   const span = (x: Question) => ({ from: clock(Math.floor(x.seg[0])), to: clock(Math.ceil(x.seg[1])) });
   const flag = (i: number | null) => ((flagQ = i), (flagOpen = true));
