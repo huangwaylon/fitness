@@ -10,6 +10,9 @@
 # `npm ci` (`prepare`: core.hooksPath .githooks, shared by every worktree). Skipped for a branch delete or nothing new.
 # Emergency bypass: `git push --no-verify` (or SKIP_VERIFY=1), then fix forward.
 [ -n "$SKIP_VERIFY" ] && { echo "pre-push: SKIP_VERIFY set, checks skipped"; exit 0; }
+# (git runs the hook with GIT_DIR set and no GIT_WORK_TREE: a git command in app/ would take app/ for the top of the
+# tree, every file deleted (verify's stamp never written), or not find the repo; from the top, git finds it alone)
+unset GIT_DIR GIT_WORK_TREE GIT_PREFIX
 root=$(git rev-parse --show-toplevel) || exit 1
 zero=0000000000000000000000000000000000000000
 app=0
