@@ -7,7 +7,7 @@
 import { PINNED_DATE, expect, test } from './fixtures.ts';
 import { close } from './nav.ts';
 import { BASE, loaded3d, nav } from './island.ts';
-import { measure, watch, watched, type Probe } from './memory.ts';
+import { hideAndShow, measure, watch, watched, type Probe } from './memory.ts';
 import { roomUp } from './rooms.ts';
 import { fixtureTiles, mapReady, mapsDrawn, openTrip, tripsSheet } from './trips.ts';
 import { fromMenu } from './hud.ts';
@@ -72,6 +72,40 @@ test('the rooms and the home picker, in and out: no WebGL context or window list
   expect(after.ab - first.ab, 'ArrayBuffers (MB)').toBeLessThan(1.5);
   expect(after.nodes - first.nodes, 'DOM nodes alive, attached or not').toBeLessThan(400);
   expect(after.heap - first.heap, 'JS heap (MB)').toBeLessThan(6);
+});
+
+// The rooms' decoded models (components/rooms/roomCaches.ts): the museum's let go of as it's left (a few visits a month,
+// ~200 MB kept for nothing), every room's unused ones as the app goes to the background (iOS ends large backgrounded
+// apps first); a room come back to loads them again.
+test('the rooms\' models: the museum\'s freed as it\'s left, the shop\'s as the app hides; back in, loaded again', async ({ page }) => {
+  type Stats = { loaded: number; used: number; idle: number };
+  const caches = () => page.evaluate(() => (window as unknown as { __roomCaches: () => Record<string, Stats> }).__roomCaches());
+  const loadedIn = (name: string) => page.waitForFunction((n) => ((window as unknown as { __roomCaches?: () => Record<string, Stats> }).__roomCaches?.()[n]?.loaded ?? 0) > 0, name, { timeout: 30_000 });
+  const back = async () => (await nav(page, `${BASE}/${Q}`), await loaded3d(page));
+  await page.goto(Q);
+  await loaded3d(page);
+  for (let i = 0; i < 2; i++) {
+    await nav(page, `${BASE}/museum${Q}`);
+    await roomUp(page, 'museum', { frames: 1 });
+    await loadedIn('museum');
+    await back();
+    expect((await caches()).museum, `the museum left (${i + 1})`).toEqual({ loaded: 0, used: 0, idle: 0 });
+  }
+  // the shop: its furniture and shell kept on the island (back at once) till the app hides
+  await nav(page, `${BASE}/shop${Q}`);
+  await roomUp(page, 'shop', { frames: 1 });
+  await loadedIn('furniture');
+  await back();
+  const kept = await caches();
+  expect(kept.furniture.idle, 'the shop\'s furniture kept on the island').toBeGreaterThan(0);
+  expect(kept.shells.idle).toBe(1);
+  await hideAndShow(page);
+  const hidden = await caches();
+  expect([hidden.furniture, hidden.shells], 'the app hidden').toEqual([{ loaded: 0, used: 0, idle: 0 }, { loaded: 0, used: 0, idle: 0 }]);
+  await nav(page, `${BASE}/shop${Q}`);
+  await roomUp(page, 'shop', { frames: 1 });
+  await loadedIn('furniture');
+  await loadedIn('shells');
 });
 
 // すがた (docs/design.md "すがた"): せってい → すがた, its 3D stage up, two tops worn and いつもの, back

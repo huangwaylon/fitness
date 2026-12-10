@@ -233,7 +233,8 @@ into a newer build once a session (`ui-state/reload.ts`). Cache rules `scripts/h
 ### Frame rate
 ≤ **30** fps (`ui-state/frameRate.ts` FPS) while anything moves, nothing when still; one pacer (`world3d/pace.ts`).
 **At rest** **12** fps (ui-state/frameRate.ts REST_FPS, the island and the museum); critters drop to 12 after 15 s (CRIT_CALM_MS). One renderer
-(`world3d/stage.ts`), models cached page-wide (`world3d/modelCache.ts`).
+(`world3d/stage.ts`), models cached page-wide (`world3d/modelCache.ts`); the rooms' let go of in the background
+(`rooms/roomCaches.ts`), the museum's also as it's left.
 
 ### Buildings
 `world/buildings.ts`, `island/doorOut.ts`: campsite, homes, [museum](#the-museum), [shop](#the-shop). A tap walks in;

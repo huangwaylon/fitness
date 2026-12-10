@@ -22,6 +22,7 @@
 // FILL=1 (a room flow): the room furnished with the starter set first. --snap: heap snapshots at cycle SNAP_AT (default 3; 0: none, the end's whole heap) and the end, diffed by constructor, and the detached DOM nodes counted; --path=<name>: the retainer
 // paths of the first PATHS nodes so named (=<name>: exactly) new since the first snapshot. Read handles: the probe never keeps one (a JSHandle holds what it points at).
 // DESKTOP=1: a desktop's window (the /editor's other layout). TAP=1: press() taps with touch at the element's centre.
+// FPCATS=1 (--webkit): the WebContent footprint's categories at the end, not only their change.
 // Taps in a flow by press() (the page's own click, or TAP's touch), never a locator's action on what the flow leaves: in
 // WebKit too that kept the element (look's すがた page, its WebGL context: +2 a cycle that weren't the app's, 12-10).
 import { chromium, webkit, devices, type CDPSession } from '@playwright/test';
@@ -751,6 +752,8 @@ if (fpCats.length > 1) {
   const [a, b] = [fpCats[0], fpCats[fpCats.length - 1]];
   const grown = Object.keys({ ...a, ...b }).map((k) => [k, ((b[k] ?? 0) - (a[k] ?? 0)) / 1e6] as const).filter(([, d]) => Math.abs(d) >= 1).sort((x, y) => y[1] - x[1]);
   console.log('WebContent footprint by category, warm → end (MB):', grown.map(([k, d]) => `${k} ${d > 0 ? '+' : ''}${d.toFixed(1)}`).join(', '));
+  // (FPCATS=1: the end's own categories, the largest first: what the footprint is, not only how it moved)
+  if (process.env.FPCATS) console.log('WebContent footprint by category at the end (MB):', Object.entries(b).filter(([, v]) => v >= 5e6).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${(v / 1e6).toFixed(1)}`).join(', '));
 }
 // a look swapped (look, clothes): no WebGL context left (the すがた page's renderer let go of: a texture still holding it
 // held the whole page); clothes: the stage's textures no more after the fourth top than after the first (each top's
