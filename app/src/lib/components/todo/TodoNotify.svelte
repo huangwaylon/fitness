@@ -5,66 +5,37 @@
   // Home Screen app; refused: the Settings app; an unsupported browser; a relay without push yet: 準備中). On: テスト通知.
   // Only items whose reminder names this phone's person notify it (the note).
   //   <TodoNotify />
-  import { t, i18n } from '#lib/i18n/index.ts';
-  import { cue } from '#lib/sound/cues.ts';
-  import { pushSupport, type EnableResult, type TestResult } from '#lib/push/phone.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import type { TestResult } from '#lib/push/phone.ts';
+  import { PushToggle } from '../ui/pushToggle.svelte.ts';
   import { pushState, syncPhone, todoPush } from './push.svelte.ts';
 
   /** The stored switch, shared with 編集's opt-in (DueFields) and kept fresh by each opening's refresh. */
   const on = $derived(pushState.phone);
-  let busy = $state(false);
-  let why = $state<EnableResult | null>(null);
-  let tested = $state<TestResult | null>(null);
-  let support = $state(pushSupport());
-  const vapid = $derived(pushState.status?.vapidPublic ?? null);
-  const lang = () => (i18n.locale === 'en' ? 'en' : 'ja');
+  // (the switch's turn and test: ui/pushToggle, as 保養所's)
+  const sw = new PushToggle({
+    on: () => pushState.phone, off: () => (pushState.phone = false), enable: todoPush.enable, disable: todoPush.disable, test: todoPush.test,
+    vapid: () => pushState.status?.vapidPublic ?? null, usable: (s) => s === 'ok' || s === 'denied', enabled: syncPhone, disabled: syncPhone, tried: syncPhone
+  });
   const line = $derived(
-    support === 'install' ? 'pushInstall' : support === 'unsupported' ? 'pushUnsupported' : support === 'denied' ? 'pushDenied'
-      : why === 'soon' ? 'pushSoon' : why === 'failed' ? 'pushFailed' : null
+    sw.support === 'install' ? 'pushInstall' : sw.support === 'unsupported' ? 'pushUnsupported' : sw.support === 'denied' ? 'pushDenied'
+      : sw.why === 'soon' ? 'pushSoon' : sw.why === 'failed' ? 'pushFailed' : null
   );
   const TESTED: Record<TestResult, string> = { sent: 'todo.pushSent', wait: 'todo.pushWait', soon: 'todo.pushSoon', failed: 'todo.pushFailed' };
-  const usable = $derived(support === 'ok' || support === 'denied');
-
-  /** The tap: enable is called at once (its permission prompt must be in the gesture). */
-  function toggle() {
-    if (busy) return;
-    if (on) {
-      cue('toggle-off');
-      pushState.phone = false;
-      why = tested = null;
-      void todoPush.disable().then(syncPhone);
-      return;
-    }
-    if (!usable) return void cue('boop');
-    busy = true;
-    why = tested = null;
-    void todoPush.enable(vapid, lang()).then((r) => {
-      busy = false;
-      syncPhone();
-      why = r;
-      support = pushSupport();
-      cue(r === 'on' ? 'toggle-on' : 'boop');
-    });
-  }
-  async function test() {
-    if (busy) return;
-    busy = true;
-    tested = await todoPush.test(vapid, lang());
-    busy = false;
-    syncPhone();
-  }
+  const usable = $derived(sw.support === 'ok' || sw.support === 'denied');
+  const test = () => void (sw.busy || sw.test());
 </script>
 
 <div class="notify" data-todo-notify>
-  <button type="button" class="prow" role="switch" aria-checked={on} aria-disabled={busy || (!on && !usable) || undefined} aria-describedby="todo-notify-why"
-    data-todo-push={on ? 'on' : 'off'} data-sfx="self" onclick={toggle}>
+  <button type="button" class="prow" role="switch" aria-checked={on} aria-disabled={sw.busy || (!on && !usable) || undefined} aria-describedby="todo-notify-why"
+    data-todo-push={on ? 'on' : 'off'} data-sfx="self" onclick={() => sw.toggle()}>
     <span class="prl">{t('todo.push')}<small id="todo-notify-why">{line ? t(`todo.${line}`) : t('todo.pushNote')}</small></span>
     <span class="sw" aria-hidden="true"><i></i></span>
   </button>
   {#if on}
     <div class="test">
-      <button type="button" class="text-link" data-todo-push-test data-sfx="tick" aria-disabled={busy || undefined} onclick={() => void test()}>{t('todo.pushTest')}</button>
-      {#if tested}<span class="hint" role="status" data-todo-push-tested={tested}>{t(TESTED[tested])}</span>{/if}
+      <button type="button" class="text-link" data-todo-push-test data-sfx="tick" aria-disabled={sw.busy || undefined} onclick={test}>{t('todo.pushTest')}</button>
+      {#if sw.tested}<span class="hint" role="status" data-todo-push-tested={sw.tested}>{t(TESTED[sw.tested])}</span>{/if}
     </div>
   {/if}
 </div>

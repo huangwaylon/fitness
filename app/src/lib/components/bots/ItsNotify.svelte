@@ -10,17 +10,12 @@
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { t, i18n } from '#lib/i18n/index.ts';
-  import { cue } from '#lib/sound/cues.ts';
   import { PUSH_TEST_EVERY_SEC, type ItsPushStatus } from '#lib/its/contract.ts';
-  import { disablePush, enablePush, pushOn, pushSupport, refreshPush, testPush, type EnableResult, type TestResult } from '#lib/its/push.ts';
+  import { disablePush, enablePush, pushOn, pushSupport, refreshPush, testPush } from '#lib/its/push.ts';
+  import { PushToggle } from '../ui/pushToggle.svelte.ts';
 
   /** The Worker's push status (absent: a Worker without push; its key null: push off there). */
   let { push, on = $bindable(pushOn()) }: { push: ItsPushStatus | undefined; on?: boolean } = $props();
-  let busy = $state(false);
-  /** Why the last turn-on didn't take, or null. */
-  let why = $state<EnableResult | null>(null);
-  let tested = $state<TestResult | null>(null);
-  let testing = $state(false);
   /** テスト通知 waits PUSH_TEST_EVERY_SEC after each test (the Worker's rate), counting down on the button. */
   let waitUntil = $state(0);
   let nowMs = $state(Date.now());
@@ -30,18 +25,27 @@
     const id = setInterval(() => (nowMs = Date.now()), 250);
     return () => clearInterval(id);
   });
-  let support = $state(pushSupport());
 
   const vapid = $derived(push?.vapidPublic ?? null);
+  // (the switch's turn and test: ui/pushToggle, as やること's; the countdown, refresh and badge here)
+  const sw = new PushToggle({
+    on: () => on, off: () => (on = false), enable: enablePush, disable: disablePush, test: testPush, vapid: () => vapid,
+    usable: (s) => (s === 'ok' && !!vapid) || s === 'denied', enabled: (r) => (on = r === 'on'),
+    tried: (r) => {
+      nowMs = Date.now();
+      waitUntil = nowMs + PUSH_TEST_EVERY_SEC * 1000;
+      if (r !== 'sent') on = pushOn();
+    }
+  });
   /** The Worker can take a subscription. */
   const ready = $derived(!!vapid);
   const lang = () => (i18n.locale === 'en' ? 'en' : 'ja');
   /** The line under the switch: why it can't be used, or why the last turn-on failed. */
   const line = $derived(
-    support === 'install' ? 'install' : support === 'unsupported' ? 'unsupported' : support === 'denied' ? 'denied' : !ready ? 'soon'
-      : why && why !== 'on' ? why : null
+    sw.support === 'install' ? 'install' : sw.support === 'unsupported' ? 'unsupported' : sw.support === 'denied' ? 'denied' : !ready ? 'soon'
+      : sw.why && sw.why !== 'on' ? sw.why : null
   );
-  const usable = $derived(support === 'ok' && ready);
+  const usable = $derived(sw.support === 'ok' && ready);
 
   // once a mount, with the Worker's key read: the subscription kept fresh (a revoked permission turns it off);
   // `fresh` once that's done (data-its-push-fresh)
@@ -53,59 +57,27 @@
     refreshed = true;
     untrack(() => void refreshPush(key, lang()).then((v) => {
       on = v;
-      support = pushSupport();
+      sw.support = pushSupport();
       fresh = true;
     }));
   });
   // opening 保養所: the app icon's badge (a push set it) goes
   $effect(() => void (navigator as Navigator & { clearAppBadge?: () => Promise<void> }).clearAppBadge?.()?.catch(() => {}));
 
-  /** The tap: enablePush is called at once (its permission prompt must be in the gesture). */
-  function toggle() {
-    if (busy) return;
-    if (on) {
-      cue('toggle-off');
-      on = false;
-      why = tested = null;
-      void disablePush();
-      return;
-    }
-    if (!usable && support !== 'denied') return void cue('boop');
-    busy = true;
-    why = tested = null;
-    const asked = enablePush(vapid, lang());
-    void asked.then((r) => {
-      busy = false;
-      on = r === 'on';
-      why = r;
-      support = pushSupport();
-      cue(on ? 'toggle-on' : 'boop');
-    });
-  }
-
-  async function test() {
-    if (testing || left) return;
-    testing = true;
-    tested = null;
-    tested = await testPush(vapid, lang());
-    testing = false;
-    nowMs = Date.now();
-    waitUntil = nowMs + PUSH_TEST_EVERY_SEC * 1000;
-    if (tested !== 'sent') on = pushOn();
-  }
+  const test = () => void (sw.busy || left || sw.test());
 </script>
 
 <div class="notify" data-its-notify data-its-push-fresh={fresh ? '' : undefined}>
-  <button type="button" class="prow" role="switch" aria-checked={on} aria-disabled={busy || (!on && !usable && support !== 'denied')} aria-describedby={line ? 'its-notify-why' : undefined}
-    data-its-push={on ? 'on' : 'off'} data-sfx="self" onclick={toggle}>
+  <button type="button" class="prow" role="switch" aria-checked={on} aria-disabled={sw.busy || (!on && !usable && sw.support !== 'denied')} aria-describedby={line ? 'its-notify-why' : undefined}
+    data-its-push={on ? 'on' : 'off'} data-sfx="self" onclick={() => sw.toggle()}>
     <span class="prl">{t('its.push.switch')}<small>{t('its.push.hint')}</small></span>
     <span class="sw" aria-hidden="true"><i></i></span>
   </button>
   {#if line}<p class="hint" class:bad={line === 'failed' || line === 'denied'} id="its-notify-why" data-its-push-why={line}><Phrases text={t(`its.push.why.${line}`)} /></p>{/if}
   {#if on}
     <div class="test">
-      <button type="button" class="btn small paper" data-its-push-test data-sfx="tick" aria-disabled={testing || left > 0} data-its-push-wait={left || undefined} onclick={() => void test()}>{left ? t('its.push.testWait', { n: left }) : t('its.push.test')}</button>
-      {#if tested}<p class="hint" class:bad={tested === 'failed'} role="status" data-its-push-tested={tested}><Phrases text={t(`its.push.tested.${tested}`, { n: PUSH_TEST_EVERY_SEC })} /></p>{/if}
+      <button type="button" class="btn small paper" data-its-push-test data-sfx="tick" aria-disabled={sw.busy || left > 0} data-its-push-wait={left || undefined} onclick={test}>{left ? t('its.push.testWait', { n: left }) : t('its.push.test')}</button>
+      {#if sw.tested}<p class="hint" class:bad={sw.tested === 'failed'} role="status" data-its-push-tested={sw.tested}><Phrases text={t(`its.push.tested.${sw.tested}`, { n: PUSH_TEST_EVERY_SEC })} /></p>{/if}
     </div>
   {/if}
   <p class="hint" data-its-push-note><Phrases text={t('its.push.note')} /></p>
