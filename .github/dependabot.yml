@@ -16,8 +16,10 @@ updates:
       fonts:
         patterns: ['@fontsource/*']
         update-types: [minor, patch]
-    # (TypeScript's major alone: svelte-check peers on a range that lags it, so its PR stays red until svelte-check
-    # catches up; Dependabot rebases it weekly and it merges itself once green)
+    # (A red bump, no person: it stays open. Red from an upstream peer range (TypeScript 7's #68, 12-10: svelte-check
+    # peers ^5 || ^6) turns green by itself: the toolchain group's bump of the lagging package changes main's lockfile,
+    # Dependabot rebases the conflicting PR, its checks run again and automerge.yml merges it. Red from our code: the
+    # failing check is the next agent's, as any red run.)
     open-pull-requests-limit: 5
   # the relay Worker: one grouped PR
   - package-ecosystem: npm
