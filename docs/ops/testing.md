@@ -24,8 +24,7 @@ when no frame drew (`simTick`; at rest the 12 fps frames step it).
   docs-check, vitest); `e2e-gate` ×12 (every Chromium logic test, no `@render|@quarantine`, on `scripts/serve-build.ts`,
   split by `e2e/timings.json`; shard 1's build is the `site` artifact). ~5.5 min; 13 of the account's 20 runners.
 - `deploy` (`scripts/deploy-gate.ts`): `site` to Pages, then the live URL must serve it with its CSP within 6 min, else
-  **Deploy not served**. Before it: `deploy-order.ts` (never older over newer), `deploy-quiet.ts` (20 min after the live
-  deploy unless an `Urgent:` trailer or `urgent` dispatch), `deploy-keep.ts` (older hashed files, 3 days, ≤ 3,000),
+  **Deploy not served**. Before it: `deploy-order.ts` (never older over newer), `deploy-keep.ts` (older hashed files, 3 days, ≤ 3,000),
   `relay-first.ts` (≤ 15 min for the relay). `contract/compat.test.ts` pins `LIVE_V`, `LIVE_VS`, `ROOM_PROTOCOL` per `COMPAT`.
 
 After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-render` (advisory),

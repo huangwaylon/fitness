@@ -36,7 +36,7 @@ One page: the parts, how data moves, where the code is, what limits it; detail i
   [runbook §0](ops/runbook.md#0-scheduled-work).
 
 ## Deploys
-Each part deploys by itself (README "Services"): the app by *Deploy UI* after the gate, at most once per 20 min; the
+Each part deploys by itself (README "Services"): the app by *Deploy UI* as soon as its gate is green; the
 relay by *Relay checks* after the test copy's smoke, always before an app that needs it
 ([runbook §1](ops/runbook.md#1-deploy-the-ui), [§8](ops/runbook.md#8-deploy-the-live-relay)).
 

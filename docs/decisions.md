@@ -128,7 +128,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **Test mode, not a demo:** `?demo` only in dev and tests; Workers faked by route mocks ([testing](ops/testing.md#test-mode)).
   Why: e2e tests the shipped build.
 - **Offline shell; updates at safe moments:** precached build; a new deploy at launch or after 5 min away, before the
-  first touch ([backend](backend.md#service-worker)); ≤ 1 deploy per 20 min (`Urgent:` skips). Why: never a reload in use.
+  first touch ([backend](backend.md#service-worker)); every green gate deploys at once (2026-12-10: no batching, no
+  window; a slower first launch is fine). Why: never a reload in use, and fixes live in minutes.
 - **The font:** Zen Maru Gothic 500/700 as our own subsets (`scripts/font-subsets.ts`). Why: six files, not 160.
 - **Japanese first;** English per person (`pref locale`), lazy.
 - **Copy: spaced kana in the world, kanji in the sheets,** one spelling per term ([design](design.md#copy)).

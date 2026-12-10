@@ -39,7 +39,7 @@ jobs:
           path: site
           persist-credentials: false
 
-      # (the commit actually deployed, which a green Deploy UI run isn't always: its quiet window defers some)
+      # (the commit actually deployed, which a green Deploy UI run isn't always: a newer run's deploy may replace it)
       - name: The fitness commit live on its site
         id: fitness
         env:
