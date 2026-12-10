@@ -1,0 +1,240 @@
+{
+ "v": 1,
+ "at": 1796862818072,
+ "verdict": "healthy",
+ "reasons": [],
+ "run": {
+  "id": 48439254870,
+  "url": "https://github.com/huangwaylon/fitness/actions/runs/48439254870",
+  "event": "workflow_dispatch",
+  "round": 1,
+  "result": "published",
+  "startedAt": 1796862191000,
+  "endedAt": 1796862560549,
+  "shardsDone": 20,
+  "shardsTotal": 20
+ },
+ "next": 1797356460000,
+ "dataset": {
+  "tag": "kalori-2026-12-10",
+  "date": "2026-12-10",
+  "url": "https://github.com/huangwaylon/fitness/releases/tag/kalori-2026-12-10",
+  "items": 63411,
+  "shops": 470,
+  "ended": 5266,
+  "dropped": {
+   "no_values": 0,
+   "long_name": 0,
+   "range": 11,
+   "implausible": 13,
+   "off_product": 58,
+   "duplicate": 0,
+   "near_duplicate": 671,
+   "takeout_twin": 130,
+   "retired": 0,
+   "name_density": 10,
+   "over_pack": 17
+  }
+ },
+ "diff": {
+  "added": 2303,
+  "gone": 2104,
+  "renamed": 0,
+  "valuesChanged": 269,
+  "estChanged": 82,
+  "endedChanged": 2621,
+  "itemsDelta": 2219,
+  "shares": {
+   "added": 0.03937,
+   "gone": 0.03597,
+   "valuesChanged": 0.0046,
+   "estChanged": 0.0014
+  },
+  "limits": {
+   "added": 0.025,
+   "gone": 0.015,
+   "valuesChanged": 0.01,
+   "estChanged": 0.005
+  },
+  "tripped": [
+   {
+    "code": "band_added",
+    "key": "added",
+    "share": 0.03937,
+    "limit": 0.025
+   },
+   {
+    "code": "band_gone",
+    "key": "gone",
+    "share": 0.03597,
+    "limit": 0.015
+   },
+   {
+    "code": "band_ended",
+    "key": "ended",
+    "share": 0.0448,
+    "limit": 0.010666666666666666
+   },
+   {
+    "code": "band_items",
+    "key": "items",
+    "share": 0.03793,
+    "limit": 0.02
+   }
+  ]
+ },
+ "coverage": {
+  "complete": true,
+  "fetched": 58526,
+  "discovered": 59110,
+  "shopsTracked": 470,
+  "noNutrition": 0,
+  "failed": 0
+ },
+ "merge": {
+  "sha": "84bff15baa93ad1752cf68bd76337ef36bcb8fbc",
+  "deploy": "ok",
+  "pr": null
+ },
+ "alert": {
+  "text": "merged past the bands (added, gone, ended, items): the run's summary has the gates",
+  "since": 1796862560549,
+  "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/48439254870",
+  "prUrl": null,
+  "issueUrl": null
+ },
+ "history": [
+  {
+   "t": 1794725193988,
+   "result": "merged",
+   "tag": "kalori-2026-11-15-2",
+   "added": 0,
+   "gone": 0,
+   "valuesChanged": 0,
+   "endedChanged": 0,
+   "ms": 837988,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/43685915601"
+  },
+  {
+   "t": 1794942090383,
+   "result": "merged",
+   "tag": "kalori-2026-11-17",
+   "added": 302,
+   "gone": 383,
+   "valuesChanged": 0,
+   "endedChanged": 389,
+   "ms": 980383,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/44151213298"
+  },
+  {
+   "t": 1795547673947,
+   "result": "failed",
+   "tag": null,
+   "added": 0,
+   "gone": 0,
+   "valuesChanged": 0,
+   "endedChanged": 0,
+   "ms": 1762947,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/45462892831"
+  },
+  {
+   "t": 1795572612562,
+   "result": "failed",
+   "tag": "kalori-2026-11-25",
+   "added": 3612,
+   "gone": 1514,
+   "valuesChanged": 5,
+   "endedChanged": 1547,
+   "ms": 468562,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/45530071390"
+  },
+  {
+   "t": 1795617066238,
+   "result": "failed",
+   "tag": null,
+   "added": 3612,
+   "gone": 1514,
+   "valuesChanged": 5,
+   "endedChanged": 1547,
+   "ms": 242238,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/45634188559"
+  },
+  {
+   "t": 1795617440863,
+   "result": "held",
+   "tag": "kalori-2026-11-25-2",
+   "added": 3612,
+   "gone": 1514,
+   "valuesChanged": 5,
+   "endedChanged": 1547,
+   "ms": 238863,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/45635337105"
+  },
+  {
+   "t": 1796152777542,
+   "result": "held",
+   "tag": "kalori-2026-12-01",
+   "added": 2313,
+   "gone": 1352,
+   "valuesChanged": 6,
+   "endedChanged": 1406,
+   "ms": 2067542,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/46718398513"
+  },
+  {
+   "t": 1796224148042,
+   "result": "failed",
+   "tag": null,
+   "added": 0,
+   "gone": 0,
+   "valuesChanged": 0,
+   "endedChanged": 0,
+   "ms": 1900042,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/46904750989"
+  },
+  {
+   "t": 1796280802880,
+   "result": "merged",
+   "tag": "kalori-2026-12-03",
+   "added": 3522,
+   "gone": 1380,
+   "valuesChanged": 7,
+   "endedChanged": 1444,
+   "ms": 1376880,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/47050543726"
+  },
+  {
+   "t": 1796757435751,
+   "result": "failed",
+   "tag": null,
+   "added": 0,
+   "gone": 0,
+   "valuesChanged": 0,
+   "endedChanged": 0,
+   "ms": 1924751,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/48133947247"
+  },
+  {
+   "t": 1796785692864,
+   "result": "failed",
+   "tag": null,
+   "added": 0,
+   "gone": 0,
+   "valuesChanged": 0,
+   "endedChanged": 0,
+   "ms": 880864,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/48216652389"
+  },
+  {
+   "t": 1796862560549,
+   "result": "merged",
+   "tag": "kalori-2026-12-10",
+   "added": 2303,
+   "gone": 2104,
+   "valuesChanged": 269,
+   "endedChanged": 2621,
+   "ms": 369549,
+   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/48439254870"
+  }
+ ]
+}
