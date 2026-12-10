@@ -138,8 +138,12 @@ ARCHIVE_RELEASE = "dumps-test"
 ARCHIVE_RECIPIENT = "age18lxeem3mkp978qr7pm7r5sdd6qktv5z6rt2qfmjm8p7weufcypcqxsj6vu"
 VAPID_PUBLIC = "BF4wAVL_Tio7Tnlvwk5Vh9DOpXQdOJ_bdlo8EqcNUkLZXjUuTHtzX3ekqG2VrmXyoZX5GqNXEd2BA-6tOnD00g4"
 PLACES_LIST = "a3yCJpEiSAOfjK8l36rPGA"
-# its reads share the account's 5M a day with production's: its optional reads stop at 55 % of them (2.75M: with production's ~0.2M a day still under its 60 % shed, log.ts SHED_PCT; raised from 10 on 2026-12-08, the user: use the quota, production is light)
-READS_SHED_PCT = "55"
+# its reads share the account's 5M a day with production's (log.ts SHED_PCT 75 of the account's): with Cloudflare's
+# account figure (CF_ANALYTICS_TOKEN, not set here yet) its optional reads stop at 60 % of the account's, before
+# production's; without it, at 20 % (1M) of its own (READS_OWN_SHED_PCT: 75 % + 20 % stays under the wall; its peak
+# 0.73M). Till 2026-12-10: 55 % of its own beside production's 60 % of its own, 5.75M at worst.
+READS_SHED_PCT = "60"
+READS_OWN_SHED_PCT = "20"
 # and its writes the account's 100k a day (it sees only its own): past 20 % its log keeps only errors and its optional
 # work stops (log.ts WRITE_SHED_PCT: 80, of the account's)
 WRITES_SHED_PCT = "20"

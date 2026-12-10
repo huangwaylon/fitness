@@ -34,8 +34,12 @@ export interface LogIO {
   keys: Keys;
   now(): number;
   /** The share of READS_DAY past which the optional reads are refused (reads(): the account's quota is shared by the
-   *  test copy, which sets a lower one; default SHED_PCT). */
+   *  test copy, which sets a lower one so it yields first; default SHED_PCT). */
   shedPct?: number;
+  /** The share for this copy's own count, while Cloudflare's account figure isn't known (no CF_ANALYTICS_TOKEN, or not
+   *  read yet); default shedPct. The test copy has no token yet: its own reads alone, kept low so the account's
+   *  stays under the wall beside production's (75 % of the account + 20 % own = 95 % at worst). */
+  ownShedPct?: number;
   /** The share of ROWS_DAY past which the log keeps only errors and the optional work is refused (writes(); the test
    *  copy, which sees only its own rows, sets a lower one; default WRITE_SHED_PCT). */
   writeShedPct?: number;
@@ -62,16 +66,19 @@ export const CAPS_SAVE_MS = 10_000;
 /** The Free plan's rows written and read a day, the account's (every Durable Object's). */
 export const ROWS_DAY = 100_000;
 const READS_DAY = 5_000_000;
-/** Past this share of READS_DAY (the log's and the record's, today UTC) the optional reads are refused (`budget`): the
- *  logs and their report, dumps, the places' upkeep, the health stats' scan. The phones' /api, ingest and the room never
- *  are. 2026-11-25: the account hit the Free plan's 5M at 04:00 JST and every Durable Object threw till 09:00 (agents'
- *  log scans 1.9M, the test copy's smokes 1.4M, the record 1.7M). */
-export const SHED_PCT = 60;
+/** Past this share of READS_DAY (the account's, every Durable Object's, as Cloudflare last said with this copy's own
+ *  since; not known, this copy's own: reads()) the optional reads are refused (`budget`): the logs and their report,
+ *  dumps, the places' upkeep, the health stats' scan. The phones' /api, ingest and the room never are. 2026-11-25: the
+ *  account hit the Free plan's 5M at 04:00 JST and every Durable Object threw till 09:00 (agents' log scans 1.9M, the
+ *  test copy's smokes 1.4M, the record 1.7M). Till 2026-12-10 each copy counted only its own (60 % here + the test's
+ *  55 % = 5.75M, the bots in neither); now one account figure, the test copy yielding first (READS_SHED_PCT 60). */
+export const SHED_PCT = 75;
 /** Past this share of ROWS_DAY written (the account's when known: writes()) the log keeps only errors and the optional
  *  work is refused (`shed`). The account's 100k a day is shared by the test copy and the bots; DO writes fail past it. */
 export const WRITE_SHED_PCT = 80;
-/** The log's own reads a day past which its queries alone are refused (a 30-day report reads every row of the window). */
-export const LOG_READS_MAX = 1_000_000;
+/** The log's own reads a day past which its queries alone are refused (a 30-day report reads every row of the window;
+ *  1M till 2026-12-10, when the account guard above became the backstop and a page stopped re-reading its window). */
+export const LOG_READS_MAX = 2_000_000;
 /** A query's rows at most. */
 const QUERY_MAX = 1_000;
 const WORD = /^[\w.-]{1,40}$/;
@@ -138,8 +145,9 @@ export class LogCore {
   private day = '';
   private caps = new Map<Bucket, number>();
   private rw: RowsWritten = { ...NO_ROWS };
-  /** The account's rows written today as Cloudflare last said (logObject.ts), and this copy's own then. */
+  /** The account's rows written and read today as Cloudflare last said (logObject.ts), and this copy's own then. */
   private acct = { day: '', n: 0, own: 0 };
+  private acctR = { day: '', n: 0, own: 0 };
   /** The buckets counted since their rows were last written, and when that was. */
   private dirty = new Set<Bucket>();
   private savedAt = 0;
@@ -226,22 +234,27 @@ export class LogCore {
     this.read('rLog', t.rr);
   }
 
-  /** Today's rows read (the log's and the record's) against READS_DAY: `rshed` past the shed share (the optional reads
-   *  refused), `shed` that or past the write guard's (writes(): the optional work refused), `logsShed` past the read
-   *  share or LOG_READS_MAX of the log's own (its queries refused). No SQL: in memory. */
+  /** Today's rows read against READS_DAY: the account's (as Cloudflare last said, with this copy's own since) or, not
+   *  known, this copy's own (the log's and the record's); `rshed` past the shed share (the optional reads refused),
+   *  `shed` that or past the write guard's (writes(): the optional work refused), `logsShed` past the read share or
+   *  LOG_READS_MAX of the log's own (its queries refused). No SQL: in memory. */
   reads(): { n: number; pct: number; shed: boolean; rshed: boolean; logsShed: boolean } {
-    this.today();
+    const day = this.today();
     this.tally();
-    const n = this.rw.rLog + this.rw.rStore, pct = Math.round((n / READS_DAY) * 1000) / 10;
-    const rshed = (n / READS_DAY) * 100 >= (this.io.shedPct ?? SHED_PCT);
+    const own = this.rw.rLog + this.rw.rStore;
+    const known = this.acctR.day === day;
+    const n = Math.max(own, known ? this.acctR.n + own - this.acctR.own : 0), pct = Math.round((n / READS_DAY) * 1000) / 10;
+    const share = this.io.shedPct ?? SHED_PCT;
+    const rshed = (n / READS_DAY) * 100 >= (known ? share : (this.io.ownShedPct ?? share));
     return { n, pct, shed: rshed || this.writes().shed, rshed, logsShed: rshed || this.rw.rLog >= LOG_READS_MAX };
   }
 
-  /** The account's rows written today (UTC `day`) as Cloudflare says (logObject.ts, a few minutes behind). */
-  account(day: string, n: number): void {
-    if (day !== this.today() || !(n >= 0)) return;
+  /** The account's rows written (and read) today (UTC `day`) as Cloudflare says (logObject.ts, a few minutes behind). */
+  account(day: string, n: number, read?: number): void {
+    if (day !== this.today()) return;
     this.tally();
-    this.acct = { day, n, own: this.rw.log + this.rw.store + this.rw.room };
+    if (n >= 0) this.acct = { day, n, own: this.rw.log + this.rw.store + this.rw.room };
+    if (typeof read === 'number' && read >= 0) this.acctR = { day, n: read, own: this.rw.rLog + this.rw.rStore };
   }
 
   /** Today's rows written against ROWS_DAY: the account's (as Cloudflare last said, with this copy's own since) or, not
@@ -401,10 +414,13 @@ export class LogCore {
     const now = this.io.now();
     // (until: a burst of over 1,000 events in one ms runs its ids into the next ms)
     const since = typeof q.since === 'number' ? q.since : now - DAY, until = typeof q.until === 'number' ? q.until : now + DAY;
+    // (one bound each way, the page's cursor folded in: SQLite seeks on one lower and one upper bound of the key and
+    // only filters by the others, so `id >= since AND id > after` read every row from `since` on each page, a window's
+    // pages ~n²/2 rows: a 30-day dump of 31k rows read ~528k, 2026-12-10)
+    const lo = Math.max(since * 1000, typeof q.after === 'number' ? Math.floor(q.after) + 1 : 0);
+    const hi = typeof q.before === 'number' ? Math.min(until * 1000, Math.ceil(q.before)) : until * 1000;
     const where: string[] = ['id >= ?', 'id < ?'];
-    const b: Bind[] = [since * 1000, until * 1000];
-    if (typeof q.after === 'number') where.push('id > ?'), b.push(q.after);
-    if (typeof q.before === 'number') where.push('id < ?'), b.push(q.before);
+    const b: Bind[] = [lo, hi];
     if (typeof q.lvl === 'number') where.push('lvl >= ?'), b.push(q.lvl);
     const byEv = typeof q.ev === 'string' && !!q.ev;
     if (byEv) {

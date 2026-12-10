@@ -104,6 +104,32 @@ describe('the relay’s events, the query, retention', () => {
     expect([p1.rows.length, evs({ after: p1.next! })]).toEqual([2, ['js.error', 'api.ok', 'req']]);
   });
 
+  it('pages on one bound each way: the cursor folded into the window, so a page seeks to it (not from `since` each time)', () => {
+    const seen: [string, unknown[]][] = [];
+    const spy = { exec: (q: string, ...b: (string | number | null)[]) => (/^SELECT \* FROM log/.test(q) && seen.push([q, b]), db.sql.exec(q, ...b)) } as unknown as Sql;
+    const lg = new LogCore({ sql: spy, tx: db.tx, keys, now: () => now });
+    for (let i = 0; i < 5; i++) lg.add([{ e: 'req', l: 1, d: { st: 'ok' } }]), (now += 1);
+    const all: string[] = [];
+    let after: number | undefined;
+    for (;;) {
+      const p = lg.query({ since: 0, limit: 2, ...(after ? { after } : {}) });
+      all.push(...p.rows.map((r) => String(r.id)));
+      if (!p.next) break;
+      after = p.next;
+    }
+    expect(new Set(all).size).toBe(5);
+    for (const [q, b] of seen) {
+      expect(q.match(/\bid [<>]=? \?/g)).toEqual(['id >= ?', 'id < ?']);
+      expect(b.length).toBe(3);
+    }
+    // (a later page's lower bound is its cursor + 1; newest first, the upper bound is `before`)
+    expect(seen.slice(1).map(([, b]) => Number(b[0]))).toEqual(all.filter((_, i) => i % 2 === 1).slice(0, 2).map((id) => Number(id) + 1));
+    seen.length = 0;
+    const top = lg.query({ since: 0, desc: true, limit: 2 });
+    lg.query({ since: 0, desc: true, limit: 2, before: top.next! });
+    expect(Number(seen[1][1][1])).toBe(top.next);
+  });
+
   it('prunes past 30 days in chunks, and the batch ids past two; stats count the window', () => {
     log.ingestText(batch([ev('js.error', {}, 3), ev('app.show', {}, 2)]));
     now += (LOG_KEEP_DAYS + 1) * DAY;
@@ -199,6 +225,37 @@ describe('the relay’s events, the query, retention', () => {
     const test = new LogCore({ sql: db.sql, tx: db.tx, keys, now: () => now, writeShedPct: 20 });
     test.meter({ rw: 20_000 });
     expect(test.writes().shed).toBe(true);
+  });
+
+  it('the read guard is the account\'s (2026-12-10: each copy counted only its own, 60 % + the test\'s 55 % past the 5M wall, the bots in neither): Cloudflare\'s figure with this copy\'s own since, else its own', () => {
+    const day = new Date(now).toISOString().slice(0, 10);
+    const base = log.reads().n;
+    expect(log.reads()).toMatchObject({ rshed: false });
+    // the other objects' reads (the test copy, the bots, a scan the cursors missed) count
+    log.account(day, -1, SHED_PCT * 50_000 - 1_000);
+    expect(log.reads()).toMatchObject({ rshed: false });
+    expect(log.writes()).toMatchObject({ n: 0 }); // (no written figure given: the write guard's own)
+    log.meter({ rr: 1_000 });
+    expect(log.reads()).toMatchObject({ rshed: true, shed: true, logsShed: true });
+    expect(log.reads().n - SHED_PCT * 50_000).toBeLessThan(50);
+    // a lower figure than this copy's own never lowers it; another day's is none
+    log.account(day, -1, 10);
+    expect(log.reads().n - base).toBeLessThan(1_100);
+    log.account('2000-01-01', -1, 4_900_000);
+    expect(log.reads().rshed).toBe(false);
+    // the test copy yields first, on the same account figure
+    const test = new LogCore({ sql: db.sql, tx: db.tx, keys, now: () => now, shedPct: 60 });
+    test.account(day, -1, 3_000_000);
+    expect([test.reads().rshed, SHED_PCT > 60]).toEqual([true, true]);
+    // no account figure (the test copy without a token): its own reads against its own, lower share
+    const lone = new LogCore({ sql: db.sql, tx: db.tx, keys, now: () => now, shedPct: 60, ownShedPct: 20 });
+    lone.meter({ rr: 999_000 });
+    expect(lone.reads().rshed).toBe(false);
+    lone.meter({ rr: 2_000 });
+    expect(lone.reads().rshed).toBe(true);
+    lone.account(day, -1, 1_500_000);
+    expect(lone.reads().rshed).toBe(false); // (the account's 1.5M of 60 %: its own share no more)
+    expect(LOG_READS_MAX).toBe(2_000_000);
   });
 
   it('an event\'s rows by its index (log_ev): an exact name and a prefix read only theirs', () => {

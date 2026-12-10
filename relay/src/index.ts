@@ -39,6 +39,8 @@ export interface Env {
   LOG_OFF?: string;
   /** The share of the day's 5M rows read past which optional reads are refused (log.ts SHED_PCT; the test copy's lower). */
   READS_SHED_PCT?: string;
+  /** The test copy's share of its own reads while the account's figure isn't known (log.ts LogIO.ownShedPct). */
+  READS_OWN_SHED_PCT?: string;
   /** The share of the day's 100k rows written past which the log keeps only errors and the optional work is refused
    *  (log.ts WRITE_SHED_PCT; the test copy's lower: it sees only its own rows). */
   WRITES_SHED_PCT?: string;

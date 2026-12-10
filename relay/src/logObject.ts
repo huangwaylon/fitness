@@ -23,6 +23,7 @@ export class IslandLog extends DurableObject<Env> {
       now: () => Date.now(),
       // (the test copy's lower: its reads share the account's quota with production's)
       shedPct: Number(env.READS_SHED_PCT) || undefined,
+      ownShedPct: Number(env.READS_OWN_SHED_PCT) || undefined,
       writeShedPct: Number(env.WRITES_SHED_PCT) || undefined
     });
     // the daily prune: armed whenever it isn't (a first start, an alarm that failed for good)
@@ -44,7 +45,7 @@ export class IslandLog extends DurableObject<Env> {
     }, Math.max(0, at - Date.now()));
   }
 
-  /** The account's rows written today, asked of Cloudflare in the background (at most every USAGE_TTL_MS). */
+  /** The account's rows written and read today, asked of Cloudflare in the background (at most every USAGE_TTL_MS). */
   private usageAt = 0;
   private usage(): void {
     const token = this.env.CF_ANALYTICS_TOKEN;
@@ -52,8 +53,8 @@ export class IslandLog extends DurableObject<Env> {
     this.usageAt = Date.now();
     this.ctx.waitUntil(cfUsage(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token, timeoutMs: USAGE_BG_TIMEOUT_MS, log: (e) => void this.core.add([e]) })
       .then((u) => {
-        const w = u.limits.find((l) => l.k === 'doWrite');
-        if (u.day && w) this.core.account(u.day, w.used);
+        const w = u.limits.find((l) => l.k === 'doWrite'), r = u.limits.find((l) => l.k === 'doRead');
+        if (u.day && (w || r)) this.core.account(u.day, w ? w.used : -1, r?.used);
       }, () => {}));
   }
 

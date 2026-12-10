@@ -87,9 +87,15 @@ App lacks Issues).
 ### The rows-read budget (the account's 5M a day)
 Past 5M every Durable Object throws until midnight UTC (the phones go offline). Heavy readers: long log scans, the
 record, smokes against the test copy (same quota: keep it to a few rows).
-- **The guard** (log.ts `reads`, `SHED_PCT` 60; test copy `READS_SHED_PCT` 55): past it optional admin ops get **429
-  `budget`** (all but storeObject.ts's `essential` ones), the places tick waits, `/health/log` skips its scan (`shed`);
-  `logs` also stops past `LOG_READS_MAX` (1M). Phones' `/api`, ingest and the room are never refused.
+- **The guard** (log.ts `reads`): on the **account's** rows read, as Cloudflare last said (the write guard's GraphQL
+  reply, every 10 min) plus this copy's own since; production at `SHED_PCT` 75, the test copy at `READS_SHED_PCT` 60
+  (it yields first). Without the account figure (no `CF_ANALYTICS_TOKEN`: the test copy today) a copy's own reads against
+  `READS_OWN_SHED_PCT` (test 20). Past it optional admin ops get **429 `budget`** (all but storeObject.ts's `essential`
+  ones), the places tick waits, `/health/log` skips its scan (`shed`); `logs` also stops past `LOG_READS_MAX` (2M of
+  the log's own). Phones' `/api`, ingest and the room are never refused. (Till 12-10 each copy counted only its own: 60 %
+  + 55 % overcommitted the wall; the cursors also missed most of a long scan's reads.)
+- **A `logs` page** seeks to its cursor (log.ts `query`: one lower bound, `max(since, after + 1)`). Till 12-10 each page
+  re-read the window from `since`: a 30-day dump of 31k rows cost ~528k reads.
 - Per object: GraphQL `durableObjectsPeriodicGroups` (never print the token). At a glance: ボット → Jobs → **Daily
   limits (Cloudflare)** (the relay with `CF_ANALYTICS_TOKEN`, 10 min cached; amber 60 %, red 85 %: [bots.md](../bots.md)).
 
