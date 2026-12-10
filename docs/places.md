@@ -4,7 +4,7 @@ Our Google Maps list (~3,400 places) as a searchable map. The list lives on the 
 places"); payload `contract/places.ts`; code `lib/places/`, `components/places/`.
 
 ## Entry
-The menu's 地図 (`places` in `contract/menu.ts`): a full sheet in its own chunk, not kept between openings.
+The menu's 地図 (`places` in `ui-state/menuGrid.ts`): a full sheet in its own chunk, not kept between openings.
 
 ## Data
 `lib/places/store.svelte.ts`: the phone's copy (IndexedDB `island-places`), then `GET /places?since=<ver>` deltas, at

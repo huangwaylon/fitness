@@ -156,9 +156,11 @@ export interface PlacesPayload {
     cat: PlaceCat[];
     sub: string[];
     added: number[];
-    hours: (Period[] | null)[];
+    /** (a relay from before R9c CT-L6's second step only) */
+    hours?: (Period[] | null)[];
     tz: string[];
-    web: string[];
+    /** (as `hours`) */
+    web?: string[];
     note?: string[];
     by?: number[];
     /** Google's details (older relays: absent; older builds ignore it). */
@@ -194,10 +196,12 @@ export function placesPayloadOf(j: unknown): PlacesPayload | null {
   if (!isRec(j) || j.v !== PLACES_V || !isNum(j.ver) || typeof j.full !== 'boolean' || !isNum(j.n) || !isRec(j.cols)) return null;
   if (!(j.syncedAt === null || isNum(j.syncedAt)) || !isStrArr(j.gone, (j.gone as unknown[] | undefined)?.length ?? -1)) return null;
   const c = j.cols, n = j.n;
-  for (const k of ['id', 'name', 'addr', 'sub', 'tz', 'web'] as const) if (!isStrArr(c[k], n)) return null;
+  for (const k of ['id', 'name', 'addr', 'sub', 'tz'] as const) if (!isStrArr(c[k], n)) return null;
+  // (`hours` and `web`, always null and '' since 2026-11-24: read when sent, a relay without them taken, R9c CT-L6)
+  if (c.web !== undefined && !isStrArr(c.web, n)) return null;
   for (const k of ['lat', 'lng', 'added'] as const) if (!isNumArr(c[k], n)) return null;
   if (!Array.isArray(c.cat) || c.cat.length !== n || !c.cat.every(isPlaceCat)) return null;
-  if (!Array.isArray(c.hours) || c.hours.length !== n || !c.hours.every((h) => h === null || (Array.isArray(h) && h.every(isPeriod)))) return null;
+  if (c.hours !== undefined && (!Array.isArray(c.hours) || c.hours.length !== n || !c.hours.every((h) => h === null || (Array.isArray(h) && h.every(isPeriod))))) return null;
   if (c.note !== undefined && !isStrArr(c.note, n)) return null;
   if (c.by !== undefined && !isNumArr(c.by, n)) return null;
   // (a det that fails its check is read as none: one odd field never costs the list)
@@ -213,7 +217,7 @@ export function placesPayloadOf(j: unknown): PlacesPayload | null {
 function placeRows(p: PlacesPayload): Place[] {
   const c = p.cols, out: Place[] = [];
   for (let i = 0; i < p.n; i++) {
-    const r: Place = { id: c.id[i], name: c.name[i], lat: c.lat[i], lng: c.lng[i], addr: c.addr[i], cat: c.cat[i], sub: c.sub[i], added: c.added[i], hours: c.hours[i], tz: c.tz[i], web: c.web[i] };
+    const r: Place = { id: c.id[i], name: c.name[i], lat: c.lat[i], lng: c.lng[i], addr: c.addr[i], cat: c.cat[i], sub: c.sub[i], added: c.added[i], hours: c.hours?.[i] ?? null, tz: c.tz[i], web: c.web?.[i] ?? '' };
     if (c.note) r.note = c.note[i];
     if (c.by) r.by = c.by[i];
     if (c.det) r.det = c.det[i];

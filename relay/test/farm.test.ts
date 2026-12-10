@@ -85,11 +85,10 @@ describe('the shared field in the record', () => {
     expect(send('A', 'farm', { ops: [{ o: 'water', p: P1, n: 1 }] })).toEqual({ ok: false, error: 'bad_request' });
   });
 
-  it('an older build’s {d, ops} is taken (its day dropped), judged at the record’s time, whatever day it names', () => {
+  it('an older build’s {d, ops}: refused (R9c CT-L6; a stored one still read, farmOf)', () => {
     starts('A', 'tomato', 1);
-    expect(send('A', 'farm', { d: '2026-09-01', ops: [plant(P1)] })).toEqual({ ok: true });
-    expect(rows()).toEqual([{ ops: [plant(P1)] }]);
-    expect(send('A', 'farm', { d: '2026-12-31', ops: [harvest(P1)] })).toEqual(refused('farm unripe')); // unripe now
+    expect(send('A', 'farm', { d: '2026-09-01', ops: [plant(P1)] })).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(rows()).toEqual([]);
   });
 
   it('shared plots: B harvests A’s plant (the produce B’s), anyone waters, G digs it up (the start G’s)', () => {

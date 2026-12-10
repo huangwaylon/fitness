@@ -34,6 +34,9 @@ describe('the payload', () => {
     expect(applyPlaces([], odd).map((r) => r.det)).toEqual([{ at: 1, hours: null }, null]);
     const { det: _d, ...cols } = p.cols;
     expect(applyPlaces([], placesPayloadOf({ ...p, cols })!)[0]).not.toHaveProperty('det');
+    // a relay without the retired `hours` and `web` columns: read as null and '' (R9c CT-L6)
+    const { hours: _h, web: _w, ...rest } = p.cols;
+    expect(applyPlaces([], placesPayloadOf({ ...p, cols: rest })!)[0]).toMatchObject({ hours: null, web: '' });
   });
   it('photo tokens: a link’s base read, a sized URL made, a /places/pics answer checked', () => {
     const t = 'A'.repeat(40);

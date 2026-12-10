@@ -377,19 +377,10 @@ describe('events', () => {
     expect(events().map((r) => r[1])).toEqual(['l3']);
   });
 
-  it("the menu's order: a row per person, the last one wins (null: the default); a malformed one refused", () => {
-    expect(a('event', ev('o1', 'pref', { key: 'menuOrder', value: ['english', 'travel', 'bots'] }))).toEqual({ ok: true });
-    expect(b('event', ev('o2', 'pref', { key: 'menuOrder', value: ['hiking', 'bells'] }))).toEqual({ ok: true });
-    expect(a('event', ev('o3', 'pref', { key: 'menuOrder', value: null }))).toEqual({ ok: true });
-    expect(events().map((r) => [r[1], (r[3] as { value: unknown }).value])).toEqual([['o2', ['hiking', 'bells']], ['o3', null]]);
-    for (const [i, value] of [[], ['english', 'english'], ['shop'], ['settings'], 'english', [1]].entries())
-      expect(a('event', ev(`bad${i}`, 'pref', { key: 'menuOrder', value })), JSON.stringify(value)).toMatchObject({ ok: false, error: 'bad_request' });
-    expect(events().map((r) => r[1])).toEqual(['o2', 'o3']);
-    // the hidden pills: their own row; 設定 and ベル never
-    expect(a('event', ev('h1', 'pref', { key: 'menuHidden', value: ['bots'] }))).toEqual({ ok: true });
-    for (const [i, value] of [[], ['settings'], ['bells'], ['bots', 'bells'], ['bots', 'bots']].entries())
-      expect(a('event', ev(`badh${i}`, 'pref', { key: 'menuHidden', value })), JSON.stringify(value)).toMatchObject({ ok: false, error: 'bad_request' });
-    expect(events().map((r) => r[1])).toEqual(['o2', 'o3', 'h1']);
+  it("the menu's retired order and hidden pills: refused (one fixed grid since 2026-11-25; R9c CT-L6)", () => {
+    expect(a('event', ev('o1', 'pref', { key: 'menuOrder', value: ['english', 'travel', 'bots'] }))).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(a('event', ev('h1', 'pref', { key: 'menuHidden', value: ['bots'] }))).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(events()).toEqual([]);
   });
 
   it('decor keeps each item’s latest op: a beaten op is a duplicate, a removal final, a new item past the cap refused', () => {

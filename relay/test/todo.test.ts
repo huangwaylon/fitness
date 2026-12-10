@@ -80,9 +80,9 @@ describe('やること in the record', () => {
     for (const d of bad) expect(send('A', d), JSON.stringify(d)).toMatchObject({ ok: false, error: 'bad_request' });
   });
 
-  it('an older build’s list or list item op is acknowledged and dropped, never kept', () => {
-    expect(send('A', { id: 'dlist01', at: at(), title: '買い物', ord: 0 })).toMatchObject({ ok: true, duplicate: true });
-    expect(send('B', { id: 'ditem01', at: at(), list: 'dlist01', text: '牛乳', ord: 0, done: 0 })).toMatchObject({ ok: true, duplicate: true });
+  it('an older build’s list or list item op is refused, never kept (R9c CT-L6)', () => {
+    expect(send('A', { id: 'dlist01', at: at(), title: '買い物', ord: 0 })).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(send('B', { id: 'ditem01', at: at(), list: 'dlist01', text: '牛乳', ord: 0, done: 0 })).toMatchObject({ ok: false, error: 'bad_request' });
     expect(rows()).toEqual([]);
   });
 

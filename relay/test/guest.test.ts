@@ -179,7 +179,6 @@ describe('the record and the guest', () => {
       ev('y3', 'pref', { key: 'exerciseGoal', value: 30 }),
       ev('y4', 'trip_note', { trip: 'okinawa', at: T0, v: { ref: 'ABC123' } }),
       ev('y5', 'wtask', { id: 't1', at: T0, c: T0, title: 'venue', cat: 'party' }),
-      ev('y6', 'pref', { key: 'menuOrder', value: ['english'] }),
       ev('y7', 'spend', { spendId: 'gs1', item: 'snack', bells: 40 }),
       ev('y8', 'spend_void', { spendId: 'gs1' }),
       ev('y9', 'harvest', { week: '2026-10-26' })
@@ -198,13 +197,11 @@ describe('the record and the guest', () => {
       ev('g4', 'island', island),
       ev('g5', 'pref', { key: 'weatherMode', value: 'game' }),
       ev('g6', 'decor', { sc: 'h', id: 'hG', at: T0, m: 'log' }),
-      ev('g6l', 'pref', { key: 'seasonLook', value: { event: 'halloween', tod: null } }),
-      ev('g6m', 'pref', { key: 'menuOrder', value: ['english', 'travel'] }),
-      ev('g6h', 'pref', { key: 'menuHidden', value: ['hiking'] })
+      ev('g6l', 'pref', { key: 'seasonLook', value: { event: 'halloween', tod: null } })
     ] });
-    expect(r.results.map((x: { ok: boolean; error?: string }) => x.error ?? x.ok)).toEqual([true, true, true, true, true, true, true, true, true]);
+    expect(r.results.map((x: { ok: boolean; error?: string }) => x.error ?? x.ok)).toEqual([true, true, true, true, true, true, true]);
     const rows = (a('snapshot').rows.events as unknown[][]).map((x) => [x[1], x[2], x[3]]);
-    expect(rows).toEqual([['G', 'g1', 'decor'], ['G', 'g2', 'decor'], ['G', 'g3', 'decor'], ['G', 'g4', 'island'], ['G', 'g5', 'pref'], ['G', 'g6', 'decor'], ['G', 'g6l', 'pref'], ['G', 'g6m', 'pref'], ['G', 'g6h', 'pref']]);
+    expect(rows).toEqual([['G', 'g1', 'decor'], ['G', 'g2', 'decor'], ['G', 'g3', 'decor'], ['G', 'g4', 'island'], ['G', 'g5', 'pref'], ['G', 'g6', 'decor'], ['G', 'g6l', 'pref']]);
     // a reset of the outdoors too, as a member's
     tick();
     expect(g('event', ev('g7', 'decor', { sc: 'r', id: 'reset', at: now }))).toMatchObject({ ok: true });

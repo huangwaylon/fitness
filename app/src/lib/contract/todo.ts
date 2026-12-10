@@ -7,8 +7,8 @@
 //   `to`, who gets it: 1–3 distinct people), contract/todoDue.ts. Whole state too: every write carries them forward,
 //   one without them clears them.
 // - Anyone writes anything (the guest too: contract/guest.ts). At most TODO_MAX items standing.
-// - The lists before 2026-11-25 (a list `{id, at, title, ord}`, an item `{…, list}`): todoLegacy. The record
-//   acknowledges an older build's op of that shape and drops it; the phones never read one.
+// - The lists before 2026-11-25 (a list `{id, at, title, ord}`, an item `{…, list}`): todoLegacy, a dump's rows kept
+//   for relay/src/todoMigrate.ts (till RA-L5, ~2027-02-23); a phone's op of that shape refused since 2026-12-10.
 // Shared by the record (relay/src/store.ts), the model (model/state.ts) and the sheet's store
 // (components/todo/todo.svelte.ts); pure and dependency-free (the plain text rules: contract/text.ts).
 import type { Who } from '../types.ts';

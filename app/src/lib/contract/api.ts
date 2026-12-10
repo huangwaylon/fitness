@@ -63,7 +63,7 @@ export const GOAL_PREF_KEYS: readonly string[] = [
 
 /**
  * The `pref` keys the model reads (any other key is refused): the sender's `locale`, `villagerName`, `villager`, `look`
- * and `savedLooks` (contract/look.ts: the look worn and the コーデ), `menuOrder` and `menuHidden` (contract/menu.ts: retired, taken but never read), `tentFavs` (contract/tent.ts: もようがえ's favourites), every
+ * and `savedLooks` (contract/look.ts: the look worn and the コーデ), `tentFavs` (contract/tent.ts: もようがえ's favourites), every
  * goal (contract/goals.ts GOALS: the activity, body and meal-log goals, each its own key), the profile (`sex`, `birth`:
  * the rows kept, locked since 2026-11-15, PROFILE_PREF_KEYS), `goalWeightFrom` (the day a member's goal weight was first
  * set: GOAL_FROM_KEY), the island's `weatherMode` (WEATHER_MODES) and its `seasonLook` (isSeasonLook): both
@@ -71,7 +71,7 @@ export const GOAL_PREF_KEYS: readonly string[] = [
  */
 export const PREF_KEYS: readonly string[] = [
   'locale', 'villagerName', 'villager', 'stepsGoal', 'moveGoal', 'exerciseGoal', 'standGoal', 'goalWeight', 'goalBodyFat', 'goalBmi', 'goalLean', 'goalMuscle', 'goalSmm', 'kcalGoal',
-  'proteinGoal', 'fatGoal', 'carbsGoal', 'saltGoal', 'fibreGoal', 'weatherMode', 'sex', 'birth', 'look', 'savedLooks', 'seasonLook', 'menuOrder', 'menuHidden', 'tentFavs',
+  'proteinGoal', 'fatGoal', 'carbsGoal', 'saltGoal', 'fibreGoal', 'weatherMode', 'sex', 'birth', 'look', 'savedLooks', 'seasonLook', 'tentFavs',
   'goalWeightFrom'
 ];
 

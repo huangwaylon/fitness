@@ -13,7 +13,7 @@ import { layoutOpOf } from './layout.ts';
 import { boardOpOf } from './board.ts';
 import { isPackType, packOpOf, packSlot } from './pack.ts';
 import { isWedType, wedOpOf, wedSlot } from './wedding.ts';
-import { todoLegacy, todoOpOf, todoSlot } from './todo.ts';
+import { todoOpOf, todoSlot } from './todo.ts';
 import { hikeOpOf, hikeSlot, hikeTrkOf, hikeTrkSlot } from './hike.ts';
 import { hikeStartOf, hikeStartSlot } from './hikeStart.ts';
 import { hikeCoverOf, hikeCoverSlot, hikePicOf, hikePicSlot } from './hikePic.ts';
@@ -26,7 +26,6 @@ import { roomSaveOf, roomSaveSlot } from './roomSave.ts';
 import { LIMITS, shopPrice } from './rules.ts';
 import { isBirth, isSex } from './profile.ts';
 import { lookPrefOk, lookPrefRead, savedLooksOk } from './look.ts';
-import { menuHiddenOk, menuIdsOk, menuIdsRead } from './menu.ts';
 import { DAY_MS, localDateAt, nextDay } from './tokyo.ts';
 import { farmOf } from './farm.ts';
 import { CHECK_PAST_DAYS, checkOf, checkSlot } from './checks.ts';
@@ -49,9 +48,8 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
   // the wedding board (contract/wedding.ts: its texts already clean, its `at` not over a day past the record's, never
   // `imported` or a note's `was`: the admin's load's and the record's own)
   if (isWedType(type)) return wedOpOf(type, d, { now }) !== null;
-  // やること's items (contract/todo.ts: its texts already clean, its `at` not over a day past the record's); an older
-  // build's list op passes, to be acknowledged and dropped (todoLegacy: the record's book reads it as stale)
-  if (type === 'todo') return todoOpOf(d, now) !== null || todoLegacy(d);
+  // やること's items (contract/todo.ts: its texts already clean, its `at` not over a day past the record's)
+  if (type === 'todo') return todoOpOf(d, now) !== null;
   // トレイル's own hikes and their tracks (contract/hike.ts: its texts already clean, its `at` not over a day past the
   // record's; a track's points in range)
   if (type === 'hike') return hikeOpOf(d, now) !== null;
@@ -70,14 +68,12 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
       return keysAre(d, d.day === undefined ? ['spendId', 'item', 'bells'] : ['spendId', 'item', 'bells', 'day']) && spendOf(d, now) !== null;
     case 'pref':
       // a value the phones read (prefTaken: a stored one they don't would hold no slot and stay for good); the look's
-      // whole check here (contract/look.ts: a whole look, at most 20 コーデ), the retired menu order and hidden pills too
-      // (contract/menu.ts: known ids, each once; ベル never hidden); the profile's never come this far (locked:
+      // whole check here (contract/look.ts: a whole look, at most 20 コーデ); the profile's never come this far (locked:
       // relay/src/store.ts `profile locked`)
       // a goal a day keeps may say the phone's Tokyo day it was set on (`day`: goalDay)
       return (PREF_KEYS as readonly unknown[]).includes(d.key) && d.value !== undefined && prefTaken(d.key, d.value)
         && (d.day === undefined || (isDailyGoalKey(d.key) && isLocalDate(d.day)))
-        && (d.key !== 'look' || lookPrefOk(d.value)) && (d.key !== 'savedLooks' || savedLooksOk(d.value))
-        && (d.key !== 'menuOrder' || menuIdsOk(d.value)) && (d.key !== 'menuHidden' || menuHiddenOk(d.value));
+        && (d.key !== 'look' || lookPrefOk(d.value)) && (d.key !== 'savedLooks' || savedLooksOk(d.value));
     case 'harvest':
       return keysAre(d, ['week']) && isLocalDate(d.week);
     case 'spend_void':
@@ -140,9 +136,9 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
       return r !== null && r.d <= today && r.d >= oldestDay(now);
     }
     case 'farm':
-      // the field (contract/farm.ts): well-formed ops (an older build's day ignored), each the record's to judge at the
-      // row's `at` against the field and the sender's pocket (farmStep)
-      return farmOf(d) !== null;
+      // the field (contract/farm.ts): well-formed ops, each the record's to judge at the row's `at` against the field and
+      // the sender's pocket (farmStep); an older build's `d` refused (still read in a stored row: farmOf)
+      return d.d === undefined && farmOf(d) !== null;
     case 'wet':
       // a wet day: the record's own (relay/src/store.ts wetTick), never a phone's
     case 'farm_water':
@@ -226,7 +222,7 @@ export function goalDay(d: Rec, at: number): LocalDate {
 }
 
 /** The prefs only the latest of counts (per person); the goals keep their history (`moveGoalOn` prices past days). */
-const LATEST_PREFS: readonly unknown[] = ['locale', 'villagerName', 'villager', 'look', 'savedLooks', 'menuOrder', 'menuHidden', 'tentFavs', ...GOAL_IDS.filter((id) => GOALS[id].history === 'latest').map((id) => GOALS[id].key), 'sex', 'birth', GOAL_FROM_KEY];
+const LATEST_PREFS: readonly unknown[] = ['locale', 'villagerName', 'villager', 'look', 'savedLooks', 'tentFavs', ...GOAL_IDS.filter((id) => GOALS[id].history === 'latest').map((id) => GOALS[id].key), 'sex', 'birth', GOAL_FROM_KEY];
 
 /** Whether the model takes this pref's value (model/state.ts ON_EVENT.pref; anything else is ignored there). */
 export function prefTaken(key: unknown, v: unknown): boolean {
@@ -237,7 +233,6 @@ export function prefTaken(key: unknown, v: unknown): boolean {
     // (the look's whole check is the record's when it's set: validEventData; read part by part, contract/look.ts)
     case 'look': return lookPrefRead(v);
     case 'savedLooks': return Array.isArray(v);
-    case 'menuOrder': case 'menuHidden': return menuIdsRead(v);
     case 'tentFavs': return tentFavsOk(v);
     case 'weatherMode': return isWeatherMode(v);
     case 'seasonLook': return isSeasonLook(v);
@@ -256,7 +251,7 @@ export function prefTaken(key: unknown, v: unknown): boolean {
 /**
  * The slot an event fills, or null: a later event of the same slot replaces it (the record keeps one row per slot).
  * - `tally`, `tally_back`, `island`: the sender's day (`date`);
- * - a cosmetic `pref` (`locale`, `villagerName`, `villager`, `look`, `savedLooks`, `menuOrder`, `menuHidden`, `tentFavs`), the profile (`sex`, `birth`), `goalWeightFrom` or a goal kept as its latest (contract/goals.ts history
+ * - a cosmetic `pref` (`locale`, `villagerName`, `villager`, `look`, `savedLooks`, `tentFavs`), the profile (`sex`, `birth`), `goalWeightFrom` or a goal kept as its latest (contract/goals.ts history
  *   `latest`: the body and meal-log goals): its subject and key;
  * - a goal a day keeps (history `daily`: `stepsGoal`, `moveGoal`, `exerciseGoal`, `standGoal`): its subject, key and the Tokyo day it was made (goalDay: its `day`, else `at`'s), so the goal in
  *   force on each past day stays (a goal applies from the day it's made; the last of a day is the one that counts);

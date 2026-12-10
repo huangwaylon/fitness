@@ -77,8 +77,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **Player avatars:** A and B NH human players; いつもの is code, never a row; unknown parts read as いつもの's
   ([players](players.md)). Why: no inventory to sync.
 - **すがた: one dresser, saved on leaving,** with 元に戻す and a 4 s 取り消す. Why: one commit model.
-- **The menu: one fixed grid for everyone** ([design](design.md#island)); old `menuOrder` / `menuHidden` prefs taken,
-  never read. Why: a fixed place is learned once.
+- **The menu: one fixed grid for everyone** ([design](design.md#island)); old `menuOrder` / `menuHidden` prefs refused
+  (since 2026-12-10; a dump's skipped on load). Why: a fixed place is learned once.
 - **ほか: 結婚式 · ボット · お金; 設定 a regular tile on a row of its own** ([design](design.md#island)), the guest's too;
   お金 a member's only. Why: ボット is used often; 設定 reads best as a tile, not a header gear.
 - **No text selection** except fields and `.selectable`. Why: a long press is a game gesture.

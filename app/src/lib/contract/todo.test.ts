@@ -51,10 +51,10 @@ describe('the op', () => {
     expect(guestMayWrite('todo', {})).toBe(true);
   });
 
-  it('an older build’s list or list item: let through to be acknowledged, never read', () => {
+  it('an older build’s list or list item: refused (R9c CT-L6), never read; a dump’s known (todoLegacy)', () => {
     for (const d of [{ id: 'dabc1234', at: T, title: '買い物', ord: 0 }, { id: 'dabc1235', at: T, list: 'dabc1234', text: '牛乳', ord: 0, done: 0 }]) {
       expect(todoLegacy(d)).toBe(true);
-      expect(validEventData('todo', d, T)).toBe(true);
+      expect(validEventData('todo', d, T)).toBe(false);
       expect(todoRowOf('todo', d, 'A')).toBeNull();
     }
     expect(todoLegacy({ id: 'dabc1234', at: T, text: 'x', ord: 0, done: 0 })).toBe(false);
