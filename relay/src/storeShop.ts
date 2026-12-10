@@ -422,7 +422,8 @@ export class StoreShop {
    */
   islandPrune(dry = false, max = PRUNE_BATCH): { old: number; deleted: number; more: boolean } {
     const before = prevDay(localDateAt(this.b.io.now()));
-    // (the slot's unique index: the `island|` and `farm_water|` ranges, never a scan of the table)
+    // (the `island|` and `farm_water|` slot ranges; without SQLite's statistics the planner may take the type index
+    // instead (events_type_person, type = ?), harmless: those types' rows are few)
     const island = "slot >= 'island|' AND slot < 'island}' AND type = 'island' AND substr(slot, -10) < ?";
     const water = "slot >= 'farm_water|' AND slot < 'farm_water}' AND type = 'farm_water'";
     return this.b.io.tx(() => {

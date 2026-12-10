@@ -8,7 +8,7 @@ import { TodoBook, todoItems, todoRowOf, type TodoItemView, type TodoVerdict } f
 import { HikeBook, hikeRowOf, hikeTrkAccept, type HikeVerdict } from '../../app/src/lib/contract/hike.ts';
 import { HikePicBook, hikePicRowOf, type HikePicVerdict } from '../../app/src/lib/contract/hikePic.ts';
 import { boardAccept, boardOpOf, type BoardEntry } from '../../app/src/lib/contract/board.ts';
-import { PackBook, packRowOf, PACK_TYPES, type PackVerdict } from '../../app/src/lib/contract/pack.ts';
+import { PackBook, packRowOf, type PackVerdict } from '../../app/src/lib/contract/pack.ts';
 import { WedBook, wedNeeds, wedRowOf, type WedVerdict } from '../../app/src/lib/contract/wedding.ts';
 import { foodAccept, foodCustomOp, foodOp, foodRecipeOp, foodRepeatOp, repeatAccept, sharedAccept, type RepeatOpBy } from '../../app/src/lib/contract/food.ts';
 import { isTally, mergeTally } from '../../app/src/lib/contract/tally.ts';
@@ -142,10 +142,17 @@ export class StoreBooks {
   /** A trip's packing rows (its list's ops, everyone's ticks and resets, its note), each slot's latest. */
   packBook(trip: string): PackBook {
     const b = new PackBook();
-    // (a trip id is [a-z0-9-]: nothing GLOB reads as a pattern)
-    const rows = this.b.rows('pack', `type IN (${PACK_TYPES.map(() => '?').join(', ')}) AND (slot GLOB ? OR slot GLOB ? OR slot GLOB ? OR slot = ?)`,
-      [...PACK_TYPES, `pack|${trip}|*`, `pack_chk|${trip}|*`, `pack_reset|${trip}|*`, `trip_note|${trip}`], (x, r) => packRowOf(r.type, x, r.person));
-    for (const row of rows) b.put(row);
+    // (a trip id is [a-z0-9-]: nothing GLOB reads as a pattern. The slot prefixes say the types: no `type IN`, which
+    // without SQLite's statistics made the planner read every pack row of every trip by events_type_person, R9c M5;
+    // by the slots alone it's a MULTI-INDEX OR over the slot index, this trip's rows only)
+    // (put in the order the type index gave them, type then person then seq: a tie between rows the book keeps by that)
+    const rows = this.b.rows('pack', '(slot GLOB ? OR slot GLOB ? OR slot GLOB ? OR slot = ?)',
+      [`pack|${trip}|*`, `pack_chk|${trip}|*`, `pack_reset|${trip}|*`, `trip_note|${trip}`], (x, r) => {
+        const row = packRowOf(r.type, x, r.person);
+        return row && { row, k: `${r.type}\u0000${r.person}`, seq: r.seq };
+      });
+    rows.sort((x, y) => (x.k < y.k ? -1 : x.k > y.k ? 1 : x.seq - y.seq));
+    for (const { row } of rows) b.put(row);
     return b;
   }
 

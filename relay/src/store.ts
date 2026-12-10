@@ -33,7 +33,7 @@ import { migrate, oldOf } from './todoMigrate.ts';
 import { hikeClean } from '../../app/src/lib/contract/hike.ts';
 import { HIKE_TRK_CHARS } from '../../app/src/lib/contract/hikeTrack.ts';
 import { cleanText } from '../../app/src/lib/contract/board.ts';
-import { isPackType, packClean, PACK_TYPES } from '../../app/src/lib/contract/pack.ts';
+import { isPackType, packClean } from '../../app/src/lib/contract/pack.ts';
 import { isWedType, wedClean, WNOTE_DATA_CHARS } from '../../app/src/lib/contract/wedding.ts';
 import { foodCustomOp, repeatNext } from '../../app/src/lib/contract/food.ts';
 import { CALM_EVENTS } from '../../app/src/lib/contract/live-protocol.ts';
@@ -164,12 +164,7 @@ export class StoreCore {
       mark: (cal, m, c) => this.cal.apply(cal, m, c),
       himg: (id) => this.imgGet('hike', id),
       kv: io.kv, dayMax: io.shareDayMax,
-      log: (e, d) => io.log?.(e, d),
-      version: () => {
-        // (a slot's row replaced in place keeps its seq: its `at`, the record's clock, moves on)
-        const r = io.sql.exec<{ n: number; s: number | null; at: string | null }>(`SELECT count(*) AS n, max(seq) AS s, max(at) AS at FROM events WHERE type IN (${PACK_TYPES.map(() => '?').join(', ')})`, ...PACK_TYPES).toArray()[0];
-        return `${Number(r?.n ?? 0)}|${Number(r?.s ?? 0)}|${r?.at ?? ''}`;
-      }
+      log: (e, d) => io.log?.(e, d)
     });
     this.cal = new CalCore({ sql: io.sql, tx: io.tx, now: io.now, shares: this.share.cal, log: (e, d) => io.log?.(e, d) });
     this.shop = new StoreShop(base, this.ledger);
@@ -294,6 +289,8 @@ export class StoreCore {
     if (!isRec(rows) || !LOAD_TABLES.every((k) => rows[k] === undefined || Array.isArray(rows[k]))) return { ok: false, error: 'bad_request' };
     const r = this.dumper.import(rows as ImportRows);
     if (r.metrics + r.events) this.base.tellAll();
+    // (rows that never went through keep(): the held snapshots built again when next asked)
+    if (r.events) this.share.loaded();
     return { ok: true, ...r };
   }
 

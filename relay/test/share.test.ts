@@ -318,16 +318,16 @@ describe('the whole trips page (a `trips` link)', () => {
     try {
       await read(r.token);
       const first = seen.filter((x) => /\bevents\b/.test(x.q));
-      expect(first.length).toBeGreaterThan(4);
+      expect(first).toHaveLength(4); // one a trip (okinawa, seattle, nz, zao), no version query
       expect(seen.filter((x) => /\b(metrics|uploads|ids|food_img|metrics_held)\b/.test(x.q))).toEqual([]);
+      // (by the trip's slots alone: no `type IN`, which read every trip's pack rows by the type index, R9c M5)
       for (const x of first) {
-        expect(x.q).toMatch(/type IN \(\?, \?, \?, \?\)/);
-        expect(x.b.slice(0, 4)).toEqual(['pack', 'pack_chk', 'pack_reset', 'trip_note']);
-        expect(x.b.slice(4).every((v) => typeof v === 'string' && /^(pack|pack_chk|pack_reset|trip_note)\|/.test(v))).toBe(true);
+        expect(x.q).not.toMatch(/type IN/);
+        expect(x.b.every((v) => typeof v === 'string' && /^(pack|pack_chk|pack_reset|trip_note)\|/.test(v))).toBe(true);
       }
       seen.length = 0;
       await read(r.token, { ip: '198.51.100.20' });
-      expect(seen.filter((x) => /\bevents\b/.test(x.q))).toHaveLength(1); // the version alone: the snapshot held
+      expect(seen.filter((x) => /\bevents\b/.test(x.q))).toHaveLength(0); // the snapshot held: no SQL to know (packGen)
     } finally {
       sql.exec = orig;
     }

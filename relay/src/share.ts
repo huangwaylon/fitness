@@ -5,6 +5,7 @@
 // shareMarkRoute, ShareCore.mark → calendar.ts CalCore.apply), the friends' day's budget (every share's requests
 // together, and one share's), the day's salt for the visitors' hashes, the 03:00 sweep of ended links, and the backup's
 // rows. Free of the Workers runtime (test/share.test.ts).
+import { isPackType } from '../../app/src/lib/contract/pack.ts';
 import { corsOf, corsRoute, jsonReply, originAllowed } from './auth.ts';
 import { hikePicBook, picRoute } from './img.ts';
 import { textCapped } from './body.ts';
@@ -106,10 +107,8 @@ export interface ShareIO {
   meta(k: string): string | null;
   setMeta(k: string, v: string): void;
   /** What a kind that reads the record reads (contract/share.ts ShareSource: the packing query, its four event types
-   *  only; the trails' reads are this file's, by slot: trailReads), and that data's version (a `trips` snapshot is
-   *  built again only when it changed). */
+   *  only; the trails' reads are this file's, by slot: trailReads). */
   source?: Pick<ShareSource, 'pack' | 'calendar'>;
-  version?: () => string;
   /** A friend's mark batch applied to a calendar (calendar.ts CalCore.apply). */
   mark?(cal: string, m: string, c: CalCell[]): CalMarkReply;
   /** A stored row's data as an object (StoreBase rowRec: a corrupt one told). */
@@ -153,8 +152,11 @@ export class ShareCore {
   private counted = new WindowCounter(3_600_000);
   /** A visitor's mark writes a minute (SHARE_MARKS_PER_MINUTE). */
   private markers = new WindowCounter(60_000);
-  /** The last `trips` snapshot and the version of the record it was built from. */
-  private built: { v: string; data: Record<string, unknown> | null } | null = null;
+  /** The last `trips` snapshot and the packing rows' generation it was built at (packGen: a packing row kept moves it,
+   *  as a trail row's moves `gen`; no SQL to know: share.version's count(*) read every pack row on each friends' read,
+   *  R9c M5). */
+  private built: { gen: number; data: Record<string, unknown> | null } | null = null;
+  private packGen = 0;
   /** The `trails` build held and the trail rows' generation it was built at. */
   private trails: { gen: number; at: number; data?: Record<string, unknown> | null; files?: SharedTrailFiles } | null = null;
   private gen = 0;
@@ -175,8 +177,7 @@ export class ShareCore {
   /** The `trips` snapshot (contract/share.ts shareSnapshot), built again only when the record's data changed; one that
    *  can't be built is none (fail closed: never served). */
   private tripsData(): Record<string, unknown> | null {
-    const v = this.io.version?.() ?? '';
-    if (this.built && v && this.built.v === v) return this.built.data;
+    if (this.built && this.built.gen === this.packGen) return this.built.data;
     let data: Record<string, unknown> | null;
     try {
       const src = this.source;
@@ -184,7 +185,7 @@ export class ShareCore {
     } catch {
       data = null;
     }
-    this.built = { v, data };
+    this.built = { gen: this.packGen, data };
     return data;
   }
 
@@ -303,9 +304,16 @@ export class ShareCore {
     }
   }
 
-  /** A row of `type` kept (store.ts keep): a trail's, the held `trails` builds are built again when next asked. */
+  /** A row of `type` kept (store.ts keep): a trail's, the held `trails` builds are built again when next asked; a
+   *  packing row's, the `trips` snapshot. */
   wrote(type: string): void {
     if (TRAIL_TYPES.includes(type)) this.gen++;
+    if (isPackType(type)) this.packGen++;
+  }
+  /** Rows loaded (store.ts load: a restore, never through keep): every held build built again when next asked. */
+  loaded(): void {
+    this.gen++;
+    this.packGen++;
   }
 
   private byId(id: string): (ShareCols & { name: string | null }) | undefined {
