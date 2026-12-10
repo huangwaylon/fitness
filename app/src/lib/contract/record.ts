@@ -3,7 +3,7 @@
 // store's slots: a tally and an island day per person and day, a cosmetic pref per person, a goal per person and
 // Tokyo day, a board post, a meal entry, a repeat, a recipe and a custom food per id). Pure, over the contract only (relative imports), since the relay imports it from here (deps.test: the relay imports
 // only contract/).
-import { GOAL_FROM_KEY, isFind, isId, isLocalDate, isSeasonLook, isWeatherMode, PREF_KEYS, type EventType } from './api.ts';
+import { GOAL_FROM_KEY, isFind, isId, keysAre, isLocalDate, isSeasonLook, isWeatherMode, PREF_KEYS, type EventType } from './api.ts';
 import { GOAL_IDS, GOALS, goalOfKey, goalPrefTaken } from './goals.ts';
 import { isTally } from './tally.ts';
 import { isIslandDay } from './island.ts';
@@ -36,8 +36,9 @@ import type { LocalDate, ShopItemId, Who } from '../types.ts';
 type Rec = Record<string, unknown>;
 
 /**
- * Shape checks per event type: a spend as spendOf takes it (its price and `day` judged by the record's clock). Whether the wallet
- * covers it and the pref values stay read-time rules in the model (`model/state.ts`), so the record stays a dumb log.
+ * Shape checks per event type: a spend as spendOf takes it (its price and `day` judged by the record's clock), a pref
+ * value as the phones read it (prefTaken). Whether the wallet covers a spend stays the model's read-time rule
+ * (`model/state.ts`), so the record stays a dumb log; a type without its case is refused.
  * `now`: the server's clock (a tally's or island day's date may not be after tomorrow). The record's whole check adds the
  * shop's prices and the shared money's ops: contract/shopCheck.ts validEvent.
  */
@@ -65,22 +66,24 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
   if (isFinType(type)) return false;
   switch (type) {
     case 'spend':
-      return spendOf(d, now) !== null;
+      // (the four write-path shapes below: no other key, so nothing extra is kept for good)
+      return keysAre(d, d.day === undefined ? ['spendId', 'item', 'bells'] : ['spendId', 'item', 'bells', 'day']) && spendOf(d, now) !== null;
     case 'pref':
-      // the look's values are checked here (contract/look.ts: a whole look, at most 20 コーデ), the retired menu order
-      // and hidden pills too (contract/menu.ts: known ids, each once; ベル never hidden); the other prefs' at read
-      // time (prefTaken); the profile's never come this far (locked: relay/src/store.ts `profile locked`)
+      // a value the phones read (prefTaken: a stored one they don't would hold no slot and stay for good); the look's
+      // whole check here (contract/look.ts: a whole look, at most 20 コーデ), the retired menu order and hidden pills too
+      // (contract/menu.ts: known ids, each once; ベル never hidden); the profile's never come this far (locked:
+      // relay/src/store.ts `profile locked`)
       // a goal a day keeps may say the phone's Tokyo day it was set on (`day`: goalDay)
-      return (PREF_KEYS as readonly unknown[]).includes(d.key) && d.value !== undefined
+      return (PREF_KEYS as readonly unknown[]).includes(d.key) && d.value !== undefined && prefTaken(d.key, d.value)
         && (d.day === undefined || (isDailyGoalKey(d.key) && isLocalDate(d.day)))
-        && (d.key !== 'look' || lookPrefOk(d.value)) && (d.key !== 'savedLooks' || savedLooksOk(d.value)) && (d.key !== 'seasonLook' || isSeasonLook(d.value))
-        && (d.key !== 'menuOrder' || menuIdsOk(d.value)) && (d.key !== 'menuHidden' || menuHiddenOk(d.value)) && (d.key !== 'tentFavs' || tentFavsOk(d.value));
+        && (d.key !== 'look' || lookPrefOk(d.value)) && (d.key !== 'savedLooks' || savedLooksOk(d.value))
+        && (d.key !== 'menuOrder' || menuIdsOk(d.value)) && (d.key !== 'menuHidden' || menuHiddenOk(d.value));
     case 'harvest':
-      return isLocalDate(d.week);
+      return keysAre(d, ['week']) && isLocalDate(d.week);
     case 'spend_void':
-      return isId(d.spendId);
+      return keysAre(d, ['spendId']) && isId(d.spendId);
     case 'find':
-      return isFind(d);
+      return keysAre(d, ['kind', 'id']) && isFind(d);
     case 'tally':
     // a day's catches given back (a claim race lost after its tally reached the record: contract/tally.ts), a tally's shape;
     // whether that day's tally covers them is the record's check (relay/src/store.ts)
@@ -172,7 +175,8 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
       return op !== null && op.d <= nextDay(today) && op.d >= localDateAt(now - CHECK_PAST_DAYS * 86_400_000);
     }
     default:
-      return true;
+      // (every EVENT_TYPES member has its case: a type without one is refused)
+      return false;
   }
 }
 

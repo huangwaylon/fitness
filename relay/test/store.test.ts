@@ -305,9 +305,9 @@ describe('events', () => {
     expect(events().filter((r) => r[2] === 'island')).toHaveLength(1);
   });
 
-  it('a cosmetic pref keeps its latest per person; a goal its last per person and Tokyo day, set by its own person only; one the model ignores replaces nothing', () => {
+  it('a cosmetic pref keeps its latest per person; a goal its last per person and Tokyo day, set by its own person only; one the model ignores refused (R9c CT-L1)', () => {
     a('event', ev('n1', 'pref', { key: 'villagerName', value: 'ウェイ' }));
-    a('event', ev('n2', 'pref', { key: 'villagerName', value: '   ' })); // ignored by the model: kept, replaces nothing
+    expect(a('event', ev('n2', 'pref', { key: 'villagerName', value: '   ' }))).toMatchObject({ ok: false, error: 'bad_request' }); // the model would ignore it
     a('event', ev('n3', 'pref', { key: 'villagerName', value: 'うぇい' }));
     b('event', ev('n4', 'pref', { key: 'villagerName', value: 'うめ' }));
     expect(a('event', ev('w1', 'pref', { key: 'goalWeight', value: 60, person: 'B' }))).toMatchObject({ ok: false, error: 'forbidden' }); // another's goal (2026-11-24)
@@ -315,13 +315,13 @@ describe('events', () => {
     b('event', ev('f1', 'pref', { key: 'goalBodyFat', value: 20, person: 'B' })); // its own, named
     b('event', ev('f2', 'pref', { key: 'goalBodyFat', value: 21.5 })); // B's own: replaces f1, latest only like the weight goal
     a('event', ev('f3', 'pref', { key: 'goalBodyFat', value: 25 }));
-    a('event', ev('f4', 'pref', { key: 'goalBodyFat', value: 61 })); // past 60 %: ignored by the model, replaces nothing
+    expect(a('event', ev('f4', 'pref', { key: 'goalBodyFat', value: 61 }))).toMatchObject({ ok: false, error: 'bad_request' }); // past 60 %
     a('event', ev('i1', 'pref', { key: 'goalBmi', value: 22 }));
     expect(b('event', ev('i2', 'pref', { key: 'goalBmi', value: 23.5, person: 'A' }))).toMatchObject({ ok: false, error: 'forbidden' });
-    a('event', ev('l1', 'pref', { key: 'goalLean', value: 9 })); // under 10 kg: replaces nothing
+    expect(a('event', ev('l1', 'pref', { key: 'goalLean', value: 9 }))).toMatchObject({ ok: false, error: 'bad_request' }); // under 10 kg
     a('event', ev('e1', 'pref', { key: 'exerciseGoal', value: 30 }));
     a('event', ev('e2', 'pref', { key: 'exerciseGoal', value: 40 })); // the same day: replaces e1
-    a('event', ev('s1', 'pref', { key: 'standGoal', value: 125 })); // off its grid of 10: replaces nothing
+    expect(a('event', ev('s1', 'pref', { key: 'standGoal', value: 125 }))).toMatchObject({ ok: false, error: 'bad_request' }); // off its grid of 10
     a('event', ev('g1', 'pref', { key: 'moveGoal', value: 400 }));
     a('event', ev('g2', 'pref', { key: 'moveGoal', value: 450 }));
     expect(b('event', ev('g3', 'pref', { key: 'moveGoal', value: 500, person: 'A' }))).toMatchObject({ ok: false, error: 'forbidden' }); // the partner's: never
@@ -329,7 +329,7 @@ describe('events', () => {
     a('event', ev('g4', 'pref', { key: 'moveGoal', value: 550 }));
     a('event', ev('k1', 'pref', { key: 'stepsGoal', value: 9000 }));
     a('event', ev('e3', 'pref', { key: 'exerciseGoal', value: 50 })); // the next day: its own
-    expect(events().map((r) => r[1])).toEqual(['n2', 'n3', 'n4', 'w2', 'f2', 'f3', 'f4', 'i1', 'l1', 'e2', 's1', 'g2', 'g4', 'k1', 'e3']);
+    expect(events().map((r) => r[1])).toEqual(['n3', 'n4', 'w2', 'f2', 'f3', 'i1', 'e2', 'g2', 'g4', 'k1', 'e3']);
   });
 
   it('the pace’s start (`goalWeightFrom`): a day or null, its own slot per subject, the latest; anything else refused', () => {
@@ -340,9 +340,9 @@ describe('events', () => {
     a('event', ev('s4', 'pref', { key: 'goalWeight', value: 65 })); // an edit: the start's slot untouched
     b('event', ev('s5', 'pref', { key: 'goalWeightFrom', value: '2026-10-05' }));
     b('event', ev('s6', 'pref', { key: 'goalWeightFrom', value: null })); // B's goal cleared: replaces s5
-    a('event', ev('s7', 'pref', { key: 'goalWeightFrom', value: '2026-02-30' })); // not a day: kept, replaces nothing
+    expect(a('event', ev('s7', 'pref', { key: 'goalWeightFrom', value: '2026-02-30' }))).toMatchObject({ ok: false, error: 'bad_request' }); // not a day
     expect(a('event', ev('s8', 'pref', { key: 'goalWeightFrom', value: '2026-10-01', day: '2026-11-02' }))).toMatchObject({ ok: false, error: 'bad_request' });
-    expect(events().map((r) => r[1])).toEqual(['s3', 's4', 's6', 's7']);
+    expect(events().map((r) => r[1])).toEqual(['s3', 's4', 's6']);
   });
 
   it("a goal a day keeps is the phone's Tokyo day's (`day`), within a day of the record's", () => {
@@ -362,8 +362,8 @@ describe('events', () => {
   it("the island's weather mode: one row for the island, the last a member set", () => {
     expect(a('event', ev('m1', 'pref', { key: 'weatherMode', value: 'game' }))).toEqual({ ok: true });
     expect(b('event', ev('m2', 'pref', { key: 'weatherMode', value: 'real' }))).toEqual({ ok: true });
-    expect(a('event', ev('m3', 'pref', { key: 'weatherMode', value: 'cloudy' })).ok).toBe(true); // ignored by the model: kept, replaces nothing
-    expect(events().map((r) => r[1])).toEqual(['m2', 'm3']);
+    expect(a('event', ev('m3', 'pref', { key: 'weatherMode', value: 'cloudy' }))).toMatchObject({ ok: false, error: 'bad_request' }); // not a mode
+    expect(events().map((r) => r[1])).toEqual(['m2']);
   });
 
   it("the island's look: one row for the island, the last anyone set (null: 自動); a malformed one refused", () => {

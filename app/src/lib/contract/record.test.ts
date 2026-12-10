@@ -102,6 +102,11 @@ describe('validEventData: each type\'s shape', () => {
     expect(ok('harvest', { week: 'Wednesday' })).toBe(false);
     expect(ok('find', { kind: 'fish', id: 'koi' })).toBe(true);
     expect(ok('find', { kind: 'gold', id: 'koi' })).toBe(false);
+    // no other key (R9c CT-L1: kept for good otherwise)
+    expect(ok('spend', { spendId: 's1', item: 'snack', bells: 40, x: 1 })).toBe(false);
+    expect(ok('spend_void', { spendId: 's1', x: 1 })).toBe(false);
+    expect(ok('harvest', { week: '2026-11-04', x: 1 })).toBe(false);
+    expect(ok('find', { kind: 'fish', id: 'koi', x: 1 })).toBe(false);
   });
 
   it('英語すごろく’s reward: its shape, its day not after the record’s (Tokyo) and up to 35 days before, up to 1000 a recipient', () => {
@@ -149,6 +154,10 @@ describe('validEventData: each type\'s shape', () => {
     expect(ok('pref', { key: 'stepsGoal', value: 9000, day: 'today' })).toBe(false);
     expect(ok('pref', { key: 'goalWeight', value: 60, day: '2026-11-05' })).toBe(false); // a latest-only goal has no day
     expect(ok('pref', { key: 'locale', value: 'ja', day: '2026-11-05' })).toBe(false);
+    // a value the phones wouldn't read (prefTaken) never stored: it would hold no slot (R9c CT-L1)
+    expect(ok('pref', { key: 'locale', value: 'fr' })).toBe(false);
+    expect(ok('pref', { key: 'villagerName', value: 'x'.repeat(21) })).toBe(false);
+    expect(ok('pref', { key: 'villagerName', value: 'うめ' })).toBe(true);
     expect(ok('pref', { key: 'seasonLook', value: { season: 'winter', weather: null } })).toBe(true);
     expect(ok('pref', { key: 'seasonLook', value: { colour: 'red' } })).toBe(false);
   });
@@ -234,7 +243,7 @@ describe('validEventData: each type\'s shape', () => {
     expect(ok('pack', { trip: 'nz' })).toBe(false);
     expect(ok('wtask', { id: 'a2', at: T, rm: true })).toBe(true);
     expect(ok('wtask', { id: 'a2' })).toBe(false);
-    expect(ok('anything_else', {})).toBe(true);
+    expect(ok('anything_else', {})).toBe(false);
   });
 });
 
