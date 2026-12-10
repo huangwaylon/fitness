@@ -1,4 +1,4 @@
-// Tests for the gym API client and slot matching (port of test_units.py's gym API tests).
+// Tests for the gym API client and slot matching (src/hacomono.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BASE_URL, CheckFailed, HacomonoError, PROGRAMS, RateLimited, SCHEDULE_PATH, fetchOpenSlots, matches,

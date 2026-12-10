@@ -13,6 +13,7 @@ import { parseList } from '../src/places.ts';
 import { memSql } from './sqlite.ts';
 import { idOf, jpeg } from './imgfix.ts';
 import { KEY_A, storeOf } from './fixtures.ts';
+import { DUMP_SPEC } from '../src/dumpTables.ts';
 
 const FILE = fileURLToPath(import.meta.resolve('./fixtures/dump-golden.json'));
 const PLACES = readFileSync(fileURLToPath(import.meta.resolve('./fixtures/places-list.txt')), 'utf8');
@@ -82,7 +83,30 @@ function outputs(store: StoreCore): Golden {
   return { text: [...store.dumper.dumpText(3)].join(''), pages, all: JSON.stringify(store.dumper.dumpPage({ all: true })), img, counts: store.dumper.counts() };
 }
 
+/** The record's tables no dump carries, each with why (a new table is in neither: red, R9d). */
+const NOT_DUMPED: Record<string, string> = {
+  metrics_latest: 'derived from metrics (storeSchema.ts)',
+  metrics_held: 'the dump carries it as `held`',
+  hike_img: 'its own bundles after the dump (hikeBak.ts, runbook §6)',
+  img_count: 'derived from the picture tables',
+  meta: "the record's own state (epoch, clock, marks): a restore starts its own",
+  ids: 'every event id ever accepted: a load marks the events it brings',
+  fin_pair: 'one-time pairing codes, minutes long',
+  admin_seen: "the admin's signatures seen (a replay guard, 5 minutes)",
+  share_seen: "a link's visitors seen (its unique count; emptied as share.ts says)",
+  place_opens: "行きたい場所's cards' opens: the details queue's order (places.ts ids), counted again by use"
+};
+
 describe('the backup’s format (golden)', () => {
+  it('every table of the record is in the dump (DUMP_SPEC) or in NOT_DUMPED with why', () => {
+    const db = memSql();
+    storeOf(db, () => Date.parse('2026-11-01T00:00:00.000Z'));
+    const tables = (db.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]).map((t) => t.name);
+    const dumped = new Set<string>(DUMP_SPEC.flatMap(([, t]) => (t ? [t] : [])));
+    expect(tables.filter((t) => !dumped.has(t) && !(t in NOT_DUMPED))).toEqual([]);
+    expect(Object.keys(NOT_DUMPED).filter((t) => !tables.includes(t))).toEqual([]);
+  });
+
   it('a record with every table dumps as the golden file says, and its dump loads back to the same', async () => {
     const { store } = await filled();
     const got = outputs(store);
