@@ -107,8 +107,8 @@ function figures(o: Rec): Pick<YamapMeta, 'km' | 'gainM' | 'downM' | 'diff'> {
   };
 }
 
-/** An activity's day in its own zone (`time_zone`, hours; Tokyo's if none). */
-function dayOf(startS: number, tzH: number | undefined): string | undefined {
+/** An activity's day in its own zone (`time_zone`, hours; Tokyo's if none). @public (hiking/yamapData.ts) */
+export function dayOf(startS: number, tzH: number | undefined): string | undefined {
   const ms = (startS + (tzH ?? 9) * 3600) * 1000;
   return ms > 1e12 && ms < 1e14 ? new Date(ms).toISOString().slice(0, 10) : undefined;
 }

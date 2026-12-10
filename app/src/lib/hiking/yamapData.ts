@@ -6,6 +6,7 @@
 // shipped tracks from them offline (--from); yamapData.test.ts pins envelope → track identity and the trim's purity.
 import { cleanLine } from '../contract/text.ts';
 import { isNum, isRec } from '../contract/guards.ts';
+import { dayOf } from '../contract/yamap.ts';
 
 const NAME = 60;
 
@@ -70,12 +71,6 @@ export const VENDORED: Record<string, YamapEnv['kind']> = {
 
 /** A finite number, else undefined. */
 const num = (v: unknown): number | undefined => (isNum(v) ? v : undefined);
-
-/** start_at (s) + time_zone (h; Tokyo's when none) as the day's ISO date, or undefined. */
-function dayOf(startS: number, tzH: number | undefined): string | undefined {
-  const ms = (startS + (tzH ?? 9) * 3600) * 1000;
-  return ms > 1e12 && ms < 1e14 ? new Date(ms).toISOString().slice(0, 10) : undefined;
-}
 
 /** A checkpoint's summit, or null (only summits are kept). */
 function summitOf(c: unknown): YamapSummit | null {
