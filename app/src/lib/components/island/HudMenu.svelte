@@ -7,7 +7,7 @@
   // its name under it in kanji. ベル (my wallet; the guest's 0) shows its number on its icon's corner and opens the panel
   // (ごほうび); ボット (a phone with a bot) carries the worst bot's 「!」 while one needs a person (every bot read as the
   // menu unfolds: bots/summary.svelte.ts); 英語 a calm dot while today's study isn't done. No todo count: the HUD's own
-  // todo disc has it; no dot on 設定 (nothing in it waits on a person).
+  // todo disc has it; no dot on 設定 (nothing in it waits on a person). Under the grid, this build's line (ui/AppVersion).
   // Folded by default; it folds again on a second tap of the leaf, a tap anywhere else (that tap still goes where it
   // was aimed), Esc, a sheet opening, or a pick (a press squash, the villagers glance up at it (R18), its sheet opens at
   // once, its chunk fetched from the touch-down). Folded, the card is hidden and inert. Shown at once, folded in a
@@ -41,6 +41,7 @@
   import { formatBells, formatNum, t } from '#lib/i18n/index.ts';
   import { GROUP_LABEL, MENU_LABEL, menuGrid, type MenuItem } from '#lib/ui-state/menuGrid.ts';
   import { dismiss } from '../ui/dismiss.ts';
+  import AppVersion from '../ui/AppVersion.svelte';
 
   interface Props {
     /** My wallet's balance (ベル's number; the guest's 0). */
@@ -260,6 +261,7 @@
         {/each}
       </div>
     {/each}
+    <p class="ver"><AppVersion /></p>
   </div>
 </div>
 
@@ -325,6 +327,8 @@
     margin-top: var(--menu-gap); padding-top: calc(var(--fs-s) / 2);
     background: linear-gradient(var(--menu-rule) 0 0) top center / calc(100% - 2 * var(--menu-inset)) 2px no-repeat;
   }
+  /* this build's line (ui/AppVersion.svelte) under the grid: small, soft */
+  .ver { margin: var(--menu-gap) var(--menu-inset) 0; text-align: center; font: 500 var(--fs-s)/1.2 var(--font-ui); color: var(--c-ink-soft); }
   /* a tile: the whole cell is the target (≥ 44px each way), its icon a 56px squircle in its hue with a soft lip, the
      name under it */
   .tile {

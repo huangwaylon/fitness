@@ -1,6 +1,7 @@
 <script lang="ts">
   // 設定: アクセントカラー (this phone's), 言語 (お金's own, this phone's: lang.svelte.ts), 定期の支出, 変更履歴, the config read-only (edited on the desk), a pairing code
-  // for another device (in the island also the home-screen steps and link), and in the /money app この端末を外す.
+  // for another device (in the island also the home-screen steps and link), and in the /money app この端末を外す and
+  // this build's line (ui/AppVersion).
   // 定期の支出 (and a cost's form over it) and 変更履歴 are levels inside it (ui-state/levels.svelte.ts: ‹ back one, to
   // where it was scrolled and the row that opened it; ✕ closes 設定 from any of them, a cost's form as typed asking
   // first). The top level half-height (its handle), a level the whole screen. A question (a cost's 削除, この端末を
@@ -18,6 +19,7 @@
   import FinSheet from './FinSheet.svelte';
   import FinSegmented from './FinSegmented.svelte';
   import FinIcon from './FinIcon.svelte';
+  import AppVersion from '../ui/AppVersion.svelte';
   import RecurringSheet from './RecurringSheet.svelte';
   import { ACCENTS, finAccent, setAccent } from './accent.svelte.ts';
   import { deleteTemplate, newTemplateId, saveTemplate, type MoneySource } from './source.ts';
@@ -203,6 +205,7 @@
         <p class="field__hint"><Phrases text={t('fin.unpairHint')} /></p>
         <button type="button" class="danger-row" aria-haspopup="dialog" data-fin-unpair data-sfx="tick" onclick={onunpair}>{t('fin.unpair')}</button>
       </div>
+      <p class="field__hint ver"><AppVersion locale={finLang.locale} /></p>
     {/if}
   </div>
   {#key top}<div in:levelMotion={levels} out:levelMotion={levels}>
@@ -230,4 +233,5 @@
 <style>
   /* (a level popped leaves over the one below, absolute in this box) */
   .lvls { position: relative; }
+  .ver { text-align: center; }
 </style>

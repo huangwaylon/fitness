@@ -11,6 +11,7 @@ import { carried, contentHash, precachable } from './src/service-worker/caches.t
 import { basisModuleCode } from './src/lib/components/world3d/basisModule.ts';
 import { catalogNameKeys, pack, packRefs, tentCodes, tentNameKeys } from './src/lib/packedKeys.ts';
 import { encodeLine } from './src/lib/travel/polyline.ts';
+import { stampOf } from './src/lib/ui-state/appVersion.ts';
 import { bankOf, bankPath, deckOf, metaOf, shardPath, shardsOf, withCatch, withScenes, withTranscript } from './src/lib/english/catalog.ts';
 import { catchLinesOf } from './src/lib/english/catch-build.ts';
 import { captionWords } from './src/lib/english/json3.ts';
@@ -31,6 +32,16 @@ function appVersion(): string {
   return `${new Date().toISOString().slice(0, 10)}.${sha}`;
 }
 const VERSION = appVersion();
+/** The build's commit time in Tokyo, `12/10 14:03` (ui/AppVersion.svelte's line; now when git can't say). */
+function appTime(): string {
+  let sec = NaN;
+  try {
+    sec = Number(execSync('git log -1 --format=%ct', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim());
+  } catch {
+    /* no git: now */
+  }
+  return stampOf(Number.isFinite(sec) && sec > 0 ? sec * 1000 : Date.now());
+}
 /** The seat tables' version (the live hello's `sv`, sync/live.ts): a hash of what a seated villager's pose is read from,
  *  so a phone whose tables differ from its partner's is told to update (ui-state/peerVer.ts). */
 const SEATS_V = fnv(['src/lib/components/villager3d/seats3d.json', 'src/lib/components/tent/seats-own.json', 'src/lib/components/tent/seats-more.json'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'));
@@ -554,7 +565,7 @@ export default defineConfig({
   // index.html): a changed chunk is the only file a deploy changes, not every chunk that imports it, and theirs, by its
   // new name (a deploy's update fetched ~250 KB of chunks that differed only in the names they import; review 11/10 r2).
   // (the page's build and seat tables in its live hello: sync/live.ts APP_BUILD, SEATS_V)
-  define: { __APP_BUILD__: JSON.stringify(VERSION), __SEATS_V__: JSON.stringify(SEATS_V) },
+  define: { __APP_BUILD__: JSON.stringify(VERSION), __APP_TIME__: JSON.stringify(appTime()), __SEATS_V__: JSON.stringify(SEATS_V) },
   environments: { client: { build: { chunkImportMap: true } } },
   worker: { format: 'es', plugins: () => [basisModule, workerNoOutdoor] },
   build: {

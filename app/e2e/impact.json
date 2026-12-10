@@ -204,6 +204,8 @@
     ["src/lib/components/island/SceneTaps*", ["movement", "tapwalk", "exact-taps", "farm"]],
     ["src/lib/components/island/CatchStack*", ["farm"]],
     ["src/lib/components/ui/Toast*", ["farm", "shop"]],
+    ["src/lib/components/ui/AppVersion*", ["hud-menu", "money*"]],
+    ["src/lib/ui-state/appVersion*", ["hud-menu"]],
     ["src/lib/components/island/sceneTaps*", ["movement", "tapwalk", "exact-taps"]],
     ["src/lib/components/island/sheetChunks*", ["sheet-keep", "stale"]],
     ["src/lib/components/world3d/biteMark*", ["bite-mark", "fishing3d"]],

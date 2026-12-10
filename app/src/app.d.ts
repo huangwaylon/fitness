@@ -30,6 +30,8 @@ declare global {
   var __ambient: string[] | undefined;
   /** This build's version and its seat tables' (vite.config.ts `define`: sync/live.ts's hello). */
   const __APP_BUILD__: string;
+  /** Its commit's time in Tokyo, `12/10 14:03` (ui/AppVersion.svelte). */
+  const __APP_TIME__: string;
   const __SEATS_V__: string;
 }
 

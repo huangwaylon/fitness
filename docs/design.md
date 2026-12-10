@@ -36,11 +36,12 @@ scrolls まえ → おく, two pinch-zoom, a tap on empty ground walks my villag
 - **Menu** (`island/HudMenu.svelte`, `ui-state/menuGrid.ts`): the leaf drops one fixed grid for everyone: 毎日
   (やること [todo.md](todo.md), 英語 [english.md](english.md), ベル [the panel](#panel)), お出かけ (旅行 [Trips](#trips),
   地図 [places.md](places.md), 登山 [hiking.md](hiking.md)), ほか (結婚式 [wedding.md](wedding.md), ボット [bots.md](bots.md),
-  a member's お金 [finance.md](finance.md#the-phone)), then an unlabelled fourth row: [カレンダー](calendar.md) (teal
-  `--tile-calendar`), 共有 ([sharing.md](sharing.md#the-共有-page), terracotta `--tile-shares`), [設定](#settings) (a
-  short screen's tiles lower so the card fits). 56px squircles in their hue (`--tile-*`), a white line icon, the name
-  under; corner badges: ボット's 「!」, 英語's dot, ベル's number (a cream pill). One spacing set (`--menu-*`): equal
-  padding all round, three equal columns, row labels and rules aligned to the icons' outer edges, rows of one height.
+  a member's お金 [finance.md](finance.md#the-phone)), then an unlabelled fourth row: [カレンダー](calendar.md), 共有
+  ([sharing.md](sharing.md#the-共有-page)), [設定](#settings). 56px squircles in their hue (`--tile-*`), a white line
+  icon, the name under; corner badges: ボット's 「!」, 英語's dot, ベル's number (a cream pill). One spacing set
+  (`--menu-*`): equal padding, three equal columns, labels and rules at the icons' outer edges, rows of one height. At
+  the foot (and the /money app's 設定) `ui/AppVersion`: the commit's Tokyo time · 最新, or a dot and 更新待ち (Kit's
+  `updated`).
 - **Health button** (`island/HudHealth.svelte`): the popup on its last tab, [健康](#kenkou) or [ごはん](#gohan).
 - **Coins** (`island/HudCoins.svelte`): a newly met goal flies +1 (+2 with がんばり) into the leaf.
 - **Say button** (`island/SayButton.svelte`): the phrase picker ([Villager taps](#villager-taps)); rooms too.

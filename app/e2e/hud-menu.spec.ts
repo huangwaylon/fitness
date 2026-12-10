@@ -178,6 +178,41 @@ test('the guest sees the same grid but お金 (and ボット: none in the demo),
   for (const item of await dlg.locator('[data-item]').all()) await expect(item).toHaveAttribute('aria-disabled', 'true');
 });
 
+test('the card’s foot: this build’s time · 最新; a dot and 更新待ち once a newer build is deployed (Kit’s check as the app comes to the front), the card as tall, nothing reloaded; the /money app’s 設定 the same', async ({ page }, info) => {
+  const how = howOf(info.project.name);
+  let next = false;
+  await page.route('**/_app/version.json', (r) => (next ? r.fulfill({ contentType: 'application/json', body: '{"version":"next"}' }) : r.fallback()));
+  await open(page);
+  await page.evaluate(() => ((window as unknown as { __before?: boolean }).__before = true));
+  await unfoldMenu(page, how);
+  const line = card(page).locator('[data-app-version]'), seen = line.locator('[aria-hidden="true"]');
+  await expect(line).toHaveAttribute('data-app-version', 'latest');
+  await expect(seen).toHaveText(/^\d{1,2}\/\d{1,2} \d\d:\d\d · 最新$/);
+  await expect(line.locator('.sr-only')).toHaveText(/^バージョン \d{1,2}\/\d{1,2} \d\d:\d\d（\w+）、最新$/);
+  const tall = (await card(page).boundingBox())!.height;
+  // a deploy: version.json names another build, and the app comes back to the front
+  next = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(line).toHaveAttribute('data-app-version', 'newer');
+  await expect(seen).toHaveText(/ · 更新待ち$/);
+  await expect(line.locator('.dot')).toBeVisible();
+  await expect(line.locator('.sr-only')).toContainText('次に開いたときに更新されます');
+  expect((await card(page).boundingBox())!.height).toBe(tall);
+  expect(await page.evaluate(() => [!!(window as unknown as { __before?: boolean }).__before, sessionStorage.getItem('island.reloadAt')])).toEqual([true, null]);
+  await shot(page, `menu-version-${info.project.name}`);
+  // the /money app's 設定, at its foot
+  next = false;
+  await page.goto(`money/?demo&date=${PINNED_DATE}`);
+  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
+  await page.locator('[data-fin-settings]')[how]();
+  const fin = page.locator('[data-fin-settings-sheet] [data-app-version]');
+  await expect(fin).toHaveAttribute('data-app-version', 'latest');
+  next = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(fin).toHaveAttribute('data-app-version', 'newer');
+  await expect(fin.locator('[aria-hidden="true"]')).toHaveText(/ · 更新待ち$/);
+});
+
 test('at night the card stays the day’s cream and every label reads (3:1+); 英語’s dot while today’s study isn’t done', async ({ page }, info) => {
   // today's goals already shown on this phone (HudCoins' bells-seen): no coins land, so no +N flash fading over ベル's
   // tile as the labels are read (one mid-fade read 1.6:1)
