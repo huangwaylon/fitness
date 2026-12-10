@@ -90,7 +90,8 @@
 
   let raf = 0;
   function track() {
-    if (!scroller) return;
+    // (no trip: a popped trip's outro, a scroll's frame or reveal()'s late call after its trip went: the 12-09 crash)
+    if (!scroller || !trip) return;
     const top = scroller.getBoundingClientRect().top + 8;
     let n = trip.days[0]?.n ?? 1;
     for (const s of scroller.querySelectorAll<HTMLElement>('section[data-day]')) {

@@ -47,7 +47,8 @@
 </script>
 
 <svelte:head>
-  <!-- (a bare page names itself: ジム, お金) -->
+  <!-- (a bare page names itself: ジム, お金; お金's ground is finance/skeleton.ts FIN_GROUND, written out here and below:
+       that module is the `fin` feature chunk's, never the root layout's) -->
   {#if !bare}<title>{t('app.name')}</title>{/if}
   <meta name="theme-color" content={money ? '#f7f5f2' : '#FFF9E3'} />
   <meta name="mobile-web-app-capable" content="yes" />

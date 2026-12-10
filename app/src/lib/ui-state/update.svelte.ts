@@ -100,15 +100,21 @@ export function startUpdates(o: { open(): boolean; route(): string }): Updates {
   let chunkLost = $state(false);
   /** Until when this return is a safe moment (freshUntil); 0 once touched. */
   let freshTill = $state(0);
-  /** The deployed version (version.json's, as askWorker last read it): each reload's once-a-version guard. */
+  /** The deployed version (version.json's, as askWorker last read it): each reload's once-a-version guard, and the
+   *  one workerReady is for. */
   let deployedV = '?';
   let tick: ReturnType<typeof setInterval> | undefined;
+  /** The deployed version read, then its worker asked for. A newer deploy since the last read (a second one while
+   *  the app was busy) waits for its own worker: the one in control is the first's, whose shell a reload would get,
+   *  marked done for the newer version, which was then never taken till the app was killed. */
   function askWorker() {
     if (!updated.current) return;
-    if (!workerReady) void newWorker().then((ok) => (workerReady = ok));
     void deployedInfo().then((d) => {
-      if (typeof d?.version === 'string') deployedV = d.version;
       deployedCompat = d?.compat;
+      if (typeof d?.version !== 'string') return;
+      if (d.version !== deployedV) (deployedV = d.version), (workerReady = false);
+      const v = deployedV;
+      if (!workerReady) void newWorker().then((ok) => void (deployedV === v && (workerReady = ok)));
     });
   }
   const busy = () => inUse({ open: o.open(), route: o.route(), hike: (localKV()?.getItem(DEVICE.hikeNow) ?? null) !== null, typing: typingIn(document.activeElement), queued: queued().length });

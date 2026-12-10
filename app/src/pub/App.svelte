@@ -47,30 +47,33 @@
   let trip = $state<TripId | null>(null);
 
   let token: string | null = null;
+  /** Reads begun: only the latest draws (one still on its way when another link was pasted, a hashchange, never puts
+   *  the old link's share under the new one). */
+  let reads = 0;
   /** The link read (or the reply a page read already: the calendar's that went), drawn. */
   async function read(got?: ShareRead) {
-    if (!token) return void (view = { k: 'gone', why: 'off' });
+    const n = ++reads, t = token;
+    if (!t) return void ((busy = false), (view = { k: 'gone', why: 'off' }));
     busy = true;
-    const r = got ?? (await shareRead(token));
+    const r = got ?? (await shareRead(t));
     // (each kind's pages their own chunks, loaded with its reply: a link carries only its own; a chunk that fails, offline)
+    let next: View;
     try {
-      if (r.ok && r.kind === 'trips') view = { k: 'trips', data: sharedTripsOf(r.data), exp: r.exp, Page: (await import('./trips/TripsShare.svelte')).default };
+      if (r.ok && r.kind === 'trips') next = { k: 'trips', data: sharedTripsOf(r.data), exp: r.exp, Page: (await import('./trips/TripsShare.svelte')).default };
       else if (r.ok && r.kind === 'calendar') {
         const data = calOf(r);
         // (a calendar's reply that isn't one: as a link that went)
-        view = data ? { k: 'calendar', token, data, Page: (await import('./calendar/CalendarShare.svelte')).default } : { k: 'gone', why: 'off' };
+        next = data ? { k: 'calendar', token: t, data, Page: (await import('./calendar/CalendarShare.svelte')).default } : { k: 'gone', why: 'off' };
       } else if (r.ok) {
-        const t = token;
         const [{ default: Page }, { shareTrailSource }] = await Promise.all([import('#lib/components/hiking/Trails.svelte'), import('#lib/components/hiking/shareSource.ts')]);
-        view = { k: 'trails', source: shareTrailSource(sharedTrailsOf(r.data), (key, n, s) => relayUrl(sharePicPath(t, key, n, s))), Page };
-      }
+        next = { k: 'trails', source: shareTrailSource(sharedTrailsOf(r.data), (key, n, s) => relayUrl(sharePicPath(t, key, n, s))), Page };
+      } else next = r.error === 'gone' ? { k: 'gone', why: r.why, ...(r.exp ? { exp: r.exp } : {}) } : { k: r.error };
     } catch {
-      view = { k: 'offline' };
+      next = { k: 'offline' };
     }
+    if (n !== reads) return;
     busy = false;
-    if (r.ok) return;
-    if (r.error === 'gone') view = { k: 'gone', why: r.why, ...(r.exp ? { exp: r.exp } : {}) };
-    else view = { k: r.error };
+    view = next;
   }
 
   function start() {

@@ -157,6 +157,34 @@ test('busy (the friends\' day spent: 503; a network\'s limit: 429) and offline: 
   expect(relay.seen).toHaveLength(4);
 });
 
+test('a new link pasted while the last one\'s read is on its way: the new link\'s answer stays, the late one never drawn over it', async ({ page, relay }) => {
+  void relay;
+  const LATE = 'Abc_def-GHIjklMNOpqrSY', GONE = 'Abc_def-GHIjklMNOpqrSX';
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  // (LATE's trips held till released; GONE a link turned off; the rest the fixture's trips)
+  await page.route(`${RELAY}/share`, async (r) => {
+    const t = (JSON.parse(r.request().postData() ?? '{}') as { t?: string }).t;
+    if (t === LATE) await held;
+    if (t === GONE) return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { ok: false, error: 'gone', why: 'off' } });
+    await r.fallback();
+  });
+  // (a trips link first: its pages' chunk in, so the late read draws the moment its answer lands)
+  await open(page);
+  const list = page.locator('[data-share-trips]');
+  await expect(list).toBeVisible();
+  const late = page.waitForResponse((r) => r.url() === `${RELAY}/share` && (r.request().postData() ?? '').includes(LATE));
+  await page.evaluate((t) => (location.hash = `#${t}`), LATE);
+  await expect(page.locator('[data-pub="loading"]')).toBeVisible();
+  await page.evaluate((t) => (location.hash = `#${t}`), GONE);
+  await expect(page.locator('[data-pub-gone="off"]')).toBeVisible();
+  release();
+  await (await late).finished();
+  await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  await expect(page.locator('[data-pub-gone="off"]')).toBeVisible();
+  await expect(list).toHaveCount(0);
+});
+
 test('a guide chunk that stalls gives up after 10 s: もう一度 shows the trip once it comes', async ({ page, relay }) => {
   void relay;
   // (the NZ guide's chunk, found by its text (hashed names), held till released: a stalled request on a flaky network)

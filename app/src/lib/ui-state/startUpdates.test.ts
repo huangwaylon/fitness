@@ -6,13 +6,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureStorage, SESSION, type KV } from '#lib/sync/storage.ts';
 
-const h = vi.hoisted(() => ({ updated: { current: true, check: async () => true }, reloads: [] as string[] }));
+const h = vi.hoisted(() => ({
+  updated: { current: true, check: async () => true },
+  reloads: [] as string[],
+  info: (): Promise<{ version: string; compat: number } | null> => Promise.resolve({ version: 'v2', compat: 0 }),
+  worker: (): Promise<boolean> => Promise.resolve(true)
+}));
 vi.mock('$app/state', () => ({ updated: h.updated }));
 vi.mock('#lib/sync/log.ts', () => ({ noteHiddenReload: () => void h.reloads.push('noted') }));
 vi.mock('./reload.ts', async (orig) => ({
   ...(await orig<object>()),
-  newWorker: async () => true,
-  deployedInfo: async () => ({ version: 'v2', compat: 0 }),
+  newWorker: () => h.worker(),
+  deployedInfo: () => h.info(),
   safeReload: (_now: number, why: string) => (h.reloads.push(why), true)
 }));
 const { AWAY_MS, startUpdates } = await import('./update.svelte.ts');
@@ -55,6 +60,8 @@ beforeEach(() => {
   vi.stubGlobal('addEventListener', win.addEventListener.bind(win));
   vi.stubGlobal('removeEventListener', win.removeEventListener.bind(win));
   h.reloads = [];
+  h.info = () => Promise.resolve({ version: 'v2', compat: 0 });
+  h.worker = () => Promise.resolve(true);
   route = '/';
   doc.visibilityState = 'visible';
 });
@@ -78,6 +85,35 @@ describe('startUpdates', () => {
     route = '/';
     vi.advanceTimersByTime(1000);
     expect(h.reloads).toEqual(['update']);
+  });
+  it("a second deploy while the app is busy waits for its own worker: never a reload into the first's shell, marked done for the second", async () => {
+    start();
+    route = '/shop';
+    await back();
+    // v2's worker in control, the app busy; then v3 lands, its worker still installing
+    let claim = (_: boolean) => {};
+    h.info = () => Promise.resolve({ version: 'v3', compat: 0 });
+    h.worker = () => new Promise<boolean>((ok) => (claim = ok));
+    await back();
+    route = '/';
+    vi.advanceTimersByTime(3000);
+    expect(h.reloads).toEqual([]);
+    claim(true);
+    await settle();
+    vi.advanceTimersByTime(1000);
+    expect([h.reloads, session.m.get(SESSION.updateFor)]).toEqual([['update'], 'v3']);
+  });
+  it("no reload before the deployed version is read: never one marked done for '?'", async () => {
+    let read = (_: { version: string; compat: number }) => {};
+    h.info = () => new Promise((ok) => (read = ok));
+    start();
+    await back();
+    vi.advanceTimersByTime(3000);
+    expect(h.reloads).toEqual([]);
+    read({ version: 'v2', compat: 0 });
+    await settle();
+    vi.advanceTimersByTime(1000);
+    expect([h.reloads, session.m.get(SESSION.updateFor)]).toEqual([['update'], 'v2']);
   });
   it('a return before AWAY_MS is no safe moment', async () => {
     start();

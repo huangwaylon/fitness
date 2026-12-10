@@ -213,13 +213,14 @@ describe('newWorker (a deploy\'s reload waits for its service worker)', () => {
     expect(await newWorker(sw)).toBe(true);
     expect(reg.update).toHaveBeenCalledTimes(1);
   });
-  it('once the new worker claims the page, once a page', async () => {
+  it('once the new worker claims the page; one ask in flight, and a call after it asks again (a second deploy has its own worker)', async () => {
     const { sw, reg } = container({ controller: true, installs: 'claims' });
     const t = Date.now();
-    expect(await newWorker(sw)).toBe(true);
+    expect(await Promise.all([newWorker(sw), newWorker(sw)])).toEqual([true, true]);
     expect(Date.now() - t).toBeLessThan(1000);
-    expect(await newWorker(sw)).toBe(true);
     expect(reg.update).toHaveBeenCalledTimes(1);
+    expect(await newWorker(sw)).toBe(true);
+    expect(reg.update).toHaveBeenCalledTimes(2);
   });
   it('a worker that claimed the page while still activating: true only once activated (no reload held behind its activate event)', async () => {
     const listeners: (() => void)[] = [];

@@ -84,6 +84,22 @@ test('‹ from a trip lands on the list, on its pass', async ({ page }) => {
   await expect(sheet(page).locator('[data-trip="okinawa"]')).toBeFocused();
 });
 
+// (the live crash 12-09, sheet=travel: "null is not an object (evaluating 'n.trip.days')": a scroll's frame or a late
+// reveal() ran Itinerary's track() in the outro of a trip just popped, its `trip` already null)
+test('‹ as 日程 scrolls: the popped trip sliding out throws nothing', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await gotoTrips(page, PINNED_DATE);
+  await pickTrip(page, 'okinawa');
+  await expect(days(page).first()).toBeVisible();
+  const back = await hdr(page).locator('.back').elementHandle();
+  // (the scroll's frame lands after the tap, in the outro)
+  await scroller(page).evaluate((el, b) => ((el.scrollTop += 300), (b as HTMLElement).click()), back);
+  await expect(list(page)).toBeVisible();
+  await expect(sheet(page).locator('[data-itinerary]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 // The days to go turn at Tokyo's midnight, where the travellers are till they leave (結婚式 counts the same), not at
 // Auckland's (20:00 in Tokyo: review 11/10 r3 N8, 「あと 91 日」 at noon read 90 at 21:30)
 test('the countdown counts at home: the same at 21:30 as at noon, one fewer after midnight', async ({ page }) => {

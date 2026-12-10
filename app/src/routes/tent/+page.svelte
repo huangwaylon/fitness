@@ -5,16 +5,20 @@
   import Lazy from '#lib/components/ui/Lazy.svelte';
   import { week } from '#lib/store/week.svelte.ts';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
+  import { page } from '$app/state';
 
   const view = $derived(week.view);
-  // whose home (`?home=B`: うめ's house, `G` the guest's; none: the tent, ウェイ's)
-  const q = new URLSearchParams(location.search).get('home');
-  const home = q === 'B' || q === 'G' ? q : 'A';
+  // whose home (`?home=B`: うめ's house, `G` the guest's; none: the tent, ウェイ's): the URL's now, the room built anew for
+  // another (a navigation that kept this page)
+  const home = $derived.by(() => {
+    const q = page.url.searchParams.get('home');
+    return q === 'B' || q === 'G' ? q : 'A';
+  });
   let dressed = $state(false);
   $effect(() => void (ui.dress && (dressed = true)));
 </script>
 
 {#if view}
-  <TentRoom {view} {home} />
+  {#key home}<TentRoom {view} {home} />{/key}
   {#if dressed}<Lazy load={() => import('#lib/components/look/DressSheet.svelte')}>{#snippet children(DressSheet)}<DressSheet bind:open={ui.dress} {view} />{/snippet}</Lazy>{/if}
 {/if}

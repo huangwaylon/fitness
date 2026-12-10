@@ -86,7 +86,9 @@ function activated(w: ServiceWorker | null, signal: AbortSignal, waitMs = ACTIVA
  * however long its install takes: a reload before it would be served the old build's cached shell again. False when
  * it can't be had now (offline, its script not fetched, its install failed): no reload, and the next call asks again
  * (the next time the app comes to the front). True at once with no worker in control (a first visit, the e2e: the
- * reload goes to the network) or when the worker in control is already the newest. One ask in flight a page.
+ * reload goes to the network) or when the worker in control is already the newest. One ask in flight a page; a call
+ * after it settled asks again (a second deploy in the page's life has a worker of its own: a kept `true` reloaded into
+ * the first one's shell).
  */
 export function newWorker(sw: ServiceWorkerContainer | undefined = globalThis.navigator?.serviceWorker): Promise<boolean> {
   if (!sw?.controller) return Promise.resolve(true);
@@ -126,8 +128,8 @@ export function newWorker(sw: ServiceWorkerContainer | undefined = globalThis.na
       }
     })();
     waits.set(sw, (w = mine));
-    void mine.then((ok) => {
-      if (!ok && waits.get(sw) === mine) waits.delete(sw);
+    void mine.then(() => {
+      if (waits.get(sw) === mine) waits.delete(sw);
     });
   }
   return w;
