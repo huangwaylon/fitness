@@ -34,7 +34,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BOOT_WATCH_JS } from '../src/lib/ui-state/bootWatch.ts';
 import { gymEarlyJs } from '../src/lib/gym/early.ts';
 import { GYM_ORIGIN } from '../src/lib/config/origins.ts';
 import { MONEY_SKELETON } from '../src/lib/components/finance/skeleton.ts';
@@ -122,17 +121,6 @@ if (!html.includes('data-island-preload')) {
     console.log(`build-pages/index.html: the import map, ${Object.keys(imports).length} chunks`);
   } else if (!html.includes('<script type="importmap">')) throw new Error('headers: no build-pages/importmap.json (vite.config.ts chunkImportMap)');
 }
-{
-  // the boot watchdog (ui-state/bootWatch.ts) inline after the import map, before any module, its hash in the CSP
-  if (!html.includes('data-boot-watch')) {
-    const sha = `'sha256-${createHash('sha256').update(BOOT_WATCH_JS).digest('base64')}'`;
-    const meta = /(<meta http-equiv="content-security-policy" content="[^"]*script-src [^;"]*)([^>]*>)/.exec(html);
-    if (!meta) throw new Error('headers: no script-src in index.html\'s CSP <meta>, for the boot watchdog\'s hash');
-    html = html.replace(meta[0], `${meta[1]} ${sha}${meta[2]}`).replace(/<script type="importmap">.*?<\/script>/s, (m) => `${m}\n\t\t<script data-boot-watch>${BOOT_WATCH_JS}</script>`);
-    writeFileSync(join(root, 'index.html'), html);
-    console.log('build-pages/index.html: the boot watchdog');
-  }
-}
 /** gym.html's early reads (lib/gym/early.ts), its hash in every page's CSP (the _headers policy is the one for all;
  *  VITE_GYM_URL as the app's, empty: no ジム, none). */
 const gymUrl = process.env.VITE_GYM_URL ?? GYM_ORIGIN;
@@ -156,8 +144,8 @@ if (GYM_EARLY) {
   for (const [page, mark] of [['gym', "data-gym-preload: the LINE link's gym page's chunks"]]) {
     const links = preloadsOf(`${page}/+page.svelte`, noMap);
     let shell = withPreloads(bare, mark, links);
-    // ジム's: /status and /gym/config asked for right after the boot watchdog, before any module (lib/gym/early.ts)
-    if (page === 'gym' && GYM_EARLY) shell = shell.replace(/<script data-boot-watch>.*?<\/script>/s, (m) => `${m}\n\t\t<script data-gym-early>${GYM_EARLY}</script>`);
+    // ジム's: /status and /gym/config asked for right after the import map, before any module (lib/gym/early.ts)
+    if (page === 'gym' && GYM_EARLY) shell = shell.replace(/<script type="importmap">.*?<\/script>/s, (m) => `${m}\n\t\t<script data-gym-early>${GYM_EARLY}</script>`);
     writeFileSync(join(root, `${page}.html`), shell);
     console.log(`build-pages/${page}.html: ${links.length} preloads`);
   }

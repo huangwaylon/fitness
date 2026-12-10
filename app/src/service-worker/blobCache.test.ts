@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { blobCache, configureFiles, moveCache } from './blobCache.ts';
+import { blobCache, configureFiles } from './blobCache.ts';
 import { boundedCache } from './bounded.ts';
 
 const U = 'https://x.example/fitness/room/world3d/palm.glb?v=1';
@@ -72,24 +72,5 @@ describe("the room's and the art's files in IndexedDB (blobCache.ts)", () => {
     await room.put(U, new Response('x'));
     expect(await room.match(U)).toBeUndefined();
     expect(await room.keys()).toEqual([]);
-  });
-
-  it("moves an old Cache API cache's files in, then deletes it", async () => {
-    const files = new Map<string, Response>([[U, new Response('a')], [`${U}b`, new Response('b')], [`${U}c`, new Response('gone', { status: 404 })]]);
-    let deleted = false;
-    const old = {
-      keys: async () => [...files.keys()].map((u) => ({ url: u })),
-      match: async (k: { url: string }) => files.get(k.url),
-      delete: async (k: { url: string }) => files.delete(k.url)
-    };
-    const cs = { has: async () => !deleted, open: async () => old, delete: async () => ((deleted = true), true) } as unknown as CacheStorage;
-    const room = blobCache('room');
-    await moveCache('island-room-v1', room, { chunk: 2, gapMs: 0, cs });
-    expect([files.size, deleted]).toEqual([0, true]);
-    expect(await (await room.match(U))!.text()).toBe('a');
-    expect(await (await room.match(`${U}b`))!.text()).toBe('b');
-    expect(await room.match(`${U}c`)).toBeUndefined();
-    // (none left: nothing to do)
-    await moveCache('island-room-v1', room, { cs });
   });
 });

@@ -1,8 +1,8 @@
 // `/gym`'s two reads begun by its HTML (docs/bots.md): gym.html's head runs `gymEarly` inline, before
 // any module (scripts/headers.ts: its hash in the CSP's script-src), so /status and /gym/config are on their way while
 // the page's ~100 chunks load (they began only once those had run: ~0.5 s fast, ~2.4 s on a slow 4G line). The link's
-// key as linkKey.ts reads it (the hash, else this tab's copy; kept there too, so the boot watchdog's reload, which drops
-// the hash, still has it); no key, nothing asked. The first fetchStatus / fetchConfig takes its answer (`takeEarly`:
+// key as linkKey.ts reads it (the hash, else this tab's copy; kept there too, so a reload after the page dropped the hash
+// still has it); no key, nothing asked. The first fetchStatus / fetchConfig takes its answer (`takeEarly`:
 // once, the same Worker and key; never the main app's, whose HTML has no such script); any other read fetches.
 // The key leaves `__gymEarly` as its read is taken; nothing here logs.
 import { KEY_RE, TAB } from './linkKey.ts';

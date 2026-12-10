@@ -7,11 +7,11 @@ import { immutable, assets } from '$app/manifest';
 import { version } from '$app/env';
 import { openApp, showPush } from './notify.ts';
 import { boundedCache as bounded } from './bounded.ts';
-import { blobCache, moveCache, type FileStore } from './blobCache.ts';
+import { blobCache, type FileStore } from './blobCache.ts';
 import { fetchWithin, netOrSaved } from './netFallback.ts';
 import { swCounter, SW_COUNTS_CACHE } from './counts.ts';
 import { HIKE_PHOTO_PENDING, isOwnPhotoUrl, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING, ownPhotoEvict, ownPhotoFetch } from './caches.ts';
-import { artEvict, foodImgEvict, fetchKeep, MAP_META_CACHE, PHOTO_CACHE, PHOTO_CAP_BYTES, PHOTO_FRESH_MS, TILE_CACHE, TILE_CAP_BYTES, TILE_CAP_N, TILE_FRESH_MS, LIVE_KEY, liveShells, bytesEvict, carried, isSavedArea, SAVE_HEADER, saveFetch, savedTile, carryPlan, isGuidePhoto, isTileJson, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, FOOD_CACHE, FOOD_IMG_CACHE, foodImgFetch, ENGLISH_CACHE, englishFetch, isEnglishData, isFoodImg, placePicEvict, offlineMiss, isPlacePic, placePicFetch, ROOM_CACHE, ROOM_INDEX, SHELL, foodFetch, roomEvict, roomFiles, type RoomIndex, isAudio, isShellOf, fetchShared, staleFonts, isFoodData, isCritterArt, isDecorArt, isFont, isRoomAsset, isVillagerArt, installStatics, copyChunks, dedupeShells, keepShell, marked, netLog, type Steps, checkShell, checkLog, CHECK_MS, type Checked, freshNow, fromOlder, FRESH_KEY, STATIC_HASHES, type StaticFile, lruEvict, olderShells, precachable, staleCaches, staleUse, warmable } from './caches.ts';
+import { artEvict, foodImgEvict, fetchKeep, MAP_META_CACHE, PHOTO_CAP_BYTES, PHOTO_FRESH_MS, TILE_CAP_BYTES, TILE_CAP_N, TILE_FRESH_MS, LIVE_KEY, liveShells, bytesEvict, carried, isSavedArea, SAVE_HEADER, saveFetch, savedTile, carryPlan, isGuidePhoto, isTileJson, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, FOOD_CACHE, foodImgFetch, ENGLISH_CACHE, englishFetch, isEnglishData, isFoodImg, placePicEvict, offlineMiss, isPlacePic, placePicFetch, ROOM_INDEX, SHELL, foodFetch, roomEvict, roomFiles, type RoomIndex, isAudio, isShellOf, fetchShared, staleFonts, isFoodData, isCritterArt, isDecorArt, isFont, isRoomAsset, isVillagerArt, installStatics, copyChunks, dedupeShells, keepShell, marked, netLog, type Steps, checkShell, checkLog, CHECK_MS, type Checked, freshNow, fromOlder, FRESH_KEY, STATIC_HASHES, type StaticFile, lruEvict, olderDroppable, olderShells, precachable, staleCaches, staleUse, warmable } from './caches.ts';
 import { isMoneyWorker, startMoney } from './money.ts';
 
 if (isMoneyWorker(self.location.href)) startMoney(self, version);
@@ -39,14 +39,10 @@ function island(): void {
   /** A first visit's navigation (no shell of this version cached yet) on a slow network (one bar, a captive portal) must
    *  not hang the launch: after this an older version's cached shell opens, if there is one. */
   const NAV_TIMEOUT_MS = 3000;
-  // Villager art: 440 villagers × render + icon (~12 MB) is too much to download at install. Only the two
-  // default villagers are precached; every other render/icon is cached on first use, in a cache that outlives builds
-  // (bump the suffix if villager art is re-fetched under the same paths).
-  const VILLAGERS = 'island-villagers-v1';
 
   // Precache built JS/CSS + static files (caches.ts precachable): the app's fonts (the map's slices cached on first
   // use); the art and audio manifests are bundled into the JS (lib/art.ts, lib/sound/manifest.ts), so
-  // their files are never fetched. Villager art: see VILLAGERS. Audio (~14 MB of hourly music, off by default) is
+  // their files are never fetched. Villager art: ART_FILES. Audio (~14 MB of hourly music, off by default) is
   // never precached: AUDIO_CACHE. Nor the maps' MapLibre (its chunk, worker and CSS, the engines) and the features:
   // kept in the shell the first time they're used, then carried by each install (CARRIED; caches.ts carryPlan).
   const CHUNKS = immutable.map((f) => f.path).filter(precachable);
@@ -112,7 +108,7 @@ function island(): void {
   self.addEventListener('activate', (event) => {
     const done = (async () => {
       const keys = await caches.keys();
-      for (const key of staleCaches(keys, CACHE, [FONTS, VILLAGERS, AUDIO_CACHE, ROOM_CACHE, FOOD_CACHE, FOOD_IMG_CACHE, ENGLISH_CACHE, PHOTO_CACHE, TILE_CACHE, MAP_META_CACHE, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING, HIKE_PHOTO_PENDING, SW_COUNTS_CACHE], await openShells(keys))) await caches.delete(key); // (never a saved area: caches.ts isSavedArea; retired ones go here too: ききみみ's island-listen-v1, the vendored places' island-place-v1)
+      for (const key of staleCaches(keys, CACHE, [FONTS, AUDIO_CACHE, FOOD_CACHE, ENGLISH_CACHE, MAP_META_CACHE, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING, HIKE_PHOTO_PENDING, SW_COUNTS_CACHE], await openShells(keys))) await caches.delete(key); // (never a saved area: caches.ts isSavedArea; retired ones go here too: ききみみ's island-listen-v1, the vendored places' island-place-v1, and the room's, art's, tiles', photos' and ごはん's pictures' caches from before IndexedDB, 11-24: blobCache.ts)
       await self.clients.claim();
       // the navigations' network answer asked as each starts (the launch's race: fetch below), not once this worker is up
       await self.registration.navigationPreload?.enable().catch(() => {});
@@ -169,30 +165,12 @@ function island(): void {
   }
   const boundedCache = (name: string | FileStore, indexPath: string, evict: (idx: RoomIndex, now: number) => string[]) =>
     bounded(typeof name === 'string' ? () => caches.open(name) : async () => name, new URL(indexPath, self.registration.scope).href, evict, { hold: launchEnd });
-  // The room's and the art's files: in IndexedDB (blobCache.ts: ~1,500 entries out of the Cache API, whose cold first
-  // lookup costs by the origin's entries), moved there from their Cache API caches once a launch is over (each file found
-  // in the old cache meanwhile: oldMatch).
+  // The files kept on first use, in IndexedDB (blobCache.ts: ~2,000 entries out of the Cache API, whose cold first
+  // lookup costs by the origin's entries): the room's, the art's (villagers, critters, decor: the two default villagers
+  // precached), the maps' seen tiles, the guides' photos, ごはん's pictures and 保存した場所's Google photos.
   const ROOM_FILES = blobCache('room'), ART_FILES = blobCache('art');
-  const legacy = new Map<string, Promise<boolean>>();
-  /** A file still in its old Cache API cache (ROOM_CACHE, VILLAGERS) while its move isn't over. */
-  async function oldMatch(name: string, req: Request | string): Promise<Response | undefined> {
-    let had = legacy.get(name);
-    if (!had) legacy.set(name, (had = caches.has(name).catch(() => false)));
-    return (await had) ? (await caches.open(name)).match(req) : undefined;
-  }
-  /** The tiles', the photos' and ごはん's pictures: in IndexedDB too since 11-24 (~500 entries
-   *  more), each answered from its old Cache API cache while its move isn't over. */
-  const moving = (to: FileStore, name: string): FileStore => ({ ...to, match: async (r) => (await to.match(r)) ?? (await oldMatch(name, typeof r === 'string' || r instanceof Request ? r : r.href)) });
-  const TILE_FILES = moving(blobCache('tiles'), TILE_CACHE), PHOTO_FILES = moving(blobCache('photos'), PHOTO_CACHE);
-  const FOOD_IMG_FILES = moving(blobCache('foodImg'), FOOD_IMG_CACHE);
-  /** 保存した場所's Google photos: a store of their own (no Cache API cache before it). */
+  const TILE_FILES = blobCache('tiles'), PHOTO_FILES = blobCache('photos'), FOOD_IMG_FILES = blobCache('foodImg');
   const PLACE_PIC_FILES = blobCache('placePic');
-  void launchEnd.then(async () => {
-    for (const [name, to] of [[ROOM_CACHE, ROOM_FILES], [VILLAGERS, ART_FILES], [TILE_CACHE, TILE_FILES], [PHOTO_CACHE, PHOTO_FILES], [FOOD_IMG_CACHE, FOOD_IMG_FILES]] as const) {
-      await moveCache(name, to).catch(() => {});
-      if (!(await caches.has(name).catch(() => true))) legacy.set(name, Promise.resolve(false));
-    }
-  });
   /** The fetches on their way, by URL (fetchShared): the packs' and the room's, once at a time. */
   const flying = new Map<string, Promise<Response>>();
   // (offline: the bytes' bound only, caches.ts roomEvict)
@@ -256,8 +234,8 @@ function island(): void {
   }
 
   /** The older shells no open page runs (each said its build), once the launch is over and this shell is whole: its page,
-   *  every static file (STATIC_HASHES names it) and every feature chunk an older one carried (else that one is still
-   *  this shell's fallback, `cached`). A shell is ~530 entries, and a cold worker's first cache read grows with the
+   *  every static file (STATIC_HASHES names it) and this build's files of every feature an older one carried (caches.ts
+   *  olderDroppable; else that one is still this shell's fallback, `cached`). A shell is ~530 entries, and a cold worker's first cache read grows with the
    *  origin's (perf.md, the launch round 11-23): kept till the next deploy's activation before, the whole build long. */
   async function dropOlder(): Promise<void> {
     await launchEnd;
@@ -272,8 +250,7 @@ function island(): void {
     const own = new Set((await shell.keys()).map((r) => r.url));
     for (const k of olds) {
       if (live.includes(k)) continue;
-      const theirs = (await (await caches.open(k)).keys()).map((r) => r.url).filter((u) => carried(new URL(u).pathname));
-      if (theirs.every((u) => own.has(u))) await caches.delete(k);
+      if (olderDroppable((await (await caches.open(k)).keys()).map((r) => r.url), own, CARRIED, self.registration.scope)) await caches.delete(k);
     }
   }
 
@@ -380,10 +357,10 @@ function island(): void {
           if (hit) {
             // this shell at once, whatever the network (slow, hung or none: the launch round 11-23); the network's page
             // read in the background only to learn whether this build is still the deployed one (caches.ts checkShell):
-            // not offline, nor at the boot watchdog's reload (app.html: a network page that didn't start), nor when the
-            // network named this build the deployed one lately (`skip`). The page asks what it learnt (`net`, below).
+            // not offline, nor when the network named this build the deployed one lately (`skip`). The page asks what it
+            // learnt (`net`, below).
             const at = { t0, cold, steps };
-            const check: Promise<Checked> = !online || url.searchParams.get('shell') === 'cache' ? Promise.resolve({ from: 'cache', ms: 0 })
+            const check: Promise<Checked> = !online ? Promise.resolve({ from: 'cache', ms: 0 })
               : fresh.then((f) => (freshNow(f) ? { from: 'skip', ms: 0 } : checkShell(ask(), version, CHECK_MS, Date.now, t0)));
             checks.add(t0, check);
             event.waitUntil(check.then((c) => Promise.all([c.from === 'new' || c.from === 'same' ? markFresh(c.from === 'same') : undefined, keepCheck(t0, c)])).catch(() => {}));
@@ -442,7 +419,7 @@ function island(): void {
       return;
     }
 
-    // ごはん's pictures (caches.ts FOOD_IMG_CACHE, foodImgFetch): a sheet from the cache, else the network (stored after),
+    // ごはん's pictures (FOOD_IMG_FILES, caches.ts foodImgFetch): a sheet from the cache, else the network (stored after),
     // bounded by bytes (foodImgEvict); index.json from the network within 2.5 s, else its last copy
     if (isFoodImg(url.pathname)) {
       const used = (u: string, n?: number) => event.waitUntil(foodImgUsed(u, n).catch(() => {}));
@@ -503,7 +480,7 @@ function island(): void {
     if (precached) return precached;
     const cache: FileStore = font ? await caches.open(FONTS) : room ? ROOM_FILES : ART_FILES;
     const used = font ? null : room ? roomUsed : artUsed;
-    const hit = (await cache.match(req)) ?? (font ? undefined : await oldMatch(room ? ROOM_CACHE : VILLAGERS, req));
+    const hit = await cache.match(req);
     if (hit) {
       if (used) waitUntil(used(req.url).catch(() => {}));
       return hit;
@@ -527,7 +504,7 @@ function island(): void {
     const req = new Request(u, { cache: 'force-cache' });
     const room = isRoomAsset(new URL(u).pathname);
     const cache = room ? ROOM_FILES : ART_FILES;
-    if ((await cache.match(req)) ?? (await oldMatch(room ? ROOM_CACHE : VILLAGERS, req))) return;
+    if (await cache.match(req)) return;
     const res = await fetch(req);
     if (!res.ok || res.status !== 200) return;
     const sized = res.clone();
@@ -575,7 +552,7 @@ function island(): void {
     if (d.k === 'used') {
       event.waitUntil((async () => {
         const kept: Promise<unknown>[] = [];
-        for (const u of roomFiles(d.urls as unknown[], self.location.origin)) if ((await ROOM_FILES.match(u)) ?? (await oldMatch(ROOM_CACHE, u))) kept.push(roomUsed(u));
+        for (const u of roomFiles(d.urls as unknown[], self.location.origin)) if (await ROOM_FILES.match(u)) kept.push(roomUsed(u));
         await Promise.allSettled(kept);
       })().catch(() => {}));
       return;

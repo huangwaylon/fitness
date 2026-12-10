@@ -69,7 +69,6 @@ A use's loop stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CP
 | L1 | The phones' late wave (shown − loaded ~800 ms p50) | biggest open win | service worker, world3d/things.ts |
 | C3 | One packed startup file (default layout's models) | one request, not ~70 | scripts/world3d-models.ts |
 | W2 | Pack the tent's tray icons | faster cold worker | scripts/room-packs.ts |
-| W4 | Remove the boot watchdog once no `perf.boot` says `net` for a week | less inline script | ui-state/bootWatch.ts |
 | R3 | Keep the GL renderer across island ⇄ room | ~150 ms return frame | world3d/engine.ts |
 | R5 | Instance repeats in a full room | fewer calls | tent/engine.ts |
 | B2 | `createImageBitmap` for the remaining WebP textures | ~50 ms main thread | world3d/things.ts |

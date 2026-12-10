@@ -26,7 +26,7 @@
   import { startViewport } from '#lib/ui-state/viewport.ts';
   import { doorTransition } from '#lib/ui-state/doorTransition.ts';
   import { lazy } from '#lib/ui-state/reload.ts';
-  import { replaceUrl, trackLeaves } from '#lib/ui-state/leave.ts';
+  import { trackLeaves } from '#lib/ui-state/leave.ts';
   import { afterLaunch, isRoom, registerLate, releaseWorker, roomLeft } from '#lib/ui-state/swLate.ts';
   import { opensIsland } from '#lib/ui-state/boot.ts';
   import { musicNow, startSound } from '#lib/sound/sound.svelte.ts';
@@ -140,12 +140,6 @@
     // update's return reads nothing of the week)
     const onVisible = () => document.visibilityState === 'visible' && !routeOf(location.pathname).startsWith('/pair') && week.refresh({ background: true });
     document.addEventListener('visibilitychange', onVisible);
-    // the boot watchdog's reload (ui-state/bootWatch.ts) came at `?shell=cache`: the param goes (the log counts it)
-    const rescued = new URLSearchParams(location.search).get('shell') === 'cache';
-    if (rescued) {
-      const q = location.search.replace(/([?&])shell=cache(&|$)/, (_, a: string, b: string) => (b ? a : '')).replace(/^\?$/, '');
-      void replaceUrl(location.pathname + q + location.hash);
-    }
     const stopViewport = startViewport();
     // a touch's click where the finger was, over the island and in the rooms (no snapping onto a door nearby)
     const stopExactTaps = startExactTaps();
@@ -162,7 +156,7 @@
     const stopModality = startModality();
     // the log (sync/log.ts, docs/ops/observability.md): errors, the lifecycle, the island's load and frames
     const stopLog = startLog({
-      build: version, url: logUrl(), demo: !!week.demo, route: () => routeOf(location.pathname), rescued,
+      build: version, url: logUrl(), demo: !!week.demo, route: () => routeOf(location.pathname),
       ready: () => !!document.querySelector('canvas[data-w3d][data-loaded]'),
       readyOn: (changed) => {
         const mo = new MutationObserver(changed);

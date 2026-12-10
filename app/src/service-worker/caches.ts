@@ -103,9 +103,9 @@ export const isCritterArt = (path: string): boolean =>
 export const isDecorArt = (path: string): boolean =>
   /\/art\/.+-(winter|lit)\.webp$/.test(path) || /\/art\/(trees|bushes|flowers|deco|decor|bridges)\//.test(path);
 /** The tent's room (docs/design.md "The tent"): its models, wallpapers, floors and icons, fetched as the tent shows
- *  them and cached on first use in a cache of their own that outlives builds (a re-converted model has a new `?v=`);
- *  the players' parts' packs too (static/room/player/<home>.<hash>.pak: player3d/parts.ts, fetched whole). */
-export const ROOM_CACHE = 'island-room-v1';
+ *  them and kept on first use in a store of their own that outlives builds (blobCache.ts `room`: a re-converted model
+ *  has a new `?v=`); the players' parts' packs too (static/room/player/<home>.<hash>.pak: player3d/parts.ts, fetched
+ *  whole). */
 export const isRoomAsset = (path: string): boolean => path.includes('/room/');
 /** The room cache's bound: its bytes past this, the least recently used go (the players' parts alone are ~23 MB in
  *  their packs, the villagers' models ~29 MB). 100 MB since 2026-11-13 (the user's call, review 11-13 N3): at 40 MB a
@@ -199,10 +199,9 @@ export async function englishFetch(req: Request, cache: FoodCacheLike, net: (r: 
   return res;
 }
 /** ごはん's pictures (static/food-img/, lib/food/images.ts): content-hashed sprite sheets (and the products' part of the
- *  index, off.json, under its version), cached on first use in a cache
- *  of their own that outlives builds; index.json, which names them, from the network first (its last copy offline).
- *  Once a new index is in, the sheets it no longer names go (foodImgStale). */
-export const FOOD_IMG_CACHE = 'island-food-img-v1';
+ *  index, off.json, under its version), kept on first use in a store
+ *  of their own that outlives builds (blobCache.ts `foodImg`); index.json, which names them, from the network first (its
+ *  last copy offline). Once a new index is in, the sheets it no longer names go (foodImgStale). */
 export const isFoodImg = (path: string): boolean => path.includes('/food-img/');
 /** The pictures' bound (of ~75 MB of sheets in all, 2026-11-10): past it the least recently used sheets go (never
  *  index.json; index.ts boundedCache). */
@@ -436,13 +435,13 @@ const isAppIcon = (path: string): boolean => path.includes('/icons/');
  *  never the island's precache. */
 const isMoneyStatic = (path: string): boolean => /(^|\/)money\//.test(path);
 /** The trips' photos (static/travel/; docs/travel.md "Offline"): each trip's cover precached, the rest (its hero too) in
- *  PHOTO_CACHE on first view. */
+ *  the photos' store on first view. */
 const isTravel = (path: string): boolean => path.includes('/travel/');
-/** けっこんしき's banner photo (static/wedding/hero.webp): in PHOTO_CACHE on first view, as the trips' heroes (the
+/** けっこんしき's banner photo (static/wedding/hero.webp): in the photos' store on first view, as the trips' heroes (the
  *  precache's 3 MiB: docs/ops/perf.md); offline before that, the banner's plain photo fallback (ui/photoFallback.ts). */
 const isWeddingPhoto = (path: string): boolean => /^(\/[\w-]+)?\/wedding\/[\w-]+\.webp$/.test(path);
 /** トレイル's photos and tracks (static/hiking/; docs/hiking.md "Offline"): the tracks precached (~80 KB), the photos and
- *  the Japan trails' reference trails (hiking/net/, ~30 KB gz: lib/hiking/net.ts) in PHOTO_CACHE on first view. */
+ *  the Japan trails' reference trails (hiking/net/, ~30 KB gz: lib/hiking/net.ts) in the photos' store on first view. */
 const isHiking = (path: string): boolean => path.includes('/hiking/');
 const PRECACHED_TRIP_FILES = /\/travel\/[\w-]+\/cover\.webp$|\/hiking\/tracks\/[\w-]+\.json$/;
 /** The guides' photos the SW caches on first view (everything under travel/ and hiking/ but the precached, and the
@@ -478,17 +477,31 @@ export const carried = (path: string): boolean => {
  * name is held (another build's copy). The rest wait for first use.
  */
 export function carryPlan(files: readonly string[], held: readonly string[]): { copy: string[]; fetch: string[] } {
-  const path = (u: string) => (/^https?:/.test(u) ? new URL(u).pathname : u.startsWith('/') ? u : `/${u}`);
+  // (a build file's path from `/_app/immutable/` on, the scope's base path gone: one Set lookup a file)
+  const path = (u: string) => {
+    const p = /^https?:/.test(u) ? new URL(u).pathname : u;
+    const i = p.indexOf('_app/immutable/');
+    return i < 0 ? p : `/${p.slice(i)}`;
+  };
   const have = new Set(held.map(path));
   const names = new Set([...have].map(carriedNameOf).filter((n) => n !== null));
   const map = [...have].some(isMapLibre);
   const copy: string[] = [], fetch: string[] = [];
   for (const f of files) {
     const p = path(f);
-    if ([...have].some((h) => h.endsWith(p))) copy.push(f);
+    if (have.has(p)) copy.push(f);
     else if (isMapLibre(p) ? map : names.has(carriedNameOf(p) ?? '')) fetch.push(f);
   }
   return { copy, fetch };
+}
+/** Whether an older shell (`theirs`: its URLs) may go: this shell (`own`: its URLs) holds every carried file an install
+ *  would take from it (carryPlan of this build's carried `files`, resolved against `scope`), so it is no feature's
+ *  fallback. By feature, not by URL: a changed feature chunk has a new URL, so the older shell's own URL is never in
+ *  this one, and comparing URLs kept a second shell the whole build long (storage.use `shells` 2 on 37 of 39 samples,
+ *  11-22..12-10). */
+export function olderDroppable(theirs: readonly string[], own: ReadonlySet<string>, files: readonly string[], scope: string): boolean {
+  const plan = carryPlan(files, theirs);
+  return [...plan.copy, ...plan.fetch].every((p) => own.has(new URL(p, scope).href));
 }
 /** An install's hashed chunks (`paths`, resolved against `base`): one this shell holds already kept (a worker
  *  reinstalled under the same version), one an older shell holds copied (a hashed name: the very same file), the rest
@@ -576,7 +589,7 @@ const PRECACHED_VILLAGERS = /\/art\/villagers\/(goldie|anchovy)(-icon)?\.webp$/;
  *  (`art/…`, `audio/…`), so they are matched with a leading slash. Not precached: the fonts but the app's own
  *  (PRECACHED_FONTS; the map's slices cached on first use),
  *  the bundled art and audio manifests, every villager but the defaults, every critter, find and present (all cached
- *  on first use), all audio (AUDIO_CACHE, on first play), the tent's room (ROOM_CACHE, on first use), the food data (FOOD_CACHE, on first use), the food pictures (FOOD_IMG_CACHE, on first use), English Study's banks (ENGLISH_CACHE, on first use), the guides' photos but the trips' covers and the trails' tracks, and the wedding's banner (PHOTO_CACHE), the maps' MapLibre and the features a phone may never open (carried: kept once used), the app icons and macOS
+ *  on first use), all audio (AUDIO_CACHE, on first play), the tent's room (on first use), the food data (FOOD_CACHE, on first use), the food pictures (on first use), English Study's banks (ENGLISH_CACHE, on first use), the guides' photos but the trips' covers and the trails' tracks, and the wedding's banner (on first view), the maps' MapLibre and the features a phone may never open (carried: kept once used), the app icons and macOS
  *  litter. */
 export function precachable(path: string): boolean {
   const p = path.startsWith('/') ? path : `/${path}`;
@@ -614,11 +627,10 @@ export const FRESH_MS = 5 * 60_000;
 export const FRESH_KEY = '__fresh';
 /** What a launch learnt of the deployed build, its page always this version's cached shell: `new` the network's page
  *  another build's (taken at the next safe moment: ui-state/update.svelte.ts); `same` the network's page this build's (confirmed);
- *  `skip` confirmed within FRESH_MS (no check); `cache` the network late (CHECK_MS), failed or offline (or the boot
- *  watchdog's `?shell=cache`).
+ *  `skip` confirmed within FRESH_MS (no check); `cache` the network late (CHECK_MS), failed or offline.
  *  Till the launch review 11-21 a newer build's page in time booted (`net`) under this worker, which missed its own
- *  cache for each of the new build's chunks while the new worker installed: 48 % of launches, shown 2,343 vs 1,695 ms.
- *  Only a worker from before then still says `net` (boot.ts reads it). */
+ *  cache for each of the new build's chunks while the new worker installed: 48 % of launches, shown 2,343 vs 1,695 ms
+ *  (no phone has said `net` since 11-25). */
 type ShellFrom = 'new' | 'same' | 'skip' | 'cache';
 
 /** Whether a navigation's network answer is a page of ours: HTML, our origin, and either the page or the SPA
@@ -809,14 +821,13 @@ export async function ownPhotoFetch(req: Request, pending: Pick<Cache, 'match'>,
   return res;
 }
 
-/** The guides' photos (isGuidePhoto) once seen: a cache that outlives builds, revalidated in the background. */
-export const PHOTO_CACHE = 'island-photos-v1';
-/** All the guides' photos are ~3.7 MB: the bound is for what a new trip adds. */
+/** The guides' photos (isGuidePhoto) once seen: a store that outlives builds (blobCache.ts `photos`), revalidated in
+ *  the background. All the guides' photos are ~3.7 MB: the bound is for what a new trip adds. */
 export const PHOTO_CAP_BYTES = 20_000_000;
 /** A seen photo is served from the cache and checked again in the background once it is older than this. */
 export const PHOTO_FRESH_MS = 24 * 3600_000;
-/** The maps' tiles once seen (OpenFreeMap's vector tiles, USGS's and GSI's raster topo): only what a map drew. */
-export const TILE_CACHE = 'island-tiles-v1';
+/** The maps' tiles once seen (OpenFreeMap's vector tiles, USGS's and GSI's raster topo; blobCache.ts `tiles`): only
+ *  what a map drew. */
 export const TILE_CAP_BYTES = 30_000_000;
 /** And by count (the origin's entries: SHELLS_KEPT; ~20-60 KB a tile; 800 and 60 MB till 2026-11-21, when a phone held
  *  498, 23 MB): a trail's or a city's few views; a trip or a trail kept whole offline is a saved area, never bounded. */
@@ -837,7 +848,7 @@ const TILE_HOSTS = new Set([OPENFREEMAP, 'basemap.nationalmap.gov', 'cyberjapand
 /** OpenFreeMap's TileJSON (style.ts BASEMAP's url). */
 export const isTileJson = (u: URL): boolean => u.hostname === OPENFREEMAP && /^\/[\w-]+\/?$/.test(u.pathname);
 /**
- * A map tile's key in TILE_CACHE, or null for any other URL. OpenFreeMap's tile URLs carry the week's build
+ * A map tile's key among the seen tiles (and the saved areas), or null for any other URL. OpenFreeMap's tile URLs carry the week's build
  * (`/planet/20261101_080013_pt/12/3629/1612.pbf`): keyed without it, so a tile seen under last week's build still
  * answers offline under this week's TileJSON (and is refetched under the new one when due).
  */
@@ -976,11 +987,6 @@ export async function tileJsonFetch(req: Request, cache: SwrCache, net: (r: Requ
   return first?.ok ? first : hit;
 }
 
-/**
- * A cache-first miss: fetched, and a good answer kept in the background (`keep`, through `waitUntil`): storage full
- * (cache.put's quota error) costs only the copy, never the answer (2026-11-08: awaited, it failed the asset). Pure but
- * for its three functions, so it's tested without a worker.
- */
 /** One fetch at a time per URL (`flying`: those on their way): a second ask while the first is on its way (two tabs,
  *  a page's prefetch and its play) shares its answer, each its own copy. */
 export function fetchShared(flying: Map<string, Promise<Response>>, url: string, get: () => Promise<Response>): Promise<Response> {
@@ -994,6 +1000,11 @@ export function fetchShared(flying: Map<string, Promise<Response>>, url: string,
   return p.then((r) => r.clone());
 }
 
+/**
+ * A cache-first miss: fetched, and a good answer kept in the background (`keep`, through `waitUntil`): storage full
+ * (cache.put's quota error) costs only the copy, never the answer (2026-11-08: awaited, it failed the asset). Pure but
+ * for its three functions, so it's tested without a worker.
+ */
 export async function fetchKeep(req: Request, get: (r: Request) => Promise<Response>, keep: (res: Response) => Promise<unknown>, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const res = await get(req);
   if (res.ok) waitUntil(keep(res.clone()).catch(() => {}));

@@ -39,7 +39,7 @@ export function leave({ query = '', restore: then, replace = false }: { query?: 
   else void goto(resolve('/') + (query ? `?${query.replace(/^\?/, '')}` : ''), { replace: true });
 }
 
-/** This entry's URL replaced, nothing navigated (a one-time param stripped: `?shell=cache`, a deep link's `?open=`). */
+/** This entry's URL replaced, nothing navigated (a one-time param stripped: a deep link's `?open=`). */
 export function replaceUrl(url: string): Promise<void> {
   return goto(url, { replace: true, shallow: true, state: page.state });
 }

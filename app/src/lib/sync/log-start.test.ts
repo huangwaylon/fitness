@@ -277,17 +277,16 @@ describe('the log started on a phone', () => {
     expect(evs().find((e) => e.e === 'use')?.d).toMatchObject({ 'route:404': 1 });
   });
 
-  it('the boot watchdog\'s rescue load is counted (act:boot.rescue); the worker\'s counters asked at the start and each show', async () => {
+  it('the worker\'s counters asked at the start and each show', async () => {
     const asks: unknown[] = [];
     vi.stubGlobal('navigator', { webdriver: false, userAgent: '', serviceWorker: { controller: { postMessage: (m: unknown) => asks.push(m) } } });
-    const stop = startLog({ build: 'b1', url: 'https://relay/log', demo: false, route: () => '/', ready: () => false, queue: () => ({ n: 0, ageMs: 0 }), rescued: true });
+    const stop = startLog({ build: 'b1', url: 'https://relay/log', demo: false, route: () => '/', ready: () => false, queue: () => ({ n: 0, ageMs: 0 }) });
     doc.hidden = true;
     doc.dispatchEvent(new Event('visibilitychange'));
     doc.hidden = false;
     doc.dispatchEvent(new Event('visibilitychange'));
     await flushLog();
     stop();
-    expect(evs().find((e) => e.e === 'use')?.d).toEqual({ 'act:boot.rescue': 1 });
     expect(asks).toEqual([{ k: 'counts' }, { k: 'counts' }]);
   });
 });

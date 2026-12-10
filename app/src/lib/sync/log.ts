@@ -595,8 +595,6 @@ interface LogStart {
   readyOn?(changed: () => void): () => void;
   /** The write queue: how many wait and the oldest's age (ms). */
   queue(): { n: number; ageMs: number };
-  /** The load is the boot watchdog's rescue (ui-state/bootWatch.ts: `?shell=cache`, stripped before this): `act:boot.rescue`. */
-  rescued?: boolean;
 }
 
 /** Start: the error listeners, the lifecycle (open, ready, shown, hidden), the frames sample. Returns the stop. */
@@ -610,7 +608,6 @@ export function startLog(o: LogStart): () => void {
   st.os = osOf(navigator.userAgent);
   restoreLog();
   for (const go of early.splice(0)) go();
-  if (o.rescued) count('act:boot.rescue');
   swCounts();
   const route = () => logRoute(o.route());
   st.route = o.route;

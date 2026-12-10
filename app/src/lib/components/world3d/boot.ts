@@ -96,10 +96,9 @@ export interface BootReport {
   farm?: 'first' | 'late';
   /** What the launch learnt of the deployed build (service-worker/caches.ts ShellFrom: the page always the cache;
    *  `new` the network's page another build's, taken at the next safe moment; `same` the network's this build's; `skip` no
-   *  check; `cache` the network late or offline; `net`, a newer build's page from the network, only from a worker
-   *  before 2026-11-21), and the check's ms from the navigation's fetch event (caches.ts Checked: since 11-23 in the
+   *  check; `cache` the network late or offline), and the check's ms from the navigation's fetch event (caches.ts Checked: since 11-23 in the
    *  background, a worker before then raced it before its answer); none: not the worker's (a first visit, no worker). */
-  shell?: 'new' | 'net' | 'same' | 'skip' | 'cache';
+  shell?: 'new' | 'same' | 'skip' | 'cache';
   raceMs?: number;
   /** ms from the worker's fetch event to the page's clock start (its Server-Timing `t0`; on WebKit the clock starts
    *  once the worker answers, so its race and lookups are before every mark here; negative: inside the page's clock,
@@ -148,7 +147,7 @@ export function lateCards(ins: readonly (readonly [string, number])[], loaded: n
   return { lastC: url.pathname.replace(/^.*?\/art\//, '').replace(/\.\w+$/, '').slice(0, 40), cardA: Math.round(last[1]), ...(f ? { cardF: Math.round(f) } : {}) };
 }
 
-const SHELLS = ['new', 'net', 'same', 'skip', 'cache'] as const;
+const SHELLS = ['new', 'same', 'skip', 'cache'] as const;
 /** The worker's steps (Server-Timing `sw`'s desc) by their perf.boot field. */
 const SW_STEPS = { up: 'swUp', own: 'swOwn', fresh: 'swFresh', ans: 'swAns' } as const;
 type SwStep = (typeof SW_STEPS)[keyof typeof SW_STEPS];

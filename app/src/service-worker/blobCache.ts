@@ -18,8 +18,8 @@ export interface FileStore {
 }
 
 const DB = 'island-files', V = 4;
-/** The stores: the room's files (ROOM_CACHE's before), the art's (the villagers' cache's before); since 11-24 (V 2) the
- *  maps' seen tiles (TILE_CACHE's), the guides' photos (PHOTO_CACHE's) and ごはん's pictures (FOOD_IMG_CACHE's): ~500
+/** The stores: the room's files, the art's (each a Cache API cache before); since 11-24 (V 2) the maps' seen tiles,
+ *  the guides' photos and ごはん's pictures (Cache API caches too before; the last of each swept at an activation): ~500
  *  more entries out of the Cache API (storage.use tilesN ~300, foodImgN 120-270, photosN ~50); since 11-24 (V 3)
  *  保存した場所's Google photos (isPlacePic), `placePic`, bounded on their own (placePicEvict). V 4 (11-25) drops a store
  *  no longer listed (`place`: the retired vendored places' shards and sheets, ~8 MB a phone). */
@@ -136,23 +136,4 @@ export function blobCache(store: StoreName): FileStore {
       }
     }
   };
-}
-
-/** A Cache API cache's files moved into `to` (a deploy's first worker: the room's and the art's, ~1,500 entries out of
- *  the origin's Cache Storage), CHUNK a turn with a pause between (never in a launch's way: after its end), each
- *  deleted once copied; the cache itself deleted once empty. Resolves when it's over (or there was nothing). */
-export async function moveCache(name: string, to: FileStore, { chunk = 40, gapMs = 50, cs = globalThis.caches }: { chunk?: number; gapMs?: number; cs?: CacheStorage } = {}): Promise<void> {
-  if (!cs || !(await cs.has(name))) return;
-  const from = await cs.open(name);
-  for (;;) {
-    const keys = (await from.keys()).slice(0, chunk);
-    if (!keys.length) break;
-    for (const k of keys) {
-      const res = await from.match(k);
-      if (res?.ok) await to.put(k.url, res);
-      await from.delete(k);
-    }
-    await new Promise((ok) => setTimeout(ok, gapMs));
-  }
-  await cs.delete(name);
 }

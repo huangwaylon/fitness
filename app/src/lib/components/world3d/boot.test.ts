@@ -128,7 +128,7 @@ describe('a page loaded out of sight, once in front (perf.resume)', () => {
 describe('where the launch\'s page came from (perf.boot shell)', () => {
   const nav = (st: { name: string; description: string; duration?: number }[]) => [{ serverTiming: st.map((t) => ({ duration: 0, ...t })) } as unknown as PerformanceEntry];
   it('the worker\'s Server-Timing `shell` and its race\'s ms; none without it (a first visit)', () => {
-    expect(shellFrom(nav([{ name: 'shell', description: 'net', duration: 183.4 }]))).toEqual({ shell: 'net', raceMs: 183 });
+    expect(shellFrom(nav([{ name: 'shell', description: 'new', duration: 183.4 }]))).toEqual({ shell: 'new', raceMs: 183 });
     expect(shellFrom(nav([{ name: 'cdn', description: 'x' }, { name: 'shell', description: 'same', duration: 90 }]))).toEqual({ shell: 'same', raceMs: 90 });
     expect(shellFrom(nav([{ name: 'shell', description: 'skip' }]))).toEqual({ shell: 'skip', raceMs: 0 });
     expect(shellFrom(nav([]))).toEqual({});
