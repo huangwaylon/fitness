@@ -101,7 +101,7 @@
     ["src/lib/components/island/Farm*", ["farm"]],
     ["src/lib/store/farm*", ["farm"]],
     ["src/lib/components/shop/**", ["shop", "purchases", "farm"]],
-    ["src/lib/components/wallet/**", ["shop", "purchases"]],
+    ["src/lib/components/wallet/**", ["shop", "purchases", "wallet", "demo", "guest"]],
     ["src/routes/shop/**", ["shop", "purchases"]],
     ["src/lib/*/shop*", ["shop", "purchases"]],
     ["src/lib/components/editor/**", ["editor*", "island-edit", "layout-island", "decor", "gym", "camp", "island3d-layout", "visitor-spot"]],
@@ -229,6 +229,7 @@
     ["src/lib/components/sheets/**", ["demo"]],
     ["src/lib/config/**", ["demo", "stretch"]],
     ["src/lib/scoring/**", ["demo", "stretch"]],
+    ["src/lib/styles/theme.css", ["hud-menu", "scroll", "night", "nav", "sheet-hits", "purchases", "demo", "guest", "health", "bots"]],
     ["src/lib/styles/**", ["hud-menu", "scroll", "night"]]
   ],
   "exact": {

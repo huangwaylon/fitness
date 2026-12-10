@@ -187,7 +187,7 @@ test('ごほうび, top to bottom: the header, the rewards, the ベル ledger, t
   await expect(rows.first()).toBeVisible();
   await expect(rows).toHaveCount(Math.min(n, 10));
   // it grows (a transition, not a jump): the fold's height eases in
-  expect(await w.locator('.fold').evaluate((el) => getComputedStyle(el).transitionProperty)).toContain('grid-template-rows');
+  expect(await w.locator('[data-hist-body]').evaluate((el) => getComputedStyle(el).transitionProperty)).toContain('grid-template-rows');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(rows.first()).toBeHidden();

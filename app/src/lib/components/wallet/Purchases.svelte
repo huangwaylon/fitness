@@ -50,7 +50,7 @@
       <span class="chev" aria-hidden="true"></span>
     </button>
   </h3>
-  <div class="grow" id="hist-body" inert={!expanded}><div class="grow-in"><div class="pad">
+  <div class="grow" id="hist-body" inert={!expanded} data-hist-body><div class="grow-in"><div class="pad">
   {#if !live.length}
     <p class="card empty">{t('wallet.historyEmpty')}</p>
   {:else}
@@ -62,7 +62,7 @@
           <span class="lbl"><b>{label}</b><small class="meta">{@render when(s)}</small></span>
           <span class="money amt">{formatBells(-s.bells)}</span>
           {#if onerase}
-            <button type="button" class="icon-btn" data-sfx="open" aria-label={t('wallet.erase', { label })} onclick={() => onerase(s)}>
+            <button type="button" class="icon-btn" data-sfx="open" data-spend-erase aria-label={t('wallet.erase', { label })} onclick={() => onerase(s)}>
               <!-- the editors' 🗑 (しまう): ✕ is the sheet's close -->
               <Icon name="trash" size={20} stroke={2.2} />
             </button>

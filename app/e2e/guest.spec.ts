@@ -80,7 +80,7 @@ test('the guest’s phone: the members’ activity, their goals (read-only) and 
   for (const item of await panel.locator('[data-item]').all()) await expect(item).toHaveAttribute('aria-disabled', 'true');
   await panel.locator('[data-hist-toggle]').click();
   await expect(panel.locator('[data-spend]').first()).toBeVisible();
-  await expect(panel.locator('[data-spend] .x').first()).toBeVisible();
+  await expect(panel.locator('[data-spend] [data-spend-erase]').first()).toBeVisible();
   await expect(panel.locator('.hero .purse:first-child .today')).toBeVisible();
 });
 
