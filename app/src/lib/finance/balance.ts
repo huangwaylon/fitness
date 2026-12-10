@@ -1,8 +1,6 @@
-// The money app's figures, pure folds over entries (contract/finance.ts FinEntry), ported from the shared-expense
-// app's balance.js. A deleted entry (`del`) counts in none of them. The balance is all time and counts settlements
-// (they're how it comes back to 0); every spend figure is expenses only (a settlement is money moving between the two,
-// not leaving the household: counted, it doubles what the expense already counted). Every share goes through finSplit,
-// so the two people's parts always add back to the amount.
+// The money app's figures, pure folds over entries (contract/finance.ts FinEntry; docs/finance.md "Balance math"). A
+// deleted entry counts in none; the balance is all time and counts settlements, every spend figure expenses only (a
+// settlement moves money between the two, it doesn't leave the household). Every share goes through finSplit.
 import { finNet, finSplit, type FinEntry } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
 import { sumYen } from './money.ts';

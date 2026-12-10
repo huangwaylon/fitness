@@ -1,17 +1,7 @@
 <script lang="ts">
-  // A からだ card (けんこう): 体重, 体脂肪率, BMI, 除脂肪体重, 筋肉量, 骨格筋量 or 基礎代謝量, for the chosen person, in
-  // ChartCard (its goal at the upper right: GoalEdit, each optional, per person; 基礎代謝量 none). One stat line, the same
-  // in every card (the user, 2026-11-19: charts first, the stats a small summary): the period's last measurement, its
-  // day when it isn't the period's last (the axis says that one), BMI's category by the Asian cut-offs, and a chip
-  // 「N日で +0.2 kg」 (the trend line's change from the period's first measurement to its last, N the days between: a
-  // home scale's single readings are too noisy for the raw last − first; model/health.ts dotStats; none under two).
-  // Then the dot chart, the goal solid on it (the chip its only words). Data only (the user, 2026-11-19): no coaching
-  // lines; every card draws its trend line (the chip's change: model/health.ts dotLine), 体重's also its projection on
-  // 1か月 / 3か月 today (the pace card's, model/pace.ts: the user 2026-11-21); one quiet 〰 傾向線 toggle at the end of
-  // 体重's stat line turns them all (on by default, kept per phone: prefs.ts; off: the thin line through the dots).
-  // 基礎代謝量 (InBody's formula from 除脂肪体重) and 筋肉量 / 骨格筋量, which Apple Health lacks (contract/bodyEst.ts: from
-  // 除脂肪体重, calibrated by the person's InBody sheets, else the sex's ratio), carry a small 「計算 ⓘ」 / 「推定 ⓘ」 that
-  // unfolds how under the chart. Nothing is typed in here. Never earns, no good / bad colours.
+  // A からだ card (けんこう; docs/design.md "Kenkou"): one body metric for the chosen person in ChartCard: a stat line
+  // (the last measurement, BMI's Asian category, the trend's change: model/health.ts dotStats), the dots and trend line
+  // (体重's 〰 傾向線 toggle turns all of them; kept per phone: session.svelte.ts weightLineOn). Never earns.
   import type { PersonId } from '#lib/types.ts';
   import type { WeighIn } from '#lib/model/weight.ts';
   import type { Ahead } from '#lib/model/pace.ts';

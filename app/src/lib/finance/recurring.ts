@@ -1,8 +1,6 @@
-// Recurring costs: what a month says about each declaration (contract/finance.ts `fin_t`). A declaration is never a
-// schedule anything runs: every instance is an entry someone records, its id the template's and the month's
-// (finInstanceId), so a second tap is a no-op and a month stays recorded while its instance is live. A deleted instance
-// (an import undone, a record taken back) leaves its month to record again: written over the deleted slot.
-// Ported from the shared-expense app's recurring.js. Pure.
+// Recurring costs: what a month says about each declaration (contract/finance.ts `fin_t`), never a schedule anything
+// runs: every instance is an entry someone records, its id the template's and the month's (finInstanceId), so a second
+// tap is a no-op; a deleted instance leaves its month to record again (written over the deleted slot). Pure.
 import { finInstanceId, isFinYen, isMonthKey, type FinConfig, type FinEntry, type FinTemplate } from '../contract/finance.ts';
 import { dayInMonth, monthNumber, shiftMonth } from './dates.ts';
 import { defaultSplitFor } from './split.ts';

@@ -1,23 +1,7 @@
 <script lang="ts">
-  // ボット's ジム tab (docs/bots.md), on BotPage: its head (空き枠の確認, the status dot inline: a tap opens its row in
-  // Jobs, where the status lives, `onjobs`; none alone at /gym) with ⋯ (members, with this phone's key:
-  // lib/gym/config.ts; an ActionSheet: 今すぐ確認 — a peek, its 60 s cooldown in its label — 確認を停止 (asked first) or
-  // 確認を再開 (first, while stopped), 確認の間隔 ›: a sheet), the result line under it (確認中…, 「12:03の確認：空きなし ·
-  // 次はあと42秒」, an act's failure), 確認が必要 (what a person must do, the other reasons), いま空いている枠 (the last
-  // check's open slots the days ask for, from the config: no request to the gym; 予約ページを開く, hacomono's, one tap to
-  // book; shown while any hasn't started), then 日ごとの設定 — the calendar (GymCalendar: this month or next, a switch
-  // beside the heading; a tap opens the day's editor, GymDayEditor; 選択 after the months or a long press the select
-  // mode, 完了 in 選択's place, its sticky bar one bulk act, the picks kept across months), the days not settable yet and
-  // the 3-reservation note; くわしく last: アプリで変更 (the last ones, one a day).
-  // No 設定 section: every change applies at once (no draft): the page shows it, POST
-  // /gym/act sends it after the ones before it (one at a time, each with its days' bases as the last answer left them),
-  // and its banner offers 取り消す for UNDO_MS (one undo an act or bulk act: lib/gym/calendar.ts undoActs); a failure puts
-  // back only its own days, with a coral note and もう一度, the bot's refusals in its words, a 409 stale shows the day as
-  // it is now (「ほかの人が変更しました」). A poll that sees a day change under the page flashes its cell. Both read on
-  // open, then every minute while shown (useBot.svelte.ts; the config with each status read); the settings have their
-  // own failure row, and stay out of sight while the Worker doesn't serve them (config.ts settle). The guest's phone
-  // reads both and changes nothing (POST /gym/act is the members'): ⋯'s rows, 選択 and the day's editor
-  // aria-disabled, bots.viewOnly said under the calendar.
+  // ボット's ジム tab on BotPage (docs/bots.md): the head and ⋯, いま空いている枠, the day calendar (GymCalendar,
+  // GymDayEditor). Every change applies at once (POST /gym/act, one at a time) with 取り消す for UNDO_MS; the guest's
+  // phone reads it all and changes nothing (POST /gym/act is the members').
   import { tick, untrack } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';

@@ -1,5 +1,5 @@
 // How much of an expense the payer covers: the payer's own share (basis points, contract/finance.ts), so the other owes
-// the rest and a settlement (share 0) needs no case of its own. Ported from the shared-expense app's split.js. Pure.
+// the rest and a settlement (share 0) needs no case of its own. Pure.
 import { FIN_BP, FIN_CFG_DEFAULT, isBp, type FinConfig, type FinEntry } from '../contract/finance.ts';
 import type { PersonId } from '../types.ts';
 

@@ -1,23 +1,7 @@
 <script lang="ts">
-  // ボット's 保養所 tab (docs/bots.md): the ITS booker as its Worker reports it (lib/its: GET /its/status) and
-  // its settings, on BotPage: its head (空室の確認, the status dot inline: a tap opens its row in Jobs, where the status
-  // lives, `onjobs`) with ⋯ (an ActionSheet: 開始 at once, off without a stay; 停止 asks first), a failed 開始 / 停止
-  // under it; 確認が必要 (what a person must do, the holds to finish by mail: bookingRows' action rows, their deadline
-  // and steps; a failed dispatch); 日付, never folded: the calendar
-  // (ItsCalendar: this month or next, a switch beside the heading, 未保存 while the draft changed it; a tap a night, a
-  // weekday's header its column) and the nights under it (any, up to 400 days ahead; ✕; tapped open to their
-  // facilities by why: hotels.ts dateRows); 予約 (the other stays); 設定, its rows folded
-  // (plain <details>, each with its summary and 未保存 while the draft changed it): 施設 (探す is the allow-list; presets,
-  // then 探す · 日程に合わない · 除外, the new ones' banners above the rows, never folded), 間隔と人数 (確認の間隔, 人数),
-  // 通知 (自動で確定 first, in the draft: 保存で反映 under it; this phone's push, at once: ItsNotify, the same switch row) and 最近の操作; くわしく last: 最近の動き. The settings are one draft
-  // saved with 保存 (the sticky bar while it differs, with why: someone else's save, the draft note or the refusal; ✕,
-  // the backdrop and Esc ask first: guardForm, a tab switch too: `leave`). Read every 15 s while the runner is on its
-  // way or running, every minute otherwise, only while shown (useBot.svelte.ts); 保存 / 開始 / 停止 abort a read in
-  // flight (an answer older than the one shown is dropped). A poll never touches a draft: when the saved settings moved
-  // under it it says so, with 読み込み直す, and 保存 becomes 上書き保存 (asks first). No priority: the
-  // app sends none (every facility alike). Not in demo mode (no tab: no fixture). The guest's phone reads it all and
-  // changes nothing (the Worker refuses its key on /its/settings and /its/run): no draft, ⋯'s 開始 / 停止 off, the
-  // settings' controls aria-disabled (a tap boops: sound/taps.ts), bots.viewOnly in 設定's hint; its own 通知 (ItsNotify) works.
+  // ボット's 保養所 tab on BotPage (docs/bots.md): the ITS booker's status (lib/its: GET /its/status), its calendar and
+  // nights, and its settings as one 保存 draft (a poll never touches it; ✕, Esc, the backdrop and a tab switch ask
+  // first). The guest's phone reads it all and changes nothing (the Worker refuses its key); its own 通知 works.
   import Icon from '../ui/Icon.svelte';
   import { tick } from 'svelte';
   import Segmented from '../ui/Segmented.svelte';
@@ -50,7 +34,6 @@
   import { monthPick } from './monthPick.svelte.ts';
   import { useBot } from './useBot.svelte.ts';
   import { accept } from './summary.svelte.ts';
-
 
   /** A tab switch's guard (BotsSheet): asks first while the draft holds changes. `onjobs`: the dot's tap (Jobs, this
    *  bot's row). */
@@ -291,7 +274,6 @@
   </section>
 {/snippet}
 
-
 <!-- under the head: 開始 needs a stay; 開始 / 停止 failed -->
 {#snippet headNote()}
   {#if runWhy}<p class="rline bad" role="alert" data-its-run-why>{runWhy}</p>{/if}
@@ -506,7 +488,6 @@
   <p class="ask"><Phrases text={t('its.overwrite.note')} /></p>
 </ConfirmSheet>
 
-
 <style>
   /* a confirm's note under its question */
   .ask { margin: 0; text-align: center; font-size: var(--fs-s); line-height: var(--lh); color: var(--text-soft); }
@@ -568,7 +549,6 @@
   .np p, .np-note { margin: 4px 0 0; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); color: var(--text); }
   .np-note { margin: 0; color: var(--text-soft); }
   .more { padding: 0; }
-
 
   .presets { display: flex; flex-wrap: wrap; gap: 4px 6px; }
   /* 設定's rows: くわしく's card (an information row: theme.css summary.row), the body inside it */

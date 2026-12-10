@@ -4,18 +4,9 @@
 </script>
 
 <script lang="ts">
-  // けんこう (health, design.md "Kenkou"): the health popup (the HUD's dumbbell), the Health data over time for
-  // the personal trainer, one person at a time. Whose data (ウェイ / うめ, this phone's person by default; switching
-  // keeps the period and the range) is a native dropdown in the title bar, left of 健康 | ごはん (`lead`, bindable: the
-  // popup's NavBar renders it), one pick with ごはん's (session.svelte.ts): the guest picked there, this shows the last
-  // member picked, its pill dashed and a line under the bar saying so. Then one row: which cards (かつどう / からだ, かつどう
-  // on each opening; switching keeps the period, range and person) and one period for every chart (1週 / 1か月 / 3か月 /
-  // 1年, a dropdown) beside it; then a sticky row with ‹ the visible range › and きょう; then a card per metric in the group's CARDS order: かつどう 🍎 Steps,
-  // 🍐 Move, 🍑 Exercise, 🍒 Stand; からだ 体重のペース (PaceCard: as of today, its period line the period's), 体重, 体脂肪率, BMI, 除脂肪体重,
-  // 筋肉量, 骨格筋量, 基礎代謝量. A horizontal drag on any chart turns the page; a tap shows a bar's numbers.
-  // Each card's goal sits at its upper right (ChartCard, GoalEdit: every chart has one, set in place, its direction
-  // shown); each person sets only their own, another's shown read-only (the guest's phone: every chip, no からだ cards).
-  // The charts are read-only, computed on read from the store's model (model/health.ts); loaded with the popup, not with the island.
+  // けんこう (health, docs/design.md "Kenkou"): the Health data over time, one person at a time (whose: one pick with
+  // ごはん's, session.svelte.ts), a group (かつどう / からだ), one period for every chart, a card per metric (CARDS).
+  // Each person sets only their own goals; the charts are read-only, computed on read (model/health.ts).
   import '#lib/i18n/kenkou.ts'; // the tab's strings, loaded with it
   import { untrack, type Snippet } from 'svelte';
   import type { PersonId } from '#lib/types.ts';
@@ -146,8 +137,8 @@
   });
   // (unmounted: HealthSheet's lead let go of, else it holds this component's DOM, the title bar's ‹ and ごはん with it)
   $effect(() => () => void (lead = null));
-  /** The shown person's goal setter: my own only (the user, 2026-11-24); another's chips read-only (the guest's phone:
-   *  every chip, the members' goals). */
+  /** The shown person's goal setter: my own only; another's chips read-only (the guest's phone: every chip, the
+   *  members' goals). */
   const saver = (k: Parameters<typeof saveGoal>[0]) => (who === view?.viewer ? (v: number | null) => saveGoal(k, who, v) : null);
   /** An activity goal in force today (the editor starts from it). */
   const nowGoal = (k: Metric) => hs?.people[who].goals[k].at(-1) ?? null;

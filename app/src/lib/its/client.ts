@@ -1,10 +1,6 @@
-// The ITS booker's Worker (its/README.md) as ボット's 保養所 tab talks to it: GET /its/status, PUT /its/settings,
-// POST /its/run and the push routes (POST /its/push/*: lib/its/push.ts), each with this phone's key (the guest's reads the status and pushes; the Worker refuses it 401 on /its/settings and /its/run).
-// Answers are checked (parseStatus, on contract/guards.ts: another version, a proxy's page or garbage is null); a call
-// never throws, and a failure is logged (`its.fail`: the call, the HTTP status, the Worker's error code, the request id;
-// never the key). lib/keyed.ts with a request id (the Worker logs it as `rid=`) and the body read either way (a 409's
-// status in it), logged as its.fail (its code and rid, which keyed.fail doesn't carry). No demo mode:
-// ボット has no 保養所 tab there (the e2e mocks the Worker).
+// The ITS booker's Worker (its/README.md) as ボット's 保養所 tab talks to it: GET /its/status, PUT /its/settings, POST
+// /its/run and POST /its/push/* (lib/its/push.ts), with this phone's key (the guest's: the status and push only). Answers
+// are checked (contract/guards.ts); a call never throws, a failure logged as its.fail (lib/bots/call.ts; never the key).
 import {
   BOOKING_KINDS, EVENT_KINDS, INTERVALS_SEC, MAX_NAME, MAX_SITE_NAME, PHASES, PUSH_ROUTES, REASONS, VERDICTS, isDate, isId, isName,
   type BookingEntry, type IntervalSec, type ItsEvent, type ItsPushStatus, type ItsSettings, type ItsSettingsInput, type ItsStatus, type Member,

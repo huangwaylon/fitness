@@ -1,8 +1,6 @@
-// Money as whole yen and shares as basis points (contract/finance.ts), ported from the shared-expense app's money.js:
-// reading what a person types (an amount, a share), showing yen, summing. One currency, so nothing takes one: no scale
-// to guess, no 100× error to make. Functions taking yen throw rather than let NaN reach a balance; only the readers of
-// human input answer null. The split itself is the contract's (finSplit), shared with the record's nightly check.
-// Pure.
+// Money as whole yen and shares as basis points (contract/finance.ts): reading what a person types, showing yen,
+// summing. Functions taking yen throw rather than let NaN reach a balance; only the readers of human input answer null.
+// The split itself is the contract's (finSplit), shared with the record's nightly check. Pure.
 import { FIN_BP } from '#lib/contract/finance.ts';
 
 /** Blank space (NBSP and the thin spaces too) and any currency sign. */

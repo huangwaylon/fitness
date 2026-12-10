@@ -131,7 +131,7 @@ export function resolveItems(it: readonly RepeatItem[], src: FoodSources): Resol
   return { it: auto ? out : [...it], auto, big };
 }
 
-// ---- いつもの's own update (the user and the team, 2026-11-20): a repeat's items whose foods changed are taken from today
+// ---- いつもの's own update: a repeat's items whose foods changed are taken from today
 // on by its owner's phone, unasked (repeatFlow), when the change is known to be the newer one: each food's values carry
 // a time (`Stamp`: the catalogue's shipping, index.json `at`; a custom food's or recipe's last edit), and a repeat's
 // snapshot its own (repeatStamp: the time in its id). Only a food whose values are newer than the snapshot is taken,

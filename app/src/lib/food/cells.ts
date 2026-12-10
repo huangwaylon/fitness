@@ -1,9 +1,6 @@
-// ごはん's pictures drawn off their sheets (images.ts: a cell of a 512² thumbnail sheet or a 1152² detail sheet) into
-// each box's own canvas, at the screen's pixels. A sheet is fetched once (its bytes kept, the last few dozen), decoded
-// with createImageBitmap (off the main thread where the browser can), each of its cells drawn, and the decoded sheet
-// let go of a moment after its last draw. An <img> of the sheet held the whole sheet decoded while its row showed: a
-// search's 24 rows held 10-15 sheets (~1 MB each), the amount's one picture a 1152² sheet (5.3 MB); now a row's box
-// holds its 128² canvas (64 KB), the amount's 104 px one 312² (0.4 MB) (docs/ops/perf.md).
+// ごはん's pictures drawn off their sheets (images.ts) into each box's own canvas, at the screen's pixels: a sheet fetched
+// once (its bytes kept, the last few dozen), decoded with createImageBitmap and let go of a moment after its last draw
+// (an <img> of a sheet held the whole sheet decoded while its row showed: docs/ops/perf.md).
 import { memo } from '#lib/once.ts';
 import type { FoodImg } from './images.ts';
 

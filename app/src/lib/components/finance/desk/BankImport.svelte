@@ -1,16 +1,7 @@
 <script lang="ts">
-  // 取り込み of a bank statement (ImportPanel.svelte's: its lines, format and account; docs/finance.md "The desk's
-  // import"): the member's own lines keyed, chained and staged against their stored lines (lib/finance/import/:
-  // prepared once per file and record read, each edit applied over it). A person goes through the lines to review
-  // (new, pending, differs) in the table (ImportLines.svelte): Include on is shared (a new entry, a refund for money
-  // in, or the entry a suggestion links: a settlement, a recurring month, a look-alike), off is not shared (personal,
-  // not spending for money in); nothing is on till a person turns it on (a suggestion readies the line: its tick, or
-  // Accept, takes it). A decided line whose entry bears the bank's old name of the shop takes the new (ticked; unticked
-  // keeps it). Lines decided before and unchanged send nothing; the commit is one run (batchKind.ts `run`, kept on this
-  // computer before its first group goes: importRun.ts), a line never split, and Undo import puts the whole run back.
-  // After it, its lines not shared open in the Bank tab (`onexcluded`). The member's rules (contract/finRules.ts) set a
-  // line's default after the specific links (ticked at a split, or left out); a row's Make a rule adds one from it
-  // (RuleForm.svelte), first. Nothing ever sets a new entry's memo but a person: it is the line's (memoDesc).
+  // 取り込み of a bank statement (ImportPanel.svelte's lines, format and account; docs/finance.md "The desk's import"):
+  // the member's own lines staged against their stored lines (lib/finance/import/), reviewed in ImportLines.svelte,
+  // committed as one run (batchKind.ts `run`, importRun.ts). Nothing ever sets a new entry's memo but a person.
   import type { FinEntry, FinLogRow } from '#lib/contract/finance.ts';
   import { ACCOUNTS, type AcctId } from '#lib/contract/bankKey.ts';
   import type { Source } from '#lib/contract/sources/index.ts';

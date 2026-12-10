@@ -71,7 +71,6 @@ export function addDate(d: Draft, date: string, now: number): { ok: true; draft:
 
 export const removeDate = (d: Draft, date: string): Draft => ({ ...d, dates: d.dates.filter((x) => x !== date) });
 
-
 /** The draft with these dates added (past ones let go, as addDate), up to MAX_DATES (`over`: how many didn't fit). */
 export function addDates(d: Draft, dates: readonly string[], now: number): { draft: Draft; over: number } {
   const live = d.dates.filter((x) => daysUntil(x, now) >= 0);

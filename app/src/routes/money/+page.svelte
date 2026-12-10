@@ -1,12 +1,7 @@
 <script lang="ts">
-  // `/money/`: お金's own installable app (docs/finance.md): its own manifest, service worker and cache, the finance slice
-  // only. Served bare (ui-state/paths.ts isMoney): no app shell, no island, no three.js.
-  // A window ≥ 900 px wide with a mouse or trackpad (a fine pointer that hovers) is the desk view instead (お金の管理:
-  // components/finance/desk/, its own lazy chunk; docs/finance.md "The desktop"); else the phone's (a wide touch
-  // screen too: an iPad, a big iPhone turned sideways).
-  // The desk is in English (its user's language, the owner's call 2026-12-04): English while it shows, お金's own
-  // language back with the phone's (its 設定 → 言語: MoneyApp follows it).
-  // (no font of its own: the page is the old app's system fonts, components/finance/fin.css)
+  // `/money/`: お金's own installable app (docs/finance.md "The /money app"), served bare (ui-state/paths.ts isMoney). A
+  // window ≥ 900 px with a fine, hovering pointer is the desk view (components/finance/desk/, its own lazy chunk; "The
+  // desktop"), in English while it shows; else the phone's. No font of its own: system fonts (finance/fin.css).
   import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import MoneyApp from '#lib/components/finance/MoneyApp.svelte';

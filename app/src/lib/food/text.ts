@@ -1,4 +1,4 @@
-// Japanese-aware search keys for the meal log's food search (ported from the calorie PoC's core/text.js).
+// Japanese-aware search keys for the meal log's food search.
 
 /** Spaces and common punctuation, ASCII and full width (｛｝＃ escaped: no copy shows them, so the trimmed font
  *  needn't, styles/fonts.test.ts). */

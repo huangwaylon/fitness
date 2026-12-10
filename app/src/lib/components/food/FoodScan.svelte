@@ -1,20 +1,7 @@
 <script lang="ts">
-  // ごはん's barcode scanner (a level over a meal's search, 「バーコード」; docs/design.md "Gohan" Barcode): the back
-  // camera live in a 4:3 black box, a guide band (four white corners, the rest dimmed), one status line, and the number
-  // field with 検索 always under it (every camera failure's way on). The camera opens with the level (the tap that
-  // pushed it: no screen before iOS's own prompt); a frame's band is read every TICK_MS (lib/scan: camera.ts, the
-  // decoder decode.ts in its own chunk; this level is a chunk of its own too: Food's Lazy), never per frame. A read: the
-  // frame frozen, the corners leaf for FLASH_MS, the camera off at once, then what the code is (a マイ食品 of mine made
-  // from it first: scan.ts ownFood; then lookupCode: our
-  // products, waited for, else Open Food Facts online; the code and the wait on one line): found, `onfound` (Food swaps
-  // this level for the amount); not found or unreached, a line and もう一度 · 名前で探す (found nowhere: この商品を登録 above
-  // them, a マイ食品 keeping the code, `oncreate`). The products (lazy) are asked
-  // for with the decoder, so a read soon after the open waits less. A code whose check digit fails never reads
-  // (scanning goes on); a typed one says so under its field. 13 digits search at once.
-  // The camera stops on every way out: the level left (‹, ✕, Esc, the sheet closed), the page hidden (and starts
-  // again on the show, still reading), a code read, IDLE_MS without one (タップして再開 in the box); the decoder's
-  // memory is let go with the level. Timings as performance marks (scan:open → scan:frame → scan:live → scan:read,
-  // scan:decode), for the e2e and Web Inspector, and once a session as the log's perf.scan (lib/scan/timing.ts).
+  // ごはん's barcode scanner (a level over a meal's search; docs/design.md "Gohan" Barcode): the back camera, its guide
+  // band read every TICK_MS (never per frame), and the number field always under it (every camera failure's way on).
+  // The camera stops on every way out (the level left, the page hidden, a read, IDLE_MS idle); timings lib/scan/timing.ts.
   import { onMount } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import Phrases from '../ui/Phrases.svelte';

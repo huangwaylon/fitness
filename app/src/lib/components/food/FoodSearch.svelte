@@ -1,29 +1,7 @@
 <script lang="ts">
-  // ごはん's search (a level over the day, for one meal): a 16px search field (focused by the ＋ that opened it, in the
-  // tap: Food's openSearch), then さいきん (my latest entry of each food, as I last had it, its portion with it) until
-  // something is typed, or the catalog's best matches (each: its category's tile (FoodThumb), the name, a product's
-  // brand (a chain menu's shop, after a storefront mark, then 販売終了かも if Kalori says it may be gone; its picture Kalori's, hotlinked), its everyday name (glossOf; a food in its states: then its states after a wide space), a food in its states once (its name without the state, the state shown filled
-  // and the others after it: 「(生) 焼き ゆで」, past four 「ほか N」), its default portion's kcal, ✓n when n independent sources agree on it; one row per name and kcal: search.ts, a brand's copy of another's too). The
-  // catalog not loading (offline): もういちど, and さいきん still under it (they need no catalog). Japanese IME-safe: half-composed text (「なt」) is
-  // never searched; the search runs on each committed change. A row opens the amount. From a meal's ＋, マイレシピ
-  // too (everyone's recipes: all of them after さいきん, the matching ones before the catalog's); a recipe opens its own.
-  // マイ食品 (everyone's custom foods) likewise from both a meal and a recipe's ingredient: all of them after さいきん, the
-  // matching ones above the catalog's (a product mine was made from by 直す: its row gone, mine there instead); one opens its amount. Under the field, side by side: ＋ レシピを つくる (a meal's
-  // search: the recipe editor) and ＋ 食品を つくる (the custom food editor, the typed text its name); nothing matching,
-  // a card says so, with じぶんで つくる (the same editor). From a meal's ＋ (`onquick`), each food row has a ＋ of its
-  // own beside it: one tap logs it as it comes (its default portion; a recent one as I had it), the field cleared and
-  // focused for the next; the foods added on this trip (`added`) are listed under the field, each with ✕, with おわり
-  // (back to the day), each's amount a ▾ to switch in place (`onamount`). Nothing found, a meal's search offers カロリーだけ記録 (`onquicknew`: クイック, the query its name), and a
-  // kcal typed (「650」) offers itself as a quick entry above the catalog's rows (its row the form, its ＋ logged at once).
-  // In a meal's search (`inline`) a food row (さいきん's, マイ食品's, the catalog's) opens in place instead (FoodOpen: the
-  // food's line, the amount's controls, its nutrients, くわしく › and 追加; the row's own states and amount hidden meanwhile, its kcal
-  // the live one): one at a time, kept in
-  // view (scrolled under the field when it would run past the screen; a row closed above it never shifts it), closed by
-  // its row again, Esc, or a new query; its 追加 logs it and clears and focuses the field, as the amount's does.
-  // Its くわしく › opens the amount level; ‹ from there (or from any level over the search) finds it as it was left: the
-  // query, the row open at what it was set to, every row drawn and the scroll (`keep`, on the search's level: Levels
-  // restores the scroll, so the rows are drawn in the first frame, from the catalog already held). A meal's search has
-  // バーコードで探す at the field's right end (`onscan`: the scanner level, FoodScan).
+  // ごはん's search (a level over the day, for a meal or a recipe's ingredient; docs/design.md "Gohan" Search): さいきん
+  // until something is typed, else マイレシピ, マイ食品 and the catalog's matches (one row per name and kcal: search.ts).
+  // Japanese IME-safe: half-composed text is never searched. `keep`: ‹ back from a level over it finds it as left.
   import { online } from '#lib/ui-state/online.svelte.ts';
   import type { Who } from '#lib/types.ts';
   import type { FoodCustom, FoodEntry, FoodSnap } from '#lib/contract/food.ts';

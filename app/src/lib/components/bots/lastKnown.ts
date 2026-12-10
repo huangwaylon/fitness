@@ -1,9 +1,6 @@
-// ボット's last known status, a tab's (docs/bots.md; fitness-5e perf: a ~2 s skeleton on each open): kept in
-// memory and on this phone (registry.ts storageKey: island.botsLast.*) after each good read, `{me, s, at, sum}`, so the
-// page opens on it at once, marked 更新中, and the tab's and the menu's dots survive a reload (`sum`, summary.svelte.ts).
-// Only for the member who read it (`me`); one that doesn't read back (another version, garbage) is none; an entry from
-// before `at`/`sum` reads its status as ever, its dot unknown. A copy too large (≥ 200 KB) keeps the dot only, a full
-// storage the memory one only.
+// ボット's last known status per tab (docs/bots.md): kept in memory and on this phone (registry.ts storageKey) after
+// each good read, `{me, s, at, sum}`, so a page opens on it at once and the dots survive a reload. Only for the member
+// who read it; a copy ≥ 200 KB keeps the dot only, a full storage the memory one only.
 import { getStoredMe, localKV } from '#lib/sync/storage.ts';
 import type { BotTone, BotWord } from '#lib/bots/types.ts';
 import { botMeta, type BotId } from './registry.ts';

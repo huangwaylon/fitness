@@ -1,6 +1,6 @@
 // The money app's months, on Tokyo's calendar (contract/tokyo.ts): an entry's date is a plain `YYYY-MM-DD`, a month a
 // `YYYY-MM` (contract/finance.ts isMonthKey), and every step here is string or number arithmetic, never a Date in the
-// device's zone (ported from the shared-expense app's dates.js, whose local Dates shifted a day west of UTC). Pure.
+// device's zone (a local Date shifts a day west of UTC). Pure.
 import { isMonthKey } from '../contract/finance.ts';
 
 const pad = (n: number): string => String(n).padStart(2, '0');

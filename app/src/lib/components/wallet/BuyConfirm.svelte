@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Ask before spending: the reward's picture, name and price, and my wallet by my name before → after (「ウェイのベル
-  // 53 → 33」). やめる beside the one CTA (買う！), as NH pairs every purchase; the page spends it and shows the banner with とりけす.
+  // Ask before spending: the reward's picture, name and price, and my wallet (wallet.after) before → after.
+  // common.cancel beside the one CTA (wallet.buy); the page spends it and shows the banner with common.undo.
   //   <BuyConfirm item="snack" balance={31} payer="ウェイ" price={20} onconfirm={(item) => …} onclose={() => …} />
   import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import Bells from '../ui/Bells.svelte';

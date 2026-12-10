@@ -1,11 +1,7 @@
 <script lang="ts">
-  // ごほうび, the wallets: the island panel (design.md "Wallet"). Top to bottom: the two members' wallets side by side
-  // (mine first; each its jar, its owner's avatar and name, its balance, big, and under it today's ベル into it so far in
-  // a yuzu pill, a faint cream one at 0), then the two rewards as tiles (Shop, paid from my own wallet; buying asks first, then shows at once
-  // and waits UNDO_MS with 取り消す on the banner before it is sent), then the ベル ledger (BellsLog: by week, a day →
-  // `onday`, the panel pushes it), and at the very bottom the buys so far, folded (Purchases), each erasable by anyone
-  // (at once, no ask; the ベル go back to the wallet that paid, with 取り消す on the banner). The guest's phone the same: its
-  // own wallet is 0 (no Health data, so it earns none), so every reward is out of reach.
+  // ごほうび, the wallets: the island panel (design.md "Wallet"): both members' wallets (mine first), the two rewards
+  // (Shop; a buy asks first, BuyConfirm, then common.undo on the banner for UNDO_MS), the ベル ledger (BellsLog) and the
+  // buys so far (Purchases: anyone erases any, at once, no ask first). The guest's own wallet is 0: no reward in reach.
   import Jar from '../island/Jar.svelte';
   import Avatar from '../characters/Avatar.svelte';
   import Shop from './Shop.svelte';

@@ -1,10 +1,7 @@
 <script lang="ts">
-  // A daily series' card (けんこう's かつどう, ごはん's グラフ), for the chosen person, in ChartCard: one stat line (the
-  // user 2026-11-19: charts first, the stats a small summary): the daily average over the finished days with a record
-  // (Apple Health's values, or what was logged, as is) with its caption (ごはん's: its days, a dashed swatch as the
-  // chart's average line), and activity's change against the previous period
-  // as a chip at the right; then the bar chart (in the person's colour; ごはん's with the flat average line). No key:
-  // the goal chip carries the goal line's swatch, the caption the average's, a bar's tap its numbers.
+  // A daily series' card (けんこう's かつどう, ごはん's グラフ; docs/design.md "Kenkou"), for the chosen person, in
+  // ChartCard: the daily average over the finished days with a record, activity's change against the previous period,
+  // then the bar chart. No key: the goal chip carries the goal line's swatch, the caption the average's.
   import type { LocalDate, Who } from '#lib/types.ts';
   import type { GoalId } from '#lib/contract/goals.ts';
   import { periodStats, seriesBuckets, type DaySeries, type Range } from '#lib/model/health.ts';

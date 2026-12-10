@@ -1,17 +1,7 @@
 <script lang="ts">
-  // A custom food (マイ食品; a level over a search or its amount, docs/design.md "Gohan"): a food not in the data,
-  // typed in as one serving. Mine or a new one: its name, 1食の めやす (the serving's label, 「1食」 unless typed) and
-  // its weight in g (may stay blank: then it is logged by the serving, never by grams), カロリー (needed) and
-  // たんぱく質 · 脂質 · 炭水化物 · 塩分 · 食物繊維 · アルコール in g (each may stay blank), all for one serving; full-width digits welcome
-  // (drafts.ts parseAmount). Then けす (a saved one; at once, its banner's 取り消す bringing it back) and ほぞん (waiting until something
-  // changed). Anyone else's: the same editor (anyone edits any custom food, its picture too, since 2026-11-20:
-  // contract/food.ts sharedAccept), with who made it over its name and 「コピーして編集」 in place of けす (its creator's
-  // alone); deleted while open, read-only, 「削除されました」, its copy and 「ごはんに追加」 still offered. A new one
-  // from a meal (`andLog`): 「ほぞんして ついか」, saved and one serving logged in the one tap. `quick` (クイック, eating
-  // out): the same fields for one entry, no food saved: no serving or weight, the name optional (クイック), ついか.
-  // A new one keeping a product's barcode (`jan`: the scanner's この商品を登録, 直す) says so under its name; a name that
-  // reads as a seasoning or a soup base (drafts.ts seasoningLike) with 塩分 blank asks gently for it. Its picture
-  // (CustomPhoto: 写真を追加, kept at 保存) above the name; one deleted shown only.
+  // A custom food (マイ食品; a level over a search or its amount, docs/design.md "Gohan"): a food not in the data, typed
+  // in as one serving (no weight: logged by the serving, never by grams). Anyone edits any (contract/food.ts
+  // sharedAccept); its creator alone deletes it. `quick` (クイック): the same fields for one entry, no food saved.
   import type { Who } from '#lib/types.ts';
   import { CUSTOM } from '#lib/contract/food.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';

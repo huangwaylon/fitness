@@ -1,9 +1,6 @@
-// ボット → Jobs' view (docs/bots.md "Jobs"): the relay's GET /jobs (contract/jobs.ts) read with this phone's key (the
-// guest's too) and the Kalori scraper's status.json (lib/kalori/status.ts: Chain menus' row), each job's health by its
-// latest state on the phone's clock (First run, Late, Stopped, Failed, Recovered, Held; Waiting on a job it depends
-// on), the page's layout (Needs you, then the sections by what a row is for, with the Gym and ITS bots' rows and the
-// Cloudflare limits), its verdict over all of them, and the rows' strips (the last RUNS_KEPT runs, the newest at the
-// right edge) and the detail's 14 days. Pure but for the fetch: JobsPage.svelte stays thin.
+// ボット → Jobs' view (docs/bots.md "Jobs"): the relay's GET /jobs (contract/jobs.ts) read with this phone's key and
+// Kalori's status.json (lib/kalori/status.ts), each job's health on the phone's clock, the page's layout and verdict,
+// and the rows' strips. Pure but for the fetch: JobsPage.svelte stays thin.
 import { t, formatNum, inLocale } from '#lib/i18n/index.ts';
 import { botCall, failOf } from '#lib/bots/call.ts';
 import { getKey } from '#lib/sync/storage.ts';
@@ -329,7 +326,7 @@ const KALORI_BY: Record<string, JobRun['by']> = { schedule: 's', workflow_dispat
 
 /** A row's last run (its age, Last run): its newest GitHub run; Chain menus', status.json's run when read. Its newest
  *  GitHub run is often a weekly tick that found the week's release already out and stopped in seconds, while Took
- *  (status.json) timed the scrape: the row's Last run and Took then named two runs (11/18: 「7 s」 beside 「16 min」). */
+ *  (status.json) timed the scrape: the row's Last run and Took would name two runs. */
 export function lastRun(row: JobRow, k: KaloriStatus | null): JobRun | undefined {
   const r = row.id === MENU ? k?.run : null;
   if (!r) return row.runs[0];

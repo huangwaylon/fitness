@@ -1,4 +1,4 @@
-// The food search's index and ranking (ported from the calorie PoC's core/search.js). Pure: the caller owns the lists.
+// The food search's index and ranking. Pure: the caller owns the lists.
 import { searchKey } from './text.ts';
 import type { Item } from './types.ts';
 

@@ -1,12 +1,6 @@
-// The gym bot's settings as ボット's ジム tab talks to them (docs/bots.md; the shapes are the shared
-// contract.ts, the Worker's too): the members-only GET /gym/config (the calendar's 25 rows, the check settings, 🔎's
-// cooldown, the app's last changes, the last check's open slots, and 📋's words) and POST /gym/act (a change, the select mode's bulk form, or 🔎).
-// Both with this phone's key. The config through lib/keyed.ts (a failure logged as keyed.fail `gym`); an older Worker
-// (no route, no rows) or a key it doesn't take hides the section, no error (the LINE link's
-// key refused: `link`, an old card's, the route says so: routes/gym). The act through it too, with an
-// X-Request-Id the Worker logs (`rid=`) and the refusal's body (the bot's hint, a 409's config, a 429's Retry-After),
-// a failure logged as gym.fail `act` with the Worker's code. Answers are checked (contract/guards.ts): garbage is a
-// failure, never shown.
+// The gym bot's settings as ボット's ジム tab talks to them (docs/bots.md; the shapes are the shared contract.ts): the
+// members-only GET /gym/config (lib/keyed.ts) and POST /gym/act (lib/bots/call.ts, logged as gym.fail `act`), both with
+// this phone's key. Answers are checked (contract/guards.ts): garbage is a failure, never shown.
 import { getKey } from '#lib/sync/storage.ts';
 import { linkKey } from './linkKey.ts';
 import { keyed } from '#lib/keyed.ts';

@@ -1,9 +1,7 @@
 <script lang="ts">
-  // A マイ食品's picture in its editor (docs/design.md "Gohan"; docs/food-data.md "Pictures"): a 96 px box at the top,
-  // 「写真を追加」 (iOS's own sheet: Photo Library, Take Photo, Choose File: no `capture`, which would hide the library).
-  // Picked: the crop, a square over the photo, slid along its long side by a drag (or ← →), 「この範囲にする」 making the
-  // 384 px picture (lib/food/photo.ts), 「やめる」 leaving it as it was. Set: a tap on the box offers 「写真を変える」 and
-  // 「写真を削除」. Nothing is kept until the food's 保存 (CustomFlow). Read-only (someone else's): the picture alone.
+  // A マイ食品's picture in its editor (docs/design.md "Gohan"; docs/food-data.md "Pictures"): 「写真を追加」 (iOS's own
+  // sheet; no `capture`, which would hide the library), a square crop making the 384 px picture (lib/food/photo.ts).
+  // Nothing is kept until the food's 保存 (CustomFlow). Read-only (someone else's): the picture alone.
   import { onDestroy } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import { count } from '#lib/sync/log.ts';

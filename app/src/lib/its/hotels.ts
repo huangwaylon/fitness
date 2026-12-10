@@ -19,7 +19,6 @@ type Why = 'check' | 'cutoff' | 'season' | 'closed' | 'gone';
 /** The order the bar draws them in, and the expanded night lists them. */
 const WHYS: readonly Why[] = ['check', 'cutoff', 'season', 'closed', 'gone'];
 
-
 type Seasons = typeof SEASONS;
 /** The season a 夏季 / 冬季 / 夏季・冬季 facility misses a night by, in words (夏季は9/30まで, 冬季は12/19〜3/31), or null:
  *  it takes it, it has no season (直営, 通年, new), or its fiscal year has no `seasons` row (unknown: never 季節外). */

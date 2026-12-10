@@ -1,8 +1,6 @@
-// お金's own app (/money/, docs/finance.md "The /money app"): the record's money slice (`snapshot {kinds: 'fin'}`,
-// paged, then polled `since`) kept in its own IndexedDB copy (moneyCache.ts), this phone's queue over it
-// (sync/queue.ts). Its key: /money's (pair.ts), from a one-time code or pasted (whoami), the device's (the queue sends
-// with it); the guest's refused (メンバー専用).
-// `?demo` (test mode only): the made-up ledger (store/demo/fin.ts), nothing sent.
+// お金's own app (/money/, docs/finance.md "The /money app"): the record's money slice (`snapshot {kinds: 'fin'}`, paged,
+// then polled `since`) in its own IndexedDB copy (moneyCache.ts) under this phone's queue (sync/queue.ts), with /money's
+// key (pair.ts; the guest's refused). `?demo` (test mode only): the made-up ledger (store/demo/fin.ts), nothing sent.
 import type { EventRow } from '#lib/contract/api.ts';
 import type { FinType } from '#lib/contract/finance.ts';
 import { localDateAt } from '#lib/time/dates.ts';

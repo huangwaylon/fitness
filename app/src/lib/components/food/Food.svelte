@@ -1,33 +1,7 @@
 <script lang="ts">
-  // ごはん (the meal log, docs/design.md "Gohan"): the HUD bowl's popup. Whose day (this phone's person first; the
-  // partner, and the guest once it has logged or on its own phone: everyone sees everyone's meals), ‹ the day ›
-  // and きょう (› to tomorrow too when a いつもの fills it: shown only), the summary card, then the four meals. On my own
-  // day ＋ per meal → the search (its field focused in the tap: the iPhone's keyboard up) → the amount → ついか; an
-  // entry → its amount at once (from its snapshot; the catalog's portions swapped in when they come) → ほぞん / けす
-  // (けす with とりけす in its banner; a いつもの's entry: the day leaves the repeat only then, detachDay, so ‹ changes
-  // nothing); the kcal goal at the summary's upper right (GoalEdit, in place); a meal's 🔁 → いつもの (its repeat, or a new one from the day's entries). Those push a
-  // level (HealthSheet's title bar: its ‹; back where it was scrolled, the focus on what opened it, as けんこう's).
-  // A form changed (マイレシピ, マイ食品, クイック, an amount, いつもの's weekdays): its ‹ and the sheet's ✕ and Esc ask first (ui/discard).
-  // A meal's search's バーコードで探す → the scanner (FoodScan, a level in its own chunk, fetched on the press; a code's
-  // food → the amount in its place).
-  // Anyone else's day is read-only. データの出典 at the foot. Whose day sits in the title bar (`lead`, HealthSheet's
-  // NavBar; one pick with 健康's, kept for the session: health/session.svelte.ts); under it the tabs (TABS, けんこう's group switch): きろく (the day,
-  // on each opening) and グラフ (FoodChart: the kcal over a period, its range row with けんこう's period dropdown beside
-  // きょう, and its Move card; switching whose keeps the tab, the period and the range). A meal's search offers everyone's
-  // recipes (マイレシピ) and custom foods (マイ食品), and under its field レシピを つくる (FoodRecipe, the editor) and 食品を
-  // つくる (FoodCustom, whose ほぞん goes on to the amount for the new food); a recipe's or custom food's amount opens it
-  // (mine to edit, anyone else's to copy), as does my entry of a recipe's amount (レシピを見る); on anyone else's day an
-  // entry of a recipe still there opens it read-only (its ingredients; コピーして編集 only, no ついか there). A recipe's
-  // ingredient search offers the custom foods and 食品を つくる too.
-  // Several foods a trip: a new entry logged from a meal's search (its amount's ついか, a row's own ＋, a recipe's or a
-  // custom food's) comes back to that search, listed at its top (each with ✕), its field focused; おわり ends the trip.
-  // クイック (見つかりませんでした's カロリーだけ記録, the query its name, or a kcal typed): kcal and what else is known as one entry (FoodCustom `quick`), no food saved.
-  // Here the levels' router; the stack is ui-state/levels.svelte.ts NavLevels (its push and pop motion, ‹ and Esc one
-  // level back, a changed form's ask, the scroll and focus kept), the levels' kinds levels.ts; what their buttons do:
-  // logging logFlow, いつもの and 最新の値 repeatFlow, the recipe and custom food editors' drafts recipeFlow /
-  // customFlow.svelte.ts. Each level its own title (search 「朝ごはん」, amount 「量」, a recipe's 「レシピの量」…), so ‹
-  // says where it goes.
-  // Kept mounted between openings (HealthSheet's ごはん tab, Sheet's `keep`): `open` false (closed, or 健康's tab shown) resets what an opening resets (reset()).
+  // ごはん, the meal log (docs/design.md "Gohan"): HealthSheet's ごはん tab, whose day and its four meals, and the
+  // router of the levels over it (search, amount, editors, scanner; the stack ui-state/levels.svelte.ts NavLevels).
+  // Kept mounted between openings (Sheet's `keep`): `open` false resets what an opening resets (reset()).
   import '#lib/i18n/food.ts'; // the meal log's strings, loaded with it
   import '#lib/i18n/kenkou.ts'; // けんこう's: the period dropdown
   import { untrack, type Snippet } from 'svelte';

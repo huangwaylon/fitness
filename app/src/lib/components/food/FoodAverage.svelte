@@ -1,12 +1,7 @@
 <script lang="ts">
   // グラフ's average card (docs/design.md "Gohan"): the person's average day over the range shown (model/food.ts
-  // foodAverage: the range's finished days, to yesterday when it holds today; a day with nothing logged left out, n日分),
-  // so a day over or under reads against the period, compact (the user 2026-11-19): its kcal with a chip against the
-  // goal (within its band: 目標の範囲; else 目標より N kcal 少なめ / 多め), the PFC bar with each one's grams and % (PfcBar
-  // `grams`), then salt and fibre, each a line with its goal (「目標 7.5 g 以下」, the day card's words, no colour: an
-  // average over is no fault) and how far its entries know it (model/food.ts Coverage: 「≥」, 一部不明 / わかった分だけ, as
-  // the day card's tiles), salt's with the food that gave the most of it (「多いのは … · n回」, 「· n回」 on one line). Read-only. None with no
-  // recorded day in them (a いつもの's items alone aren't one).
+  // foodAverage: the finished days with something logged), its kcal against the goal, the PFC bar, salt and fibre with
+  // how far the entries know them (model/food.ts Coverage). Read-only; none with no recorded day in the range.
   import type { FoodAverage } from '#lib/model/food.ts';
   import type { FoodGoalOf } from '#lib/contract/food.ts';
   import { goalMet } from '#lib/contract/goals.ts';

@@ -1,21 +1,7 @@
 <script lang="ts">
-  // A recipe (マイレシピ; a level over a meal's search or a recipe's amount, docs/design.md "Gohan"). Mine or a new one: its name, how many
-  // servings (−/＋, 1–20), its ingredients (each: its category's tile, the food, its amount and everyday name, its kcal; a tap → its amount to change or
-  // take out), ＋ ざいりょうを ついか (→ the search → the amount), what it adds up to (a serving's kcal and P/F/C/salt, and
-  // the whole's), then けす (a saved one; at once, its banner's 取り消す bringing it back) and ほぞん. Anyone else's: the same
-  // editor (anyone edits any recipe since 2026-11-20: contract/food.ts sharedAccept), with who made it over its name and
-  // 「コピーして編集」 (a copy of my own, opened here) in place of けす (its creator's alone). Deleted while open (by its
-  // creator, from either phone): a read-only view, 「削除されました」, its copy still offered and, opened from its
-  // amount, 「ごはんに追加」. On top, its picture: four of its ingredients that have one, the most grams first (foodUi.ts recipePlate),
-  // 2 × 2 (one alone: itself, 160 px); none: nothing. An ingredient of no known weight (a マイ食品's serving, a chain
-  // menu's) counts its values, never a weight, and makes the dish log by the serving (contract/food.ts recipeSnap):
-  // under its row (mine) a grams field for its portion's weight (「この材料の重さ（ひとつまみあたり）」) and the food
-  // data's nearest food with one as a chip (weighHint); the total says how many have none (「150g＋重さ不明 1品」).
-  // Under 何人前, 「できあがりの重さ（g）」 (optional, `cw`: the pot weighed once cooked): set, the dish's values spread over
-  // it, and it logs by weight even with an ingredient of no known weight (contract/food.ts recipeWeight); the total says
-  // 「全部で 240 kcal（500g） · 2人前なので 1人前は 120 kcal」. Its ingredients are shown as their foods are now
-  // (Food.svelte, fresh.ts resolveItems): taken so, one quiet line over them 「材料の値が新しくなりました」; one changed too
-  // much to take unasked (bigChange), 「材料の値が大きく変わっています · 最新の値にする（…）」 (the link anyone's).
+  // A recipe (マイレシピ; a level over a meal's search or a recipe's amount, docs/design.md "Gohan"): its name, servings,
+  // ingredients and totals. Anyone edits any recipe (contract/food.ts sharedAccept); its creator alone deletes it. An
+  // ingredient of no known weight logs the dish by the serving unless its cooked weight is set (recipeSnap, recipeWeight).
   import { untrack } from 'svelte';
   import type { Who } from '#lib/types.ts';
   import { FOOD_GRAMS, RECIPE, recipeDensityOk, recipeTotals, recipeWeight, round1, type RepeatItem } from '#lib/contract/food.ts';

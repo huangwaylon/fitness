@@ -1,14 +1,7 @@
 <script lang="ts">
-  // ボット (docs/bots.md): the menu's ボット opens it (the guest's too, read-only: open.svelte.ts botTabs), full height like
-  // 設定, at once (Sheet's `pop`). One title bar (ボット, ✕), one scroller with the shown tab's page, and the bottom
-  // tabs (a tablist, registry.ts's bots left to right: ジム, 保養所, Jobs: English, as its page); with one bot only, no tabs. It opens on
-  // the tab last shown in this app session (ui-state/tabs.svelte.ts rememberTab: a new session or a reload opens on
-  // ジム, the leftmost), or the one asked (show(tab): a notification's tap opens 保養所); a bot
-  // page's dot opens Jobs with its row unfolded. Only the shown page is mounted (the three in this chunk): it reads and polls while
-  // shown, and the other tab, ✕ or a close unmounts it. Each tab's dot (summary.svelte.ts, StatusDot; dimmed and
-  // 「（古い）」 when stale): the other tabs read as the sheet opens, then every 5 min while it stays open (`watch`; none
-  // while Jobs is shown: it reads all three). 保養所's unsaved draft: a tab switch asks first (its `leave`), ✕, Esc and
-  // the backdrop too (Sheet's guard); its sticky 保存 bar sits at the scroller's foot, over the tabs.
+  // ボット (docs/bots.md): the menu's ボット opens it, the guest's too (read-only: open.svelte.ts botTabs). One title bar,
+  // the shown tab's page (only it mounted: it reads and polls while shown) and the bottom tabs (registry.ts); it opens
+  // on the tab last shown this session (rememberTab) or the one asked (show(tab)).
   import { tick, untrack } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
   import NavBar from '../ui/NavBar.svelte';

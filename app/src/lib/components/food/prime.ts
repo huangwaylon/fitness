@@ -1,9 +1,6 @@
-// ごはん's opening made ready ahead (the review of 2026-11-24: its first opening of a launch took ~380 ms on a phone, most
-// of it its pictures: the index's fetch and parse, the products' part, each sheet's fetch, all through the service
-// worker after the tap). At a quiet moment after the launch (island/sheetChunks.ts, with けんこう's chunk) and on each
-// return to the app: the day's foods' pictures looked up and
-// their sheets' bytes fetched (dbHold.svelte.ts primeFoodPics), so the opening draws them at once. Nothing is held but
-// the cells seen and the sheets' bytes cells.ts keeps anyway; the index is let go of again.
+// ごはん's opening made ready ahead (its first opening of a launch was ~380 ms on a phone, most of it its pictures): at a
+// quiet moment after the launch (island/sheetChunks.ts) and on each return, the day's foods' pictures looked up and
+// their sheets' bytes fetched (dbHold.svelte.ts primeFoodPics). Nothing is held but what cells.ts keeps anyway.
 import { untrack } from 'svelte';
 import { week } from '#lib/store/week.svelte.ts';
 import { customs, foodDay, recipes } from '#lib/model/food.ts';

@@ -1,15 +1,7 @@
 <script lang="ts">
-  // A bot's page (docs/bots.md), one order for the three: ui/LoadError (a failed read, 「読み込めませんでした（オフライン）」;
-  // offline with a status shown, the last copy, a quiet line instead: 「オフラインのため、前回の内容を表示しています」 and
-  // もう一度), then the status: Jobs' card (StatusCard: the word, the as-of, the act or the sentence), or ジム's and
-  // 保養所's `head` (their status is a row in Jobs: ServiceRow): the page's heading, its dot inline (StatusDot, the
-  // verdict's tone, dimmed while stale or failed; a button to the bot's row in Jobs when `head.jump`; it carries
-  // data-<attr>-verdict) and the bot's ⋯ (`menu`), an answer `note` under it. Then 確認が必要 (AttentionCard: under
-  // a head, the act or, while a person must look, the sentence first; under the card only what it doesn't say: steps
-  // and links, `attn` more of the bot's own), the bot's own sections and 設定 (`children`: a sec-label and a card
-  // each), くわしく last (FactList: the facts, the page's `more` rows at its bottom), and `tail` (保養所's sticky 保存
-  // bar). Until the first status (none kept) a skeleton, unless it failed; the bot's own sections show all the same
-  // (ジム's calendar never waits on /status). The shared CSS of the pages lives here (.sec, .hint). `attr`: the
+  // A bot's page, one order for the three (docs/bots.md "Page"): LoadError or the offline line, the status (Jobs'
+  // StatusCard or a bot's `head`), AttentionCard, the bot's own sections (`children`), くわしく (FactList), `tail`. The
+  // pages' shared CSS (.sec, .hint) lives here; `attr` is the page's data-* prefix (data-gym-page, …).
   // page's data-* prefix (data-gym-page, …).
   import type { Snippet } from 'svelte';
   import { shown, type BotVerdict } from '#lib/bots/types.ts';

@@ -1,11 +1,7 @@
 <script lang="ts">
-  // 設定: アクセントカラー (this phone's), 言語 (お金's own, this phone's: lang.svelte.ts), 定期の支出, 変更履歴, the config read-only (edited on the desk), a pairing code
-  // for another device (in the island also the home-screen steps and link), and in the /money app この端末を外す and
-  // this build's line (ui/AppVersion).
-  // 定期の支出 (and a cost's form over it) and 変更履歴 are levels inside it (ui-state/levels.svelte.ts: ‹ back one, to
-  // where it was scrolled and the row that opened it; ✕ closes 設定 from any of them, a cost's form as typed asking
-  // first). The top level half-height (its handle), a level the whole screen. A question (a cost's 削除, この端末を
-  // 外す) is MoneyView's, over it (`onconfirm`).
+  // 設定 (docs/finance.md "The phone"): アクセントカラー and 言語 (this phone's), 定期の支出, 変更履歴, the config read-only
+  // (edited on the desk), a pairing code, and in the /money app この端末を外す and the build's line. 定期の支出 and 変更履歴
+  // are levels inside it (ui-state/levels.svelte.ts); a question (a cost's 削除, この端末を外す) is MoneyView's (`onconfirm`).
   import Phrases from '../ui/Phrases.svelte';
   import Lazy from '../ui/Lazy.svelte';
   import { resolve } from '$app/paths';

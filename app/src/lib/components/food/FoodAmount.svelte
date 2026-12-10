@@ -1,33 +1,7 @@
 <script lang="ts">
-  // ごはん's amount (a level over the search or the day; docs/design.md "Gohan" Amount). The head: its picture when it
-  // has one (104 px beside the name, the イメージ badge: every picture is generated, a chain menu's Kalori's own; a tap:
-  // FoodPhoto, it enlarged),
-  // its name, a chain menu's shop and category (its mark: ShopMark) with how far its values are the shop's own (公式の値,
-  // PFCは推定, 推定の値（AI）; 販売終了かも if it may be gone) and 「kalori.jpで見る ›」 (its page), the everyday name (glossOf) and 「これは…」 line (`desc`); under them what this amount holds, live: the kcal
-  // (the sheet's loudest number) with the grams it's for, P · F · C · 塩分 (食物繊維 a fifth when known and above 0), how
-  // its values were got (the data's `note`, whole: 廃棄率, 一般的な推定値…; a chain menu's its trust line), and under them
-  // behind 「100gあたりの栄養」 (closed on each open) the values per 100 g (fibre too, when known): more than the search's
-  // opened row, which opens this as its くわしく ›.
-  // Then the controls (FoodPortion, their rules amount.svelte.ts) in the order they're decided: じょうたい, a food in its states (the data's vg/st), a chip per
-  // state with its kcal at the amount it would take (`onitem` swaps the food: a portion label the state also has stays
-  // picked at its own grams, typed grams stay typed, else its default), one line why (パックの重さなら 生 / ゆでる前の
-  // 重さなら 乾); its portions as chips (the first the default; 100 g last), −/＋ from ×0.5 by halves, whole portions past
-  // ×2 for the things you count (±10 g once grams are typed: nextMult), the grams field (ml for a drink). Which meal
-  // (a row of four, the screen's foot for a short food), then the foot (FoodFoot: the slim bar, sticky over the
-  // keyboard): 追加 with the kcal (a new entry) or 保存, 削除 small beside it (my entry). For a recipe's ingredient (`pick`): no meal, the recipe's words.
-  // The item may be swapped while it is open (an entry opened from its snapshot, the catalog's portions arriving):
-  // untouched, the amount starts again from the same grams; touched, the portion picked stays picked (by its label).
-  // A packaged product whose amount holds what a label rarely says (food/portionCheck.ts: 50 g of protein in a cone)
-  // has a quiet 「表示値を確認」 under its values, and with `onfix` a 直す: the amount as a new マイ食品, prefilled. Any
-  // food's amount past one sitting's salt or kcal, or a seasoning mix's past 200 g of it (food/portionCheck.ts amountCheck:
-  // a serving ×20), says 「量を確認」 there instead. A chain menu whose name states its weight (「肉骨茶の素 18g」:
-  // AmountPick.named) has the grams field too, its grams said beside the kcal.
-  // A food in a broth (foodUi.ts isBroth: ラーメン, 鍋, スープ, 汁物…) has 「スープ半分」 in the amount's card: on, its
-  // salt counts half (the snapshot's `hs`; kcal as it is, said beside it only then), shown so in the values above, the
-  // head's description saying 「スープは半分飲んだ場合」 (off: 「スープを全部飲んだ場合」). Not a dish whose
-  // values hold only the broth eaten (a 鍋's 「喫食分」), nor おでん.
-  // A serving with no known weight (`serving`: a custom food's, マイ食品): its values per serving, its one portion stepped
-  // by half servings, no grams field. A recipe's or custom food's: `open`, a button left of 追加 to open it.
+  // ごはん's amount (a level over the search or the day; docs/design.md "Gohan" Amount): the food's head, what this
+  // amount holds (live), the controls (FoodPortion, their rules amount.svelte.ts) and the foot (FoodFoot). The item
+  // swapped while open: untouched, the amount starts again from the same grams; touched, the portion picked stays picked.
   import { untrack } from 'svelte';
   import FoodFoot from './FoodFoot.svelte';
   import type { Meal } from '#lib/contract/food.ts';

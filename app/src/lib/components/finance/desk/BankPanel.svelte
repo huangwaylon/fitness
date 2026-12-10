@@ -1,13 +1,7 @@
 <script lang="ts">
-  // The Bank tab (DeskApp.svelte, its own chunk; docs/finance.md "The desktop"): the member's own statement, every line
-  // kept with its status (shared with its entry's split, personal, not spending, pending), filtered by status (Not
-  // shared, personal and not spending, by default; or the lines an import just left out), months and words; a month's
-  // totals by status and category beside my share of the shared (its own month picker, named so). View only, as Entries
-  // is: in Edit a line (its
-  // Change to…) or the ticked lines are included as shared (80 : 20 · 100 : 0 · 50 : 50 or another split; a line a past
-  // entry was deleted from may have it back), made personal, not spending or pending again: one group each (bankTab.ts),
-  // on ⌘Z's stack. A line linked to a settlement or to the other's entry is only unlinked (bankTab.ts ownsEntry). The
-  // owner's alone: the record never sends another's lines (contract/finSlot.ts FIN_AUDIENCE).
+  // The Bank tab (DeskApp.svelte, its own chunk; docs/finance.md "The desktop"): the member's own statement lines, by
+  // status, filtered, with a month's totals; in Edit a line's or the ticked lines' status changes, one group each
+  // (bankTab.ts), on ⌘Z's stack. The owner's alone: the record never sends another's lines (contract/finSlot.ts).
   import type { FinBank } from '#lib/contract/finBank.ts';
   import type { FinEntry } from '#lib/contract/finance.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';

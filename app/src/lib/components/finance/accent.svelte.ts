@@ -1,8 +1,6 @@
-// お金's アクセントカラー (the old app's lib/theme.js): one of five presets, a per-device preference kept in localStorage
-// (`island.money.accent`: the island's sheet and the /money app read the same one where they share storage; the home
-// screen's app has its own). Each `.fin` root (MoneyView, FinSheet) and the desk's carry it as `data-fin-accent`, where
-// fin-palette.css's presets redefine --accent, --accent-hover and --accent-wash and nothing else: the island around it
-// never changes. The desk offers the same swatches in its 設定 and follows a change made in another tab.
+// お金's アクセントカラー (docs/finance.md "The phone"): one of five presets per device in localStorage (DEVICE.moneyAccent,
+// shared by the island's sheet and /money where they share storage), carried as `data-fin-accent` on each `.fin` root
+// and the desk's, where fin-palette.css redefines --accent, --accent-hover and --accent-wash only.
 import { DEVICE, localKV, readRaw, writeRaw } from '#lib/sync/storage.ts';
 
 /** The presets, in swatch order; indigo (藍) is the default. */

@@ -1,17 +1,7 @@
 <script lang="ts">
-  // けんこう and ごはん in one sheet (docs/design.md "Kenkou", "Gohan"; the user, 2026-11-08): the HUD's dumbbell opens
-  // it, full height, at once. Its title bar over the shown tab's scroller: whose (one pick for both tabs, the avatar
-  // alone: session.svelte.ts), the page switch 健康 | ごはん in the title's place (Segmented's page variant; the last one shown kept
-  // for the session: ui-state/tabs.svelte.ts rememberTab), ✕; on ごはん's levels ‹ (「〇〇に戻る」: the level below's
-  // title), the level's title and ✕ (no switch). Esc on a level is its ‹ (Sheet). 健康 is Health.svelte and ごはん Food.svelte, both in this chunk; ごはん is mounted the
-  // first time its tab shows and kept (hidden) after, so the food's pictures and catalogue never load for 健康 alone; 健康
-  // likewise (an opening on ごはん builds ごはん alone in its frame).
-  // ✕, the backdrop and Esc close it (ごはん's editor changed: they ask first; the switch is never shown over an editor); kept mounted between openings (Sheet's `keep`: a reopening shows it at once).
-  // Each opening starts 健康 at 1週 on かつどう at its top (whose data kept for the session); each time ごはん shows (an
-  // opening on it, or its tab) it starts on 記録, today, the day at its top (Food's `open`: its reset, and its
-  // catalogue's idle load while it shows). A tree popup's ごはん button (open.svelte.ts askFood) opens it on ごはん, today, on the
-  // tree's owner's day (the one whose); a goal's cell there (askActivity) on 健康's 活動, that person's, at the goal's card.
-  // The log names it by its tab (Sheet's `timed`: perf.sheet and `sheet:` say food when it opens on ごはん, an error the tab shown).
+  // けんこう and ごはん in one sheet (docs/design.md "Kenkou", "Gohan"), opened by the HUD's dumbbell. Each tab is mounted
+  // the first time it shows and kept (hidden) after, so ごはん's pictures and catalogue never load for 健康 alone; the
+  // sheet is kept mounted between openings (Sheet's `keep`).
   import { untrack, type Snippet } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
   import NavBar from '../ui/NavBar.svelte';

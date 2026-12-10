@@ -1,9 +1,7 @@
 <script lang="ts">
-  // Add or edit one entry: 金額 (grouped off focus, ¥7,300), メモ, カテゴリー (chips), 支払った人, 日付, 分担 (a settlement:
-  // 金額, 支払った人, 日付); an edit's 履歴, then its 削除 on a row of its own, last. A refused amount is said at its field
-  // (past 1億, as such). The verb is the slim footer bar's (FinSheet `verb`: 追加 / 保存 at its end, above the keyboard),
-  // sunk while 金額 is blank; a hardware keyboard's Return in 金額 goes on to メモ (the number pad has none), elsewhere it
-  // saves. 履歴 is a level inside the form's sheet (‹ back to the form as typed, ✕ closes both); 削除 asks over it.
+  // Add or edit one entry (docs/finance.md "The phone"): 金額, メモ, カテゴリー, 支払った人, 日付, 分担 (a settlement: 金額,
+  // 支払った人, 日付); an edit's 履歴 (a level inside the sheet), then 削除, asked first. The verb is FinSheet's `verb`, sunk
+  // while 金額 is blank; Return in 金額 goes on to メモ (the number pad has none), elsewhere it saves.
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import Lazy from '../ui/Lazy.svelte';

@@ -1,15 +1,7 @@
 <script lang="ts">
-  // One of お金's sheets (docs/finance.md "The phone"): the one title bar (ui/NavBar: ‹ on the left only on a level,
-  // the title centred, ✕ on the right), in お金's skin (fin.css), one scroller, a footer over a hairline (`footer`), or a
-  // form's one verb in ui/Sheet's slim footer bar above the keyboard (`verb`, 追加 / 保存); `full`: the whole screen
-  // (its height the visible part above the keyboard), else half-height with ui/Sheet's handle (`swipe`), dragged down
-  // from it or the bar to dismiss. ui/Sheet's `bare` frame gives the dialog, backdrop, Esc (‹ while one shows) and the discard
-  // question (`dirty`, which ✕, a swipe, the backdrop and Esc ask). `ask`: a question, ui/ConfirmSheet's (no ✕,
-  // キャンセル + the verb in the danger colour).
-  // Levels inside it (SettingsSheet, EntryForm's 履歴): `depth`, `backTo`, `onback` are NavBar's; `shown` the level's
-  // name (data-fin-sheet).
-  // A low toast from before it opened is dismissed (it would stand over the sheet's text); `keepToast`: a sheet opened
-  // by a write, whose toast says it.
+  // One of お金's sheets (docs/finance.md "The phone") on ui/Sheet's `bare` frame, in お金's skin (fin.css): NavBar, one
+  // scroller, a `footer` or a form's `verb`; `full` the whole screen, else half-height (`swipe`); `dirty`, `ask`, and
+  // levels inside it (`depth`, `backTo`, `onback`, `shown`). `keepToast`: a sheet opened by a write keeps its toast.
   import { untrack, type ComponentProps, type Snippet } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
   import ConfirmSheet from '../ui/ConfirmSheet.svelte';

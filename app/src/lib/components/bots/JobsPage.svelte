@@ -5,19 +5,9 @@
 </script>
 
 <script lang="ts">
-  // ボット's Jobs tab (docs/bots.md "Jobs"), English only whatever the app's language (the user's ask, 2026-11-24: the
-  // page pins it, lang="en" for VoiceOver; its strings one English catalog, i18n/jobs.ts): every recurring job as the
-  // relay's GET /jobs reports it, Chain menus by the Kalori scraper's status.json, the Gym and ITS bots as their tabs
-  // read them (useBot; ServiceRow) and the Cloudflare daily limits (UsageRow), laid out by lib/jobs/status.ts: the
-  // verdict card (StatusCard, BotPage: one sentence of what to do, over every row but the flake hunt's), Needs you
-  // (only while something does: the person's steps — open alerts, Chain menus' PR — then the rows in trouble from
-  // anywhere, red then amber), Bots · Data for the app · Your data · Behind the scenes · Releases (the last two folded
-  // while healthy: a summary row, a tap unfolds, kept this session) · Daily limits (Cloudflare), always last (its
-  // amber and red rows copied into Needs you). A home heading counts the rows that moved up (「· 1 above」). A row
-  // (JobRow: name, cadence, age, dot, last runs' strip) unfolds its detail on a tap, one at a time; くわしく only
-  // while GitHub's read failed. Read while shown; offline, the last copy (lastKnown) under LoadError; while /jobs
-  // fails with the usage (the record over a limit), the limits from that. `openRow`: a row unfolded at first (a bot
-  // page's dot), its fold opened.
+  // ボット's Jobs tab (docs/bots.md "Jobs"), English whatever the app's language (pinLocale; lang="en" for VoiceOver;
+  // i18n/jobs.ts), laid out by lib/jobs/status.ts. Read while shown; offline, the last copy (lastKnown.ts).
+  // `openRow`: a row unfolded at first (a bot page's dot), its fold opened.
   import { untrack } from 'svelte';
   import { inLocale, pinLocale, t } from '#lib/i18n/index.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';

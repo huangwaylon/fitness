@@ -1,25 +1,7 @@
 <script lang="ts">
-  // One meal of a person's day (朝ごはん · 昼ごはん · 夜ごはん · おやつ): its kcal, then a row per entry (the food,
-  // its amount, its P · F · C as eaten (each tinted by its share of the day's: foodUi.ts entryPfcCells), its kcal; on its left the food's picture box, FoodThumb at 40px: its picture, else its category's tile,
-  // the user 2026-11-07: "show the images in the main lists in kiroku"). On my own day ＋ opens the search for this meal, and an entry opens its amount to change or
-  // remove it; anyone else's day is read-only (only the owner changes an entry). いつもの (a repeat): its weekdays as a
-  // chip in the header (my day: a tap manages it; else only shown), its entries marked 🔁 (a day taken out of it shows
-  // its own entries, unmarked, under the same chip); on my today a meal with entries and no repeat ends with a small
-  // 「いつものに する」 link (not a ＋-sized button: it is for one meal of the four, if any). Under the header, with
-  // entries, the meal's protein as a chip (「たんぱく質 28g」, the leaf's once at the per-meal target: profile.ts
-  // mealProteinTarget). On my day an empty meal offers its copies (`copies`), small links of いつものに する's weight:
-  // 「きのうと おなじ」 (my own the day before) and 「〇〇と おなじ」 (another's that day), each with what it holds; one tap
-  // copies it in. A いつもの whose foods changed takes them by itself from today (repeatFlow, fresh.ts repeatPlan),
-  // its row saying so once (「11/20から新しい値で記録します」, a tap its end); one too changed to take unasked has one
-  // link under its entries (by what changed: 「新しい値でいつものを更新（…）」, 「レシピの変更をいつものに反映（…）」,
-  // 「マイ食品の変更をいつものに反映（…）」, with what changes most: fresh.ts freshChange), a tap makes it the foods now
-  // from today (a logged entry's own: the day's one link, repeatFlow dayFresh). A
-  // chain menu's entry whose values Kalori guessed (its snapshot's `est` e or p) says 推定 after its amount, quietly. An entry logged from a recipe still there
-  // (マイレシピ) shows its ingredients' pictures and the recipe's pot (FoodThumb `plate`); on anyone else's day its row
-  // takes a tap all the same: the recipe, read-only (`onrecipe`). On my day while I log it the one-tap adds (`quick`: lib/food/quick.ts, the
-  // items most often left out; a meal with entries, and おやつ always; a kind it holds left out: logFlow quickOf): small soft chips 「＋飲み物」 「＋油」 「＋お酒」 …
-  // on the protein chip's line (no height added: every meal's ＋ stays on screen), an empty meal's at its foot; a tap
-  // logs my usual of the kind (logFlow, its banner's 取り消す).
+  // One meal of a person's day (朝 · 昼 · 夜 · おやつ; docs/design.md "Gohan"): its kcal, protein and entries, いつもの's
+  // chip and fresh-values link (repeatFlow, fresh.ts), an empty meal's copies and my day's one-tap adds (lib/food/quick.ts).
+  // Anyone else's day is read-only (only the owner changes an entry).
   import type { FoodEntry, Meal } from '#lib/contract/food.ts';
   import { freshText, type FreshChange } from './fresh.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';

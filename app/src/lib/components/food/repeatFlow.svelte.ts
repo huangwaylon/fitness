@@ -59,7 +59,7 @@ export class RepeatFlow {
       const k = this.#editing;
       untrack(() => void (this.#pastFor !== k && (this.#pastFor = null)));
     });
-    // ---- いつもの's own update (fresh.ts repeatPlan; the user and the team, 2026-11-20): on its owner's phone (a repeat
+    // ---- いつもの's own update (fresh.ts repeatPlan): on its owner's phone (a repeat
     // is its owner's: mine, the guest's on its own), ごはん open and the rows the record's (week.current, online), each
     // live repeat of mine is looked at once its foods are in (the catalogue's, a chain menu's id shard, a barcode-only
     // product's shard; a recipe's ingredients too): the changes known to be newer than its snapshot, none too big, are
