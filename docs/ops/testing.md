@@ -130,7 +130,9 @@ a grid that draws every one against the module's ids (`toEqual` on the sorted id
 ## Memory
 `e2e/leaks.spec.ts` and `e2e/leaks-sheets.spec.ts` check after round trips and a forced GC that no WebGL context,
 listener, timer or editor buffer remains (`e2e/memory.ts`; wait out the warm-up, `warmedUp`; judge 20+ trips). Hunt:
-`npm run leak -- <flow> [cycles] --snap`. End renderers with world3d/stage.ts `endRenderer`, maps with
+`npm run leak -- <flow> [cycles] --snap`; on the target, `--webkit` (the WebContent and GPU footprints: judge the cycles
+after the first few, its collector runs when it will; tap by the probe's `press`, never a locator's action, which keeps
+the element in WebKit too). End renderers with world3d/stage.ts `endRenderer`, maps with
 components/map/gl.ts `removeMap`.
 
 ## Load budget

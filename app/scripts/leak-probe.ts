@@ -1,28 +1,36 @@
 // The memory-leak probe (docs/ops/testing.md "Memory"): N cycles of a flow in Chromium as an iPhone 13 (or WebKit as
-// an iPhone 15: --webkit, no CDP: no GC, no heap), after each a forced GC and the JS heap, the ArrayBuffers' and Blink's
-// bytes (Runtime.getHeapUsage: outside the JS heap), DOM nodes, JS listeners, the
+// an iPhone 15: --webkit, no CDP: no GC, no heap, but the WebContent and GPU processes' footprints, webMB/gpuMB, the least
+// of three; WebKit's collector runs when it will, so judge the cycles after the first few), after each a forced GC and
+// the JS heap, the ArrayBuffers' and Blink's bytes (Runtime.getHeapUsage: outside the JS heap), DOM nodes, JS listeners, the
 // WebGL contexts still alive (WeakRefs), intervals, document.fonts' faces, rAF callbacks a second, the window's/document's listeners and the
 // island's renderer.info.
 //   npm run leak -- <flow> [cycles] [--snap] [--path=<name>]     (the build served at E2E_PORT, default 4693)
 // flows: shop tent home museum fpv (the museum in first person) editor (the island ⇄ there), all (the four rooms), abort
 // (the island's mount left 30-250 ms in, for the shop), food
-// health zukan settings bells sheets (open, close), trips okinawa wedding trails info (the info sheets, their maps drawn on
+// health zukan settings bells money todo places shares sheets (open, close), moneyapp (/money/: the add form,
+// 設定 → 履歴, scrolled, hidden), lesson (English Study's day's clip over a stood-in embed, e2e/youtube.ts), session (a
+// long session: SESSION_IDLE ms untouched, default 4.5 min, then a sheet in turn; each cycle's wake-ups a second), trips okinawa wedding trails info (the info sheets, their maps drawn on
 // fixture tiles: NZ's pages, Okinawa's 地図, a task and メモ, three trails; info: all four), look (すがた: a villager's look, then いつもの), clothes (すがた: four
 // tops and their colours worn, then いつもの; the island's and the room's textures must not grow), picker (いえを かえる, as うめ), vis (hidden ⇄ visible), sim (the
 // page's clock 10 sim minutes a cycle from SIM_AT, default 23:00: the island's day running and rolling over; LOGIC=1:
 // not drawn), days (DAY_H sim hours a cycle, fast-forwarded: the visitors coming and going), idle (IDLE_MS of real
 // time; DWELL: ms in a room, default 1500), english (English Study's tabs, closed, hidden), sugoroku (a new game
 // at /sugoroku from its tab: a roll, a みんなで！ played out; ‹ back to the island, closed, hidden), dressrace (すがた closed while a top it was tapped for still loads), stereo (the tent's jukebox list scrolled, closed: blob URLs), lookidle (すがた open at rest: its rAFs), fish (10 casts and reels; Q='&critter=fish'), sell (the shop's うる, 5 sells), buy (the shop's stock scrolled, closed), farm (a seeded field's plots tapped: water, a 3 × 3 planted, ほる), walls (もようがえ's
-// catalogue tried in the room; TABS='[["wall",8],["floor",8],["rugs",4]]'), foodkeep (ごはん searched, closed: base, searched, closed, +65 s, hidden). Inside the museum: eye (the eye
+// catalogue tried in the room; TABS='[["wall",8],["floor",8],["rugs",4]]'), foodkeep (ごはん searched, closed: base, searched, closed, past FOOD_KEEP_MS, hidden). Inside the museum: eye (the eye
 // button on, off), bench (sit on a bench, a tap on the floor), curator (IDLE_MS there), hours (the aquarium's hour on x3), rebuild (a find kept off
 // and let back x2: the aquarium rebuilt as a new find rebuilds it).
 // FILL=1 (a room flow): the room furnished with the starter set first. --snap: heap snapshots at cycle SNAP_AT (default 3; 0: none, the end's whole heap) and the end, diffed by constructor, and the detached DOM nodes counted; --path=<name>: the retainer
 // paths of the first PATHS nodes so named (=<name>: exactly) new since the first snapshot. Read handles: the probe never keeps one (a JSHandle holds what it points at).
+// DESKTOP=1: a desktop's window (the /editor's other layout). TAP=1: press() taps with touch at the element's centre.
+// Taps in a flow by press() (the page's own click, or TAP's touch), never a locator's action on what the flow leaves: in
+// WebKit too that kept the element (look's すがた page, its WebGL context: +2 a cycle that weren't the app's, 12-10).
 import { chromium, webkit, devices, type CDPSession } from '@playwright/test';
+import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { BUG_IDS, FISH_IDS } from '../src/lib/components/museum/species.ts';
 import { serveMapTiles } from '../e2e/mapTiles.ts';
 import { collect, watch } from '../e2e/memory.ts';
+import { fakeYoutube } from '../e2e/youtube.ts';
 
 const PORT = Number(process.env.E2E_PORT ?? 4693);
 // the build's base path (BASE_PATH, as serve-build.ts: '' at the root, the default)
@@ -34,8 +42,13 @@ const SNAP = process.argv.includes('--snap');
 const WK = process.argv.includes('--webkit');
 const Q = `?demo&date=2026-11-04T12:00${flow === 'fpv' ? '&fpv=1' : ''}${flow === 'sugoroku' ? '&sgMini=together' : ''}${process.env.Q ?? ''}`;
 
+// (WebKit: its WebContent and GPU processes, the ones new since the launch: their footprints, what iOS's jetsam counts)
+const wkPids = (): Map<string, string> => new Map(execSync(`pgrep -lf 'WebKit\\.(WebContent|GPU)' || true`).toString().split('\n').filter(Boolean)
+  .map((l) => [l.split(' ')[0], l.includes('GPU') ? 'gpu' : 'web']));
+const pids0 = WK ? wkPids() : null;
 const browser = WK ? await webkit.launch() : await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--js-flags=--expose-gc'] });
-const ctx = await browser.newContext({ ...(WK ? devices['iPhone 15'] : devices['iPhone 13']), locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+// (DESKTOP=1: a desktop's window, the /editor's other layout)
+const ctx = await browser.newContext({ ...(process.env.DESKTOP ? devices[WK ? 'Desktop Safari' : 'Desktop Chrome'] : WK ? devices['iPhone 15'] : devices['iPhone 13']), locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
 await ctx.addInitScript(() => localStorage.setItem('e2e.testMode', '1')); // ?demo's test mode (ui-state/testMode.ts)
 if (process.env.LOGIC) await ctx.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
 // (the WebGL contexts alive and the fonts: e2e/memory.ts's watch, as the memory specs count them)
@@ -64,8 +77,12 @@ await ctx.addInitScript(() => {
     return rem0.call(this, type, f as EventListener, o as EventListenerOptions);
   };
   const ivs = new Set<number>();
-  const si = setInterval, ci = clearInterval;
-  W.setInterval = (...a: Parameters<typeof setInterval>) => { const id = si(...a) as unknown as number; ivs.add(id); return id; };
+  const si = setInterval, ci = clearInterval, st = setTimeout;
+  // (the wake-ups: timeouts and interval callbacks run, rAF callbacks below)
+  let tos = 0, ivRuns = 0;
+  W.setTimeout = ((f: TimerHandler, ...a: unknown[]) => st(typeof f === 'function' ? (...x: unknown[]) => (tos++, (f as (...y: unknown[]) => void)(...x)) : f, ...(a as [number])) as unknown as number) as unknown as typeof setTimeout;
+  W.__wakes = () => ({ tos, ivRuns, rafs });
+  W.setInterval = ((f: TimerHandler, ...a: unknown[]) => { const id = si(typeof f === 'function' ? (...x: unknown[]) => (ivRuns++, (f as (...y: unknown[]) => void)(...x)) : f, ...(a as [number])) as unknown as number; ivs.add(id); return id; }) as unknown as typeof setInterval;
   W.clearInterval = (id: number) => { ivs.delete(id); ci(id); };
   // rAF callbacks asked for (a loop left running: more a second, cycle after cycle)
   let rafs = 0;
@@ -91,6 +108,22 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 const cdp: CDPSession | null = WK ? null : await ctx.newCDPSession(page);
 if (cdp) await cdp.send('Performance.enable');
+let mine: [string, string][] = [];
+const fpCats: Record<string, number>[] = [];
+/** WebKit: the page's WebContent and GPU processes' footprints, MB (0 under Chromium). */
+const footprints = () => {
+  if (!pids0) return { webMB: 0, gpuMB: 0 };
+  const alive = wkPids();
+  // (the processes new at the first measure: a process swapped since, the new one)
+  if (!mine.length || mine.some(([pid]) => !alive.has(pid))) mine = [...alive].filter(([pid]) => !pids0.has(pid));
+  const of = (k: string) => mine.filter(([, kind]) => kind === k).reduce((a, [pid]) => {
+    const out = execSync(`footprint -f bytes ${pid}`).toString();
+    // (the WebContent's categories, dirty bytes: the first and the last measure's, diffed at the end)
+    if (k === 'web') fpCats.push(Object.fromEntries([...out.matchAll(/^\s*(\d+) B\s+\d+ B\s+\d+ B\s+\d+\s+(.+)$/gm)].map((m) => [m[2].trim(), Number(m[1])])));
+    return a + Number(/Footprint: (\d+) B/.exec(out)?.[1] ?? 0);
+  }, 0);
+  return { webMB: +(of('web') / 1e6).toFixed(1), gpuMB: +(of('gpu') / 1e6).toFixed(1) };
+};
 
 const gc = async () => {
   if (cdp) await collect(cdp);
@@ -117,7 +150,10 @@ async function measure(label: string) {
   // embMB: Blink's own, its decoded images)
   const hu = cdp ? ((await cdp.send('Runtime.getHeapUsage')) as { backingStorageSize?: number; embedderHeapUsedSize?: number }) : {};
   const mb = (n = 0) => +(n / 1e6).toFixed(2);
-  const row = { label, rafs, heapMB: mb(m.JSHeapUsedSize), abMB: mb(hu.backingStorageSize), embMB: mb(hu.embedderHeapUsedSize), nodes: m.Nodes, listeners: m.JSEventListeners, docs: m.Documents, gl: p.gl, ivs: p.ivs, fonts: p.fonts, ls: Object.values(p.ls).reduce((a, b) => a + b, 0), r3 };
+  // (WebKit: the least of three footprints, a collection before each: its collector runs when it will)
+  let fp = footprints();
+  for (let k = 1; WK && k < 3; k++) { await gc(); const f = footprints(); if (f.webMB < fp.webMB) fp = f; }
+  const row = { label, rafs, ...fp, heapMB: mb(m.JSHeapUsedSize), abMB: mb(hu.backingStorageSize), embMB: mb(hu.embedderHeapUsedSize), nodes: m.Nodes, listeners: m.JSEventListeners, docs: m.Documents, gl: p.gl, ivs: p.ivs, fonts: p.fonts, ls: Object.values(p.ls).reduce((a, b) => a + b, 0), r3 };
   console.log(JSON.stringify(row));
   return { row, ls: p.ls };
 }
@@ -222,7 +258,8 @@ const SHEETS: Record<string, () => Promise<void>> = {
   // (ずかん: 設定's last row; e2e/hud.ts fromMenu)
   zukan: async () => { await menu(); await page.locator('[data-hud-settings]').click(); await sel('dialog[open] [data-settings-zukan]'); await page.locator('dialog[open] [data-settings-zukan]').click(); await sel('dialog[open] [data-zukan-sheet]'); },
   settings: async () => { await menu(); await page.locator('[data-hud-settings]').click(); },
-  bells: async () => { await menu(); await page.locator('[data-hud-bells]').click(); }
+  bells: async () => { await menu(); await page.locator('[data-hud-bells]').click(); },
+  money: () => pill('money'), todo: () => pill('todo'), places: () => pill('places'), shares: () => pill('shares')
 };
 async function kenkou(tab: 'health' | 'food') {
   await page.getByRole('button', { name: 'けんこう', exact: true }).click();
@@ -252,7 +289,16 @@ const closeAll = async () => {
 const tapIn = async (q: string) => { await sel(q); await page.locator(q).first().click(); await page.waitForTimeout(500); };
 /** tapIn by the page's own click(): a locator's click leaves a console handle on the element in Chromium, which held
  *  the detached island page (its GL context and all) across a route change (review 11-18). */
-const press = async (q: string) => { await sel(q); await page.evaluate((q) => (document.querySelector(q) as HTMLElement).click(), q); await page.waitForTimeout(500); };
+/** A real tap at `q`'s centre (TAP=1: the touch events a finger makes, the coordinates read by the page: no handle). */
+const tapAt = async (q: string) => {
+  await sel(q);
+  const [x, y] = await page.evaluate((q) => { const e = [...document.querySelectorAll(q)].find((e) => (e as HTMLElement).offsetParent) ?? document.querySelector(q)!; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, q);
+  await page.touchscreen.tap(x, y); await page.waitForTimeout(500);
+};
+const press = async (q: string) => {
+  if (process.env.TAP) return tapAt(q);
+  await sel(q); await page.evaluate((q) => (([...document.querySelectorAll(q)].find((e) => (e as HTMLElement).offsetParent) ?? document.querySelector(q)) as HTMLElement).click(), q); await page.waitForTimeout(500);
+};
 /** English Study's sheet on `tab`, every tap by press. */
 const english = async (tab: string) => {
   if ((await page.evaluate(() => document.querySelector('[data-hud-menu]')?.getAttribute('aria-expanded'))) !== 'true') await press('[data-hud-menu]');
@@ -306,8 +352,12 @@ if (seeds.length) await page.addInitScript((list) => {
   const events = list.map(([type, data], i) => ({ id: `seed-${i}`, type, data, queuedAt: at + i, tries: 0, nextAt: 0, ackedAt: at + i, person: 'A' }));
   localStorage.setItem('island-demo.events', JSON.stringify({ day: '2026-11-04', events }));
 }, seeds);
-await page.goto(`${BASE}${SIM ? `?demo&date=${process.env.SIM_AT ?? '2026-11-04T23:00'}${process.env.Q ?? ''}` : Q}`);
-if (SIM) { for (let k = 0; k < 60; k++) { await page.clock.runFor(500); if (await page.evaluate(() => (window as any).__world3d?.loaded())) break; } }
+// (the lesson flow: YouTube's embed stood in for, e2e/youtube.ts)
+if (flow === 'lesson') await fakeYoutube(page);
+const MONEY = flow === 'moneyapp';
+await page.goto(MONEY ? `${BASE}money/?demo&date=2026-11-20T12:00` : `${BASE}${SIM ? `?demo&date=${process.env.SIM_AT ?? '2026-11-04T23:00'}${process.env.Q ?? ''}` : Q}`);
+if (MONEY) { await sel('[data-money-app="ready"] [data-money]'); await page.waitForTimeout(2000); }
+else if (SIM) { for (let k = 0; k < 60; k++) { await page.clock.runFor(500); if (await page.evaluate(() => (window as any).__world3d?.loaded())) break; } }
 else { await islandUp(); await page.waitForTimeout(3000); }
 const rows = [];
 /** The fish flow's taps, by what each did (__fish.why()). */
@@ -328,6 +378,7 @@ const idleRafs: number[] = [];
 if (flow === 'dressrace') await page.route(/\/room\/player\/(mesh|tex)\//, async (r) => { await new Promise((ok) => setTimeout(ok, 600)); await r.continue(); });
 let snap0: Map<string, [number, number]> | null = SNAP && process.env.SNAP_AT === '0' ? new Map() : null;
 let aborts = 0;
+let sessionTurn = 0;
 let wallTurn = 0;
 const cycle = async () => {
   if (flow === 'abort') {
@@ -346,8 +397,8 @@ const cycle = async () => {
     await page.waitForTimeout(Number(process.env.DWELL ?? 1500));
     await nav(`${PATH}/${Q}`); await islandUp(); await page.waitForTimeout(1500);
   } else if (flow in SHEETS) {
-    await SHEETS[flow](); await sel('dialog[open]'); await page.waitForTimeout(1200);
-    await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10_000 }); await page.waitForTimeout(800);
+    // (closeAll: ずかん is 設定's level, its Esc back to 設定 first)
+    await SHEETS[flow](); await sel('dialog[open]'); await page.waitForTimeout(1200); await closeAll();
   } else if (flow === 'sheets') {
     for (const f of Object.values(SHEETS)) {
       // (closeAll: ずかん is 設定's level, its Esc back to 設定 first)
@@ -365,18 +416,23 @@ const cycle = async () => {
   } else if (flow === 'look') {
     // せってい → すがた: a villager's look (two, by turns), then いつもの (the human player): each a model swapped on the
     // island where it stands (person3d), the old one let go of
-    const sheet = page.locator('dialog[open]').first(), name = ++looks % 2 ? 'ジョッキー' : 'ニコバン';
+    const name = ++looks % 2 ? 'ジョッキー' : 'ニコバン';
     const visit = async (wear: () => Promise<void>) => {
-      await SHEETS.settings(); await sel('[data-push=look]'); await sheet.locator('[data-push=look]').click(); await sel('[data-look-page]');
+      await SHEETS.settings(); await press('dialog[open] [data-push=look]'); await sel('[data-look-page]');
       if (!process.env.LOOK_NOOP) await wear();
-      await sheet.locator('[data-nav-back]:visible').first().click(); await page.waitForTimeout(300);
+      await press('dialog[open] [data-nav-back]'); await page.waitForTimeout(300);
       await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10_000 }); await page.waitForTimeout(2000);
     };
     await visit(async () => {
-      await sheet.locator('[data-look-tab=villager]').click(); await sheet.getByRole('searchbox').fill(name);
-      await sheet.getByRole('radio', { name }).click(); await page.waitForTimeout(300);
+      await press('dialog[open] [data-look-tab=villager]');
+      if (process.env.TAP) (await tapAt('dialog[open] input[type=search]'), await page.keyboard.insertText(name));
+      else await page.evaluate((n) => { const q = document.querySelector('dialog[open] input[type=search]') as HTMLInputElement; q.value = n; q.dispatchEvent(new Event('input', { bubbles: true })); }, name);
+      await page.waitForTimeout(300);
+      await page.evaluate((n) => [...document.querySelectorAll('dialog[open] [role=radio]')].find((e) => e.getAttribute('aria-label')?.includes(n) || e.textContent?.includes(n))?.setAttribute('data-probe-pick', ''), name);
+      await press('[data-probe-pick]');
+      await page.waitForTimeout(300);
     });
-    await visit(async () => { await sheet.locator('[data-look-tab=coord]').click(); await sheet.locator('[data-look-chip="usual"]').click(); });
+    await visit(async () => { await press('dialog[open] [data-look-tab=coord]'); await press('dialog[open] [data-look-chip="usual"]'); });
   } else if (flow === 'clothes') {
     // せってい → すがた: four tops, each in two of its colours, on the stage (its renderer's textures and the island's
     // player's), then いつもの; out, the island's player dressed back in its own
@@ -583,7 +639,8 @@ const cycle = async () => {
     await measure('base');
     await search('first'); await measure('searched'); await closeAll(); await page.waitForTimeout(3000); await measure('closed (visible)');
     await search('reopened at +3 s'); await closeAll();
-    await page.waitForTimeout(65_000); await measure('closed +65 s'); // dbHold.ts FOOD_KEEP_MS
+    // (components/food/dbHold.svelte.ts FOOD_KEEP_MS, 5 min, and a little)
+    await page.waitForTimeout(305_000); await measure('closed past FOOD_KEEP_MS');
     await search('reopened after the release'); await closeAll();
     await vis('hidden'); await page.waitForTimeout(500); await vis('visible'); await page.waitForTimeout(1500);
   } else if (flow === 'farm') {
@@ -619,6 +676,12 @@ const cycle = async () => {
     await english('phrases');
     for (const t of ['game', 'home']) { await press(`dialog[open] [data-en-tab="${t}"]`); await page.waitForTimeout(700); }
     await closeAll(); await vis('hidden'); await page.waitForTimeout(300); await vis('visible'); await page.waitForTimeout(800);
+  } else if (flow === 'lesson') {
+    // the day's clip: its lesson over the (stood-in) embed, 4 s played, ‹, closed, hidden
+    await english('home'); await press('dialog[open] [data-en-start]');
+    await until(`document.querySelector('dialog[open] [data-en-lesson] [data-yt-state]')?.getAttribute('data-yt-state') === 'ready'`, 20_000);
+    await page.waitForTimeout(4000);
+    await press('dialog[open] .navbar .back'); await closeAll(); await vis('hidden'); await page.waitForTimeout(300); await vis('visible'); await page.waitForTimeout(800);
   } else if (flow === 'sugoroku') {
     await english('game');
     // a new game each cycle: a roll (the die, the hops), its first landing a みんなで！ (Q's &sgMini) picked, its clock
@@ -641,6 +704,22 @@ const cycle = async () => {
     await press('[data-sugoroku] .navbar button');
     await islandUp(); await page.waitForTimeout(800);
     await closeAll(); await vis('hidden'); await page.waitForTimeout(300); await vis('visible'); await page.waitForTimeout(1200);
+  } else if (MONEY) {
+    // /money/ (the bare app): the add form opened and shut, 設定 → 履歴 and back, shut, the page scrolled
+    await press('[data-fin-add]'); await sel('dialog[open]'); await page.waitForTimeout(600); await closeAll();
+    await press('[data-fin-settings]'); await press('dialog[open] [data-fin-open-history]'); await page.waitForTimeout(800); await closeAll();
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(400); await page.evaluate(() => scrollTo(0, 0));
+    await vis('hidden'); await page.waitForTimeout(300); await vis('visible'); await page.waitForTimeout(800);
+  } else if (flow === 'session') {
+    // a long session: SESSION_IDLE ms untouched on the island (default 4.5 min), then one sheet in turn opened and shut
+    // (N cycles: 6 ≈ 30 min); each cycle's wake-ups over 10 s untouched printed before the sheet
+    await page.waitForTimeout(Number(process.env.SESSION_IDLE ?? 270_000) - 10_000);
+    const w0 = await page.evaluate('__wakes()') as { tos: number; ivRuns: number; rafs: number };
+    await page.waitForTimeout(10_000);
+    const w1 = await page.evaluate('__wakes()') as { tos: number; ivRuns: number; rafs: number };
+    console.log('wakes/s', JSON.stringify({ tos: (w1.tos - w0.tos) / 10, iv: (w1.ivRuns - w0.ivRuns) / 10, rafs: (w1.rafs - w0.rafs) / 10 }));
+    const order = ['food', 'health', 'bells', 'settings', 'money', 'todo', 'zukan', 'places'];
+    await SHEETS[order[sessionTurn++ % order.length]](); await sel('dialog[open]'); await page.waitForTimeout(1500); await closeAll();
   } else if (flow === 'all') {
     for (const k of ['shop', 'tent', 'home', 'museum']) {
       const [p, up] = ROOMS[k];
@@ -668,6 +747,11 @@ if (SNAP && snap0) {
   for (const [k, n, sz] of d) console.log(`${String(n).padStart(7)} ${String(sz).padStart(10)}  ${k.slice(0, 120)}`);
 }
 writeFileSync(`/tmp/leak-${flow}${WK ? '-wk' : ''}.json`, JSON.stringify(rows));
+if (fpCats.length > 1) {
+  const [a, b] = [fpCats[0], fpCats[fpCats.length - 1]];
+  const grown = Object.keys({ ...a, ...b }).map((k) => [k, ((b[k] ?? 0) - (a[k] ?? 0)) / 1e6] as const).filter(([, d]) => Math.abs(d) >= 1).sort((x, y) => y[1] - x[1]);
+  console.log('WebContent footprint by category, warm → end (MB):', grown.map(([k, d]) => `${k} ${d > 0 ? '+' : ''}${d.toFixed(1)}`).join(', '));
+}
 // a look swapped (look, clothes): no WebGL context left (the すがた page's renderer let go of: a texture still holding it
 // held the whole page); clothes: the stage's textures no more after the fourth top than after the first (each top's
 // let go of; the island's own drift a texture a cycle or so, idle too: not counted)
