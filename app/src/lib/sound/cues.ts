@@ -57,7 +57,6 @@ export const CUES: Record<Cue, CueDef> = {
   'fruit-land': { sound: 'thud', delay: 0.29, world: true },
   // a fallen fruit picked up: a bright little pop, a fourth up
   'fruit-pick': { sound: 'pop', gain: 0.8, step: 5, world: true },
-  // a met goal's flower opens in its bed: fruit-pick's pop, softer, as the flower pops (fl-open at 120 ms)
   'coin-land': { sound: 'coin', world: true },
   'bells-arrive': { sound: 'bells', world: true },
   'jar-tap': { sound: 'pop', gain: 0.6 },

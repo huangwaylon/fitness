@@ -390,8 +390,6 @@
     };
   });
 
-  /** The e2e's view of the mode. */
-  export const snapshot = () => (sel ? { ...sel, why } : null);
   $effect(() => {
     if (testHooks()) window.__islandEdit = {
       sel: () => (sel ? { ...sel, orig: undefined, why } : null),

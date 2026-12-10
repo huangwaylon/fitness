@@ -3,8 +3,9 @@
 // sound, when to let the hardware sleep, when a deck needs its fade-in, the wrap hand-off's timing and the hour clock.
 import { PREFETCH_MS, msToNextHour } from './hourly.ts';
 
-type Timers = { set: (f: () => void, ms: number) => unknown; clear: (id: unknown) => void };
-const TIMERS: Timers = { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
+/** Injectable timers (the tests' fake ones; places.ts's too). */
+export type Timers = { set: (f: () => void, ms: number) => unknown; clear: (id: unknown) => void };
+export const TIMERS: Timers = { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
 
 /** A `resume()` started in a tap counts as running for this long, so the tap's own sound plays. Not longer: in
  *  WebKit a resume() during an interruption (a call, Siri) stays pending until it ends, and cues let through

@@ -125,9 +125,9 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
   function place(w: Walker) {
     const [sx, sz] = spotOf(w);
     w.shadow.position.set(sx, 0.15, sz);
+    const lift = w.hop ? Math.max(0, Math.sin(Math.min(1, (now() - w.hop) / 420) * Math.PI)) * 4 : 0;
     if (w.card) {
       // standing where it is (seated: on its seat's middle, a little sunk), turned to the camera about its upright
-      const lift = w.hop ? Math.max(0, Math.sin(Math.min(1, (now() - w.hop) / 420) * Math.PI)) * 4 : 0;
       w.card.position.set(sx, w.seat ? Math.max(0, w.seat.y - VILLAGER_H * 0.3) : lift, sz);
       w.card.rotation.set(0, Math.atan2(camera.position.x - sx, camera.position.z - sz), 0);
     }
@@ -135,7 +135,6 @@ export function museumWalkers(c: Ctx, hold: ReturnType<typeof entryHold>, lookCa
     // on its seat: the model sits down there itself (the group is its own till it gets up)
     if (w.seat) return w.v3.sitAt(w.seat);
     if (w.v3.seat()) w.v3.sitAt(null);
-    const lift = w.hop ? Math.max(0, Math.sin(Math.min(1, (now() - w.hop) / 420) * Math.PI)) * 4 : 0;
     w.v3.group.position.set(w.pos[0], lift, w.pos[1]);
     w.v3.group.rotation.set(0, w.yaw, 0);
   }

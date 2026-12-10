@@ -27,7 +27,7 @@ interface Drawn {
   root: Object3D;
   body: Object3D | null;
 }
-export interface RideFx {
+interface RideFx {
   /** One frame: who rides what, the pieces as drawn, the clock; the boarded hidden into `hidden`. `busy`: the moving
    *  pieces already animated (the switched ones). True while something is on its way at the full rate (a rider boarding). */
   step(on: readonly Rider[], piece: (id: string) => Drawn | null, t: number, hidden: Set<string>, busy: number): boolean;

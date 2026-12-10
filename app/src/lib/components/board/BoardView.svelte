@@ -83,11 +83,12 @@
     if (root) document.body.appendChild(root);
     if (mode === 'sheet' && slot) slot.appendChild(canvas);
     // the keyboard coming and going (its suggestions bar too), iOS's scroll, a rotation: the face kept in view
-    const offKb = onKeyboardInset(() => requestAnimationFrame(() => (mode === 'sheet' ? measure() : void frame(0))));
+    let raf = 0;
+    const offKb = onKeyboardInset(() => (cancelAnimationFrame(raf), (raf = requestAnimationFrame(() => (mode === 'sheet' ? measure() : void frame(0))))));
     const ro = new ResizeObserver(() => measure());
     if (mode === 'sheet') ro.observe(canvas);
     else void frame(EASE_MS).then(() => (ready = true));
-    requestAnimationFrame(measure);
+    const first = requestAnimationFrame(measure);
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
@@ -98,6 +99,8 @@
     window.addEventListener('keydown', key);
     return () => {
       offKb();
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(first);
       window.removeEventListener('keydown', key);
       ro.disconnect();
       canvas.remove();

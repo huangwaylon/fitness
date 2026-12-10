@@ -1037,11 +1037,9 @@ export class Engine {
     this.#sleepTimer = setTimeout(() => this.pause(), 800);
   }
 
-  /** Everything off: no music, no ambience, a suspended context, the files let go. */
+  /** Everything off (the music, the ambience and the files gone first: player.svelte.ts syncMusic): the context
+   *  suspended once their fade is over. */
   sleep(): void {
-    this.stopMusic();
-    this.release();
-    void this.setAmbient([]);
     clearTimeout(this.#sleepTimer);
     this.#sleepTimer = setTimeout(() => void this.ctx?.suspend().catch(() => {}), 800);
   }

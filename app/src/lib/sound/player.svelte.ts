@@ -172,7 +172,7 @@ function apply(): void {
   const s = sound.settings;
   e.setLevels(s);
   sound.unlocked = true;
-  if (!anyOn(s)) e.sleep();
+  if (!anyOn(s)) (syncMusic(), e.sleep());
   else if (s.volume <= 0) {
     // muted, not off: the track keeps its place; a cut-in of mine ends, as nobody hears it (a stage's song plays on)
     if (cutIn) endCutIn();

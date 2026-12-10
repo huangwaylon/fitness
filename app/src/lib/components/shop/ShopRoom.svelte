@@ -74,7 +74,7 @@
   let say = $state<{ k: string; p?: Record<string, string> }>({ k: 'hello' });
   let sayOn = $state(false);
   const SAY_MS = 4000;
-  let sayTimer: ReturnType<typeof setTimeout> | undefined;
+  let sayTimer: ReturnType<typeof setTimeout> | undefined, panelTimer: ReturnType<typeof setTimeout> | undefined;
   const speak = (k: string, p?: Record<string, string>) => {
     if (panel) return;
     say = { k, p };
@@ -151,7 +151,8 @@
     tab = shop.pocket.size ? tab : 'buy';
     // (after the tap's own click: a tap on the twins in the room ends in a click that would land on the counter's
     // backdrop, the sheet opened under the finger, and close it)
-    setTimeout(() => (panel = tab), 0);
+    clearTimeout(panelTimer);
+    panelTimer = setTimeout(() => (panel = tab), 0);
   }
   function closePanel() {
     panel = null;
@@ -264,7 +265,7 @@
     if (m) untrack(() => islandLayout.rows(m.state.layout));
   });
   $effect(() => eng?.firstPerson(fpv ? me : null));
-  $effect(() => () => clearTimeout(sayTimer));
+  $effect(() => () => (clearTimeout(sayTimer), clearTimeout(panelTimer)));
   // NH's タヌキ商店 music while in here (sound/places.ts; no hours or upgrade here, so never its closing or big shop's),
   // the island's again out of the door
   onMount(() => (setPlace('shop'), () => setPlace(null)));
@@ -360,8 +361,8 @@
       counter: () => COUNTER_FRONT,
       /** As a tap on the twins (the list on its last tab), wherever my villager stands. */
       talk: () => twinsTalk(),
-      orbit: (a: number, p = 0) => eng?.orbit(a, p),
-      zoom: (f: number) => eng?.zoom(f)
+      orbit: rs.orbit,
+      zoom: rs.zoom
     };
   }
   // (the line's language follows the app's)

@@ -24,7 +24,7 @@ One record per source, kept on the room.
 ## Playing it
 The record is a picture, not a command: visuals follow it for everyone; audio plays only where the source is, before
 its end, with ミュージック on and audio unlocked. `player.svelte.ts` `syncMusic` → `pickMusic`; a stage track starts at
-`at − skew`, no loop; `engine.ts` `setTrack` seeks and re-seeks past `DRIFT_S`. Durations: `scripts/music.ts` (`--
+`at − skew`, looping only when it has a loop point (its `end`: the aerobics stage's); `engine.ts` `setTrack` seeks and re-seeks past `DRIFT_S`. Durations: `scripts/music.ts` (`--
 --durations`), else `DEFAULT_S`. Before iOS's first gesture only visuals show, with 「タップで きく」.
 
 Tests: `live-protocol`, `room.test`, `stage.test`, `engine.test`, `e2e/kk-sync.spec.ts`.

@@ -297,6 +297,8 @@ const weekOf = (d: LocalDate): WeekKey => {
  * memoised per row and per list (model/food.ts opOf, entriesOf). A new such type is one entry here, a list in State
  * and its reader.
  */
+/** The types the server accepts (a Set: each row's look, not a scan of 47). */
+const KNOWN: ReadonlySet<string> = new Set(EVENT_TYPES);
 const RAW_EVENTS = new Map<string, 'food' | 'foodRepeat' | 'foodRecipe' | 'foodCustom' | 'listen' | 'eflag' | 'inbody' | 'hikeTrk'>([
   ['food', 'food'], ['food_repeat', 'foodRepeat'], ['food_recipe', 'foodRecipe'], ['food_custom', 'foodCustom'], ['listen', 'listen'], ['eflag', 'eflag'], ['eflag_done', 'eflag'], ['inbody', 'inbody'], ['hike_trk', 'hikeTrk']
 ]);
@@ -433,11 +435,12 @@ function reduceAll(r: SnapshotRows, rev: string | null, queued?: ReadonlySet<str
     const [, person, id, type, raw] = row;
     const d = parseData(raw);
     // A type the server doesn't accept (a hand edit of the sheet) is ignored, and so is a bad `person`.
-    if (!d || !(EVENT_TYPES as readonly string[]).includes(type)) continue;
+    if (!d || !KNOWN.has(type)) continue;
     const subject = eventSubject(type, d, person);
-    const from = queuedFrom(s), tallyFrom = s.tallies.length;
+    // (the "before" taken ahead of the handler, and only for a queued row: a cold reduce's every row allocated it)
+    const mark = queued?.has(id) ? { from: queuedFrom(s), tallyFrom: s.tallies.length } : null;
     if (subject) ON_EVENT[type as Exclude<EventType, RawEvent>](s, subject, at, d);
-    if (queued?.has(id)) markQueued(s, from, unsent?.has(id), tallyFrom);
+    if (mark) markQueued(s, mark.from, unsent?.has(id), mark.tallyFrom);
   }
   return s;
 }
@@ -523,7 +526,7 @@ function foldRows(base: State, metrics: readonly MetricRow[], events: readonly E
     (s.ats[1] = mine(s.ats[1], (x) => [...x])).push(at);
     const [, person, , type, raw] = row;
     const d = parseData(raw);
-    if (!d || !(EVENT_TYPES as readonly string[]).includes(type)) continue;
+    if (!d || !KNOWN.has(type)) continue;
     const subject = eventSubject(type, d, person);
     if (subject) ON_EVENT[type as Exclude<EventType, RawEvent>](s, subject, at, d);
   }
@@ -554,7 +557,7 @@ export function foldEvents(base: State, events: readonly EventRow[], rev: string
     }
     (s.ats[1] = mine(s.ats[1], (x) => [...x])).push(at);
     const d = parseData(row[4]);
-    if (!d || !(EVENT_TYPES as readonly string[]).includes(type)) continue;
+    if (!d || !KNOWN.has(type)) continue;
     const subject = eventSubject(type, d, row[1]);
     const from = queuedFrom(s), tallyFrom = s.tallies.length;
     if (subject) ON_EVENT[type as Exclude<EventType, RawEvent>](s, subject, at, d);

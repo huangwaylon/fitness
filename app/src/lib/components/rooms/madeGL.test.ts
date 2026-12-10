@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { madeGL } from './madeGL.ts';
 
+const logged = vi.hoisted(() => ({ n: 0 }));
+vi.mock('#lib/sync/log.ts', () => ({ logError: () => void logged.n++ }));
+
 const refused = () => Object.assign(new Error('Error creating WebGL context.'), { name: 'NoWebGL' });
 /** A screen's canvas keyed on a generation: renew() puts a new element in its place. */
 function keyed() {
@@ -41,5 +44,19 @@ describe('an engine made on its canvas', () => {
     await expect(madeGL(bug, on, () => true)).rejects.toThrow(TypeError);
     expect(bug).toHaveBeenCalledTimes(1);
     expect(on.renew).not.toHaveBeenCalled();
+  });
+  it('logs a refused context only once it is the screen’s failure, not when the retry gets past it', async () => {
+    vi.useFakeTimers();
+    logged.n = 0;
+    const make = vi.fn().mockImplementationOnce(() => { throw refused(); }).mockReturnValue('engine');
+    const ok = madeGL(make, keyed(), () => true);
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(ok).resolves.toBe('engine');
+    expect(logged.n).toBe(0);
+    const twice = madeGL(() => { throw refused(); }, keyed(), () => true);
+    const done = Promise.allSettled([twice]);
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(logged.n).toBe(1);
   });
 });

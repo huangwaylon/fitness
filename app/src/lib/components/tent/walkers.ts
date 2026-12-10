@@ -85,7 +85,9 @@ export function createWalkers(c: Ctx, d: { hold: ReturnType<typeof entryHold>; v
     villagers.set(who, w);
     scene.add(card, shadow);
     model3(who, w, look);
-    // (a render that fails to load: the card stays undrawn, its box the tap area; counted: textures.ts)
+    // (a cardless look, a human player's or the twins': no card ever drawn, so none loaded; a render that fails to load:
+    // the card stays undrawn, its box the tap area; counted: textures.ts)
+    if (look.cardless) return void (d.night(), place(w), c.invalidate());
     void loadTexture(look.card.url).then((t) => {
       if (!t) return;
       if (c.disposed || villagers.get(who) !== w) return t.dispose();

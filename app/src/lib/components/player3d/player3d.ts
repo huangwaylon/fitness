@@ -395,7 +395,7 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
     }
     const w: Worn = { key: p.key, url: u, meshes: ms, bones: added, mats: [] };
     try {
-      await dressPart(slot, w, p.item);
+      await dressPart(w, p.item);
     } catch (e) {
       // (gone mid-way: its meshes and materials swept with the rest)
       if (e === GONE) dressing.add(w);
@@ -405,7 +405,7 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
     return w;
   }
   /** A worn part's materials: its item's textures (a hairstyle's own, tinted). */
-  async function dressPart(slot: Slot, w: Worn, item: ItemSpec | null) {
+  async function dressPart(w: Worn, item: ItemSpec | null) {
     for (const m of w.mats) disposeMat(m);
     w.mats = [];
     for (const m of w.meshes) {
@@ -436,7 +436,6 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
       w.mats.push(mat);
       owned.push(mat);
     }
-    void slot;
   }
   function disposeMat(m: Material) {
     const i = owned.indexOf(m);
@@ -557,7 +556,7 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
       const a = partOf(slot, prev), b = partOf(slot, cur), w = worn.get(slot);
       if (a?.key === b?.key && w) {
         // the same mesh: another colour's textures (or the same)
-        if (b?.item && cur[slot as Exclude<Slot, 'hair'>] !== prev[slot as Exclude<Slot, 'hair'>]) await dressPart(slot, w, b.item);
+        if (b?.item && cur[slot as Exclude<Slot, 'hair'>] !== prev[slot as Exclude<Slot, 'hair'>]) await dressPart(w, b.item);
         continue;
       }
       remove(slot);

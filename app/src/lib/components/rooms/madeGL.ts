@@ -19,25 +19,26 @@ export interface GLCanvas {
 /** `make(canvas)`, or once more on a new canvas AGAIN_MS after a refused context while `open()` (the screen still
  *  shown); rejects with what it threw otherwise (the screen's failure). */
 export async function madeGL<E>(make: (canvas: HTMLCanvasElement) => E, on: GLCanvas, open: () => boolean): Promise<E> {
+  // (logged once it's the screen's failure: a refused context that the retry gets past is none)
+  const failed = (err: unknown) => (logError('error', err), err);
   const tryMake = () => {
     const c = on.now();
     if (!c) throw new Error('No canvas to draw on.');
-    try {
-      return make(c);
-    } catch (err) {
-      logError('error', err);
-      throw err;
-    }
+    return make(c);
   };
   try {
     return tryMake();
   } catch (err) {
-    if ((err as Error | null)?.name !== 'NoWebGL') throw err;
+    if ((err as Error | null)?.name !== 'NoWebGL') throw failed(err);
     await new Promise((ok) => setTimeout(ok, AGAIN_MS));
-    if (!open()) throw err;
+    if (!open()) throw failed(err);
     on.renew();
     await tick();
-    if (!open()) throw err;
-    return tryMake();
+    if (!open()) throw failed(err);
+    try {
+      return tryMake();
+    } catch (again) {
+      throw failed(again);
+    }
   }
 }

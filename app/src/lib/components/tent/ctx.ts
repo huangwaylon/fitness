@@ -16,8 +16,7 @@ import { VILLAGER_H } from '../rooms/view.ts';
 import type { Actor, Placed, Pose, Shell, Who } from './types.ts';
 import type { RoomLook } from '../rooms/roomCore.ts';
 
-/** The walls' height (RoomMdlWall: 40 model units, four tiles). */
-export const WALL_H = 40;
+export { WALL_H } from './grid.ts';
 /** A card's eyes (a render has no bones), and a piece taller than this stands in the eye's way. */
 export const EYE_H = VILLAGER_H * 0.7;
 export const now = () => performance.now();

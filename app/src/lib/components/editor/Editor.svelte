@@ -459,7 +459,7 @@
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
     const cmd = e.metaKey || e.ctrlKey;
-    if (e.key === ' ') {
+    if (e.key === ' ' && (!t || t === document.body || t.tagName === 'CANVAS')) {
       space = true;
       e.preventDefault();
       return;
@@ -692,8 +692,10 @@
       say('読み込んだ');
     } catch {
       say('このファイルは読み込めません');
+    } finally {
+      // (cleared however it ends: the same file picked again is a change)
+      (e.target as HTMLInputElement).value = '';
     }
-    (e.target as HTMLInputElement).value = '';
   }
   function resetAll() {
     const before = store.current;
@@ -759,7 +761,7 @@
   $effect(() => relay?.onStatus((s) => (connected = s.connected)));
   let tick = $state(0);
   onMount(() => {
-    const t = setInterval(() => tick++, 3000);
+    const t = setInterval(() => document.visibilityState === 'visible' && tick++, 3000);
     return () => clearInterval(t);
   });
   const unsent = $derived((void week.view, void sent, void tick, void connected, queued().filter((e) => e.type === 'decor').length));

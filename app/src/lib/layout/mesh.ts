@@ -307,7 +307,8 @@ export function chunkMesh(layout: Layout, chunk: number): ChunkMesh {
             const hi = Math.max(lin, lout), lo = Math.min(lin, lout);
             const fallsHere = isFresh && waterish(kindOf(code(c + (qx ? 1 : -1), r))) && waterish(kindOf(code(c, r + (qz ? 1 : -1))));
             const into = fallsHere ? falls : walls;
-            let u = (W(ARC[0][0], ARC[0][1])[0] + W(ARC[0][0], ARC[0][1])[1]) / 1;
+            const w0 = W(ARC[0][0], ARC[0][1]);
+            let u = w0[0] + w0[1];
             for (let k = 0; k < ARC.length - 1; k++) {
               const [ax, az] = W(ARC[k][0], ARC[k][1]), [bx, bz] = W(ARC[k + 1][0], ARC[k + 1][1]);
               const mx = (ARC[k][0] + ARC[k + 1][0]) / 2 - R, mz = (ARC[k][1] + ARC[k + 1][1]) / 2 - R, ml = Math.hypot(mx, mz) || 1;

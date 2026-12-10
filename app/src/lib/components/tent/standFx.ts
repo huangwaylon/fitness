@@ -10,6 +10,7 @@ import {
   PointsMaterial, Quaternion, SRGBColorSpace, Vector3, AdditiveBlending, type Camera, type Object3D
 } from 'three';
 import { clamp01, smooth01 } from '#lib/math.ts';
+import { releaseAll } from '../world3d/release.ts';
 import { heldAt, type Held } from '../world3d/benchBar.ts';
 import { ACT_PIECES, PROPS, STAND_PIECES, type PropName } from '../world3d/heldProps.ts';
 import { ACTS, heldIn, hitAt, isStandUse, tossAt, type Act, type Once } from '../villager3d/poses-stand.ts';
@@ -37,7 +38,7 @@ interface Drawn {
   body: Object3D | null;
 }
 
-export interface StandFx {
+interface StandFx {
   /** One frame (`t` now's clock, `wall` the loops' clock: villager3d/loopClock.ts). True while a one-off's own motion
    *  wants the full rate (a dart or a ball in the air, a ball rolling). */
   step(on: readonly StandOn[], acts: readonly ActOn[], piece: (id: string) => Drawn | null, t: number, wall: number): boolean;
@@ -373,6 +374,8 @@ export function createStandFx(scene: Object3D, camera: Camera, load: (code: stri
         (c.material as PointsMaterial).dispose();
       }
       flash?.removeFromParent();
+      // (the props built in code and the photo's flash: this room's own; a loaded prop is the model cache's)
+      releaseAll([...[...models].filter(([n, m]) => m && 'b' in PROPS[n]).map(([, m]) => m!), ...(flash ? [flash] : [])]);
       props.clear();
       clouds.clear();
       shots.clear();

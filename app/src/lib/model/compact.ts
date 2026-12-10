@@ -8,6 +8,7 @@ import { foldedAway } from './food.ts';
 import { addDays, localDateAt, prevDay } from '#lib/time/dates.ts';
 import { eventSlot } from '#lib/contract/record.ts';
 import { isExpiringRemoval, tombCut } from '#lib/contract/tomb.ts';
+import { mergeTally, type Tally } from '#lib/contract/tally.ts';
 
 /**
  * `rows` with the metrics of locked weeks (as of `now`) reduced to the rows the model can still read (compactKeep.ts),
@@ -88,7 +89,7 @@ function latestFood(events: EventRow[]): EventRow[] {
  */
 function latestTallies(events: EventRow[], now: number): EventRow[] {
   const latest = new Map<string, { at: number; i: number }>();
-  const tallies: number[] = [];
+  const tallies: number[] = [], counts = new Map<number, Tally>(), keyOf = new Map<number, string>();
   const old = prevDay(localDateAt(now));
   const gone = new Set<number>();
   events.forEach((row, i) => {
@@ -98,22 +99,31 @@ function latestTallies(events: EventRow[], now: number): EventRow[] {
     }
     if (row[3] !== 'tally' && row[3] !== 'tally_back' && row[3] !== 'island') return;
     const at = rowAt(row);
-    let key: unknown;
+    let d: { date?: unknown; counts?: unknown };
     try {
-      key = (JSON.parse(String(row[4])) as { date?: unknown }).date;
+      d = JSON.parse(String(row[4])) as typeof d;
     } catch { return; }
+    const key = d.date;
     if (at === null || typeof key !== 'string') return;
     if (row[3] === 'island' && key < old) {
       gone.add(i);
       return;
     }
     tallies.push(i);
+    if (row[3] !== 'island' && d.counts && typeof d.counts === 'object') counts.set(i, d.counts as Tally);
     const k = `${row[3]}|${row[1]}|${key}`;
+    keyOf.set(i, k);
     const prev = latest.get(k);
     if (!prev || at >= prev.at) latest.set(k, { at, i });
   });
   if (latest.size === tallies.length && !gone.size) return events;
   const keep = new Set([...latest.values()].map((x) => x.i));
+  // (a tally's day folds by each entry's largest count, mergeTally: an older row with a count the latest lacks or
+  // has lower, a stale lower row written later, stays: dropping it would take a catch back)
+  for (const i of tallies) {
+    const last = latest.get(keyOf.get(i)!)!.i, mine = counts.get(i), theirs = counts.get(last);
+    if (i !== last && mine && theirs && JSON.stringify(mergeTally(theirs, mine)) !== JSON.stringify(theirs)) keep.add(i);
+  }
   const drop = new Set([...gone, ...tallies.filter((i) => !keep.has(i))]);
-  return events.filter((_, i) => !drop.has(i));
+  return drop.size ? events.filter((_, i) => !drop.has(i)) : events;
 }

@@ -470,7 +470,6 @@ export function entryPfc(e: { g: number; f: Pick<FoodSnap, PfcOf> }): Record<Pfc
 /** A day's kcal for the PFC tints while no kcal goal is set (a typical adult day; never from body data). */
 const TINT_KCAL = 2000;
 /** kcal per gram (Atwater): protein, fat, carbohydrate. */
-const KCAL_PER_G: Record<PfcOf, number> = { p: 4, fa: 9, c: 4 };
 /**
  * `who`'s day of P, F and C (g) that きろく's rows are tinted against: each as they set it, else its share of the kcal
  * goal they set (else TINT_KCAL) at the PFC_RANGES' midpoint (protein 16.5 %E, fat 25 %E, carbohydrate 57.5 %E). Never
@@ -478,7 +477,7 @@ const KCAL_PER_G: Record<PfcOf, number> = { p: 4, fa: 9, c: 4 };
  */
 export function pfcTintGoals(s: Pick<State, 'prefs'> | null, who: Who): Record<PfcOf, number> {
   const k = (s && setGoal(s, who, 'k')) || TINT_KCAL;
-  const of = (n: PfcOf) => (s && setGoal(s, who, n)) || (k * (PFC_RANGES[n][0] + PFC_RANGES[n][1])) / 200 / KCAL_PER_G[n];
+  const of = (n: PfcOf) => (s && setGoal(s, who, n)) || (k * (PFC_RANGES[n][0] + PFC_RANGES[n][1])) / 200 / ATWATER[n];
   return { p: of('p'), fa: of('fa'), c: of('c') };
 }
 /** An entry's P, F or C as a share of the day's (pfcTintGoals) from which its row tints it: an eighth a light tint (1),

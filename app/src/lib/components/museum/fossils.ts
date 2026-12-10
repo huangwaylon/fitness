@@ -151,8 +151,6 @@ export const fossilsIn = (room: RoomId): string[] => [...SPOTS].filter(([, s]) =
 
 /** One fossil on show: its id, its skeleton (null: a standalone one), its first find. */
 export interface FossilOnShow { id: string; set: SetId | null; found: FirstFind }
-/** A skeleton on show: its pieces found (in its row's order), whether it's complete. */
-export interface Skeleton { set: SetId; pieces: string[]; complete: boolean }
 
 /** Every fossil in the first finds (anyone's), in the game's order. */
 export function fossilsOnShow(finds: ReadonlyMap<string, FirstFind>): FossilOnShow[] {
@@ -166,16 +164,6 @@ export function fossilsOnShow(finds: ReadonlyMap<string, FirstFind>): FossilOnSh
       const f = finds.get(findKey('fossil', id));
       if (f) out.push({ id, set, found: f });
     }
-  return out;
-}
-/** The skeletons with any piece on show: their pieces in row order, complete when every piece is in. */
-export function skeletons(shown: readonly FossilOnShow[]): Skeleton[] {
-  const have = new Set(shown.map((f) => f.id));
-  const out: Skeleton[] = [];
-  for (const set of Object.keys(ROW) as SetId[]) {
-    const pieces = ROW[set].filter((id) => have.has(id));
-    if (pieces.length) out.push({ set, pieces, complete: pieces.length === ROW[set].length });
-  }
   return out;
 }
 /** The skeleton a piece belongs to (null: a standalone fossil). */

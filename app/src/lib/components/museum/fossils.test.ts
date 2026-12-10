@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { FOSSILS, FOSSIL_SETS } from '#lib/world/fossilIds.ts';
 import { findKey, type FirstFind } from '#lib/model/finds.ts';
-import { FOSSIL_MODEL, ROW, SPOTS, pieceW, footOf, fossilsIn, fossilsOnShow, packOf, setOf, skeletons } from './fossils.ts';
+import { FOSSIL_MODEL, ROW, SPOTS, pieceW, footOf, fossilsIn, fossilsOnShow, packOf, setOf } from './fossils.ts';
 import { ENTRANCE, F2, F3, ISLAND_RUG, inRect, navOf, rectsOf, walkPath, walkable } from './plan.ts';
 import { allBlocks, spot } from './spots.ts';
 import M from './models.json' with { type: 'json' };
@@ -16,17 +16,6 @@ describe('what’s on show', () => {
     const f = new Map([...finds(['t-rex-tail', 'amber']), ...finds(['trilobite'], 'G'), [findKey('fish', 'koi'), at('B')], [findKey('item', 'famous-painting'), at('A')]]);
     const on = fossilsOnShow(f);
     expect(on.map((x) => [x.id, x.set, x.found.person])).toEqual([['amber', null, 'A'], ['trilobite', null, 'G'], ['t-rex-tail', 't-rex', 'A']]);
-  });
-  test('a skeleton: its pieces found in its row’s order, complete only once every piece is in', () => {
-    const some = skeletons(fossilsOnShow(finds(['t-rex-tail', 't-rex-skull', 'right-ptera-wing', 'ptera-body'])));
-    expect(some).toEqual([
-      { set: 't-rex', pieces: ['t-rex-skull', 't-rex-tail'], complete: false },
-      { set: 'ptera', pieces: ['ptera-body', 'right-ptera-wing'], complete: false }
-    ]);
-    const whole = skeletons(fossilsOnShow(finds([...FOSSIL_SETS['t-rex'], ...FOSSIL_SETS.diplo])));
-    expect(whole.map((s) => [s.set, s.complete])).toEqual([['t-rex', true], ['diplo', true]]);
-    expect(whole[1].pieces).toEqual(['diplo-skull', 'diplo-neck', 'diplo-chest', 'diplo-pelvis', 'diplo-tail', 'diplo-tail-tip']);
-    expect(skeletons(fossilsOnShow(finds(['amber'])))).toEqual([]);
   });
   test('every piece of a skeleton is in its row once, the pterosaurs’ wings either side of the body', () => {
     for (const [set, ids] of Object.entries(FOSSIL_SETS)) expect([...ROW[set as keyof typeof ROW]].sort(), set).toEqual([...ids].sort());

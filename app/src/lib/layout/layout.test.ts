@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
+import { seeded, shuffle } from '#lib/random.ts';
 import { idx, CHUNKS_X, CHUNKS_Z, GRID, chunkIndex, chunkOf, chunkString, codeOf, codeOfChar, charOf, kindOf, tierOf, writeChunk, KINDS, TIERS, tileAt, tileMid } from './grid.ts';
 import { defaultLayout, doorOf, extentOf, layoutOf, objMid, objTiles, opsBetween, toJson, fromJson, withChanges, footOf, type Obj } from './model.ts';
 import { CHUNK_COUNT, chunkMesh, stairsMesh } from './mesh.ts';
@@ -167,7 +168,7 @@ describe('the ops over it', () => {
     ];
     const want = toJson(layoutOf(es));
     for (let k = 0; k < 20; k++) {
-      const shuffled = [...es].sort(() => Math.random() - 0.5);
+      const shuffled = shuffle([...es], seeded('merge-order'));
       expect(toJson(layoutOf(shuffled))).toEqual(want);
     }
     expect(layoutOf(es).objects.get('oak-m1')?.x).toBe(4);

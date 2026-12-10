@@ -7,7 +7,7 @@
 import type { AmbientId, BedVariant } from './ambient.ts';
 import { mulberry32 } from '#lib/random.ts';
 
-/** The beds' sample rate: half of a phone's, so a 40 s bed is 1.8 MB of samples. */
+/** The beds' sample rate: half of a phone's, so a 40 s bed is 3.5 MB of samples. */
 export const RATE = 22_050;
 
 const TAU = Math.PI * 2;

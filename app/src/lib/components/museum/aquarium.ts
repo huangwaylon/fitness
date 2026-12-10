@@ -18,7 +18,7 @@
 import {
   BoxGeometry, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4,
   Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Points, Quaternion, ShaderMaterial, Sphere, Vector3, AdditiveBlending,
-  type Material, type Texture
+  type Material, type Texture, type WebGLRenderer
 } from 'three';
 import { smallHash } from '#lib/random.ts';
 import type { Exhibit, Kit } from './types.ts';
@@ -193,6 +193,9 @@ export function buildAquarium(kit: Kit, list: readonly Specimen[], clock: () => 
   const { batch, at, box, water, glass, done } = tankShell({ uTime, uNight }, mats);
   const waterMat = (id: TankId, floor: boolean) => water(WATER[id], floor);
   const bubbleMat = new ShaderMaterial({ vertexShader: BUBBLE_VERT, fragmentShader: BUBBLE_FRAG, uniforms: { uTime, uPx: { value: 260 * Math.min(2, window.devicePixelRatio || 1) } }, transparent: true, depthWrite: false });
+  /** The bubbles' and the puffs' size by the drawing's pixel ratio (gl_PointSize is in its pixels: a drag's lighter
+   *  ratio drew them a third bigger on screen). */
+  const pxOf = (r: WebGLRenderer) => void (bubbleMat.uniforms.uPx.value = 260 * r.getPixelRatio());
   mats.push(bubbleMat);
 
   // ---- the tanks ----
@@ -233,6 +236,7 @@ export function buildAquarium(kit: Kit, list: readonly Specimen[], clock: () => 
     // (risen in the shader: its bounds the tanks')
     bg.boundingSphere = allTanks;
     const pts = new Points(bg, bubbleMat);
+    pts.onBeforeRender = pxOf;
     pts.renderOrder = 3;
     group.add(pts);
   }
@@ -305,6 +309,7 @@ export function buildAquarium(kit: Kit, list: readonly Specimen[], clock: () => 
     const puff = new ShaderMaterial({ vertexShader: PUFF_VERT, fragmentShader: BUBBLE_FRAG, uniforms: { uT: { value: 99 }, uAt: { value: new Vector3() }, uPx: bubbleMat.uniforms.uPx }, transparent: true, depthWrite: false });
     mats.push(puff);
     const pts = new Points(pg, puff);
+    pts.onBeforeRender = pxOf;
     pts.renderOrder = 3;
     group.add(pts);
     feeds.set(t.id, { fd: feedingOf(smallHash(t.id) + 1), slot: k * FEEDERS, puff, pts, predators: [], drawn: false });

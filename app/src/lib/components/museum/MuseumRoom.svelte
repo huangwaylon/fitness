@@ -28,7 +28,8 @@
   import { shot } from '../rooms/shot.svelte.ts';
   import MuseumCard, { type Shown } from './MuseumCard.svelte';
   import RoomChip from './RoomChip.svelte';
-  import { DIP_FADE_MS, NEW_MS, cardDock, chipName, freshFinds, freshIn, freshWings, roomTally, tagsOf, unitOf } from './hud.ts';
+  import { DIP_FADE_MS, NEW_MS, cardDock, chipName, freshFinds, freshIn, freshWings, nameKey, roomTally, tagsOf, unitOf } from './hud.ts';
+  import { bare } from '#lib/world/critterBits.ts';
   import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import { url3d } from '../villager3d/manifest.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
@@ -298,9 +299,10 @@
   function kanaName(id: string): { ja: string; en: string } | null {
     const s = specimens.find((x) => x.id === id), kind = s ? s.kind : fossils.some((f) => f.id === id) ? 'fossil' : artworks.some((a) => a.id === id) ? 'art' : null;
     if (!kind) return null;
-    const key = `${{ fish: 'critter.name', bug: 'critter.name', sea: 'sea.name', fossil: 'beach.name', art: 'art.name' }[kind]}.${id}`;
+    const key = nameKey(kind, id);
     const ja = (catchJa as Record<string, string>)[key], en = (catchEn as Record<string, string>)[key];
-    return ja && en ? { ja, en: en.replace(/^(an?|the) /, '') } : null;
+    // (the article off as the card has it: critterBits bare)
+    return ja && en ? { ja, en: bare(en) } : null;
   }
   /** The seats players sit on (a visitor stands by one instead). */
   function seatsHeld(): ReadonlySet<string> {

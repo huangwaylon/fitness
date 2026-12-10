@@ -108,12 +108,15 @@ export function buildNewTags(kit: Kit, o: { room: () => RoomId; where: (id: stri
     blocks: [],
     late: true,
     set(want) {
+      // (a frame only when a tag came or went: the minute's restamp, the same tags, draws nothing)
+      let changed = false;
       for (const [k, t] of tags) {
         const w = want.find((x) => x.key === k);
-        if (!w || t.ids.join() !== w.ids.join()) (t.s.removeFromParent(), tags.delete(k));
+        if (!w || t.ids.join() !== w.ids.join()) (t.s.removeFromParent(), tags.delete(k), (changed = true));
       }
       for (const w of want) {
         if (tags.has(w.key)) continue;
+        changed = true;
         const n = w.key.startsWith('case:') ? w.ids.length : 1, { m, aspect } = matOf(n), s = new Sprite(m);
         s.scale.set(H * aspect, H, 1);
         s.renderOrder = 4;
@@ -121,7 +124,7 @@ export function buildNewTags(kit: Kit, o: { room: () => RoomId; where: (id: stri
         group.add(s);
         tags.set(w.key, { room: w.room, s, ids: w.ids, tank: w.tank });
       }
-      kit.invalidate();
+      if (changed) kit.invalidate();
     },
     frame() {
       const room = o.room(), off = o.hidden();

@@ -67,8 +67,6 @@ const cellOf = (x: number, z: number): [number, number] => [Math.floor((x - GRID
 const cellMid = (i: number, j: number): Pt => [GRID.x0 + (i + 0.5) * CELL, GRID.z0 + (j + 0.5) * CELL];
 const inCells = (i: number, j: number) => i >= 0 && j >= 0 && i < COLS && j < ROWS;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-/** The distance between two points (u). */
-
 /** An object's block box (u, unpadded): its kind's trunk or its whole footprint. */
 export function blockBox(layout: Layout, o: Obj): Box | null {
   const def = kindDef(o.k);

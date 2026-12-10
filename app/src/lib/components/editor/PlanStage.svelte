@@ -22,8 +22,11 @@
     const c = canvas, ctx = c?.getContext('2d');
     if (!c || !ctx) return;
     const dpr = devicePixelRatio || 1;
-    c.width = Math.round(W * dpr);
-    c.height = Math.round(H * dpr);
+    // (sized only when it changed: a resize reallocates the canvas, and this draws at each camera move)
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+      c.width = Math.round(W * dpr);
+      c.height = Math.round(H * dpr);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     draw(ctx, { layout, view, w: W, h: H, grid: true, selected: new Set(), hover: null, issues: [], icon: () => null });
   });
@@ -56,10 +59,13 @@
     const down = (e: PointerEvent) => (drag = { y: e.clientY, z: camZ });
     const move = (e: PointerEvent) => drag && (camZ = Math.max(0, Math.min(GRID.z0 + GRID.rows * TILE, drag.z + (e.clientY - drag.y) / view.s)));
     const up = () => (drag = null);
-    wrap!.addEventListener('pointerdown', down);
-    wrap!.addEventListener('pointermove', move);
-    wrap!.addEventListener('pointerup', up);
-    return () => ro.disconnect();
+    // (a cancelled touch ends the drag too: the next hover never pans; each taken off with the stage)
+    const on: [string, (e: PointerEvent) => void][] = [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up]];
+    for (const [t, f] of on) wrap!.addEventListener(t, f as EventListener);
+    return () => {
+      ro.disconnect();
+      for (const [t, f] of on) wrap!.removeEventListener(t, f as EventListener);
+    };
   });
 </script>
 

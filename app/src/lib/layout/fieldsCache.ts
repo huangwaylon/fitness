@@ -109,8 +109,8 @@ export async function readFields(key: string): Promise<Primed | null> {
   }
 }
 
-/** A writer of the one record (the last layout's): the database opened, then each call clones `primed` at once (its
- *  buffers may be transferred right after) and resolves once it's written. Null: no IndexedDB. Never rejects. */
+/** A writer of the one record (the last layout's): the database opened, then each call writes `primed` (the worker's
+ *  own copy: the answer's buffers are transferred) and resolves once it's written. Null: no IndexedDB. Never rejects. */
 export async function fieldsWriter(): Promise<((key: string, primed: Primed) => Promise<void>) | null> {
   const d = await quiet(open(), 'fields.idb', null);
   if (!d) return null;

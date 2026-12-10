@@ -157,6 +157,8 @@ export function createUses(scene: Object3D, camera: Camera, load: (code: string)
     let f = fades.get(id);
     if (!f && want >= 1) return;
     if (!f || f.body !== d.body) {
+      // (a body swapped under it: the old one's clones let go of, not left to the renderer's end)
+      if (f) unfade(id);
       const was = new Map<Mesh, Material | Material[]>();
       d.body!.traverse((n) => {
         const m = n as Mesh;
@@ -316,7 +318,7 @@ export function createUses(scene: Object3D, camera: Camera, load: (code: string)
       for (const id of new Set([...fades.keys(), ...[...by.values()].filter((o) => o.use === 'climb').map((o) => o.id)])) {
         const d = piece(id);
         if (!d?.body) {
-          fades.delete(id);
+          unfade(id); // (the piece gone mid-climb: its clones let go of)
           continue;
         }
         d.root.getWorldPosition(at);

@@ -9,7 +9,7 @@ import type { Held } from '../world3d/benchBar.ts';
 
 /** How a held instrument is played (playPose.ts's arms for it). */
 export type HoldHow = 'guitar' | 'violin' | 'sax' | 'horn' | 'mic';
-export type HeldPlay = Held & { how: HoldHow };
+type HeldPlay = Held & { how: HoldHow };
 
 /** Upright on its stand (model y its length): its top to the left hand (heldAt's x runs from it to the right). Lying
  *  flat across a diagonal (the ukulele's): along the hands, its face out. Upright, its top tipped back to the mouth (the

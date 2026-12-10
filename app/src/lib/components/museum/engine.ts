@@ -34,7 +34,6 @@ import { museumCutaway } from './cutaway.ts';
 import { museumTaps } from './taps.ts';
 import { museumWarmup } from './warm.ts';
 import type { Ctx, Exhibit, Museum, Who } from './types.ts';
-import '#lib/i18n/sheets.ts';
 /** The exhibits' rate (a second) while only they move; no finger on the room for REST_MS, REST_FPS (the island's rest:
  *  ui-state/frameRate.ts). */
 const AMBIENT = 30;
@@ -504,8 +503,9 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
       onDip = fn;
     },
     newWings(ws) {
-      for (const [w, d] of sh.dots) d.visible = ws.has(w);
-      invalidate();
+      let flipped = false;
+      for (const [w, d] of sh.dots) if (d.visible !== ws.has(w)) (d.visible = !d.visible), (flipped = true);
+      if (flipped) invalidate();
     },
     dotted: () => [...sh.dots].filter(([, d]) => d.visible).map(([w]) => w),
     doorways: () => taps.doorwaysOnScreen().map(({ to, line, plaques, at, inward }) => ({ to, line, plaques, at, inward })),

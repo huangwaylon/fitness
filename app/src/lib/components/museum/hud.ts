@@ -4,7 +4,7 @@
 // all of them; which wings have one, for the hall's plaques; a tank of many one tag), which edge an exhibit's card docks
 // to, where a plaque stands in the room view, and the screen geometry of a doorway's tap. In-world words, so spaced
 // kana (plan.ts PLAQUE).
-import { PLAQUE, PLAQUE_H, wingOfRoom, type RoomId, type Wing } from './plan.ts';
+import { PLAQUE, wingOfRoom, type RoomId, type Wing } from './plan.ts';
 import { BUG_IDS, FISH_IDS, onDisplay, type Specimen } from './species.ts';
 import { bugsOnDisplay } from './bugShow.ts';
 import { SEA } from '#lib/world/sea.ts';
@@ -118,8 +118,6 @@ export const cardDock = (exhibitScreenY: number, viewportH: number): 'top' | 'bo
  *  colour a little quicker (MuseumRoom's), so it's dark before the cut, whatever frame the fade starts on. */
 export const DIP_MS = 150, DIP_FADE_MS = 120;
 
-/** A plaque's middle at a cut wall's foot (engine.ts: over its 5-high kick, the doorway's card cut to it). */
-export const PLAQUE_FOOT_Y = 5 + 3 + PLAQUE_H / 2;
 
 /** A point on the screen (client px). */
 export type Px = [number, number];
@@ -146,3 +144,7 @@ export function fingerQuad(q: readonly Px[], min: number): Px[] {
   const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, hw = Math.max(min, x1 - x0) / 2, hh = Math.max(min, y1 - y0) / 2;
   return [[mx - hw, my - hh], [mx + hw, my - hh], [mx + hw, my + hh], [mx - hw, my + hh]];
 }
+
+/** An exhibit's name key in the catch catalog (i18n/catch.*.json), by its kind: the card's and the curator's news. */
+export const nameKey = (kind: 'fish' | 'bug' | 'sea' | 'fossil' | 'art', id: string): string =>
+  `${{ fish: 'critter.name', bug: 'critter.name', sea: 'sea.name', fossil: 'beach.name', art: 'art.name' }[kind]}.${id}`;

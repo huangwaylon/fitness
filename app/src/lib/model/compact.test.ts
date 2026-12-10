@@ -151,6 +151,21 @@ describe('compactRows: the day tallies', () => {
     expect(Object.fromEntries(tallyTotals(reduce(small).tallies).all)).toEqual({ 'fish:dab': 4, 'bug:moth': 2 });
     expect(compactRows(small, now)).toBe(small);
   });
+  it('a stale lower row written later never takes a catch back: the earlier higher one stays (the fold\'s max)', () => {
+    const t = (at: string, id: string, counts: Record<string, number>): EventRow => [at, 'A', id, 'tally', JSON.stringify({ date: '2026-11-01', counts })];
+    const rows: SnapshotRows = {
+      metrics: [],
+      events: [t('2026-11-01T01:00:00.000Z', 'a1', { 'fish:dab': 3, 'bug:moth': 1 }), t('2026-11-01T02:00:00.000Z', 'a2', { 'fish:dab': 2 }), t('2026-11-01T03:00:00.000Z', 'a3', { 'fish:dab': 3, 'bug:moth': 2 })]
+    };
+    const now = Date.parse('2026-11-01T04:00:00.000Z');
+    // (a3 covers a1 and a2: they go)
+    expect(compactRows(rows, now).events.map((r) => r[2])).toEqual(['a3']);
+    const stale = { ...rows, events: rows.events.slice(0, 2) };
+    const small = compactRows(stale, now);
+    expect(small.events.map((r) => r[2])).toEqual(['a1', 'a2']);
+    expect(Object.fromEntries(tallyTotals(reduce(small).tallies).all)).toEqual({ 'fish:dab': 3, 'bug:moth': 1 });
+    expect(compactRows(small, now)).toBe(small);
+  });
 });
 
 describe('compactRows: the island days', () => {

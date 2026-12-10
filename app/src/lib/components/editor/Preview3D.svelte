@@ -42,7 +42,7 @@
     let gone = false, stop = () => {};
     const camZ0 = camZ;
     void Promise.all([import('../world3d/threePreview.ts'), import('three/examples/jsm/controls/OrbitControls.js'), import('../world3d/terrain.ts'), import('../world3d/objects.ts'), import('../world3d/things.ts'), import('../world3d/bend.ts'), import('../world3d/water.ts'), import('../world3d/home.ts'), import('../world3d/built.ts'), import('../world3d/release.ts'), import('../world3d/drawCheck.ts'), import('../island/kkSlider.ts'), import('#lib/world/devHooks.ts'), import('#lib/time/clock.ts'), import('#lib/layout/model.ts'), import('../rooms/gesture.ts'), import('./previewCam.ts'), import('../world3d/stage.ts'), import('../world3d/islandCam.ts'), import('../world3d/shadowBox.ts'), import('../world3d/garden.ts')]).then(
-      ([T, { OrbitControls }, { buildGround }, { placeObjects }, { createThings }, { bendU, bendTree, bendPoint, unbendRay }, { waterU, waterFog }, { homeTod }, { createBuilt, builtObject }, { resourcesOf }, { previewDay }, KK, { hookOneOf, islandSeed }, { dayKey, jst, now }, { extentOf }, { gestures }, C, { createStage, DPR_MOVING }, I, { shadowBox, sunOn }, { gardenReady, loadGarden, wantsGarden }]) => {
+      ([T, { OrbitControls }, { buildGround }, { placeObjects }, { createThings }, { bendU, bendTree, bendPoint, unbendRay }, { waterU, waterFog }, { homeTod }, { createBuilt, builtObject }, { resourcesOf }, { previewDay }, KK, { hookOneOf, islandSeed }, { dayKey, jst, now }, { extentOf }, { gestures }, C, { createStage, DPR_MOVING, watchContext }, I, { shadowBox, sunOn }, { gardenReady, loadGarden, wantsGarden }]) => {
         if (gone || !canvas) return;
         /** The canvas's size (the stage's, from its ResizeObserver: no layout read a call), and whether the scene's up. */
         let cw = 300, ch = 150, ready = false;
@@ -97,6 +97,8 @@
           if (shadows) shade = true;
           if (!gone) st.kick();
         };
+        // (a lost context, macOS WebKit's or a backgrounded tab's, drawn again once it's back: the island's and the rooms' way)
+        const offLost = watchContext(canvas, 'other', () => kick());
 
         let cur = layout;
         // the island's look today (the theme's season), its pieces at this hour
@@ -446,6 +448,7 @@
           // page's canvas is gone first, so the listener and with it the controls, the canvas and its context stayed)
           document.removeEventListener('keydown', (controls as unknown as { _interceptControlDown: EventListener })._interceptControlDown, { capture: true });
           controls.dispose();
+          offLost();
           built.stop();
           if (window.__preview3d === hook) delete window.__preview3d;
           vil?.dispose();

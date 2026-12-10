@@ -16,6 +16,7 @@ import type { Personality } from '#lib/villagers/species.ts';
 import { ISLAND_SEED } from '#lib/contract/wet.ts';
 import { ZONE_OFFSET_MS } from '#lib/time/dates.ts';
 import { seeded, weighted } from '#lib/random.ts';
+import { dist } from '#lib/math.ts';
 import type { Pt, Rect, Wing } from './plan.ts';
 import { SEA_TANKS } from './seaTanks.ts';
 import { visitorLine, type Line, type LineContext, type RoomKind } from './visitorLines.ts';
@@ -126,7 +127,6 @@ interface Seg { t0: number; t1: number; walk: boolean; from: Pt; to: Pt; point: 
 interface Plan { stints: Stint[]; segs: Map<Stint, Seg[]> }
 
 const dayNumAt = (ms: number) => Math.floor((ms + ZONE_OFFSET_MS) / DAY);
-const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const walkMs = (d: number) => Math.max(MIN_WALK, ((d * DETOUR) / STROLL) * 1000);
 const inBox = (r: Rect, x: number, z: number, pad: number) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
 const yawTo = (from: Pt, to: Pt) => Math.atan2(to[0] - from[0], to[1] - from[1]);
