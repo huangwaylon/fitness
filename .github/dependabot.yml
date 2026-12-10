@@ -1,6 +1,8 @@
 # Weekly dependency PRs: the toolchain is bleeding-edge (Kit 3, Vite 8, TS 6, Vitest 5). Each PR runs its checks
 # (pages.yml's check, knip, vitest, build and e2e; relay/gym/its tests; no deploy); automerge.yml merges it once all are
-# green, no person. A bump that breaks something: fix it, or close the PR and add an `ignore` here.
+# green, no person; a red check re-runs once (a flake), red again stays open till a later bump or a fix turns it green.
+# Majors too (the user, 2026-12-10: every green bump merges itself): each group takes minor and patch only, so a major
+# comes as a PR of its own and a red one never holds the group's other bumps.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -10,12 +12,12 @@ updates:
     groups:
       toolchain:
         patterns: ['@sveltejs/*', 'svelte', 'svelte-check', 'vite', 'vitest', 'typescript', '@types/node', '@playwright/test', 'knip']
+        update-types: [minor, patch]
       fonts:
         patterns: ['@fontsource/*']
-    # (TypeScript's majors by hand: svelte-check peers on a range that lags them, so a group with one can't npm ci)
-    ignore:
-      - dependency-name: typescript
-        update-types: ['version-update:semver-major']
+        update-types: [minor, patch]
+    # (TypeScript's major alone: svelte-check peers on a range that lags it, so its PR stays red until svelte-check
+    # catches up; Dependabot rebases it weekly and it merges itself once green)
     open-pull-requests-limit: 5
   # the relay Worker: one grouped PR
   - package-ecosystem: npm
@@ -28,6 +30,7 @@ updates:
     groups:
       all:
         patterns: ['*']
+        update-types: [minor, patch]
     open-pull-requests-limit: 2
   # its-bot: one grouped PR
   - package-ecosystem: npm
@@ -40,6 +43,7 @@ updates:
     groups:
       all:
         patterns: ['*']
+        update-types: [minor, patch]
     open-pull-requests-limit: 2
   # gym-bot: one grouped PR
   - package-ecosystem: npm
@@ -52,6 +56,7 @@ updates:
     groups:
       all:
         patterns: ['*']
+        update-types: [minor, patch]
     open-pull-requests-limit: 2
   # pages.yml's wrangler: one grouped PR
   - package-ecosystem: npm
@@ -61,6 +66,7 @@ updates:
     groups:
       all:
         patterns: ['*']
+        update-types: [minor, patch]
     open-pull-requests-limit: 2
   - package-ecosystem: github-actions
     directory: /

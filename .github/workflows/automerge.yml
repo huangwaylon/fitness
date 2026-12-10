@@ -5,8 +5,11 @@
 # workflow_run runs main's copy of this file with the repo's token (a Dependabot-triggered pull_request run gets a
 # read-only one) and never checks out the PR's code. A merge with GITHUB_TOKEN starts no push workflow, hence the
 # dispatch (relay.yml and pages.yml deploy on workflow_dispatch; the rest are checks only). GITHUB_TOKEN can't merge a
-# change to .github/workflows (the monthly github-actions PR): that merge fails and the PR gets a comment.
-# Red checks: left open (Dependabot's next run supersedes or rebases it).
+# change to .github/workflows (the monthly github-actions PR): with the GitHub App's key in the Actions secrets
+# (GH_APP_ID, GH_APP_KEY; the App granted Workflows and Pull requests: write) the merge uses an App token instead; without
+# them that merge fails and the PR gets a comment. A merge refused because main moved under it ("Base branch was
+# modified": #60, 12-03) is tried again, up to 5 times. A red check workflow on its first attempt is re-run once (its
+# failed jobs: a flake); red again, the PR is left open (Dependabot's next run supersedes or rebases it).
 name: Dependabot merge
 
 on:
@@ -25,6 +28,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # a red check on its first attempt: its failed jobs once more (the second's green merges through `merge`)
+  rerun:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Re-run the failed jobs once
+        run: gh run rerun "$RUN" --failed && echo "re-ran the failed jobs of $RUN" | tee -a "$GITHUB_STEP_SUMMARY"
+
   merge:
     if: >-
       github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' &&
@@ -38,8 +58,23 @@ jobs:
       GH_REPO: ${{ github.repository }}
       SHA: ${{ github.event.workflow_run.head_sha }}
       BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HAS_APP: ${{ secrets.GH_APP_KEY != '' && secrets.GH_APP_ID != '' }}
     steps:
+      # (the App's token when its key is here: it may merge a change to .github/workflows; else GITHUB_TOKEN's)
+      - name: The App's token
+        id: app
+        if: env.HAS_APP == 'true'
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.GH_APP_ID }}
+          private-key: ${{ secrets.GH_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: All green, then merge and dispatch the deploys
+        env:
+          MERGE_TOKEN: ${{ steps.app.outputs.token || github.token }}
         run: |
           # the open PR whose head is this commit, opened by Dependabot
           pr=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" \
@@ -54,13 +89,20 @@ jobs:
           red=$(jq '[.[] | select(.status == "completed" and (.conclusion | IN("success", "skipped", "neutral") | not))] | length' runs.json)
           if [ "$(jq length runs.json)" = 0 ] || [ "$waiting" != 0 ]; then echo "#$pr: checks still running; the last to finish merges"; exit 0; fi
           if [ "$red" != 0 ]; then echo "::warning::#$pr: a check is red, not merged"; exit 0; fi
-          if ! gh pr merge "$pr" --squash --match-head-commit "$SHA" 2> err.txt; then
+          # (main moving under the merge refuses it: "Base branch was modified"; tried again, the head still $SHA)
+          merged=0
+          for i in 1 2 3 4 5; do
+            if GH_TOKEN="$MERGE_TOKEN" gh pr merge "$pr" --squash --match-head-commit "$SHA" 2> err.txt; then merged=1; break; fi
             cat err.txt
+            grep -qiE 'base branch was modified|try the merge again|was submitted too quickly|502|503|timeout' err.txt || break
+            sleep $((i * 10))
+          done
+          if [ "$merged" != 1 ]; then
             mark='<!-- automerge-failed -->'
             if ! gh api "repos/$GH_REPO/issues/$pr/comments" --jq '.[].body' | grep -qF "$mark"; then
               { echo "$mark"; echo "Checks green, but the automatic merge failed ([run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)):"
                 echo; echo '```'; head -c 1500 err.txt; echo; echo '```'
-                echo "A change to .github/workflows needs a token with the workflows permission (GITHUB_TOKEN has none)."; } > body.md
+                echo "A change to .github/workflows needs the App's token (secrets GH_APP_ID, GH_APP_KEY; the App with Workflows: write): GITHUB_TOKEN has no workflows permission."; } > body.md
               gh pr comment "$pr" --body-file body.md
             fi
             echo "::error::#$pr: green but not merged"; exit 1
