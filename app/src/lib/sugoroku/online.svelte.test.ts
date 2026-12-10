@@ -1,6 +1,6 @@
 // The online game's sync on this phone (online.svelte.ts) against a fake relay: what each hello says of the game, a
-// move the outbox gave up on, and the turn's live view (sgv) sent only on change.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// move the outbox gave up on, the turn's live view (sgv) sent only on change, and the content asked for once.
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { Intent, Relayed, SgAt } from '#lib/contract/live-protocol.ts';
 import type { LiveStatus } from '#lib/sync/live.ts';
 
@@ -11,7 +11,8 @@ const h = vi.hoisted(() => ({
   ack: null as ((a: [Intent, boolean, number]) => void) | null,
   sgAt: null as (() => SgAt | null) | null,
   status: null as ((s: LiveStatus) => void) | null,
-  logs: [] as unknown[][]
+  logs: [] as unknown[][],
+  load: null as unknown as Mock<() => Promise<unknown>>
 }));
 vi.mock('#lib/components/rooms/roomRelay.ts', () => ({
   roomRelay: () => ({
@@ -30,7 +31,8 @@ vi.mock('#lib/components/rooms/roomRelay.ts', () => ({
 }));
 vi.mock('#lib/store/week.svelte.ts', () => ({ week: { model: { me: 'A' }, view: null, demo: false } }));
 vi.mock('#lib/world/devHooks.ts', () => ({ hook: () => undefined, hookOneOf: () => null }));
-vi.mock('./invite.svelte.ts', () => ({ invite: { cur: null, answered: [] }, readAnswered: () => [] }));
+vi.mock('./invite.svelte.ts', () => ({ invite: { cur: null, answered: [] }, readAnswered: () => [], inviteWords: () => ({}) }));
+vi.mock('./content.ts', () => ({ loadContent: () => h.load() }));
 vi.mock('#lib/sync/log.ts', () => ({ log: (...a: unknown[]) => void h.logs.push(a) }));
 
 type Mod = typeof import('./online.svelte.ts');
@@ -40,7 +42,7 @@ const frames = () => h.sent.filter((m) => (m as { kind: string }).kind === 'sgv'
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: 1_800_000_000_000, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] });
-  Object.assign(h, { sent: [], logs: [], on: null, drop: null, ack: null, sgAt: null, status: null });
+  Object.assign(h, { sent: [], logs: [], on: null, drop: null, ack: null, sgAt: null, status: null, load: vi.fn(() => Promise.reject(new Error('offline'))) });
   // (listen() runs in a browser only)
   vi.stubGlobal('window', globalThis);
   vi.resetModules();
@@ -134,5 +136,51 @@ describe('online: this phone and the room', () => {
     // a turn's move goes at once, as before
     o.sendMove({ a: 'roll' });
     expect(moves().at(-1)).toMatchObject({ i: 6, a: 'roll' });
+  });
+});
+
+describe('online: the content, asked for once', () => {
+  // (vitest compiles .svelte.ts for the server, where no effect runs: the invitation's effect calls needContent() on
+  // every model change, so these call it as it does)
+  const settle = async () => {
+    await vi.dynamicImportSettled();
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  const CONTENT = { words: { has: () => false, ja: () => '', from: () => [] }, lines: [], mini: { shop: { items: [], lists: [] }, replies: [] } };
+
+  it('offline: asked once, not again on each model change; again with retry (the play screen’s もう一度) or the relay back', async () => {
+    o.needContent();
+    o.needContent();
+    await settle();
+    expect(o.online.contentFailed).toBe(true);
+    for (let i = 0; i < 4; i++) o.needContent();
+    await settle();
+    expect(h.load).toHaveBeenCalledTimes(1);
+    expect(o.onlineGame()).toBeNull();
+    o.needContent(true);
+    await settle();
+    expect(h.load).toHaveBeenCalledTimes(2);
+    // the relay back: asked again by the next caller, and in
+    h.load.mockImplementation(async () => CONTENT);
+    status(['B']);
+    expect(o.online.contentFailed).toBe(false);
+    o.needContent();
+    await settle();
+    expect(h.load).toHaveBeenCalledTimes(3);
+    expect(o.online.content).toBe(CONTENT);
+    o.needContent(true);
+    expect(h.load).toHaveBeenCalledTimes(3);
+  });
+
+  it('in: the online game folded once for every reader (the invitation, the menu’s card, the play screen)', async () => {
+    h.load.mockImplementation(async () => CONTENT);
+    o.needContent();
+    await settle();
+    const game = o.onlineGame();
+    expect(game?.players.map((p) => p.who).sort()).toEqual(['A', 'B']);
+    expect(o.onlineGame()).toBe(game);
+    // (a move kept: folded on)
+    o.sendMove({ a: 'end' });
+    expect(o.onlineGame()?.phase.k).toBe('end');
   });
 });

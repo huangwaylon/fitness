@@ -5,7 +5,7 @@
   import { untrack } from 'svelte';
   import type { FinType } from '#lib/contract/finSlot.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { FEED_START, feedGroups, groupLine, historyTable, monthWindow, netText, readFeed, subjectOf, whenText, whoName, type Feed, type LogFilter, type LogRead } from '../history.ts';
+  import { feedGroups, groupLine, historyTable, monthWindow, netText, readWhole, subjectOf, whenText, whoName, type LogFilter, type LogRead } from '../history.ts';
   import { FeedPager } from '../history.svelte.ts';
   import { toCsv } from './exportRows.ts';
 
@@ -30,9 +30,9 @@
   let exportError = $state<string | null>(null);
   /** The rows an export waiting on the record's per-minute reads has read. */
   let progress = $state(0);
-  /** An export's waits on `busy`: this long, this many times (the record's minute). */
-  const BUSY_WAIT_MS = 15_000;
-  const BUSY_TRIES = 8;
+  /** The tab left: an export under way stops (no read, no download after). */
+  const left = new AbortController();
+  $effect(() => () => left.abort());
 
   const server = $derived({ ...(who ? { who } : {}), ...(type ? { type } : {}) });
   const span = $derived(month ? monthWindow(month) : {});
@@ -53,21 +53,15 @@
     open = s;
   }
 
-  /** The filtered history, every page of it, as CSV. The record takes FINLOG_PER_MINUTE reads a minute from a key: a
-   *  long history waits out its `busy` and reads on (the rows read so far said). */
+  /** The filtered history, every page of it, as CSV (history.ts readWhole: the rows read so far said while it waits). */
   async function exportCsv(): Promise<void> {
     exporting = true;
     exportError = null;
-    let got: Feed = FEED_START, error: string | undefined;
-    for (let tries = 0; ; ) {
-      ({ error, ...got } = await readFeed(got, reader(server), Infinity, span, 1000));
-      if (error !== 'busy' || ++tries > BUSY_TRIES) break;
-      progress = got.rows.length;
-      await new Promise((ok) => setTimeout(ok, BUSY_WAIT_MS));
-    }
+    const got = await readWhole(reader(server), span, left.signal, (n) => (progress = n));
+    if (!got) return;
     exporting = false;
     progress = 0;
-    if (error) return void (exportError = error);
+    if (got.error) return void (exportError = got.error);
     save(`okane-history-${month || today}.csv`, new Blob([toCsv(historyTable(feedGroups(got, span), names))], { type: 'text/csv;charset=utf-8' }));
   }
   const say = (e: string): string =>

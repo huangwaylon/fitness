@@ -4,7 +4,7 @@
   // phone's tap, is the same entry). Retired by 終了, never deleted (the instance ids link it to its months).
   import { FIN_DESC, isMonthKey, splitText, type FinConfig, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
-  import { instanceDraft, recordableEntry } from '#lib/finance/recurring.ts';
+  import { instanceDraft, recordableEntry, retiredTemplate } from '#lib/finance/recurring.ts';
   import { newTemplateId } from '../source.ts';
   import { heldOfShare, newTemplate, templateOf, templateProblem, tplDraftOf, type TplDraft } from '../template.ts';
   import { amountMessage, draftYen, shareText } from '../entryDraft.ts';
@@ -133,7 +133,7 @@
     <label title="Blank: keeps going"><span>Ends (optional)</span><input class="input" bind:value={f.to} placeholder="YYYY-MM" data-r-to /></label>
     <div class="acts wide">
       {#if editing}{@const t = editing}<button type="button" class="left" onclick={() => onhistory(t)} data-r-history>History</button>{/if}
-      {#if editing && !editing.to}<button type="button" onclick={() => (f.to = month)}>Stop this cost</button>{/if}
+      {#if editing && !editing.to}{@const t = editing}<button type="button" onclick={() => (f.to = retiredTemplate(t, month).to ?? '')}>Stop this cost</button>{/if}
       <button type="submit" class="primary" disabled={!ok && !amtBad} data-r-save>Save</button>
     </div>
   </form>

@@ -15,8 +15,16 @@ const fake = vi.hoisted(() => ({
   queued: [] as EventRow[],
   sent: [] as { type: string; data: Record<string, unknown> }[],
   /** The board's midnight subscriber's start (svelte/reactivity createSubscriber: run when a reader appears). */
-  midnight: null as ((update: () => void) => () => void) | null
+  midnight: null as ((update: () => void) => () => void) | null,
+  /** The model kept across reads (as week's is between composes), and the folds made. */
+  stable: false,
+  kept: null as unknown,
+  folds: 0
 }));
+vi.mock('#lib/contract/wedding.ts', async (orig) => {
+  const m = await orig<typeof import('#lib/contract/wedding.ts')>();
+  return { ...m, wedBookOf: (...a: Parameters<typeof m.wedBookOf>) => (fake.folds++, m.wedBookOf(...a)) };
+});
 vi.mock('svelte/reactivity', () => ({
   createSubscriber: (start: (update: () => void) => () => void) => {
     fake.midnight = start;
@@ -32,8 +40,11 @@ vi.mock('#lib/store/week.svelte.ts', async () => {
         return fake.me ? { viewer: fake.me } : null;
       },
       get model() {
+        if (fake.stable && fake.kept) return fake.kept;
         const base = red({ metrics: [], events: fake.rows });
-        return { state: fake.queued.length ? fold(base, fake.queued, null)! : base };
+        const m = { state: fake.queued.length ? fold(base, fake.queued, null)! : base };
+        if (fake.stable) fake.kept = m;
+        return m;
       },
       send(type: string, data: Record<string, unknown>) {
         fake.sent.push({ type, data });
@@ -55,6 +66,8 @@ beforeEach(() => {
   fake.rows = [];
   fake.queued = [];
   fake.sent = [];
+  fake.stable = false;
+  fake.kept = null;
 });
 
 describe('the model', () => {
@@ -243,5 +256,21 @@ describe('the board', () => {
     expect(board.tick('a')).toBe(false);
     expect(board.saveNote('x')).toBe(false);
     expect(fake.sent).toEqual([]);
+  });
+
+  it('folds once per row set: a render’s getters read one fold, a minute’s compose with the rows kept none', () => {
+    fake.rows = [task(T, 'a'), task(T + 1, 'b', { due: '2026-12-01' })];
+    fake.stable = true;
+    fake.folds = 0;
+    const tasks = board.tasks;
+    void [board.config.tz, board.config.date, board.countdown, board.overall, board.overall, board.today, board.deleted, board.note];
+    expect(board.tasks).toBe(tasks);
+    expect(fake.folds).toBe(1);
+    // new rows: folded again, once
+    fake.kept = null;
+    fake.rows = [...fake.rows, task(T + 2, 'c')];
+    expect(board.tasks.map((t) => t.id)).toEqual(['a', 'c', 'b']);
+    void [board.overall, board.config];
+    expect(fake.folds).toBe(2);
   });
 });

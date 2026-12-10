@@ -59,17 +59,17 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await expect(ins.locator('[data-cell="2026-05"]')).toHaveAttribute('data-state', 'off');
   await expect(page.locator(`[data-recur-item="${made.id}"]`)).toContainText('Amount varies');
 
-  // 家賃 opened: its fields; 停止 ends it this month
+  // 家賃 opened: its fields; 停止 ends it last month, as the phone's 停止 does (recurring.ts retiredTemplate)
   await page.locator('[data-recur-item="rent"]').click();
   await expect(page.locator('[data-recur-form="rent"]')).toBeVisible();
   await expect(page.locator('[data-r-amt]')).toHaveValue('90000');
   await expect(page.locator('[data-r-day]')).toHaveValue('27');
   await expect(page.locator('[data-r-share]')).toHaveValue('');
   await page.getByRole('button', { name: 'Stop this cost' }).click();
-  await expect(page.locator('[data-r-to]')).toHaveValue('2026-11');
+  await expect(page.locator('[data-r-to]')).toHaveValue('2026-10');
   await save.click();
-  await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t' && s.data.id === 'rent').map((s) => [s.data.to, s.data.amt, s.ok])).toEqual([['2026-11', 90000, true]]);
-  await expect(page.locator('[data-recur-item="rent"]')).toContainText('until 2026-11');
+  await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_t' && s.data.id === 'rent').map((s) => [s.data.to, s.data.amt, s.ok])).toEqual([['2026-10', 90000, true]]);
+  await expect(page.locator('[data-recur-item="rent"]')).toContainText('until 2026-10');
 });
 
 test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 and 設定 save only what changed; the grid\'s legend and its year', async ({ page, context }) => {

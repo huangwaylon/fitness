@@ -2,12 +2,12 @@
 // deletes and restores stated), grouped by batch and named, the balance moved, the words a person reads, the feed paged
 // a group-count at a time (a group never cut at a page's end, a month's window ending the read, a refusal kept), the
 // CSV's table (formula-safe through exportRows.ts).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FinEntry, FinLogRow as LogRow } from '#lib/contract/finance.ts';
 import { finLang } from './lang.svelte.ts';
 import { toCsv } from './desk/exportRows.ts';
 import {
-  changeLine, changeOf, feedGroups, FEED_START, fieldDiffs, groupLine, groupsOf, historyTable, logError, monthWindow, netText, readFeed, whenText, whoName, type Change, type LogPage
+  changeLine, changeOf, feedGroups, FEED_START, fieldDiffs, groupLine, groupsOf, historyTable, logError, monthWindow, netText, readFeed, readWhole, whenText, whoName, type Change, type LogPage
 } from './history.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
@@ -147,6 +147,32 @@ describe('the feed', () => {
     expect(f.done).toBe(true);
     expect(feedGroups(f, span).map((g) => g.rows[0].id)).toEqual(['t0', 't1', 't2']);
     expect(asked.length).toBe(4);
+  });
+  it('the export reads it all, waiting out the record\'s busy; the tab left mid-wait: no read after, nothing to save', async () => {
+    vi.useFakeTimers();
+    try {
+      const busyOnce = () => {
+        let n = 0;
+        const log = finlog(all(), 5);
+        return vi.fn(async (after?: number) => (n++ === 1 ? { error: 'busy' } : log.read(after)));
+      };
+      const waits: number[] = [];
+      const read = busyOnce();
+      const whole = readWhole(read, {}, new AbortController().signal, (rows) => waits.push(rows));
+      await vi.advanceTimersByTimeAsync(15_000);
+      const got = await whole;
+      expect([got?.done, got?.rows.length, got?.error, waits]).toEqual([true, 12, undefined, [5]]);
+      // left during the wait
+      const gone = new AbortController(), read2 = busyOnce();
+      const left = readWhole(read2, {}, gone.signal, () => {});
+      await vi.advanceTimersByTimeAsync(1000);
+      gone.abort();
+      expect(await left).toBeNull();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(read2).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('a filter keeps what it matches; a refusal keeps what was read, with the error', async () => {
     const f = await readFeed(FEED_START, finlog(all(), 100).read, 30, { keep: (c) => c.g !== null });

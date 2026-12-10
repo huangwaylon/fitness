@@ -12,7 +12,7 @@
   import ChipRow from '../ui/ChipRow.svelte';
   import Icon from '../ui/Icon.svelte';
   import { board } from './board.svelte.ts';
-  import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
+  import { toasts, undoBanner } from '#lib/ui-state/toast.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import { WTASK_TITLE } from '#lib/contract/wedding.ts';
   import type { Fields, Task } from './view.ts';
@@ -64,7 +64,8 @@
     const pending = sub.trim() ? [...items, { title: sub.trim() }] : items;
     if (!task) {
       const id = board.addTask({ title, cat: draft.cat, due: draft.due, ...(draft.start ? { start: draft.start } : {}) });
-      if (!id) return true;
+      // (refused: the form stays, what was typed kept)
+      if (!id) return (toasts.show(t('wed.saveFailed'), 3200, { low: true }), false);
       for (const it of pending) if (!it.gone && it.title.trim()) board.addSub(id, it.title.trim());
       onadded(id, title);
       return true;

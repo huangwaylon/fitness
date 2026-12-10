@@ -59,10 +59,11 @@
   const formTask = $derived(form.id ? (tasks.find((x) => x.id === form.id) ?? null) : null);
   const writing = $derived(pad.editing && tab === 'notes');
   const title = $derived(atSettings ? t('wed.settings') : writing ? t('wed.note.editing') : t('wed.title'));
-  const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  // (derived: the sheet stays mounted across a 言語 change)
+  const TABS = $derived<{ id: Tab; label: string; icon: IconName }[]>([
     { id: 'plan', label: t('wed.tab.plan'), icon: 'clipboard' },
     { id: 'notes', label: t('wed.tab.notes'), icon: 'file' }
-  ];
+  ]);
 
   // (kept mounted between openings, Sheet's `keep`: the plan's top again, after the dialog shows)
   $effect(() => {

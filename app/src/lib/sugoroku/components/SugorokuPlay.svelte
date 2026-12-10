@@ -31,15 +31,13 @@
   import { rewardGame } from '#lib/store/actions.ts';
   import { fnv1a } from '#lib/random.ts';
   import type { Words } from '../words.ts';
-  import type { Line } from '../sentences.ts';
   import type { MiniData } from '../mini/data.ts';
-  import { loadContent } from '../content.ts';
   import { clearGame, loadGame, saveGame } from '../save.ts';
   import { s } from '../i18n.ts';
   import { t } from '#lib/i18n/index.ts';
   import type { Who } from '#lib/types.ts';
-  import { applyMove, folder, lengthCode, seatsCode, type Move } from '../online.ts';
-  import { dropMiniPlays, listen, nameOf, online, relayNow, sendMove, sendView, startOnline, updateNeeded } from '../online.svelte.ts';
+  import { applyMove, lengthCode, seatsCode, type Move } from '../online.ts';
+  import { dropMiniPlays, listen, nameOf, needContent, online, onlineGame as foldedGame, relayNow, sendMove, sendView, startOnline, updateNeeded } from '../online.svelte.ts';
   import { miniOn } from '../mini/turn.ts';
   import { openedAt } from '../mini/clock.ts';
   import { miniOpenedAt } from '../wire.ts';
@@ -63,23 +61,14 @@
   let mode = $state<'local' | 'online'>(untrack(() => screen));
   const close = () => onleave();
 
-  // the words and lines (their own chunks, content.ts: tried once more after 1 s, then LoadError's もう一度), asked for as the screen opens
-  // (raw: never proxied, so a second assignment is no change; each asked for only while missing and not on its way:
-  // an effect that set them again on every run looped in WebKit, the words arriving before the lines)
-  let words = $state.raw<Words | null>(null);
-  let lines = $state.raw<readonly Line[] | null>(null);
-  let mini = $state.raw<MiniData | null>(null);
-  let failed = $state(false);
-  let asking = false;
-  function load() {
-    if (asking) return;
-    asking = true;
-    failed = false;
-    loadContent()
-      .then((c) => ((words = c.words), (lines = c.lines), (mini = c.mini)), () => (failed = true))
-      .finally(() => (asking = false));
-  }
+  // the words, lines and mini-games' data (online.svelte.ts needContent: content.ts's chunks, tried once more after 1 s,
+  // then LoadError's もう一度), asked for as the screen opens
+  const load = () => needContent(true);
   load();
+  const words = $derived(online.content?.words ?? null);
+  const lines = $derived(online.content?.lines ?? null);
+  const mini = $derived(online.content?.mini ?? null);
+  const failed = $derived(online.contentFailed);
 
   const me = $derived<Who>(week.model?.me ?? 'A');
   /** The speaking step after a 絵 (game.ts speakOn): with the switch on and a key on this phone (passed round, this
@@ -128,8 +117,7 @@
     } else saveGame(g);
   }
   /** The online game: its moves folded (with the words and lines in: a word's bonus and a ぶん's line are the fold's). */
-  const fold = folder();
-  const onlineGame = $derived(words && lines && mini && online.cur.g ? fold(online.cur.log, { words, lines, mini, name: nameOf }) : null);
+  const onlineGame = $derived(foldedGame());
   const g = $derived(mode === 'online' ? onlineGame : game);
   // the 3D board's die and joy (Board3D): a roll's face; stars made (6+: a jump of joy, else a hop), あがり a jump
   let roll3 = $state<{ n: number; key: number } | null>(null);

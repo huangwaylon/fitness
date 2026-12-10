@@ -79,7 +79,7 @@
       </div>
       <div class="row-x"><button type="button" class="btn small sky" data-sfx="tick">.btn.sky</button><button type="button" class="btn sky" data-sfx="tick">意味を見る</button><button type="button" class="quiet" data-sfx="tick">.quiet</button></div>
       <p class="note" lang="en">KeyedText: <KeyedText text="I *made* it *up* on the spot." /></p>
-      <PhraseCard tag="deck" k="kit" en={keyed('*make* something *up*')} ja="（話などを）でっちあげる" line="I *made* it *up* on the spot." mean="その場ででっちあげた" title="kit" seg={[0, 3]} onshow={() => {}}>
+      <PhraseCard k="kit" en={keyed('*make* something *up*')} ja="（話などを）でっちあげる" line="I *made* it *up* on the spot." mean="その場ででっちあげた" title="kit" seg={[0, 3]} onshow={() => {}}>
         {#snippet head()}<p class="note">PhraseCard · head</p>{/snippet}
         {#snippet actions()}<button type="button" class="quiet" data-sfx="tick">actions</button>{/snippet}
       </PhraseCard>

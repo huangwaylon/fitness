@@ -21,7 +21,10 @@
 
   let code = $state('');
   let busy = $state(false);
-  let msg = $state('');
+  /** The key refused (`wrong`: Copper turns it away) or not checked (`wait`: Booker asks to wait); its words derived, so
+   *  a 言語 switch changes them. */
+  let refused = $state<'wrong' | 'wait' | null>(null);
+  const msg = $derived(refused === 'wrong' ? t('pair.wrong') : refused === 'wait' ? t('pair.wait') : '');
   let standalone = $state(true);
 
   const ready = $derived(isKey(code));
@@ -41,7 +44,7 @@
 
   function onInput(e: Event) {
     code = (e.currentTarget as HTMLInputElement).value.replace(/[^0-9a-fA-F]/g, '').toLowerCase().slice(0, 128);
-    msg = '';
+    refused = null;
   }
 
   async function pair() {
@@ -58,7 +61,7 @@
       // the guest's key (docs/design.md "The guest"): a word of welcome to the island
       if (r.me === 'G') toasts.show(t('guest.welcome'), 4200, { reaction: 'joy' });
     } else {
-      msg = r.error === 'unauthorized' || r.error === 'bad_request' ? t('pair.wrong') : t('pair.wait');
+      refused = r.error === 'unauthorized' || r.error === 'bad_request' ? 'wrong' : 'wait';
       if (r.error === 'unauthorized') code = '';
     }
   }
@@ -101,7 +104,7 @@
     <p id="pair-msg" class="msg" class:info={!msg} role="status"><Phrases text={msg || (code && !ready ? t('pair.keyHint') : '')} /></p>
     {#if msg}
       <!-- the gate's police (NH's Copper turns a wrong key away; Booker asks to wait while it can't be checked) -->
-      {@const guard = msg === t('pair.wrong') ? 'copper' : 'booker'}
+      {@const guard = refused === 'wrong' ? 'copper' : 'booker'}
       <p class="guard" data-gate={guard}>
         <img src={staticUrl(`room/npc/${guard}.webp`)} alt={t(`cast.name.${guard}`)} width="44" height="44" />
         <span>{t(guard === 'copper' ? 'chat.sp.copper.wrong' : 'chat.sp.booker.wait')}</span>

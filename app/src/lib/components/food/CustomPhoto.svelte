@@ -4,6 +4,7 @@
   // Picked: the crop, a square over the photo, slid along its long side by a drag (or ← →), 「この範囲にする」 making the
   // 384 px picture (lib/food/photo.ts), 「やめる」 leaving it as it was. Set: a tap on the box offers 「写真を変える」 and
   // 「写真を削除」. Nothing is kept until the food's 保存 (CustomFlow). Read-only (someone else's): the picture alone.
+  import { onDestroy } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import { count } from '#lib/sync/log.ts';
   import { makePhoto } from '#lib/food/photo.ts';
@@ -47,6 +48,9 @@
     input?.click();
   }
   let t0 = 0;
+  // the editor left mid-crop (‹, ✕) or mid-decode: the photo let go
+  let gone = false;
+  onDestroy(() => ((gone = true), close()));
   async function picked(e: Event & { currentTarget: HTMLInputElement }) {
     const f = e.currentTarget.files?.[0];
     e.currentTarget.value = '';
@@ -56,6 +60,7 @@
     busy = true;
     const d = await decodePhoto(f);
     busy = false;
+    if (gone) return void (d && URL.revokeObjectURL(d.url));
     if (!d) return fail('decode');
     dec = Math.round(performance.now() - t0);
     at = 0.5;

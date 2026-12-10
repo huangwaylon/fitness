@@ -278,6 +278,7 @@
   "food.scan.deniedHow": "Settings › Apps › Safari › Camera",
   "food.scan.resume": "Tap to resume",
   "food.scan.noCam": "The camera isn't available",
+  "food.scan.noReader": "Offline: barcodes can't be read",
   "food.scan.typeInstead": "You can type the number instead",
   "food.scan.num": "Type the number",
   "food.scan.numLabel": "Barcode number",

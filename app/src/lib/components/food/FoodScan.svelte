@@ -54,8 +54,9 @@
    *  asked `online`), `none` / `offline` / `late` nothing found. */
   let phase = $state<'start' | 'reading' | 'idle' | 'look' | 'none' | 'offline' | 'late'>('start');
   let look = $state<'wait' | 'loading' | 'online'>('wait');
-  /** Why there's no camera (none: it's fine, or still opening). */
-  let cam = $state<'denied' | 'nocam' | null>(null);
+  /** Why there's no camera, or no reading (`offline`: the decoder's wasm didn't come, offline before its first use;
+   *  none: it's fine, or still opening). */
+  let cam = $state<'denied' | 'nocam' | 'offline' | null>(null);
   let slow = $state(false);
   let flash = $state(false);
   let frozen = $state(false);
@@ -98,8 +99,9 @@
     frozen = false;
     performance.mark('scan:open');
     times.open();
-    const dec = decoder();
-    dec.then((m) => m.warm()).catch(() => {});
+    // (the decoder ready: its wasm fetched and compiled while the camera starts)
+    const dec = decoder().then((m) => m.warm());
+    dec.catch(() => {});
     // (our products, lazy: in by the read, mostly; the search has usually asked already, and this is no second fetch)
     void foodDb().then((db) => db.wantMore(['off'])).catch(() => {});
     try {
@@ -120,12 +122,13 @@
         phase = 'idle';
         times.end = 'idle';
       }, IDLE_MS);
-      await dec;
+      const ready = await dec.then(() => true, () => false);
+      if (my !== gen) return;
+      if (!ready) return void ((cam = 'offline'), stop());
       performance.mark('scan:live');
       loop(my);
     } catch (e) {
       if (my !== gen) return;
-      // (the decoder not fetched, offline before its first use: no reading either)
       stop();
       cam = camFailOf(e) === 'denied' ? 'denied' : 'nocam';
       phase = 'reading';
@@ -242,7 +245,7 @@
     {#if phase === 'idle'}
       <button type="button" class="msg resume" data-sfx="tick" data-scan-idle onclick={retry}><b>{t('food.scan.resume')}</b></button>
     {:else if cam}
-      <p class="msg" data-scan-cam={cam}><b>{t(cam === 'denied' ? 'food.scan.denied' : 'food.scan.noCam')}</b>{#if cam === 'denied'}<small>{t('food.scan.deniedHow')}</small>{/if}</p>
+      <p class="msg" data-scan-cam={cam}><b>{t(cam === 'denied' ? 'food.scan.denied' : cam === 'offline' ? 'food.scan.noReader' : 'food.scan.noCam')}</b>{#if cam === 'denied'}<small>{t('food.scan.deniedHow')}</small>{/if}</p>
     {:else}
       <div class="band" class:hit={flash} aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     {/if}

@@ -236,6 +236,17 @@ test('a code the reviewed fixes drop (index.json `drop`): not found at once, Ope
   await expect(sheet(page).locator('[data-food-q]')).toBeFocused();
 });
 
+test('the decoder’s wasm not in (offline before its first use): said in the box, never "no camera"; a typed number still finds it', async ({ page }) => {
+  await camera(page, { code: OURS });
+  await page.route('**/zxing_reader.*.wasm', (r) => r.abort('internetdisconnected'));
+  await openScanner(page);
+  await expect(scanLv(page).locator('[data-scan-cam=offline]')).toHaveText('オフラインのため読み取れません', { timeout: 20_000 });
+  await expect(status(page)).toHaveText('番号を入力しても探せます');
+  expect(await live(page)).toBe(0);
+  await scanLv(page).locator('[data-scan-num]').pressSequentially(OURS);
+  await expect(sheet(page).locator('.amt h3')).toHaveText('きなこ豆', { timeout: 20_000 });
+});
+
 test('the camera refused: said in the box, a typed number still finds it (13 digits search at once, a wrong 13 said at once); a wrong one says so', async ({ page }) => {
   await camera(page, 'deny');
   await openScanner(page);

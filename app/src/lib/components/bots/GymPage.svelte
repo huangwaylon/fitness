@@ -11,7 +11,7 @@
   // the 3-reservation note; くわしく last: アプリで変更 (the last ones, one a day).
   // No 設定 section: every change applies at once (no draft): the page shows it, POST
   // /gym/act sends it after the ones before it (one at a time, each with its days' bases as the last answer left them),
-  // and its banner offers 取り消す for 5 s (one undo an act or bulk act: lib/gym/calendar.ts undoActs); a failure puts
+  // and its banner offers 取り消す for UNDO_MS (one undo an act or bulk act: lib/gym/calendar.ts undoActs); a failure puts
   // back only its own days, with a coral note and もう一度, the bot's refusals in its words, a 409 stale shows the day as
   // it is now (「ほかの人が変更しました」). A poll that sees a day change under the page flashes its cell. Both read on
   // open, then every minute while shown (useBot.svelte.ts; the config with each status read); the settings have their

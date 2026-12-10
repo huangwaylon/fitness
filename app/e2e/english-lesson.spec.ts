@@ -711,14 +711,18 @@ test('a bank that doesn’t load: the player and the watch card all the same, �
   await expect(cardAt(page, 0)).toHaveAttribute('data-result', 'open');
 });
 
-test('別の動画にする: the next clip, and the one passed over stays skipped (today’s card after a reload); ⚙ 難しめ kept on this phone', async ({ page }) => {
+test('別の動画にする: the next clip (its own still, after one that failed), and the one passed over stays skipped (today’s card after a reload); ⚙ 難しめ kept on this phone', async ({ page }) => {
   await fakeYoutube(page);
+  // today's still doesn't load: the show's name instead, and the next clip's still shows again
+  await page.route('https://i.ytimg.com/vi/lm2MpPpkGL8/**', (r) => r.abort());
   await open(page);
   const today = sheet(page).locator('[data-en-today]');
   await expect(today).toHaveAttribute('data-en-today', 'waitress');
+  await expect(today.locator('[data-en-thumb]')).toHaveAttribute('data-en-thumb', 'none');
   await sheet(page).locator('[data-en-other]').click();
   // (the card's change waited on, not read at once: a busy runner read waitress still)
   await expect(today).not.toHaveAttribute('data-en-today', 'waitress');
+  await expect(today.locator('[data-en-thumb]')).toHaveAttribute('data-en-thumb', 'img');
   const next = await today.getAttribute('data-en-today');
   await sheet(page).locator('[data-en-gear]').click();
   const hard = sheet(page).locator('[data-en-hard]');

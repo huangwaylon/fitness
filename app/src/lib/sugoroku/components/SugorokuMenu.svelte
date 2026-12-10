@@ -14,12 +14,8 @@
   import type { Who } from '#lib/types.ts';
   import type { Length, Level } from '../game.ts';
   import { loadGame, saveGame } from '../save.ts';
-  import { folder, lengthCode, seatsCode } from '../online.ts';
-  import type { Words } from '../words.ts';
-  import type { Line } from '../sentences.ts';
-  import type { MiniData } from '../mini/data.ts';
-  import { loadContent } from '../content.ts';
-  import { listen, nameOf, online, startOnline, updateNeeded } from '../online.svelte.ts';
+  import { lengthCode, seatsCode } from '../online.ts';
+  import { listen, nameOf, needContent, online, onlineGame, startOnline, updateNeeded } from '../online.svelte.ts';
   import { newLocal, peopleFor, seatsFor } from '../start.ts';
   import { s } from '../i18n.ts';
   import { lookOf } from '#lib/store/look.ts';
@@ -55,21 +51,13 @@
     untrack(() => ((saved = loadGame()), nav.reset()));
   });
 
-  // the online game held, while it runs (its card): its moves folded, the words and lines asked for only then
-  // (raw: never proxied, each asked for once: an effect setting them again on every run looped in WebKit)
-  let words = $state.raw<Words | null>(null);
-  let lines = $state.raw<readonly Line[] | null>(null);
-  let mini = $state.raw<MiniData | null>(null);
+  // the online game held, while it runs (its card): its moves folded (online.svelte.ts), the content asked for only then
   const held = $derived(online.cur.log.length > 0 && !online.cur.log.some((m) => m.a === 'end'));
-  let asking = false;
   $effect(() => {
-    if (!active || !held || asking || untrack(() => words && lines && mini)) return;
-    asking = true;
-    loadContent().then((c) => ((words = c.words), (lines = c.lines), (mini = c.mini)), () => (asking = false));
+    if (active && held) needContent();
   });
-  const fold = folder();
   const running = $derived.by(() => {
-    const g = held && words && lines && mini ? fold(online.cur.log, { words, lines, mini, name: nameOf }) : null;
+    const g = held ? onlineGame() : null;
     return !!g && g.phase.k !== 'end';
   });
   // its card shown: the one 参加 (the lasting banner for the same game waits; 続きから / 新しいゲーム paper under it)

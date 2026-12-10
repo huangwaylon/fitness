@@ -278,6 +278,7 @@
   "food.scan.deniedHow": "設定 › アプリ › Safari › カメラ",
   "food.scan.resume": "タップして再開",
   "food.scan.noCam": "カメラが使えません",
+  "food.scan.noReader": "オフラインのため読み取れません",
   "food.scan.typeInstead": "番号を入力しても探せます",
   "food.scan.num": "番号を入力",
   "food.scan.numLabel": "バーコードの番号",

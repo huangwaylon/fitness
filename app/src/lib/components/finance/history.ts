@@ -220,6 +220,27 @@ export async function readFeed(feed: Feed, read: LogRead, want: number, f: FeedF
   return cur;
 }
 
+/** An export's waits on the record's `busy` (FINLOG_PER_MINUTE reads a minute from a key): this long, this many times. */
+const BUSY_WAIT_MS = 15_000;
+const BUSY_TRIES = 8;
+
+/** The whole filtered feed (the export): a long history waits out its `busy` and reads on (`onwait`: the rows read so
+ *  far). Null once `signal` aborts (the tab left): no read after it. */
+export async function readWhole(read: LogRead, f: FeedFilter, signal: AbortSignal, onwait: (rows: number) => void): Promise<(Feed & { error?: string }) | null> {
+  let got: Feed = FEED_START, error: string | undefined;
+  for (let tries = 0; ; ) {
+    ({ error, ...got } = await readFeed(got, read, Infinity, f, 1000));
+    if (signal.aborted) return null;
+    if (error !== 'busy' || ++tries > BUSY_TRIES) return error ? { ...got, error } : got;
+    onwait(got.rows.length);
+    await new Promise<void>((ok) => {
+      const t = setTimeout(ok, BUSY_WAIT_MS);
+      signal.addEventListener('abort', () => (clearTimeout(t), ok()), { once: true });
+    });
+    if (signal.aborted) return null;
+  }
+}
+
 /** A month's window (Tokyo): its first instant and the next month's, as ISO times the rows' `at` compare with. */
 export function monthWindow(month: string): { since: string; until: string } {
   const [y, m] = month.split('-').map(Number);

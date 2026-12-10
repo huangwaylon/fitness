@@ -1,8 +1,7 @@
 <script lang="ts">
   // フレーズ (docs/english.md "フレーズ"): English Study's second tab (and a level over a lesson with nothing to play), the deck (deck.ts) one card at a time, SET a set.
   // The card is PhraseCard's: its head the clip's thumbnail with 1/5 and show · title; on its back a say-it hint, then
-  // 次へ ›. After SET: 「5枚見たよ · これまで N」, もう5枚 / ホームへ. (Its ☆ 復習に入れる fed the self-rated
-  // フレーズの復習, retired for 聞けたセリフ on 2026-11-28: shelf.ts.)
+  // 次へ ›. After SET: 「5枚見たよ · これまで N」, もう5枚 / ホームへ.
   // Never a score. The place is this phone's (deck.ts), so the tab comes back to the same card, face down.
   import { onMount, untrack, type Snippet } from 'svelte';
   import LoadError from '#lib/components/ui/LoadError.svelte';
@@ -115,7 +114,7 @@
         </div>
       </article>
     {:else if view}
-      <PhraseCard tag="deck" k={view.k} en={view.en} ja={view.ja} line={view.line} mean={view.mean} video={view.m?.video} title={view.m?.title ?? ''} seg={view.seg}
+      <PhraseCard k={view.k} en={view.en} ja={view.ja} line={view.line} mean={view.mean} video={view.m?.video} title={view.m?.title ?? ''} seg={view.seg}
         onshow={reveal} onhear={() => count('act:english.deck.play')}>
         {#snippet head()}
           <div class="head">

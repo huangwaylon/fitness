@@ -1,6 +1,5 @@
 <script lang="ts">
-  // A phrase's flashcard, フレーズ's deck (Phrases) and home's フレーズの復習 (PhraseReview) alike (docs/english.md
-  // "フレーズ", "Phrase review"). Front: `head`, the phrase (the words it shares with its line underlined), 意味を見る.
+  // A phrase's flashcard in フレーズ's deck (Phrases; docs/english.md "フレーズ"). Front: `head`, the phrase (the words it shares with its line underlined), 意味を見る.
   // Back: its Japanese, 動画では + the clip's line and its 意味, the clip's player (mounted at the first 意味を見る, so
   // ▶ この場面を聞く meets a ready frame within the tap: iOS), then `actions`, scrolled into view if below the fold. A new `k` is the next card, face down; the
   // player stays mounted for the cards after (hidden on their fronts, paused), the next clip cued into the same frame:
@@ -14,15 +13,11 @@
   import { s } from '../i18n.ts';
 
   interface Props {
-    /** The specs' attribute names: `data-en-<tag>` (the card's key), `data-en-<tag>-show` … */
-    tag: 'deck' | 'pr';
     k: string;
     en: Parts;
     ja: string;
     line?: string;
     mean?: string;
-    /** After 動画では (the clip's title, where the head doesn't show it). */
-    source?: string;
     /** The clip's video (none: no player). */
     video?: string;
     title: string;
@@ -33,7 +28,7 @@
     head: Snippet;
     actions: Snippet;
   }
-  let { tag, k, en, ja, line, mean, source, video, title, seg, onshow, onhear, head, actions }: Props = $props();
+  let { k, en, ja, line, mean, video, title, seg, onshow, onhear, head, actions }: Props = $props();
   /** The card turned (its key: the next card comes face down). */
   let shown = $state<string | null>(null);
   const open = $derived(shown === k);
@@ -44,7 +39,6 @@
   $effect(() => {
     if (!open) untrack(() => (player?.state === 'playing' || player?.state === 'buffering') && player.pause());
   });
-  const d = (part: string) => ({ [`data-en-${tag}-${part}`]: '' });
   function hear(): void {
     if (!player) return;
     player.play(seg[0], seg[1]);
@@ -52,18 +46,18 @@
   }
 </script>
 
-<article class="card pad pc" {...{ [`data-en-${tag}`]: k }} data-face={open ? 'back' : 'front'}>
+<article class="card pad pc" data-en-deck={k} data-face={open ? 'back' : 'front'}>
   {@render head()}
-  <p class="en selectable" lang="en" {...d('en')}><KeyedText parts={en} /></p>
+  <p class="en selectable" lang="en" data-en-deck-en><KeyedText parts={en} /></p>
   {#if !open}
-    <button type="button" class="btn paper" data-sfx="tick" {...d('show')} onclick={() => ((shown = k), (booted = true), onshow())}>{s('prShow')}</button>
+    <button type="button" class="btn paper" data-sfx="tick" data-en-deck-show onclick={() => ((shown = k), (booted = true), onshow())}>{s('prShow')}</button>
   {:else}
-    {#if ja}<p class="ja" {...d('ja')}>{ja}</p>{/if}
+    {#if ja}<p class="ja" data-en-deck-ja>{ja}</p>{/if}
     {#if line}
       <div class="from">
-        <p class="kicker">{s('deckFrom')}{#if source}{' · '}<span lang="en">{source}</span>{/if}</p>
-        <p class="line selectable" lang="en" {...d('line')}><KeyedText text={line} /></p>
-        {#if mean}<p class="mean" {...d('mean')}>{mean}</p>{/if}
+        <p class="kicker">{s('deckFrom')}</p>
+        <p class="line selectable" lang="en" data-en-deck-line><KeyedText text={line} /></p>
+        {#if mean}<p class="mean" data-en-deck-mean>{mean}</p>{/if}
       </div>
     {/if}
   {/if}
@@ -72,12 +66,12 @@
   {/if}
   {#if open}
     {#if video}
-      <button type="button" class="btn small sky hear" data-sfx="tick" {...d('hear')} disabled={!player || player.state === 'loading'} onclick={hear}>
+      <button type="button" class="btn small sky hear" data-sfx="tick" data-en-deck-hear disabled={!player || player.state === 'loading'} onclick={hear}>
         <Icon name="play" size={18} />{s('prHear')}
       </button>
     {/if}
     {@render actions()}
-    <!-- turned: its actions brought above the tab bar when they fall below it (393×659: the player pushes ☆ / 次へ off) -->
+    <!-- turned: its actions brought above the tab bar when they fall below it (393×659: the player pushes 次へ off) -->
     <span class="end" aria-hidden="true" {@attach (el) => void requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))}></span>
   {/if}
 </article>

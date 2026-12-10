@@ -73,6 +73,7 @@
   "wed.note.link": "リンク",
   "wed.note.saved": "メモを保存しました",
   "wed.note.tooBig": "メモが長すぎて保存できません",
+  "wed.saveFailed": "この準備は保存できませんでした",
   "wed.note.conflict": "ふたりの編集が重なりました。どちらを残しますか？",
   "wed.note.whose": "{name}のメモ",
   "wed.note.mine": "あなた",

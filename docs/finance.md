@@ -36,7 +36,7 @@ Five event types (audience: [above](#members-only)). Each id is one slot; the re
 | Type | Fields | Slot id | Mutability |
 |---|---|---|---|
 | `fin_e` entry | `id, k ('x' expense · 's' settlement), d, amt, payer, ps, desc, cat, del?` | UUID, or `<tpl>#YYYY-MM` for a recurring month | editable; `k` fixed; delete = `del` |
-| `fin_t` recurring cost | `id, desc, cat, payer, amt\|null, ps\|null, months, day, from, to\|null, del?` | no `#` | editable; retired by `to` |
+| `fin_t` recurring cost | `id, desc, cat, payer, amt\|null, ps\|null, months, day, from, to\|null, del?` | no `#` | editable; retired by `to` (停止 / Stop: last month) |
 | `fin_c` config | `cats, split {A, B}, notes` | `cfg` | editable; `FIN_CFG_DEFAULT` until written |
 | `fin_b` bank line | facts `acct, d, yen, bal, memo, gone?`; decision `x` or `v ('p'·'n')`, `cat?`, `r?`, `note?` | the [bank key](#bank-lines) | facts `acct, d, yen` fixed |
 | `fin_r` import rules | `rules: [{id, match, dir?, acct?, set, cat?}]` | `<P>:rules` | editable |

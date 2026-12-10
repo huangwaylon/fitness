@@ -50,7 +50,7 @@ async function bannerIn(p: Page, text: string) {
   await played(banner(p));
 }
 
-test('the menu\'s けっこんしき opens the board over the island, ＋ ⚙ in its bar on both tabs; ✕ closes it', async ({ page }) => {
+test('the menu\'s けっこんしき opens the board over the island, ＋ ⚙ in its bar on both tabs; ✕ closes it; its tabs follow 言語', async ({ page }) => {
   await board(page);
   await expect(hudMenu(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(root(page).locator('[data-wed-tab]')).toHaveText(['プラン', 'メモ']);
@@ -67,6 +67,14 @@ test('the menu\'s けっこんしき opens the board over the island, ＋ ⚙ in
   await bar(page).locator('.close').click();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(hudMenu(page)).toBeFocused();
+  // 設定 → 言語 with the board kept mounted (Sheet's keep): its tabs follow
+  await fromMenu(page, 'settings');
+  const dlg = page.locator('dialog[open]');
+  await dlg.locator('select[data-pick="lang"]').selectOption('en');
+  await expect(dlg.locator('.navbar')).toContainText('Settings');
+  await dlg.locator('.titlebar .close').click();
+  await fromMenu(page, 'wedding');
+  await expect(root(page).locator('[data-wed-tab]')).toHaveText(['Plan', 'Notes']);
 });
 
 test('the plan: the countdown, the ring, the chips\' counts, 期限切れ and 今月 lifted, the months, the wedding\'s month', async ({ page }) => {
@@ -266,7 +274,7 @@ test('削除 (in 編集): gone with its checklist; the banner\'s とりけす re
   await expect(card(page, 'wdemo02').locator('[data-wed-tally]')).toHaveAttribute('data-wed-tally', '1/3');
 });
 
-test('＋: a new task needs a title and a due day (both said at once); saved, it opens in its month', async ({ page }) => {
+test('＋: a new task needs a title and a due day (both said at once); refused, the form stays; saved, it opens in its month', async ({ page }) => {
   await board(page);
   await root(page).locator('[data-wed-add]').click();
   await expect(form(page)).toBeVisible();
@@ -276,6 +284,12 @@ test('＋: a new task needs a title and a due day (both said at once); saved, it
   await form(page).locator('[data-wed-save]').click();
   await expect(form(page).locator('[data-wed-error]')).toHaveAttribute('data-wed-error', 'due');
   await form(page).locator('[data-wed-field="due"]').fill('2026-11-20');
+  // a title the record refuses (nothing left once cleaned: a zero-width space): said, the form and its fields kept
+  await form(page).locator('[data-wed-field="title"]').fill('\u200B');
+  await form(page).locator('[data-wed-save]').click();
+  await expect(banner(page)).toContainText('この準備は保存できませんでした');
+  await expect(form(page).locator('[data-wed-field="due"]')).toHaveValue('2026-11-20');
+  await form(page).locator('[data-wed-field="title"]').fill('ペーパーアイテムを たのむ');
   await form(page).locator('[data-wed-cat-pick="ペーパーアイテム"]').click();
   await form(page).locator('[data-wed-sub-field]').fill('いろを えらぶ');
   await shot(page, 'e2e-new');

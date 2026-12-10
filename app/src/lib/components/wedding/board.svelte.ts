@@ -25,8 +25,15 @@ interface NoteVersion { md: string; at: number; who: Who; imported?: true }
 
 const EMPTY: readonly WedEntry[] = [];
 
+/** One fold of the rows: the book, its tasks and settings. */
+interface Fold { rows: readonly WedEntry[]; book: WedBook; all: WedTask[]; config: BoardConfig }
+
 class WeddingBoard {
   #last = 0;
+  /** The fold of the rows last read (the model is composed again each minute with its state kept, and a render reads
+   *  several getters: folded once per row set), and the plan on it per day. */
+  #memo: Fold | null = null;
+  #plan: { all: WedTask[]; today: string; tasks: WithProgress<WedTask>[]; overall: Overall } | null = null;
   /** My last note save as sent (its `at` and text): the record may keep it restamped (saveNote). */
   #sentNote: { at: number; md: string } | null = null;
   /** `today` read again at the board's midnight while something reads it (one timer, cleared when nothing does). */
@@ -54,17 +61,25 @@ class WeddingBoard {
     return !!week.view;
   }
 
+  #fold(): Fold {
+    const rows = week.model?.state.wedding ?? EMPTY;
+    if (this.#memo?.rows !== rows) {
+      const book = wedBookOf(rows);
+      this.#memo = { rows, book, all: wedTasks(book), config: boardConfig(wedConfig(book)) };
+    }
+    return this.#memo;
+  }
   get #book(): WedBook {
-    return wedBookOf(week.model?.state.wedding ?? EMPTY);
+    return this.#fold().book;
   }
 
   /** Every task held but the purged (the deleted too), as the old board's rows. */
   get #all(): WedTask[] {
-    return wedTasks(this.#book);
+    return this.#fold().all;
   }
 
   get config(): BoardConfig {
-    return boardConfig(wedConfig(this.#book));
+    return this.#fold().config;
   }
 
   /** The board's day (its time zone's), 'YYYY-MM-DD': a reader is told when it turns. */
@@ -75,12 +90,20 @@ class WeddingBoard {
 
   /** The live top-level tasks, each with its subtasks (in the order typed) and progress, by due date. */
   get tasks(): WithProgress<WedTask>[] {
-    return withProgress(this.#all, this.today);
+    return this.#planned().tasks;
   }
 
   /** The headline: the mean of the tasks' percents and a count per state. */
   get overall(): Overall {
-    return overallProgress(this.tasks);
+    return this.#planned().overall;
+  }
+  #planned() {
+    const all = this.#all, today = this.today;
+    if (this.#plan?.all !== all || this.#plan.today !== today) {
+      const tasks = withProgress(all, today);
+      this.#plan = { all, today, tasks, overall: overallProgress(tasks) };
+    }
+    return this.#plan;
   }
 
   /** Days to the wedding in the board's time zone (null: no date). */

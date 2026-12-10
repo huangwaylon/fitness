@@ -1,12 +1,13 @@
 // stt.ts transcribe's upload: the take's silence cut before it goes, and one more try for an upload that never reached
-// the relay (fetch threw), logged once; none for an answer, a timeout or the caller's abort.
+// the relay (fetch threw), logged once; none for an answer, a timeout or the caller's abort. And record's take settling
+// when the recorder stopped by itself.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const logged: [string, Record<string, unknown>][] = [];
 vi.mock('#lib/sync/log.ts', () => ({ log: (e: string, d: Record<string, unknown>) => logged.push([e, d]) }));
 vi.mock('#lib/sync/storage.ts', () => ({ getKey: () => 'ab'.repeat(16) }));
 vi.mock('#lib/sync/transport.ts', () => ({ relayUrl: (p: string) => `https://relay${p}` }));
-const { transcribe } = await import('./stt.ts');
+const { record, transcribe } = await import('./stt.ts');
 
 /** 0.5 s quiet · 1 s of a tone · 1 s quiet. */
 const take = () => Float32Array.from({ length: 40_000 }, (_, i) => (i >= 8_000 && i < 24_000 ? Math.sin(i / 10) * 0.4 : 0.0005 * Math.sin(i)));
@@ -76,5 +77,68 @@ describe('transcribe: the upload', () => {
     expect((await transcribe(take(), undefined, left.signal)).ok).toBe(false);
     expect(gone).toHaveBeenCalledTimes(1);
     expect(logged).toEqual([]);
+  });
+});
+
+describe('record: the take', () => {
+  /** A MediaRecorder fake: stop() fires onstop only while recording, as the spec and WebKit do. */
+  class FakeRecorder {
+    static isTypeSupported = (t: string) => t === 'audio/mp4';
+    state: 'recording' | 'inactive' = 'inactive';
+    mimeType = 'audio/mp4';
+    ondataavailable: ((e: { data: Blob }) => void) | null = null;
+    onstop: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    start() {
+      this.state = 'recording';
+    }
+    stop() {
+      if (this.state === 'inactive') return;
+      this.state = 'inactive';
+      this.ondataavailable?.({ data: new Blob(['a']) });
+      this.onstop?.();
+    }
+  }
+  let made: FakeRecorder;
+  const stopped = vi.fn();
+  beforeEach(() => {
+    stopped.mockClear();
+    const track = { muted: false, stop: stopped };
+    const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => stream } });
+    vi.stubGlobal('MediaRecorder', class extends FakeRecorder {
+      constructor() {
+        super();
+        made = this; // eslint-disable-line @typescript-eslint/no-this-alias
+      }
+    });
+  });
+  const take = async () => {
+    const t = await record();
+    if ('miss' in t) throw new Error(t.miss);
+    return t;
+  };
+
+  it('stopped while recording: the take decoded (here undecodable), the mic closed', async () => {
+    const t = await take();
+    made.ondataavailable?.({ data: new Blob(['abc']) });
+    expect(await t.stop()).toMatchObject({ type: 'audio/mp4', decoded: false });
+    expect(stopped).toHaveBeenCalled();
+  });
+
+  it('the recorder already inactive (the mic taken by a call): stop still settles, the mic closed', async () => {
+    const t = await take();
+    made.ondataavailable?.({ data: new Blob(['abc']) });
+    made.state = 'inactive';
+    expect(await t.stop()).toMatchObject({ recKB: 0, decoded: false });
+    expect(stopped).toHaveBeenCalled();
+  });
+
+  it('an error while stopping: stop settles', async () => {
+    const t = await take();
+    made.stop = function () {
+      this.onerror?.();
+    };
+    expect(await t.stop()).toMatchObject({ decoded: false });
   });
 });

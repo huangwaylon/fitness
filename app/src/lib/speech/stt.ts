@@ -52,10 +52,13 @@ export async function record(signal?: AbortSignal): Promise<Take | Refused> {
   rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
   const track = stream.getAudioTracks()[0];
   return {
-    // (the last dataavailable comes before stop)
+    // (the last dataavailable comes before stop). A recorder already inactive (the mic taken by a call, or onerror)
+    // fires no second stop: what it holds is taken at once.
     stop: () => new Promise<Blob>((done) => {
       const muted = !!track?.muted;
-      rec.onstop = () => (close(), done(Object.assign(new Blob(parts, { type: rec.mimeType }), { muted })));
+      const end = () => (close(), done(Object.assign(new Blob(parts, { type: rec.mimeType }), { muted })));
+      if (rec.state === 'inactive') return end();
+      rec.onstop = rec.onerror = end;
       rec.stop();
     }).then(decode),
     cancel: () => {
