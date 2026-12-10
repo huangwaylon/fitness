@@ -130,9 +130,8 @@ export class LedgerStore {
   /** The log's rows older than LOG_KEEP_DAYS before `now` let go; how many. */
   prune(now: number): number {
     const cut = new Date(now - LOG_KEEP_DAYS * 86_400_000).toISOString();
-    const n = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM ledger_log WHERE at < ?', cut).toArray()[0]?.n ?? 0;
-    if (n) this.sql.exec('DELETE FROM ledger_log WHERE at < ?', cut);
-    return n;
+    // (the delete's own rows counted: a count(*) first read them all again; rowsWritten would count the index's too)
+    return this.sql.exec('DELETE FROM ledger_log WHERE at < ? RETURNING seq', cut).toArray().length;
   }
 
   /** `who`'s log, newest first (at most `limit`). */
@@ -142,14 +141,22 @@ export class LedgerStore {
     ).toArray();
   }
 
-  /** Whether `who`'s log chains (each op's かいがら before its last one's after) and ends at `h`; the first break. */
-  chain(who: Who, h: number): { ok: boolean; at?: string } {
-    let last: number | null = null;
-    for (const r of this.sql.exec<{ at: string; h0: number; h1: number }>('SELECT at, h0, h1 FROM ledger_log WHERE who = ? ORDER BY seq', who).toArray()) {
-      if (last !== null && r.h0 !== last) return { ok: false, at: r.at };
-      last = r.h1;
+  /** Whether each person's log chains (each op's かいがら before their last one's after) and ends at their `h`; the
+   *  first break. One pass over the log in seq order (no index on `who`: a pass a person read it all three times). */
+  chains(hs: Partial<Record<Who, number>>): Partial<Record<Who, { ok: boolean; at?: string }>> {
+    const last = new Map<string, number>(), broke = new Map<string, string>();
+    for (const r of this.sql.exec<{ who: string; at: string; h0: number; h1: number }>('SELECT who, at, h0, h1 FROM ledger_log ORDER BY seq').toArray()) {
+      if (!(r.who in hs) || broke.has(r.who)) continue;
+      const l = last.get(r.who);
+      if (l !== undefined && r.h0 !== l) broke.set(r.who, r.at);
+      last.set(r.who, r.h1);
     }
-    return last === null || last === h ? { ok: true } : { ok: false, at: 'end' };
+    const out: Partial<Record<Who, { ok: boolean; at?: string }>> = {};
+    for (const [who, h] of Object.entries(hs) as [Who, number][]) {
+      const b = broke.get(who), l = last.get(who);
+      out[who] = b ? { ok: false, at: b } : l === undefined || l === h ? { ok: true } : { ok: false, at: 'end' };
+    }
+    return out;
   }
 
   /** Every row (the dump's), or those changed after `since` (a snapshot's). */

@@ -256,12 +256,13 @@ export class StoreShop {
     const drift: { who: Who; part: string; stored: number; fold: number; keys: string[] }[] = [];
     const sum = (m: ReadonlyMap<string, number>) => [...m.values()].reduce((a, n) => a + n, 0);
     const mapDiff = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>) => [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k) !== b.get(k)).sort();
-    for (const who of WHO) {
-      // (one not seeded yet: seeded now, as their next op would)
-      if (!this.ledger.has(who)) this.b.io.tx(() => this.ledgerReady(who));
-      const l = this.ledger.read(who);
+    // (one not seeded yet: seeded now, as their next op would)
+    for (const who of WHO) if (!this.ledger.has(who)) this.b.io.tx(() => this.ledgerReady(who));
+    const held = WHO.map((who) => [who, this.ledger.read(who)] as const);
+    const chains = this.ledger.chains(Object.fromEntries(held.flatMap(([who, l]) => (l ? [[who, l.h]] : []))));
+    for (const [who, l] of held) {
       if (!l) continue;
-      if (!this.ledger.chain(who, l.h).ok) drift.push({ who, part: 'chain', stored: l.h, fold: 0, keys: [] });
+      if (!chains[who]?.ok) drift.push({ who, part: 'chain', stored: l.h, fold: 0, keys: [] });
       // (the rows' fold, while they're kept: the pocket, the pieces, the games, the totals; never the かいがら, which a
       // floor at 0, a walletset or a give-back after a sale may leave apart from the rows' sum by the rules)
       if (this.ledgerOnly()) continue;

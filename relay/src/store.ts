@@ -113,6 +113,12 @@ const hiddenFrom = (me: Who): Hide => ({
 });
 /** Thrown to roll a group's transaction back (store.ts group). */
 class GroupRefused extends Error {}
+/** A keep's refusal after its judge's drops ran: thrown so the transaction takes them back (keep). */
+class KeepRefused extends Error {
+  constructor(readonly reply: Reply) {
+    super('refused');
+  }
+}
 
 /**
  * The record's API: requests routed and checked here, its parts kept apart: the shared clock, meta and writes
@@ -816,28 +822,37 @@ export class StoreCore {
     // each person sets only their own goals (the user, 2026-11-24): a goal naming another (`person`) is refused
     if (subject !== me) return fail('forbidden', 'not your goal');
     const c: KeepCtx = { me, id, type, data, sent, json };
-    return tx((): Reply & { at?: string } => {
-      if (this.base.known(id)) return { ok: true, duplicate: true };
-      // an op on an empty slot whose item is older than a removal's keep: it may have been removed, its row let go
-      // (contract/tomb.ts lateOp; tombPrune), so acknowledged and dropped
-      if (lateOp(type, data, this.io.now())) {
-        const sl = eventSlot(type, me, subject, data, this.io.now());
-        if (sl && !this.base.slotRow(sl)) return this.base.stale(id);
-      }
-      const j = rule.judge?.(c) ?? {};
-      if ('ok' in j) return j;
-      const at = j.farm?.at ?? this.base.nextAt();
-      for (const sl of j.drop ?? []) this.io.sql.exec('DELETE FROM events WHERE slot = ?', sl);
-      const slot = eventSlot(type, me, subject, data, Date.parse(at));
-      const p = rule.prior?.(c, slot, j) ?? {};
-      if (p.refuse) return p.refuse;
-      const kept = j.kept ?? json;
-      // (who the row is kept under: the sender, but a recipe's or a custom food's creator for an edit by anyone)
-      this.base.put(id, at, j.by ?? me, type, kept, slot, null);
-      rule.note?.(c, { at, kept, j, batch }, p);
-      this.share.wrote(type);
-      return { ok: true, at };
-    });
+    try {
+      return tx((): Reply & { at?: string } => {
+        if (this.base.known(id)) return { ok: true, duplicate: true };
+        // an op on an empty slot whose item is older than a removal's keep: it may have been removed, its row let go
+        // (contract/tomb.ts lateOp; tombPrune), so acknowledged and dropped
+        if (lateOp(type, data, this.io.now())) {
+          const sl = eventSlot(type, me, subject, data, this.io.now());
+          if (sl && !this.base.slotRow(sl)) return this.base.stale(id);
+        }
+        const j = rule.judge?.(c) ?? {};
+        if ('ok' in j) return j;
+        const at = j.farm?.at ?? this.base.nextAt();
+        for (const sl of j.drop ?? []) this.io.sql.exec('DELETE FROM events WHERE slot = ?', sl);
+        const slot = eventSlot(type, me, subject, data, Date.parse(at));
+        const p = rule.prior?.(c, slot, j) ?? {};
+        // (a refusal after drops: thrown, so they roll back with it; a returned one would commit them)
+        if (p.refuse) {
+          if (j.drop?.length) throw new KeepRefused(p.refuse);
+          return p.refuse;
+        }
+        const kept = j.kept ?? json;
+        // (who the row is kept under: the sender, but a recipe's or a custom food's creator for an edit by anyone)
+        this.base.put(id, at, j.by ?? me, type, kept, slot, null);
+        rule.note?.(c, { at, kept, j, batch }, p);
+        this.share.wrote(type);
+        return { ok: true, at };
+      });
+    } catch (e) {
+      if (e instanceof KeepRefused) return e.reply;
+      throw e;
+    }
   }
 
   /**

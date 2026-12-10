@@ -546,7 +546,8 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     // wrote and read, its time, the tool); a read (the log's own, the counts, a check without `fix`) only when it
     // fails: reading the log wrote to it (~40 rows a day)
     const op = String(v.op.op);
-    const quiet = !!this.opOf(op)?.quiet || (/check$/.test(op) && v.op.fix !== true);
+    // (a check without `fix` only reads; `fincheck {ack}` re-anchors the money log's digest: a write, audited)
+    const quiet = !!this.opOf(op)?.quiet || (/check$/.test(op) && v.op.fix !== true && v.op.ack !== true);
     this.meter(null);
     const t0 = Date.now();
     const audit = (st: string, r?: Record<string, unknown>) => {
@@ -670,7 +671,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     // やること's lists made one list's items, once (store.ts todoMigrate; `dry`: counted only)
     todo_migrate: { gate: 'write', run: (o) => this.core.todoMigrate(o) },
     // the stored ledgers (ledger.ts): read (`log: who`, its ops), and the daily check by hand
-    ledger: { gate: 'write', run: (o) => this.core.shop.ledgerRead(o) },
+    ledger: { gate: 'read', quiet: true, run: (o) => this.core.shop.ledgerRead(o) },
     ledgercheck: { gate: 'write', run: () => this.core.shop.ledgerCheck() },
     // the shop's history let go, the stored ledger the record's alone (store.ts ledgerRetire: its confirm; `dry`)
     ledger_retire: { gate: 'write', run: (o) => this.core.shop.ledgerRetire(o) },
