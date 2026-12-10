@@ -6,7 +6,8 @@
   import Nudge from './Nudge.svelte';
   import TurnResult from './TurnResult.svelte';
   import { seeded } from '#lib/random.ts';
-  import { choicesFor, lettersFor, pictureSrc, type Picture } from '../pictures.ts';
+  import { choicesFor, lettersFor, type Picture } from '../pictures.ts';
+  import Pic from './Pic.svelte';
   import { pictureStars } from '../game.ts';
   import { s } from '../i18n.ts';
   import { stageOf, tries } from '../tries.svelte.ts';
@@ -42,8 +43,6 @@
   /** The step started: the answer folds to one line (a watching phone: the player's step past its ask). */
   let engaged = $state(false);
   const speaking = $derived(mirror ? !!mirror.speak && mirror.speak.phase !== 'ask' : engaged);
-  /** The picture didn't load (offline, blocked): its Japanese alone, no broken frame. */
-  let broken = $state(false);
 
   const choices = $derived(level === 1 ? choicesFor(pic, seeded(`${seed}:c:${pic.w}`)) : []);
   const tiles = $derived(level > 1 ? lettersFor(pic, level, seeded(`${seed}:l:${pic.w}`)).map((l, id) => ({ id, l })) : []);
@@ -81,7 +80,7 @@
 
 <section class="turn" data-sg-picture={pic.w} data-sg-stage={v.stage}>
   <div class="head">
-    {#if !broken}<img src={pictureSrc(pic)} alt="" width="48" height="48" referrerpolicy="no-referrer" onerror={() => (broken = true)} />{/if}
+    <Pic p={pic} size={48} shadow />
     <h3 class="ja">{pic.ja}</h3>
     {#if level === 1 && (v.stage === 'try' || v.stage === 'miss')}<span class="soft">{s('pictureAskPick')}</span>{/if}
   </div>
@@ -119,7 +118,6 @@
   .turn { display: flex; flex-direction: column; gap: 8px; }
   /* the header: the picture (48) and its Japanese */
   .head { display: flex; align-items: center; gap: 10px; min-height: 48px; }
-  .head img { flex: none; width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 0 rgb(0 0 0 / .12)); }
   .ja { margin: 0; font: 700 var(--fs-talk)/1.2 var(--font-ui); }
   .soft { margin: 0 0 0 auto; font: 500 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .choices, .rack, .slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }

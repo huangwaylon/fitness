@@ -12,7 +12,8 @@
   import Avatar from '#lib/components/characters/Avatar.svelte';
   import Nudge from '../Nudge.svelte';
   import { flashNote } from './note.svelte.ts';
-  import { PICTURES, pictureSrc } from '../../pictures.ts';
+  import { PICTURES } from '../../pictures.ts';
+  import Pic from '../Pic.svelte';
   import { BOXES, FRAMES, basketRight, lineJa, requestCheck, requestCode, rightSlots, shopRequest, slotText, type ShoppingState, type Slot } from '../../mini/shopping.ts';
   import { stagePlay } from '../../mini/hands.ts';
   import type { Play } from '../../mini/types.ts';
@@ -96,7 +97,6 @@
   // ---- the shop: the basket, わたす
   const inBasket = $derived(round ? round.shelf.map((p, k) => ({ p, k, n: s.basket[k] })).filter((x) => x.n > 0) : []);
   /** Pictures that didn't load: the thing's Japanese instead (never its English). */
-  let broken = $state<number[]>([]);
   function payNote(): string {
     if (!round) return '';
     const want = new Map(round.lines.map((l) => [round.shelf.indexOf(PICTURES.findIndex((p) => p.w === l.w)), l.n]));
@@ -180,8 +180,7 @@
       <div class="shelf" inert={role !== 'shop'}>
         {#each round.shelf as p, k (k)}
           <button type="button" class="cell press" disabled={!live} data-sfx="tick" data-sg-shelf={PICTURES[p].w} onclick={() => seat && play({ k }, seat)}>
-            {#if broken.includes(p)}<span class="cja">{PICTURES[p].ja}</span>
-            {:else}<img src={pictureSrc(PICTURES[p])} alt="" width="40" height="40" referrerpolicy="no-referrer" onerror={() => (broken = [...broken, p])} />{/if}
+            <Pic p={PICTURES[p]} size={40} ja />
             {#if s.basket[k]}<span class="n">{s.basket[k]}</span>{/if}
           </button>
         {/each}
@@ -191,7 +190,7 @@
         {#if !inBasket.length}<span class="note">{tr('shEmpty')}</span>{/if}
         {#each inBasket as x (x.k)}
           <span class="got">
-            {#if broken.includes(x.p)}<span class="cja">{PICTURES[x.p].ja}</span>{:else}<img src={pictureSrc(PICTURES[x.p])} alt="" width="24" height="24" referrerpolicy="no-referrer" />{/if}
+            <Pic p={PICTURES[x.p]} size={24} ja />
             <b>×{x.n}</b>
             {#if role === 'shop'}<button type="button" class="out" aria-label={tr('shOut')} disabled={!live} data-sfx="back" data-sg-shop-out={PICTURES[x.p].w} onclick={() => seat && play({ k: x.k, op: 'out' }, seat)}>−</button>{/if}
           </span>
@@ -234,14 +233,11 @@
   .shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .cell { position: relative; display: grid; place-items: center; min-height: 56px; margin: 0 0 3px; padding: 0; appearance: none; border: 0; cursor: pointer; border-radius: 16px;
     background: var(--c-card); box-shadow: var(--sh-ctl); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-  .cell img { object-fit: contain; }
   .cell .n { position: absolute; top: 4px; right: 6px; min-width: 22px; height: 22px; display: grid; place-items: center; border-radius: 11px;
     background: var(--c-leaf); color: var(--c-cream); font: 700 13px/1 var(--font-num); }
-  .cja { font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--c-ink); padding: 0 6px; }
   .basket { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; padding: 2px 8px; border-radius: 14px; background: color-mix(in srgb, var(--c-edge) 22%, transparent); }
   .bl { font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); }
   .got { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; border-radius: var(--r-pill); background: var(--c-card); box-shadow: 0 2px 0 var(--c-edge); min-height: 44px; }
   .got b { font: 600 15px/1 var(--font-num); color: var(--c-ink); padding-right: 4px; }
-  .got img { object-fit: contain; }
   .out { width: 44px; height: 44px; margin: 0; padding: 0; appearance: none; border: 0; border-radius: 50%; cursor: pointer; background: none; color: var(--c-ink); font: 700 22px/1 var(--font-num); }
 </style>

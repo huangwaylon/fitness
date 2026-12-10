@@ -5,7 +5,8 @@
   // live on every phone (online: each seat's `mini` frame `so<n>`, at most one a second); the count played as the time
   // is up (`over`), once: the first counts.
   import Phrases from '#lib/components/ui/Phrases.svelte';
-  import { PICTURES, pictureSrc } from '../../pictures.ts';
+  import { PICTURES } from '../../pictures.ts';
+  import Pic from '../Pic.svelte';
   import { SETS } from '../../mini/categories.ts';
   import { binOf, sortStream, type SortState } from '../../mini/sort.ts';
   import type { Play } from '../../mini/types.ts';
@@ -24,8 +25,6 @@
   const stream = $derived(seat ? sortStream(s, seat) : []);
   const race = raceView('so', { get s() { return s; }, get seat() { return seat; }, get over() { return over; }, get play() { return play; }, get views() { return views; }, get onview() { return onview; } });
   let at = $state(0);
-  /** Pictures that didn't load (offline, blocked): the word alone, no broken frame. */
-  let broken = $state<number[]>([]);
   let flash = $state<{ bin: number; right: boolean } | null>(null);
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(flashTimer));
@@ -51,7 +50,7 @@
   {#if seat && pair && item !== null}
     {@const p = PICTURES[item]}
     <div class="card" class:ok={flash?.right} data-sg-sort-item={p.w}>
-      {#if level < 3 && !broken.includes(item)}<img src={pictureSrc(p)} alt="" width="56" height="56" referrerpolicy="no-referrer" onerror={() => (broken = [...broken, item])} />{/if}
+      {#if level < 3}<Pic {p} size={56} shadow />{/if}
       <b lang="en">{p.w}</b>
     </div>
     <p class="note"><Phrases text={tr('soAsk')} /></p>
@@ -72,7 +71,6 @@
   .team small { font-weight: 500; font-size: var(--fs-s); color: var(--text-soft); }
   .card { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 72px; border-radius: var(--r-card); background: var(--c-card); box-shadow: 0 2px 0 var(--c-edge); transition: scale 120ms; }
   .card.ok { scale: 1.04; background: var(--ok-bg); box-shadow: inset 0 0 0 2px var(--ok-edge); }
-  .card img { object-fit: contain; filter: drop-shadow(0 2px 0 rgb(0 0 0 / .12)); }
   .card b { font: 600 26px/1.2 var(--font-body); color: var(--c-ink); }
   .note { margin: 0; text-align: center; font-size: var(--fs-s); color: var(--text-soft); }
   .bins { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

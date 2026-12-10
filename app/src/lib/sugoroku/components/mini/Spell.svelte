@@ -8,7 +8,8 @@
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import Nudge from '../Nudge.svelte';
   import { seeded } from '#lib/random.ts';
-  import { PICTURES, choicesFor, lettersFor, pictureSrc } from '../../pictures.ts';
+  import { PICTURES, choicesFor, lettersFor } from '../../pictures.ts';
+  import Pic from '../Pic.svelte';
   import { spellWord, type SpellState } from '../../mini/spell.ts';
   import { stagePlay } from '../../mini/hands.ts';
   import type { Play } from '../../mini/types.ts';
@@ -27,7 +28,6 @@
 
   const round = $derived(s.rounds[s.r] ?? null);
   /** Pictures that didn't load: a finder's cell shows the thing's Japanese instead (never the English). */
-  let broken = $state<number[]>([]);
   const pic = $derived(round ? PICTURES[round.item] : null);
   const role = $derived(!round || !seat ? 'watch' : round.giver === seat ? 'giver' : round.grids[seat] ? 'picker' : 'watch');
   const level = $derived(s.seats.find((x) => x.who === seat)?.level ?? 2);
@@ -105,7 +105,7 @@
     {#if oops.text}<Nudge text={oops.text} />{/if}
     {#if role === 'giver'}
       <div class="pic" data-sg-spell-item={pic.w}>
-        {#if !broken.includes(round.item)}<img src={pictureSrc(pic)} alt="" width="56" height="56" referrerpolicy="no-referrer" onerror={() => (broken = [...broken, round.item])} />{/if}
+        <Pic p={pic} size={56} shadow />
         <div><h3 class="ja">{pic.ja}</h3>{#if !s.gave && !s.shown}<p class="note"><Phrases text={tr('spSpell')} /></p>{/if}</div>
       </div>
       {#if s.gave || s.shown}
@@ -132,14 +132,13 @@
         <div class="grid" class:six={grid.length > 4}>
           {#each grid as item, k (k)}
             <button type="button" class="cell press" disabled={missed.includes(k) || !live} data-sfx="tick" data-sg-cell={PICTURES[item].w} onclick={() => pickAt(k)}>
-              {#if broken.includes(item)}<span class="cja">{PICTURES[item].ja}</span>
-              {:else}<img src={pictureSrc(PICTURES[item])} alt="" width="48" height="48" referrerpolicy="no-referrer" onerror={() => (broken = [...broken, item])} />{/if}
+              <Pic p={PICTURES[item]} size={48} ja />
             </button>
           {/each}
         </div>
       {:else if role === 'picker' && mine}
         <div class="got" data-sg-spell-got={mine.got}>
-          {#if !broken.includes(round.item)}<img src={pictureSrc(pic)} alt="" width="48" height="48" referrerpolicy="no-referrer" />{/if}
+          <Pic p={pic} size={48} shadow />
           <div><b>{mine.got ? tr('spNice') : tr('answer')}</b><p class="note"><Phrases text={pic.ja} /></p></div>
           {#if mine.got}<span class="pts">+{mine.got}</span>{/if}
         </div>
@@ -158,7 +157,6 @@
   .rolet { background: color-mix(in srgb, var(--c-sky) 35%, var(--c-cream)); color: var(--c-ink); }
   .rolet.give { background: color-mix(in srgb, var(--c-rose) 40%, var(--c-cream)); }
   .pic { display: flex; align-items: center; gap: 10px; }
-  .pic img, .got img { flex: none; object-fit: contain; filter: drop-shadow(0 2px 0 rgb(0 0 0 / .12)); }
   .ja { margin: 0; font: 700 var(--fs-talk)/1.2 var(--font-ui); }
   .note { margin: 0; font-size: var(--fs-s); color: var(--text-soft); text-wrap: pretty; }
   .centre { text-align: center; }
@@ -173,7 +171,6 @@
   .cell { display: grid; place-items: center; min-height: 72px; margin: 0 0 3px; padding: 0; appearance: none; border: 0; cursor: pointer; border-radius: var(--r-card);
     background: var(--c-card); box-shadow: var(--sh-ctl); -webkit-tap-highlight-color: transparent; }
   .cell:disabled { opacity: .3; }
-  .cja { font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--c-ink); padding: 0 6px; }
   .got { display: flex; align-items: center; gap: 10px; justify-content: center; }
   .got b { font: 700 var(--fs-body)/1.2 var(--font-ui); color: var(--c-ink); }
   .pts { font: 600 22px/1 var(--font-num); color: var(--c-ink); }
