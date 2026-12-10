@@ -2,7 +2,7 @@
 // a Shortcut or a server, and the signed /import.
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { adminRoute, apiRoute, type StoreRoom } from '../src/storeRoute.ts';
+import { adminRoute, apiRoute, resetRefusedReq, type StoreRoom } from '../src/storeRoute.ts';
 import { adminSecret, adminSig, placesSecret } from '../src/sign.ts';
 import { StoreCore } from '../src/store.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
@@ -20,6 +20,7 @@ let told: Notice[];
 let room: StoreRoom;
 const PLACES_KEY = 'd4'.repeat(32);
 beforeEach(() => {
+  resetRefusedReq();
   const db = memSql();
   told = [];
   core = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, PLACES_KEY }, now: () => NOW, notify: (n) => told.push(n) });
@@ -101,6 +102,15 @@ describe('/api before the record (the Worker)', () => {
     // the caller named: its action and ids (the stale key's: a Shortcut's ingest, an old app)
     expect(metas.map((m) => [m.action, m.rid, m.sid])).toEqual([['whoami', null, null], ['ingest', 'r1abcdef', 's1abcdef'], ['other', null, null]]);
     expect(JSON.stringify(metas)).not.toContain(fake);
+  });
+  it('a flood of refused bodies costs the log a line a minute a kind, the rest counted into the next one (`same`)', async () => {
+    const metas: ReqMeta[] = [];
+    const fake = 'c4'.repeat(32);
+    for (let i = 0; i < 50; i++) await apiRoute(req(JSON.stringify({ key: fake, action: 'whoami' })), ALLOWED, () => room, (m) => void metas.push(m), keys);
+    expect(metas.map((m) => m.st)).toEqual(['unauthorized']);
+    // (another kind its own line)
+    await apiRoute(req(JSON.stringify({ key: fake, action: 'ingest' })), ALLOWED, () => room, (m) => void metas.push(m), keys);
+    expect(metas.map((m) => m.action)).toEqual(['whoami', 'ingest']);
   });
 });
 

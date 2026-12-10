@@ -155,6 +155,10 @@ describe('the stored ledger', () => {
     const u = setup();
     expect(u.store.load({ rows: dump })).toMatchObject({ ok: true });
     expect(u.read()).toEqual(t.read());
+    // (loaded again, a retried chunk's way: the log once, its chain unbroken)
+    expect(u.store.load({ rows: dump })).toMatchObject({ ok: true });
+    expect(u.store.dumper.counts().ledger_log).toBe(2);
+    expect(u.store.shop.ledgerCheck().drift).toEqual([]);
     const v = setup();
     expect(v.store.load({ rows: { events: dump.events } })).toMatchObject({ ok: true });
     expect(v.read().A).toBeUndefined();

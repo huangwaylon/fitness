@@ -139,6 +139,26 @@ function isRedeem(text: string): boolean {
 export type OnReq = (meta: ReqMeta, ms: number) => void;
 
 /** `pairIp`: the per-address count of pairing redeems (pairLimiter; none: not counted here). */
+/** The Worker's own refusals of `/api` bodies (too large, no person's key, the guest's money), each kind (key hash,
+ *  action, status) logged at most once a minute per isolate, the ones between folded into the next line's `same`: an
+ *  Origin-less loop of junk posts costs the log a row a minute, never its day's info cap (R9c M3: ~4,000 such rows
+ *  closed the relay's info bucket till 00:00 UTC, every phone's `req` line with it). */
+const refusedReq = new Map<string, { n: number; at: number }>();
+const REFUSED_MS = 60_000, REFUSED_KINDS_MAX = 500;
+function refusedOnce(onReq: OnReq | undefined, m: ReqMeta, ms: number, now = Date.now()): void {
+  const k = `${m.kh ?? ''}|${m.action}|${m.st}`, c = refusedReq.get(k) ?? { n: 0, at: -Infinity };
+  c.n++;
+  if (now - c.at >= REFUSED_MS) {
+    onReq?.({ ...m, ...(c.n > 1 ? { same: c.n } : {}) }, ms);
+    c.n = 0;
+    c.at = now;
+  }
+  if (!refusedReq.has(k) && refusedReq.size >= REFUSED_KINDS_MAX) refusedReq.clear();
+  refusedReq.set(k, c);
+}
+/** Tests: forget the refusals' minutes. */
+export const resetRefusedReq = (): void => refusedReq.clear();
+
 export async function apiRoute(req: Request, allowed: string, store: () => StoreRoom, onReq?: OnReq, keys?: Keys, pairIp?: PairIp): Promise<Response> {
   const headers = corsRoute(req, allowed, 'Content-Type');
   if (headers instanceof Response) return headers;
@@ -151,19 +171,19 @@ export async function apiRoute(req: Request, allowed: string, store: () => Store
   const t0 = Date.now();
   const bare = (st: string, inB: number, exc?: string): ReqMeta => ({ action: 'other', st, role: null, rid: null, sid: null, inB, outB: 0, ...(exc ? { exc } : {}) });
   if (Number(req.headers.get('Content-Length') ?? 0) > MAX_BODY_CHARS * 4) {
-    onReq?.(bare('too_large', Number(req.headers.get('Content-Length'))), 0);
+    refusedOnce(onReq, bare('too_large', Number(req.headers.get('Content-Length'))), 0);
     return json('{"ok":false,"error":"too_large"}');
   }
   // (read no further than the cap: a chunked body has no Content-Length to refuse it by)
   const text = await textCapped(req, MAX_BODY_CHARS);
   if (text === null) {
-    onReq?.(bare('too_large', MAX_BODY_CHARS), Date.now() - t0);
+    refusedOnce(onReq, bare('too_large', MAX_BODY_CHARS), Date.now() - t0);
     return json('{"ok":false,"error":"too_large"}');
   }
   // no person's key: refused here (a stranger's body never reaches the record), its key's hash in the log
   const gate: ReturnType<typeof keyGate> = keys ? keyGate(text, keys) : { ok: true };
   if (!gate.ok) {
-    onReq?.({ ...bare('unauthorized', text.length), ...callerOf(text), ...(gate.seen ? { kh: await keyHash(gate.seen) } : {}) }, Date.now() - t0);
+    refusedOnce(onReq, { ...bare('unauthorized', text.length), ...callerOf(text), ...(gate.seen ? { kh: await keyHash(gate.seen) } : {}) }, Date.now() - t0);
     return json('{"ok":false,"error":"unauthorized"}');
   }
   // a pairing redeem: counted by its address here, before the record (pairLimiter), whatever key it carries (the
@@ -178,7 +198,7 @@ export async function apiRoute(req: Request, allowed: string, store: () => Store
   }
   // the guest's key and the shared money: refused here, before the record parses a byte (finGate)
   if (gate.who === 'G' && finGate(text)) {
-    onReq?.({ ...bare('forbidden', text.length), ...callerOf(text), role: 'G', why: 'fin' }, Date.now() - t0);
+    refusedOnce(onReq, { ...bare('forbidden', text.length), ...callerOf(text), role: 'G', why: 'fin' }, Date.now() - t0);
     return json('{"ok":false,"error":"forbidden","detail":"members only"}');
   }
   try {

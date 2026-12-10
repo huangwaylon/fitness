@@ -28,6 +28,8 @@ const codeNorm = (v: string): string => v.toUpperCase().replace(/[^0-9A-Z]/g, ''
 export class FinPair {
   /** The redeems of the current minute (in memory: an eviction only forgives a minute). */
   private tries = new WindowCounter(60_000);
+  /** When a wrong code was last logged. */
+  private codeSaid = -Infinity;
 
   constructor(private readonly b: StoreBase) {}
 
@@ -70,7 +72,12 @@ export class FinPair {
     const who = this.b.io.tx(() => this.b.io.sql.exec<{ who: string; exp: number }>('DELETE FROM fin_pair WHERE h = ? RETURNING who, exp', h).toArray()
       .find((r) => Number(r.exp) > now)?.who);
     const key = who === 'A' ? this.b.io.keys.KEY_A : who === 'B' ? this.b.io.keys.KEY_B : undefined;
-    this.b.io.log?.('fin.pair', { op: 'redeem', ok: !!key, ...(key ? {} : { why: 'code' }) });
+    // (a wrong code logged once a minute, as `busy` is: a stranger's tries cost the log a row a minute, never one each)
+    if (key) this.b.io.log?.('fin.pair', { op: 'redeem', ok: true });
+    else if (now - this.codeSaid >= 60_000) {
+      this.codeSaid = now;
+      this.b.io.log?.('fin.pair', { op: 'redeem', ok: false, why: 'code' });
+    }
     return key ? { ok: true, me: who as PersonId, key } : fail('forbidden', 'code');
   }
 }

@@ -36,6 +36,9 @@ export interface ReqMeta {
   /** Refused `unauthorized` at the Worker: the presented key's hash (storeRoute.ts keyHash). */
   kh?: string;
   rr?: number;
+  /** A refusal's line (storeRoute.ts refusedReq): how many alike (key hash, action, status) it stands for, the ones since
+   *  the last line folded into it. */
+  same?: number;
 }
 
 interface Cursor { toArray(): unknown[]; rowsWritten?: number; rowsRead?: number }

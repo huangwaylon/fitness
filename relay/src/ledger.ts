@@ -181,7 +181,10 @@ export class LedgerStore {
     for (const r of log) {
       const [at, who, id, type, d, h0, h1] = r;
       if (typeof at !== 'string' || typeof who !== 'string' || typeof id !== 'string' || typeof type !== 'string' || typeof d !== 'string' || !Number.isInteger(h0) || !Number.isInteger(h1)) continue;
-      this.sql.exec('INSERT INTO ledger_log (at, who, id, type, d, h0, h1) VALUES (?, ?, ?, ?, ?, ?, ?)', at, who, id, type, d, h0 as number, h1 as number);
+      // (once: a load again, a retried chunk or one over a record that holds the log, adds none: a second copy broke the
+      // chain, `ledger.drift part: chain` every night after. ledger_log_at finds the row's twin)
+      this.sql.exec('INSERT INTO ledger_log (at, who, id, type, d, h0, h1) SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM ledger_log WHERE at = ? AND who = ? AND id = ? AND type = ?)',
+        at, who, id, type, d, h0 as number, h1 as number, at, who, id, type);
     }
     return n;
   }
