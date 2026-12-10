@@ -1,7 +1,8 @@
 <script lang="ts">
   // The trail view's one top slot (docs/hiking.md "In-hike map"), under ‹, the save pill and ✕ (`top` px), clear of the layers disc
   // (`h`: its height, the map's notes go under it): off the route (coral, an
-  // alert), else a hike begun far off (ルートまで…, a note), the fork on the way walked, or a note (back on the route, the
+  // alert), else a hike begun far off (ルートまで…, a note), no fix for a minute (位置が更新されていません, a note: the
+  // dot grey, the fork's way not given from an old place), the fork on the way walked, or a note (back on the route, the
   // location or the compass refused, the compass's calibration, a hike's notification needing the Home Screen app). Both live regions are always there, empty when nothing
   // shows, so a screen reader hears each change: role="alert" for off the route, role="status" for the rest; the fork's
   // distance is read at a new fork and every 50 m (the screen's figure moves by 10 m).
@@ -45,6 +46,11 @@
       {#if named.length}
         <div class="names" data-junction-names>{#each named as b, k (k)}{#if k}<span class="sep">{' / '}</span>{/if}<span class:take={b.take}>{#if b.take}<i class="mark" aria-hidden="true"></i>{#if b.name}<span class="sr-only">{pick(S.thisRoute, L)}：</span>{/if}{/if}{#if b.dir}{pick(S[DIR[b.dir]], L)}：{/if}{b.name ?? pick(S.thisRoute, L)}</span>{/each}</div>
       {/if}
+    {:else if slot === 'lost' && live.lost !== null}
+      <!-- (the screen's minutes each minute; read out as it begins, then every 5 min, not a status every minute) -->
+      {@const n = Math.max(1, live.lost)}
+      <p class="big" data-loc-lost aria-hidden="true"><Phrases text={fill(pick(S.lost, L), 'n', n)} /></p>
+      <span class="sr-only">{fill(pick(S.lost, L), 'n', n < 5 ? 1 : Math.floor(n / 5) * 5)}</span>
     {:else if slot === 'back'}
       <p class="big" data-back-on-route><Phrases text={pick(S.backOnRoute, L)} /></p>
     {:else if slot === 'loc'}

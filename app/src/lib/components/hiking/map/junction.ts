@@ -1,7 +1,8 @@
 // The junction card and the fork highlight (docs/hiking.md "In-hike map"), pure: from a trail's net file (lib/hiking/
-// net.ts, OSM), where along the route the phone is and which way along it the hiker walks, the next fork ahead (spec
-// R12: only within 150 m, only where a branch off it is a footpath: path, track, steps, footway), which way to go there,
-// and its branches' names. Walking the route backward (turned back), the fork is the one behind on the route, entered
+// net.ts, OSM), where along the route the phone is and which way along it the hiker walks, the next fork ahead (within
+// 150 m; every fork the file has is one to ask about: the build kept only those R12 lets through, a footpath off the
+// route or the route's own three ways at a summit's spur, lib/hiking/netBuild.ts), which way to go there, and its
+// branches' names. Walking the route backward (turned back), the fork is the one behind on the route, entered
 // by the route's way out, and the way to go is the way the route came in. The direction is the ROUTE's (R1): the
 // bearing into the fork against each branch's bearing out of it (both from the file, measured 20–30 m along), never
 // the compass; a word (右 / 左 / まっすぐ) only when the route's branch stands more than 45° from every other way out
@@ -11,7 +12,7 @@ import { flatM } from '#lib/contract/geo.ts';
 import { turn } from './compass.ts';
 import type { LL } from '#lib/contract/geo.ts';
 
-const JUNCTION = { ahead: 150, behind: 15, apart: 45, straight: 30, arrive: 60, foot: ['path', 'track', 'steps', 'footway'] } as const;
+const JUNCTION = { ahead: 150, behind: 15, apart: 45, straight: 30, arrive: 60 } as const;
 
 export type Dir = 'right' | 'left' | 'straight';
 interface Branch { name: string | null; dir: Dir | null; take: boolean; line: number }
@@ -69,22 +70,29 @@ export function junctionAt(net: NetFile, fi: number, pi: number, d: number, rev 
   return { fork: fi, pass: pi, rev, to: rev ? d - s.at : s.at - d, dir: clear(take) ? word(take) : null, br };
 }
 
-/** A fork with a footpath off it (R12: a road crossing is no junction to ask about). */
-const footFork = (net: NetFile, f: NetFork): boolean => f.br.some((b) => b.line >= 0 && (JUNCTION.foot as readonly string[]).includes(net.lines[b.line].h));
-
-/** The next fork on the way walked from distance d along the route (`dir` -1: walking it backward), within 150 m (kept
- *  15 m past it), or null. */
+/**
+ * The next fork on the way walked from distance d along the route (`dir` -1: walking it backward), within 150 m, or
+ * null. One just passed (up to 15 m: a fix's jitter at the fork) is kept only while no fork is within 30 m ahead: two
+ * forks 9-14 m apart (美ヶ原, 富士山 吉田) showed the first's way till the hiker was past the second (R9c M19). A pass
+ * with no card (walked backward, its way in not told) gives way to the next. Before 12-10 a fork needed an OSM footpath
+ * off it, which hid the summit spurs the build keeps on purpose (赤城 黒檜山 / 駒ヶ岳, 富士山's 上り / 下り: R9c M18).
+ */
 export function nextJunction(net: NetFile, d: number, dir: 1 | -1 = 1): Junction | null {
-  let best: { fi: number; pi: number; to: number } | null = null;
-  for (const [fi, f] of net.forks.entries()) {
-    if (!footFork(net, f)) continue;
+  const ahead: { fi: number; pi: number; to: number }[] = [], passed: typeof ahead = [];
+  for (const [fi, f] of net.forks.entries())
     for (const [pi, s] of f.pass.entries()) {
       const to = dir * (s.at - d);
       if (to < -JUNCTION.behind || to > JUNCTION.ahead) continue;
-      if (!best || to < best.to) best = { fi, pi, to };
+      (to >= 0 ? ahead : passed).push({ fi, pi, to });
     }
+  ahead.sort((a, b) => a.to - b.to);
+  passed.sort((a, b) => b.to - a.to);
+  const nearAhead = ahead.length > 0 && ahead[0].to <= 2 * JUNCTION.behind;
+  for (const c of nearAhead ? [...ahead, ...passed] : [...passed, ...ahead]) {
+    const j = junctionAt(net, c.fi, c.pi, d, dir < 0);
+    if (j) return j;
   }
-  return best ? junctionAt(net, best.fi, best.pi, d, dir < 0) : null;
+  return null;
 }
 
 

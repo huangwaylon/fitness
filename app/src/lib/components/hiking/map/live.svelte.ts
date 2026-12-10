@@ -22,7 +22,12 @@ import type { Locale } from '#lib/i18n/index.ts';
 import type { Fix, Heading, Highlight, Loc } from './engine.ts';
 
 type Geo = ConstructorParameters<typeof LocWatch>[1];
-export type Slot = 'off' | 'toRoute' | 'fork' | 'back' | 'loc' | 'again' | 'compass' | 'calib' | 'notify';
+
+/** In hike mode, on screen: a fix this old (ms; MATCH.gapMs's minute) is no longer where the hiker is (under trees, in a
+ *  gorge, iOS pausing delivery): the dot greyed, the ETA counting on, the top slot saying so (R9c M17: it froze looking
+ *  current), looked at every LOST_TICK_MS. */
+const LOST_MS = 60_000, LOST_TICK_MS = 15_000;
+export type Slot = 'off' | 'toRoute' | 'lost' | 'fork' | 'back' | 'loc' | 'again' | 'compass' | 'calib' | 'notify';
 
 /** The calibration hint counted once a session (a page load). */
 let calibCounted = false;
@@ -51,6 +56,8 @@ export class Live {
    *  the route yet and began over 1 km from it (the trailhead still ahead: a neutral note, never the alert). */
   off = $state.raw<{ n: number; line: [Fix, Fix]; approach: boolean } | null>(null);
   back = $state(false);
+  /** In hike mode, on screen, no fix for over LOST_MS: the minutes since the last one (null: fixes coming). */
+  lost = $state<number | null>(null);
   now = $state(Date.now());
   wake = $state(false);
   wakeOk = $state(false);
@@ -85,6 +92,10 @@ export class Live {
   /** stop() ran (the view left): an undo of 終了 after it is nothing (no watch started again with no one to stop it). */
   private dead = false;
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** On screen (visible()), since when (a return from a lock gives the watch its minute again). */
+  private shown = true;
+  private shownAt = Date.now();
+  private ticker: ReturnType<typeof setInterval> | null = null;
   private watch: LocWatch;
   private compass: Compass;
   private wakeLock: Wake;
@@ -168,6 +179,7 @@ export class Live {
     this.watch.fresh(true);
     this.watch.start();
     if (this.cam !== 'follow') this.cam = 'follow';
+    this.arm();
     if (this.fix && !this.watch.stale) this.onFix(this.watch);
   }
 
@@ -197,6 +209,7 @@ export class Live {
       this.cam = 'follow';
       if (was.wake) this.wakeLock.set(true);
       this.at = this.matcher.at;
+      this.arm();
       this.findJunction();
     };
   }
@@ -213,6 +226,7 @@ export class Live {
     this.at = null;
     this.off = null;
     this.back = false;
+    this.arm();
     this.findJunction();
   }
 
@@ -237,6 +251,9 @@ export class Live {
     this.watch.visible(on);
     this.compass.visible(on);
     this.wakeLock.visible(on);
+    if (on && !this.shown) this.shownAt = Date.now();
+    this.shown = on;
+    this.arm();
   }
 
   stop(): void {
@@ -245,6 +262,28 @@ export class Live {
     this.compass.stop();
     this.wakeLock.set(false);
     for (const t of this.timers.values()) clearTimeout(t);
+    this.arm();
+  }
+
+  /** The lost-fix check runs while hike mode is on and the map on screen (and the view lives). */
+  private arm(): void {
+    const want = this.hiking && this.shown && !this.dead;
+    if (want && !this.ticker) this.ticker = setInterval(() => this.checkLost(), LOST_TICK_MS);
+    else if (!want && this.ticker) {
+      clearInterval(this.ticker);
+      this.ticker = null;
+    }
+    if (!want) this.lost = null;
+  }
+
+  /** No fix for LOST_MS (counted from the last, or from the return on screen): the dot stale, `now` on (the strip's
+   *  arrival from the last place, at this time), `lost` the minutes since the fix. */
+  private checkLost(): void {
+    const t = Date.now(), last = this.watch.at;
+    if (!this.hiking || !this.fix || !last || t - Math.max(last, this.shownAt) <= LOST_MS) return;
+    if (!this.fix.stale) this.fix = { ...this.fix, stale: true };
+    this.now = Math.max(this.now, t);
+    this.lost = Math.floor((t - last) / 60_000);
   }
 
   /** Whether the forks in the net file are this track's (else lines only): hashed once a file and track. */
@@ -264,6 +303,8 @@ export class Live {
   /** The one top slot's content: off the route wins (an approach is a note), then the fork ahead, then the notes. */
   get slot(): Slot | null {
     if (this.off) return this.off.approach ? 'toRoute' : 'off';
+    // (where the hiker was a while ago: no fork's way to give from there)
+    if (this.lost !== null) return 'lost';
     return this.junction ? 'fork' : this.back ? 'back' : this.locDenied ? 'loc' : this.locAgain ? 'again' : this.compassMsg ? 'compass' : this.calib && this.heading && this.fix && !this.fix.stale ? 'calib' : this.noteHint ? 'notify' : null;
   }
 
@@ -315,6 +356,7 @@ export class Live {
     // (refused: the camera off, so the disc's next tap asks again, not 現在地オフ; hike mode's loop never goes off)
     if (denied && !this.hiking) this.cam = 'off';
     if (!w.fix || w.stale) return;
+    this.lost = null;
     this.compass.place(w.fix.lat, w.fix.lon);
     const m = this.matcher;
     if (!this.hiking || !this.prep() || !m) return;

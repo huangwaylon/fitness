@@ -130,6 +130,8 @@ export const S = {
   /** A hike begun over 1 km from the route (the trailhead still ahead): neutral, not the alert. */
   toRoute: { ja: 'ルートまで{n}', en: '{n} to the route' },
   backOnRoute: { ja: 'ルートに戻りました', en: 'Back on the route' },
+  /** No fix for a minute in hike mode (live.svelte.ts lost): the dot grey, the way not known. */
+  lost: { ja: '位置が更新されていません（{n}分）', en: 'No location update for {n} min' },
   fork: { ja: '分岐', en: 'Junction' },
   forkIn: { ja: '分岐まで{n}m', en: 'Junction in {n} m' },
   forkDir: { ja: 'ルートは{dir}', en: 'The route goes {dir}' },

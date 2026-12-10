@@ -58,7 +58,11 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
   到着 (4 km/h, 300 m/h up, 500 m/h down); matching `hike.ts MATCH` (fixes > 100 m ignored); resume within 12 h
   (`resume.ts`, no coordinates); local notification `hiking/map/notify.ts`; wake lock (画面をつけたままにする).
 - **Off the route** (`OFF`): beyond max(50 m, 2 × accuracy) for 3 fixes and 20 s; clears under 30 m.
-- **Junction card** (`junction.ts`): the next fork within 150 m, direction from the track's bearings, never the compass.
+- **No fix for a minute** (`live.svelte.ts LOST_MS`, on screen, checked every 15 s; a return from a lock gets its
+  minute): the dot grey, 位置が更新されていません（N分） in the top slot over the fork card, the arrival counted on.
+- **Junction card** (`junction.ts`): the next fork within 150 m, direction from the track's bearings, never the compass;
+  every fork the file has (the build's R12: a footpath off the route, or a summit spur's three route ways); one passed
+  (≤ 15 m) only while none is within 30 m ahead.
 - e2e: `hiking.spec.ts` fakes geolocation, compass, wake lock, clock.
 
 ## Screens

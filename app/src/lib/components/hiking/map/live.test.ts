@@ -105,6 +105,37 @@ describe('the live map', () => {
     expect(p.live.fix?.stale).toBeUndefined();
   });
 
+  it('hike mode, no fix for a minute (R9c M17): the dot stale, the slot says so with the minutes, the ETA counts on; a fix clears it; hidden, never; back on screen, a minute\'s grace', () => {
+    const p = phone();
+    p.live.startHike();
+    p.at(north(0));
+    p.at(north(50));
+    expect([p.live.lost, p.live.fix?.stale, p.live.slot]).toEqual([null, undefined, null]);
+    const eta = p.live.strip?.eta;
+    vi.advanceTimersByTime(60_000); // (the ticks at 15, 30, 45, 60 s: not past the minute yet)
+    expect(p.live.lost).toBeNull();
+    vi.advanceTimersByTime(15_000);
+    expect([p.live.lost, p.live.fix?.stale, p.live.slot]).toEqual([1, true, 'lost']);
+    expect(p.live.strip?.eta).not.toBe(eta);
+    vi.advanceTimersByTime(120_000);
+    expect(p.live.lost).toBe(3);
+    p.at(north(60), 8, 0);
+    expect([p.live.lost, p.live.fix?.stale, p.live.slot]).toEqual([null, undefined, null]);
+    // hidden: the check stops (the dot is stale from the hide anyway)
+    p.live.visible(false);
+    vi.advanceTimersByTime(300_000);
+    expect(p.live.lost).toBeNull();
+    // back on screen: the watch gets its minute before it is said
+    p.live.visible(true);
+    vi.advanceTimersByTime(45_000);
+    expect(p.live.lost).toBeNull();
+    vi.advanceTimersByTime(30_000);
+    expect(p.live.lost).toBe(6);
+    // 終了: none
+    p.live.endHike();
+    expect([p.live.lost, p.live.slot]).toEqual([null, null]);
+  });
+
   it('the compass is asked on the tap into 追従 and runs while the location does: off with it, never turning the camera', async () => {
     const p = phone();
     p.live.tap(); // off → follow: asked in the tap
