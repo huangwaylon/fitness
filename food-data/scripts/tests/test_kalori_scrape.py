@@ -453,6 +453,7 @@ class Site:
         self.retry_after = '0'
         self.no_links = False
         self.closed = {}     # slug: the status its listing answers (a shop that left: 404 or 410)
+        self.past_end = 404  # a listing page past the last's status
         self.hits = []
         idx = fixture('shops_index.html')
         a = idx.index('<section')
@@ -527,7 +528,7 @@ class Site:
             return self.closed[m.group(1)], self.missing
         if m and m.group(1) in self.shops:
             h = self.listing_page(m.group(1), int(m.group(2) or 1))
-            return (200, h) if h else (404, self.missing)
+            return (200, h) if h else (self.past_end, self.missing)
         m = re.match(r'^/ja/shops/([^/]+)/products/(\d+)/$', path)
         p = m and self.products.get((m.group(1), m.group(2)))
         if p and p.get('status'):
@@ -746,6 +747,15 @@ class FakeSite(unittest.TestCase):
         cov = self.cover()
         self.assertTrue(cov['complete'], cov)
         self.assertEqual(cov['products']['sitemap_only_pending'], 0)
+
+    def test_listing_end_410(self):
+        """A listing page past the last answered 410 Gone (as a closed shop's: R9d) ends the walk as a 404 does, never
+        an error the shop keeps (every run walking it again)."""
+        self.site.past_end = 410
+        self.menu()
+        self.assertEqual(self.scrape(), 0, self.log)
+        sh = K.read_state(self.state)['shops']['tako-ya']
+        self.assertEqual((sh.get('error'), sh['expected'], len(sh['ids'])), (None, 5, 5))
 
     def test_removed_shop(self):
         self.removed_shop(404)

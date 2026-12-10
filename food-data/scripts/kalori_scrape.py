@@ -541,7 +541,8 @@ class Shard:
             if r is not None and r[0] in GONE and page == 1 and self.index and slug not in self.index:
                 self.remove_shop(slug)
                 return
-            if r is None or (r[0] != 200 and not (r[0] == 404 and page > 1)):
+            # (a page past the last: a 404, or a 410 as kalori.jp says gone: the walk's end, never an error kept)
+            if r is None or (r[0] != 200 and not (r[0] in GONE and page > 1)):
                 sh['error'] = 'network error' if r is None else 'HTTP %d on page %d' % (r[0], page)
                 c['ids'] = sorted(ids)
                 return   # crawl progress kept; resumed next run
