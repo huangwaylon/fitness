@@ -22,7 +22,7 @@
 // src/lib/i18n/catalog.{ja,en}.json (`item.name.<id>`, `recipe.name.<id>`); the icons, static/art/finds/{items,recipes}/<id>.webp
 // (96 px, ~2 KB each; under art/finds/ so the service worker caches them on first use, never at install), are
 // scripts/nh-icons.ts's.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -58,7 +58,7 @@ const RECIPE_SEASONS: Record<string, string> = {
 /** Clothing's style season (the spreadsheet's `seasonality`: what villagers wear when) → ours: likelier in season. */
 const STYLE: Record<string, string> = { Spring: 'spring', Summer: 'summer', Autumn: 'autumn', Winter: 'winter' };
 
-type Raw = Record<string, unknown> & { name: string; variations?: Record<string, unknown>[]; translations?: Record<string, unknown> | null };
+export type Raw = Record<string, unknown> & { name: string; variations?: Record<string, unknown>[]; translations?: Record<string, unknown> | null };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function get(url: string, tries = 4): Promise<Response> {
@@ -75,12 +75,15 @@ async function get(url: string, tries = 4): Promise<Response> {
   }
 }
 
-/** A spreadsheet tab (cached for a day under the OS temp dir: the full set is ~40 MB). */
-async function sheet(name: string): Promise<Raw[]> {
+/** A spreadsheet tab (Norviah's ACNH sheet: the full set is ~40 MB), cached under the OS temp dir, fetched again with
+ *  --force or once older than `maxAgeMs` (shop-prices.ts: a day). THE read of it for every script (room-models,
+ *  nh-icons, outdoor-catalog, shop-prices). */
+export async function sheet<T = Raw>(name: string, o: { maxAgeMs?: number } = {}): Promise<T[]> {
   mkdirSync(CACHE, { recursive: true });
   const file = join(CACHE, `${name}.json`);
-  if (!existsSync(file) || force) writeFileSync(file, Buffer.from(await (await get(SHEET + encodeURIComponent(name) + '.json')).arrayBuffer()));
-  return JSON.parse(readFileSync(file, 'utf8')) as Raw[];
+  const fresh = existsSync(file) && !force && (o.maxAgeMs === undefined || Date.now() - statSync(file).mtimeMs < o.maxAgeMs);
+  if (!fresh) writeFileSync(file, Buffer.from(await (await get(SHEET + encodeURIComponent(name) + '.json')).arrayBuffer()));
+  return JSON.parse(readFileSync(file, 'utf8')) as T[];
 }
 
 /** Every row of a Cargo table (500 per call). */
@@ -104,7 +107,8 @@ async function cargo(table: string, fields: string): Promise<Record<string, stri
 }
 
 /** A field of the item, or of its first variation (the spreadsheet keeps per-variation fields there). */
-const field = (i: Raw, k: string): unknown => i[k] ?? i.variations?.[0]?.[k];
+/** A row's field, else its first variation's. */
+export const field = (i: Raw, k: string): unknown => i[k] ?? i.variations?.[0]?.[k];
 const sources = (i: Raw): string[] => (field(i, 'source') as string[] | undefined) ?? [];
 
 /** Our id: the English name in kebab case ("Pavé's balloon-hem dress" → paves-balloon-hem-dress); a leading number

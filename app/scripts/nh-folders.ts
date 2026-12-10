@@ -1,6 +1,7 @@
-// The NH export's model folders by their exact names (`<Model>.Nin_NX_NVN`): the converters look a folder up here, not
-// with existsSync, which on macOS's case-insensitive disk also finds `FtrPressbench` for the export's `FtrPressBench`
-// and then fails on a case-sensitive one (Linux, a case-sensitive APFS volume). A name that only matches another's
+// The NH export's model folders by their exact names (`<Model>.Nin_NX_NVN`): room-models, world3d-models and
+// garden-icons look a folder up here (models, home-models and villagers3d-models still ask existsSync), not with
+// existsSync, which on macOS's case-insensitive disk also finds `FtrPressbench` for the export's `FtrPressBench` and
+// then fails on a case-sensitive one (Linux, a case-sensitive APFS volume). A name that only matches another's
 // case is collected and `assertExact` fails the run with them, so a spelling slip shows on every disk. Only the
 // folder list is read; nothing in the export is run.
 import { readdirSync } from 'node:fs';

@@ -37,6 +37,7 @@ import { packRoom } from './room-packs.ts';
 import { buildOwn } from './room-own.ts';
 import { roomPass } from './room-pass.ts';
 import { nhFolders } from './nh-folders.ts';
+import { field, sheet, slug } from './catalog.ts';
 import { PATTERN_PART, patternless } from './room-pattern.ts';
 import { arg, copyFolder, cwebp, F, gltfpack, nhRoot, openConverterPage, SAFE, sha8File, within } from './nh.ts';
 
@@ -50,8 +51,6 @@ const HHA = join(APP, 'src', 'lib', 'components', 'tent', 'hha.json');
 const NAMES = (l: string) => join(APP, 'src', 'lib', 'i18n', `tent.${l}.json`);
 const CATALOG = join(APP, 'src', 'lib', 'components', 'island', 'catalog.json');
 const FIND_ICONS = join(APP, 'static', 'art', 'finds', 'items');
-const SHEET = 'https://raw.githubusercontent.com/Norviah/animal-crossing/master/json/data/';
-const CACHE = join(tmpdir(), 'island-catalog-src');
 const only = (arg('only') ?? '').split(',').filter(Boolean);
 const newOnly = process.argv.includes('--new');
 const surfacesOnly = process.argv.includes('--surfaces');
@@ -102,21 +101,6 @@ const FLOORS = [
 // ---- the spreadsheet -----------------------------------------------------------------------------------------------
 
 type Raw = Record<string, unknown> & { name: string; internalId?: number; filename?: string; size?: string; variations?: Record<string, unknown>[]; translations?: Record<string, string> | null };
-async function sheet(name: string): Promise<Raw[]> {
-  mkdirSync(CACHE, { recursive: true });
-  const file = join(CACHE, `${name}.json`);
-  if (!existsSync(file)) {
-    const res = await fetch(SHEET + encodeURIComponent(name) + '.json', { signal: AbortSignal.timeout(120_000) });
-    if (!res.ok) throw new Error(`${res.status} ${name}`);
-    writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-  }
-  return JSON.parse(readFileSync(file, 'utf8')) as Raw[];
-}
-const field = (i: Raw, k: string): unknown => i[k] ?? i.variations?.[0]?.[k];
-/** scripts/catalog.ts's id (the ずかん's): the English name in kebab case, a leading number last. */
-const slug = (en: string): string =>
-  en.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '').replace(/^(\d[a-z0-9]*)-(.+)$/, '$2-$1');
 const names = (r: Raw) => ({ ja: r.translations?.jPja ?? r.name, en: r.translations?.uSen ?? r.name });
 
 const ROOT = nhRoot('npm run room:models');
@@ -186,11 +170,11 @@ function hhaOf(r: Raw): Hha {
   };
 }
 
-const furniture = [...(await sheet('Housewares')), ...(await sheet('Miscellaneous'))];
-const rugs = await sheet('Rugs');
-const walled = await sheet('Wall-mounted');
-const ceilings = await sheet('Ceiling Decor');
-const gyroids = await sheet('Gyroids');
+const furniture = [...(await sheet<Raw>('Housewares')), ...(await sheet<Raw>('Miscellaneous'))];
+const rugs = await sheet<Raw>('Rugs');
+const walled = await sheet<Raw>('Wall-mounted');
+const ceilings = await sheet<Raw>('Ceiling Decor');
+const gyroids = await sheet<Raw>('Gyroids');
 const pool = new Set((JSON.parse(readFileSync(CATALOG, 'utf8')) as { items: string[] }).items.map((r) => r.split(' ')).filter(([, c]) => c === 'housewares' || c === 'misc' || c === 'wall' || c === 'ceiling').map(([id]) => id));
 const bySlug = new Map([...furniture, ...walled, ...ceilings].map((r) => [slug(names(r).en), r]));
 const byName = new Map([...furniture, ...rugs, ...walled].map((r) => [r.name.toLowerCase(), r]));
@@ -278,7 +262,7 @@ for (const r of [...furniture, ...walled, ...ceilings, ...rugs, ...gyroids])
     if (m) island.set(`${m[1] === 'sea' ? 'sea' : 'critter'} ${ALIAS[m[2]] ?? m[2]}`, m[2]);
   }
   for (const [tab, kind] of [['Fish', 'fish'], ['Insects', 'bug'], ['Sea Creatures', 'sea']] as const)
-    for (const r of await sheet(tab)) {
+    for (const r of await sheet<Raw>(tab)) {
       const id = island.get(`${kind === 'sea' ? 'sea' : 'critter'} ${slug(r.name)}`);
       if (!id) continue;
       // (the sheet's filename is the critter's own; its tank is furnitureFilename; "surface" here: it may stand on one)
@@ -291,7 +275,7 @@ for (const r of [...furniture, ...walled, ...ceilings, ...rugs, ...gyroids])
  *  and floors"); its glow (`Emi`: lit in the dark) where it has one. `packed`: every one past the tent's first set. */
 interface Tex { code: string; file: string; icon: string | null; ja: string; en: string; hha: Hha; packed?: true }
 const texOf = async (tab: string, files: string[], k: string): Promise<Tex[]> => {
-  const rows = await sheet(tab);
+  const rows = await sheet<Raw>(tab);
   const tex = (r: Raw, file: string, packed: boolean): Tex =>
     ({ code: `${k}${field(r, 'internalId')}`, file, icon: has(`Layout_FtrIcon_${file}`) ? `Layout_FtrIcon_${file}` : null, ...names(r), hha: hhaOf(r), ...(packed ? { packed: true as const } : {}) });
   const first = files.map((file) => {

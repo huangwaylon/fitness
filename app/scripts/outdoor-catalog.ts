@@ -7,16 +7,14 @@
 // src/lib/layout/outdoor.json (loaded by layout/outdoor.ts only when the island has one of them or the editor opens).
 // Reads the spreadsheet's JSON as scripts/room-models.ts caches it (the OS temp dir; fetched when missing).
 //   node scripts/outdoor-catalog.ts
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KIND_LIST } from '../src/lib/layout/catalog.ts';
+import { field, sheet } from './catalog.ts';
 
 const APP = join(import.meta.dirname, '..');
 const TENT = join(APP, 'src', 'lib', 'components', 'tent');
 const OUT = join(APP, 'src', 'lib', 'layout', 'outdoor.json');
-const SHEET = 'https://raw.githubusercontent.com/Norviah/animal-crossing/master/json/data/';
-const CACHE = join(tmpdir(), 'island-catalog-src');
 
 /** The editor's tabs for the catalogue (layout/catalog.ts groups; the new ones last), by NH's tag. */
 const TAB_OF: Record<string, string> = {
@@ -65,18 +63,6 @@ const IN_EDITOR: Record<string, string> = {
   'yoga-mat': 'FtrYogamat', 'nook-yoga-mat': 'FtrYogamatExercise', 'speed-bag': 'FtrSpeedbag', 'massage-chair': 'FtrMassagechair'
 };
 
-type Raw = Record<string, unknown> & { name: string; variations?: Record<string, unknown>[]; translations?: Record<string, string> | null };
-async function sheet(name: string): Promise<Raw[]> {
-  mkdirSync(CACHE, { recursive: true });
-  const file = join(CACHE, `${name}.json`);
-  if (!existsSync(file)) {
-    const res = await fetch(SHEET + encodeURIComponent(name) + '.json', { signal: AbortSignal.timeout(120_000) });
-    if (!res.ok) throw new Error(`${res.status} ${name}`);
-    writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-  }
-  return JSON.parse(readFileSync(file, 'utf8')) as Raw[];
-}
-const field = (i: Raw, k: string): unknown => i[k] ?? i.variations?.[0]?.[k];
 const base = (file: string) => file.replace(/_Remake_\d+_\d+$/, '');
 
 type Item = Record<string, unknown> & { w: number; d: number; h: number; pa?: unknown; cat?: string; icon?: 1 | string; pk?: unknown; v?: string; gy?: 1; rug?: 1; wl?: 1; cl?: 1; cr?: string; sm?: 1; s?: 1; u?: string };

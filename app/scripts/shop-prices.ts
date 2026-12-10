@@ -13,19 +13,18 @@
 // The island's species are the catch names' keys (i18n/catch.en.json `critter.name.<id>` / `sea.name.<id>`), matched
 // to the spreadsheet by the catalogue's slug of the English name; the furniture by the rooms' code (tent/items.json and
 // more.json: `f` + NH's internal id).
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { slug } from './catalog.ts';
+import { sheet as tab, slug } from './catalog.ts';
 import { FOSSILS, FRAGMENTS, SHELLS } from '../src/lib/world/beach.ts';
 import { GOODS } from '../src/lib/contract/pocket.ts';
 
 const APP = join(import.meta.dirname, '..');
 const OUT = join(APP, 'src', 'lib', 'contract', 'shopPrices.ts');
 const OUT_BUY = join(APP, 'src', 'lib', 'contract', 'buyPrices.ts');
-const SHEET = 'https://raw.githubusercontent.com/Norviah/animal-crossing/master/json/data/';
-const CACHE = join(tmpdir(), 'island-catalog-src');
 const DAY_MS = 86_400_000;
+/** A tab as the prices read it, fetched again after a day. */
+const sheet = (name: string) => tab<Row>(name, { maxAgeMs: DAY_MS });
 
 /** The scales (docs/decisions.md "The shop's かいがら"): one for both ways, NH's Bells ÷ 20 (NH's own sell : buy), and
  *  nothing sells for under SELL_MIN. */
@@ -47,17 +46,6 @@ const MADE_UP = 4;
 type Row = { name: string; sell?: number; buy?: number; variations?: { buy?: number; sell?: number; internalId?: number }[] };
 type Piece = { starter?: 1; rug?: 1; cr?: string };
 
-async function sheet(name: string): Promise<Row[]> {
-  mkdirSync(CACHE, { recursive: true });
-  const file = join(CACHE, `${name}.json`);
-  const fresh = existsSync(file) && Date.now() - statSync(file).mtimeMs < DAY_MS;
-  if (!fresh) {
-    const res = await fetch(SHEET + encodeURIComponent(name) + '.json', { signal: AbortSignal.timeout(120_000) });
-    if (!res.ok) throw new Error(`${res.status} ${name}`);
-    writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-  }
-  return JSON.parse(readFileSync(file, 'utf8')) as Row[];
-}
 
 const price = (r: Row, k: 'buy' | 'sell'): number | undefined => {
   const v = r[k] ?? r.variations?.[0]?.[k];
