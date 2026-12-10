@@ -205,6 +205,9 @@ export const DEVICE = {
   storageDay: 'island.storageDay',
   /** localStorage: the service worker's cache entries in all, as storage.use last counted them (perf.boot `ents`). */
   cacheEnts: 'island.cacheEnts',
+  /** localStorage: `{[feature]: {[Tokyo day]: n}}`: this phone's openings of each feature, the last 14 days
+   *  (ui-state/featureUse.ts): its most used made ready after a launch. Never synced or sent. */
+  featureUse: 'island.featureUse',
   /** localStorage: `{[id]: {name, source, bytes, at, done, tileVersion}}`: the map areas saved on this phone
    *  (lib/offline/areas.svelte.ts), a mirror of their records (lib/offline/store.ts): one listed the store hasn't was
    *  evicted (「消えました」); one the store has and this lost is listed again. */

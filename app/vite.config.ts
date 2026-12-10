@@ -404,8 +404,8 @@ const mapLibreNames: Plugin = {
 
 /** What a phone may never open, under stable names (`_app/immutable/chunks/<name>.<hash>.js`): the English catalogs
  *  (`en`, `en-<part>`: lib/i18n's *.en.json, loaded only with English on), the wedding board's sheet (`wedding`),
- *  ごはん's barcode scanner and its decoder (`scan`), 英語すごろく's word lists (`sg`: ~150 KB on the wire), お金
- *  (`fin`), the museum's inside (`museum`) and the island's editor (`editor`), so
+ *  ごはん's barcode scanner and its decoder (`scan`), 英語すごろく (`sg`: its word lists, ~150 KB on the wire, and its code), お金
+ *  (`fin`), the museum's inside (`museum`), the island's editor (`editor`), 保存した場所 (`places`) and the calendar (`cal`), so
  *  the service worker leaves them out of its precache (caches.ts carried: kept once used, an install carrying a changed
  *  one by its name). Not トレイル's: a trail never opened works offline on the mountain
  *  (offline.spec). A chunk is named only if all of it is the feature's; nothing outside the feature imports one
@@ -432,7 +432,13 @@ const FEATURE_CHUNK: [RegExp, (m: RegExpExecArray) => string][] = [
   // しまの エディター (routes/editor loads its page lazily: a big screen's or the phone's preview, online with the relay)
   // and what only it imports (layout/resize.ts, riverPath.ts) (liveBadge.ts too: お金's desk had it till 12-04, which
   // kept the editor's whole page, ~41 KB on the wire, in the precache)
-  [/\/src\/lib\/(?:components\/editor\/|layout\/(?:resize|riverPath)\.ts$)/, () => 'editor']
+  [/\/src\/lib\/(?:components\/editor\/|layout\/(?:resize|riverPath)\.ts$)/, () => 'editor'],
+  // The rarely opened, precached till 12-10 (DECISIONS L4: the core precached, the rest kept on first use; the phone's
+  // most used made ready at idle, ui-state/featureUse.ts): 英語すごろく's code (a few games a month) with the speech
+  // test's grading it shares (routes/speech, A's), 保存した場所 (one phone's) and 予定調整カレンダー with its board
+  [/\/src\/lib\/sugoroku\/(?!(?:.*\/)?open\.svelte\.ts$)|\/src\/lib\/speech\/|\/src\/lib\/contract\/grade\.ts$/, () => 'sg'],
+  [/\/src\/lib\/(?:components\/places|places)\/(?!open\.svelte\.ts$)/, () => 'places'],
+  [/\/src\/lib\/(?:components\/(?:calendar|calboard)|calendar)\/(?!open\.svelte\.ts$)|\/src\/lib\/i18n\/cal(?:endar|board)\.(?:ts|ja\.json)$|\/src\/lib\/contract\/calendar\.ts$/, () => 'cal']
 ];
 /** A chunk's feature: all its modules one feature's (or a package's only it uses: svelte/transition with the board). */
 const featureOf = (ids: readonly string[]): string | null => {
@@ -469,18 +475,20 @@ const featureNames: Plugin = {
   },
   generateBundle(_, bundle) {
     // (a feature's own: its chunks, the English ones each other's)
-    const groupOf = (f: string) => /(?:^|\/)(en|wedding|scan|sg|fin|museum|editor)(?:-[\w-]+)?\.[\w-]+\.js$/.exec(f)?.[1] ?? null;
+    const groupOf = (f: string) => /(?:^|\/)(en|wedding|scan|sg|fin|museum|editor|places|cal)(?:-[\w-]+)?\.[\w-]+\.js$/.exec(f)?.[1] ?? null;
     const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
-    for (const want of ['en', 'wedding', 'scan', 'sg', 'fin', 'museum', 'editor']) if (!chunks.some((c) => groupOf(c.fileName) === want)) throw new Error(`vite.config.ts feature-names: no ${want} chunk named; recheck FEATURE_CHUNK`);
-    // (the /money app's own route: its entry's first load is お金's, precached by its own worker)
-    const moneyRoute = (c: { moduleIds: readonly string[] }) => c.moduleIds.some((id) => id.includes('/src/routes/money/'));
+    for (const want of ['en', 'wedding', 'scan', 'sg', 'fin', 'museum', 'editor', 'places', 'cal']) if (!chunks.some((c) => groupOf(c.fileName) === want)) throw new Error(`vite.config.ts feature-names: no ${want} chunk named; recheck FEATURE_CHUNK`);
+    // (a feature's own route may load it: the /money app's, whose entry's first load is お金's, precached by its own
+    // worker; すごろく's pages, the game opened online once before it opens offline)
+    const ROUTES: Record<string, string[]> = { fin: ['/src/routes/money/'], sg: ['/src/routes/sugoroku/', '/src/routes/dev/sugoroku3d/', '/src/routes/speech/'] };
+    const routeOf = (c: { moduleIds: readonly string[] }, g: string | null) => !!g && (ROUTES[g] ?? []).some((r) => c.moduleIds.some((id) => id.includes(r)));
     // (a feature's stylesheet: `assets/<name>.<hash>.css`)
-    const cssGroupOf = (f: string) => /(?:^|\/)assets\/(en|wedding|scan|sg|fin|museum|editor)(?:-[\w-]+)?\.[\w-]+\.css$/.exec(f)?.[1] ?? null;
+    const cssGroupOf = (f: string) => /(?:^|\/)assets\/(en|wedding|scan|sg|fin|museum|editor|places|cal)(?:-[\w-]+)?\.[\w-]+\.css$/.exec(f)?.[1] ?? null;
     for (const c of chunks) {
-      const bad = c.imports.find((f) => groupOf(f) && groupOf(f) !== groupOf(c.fileName) && !(groupOf(f) === 'fin' && moneyRoute(c)));
-      if (bad) throw new Error(`vite.config.ts feature-names: ${c.fileName} imports ${bad} statically (offline before it's used, it wouldn't load); load the feature lazily`);
-      const css = [...(c.viteMetadata?.importedCss ?? [])].find((f) => cssGroupOf(f) && cssGroupOf(f) !== groupOf(c.fileName) && !(cssGroupOf(f) === 'fin' && moneyRoute(c)));
-      if (css) throw new Error(`vite.config.ts feature-names: ${c.fileName} (precached) loads ${css}, a feature's stylesheet (carried: offline before it's used, the import would fail); recheck FEATURE_CHUNK`);
+      const bad = c.imports.find((f) => groupOf(f) && groupOf(f) !== groupOf(c.fileName) && !routeOf(c, groupOf(f)));
+      if (bad) throw new Error(`vite.config.ts feature-names: ${c.fileName} (outside the feature: ${c.moduleIds.filter((id) => id.includes('/src/') && featureOf([id]) !== groupOf(bad)).slice(0, 3).join(', ')}) imports ${bad} statically (offline before it's used, it wouldn't load); load the feature lazily`);
+      const css = [...(c.viteMetadata?.importedCss ?? [])].find((f) => cssGroupOf(f) && cssGroupOf(f) !== groupOf(c.fileName) && !routeOf(c, cssGroupOf(f)));
+      if (css) throw new Error(`vite.config.ts feature-names: ${c.fileName} (precached; outside the feature: ${c.moduleIds.filter((id) => id.includes('/src/') && featureOf([id]) !== cssGroupOf(css)).slice(0, 3).join(', ')}) loads ${css}, a feature's stylesheet (carried: offline before it's used, the import would fail); recheck FEATURE_CHUNK`);
     }
   }
 };

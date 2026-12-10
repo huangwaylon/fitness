@@ -124,6 +124,14 @@ describe('precache', () => {
     expect(carryPlan(['_app/immutable/chunks/scan.N1.js', '_app/immutable/assets/zxing_reader.N2.wasm'], ['https://x.test/_app/immutable/chunks/scan.O1.js']).fetch).toEqual(['_app/immutable/chunks/scan.N1.js', '_app/immutable/assets/zxing_reader.N2.wasm']);
     for (const p of ['_app/immutable/chunks/scanner.Ab1.js', '_app/immutable/assets/other.Ab1.wasm']) expect(carried(p)).toBe(false);
   });
+  it("the rarely opened left out since 12-10 (DECISIONS L4): すごろく's code under sg, 保存した場所 (places), the calendar (cal)", () => {
+    const rare = ['_app/immutable/chunks/sg.Mt1.js', '/fitness/_app/immutable/chunks/places.P1.js', '_app/immutable/assets/places.P2.css', '_app/immutable/chunks/cal.C1.js', '_app/immutable/assets/cal.C2.css'];
+    for (const p of rare) expect([precachable(p), carried(p)]).toEqual([false, true]);
+    expect(rare.map(carriedNameOf)).toEqual(['sg', 'places', 'places', 'cal', 'cal']);
+    // the places' search data its own names; a chunk merely named like one stays
+    expect(carriedNameOf('_app/immutable/assets/places-kinds.K1.json')).toBe('places-kinds');
+    for (const p of ['_app/immutable/chunks/calendar.Ab1.js', '_app/immutable/chunks/placesx.Ab1.js']) expect(carried(p)).toBe(false);
+  });
   it("英語すごろく's word lists left out, kept once used, carried by the name sg (all four once one is held)", () => {
     const sg = ['_app/immutable/chunks/sg.A1.js', '/fitness/_app/immutable/chunks/sg.B2.js'];
     for (const p of sg) expect([precachable(p), carried(p)]).toEqual([false, true]);

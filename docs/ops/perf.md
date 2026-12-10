@@ -16,6 +16,15 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   holds its canvas, not the sheet (food/cells.ts). `components/food/prime.ts` fetches the day's pictures' sheets at idle;
   the index loads ~600 ms after open only when something shown is unknown (`OPEN_MS`). The scanner: ~400 KB on first
   press, never precached, a read every 180 ms, the camera off on exit and after 60 s idle.
+- **Precache and idle prefetch** (12-10, DECISIONS L4): the core precached; the rarely opened kept on first use and
+  carried by each install (vite.config.ts feature-names: English, wedding, scanner, お金, museum, editor, MapLibre,
+  and since 12-10 すごろく's code, 保存した場所, the calendar): 566 → 544 files, 3.57 → 3.42 MB. After a launch's quiet
+  moment only the menu's own two and this phone's 3 most opened of the last 14 days are made ready
+  (ui-state/featureUse.ts, island/sheetChunks.ts: a feature's chunk; ごはん's kalori/products data; the shop's page
+  and engine), none with Save-Data on: a feature never opened is never fetched. Desktop Chromium, 保存した場所's
+  first open on a warm launch: 62 ms all precached; 68 used (made ready), 133 never used (its first fetch). Warm
+  desktop WebKit `shown` 370 before, 394 after (medians of 5, within run-to-run noise), `swOwn` ~1 ms either way: the
+  entry count's cost shows on the phones' perf.boot `swOwn`, to compare there.
 - **The record's first call**: the relay is another origin, so the page preconnects to it as the entry's modules run
   (sync/cacheEarly.ts `preconnect`; not under automation): the opening's snapshot (~1 s in) finds its lookup and TLS
   done. The phones' `api.*` phases say where a slow call went (report "/api phases"): a slow one after long away is the

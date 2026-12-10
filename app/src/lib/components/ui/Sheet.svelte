@@ -63,6 +63,7 @@
   import { lockScroll } from './scrollLock.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { count, logOn, sheetShown } from '#lib/sync/log.ts';
+  import { noteUse } from '#lib/ui-state/featureUse.ts';
   import { logSheetOf, type LogSheet } from '#lib/contract/log.ts';
   import { timeSheet } from '#lib/ui-state/sheetTiming.ts';
   import { keepSheet, unkeepSheet } from '#lib/ui-state/keptSheets.ts';
@@ -169,9 +170,15 @@
     if (!keep && kept && !open) untrack(() => ((kept = false), unkeepSheet(id)));
   });
 
-  // the log's usage counter on each opening, by a stable id (never its text: sync/log.ts)
+  // the log's usage counter on each opening, by a stable id (never its text: sync/log.ts), and this phone's own
+  // (ui-state/featureUse.ts: its most used made ready after a launch)
   $effect(() => {
-    if (open) untrack(() => logOn() && count(`sheet:${name ?? timed}`));
+    if (!open) return;
+    untrack(() => {
+      const id = name ?? timed;
+      if (id) noteUse(id);
+      if (logOn()) count(`sheet:${id}`);
+    });
   });
   // (apart: a tab switched while open moves the error events' `sheet`, never counts an opening)
   $effect(() => {
