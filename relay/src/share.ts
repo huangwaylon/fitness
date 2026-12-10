@@ -81,7 +81,8 @@ type ReadWhy = 'counted' | 'off' | 'expired' | 'bot' | 'self' | 'repeat' | 'busy
 /** `spent`: the friends' day's budget is used up (the Worker refuses the rest of the day itself). */
 export interface ShareReadOut { status: number; reply: ShareReadReply; why: ReadWhy; kind?: ShareKind; spent?: true }
 /** A shared photo asked for (sharePicOf's). */
-export interface SharePicAsk { t: string; key: string; n: number; s: SharePicSize }
+/** `ip`: the asker's (the Worker's ipOf), for the misses' limit by network (never kept). */
+export interface SharePicAsk { t: string; key: string; n: number; s: SharePicSize; ip?: string }
 /** Its answer: the picture (200), 404 (no such share, photo or picture; an ended share's), 503 (the day's budget,
  *  `spent`, or the share's). */
 export type SharePicOut = { status: 200; type: string; bytes: Uint8Array } | { status: 404 | 503; spent?: true };
@@ -148,6 +149,8 @@ export class ShareCore {
   private all = new WindowCounter(60_000);
   private visitors = new WindowCounter(60_000);
   private misses = new WindowCounter(3_600_000);
+  /** The photos' misses (an unknown or ended token) an hour, per network (the address's /64). */
+  private picMisses = new WindowCounter(3_600_000);
   /** Visits counted this hour per network and link (SHARE_COUNTED_PER_NET_HOUR). */
   private counted = new WindowCounter(3_600_000);
   /** A visitor's mark writes a minute (SHARE_MARKS_PER_MINUTE). */
@@ -437,13 +440,13 @@ export class ShareCore {
   }
 
   /** `POST /share` past the Worker's gate: the link's kind, ref, expiry and snapshot, or gone; a visit counted when it
-   *  is one (docs/travel.md "The relay's part"). The friends' day's budget first (busy 503 `spent` past it), the
-   *  visitor's limits, then the link's day (busy 503). An unknown token and a turned-off link answer alike. Reads
+   *  is one (docs/travel.md "The relay's part"). The visitor's limits first, then the token; only a live link's read
+   *  spends the friends' day (busy 503 `spent` past it) and the link's (busy 503): an unknown, ended or turned-off
+   *  token never does, so a scanner can't spend the day the real links read from (R9c M1). An unknown token and a turned-off link answer alike. Reads
    *  nothing but the share tables, but for a kind that reads the record (`trips`: its packing rows and notes; `trails`:
    *  its trails' rows, through `source`). */
   async read(i: ShareReadIn): Promise<ShareReadOut> {
     const now = this.io.now();
-    if (!this.charge(now)) return { status: 503, reply: BUSY, why: 'busy', spent: true };
     const salt = this.daySalt(now);
     // (the limits' visitor: the address alone, an IPv6 one by its /64: a new User-Agent or address in the same
     // network is the same visitor)
@@ -456,6 +459,7 @@ export class ShareCore {
     }
     if (r.end === 'off') return { status: 200, reply: SHARE_GONE, why: 'off', kind: r.kind };
     if (r.end === 'expired') return { status: 200, reply: { ok: false, error: 'gone', why: 'expired', exp: r.exp }, why: 'expired', kind: r.kind };
+    if (!this.charge(now)) return { status: 503, reply: BUSY, why: 'busy', spent: true };
     if (!this.chargeLink(r.id, now)) return { status: 503, reply: BUSY, why: 'busy', kind: r.kind };
     const data = r.kind === 'trails' ? this.trailsOf('data') : r.kind === 'calendar' ? this.calendarData(r.ref) : this.tripsData();
     if (!data) return { status: 200, reply: SHARE_GONE, why: 'off', kind: r.kind };
@@ -512,10 +516,11 @@ export class ShareCore {
     if (this.markers.hit(vk, now) > SHARE_MARKS_PER_MINUTE) return { status: 429, reply: BUSY };
     const d = this.today(now);
     if (d.w >= CAL_MARK_DAY_MAX || shed || !this.io.mark) return { status: 503, reply: BUSY };
-    if (!this.charge(now)) return { status: 503, reply: BUSY, spent: true };
     const r = this.byToken(i.t, now);
     if (r?.kind !== 'calendar' || r.end === 'off') return { status: 200, reply: CAL_GONE };
     if (r.end) return { status: 200, reply: { ok: false, error: 'gone', why: 'expired' } };
+    // (a live link's mark only spends the friends' day, as a read: R9c M1)
+    if (!this.charge(now)) return { status: 503, reply: BUSY, spent: true };
     if (!this.chargeLink(r.id, now)) return { status: 503, reply: BUSY };
     const reply = this.io.mark(r.ref, i.m, i.c);
     if (reply.ok && ++d.w >= CAL_MARK_DAY_MAX && !d.wt) {
@@ -533,9 +538,16 @@ export class ShareCore {
    *  photo not in it). The friends' day's budget first (503 `spent`), then the share's (503). Never a visit. */
   pic(a: SharePicAsk): SharePicOut {
     const now = this.io.now();
-    if (!this.charge(now)) return { status: 503, spent: true };
+    // (the token first: an unknown or ended one 404, never spending the day; past SHARE_MISSES_PER_HOUR such a network's
+    // an hour, busy, uncharged too: a scanner's GETs can't shut the friends' routes for the day, R9c M1)
+    const net = ipNet(a.ip ?? '');
+    if (this.picMisses.get(net, now) >= SHARE_MISSES_PER_HOUR) return { status: 503 };
     const r = this.byToken(a.t, now);
-    if (r?.kind !== 'trails' || r.end) return { status: 404 };
+    if (r?.kind !== 'trails' || r.end) {
+      this.picMisses.hit(net, now);
+      return { status: 404 };
+    }
+    if (!this.charge(now)) return { status: 503, spent: true };
     if (!this.chargeLink(r.id, now, true)) return { status: 503 };
     const f = this.trailsOf('files').get(a.key)?.[a.n];
     const img = f ? this.io.himg?.(a.s === 'th' ? f.th : f.img) : null;
@@ -730,7 +742,7 @@ export async function sharePicRoute(req: Request, allowed: string, get: (a: Shar
   return picRoute(req, corsOf(origin, allowed) ?? {}, sharePicOf(url.pathname, url.searchParams.get('s')), {
     shut: () => (stop?.shut ? 503 : (gate?.(ipOf(req)) ?? null)),
     get: async (a) => {
-      const r = await get(a);
+      const r = await get({ ...a, ip: ipOf(req) });
       if (r.status === 200) return r;
       if ('spent' in r && r.spent) stop?.spent();
       return r.status === 404 ? null : 'busy';

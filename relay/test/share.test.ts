@@ -642,16 +642,29 @@ describe('the friends’ day (ShareCore: every share’s reads and photos togeth
     expect(api(KEY_A, 'share_list').today).toEqual({ n: 1, max: 10 });
   });
 
-  it('put in batches (every 10th request, 30 s after the last put, the day’s turn): a restart undercounts by at most 9; reads, misses and photos alike (default 5,000)', async () => {
+  it('a scanner spends nothing: unknown tokens\' reads and photos never charge the day; a network\'s photo misses past 20 an hour busy, uncharged', async () => {
+    mk(50);
+    for (let i = 0; i < 100; i++) await read('B'.repeat(21) + String.fromCharCode(65 + (i % 26)), { ip: `10.9.${i}.1` });
+    expect(api(KEY_A, 'share_list').today).toEqual({ n: 0, max: 50 });
+    const miss = () => store.share.pic({ t: 'C'.repeat(22), key: 'ono-yama', n: 0, s: 'th', ip: '203.0.113.9' });
+    for (let i = 0; i < 20; i++) expect(miss().status).toBe(404);
+    expect(miss()).toEqual({ status: 503 });
+    expect(api(KEY_A, 'share_list').today).toEqual({ n: 0, max: 50 });
+    // (the real links still read)
+    expect((await read(make().token, { ip: '192.0.2.30' })).status).toBe(200);
+  });
+
+  it('put in batches (every 10th request, 30 s after the last put, the day’s turn): a restart undercounts by at most 9; reads and photos alike, a miss never (default 5,000)', async () => {
     mk();
     const a = make(), t = makeT();
     await reads(a.token, 3);
     await read('A'.repeat(22), { ip: '192.0.2.5' });
     store.share.pic({ t: t.token, key: 'ono-yama', n: 0, s: 'th' });
-    // (the day's first put only: 5 requests, none a 10th, all within 30 s)
+    // (the day's first put only: 4 counted (the unknown token's read never: R9c M1), none a 10th, all within 30 s)
     expect(puts).toBe(1);
     expect(kv.get('share_day')).toMatchObject({ day: '2026-11-20', n: 0, w: 0 });
-    await reads(a.token, 5, (i) => `198.51.101.${i}`);
+    expect(api(KEY_A, 'share_list').today).toEqual({ n: 4, max: 5000 });
+    await reads(a.token, 6, (i) => `198.51.101.${i}`);
     expect(puts).toBe(2);
     expect(kv.get('share_day')).toMatchObject({ n: 10 });
     await reads(a.token, 9, (i) => `198.51.102.${i}`);
@@ -747,7 +760,7 @@ describe('the Worker’s side of the friends’ routes (sharePicRoute, ShareStop
   it('serves the record’s picture, cached a day privately; an <img> (no Origin) or the friends’ origins (CORS); another origin 403', async () => {
     const res = await sharePicRoute(get(`/share/p/${T}/ono-yama/3?s=full`), SHARE_ORIGINS, picture);
     expect([res.status, res.headers.get('Cache-Control'), res.headers.get('Content-Type'), [...new Uint8Array(await res.arrayBuffer())]]).toEqual([200, 'private, max-age=86400', 'image/webp', [1, 2, 3]]);
-    expect(picture).toHaveBeenCalledWith({ t: T, key: 'ono-yama', n: 3, s: 'full' });
+    expect(picture).toHaveBeenCalledWith({ t: T, key: 'ono-yama', n: 3, s: 'full', ip: '203.0.113.7' });
     const cors = await sharePicRoute(get(`/share/p/${T}/u1/0?s=th`, { origin: 'https://umeway.github.io' }), SHARE_ORIGINS, picture);
     expect([cors.status, cors.headers.get('Access-Control-Allow-Origin')]).toEqual([200, 'https://umeway.github.io']);
     expect((await sharePicRoute(get(`/share/p/${T}/u1/0?s=th`, { origin: 'https://evil.example' }), SHARE_ORIGINS, picture)).status).toBe(403);

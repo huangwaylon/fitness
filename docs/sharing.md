@@ -83,8 +83,9 @@ builds the fitness commit live on island-fund.pages.dev (`robots.txt`: `Disallow
 
 ## Guardrails
 All cheap in Durable Object writes (`relay/src/share.ts`, `relay/src/gate.ts`):
-- **The friends' day:** every `POST /share`, `/share/mark` and `GET /share/p` reaching the record, all shares
-  together, at most **5,000 a Tokyo day** (`SHARE_DAY_MAX`, also a var), kept in the record's `storage.kv`
+- **The friends' day:** every `POST /share`, `/share/mark` and `GET /share/p` of a live link (an unknown, ended or
+  turned-off token never spends it; a network's photo misses past 20 an hour busy), all shares together, at most
+  **5,000 a Tokyo day** (`SHARE_DAY_MAX`, also a var), kept in the record's `storage.kv`
   (`share_day`) in batches: every 10th request, 30 s after the last put, at a budget's reach and the day's turn (a
   restart undercounts by ≤ 9). Past it: 503 busy, and the Worker's isolate shuts both routes until Tokyo's next
   midnight (`ShareStop`). Reached: one warn `share.budget` and `/health/log`'s `shareFull` (health.yml alerts).
