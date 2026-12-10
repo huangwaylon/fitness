@@ -5,13 +5,14 @@
 import type { RenderAnswer, RenderAsk, RenderWhat } from './render.worker.ts';
 
 const IDLE_MS = 15_000, STALL_MS = 8000;
-let worker: Worker | null = null, broken = false, listening = false, seq = 0;
+let worker: Worker | null = null, broken = false, seq = 0;
 let idle: ReturnType<typeof setTimeout> | undefined, stall: ReturnType<typeof setTimeout> | undefined;
 const asks = new Map<number, (r: { data: Float32Array; rate: number } | null) => void>();
 
 function stop(): void {
   clearTimeout(idle);
   clearTimeout(stall);
+  if (worker) document.removeEventListener('visibilitychange', onHide);
   worker?.terminate();
   worker = null;
   for (const done of asks.values()) done(null);
@@ -44,8 +45,7 @@ export function renderOff(what: RenderWhat): Promise<{ data: Float32Array; rate:
       else idle = setTimeout(stop, IDLE_MS);
     };
     worker.onerror = fail;
-    if (!listening) document.addEventListener('visibilitychange', onHide);
-    listening = true;
+    document.addEventListener('visibilitychange', onHide);
   }
   clearTimeout(idle);
   if (!asks.size) stall = setTimeout(fail, STALL_MS);

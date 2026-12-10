@@ -83,15 +83,18 @@ export function roomScreen(camera: Camera, canvas: HTMLCanvasElement) {
   const v = new Vector3(), ndc = new Vector2();
   let box: DOMRect | null = null;
   const moved = () => void (box = null);
-  const ac = new AbortController(), ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(moved);
+  const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(moved);
   ro?.observe(canvas);
-  if (typeof window !== 'undefined') {
-    const o = { capture: true, passive: true, signal: ac.signal };
-    window.addEventListener('scroll', moved, o);
-    window.addEventListener('resize', moved, o);
-    window.visualViewport?.addEventListener('scroll', moved, o);
-    window.visualViewport?.addEventListener('resize', moved, o);
-  }
+  // (each taken off by name in dispose: the leak specs count removeEventListener's, e2e/memory.ts)
+  const on = (add: boolean) => {
+    if (typeof window === 'undefined') return;
+    const vv = window.visualViewport, o = { capture: true, passive: true };
+    for (const t of [window, vv] as const) for (const type of ['scroll', 'resize']) {
+      if (add) t?.addEventListener(type, moved, o);
+      else t?.removeEventListener(type, moved, o);
+    }
+  };
+  on(true);
   const rect = () => (box ??= canvas.getBoundingClientRect());
   /** The point projected (three's normalised device coordinates, in `v`). */
   const ndcOf = (x: number, y: number, z: number) => v.set(x, y, z).project(camera);
@@ -119,7 +122,7 @@ export function roomScreen(camera: Camera, canvas: HTMLCanvasElement) {
       ray.setFromCamera(ndc, camera);
     },
     dispose(): void {
-      ac.abort();
+      on(false);
       ro?.disconnect();
     }
   };

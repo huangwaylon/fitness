@@ -42,7 +42,7 @@ describe("a room's screen", () => {
   });
   it('reads the canvas’s box once, not each ask (the bubbles’ every frame); again once it may have moved', () => {
     const on: Record<string, () => void> = {};
-    vi.stubGlobal('window', { addEventListener: (t: string, f: () => void) => (on[t] = f) });
+    vi.stubGlobal('window', { addEventListener: (t: string, f: () => void) => (on[t] = f), removeEventListener: (t: string) => delete on[t] });
     let reads = 0, top = 50;
     const c = { getBoundingClientRect: () => (reads++, { left: 100, top, width: 400, height: 200 }) } as unknown as HTMLCanvasElement;
     try {
@@ -55,6 +55,7 @@ describe("a room's screen", () => {
       expect(sc.client(0, 0, 0)).toEqual([300, -100]);
       expect(reads).toBe(2);
       sc.dispose();
+      expect(on).toEqual({}); // (each taken off by name)
     } finally {
       vi.unstubAllGlobals();
     }
