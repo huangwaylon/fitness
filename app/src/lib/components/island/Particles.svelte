@@ -6,7 +6,7 @@
   // things, no DOM.
   import type { Season } from '#lib/ui-state/theme.svelte.ts';
   import type { Foliage } from '#lib/ui-state/season.ts';
-  import { eventsAt, type Tod } from './scene.ts';
+  import { eventsAt, type Tod } from '#lib/world/scene.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import { scenePreview } from '#lib/ui-state/preview.svelte.ts';
   import { useWorld } from './camera.svelte.ts';

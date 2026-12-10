@@ -16,7 +16,7 @@
   import CoinFlow, { type Flight } from './CoinFlow.svelte';
   import { localKV, readJson, SCENE, writeJson } from '#lib/sync/storage.ts';
   import { cue } from '#lib/sound/cues.ts';
-  import { FRUIT_SPOTS, fruitLean } from './scene.ts';
+  import { FRUIT_SPOTS, fruitLean } from '#lib/world/scene.ts';
   import { site } from './site.svelte.ts';
   import { GOAL_TREES } from '#lib/world/world.ts';
   import { live } from './camera.svelte.ts';

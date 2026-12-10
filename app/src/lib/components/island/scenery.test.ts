@@ -8,7 +8,7 @@ import {
   BUILDINGS, CENTRE_STAGE, CLIFF, DECOR_SLOTS, DIG_SPOTS, FLOWERS, GOAL_TREES, HEDGE_XS, HEDGE_Z, HOMES, LAWN_SPOTS, PATHS, POND, ROCK, SCENERY, SPRING, TAPE_DECK,
   flowerById, riverNear, inOval, onGrass, onLand, type Pt
 } from '#lib/world/world.ts';
-import { WILD, flowerModel, sceneryKey, wildFlower } from './scene.ts';
+import { WILD, flowerModel, sceneryKey, wildFlower } from '#lib/world/scene.ts';
 import { hybridsOf } from '#lib/world/care.ts';
 import MODELS from '../world3d/assets.json';
 import { route, walkGeo } from '#lib/world/walkGraph.ts';

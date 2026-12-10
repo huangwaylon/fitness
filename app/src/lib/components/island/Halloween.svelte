@@ -7,7 +7,7 @@
   // view that a control covers isn't shown). Jack is a visitor (visitor.svelte.ts).
   import { untrack } from 'svelte';
   import { clearAt, guardsU, stageGeo } from './placement.ts';
-  import { PUMPKIN_U } from './scene.ts';
+  import { PUMPKIN_U } from '#lib/world/scene.ts';
   import { useWorld } from './camera.svelte.ts';
   import { probe, thing } from '../world3d/things3.ts';
   import { CAMPSITE, onLayout, type Pt } from '#lib/world/world.ts';

@@ -35,7 +35,7 @@
   import { sitLook } from '../island/sitting.ts';
   import { decorOf } from '../island/decor.svelte.ts';
   import { CAMPSITE, GOAL_TREES, SEAT_DROP, TREE_H } from '#lib/world/world.ts';
-  import { charInView, FIRE_AT, GLOW_AT, PUMPKIN_U, VILLAGER, type Tod } from '../island/scene.ts';
+  import { charInView, FIRE_AT, GLOW_AT, PUMPKIN_U, VILLAGER, type Tod } from '#lib/world/scene.ts';
   import { stepHeld } from '../island/clouds.ts';
   import { dayFindKeys } from '#lib/world/dayModels.ts';
   import { islandSeed } from '#lib/world/devHooks.ts';

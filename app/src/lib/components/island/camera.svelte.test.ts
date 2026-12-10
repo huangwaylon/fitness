@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ISLAND_BEND_R, World, horizonGuess } from './camera.svelte.ts';
 import type { Proj3 } from '../world3d/types.ts';
-import { charInView, VILLAGER } from './scene.ts';
+import { charInView, VILLAGER } from '#lib/world/scene.ts';
 import type { At } from '../world3d/engine.ts';
 
 /** A flat camera: a world point (x, z) at (x, z) px, `lift` up the screen, a unit a px; behind it past z 2000. */

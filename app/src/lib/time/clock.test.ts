@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dayKey, jst, minuteTimer } from './clock.ts';
-import { eventsAt } from '#lib/components/island/scene.ts';
+import { eventsAt } from '#lib/world/scene.ts';
 
 // Whatever the device's zone (CI runs in UTC), the scene reads Tokyo wall-clock time, like the model.
 describe('scene clock in Tokyo time', () => {

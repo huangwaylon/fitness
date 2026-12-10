@@ -16,7 +16,7 @@ import { perches, waterAt, type Water } from '#lib/world/critterBits.ts';
 import { clamp } from '#lib/math.ts';
 import { FLOWERS, layoutNav, surfaceAt, type FreshWhere } from '#lib/world/world.ts';
 import { walkable } from '#lib/layout/nav.ts';
-import { FLOWER_U } from './scene.ts';
+import { FLOWER_U } from '#lib/world/scene.ts';
 import { coastOf } from '#lib/world/coast.ts';
 import { site } from './site.svelte.ts';
 

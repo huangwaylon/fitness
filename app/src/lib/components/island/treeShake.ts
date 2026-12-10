@@ -21,7 +21,7 @@ import { SPIDER_HOURS, inHours } from '#lib/world/critterBits.ts';
 import { GOAL_TREES, SCENERY, TREE_H, offBuildingsAt, onBuildingAt, surfaceAt } from '#lib/world/world.ts';
 import { ISLAND_SEED, dayRand } from '#lib/world/daySeed.ts';
 import { site } from './site.svelte.ts';
-import { FRUIT_SPOTS, fruitLean } from './scene.ts';
+import { FRUIT_SPOTS, fruitLean } from '#lib/world/scene.ts';
 import { seeded } from '#lib/random.ts';
 
 export { NEST_GAP_MS };

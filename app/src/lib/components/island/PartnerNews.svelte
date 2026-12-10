@@ -9,7 +9,7 @@
   import { livePos } from '../motion/director.svelte.ts';
   import { actorOf } from '#lib/ui-state/cast.ts';
   import { stageGeo } from './placement.ts';
-  import { VILLAGER } from './scene.ts';
+  import { VILLAGER } from '#lib/world/scene.ts';
   import { onDestroy } from 'svelte';
 
   let { scene }: { scene?: HTMLElement } = $props();

@@ -5,7 +5,7 @@
 // glitter for the rest of the day, a 3D glint every 4–6 s, out of step between flowers) and their list for the
 // critters (a ladybug sits on a head), a new hybrid's greeting (a sparkle and a line, once a phone) and the e2e's hooks (Island3D: scenery's look and watered, box; ?hit's overlay).
 import type { Season } from '#lib/ui-state/theme.svelte.ts';
-import { FLOWER_U, flowerModel, flowerScale, wildFlower } from './scene.ts';
+import { FLOWER_U, flowerModel, flowerScale, wildFlower } from '#lib/world/scene.ts';
 import { FLOWERS, type Flower } from '#lib/world/world.ts';
 import { site } from './site.svelte.ts';
 import type { World } from './camera.svelte.ts';

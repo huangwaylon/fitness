@@ -8,7 +8,7 @@ import type { Put } from '#lib/sync/world-day.ts';
 import { BUGS, pickBug } from '#lib/world/critters.ts';
 import { CATCH_LINES } from '#lib/world/catchLines.ts';
 import { SCENERY, surfaceAt } from '#lib/world/world.ts';
-import { FRUIT_SPOTS, fruitLean } from './scene.ts';
+import { FRUIT_SPOTS, fruitLean } from '#lib/world/scene.ts';
 import { site } from './site.svelte.ts';
 import type { Shake } from '#lib/sync/world-day.ts';
 

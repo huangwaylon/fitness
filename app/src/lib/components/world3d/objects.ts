@@ -5,7 +5,7 @@
 import ISLAND_MODELS from '#lib/world/models.json' with { type: 'json' };
 import W3D from './models.json' with { type: 'json' };
 import { DECOR_U, TREE_H, WORLD_2D } from '#lib/world/world.ts';
-import { TREE_FRUIT, TREE_FRUIT_U, flowerModel, hedgePair, wildFlower } from '../island/scene.ts';
+import { TREE_FRUIT, TREE_FRUIT_U, flowerModel, hedgePair, wildFlower } from '#lib/world/scene.ts';
 import type { Piece } from '#lib/world/fixedDecor.ts';
 import { assetFor } from './assets.ts';
 import { keyModel, modelBounds } from './models3d.ts';

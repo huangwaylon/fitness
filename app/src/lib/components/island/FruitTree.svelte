@@ -37,7 +37,7 @@
   import { islandDay } from './ambientClock.ts';
   import { goalMark, todayPct } from '#lib/world/progress.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { FRUIT_SPOTS, fruitLean, FRUIT_U, OAK_AR, TREE, TREE_FRUIT } from './scene.ts';
+  import { FRUIT_SPOTS, fruitLean, FRUIT_U, OAK_AR, TREE, TREE_FRUIT } from '#lib/world/scene.ts';
   import { useWorld } from './camera.svelte.ts';
   import { probe, tap as tap3, thing, type Tap3 } from '../world3d/things3.ts';
   import { GOLD_ART, fruitDay, fruitGoods, fruitId, fruitMet, greyAt, markDropped, markPicked, stageOf, type TreeFruit } from '#lib/world/fruitDay.ts';

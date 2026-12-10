@@ -12,7 +12,7 @@
   import { firstConfetti } from '#lib/world/birthday.ts';
   import { sceneSfx } from './sceneTaps.ts';
   import { timers } from './timers.ts';
-  import { VILLAGER } from './scene.ts';
+  import { VILLAGER } from '#lib/world/scene.ts';
   import { fx3d } from './to3d.svelte.ts';
 
   let { view, people, date }: { view: WeekView; people: PersonId[]; date: string } = $props();

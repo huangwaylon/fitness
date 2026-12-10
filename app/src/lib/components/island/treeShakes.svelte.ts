@@ -39,7 +39,7 @@ import { recordFind, recordGoods } from '#lib/store/actions.ts';
 import { world } from '#lib/store/world.svelte.ts';
 import { caught, lying, taken } from '#lib/sync/world-day.ts';
 import type { Drop, Pt } from '#lib/contract/live-protocol.ts';
-import { VILLAGER } from './scene.ts';
+import { VILLAGER } from '#lib/world/scene.ts';
 import { OVER, type World } from './camera.svelte.ts';
 import { probe, tap, thing, type Tap3 } from '../world3d/things3.ts';
 import { sceneSfx } from './sceneTaps.ts';

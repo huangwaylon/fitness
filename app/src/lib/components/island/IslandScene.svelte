@@ -57,7 +57,7 @@
   import { lookOf as wornOf } from '#lib/store/look.ts';
   import type { Look as Worn } from '#lib/contract/look.ts';
   import { IslandLife } from './islandLife.svelte.ts';
-  import { VILLAGER, charInView, eventsAt, wildFlower, type Tod } from './scene.ts';
+  import { VILLAGER, charInView, eventsAt, wildFlower, type Tod } from '#lib/world/scene.ts';
   import type { At } from '../world3d/engine.ts';
   import { ARCH, CENTRE_STAGE, DECOR_SLOTS, FLOWERS, GOAL_TREES, HOMES, SCENERY, flowerById, seatAt, surfaceAt, worldGen, BUILDINGS, type BuildingId } from '#lib/world/world.ts';
   import { guestSpot, doorAt, partnerOnline } from '#lib/world/buildings.ts';

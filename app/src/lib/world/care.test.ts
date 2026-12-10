@@ -3,7 +3,7 @@ import { hybridsOf, HYBRID_ODDS, MAX_WEEDS, hybridFor, rockTap, weedsAt } from '
 import { DIG_SPOTS, LAWN, digSpots, layoutSpots, useSpots } from './beach.ts';
 import { defaultLayout } from '#lib/layout/model.ts';
 import { mulberry32 } from '#lib/random.ts';
-import { WILD } from '../components/island/scene.ts';
+import { WILD } from './scene.ts';
 import { assetFor } from '../components/world3d/assets.ts';
 
 const H = 3_600_000;

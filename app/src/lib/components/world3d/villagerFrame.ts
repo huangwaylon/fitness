@@ -8,7 +8,7 @@ import { isMark, reactionArt, villagerEmote } from '#lib/art.ts';
 import type { VillagerActor } from '#lib/ui-state/cast.ts';
 import { BITE_WINDOW_MS } from '#lib/world/fishing.ts';
 import { actors, livePos } from '../motion/director.svelte.ts';
-import { VILLAGER } from '../island/scene.ts';
+import { VILLAGER } from '#lib/world/scene.ts';
 import type { fxLog } from '../island/probe.ts';
 import type { Island3 } from './engine.ts';
 import type { Villagers3 } from './villagers.ts';

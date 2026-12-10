@@ -9,7 +9,7 @@
   // every world thing. (The balloon present flies over the island in 3D: balloon.svelte.ts.)
   import Clouds from './Clouds.svelte';
   import { holdLoop } from './clouds.ts';
-  import type { Tod } from './scene.ts';
+  import type { Tod } from '#lib/world/scene.ts';
 
   interface Props {
     tod: Tod;

@@ -36,7 +36,7 @@ import { sceneSfx } from './sceneTaps.ts';
 import { place } from './placement.ts';
 import { hookOneOf } from '#lib/world/devHooks.ts';
 import { presence, turnTo } from './avatar.ts';
-import { VILLAGER } from './scene.ts';
+import { VILLAGER } from '#lib/world/scene.ts';
 import { site } from './site.svelte.ts';
 import type { World } from './camera.svelte.ts';
 import { figure, probe, thing } from '../world3d/things3.ts';

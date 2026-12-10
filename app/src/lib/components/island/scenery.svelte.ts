@@ -11,7 +11,7 @@ import type { Foliage } from '#lib/ui-state/season.ts';
 import { BUILDINGS, HEDGE_XS, HEDGE_Z, type BuildingId, type Scenery } from '#lib/world/world.ts';
 import type { Piece } from '#lib/world/fixedDecor.ts';
 import type { SaySpeaker } from '#lib/world/say.ts';
-import { FIRE_AT, hedgePair, sceneryKey, type Tod } from './scene.ts';
+import { FIRE_AT, hedgePair, sceneryKey, type Tod } from '#lib/world/scene.ts';
 import { sceneSfx } from './sceneTaps.ts';
 import type { World } from './camera.svelte.ts';
 import { tap, thing, type Tap3 } from '../world3d/things3.ts';

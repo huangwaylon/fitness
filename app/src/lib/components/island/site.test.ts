@@ -7,7 +7,7 @@ import { MID_X, extentOf, opsBetween } from '#lib/layout/model.ts';
 import { resizeEdge, withTiles } from '#lib/layout/resize.ts';
 import { layout } from '#lib/store/layout.svelte.ts';
 import { site } from './site.svelte.ts';
-import { fruitLean, FRUIT_LEAN } from './scene.ts';
+import { fruitLean, FRUIT_LEAN } from '#lib/world/scene.ts';
 import { sceneryTrees } from './treeShake.ts';
 
 class Mem implements KV {

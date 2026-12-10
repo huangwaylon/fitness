@@ -14,7 +14,7 @@
   // that earned them and three coins hop from there into the leaf, one after another (NH's bell pickup: a short arc,
   // a little spin, no trail). Each flight calls `onland` once its last coin is in, so the leaf can squash. In stage units (the stage is the container).
   //   <CoinFlow flights={[{ id: 1, from: [120, 180], bells: 150, delay: 0 }]} to={[195, 140]} onland={(id) => …} />
-  import { u } from '../island/scene.ts';
+  import { u } from '#lib/world/scene.ts';
   import { formatBells } from '#lib/i18n/index.ts';
   import { coinStep, cue } from '#lib/sound/cues.ts';
 

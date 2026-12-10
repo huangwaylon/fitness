@@ -346,6 +346,27 @@ describe('weight is never rewarded', () => {
   });
 });
 
+describe('world3d\'s modules and the island (R3 M7, R9a-M30)', () => {
+  it('reach into island/ and tent/ only where accepted: the e2e probe\'s types, the seats, the play and K.K.\'s stool, the layout sync, the room packs', () => {
+    // (Island3D.svelte is the island's 3D view and reads the island's state by design; the scene's sizes and season
+    // tables live in lib/world/scene.ts, so no module needs island/ for them)
+    const ACCEPTED: Record<string, string[]> = {
+      'outdoorModels.ts': ['tent/roomPacks.ts'],
+      'pick3d.ts': ['island/probe.ts'],
+      'objects.ts': ['island/kkSlider.ts'],
+      'villagers.ts': ['tent/playPose.ts', 'island/islandPlay.ts', 'island/site.svelte.ts', 'island/sitting.ts'],
+      'villagerFrame.ts': ['island/probe.ts']
+    };
+    const W3 = join(LIB, 'components/world3d');
+    const got: Record<string, string[]> = {};
+    for (const f of readdirSync(W3).filter((n) => n.endsWith('.ts') && !n.endsWith('.test.ts'))) {
+      const hits = [...readFileSync(join(W3, f), 'utf8').matchAll(/from '\.\.\/((?:island|tent)\/[^']+)'/g)].map((m) => m[1]);
+      if (hits.length) got[f] = [...new Set(hits)].sort();
+    }
+    expect(got).toEqual(Object.fromEntries(Object.entries(ACCEPTED).map(([k, v]) => [k, [...v].sort()])));
+  });
+});
+
 describe('scenery is never rewarded', () => {
   it('model/bells.ts and scoring/* never import model/finds.ts (the ずかん) or the island scenery, even indirectly', () => {
     const finds = join(LIB, 'model/finds.ts');

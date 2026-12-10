@@ -42,7 +42,7 @@ import { clearAt, guardsU, stageGeo } from './placement.ts';
 import { zodiacOf } from '#lib/world/beach.ts';
 import { hook, hookFlag, islandSeed } from '#lib/world/devHooks.ts';
 import { meetVisitor, turnTo, presence, strollRoute, villagerFree, visitorRoute, visitorWalkable } from './avatar.ts';
-import { VILLAGER } from './scene.ts';
+import { VILLAGER } from '#lib/world/scene.ts';
 import { BUILDINGS, CENTRE_STAGE } from '#lib/world/world.ts';
 import { site } from './site.svelte.ts';
 import type { World } from './camera.svelte.ts';

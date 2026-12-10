@@ -31,7 +31,7 @@
   import type { KK } from './kk.svelte.ts';
   import type { Prop } from './deck.svelte.ts';
   import { STREAK_MS, WISH_MS, inStarHours, nextShowerMs, showerPlan, streakPath } from '#lib/world/stars.ts';
-  import { BUSH_U, FLOWER_U, wildFlower, type Tod } from './scene.ts';
+  import { BUSH_U, FLOWER_U, wildFlower, type Tod } from '#lib/world/scene.ts';
   import { ARCH, DECOR_SLOTS, FLOWERS, HEDGE_XS, HEDGE_Z, SCENERY, flowerById, type BuildingId, type Flower } from '#lib/world/world.ts';
   import { hitWorld, petalOf, sceneSfx, type SceneHit } from './sceneTaps.ts';
   import { OVER, useWorld } from './camera.svelte.ts';
