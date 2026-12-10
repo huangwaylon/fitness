@@ -7,7 +7,7 @@
   import { flushSync, onMount, tick, untrack } from 'svelte';
   import { type FinConfig, type FinEntry, type FinType } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
-  import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
+  import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import { entryTitle, fieldLabel, splitText } from './labels.ts';
   import Icon from '../../ui/Icon.svelte';
   import type { PersonId } from '#lib/types.ts';
@@ -119,7 +119,7 @@
   edit.ops = ops;
 
   // ---- column widths (a header's grip; kept on this computer) ----
-  const WKEY = 'island.money.desk.cols';
+  const WKEY = DEVICE.moneyDeskCols;
   // (fits 1024px wide with no sideways scroll: the memo and the category give way)
   const DEF: Record<string, string> = { d: '100px', desc: 'minmax(140px, 1fr)', cat: '150px', payer: '96px', ps: '88px', amt: '104px', del: '80px', bal: '112px', id: '280px' };
   let widths = $state<Record<string, number>>(readJson<Record<string, number>>(localKV(), WKEY) ?? {});

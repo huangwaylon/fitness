@@ -2,6 +2,7 @@
   // The month's spending: 支出, ひとりあたり as a meter with each person's line (負担 | 支払い: a small segmented control,
   // remembered on the device),
   // and カテゴリー別 as a donut (view.ts donutSlices) with its legend. Nothing when the month spent nothing.
+  import { DEVICE, localKV, readRaw, writeRaw } from '#lib/sync/storage.ts';
   import Phrases from '../ui/Phrases.svelte';
   import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
@@ -18,21 +19,11 @@
   let { total, byCat, paid, share, people }: Props = $props();
   const uid = $props.id();
 
-  const KEY = 'island.money.summary';
-  let showPaid = $state((() => {
-    try {
-      return globalThis.localStorage?.getItem(KEY) === 'paid';
-    } catch {
-      return false;
-    }
-  })());
+  let showPaid = $state(readRaw(localKV(), DEVICE.moneySummary) === 'paid');
   function pick(paid: boolean) {
     showPaid = paid;
-    try {
-      localStorage.setItem(KEY, showPaid ? 'paid' : 'share');
-    } catch {
-      /* private mode: this visit only */
-    }
+    // (private mode: this visit only)
+    writeRaw(localKV(), DEVICE.moneySummary, showPaid ? 'paid' : 'share');
   }
   const totals = $derived(showPaid ? paid : share);
 

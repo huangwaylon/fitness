@@ -10,6 +10,7 @@ import { parseConfig, postAct, type ActReply, type GymConfig } from '#lib/gym/co
 import { predictAll, withBase } from '#lib/gym/calendar.ts';
 import type { ActInput } from '#lib/gym/contract.ts';
 import { refresh } from './summary.svelte.ts';
+import { LIVE, localKV, readJson, remove, writeJson } from '#lib/sync/storage.ts';
 
 interface Act { input: ActInput; undoable: boolean }
 /** What the page does with an answer (it took the config already: `acts.confirmed`). */
@@ -17,21 +18,11 @@ export type OnAnswer = (q: Act, r: ActReply, was: GymConfig) => void;
 
 /** localStorage: the settings last answered, shown at once on ジム's next open (offline, a hung network: the calendar
  *  without waiting; the bot's `stale` answer guards an act made on an old copy); dropped with them (`hide`). */
-const KEPT = 'island.gymConfig';
-function kept(): GymConfig | null {
-  try {
-    return parseConfig(JSON.parse(localStorage.getItem(KEPT) ?? 'null'));
-  } catch {
-    return null;
-  }
-}
+const kept = (): GymConfig | null => parseConfig(readJson(localKV(), LIVE.gymConfig));
+/** (no store: shown from the network only) */
 function keep(c: GymConfig | null): void {
-  try {
-    if (c) localStorage.setItem(KEPT, JSON.stringify(c));
-    else localStorage.removeItem(KEPT);
-  } catch {
-    /* (shown from the network only) */
-  }
+  if (c) writeJson(localKV(), LIVE.gymConfig, c);
+  else remove(localKV(), LIVE.gymConfig);
 }
 
 /** (raw: a config is replaced whole, never deep-proxied) */

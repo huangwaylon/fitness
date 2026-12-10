@@ -14,7 +14,7 @@
   import { decodeBytes, parseTable } from '#lib/contract/table.ts';
   import type { Ledger } from '#lib/finance/ledger.ts';
   import { percentBp } from '#lib/finance/money.ts';
-  import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
+  import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
   import type { PersonId } from '#lib/types.ts';
   import type { Batch } from './batches.ts';
   import BankImport from './BankImport.svelte';
@@ -47,7 +47,7 @@
   let { ledger, names, me, send, onshow, say, bank, readRun, current, onexcluded, rules, onrules, rowsToday }: Props = $props();
 
   /** The import's default split on this device (the payer's share, basis points). */
-  const SPLIT_KEY = 'island.money.importSplit';
+  const SPLIT_KEY = DEVICE.moneyImportSplit;
   /** A file at most (bytes): years of a bank's lines are far under. */
   const FILE_MAX = 5_000_000;
   const FORMATS = FORMAT_NAMES;

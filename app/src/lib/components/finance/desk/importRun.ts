@@ -3,14 +3,14 @@
 // is: its groups taken are in the record's fin_log under the run), and the last run put back (batches.ts undoRun over
 // its fin_log rows). The sending and the storage are the caller's (injected). Pure but for them.
 import type { FinLogRow } from '#lib/contract/finance.ts';
-import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
+import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { undoRun, type Batch } from './batches.ts';
 
 type Send = (b: Batch) => Promise<{ ok: boolean; error?: string }>;
 type Data = Record<string, unknown>;
 
 /** The last run sent from this computer (Undo import, after a reload too). */
-const RUN_KEY = 'island.money.lastRun';
+const RUN_KEY = DEVICE.moneyLastRun;
 export const lastRunKept = (): string | null => readJson<string>(localKV(), RUN_KEY);
 export const keepLastRun = (run: string | null): void => void writeJson(localKV(), RUN_KEY, run);
 

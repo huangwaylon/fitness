@@ -65,7 +65,10 @@ export const LIVE = {
   calMe: 'island.calMe',
   /** `1`: お金's /money page was let go here (この端末を外す in a browser tab, which shares this storage with the island:
    *  components/finance/standalone.svelte.ts) — it asks for a code again, the island's key left as it was. */
-  moneyOff: 'island.moneyOff'
+  moneyOff: 'island.moneyOff',
+  /** localStorage: ジム's settings as the bot last answered (components/bots/gymActs.svelte.ts), shown at once on its next
+   *  open; dropped with them. */
+  gymConfig: 'island.gymConfig'
 } as const;
 
 export const DEMO = {
@@ -112,6 +115,15 @@ export const DEVICE = {
   /** localStorage: `ja` / `en`: お金's own language on this device (its 設定 → 言語; moneyLocale), apart from the island's:
    *  the island's sheet and the /money app share it where they share storage. */
   moneyLocale: 'island.money.locale',
+  /** localStorage, raw: お金's colour (`indigo`…: finance/accent.svelte.ts), read by both its views. */
+  moneyAccent: 'island.money.accent',
+  /** localStorage, raw: `paid` | `share`, the summary card's view (finance/SummaryCard.svelte). */
+  moneySummary: 'island.money.summary',
+  /** localStorage: the desk's import split (a breakpoint: desk/ImportPanel.svelte), its columns' widths
+   *  (desk/EntryTable.svelte), its last import run (desk/importRun.ts). */
+  moneyImportSplit: 'island.money.importSplit',
+  moneyDeskCols: 'island.money.desk.cols',
+  moneyLastRun: 'island.money.lastRun',
   /** localStorage: `[text…]`: my own phrases for my villager's balloon, the last few, newest first (world/say.ts). */
   says: 'island.says',
   /** localStorage: `[code…]`: the tent's pieces I picked last, newest first (tent/TentEdit.svelte's さいきん tab). */
@@ -239,6 +251,10 @@ export const DEVICE = {
 
 /** sessionStorage: this tab's own small keys about the app's builds (not data: lost, a reload or a guard only resets). */
 export const SESSION = {
+  /** お金's key for this tab alone (finance/pair.ts: このセッションだけ, gone with the tab). */
+  moneyKey: 'island.money.sessionKey',
+  /** The LINE menu's link key for ジム's page, this tab's (lib/gym/linkKey.ts; gym/early.ts inlines the same name). */
+  gymLink: 'island.gymLink',
   /** When the app was last hidden (ms; ui-state/update.svelte.ts freshUntil: a return after AWAY_MS is a safe moment; the e2e
    *  back-dates it). */
   hiddenAt: 'island.tabHiddenAt',
@@ -404,6 +420,15 @@ export function writeRaw(kv: KV | null, k: string, v: string): boolean {
   } catch (e) {
     reportStorageProblem(e);
     return false;
+  }
+}
+
+/** A raw string as stored (no JSON: a key kept as plain text, お金's accent and summary), null for none or no store. */
+export function readRaw(kv: KV | null, k: string): string | null {
+  try {
+    return kv?.getItem(k) || null;
+  } catch {
+    return null;
   }
 }
 

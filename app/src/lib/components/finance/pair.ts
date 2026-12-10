@@ -2,7 +2,7 @@
 // for a member's key, kept on this device (localStorage, the island's own key in a browser tab) or for this tab only
 // (sessionStorage). In a browser tab the island's key is never removed: /money lets go of it with LIVE.moneyOff.
 import { post } from '#lib/sync/transport.ts';
-import { LIVE, getKey, getStoredMe, localKV, remove, sessionKV, writeRaw, type KV } from '#lib/sync/storage.ts';
+import { LIVE, SESSION, getKey, getStoredMe, localKV, readRaw, remove, sessionKV, writeRaw } from '#lib/sync/storage.ts';
 import { storeKey } from '#lib/sync/storeKey.ts';
 import { dropEvents, queued } from '#lib/sync/queue.ts';
 import { PEOPLE } from '#lib/config/people.ts';
@@ -25,15 +25,8 @@ export async function redeemCode(code: string): Promise<{ ok: true; me: PersonId
 }
 
 /** sessionStorage: this tab's own key (このセッションだけ: gone with the tab). */
-const TAB_KEY = 'island.money.sessionKey';
-
-const read = (kv: KV | null, k: string): string | null => {
-  try {
-    return kv?.getItem(k) || null;
-  } catch {
-    return null;
-  }
-};
+const TAB_KEY = SESSION.moneyKey;
+const read = readRaw;
 
 /** Whether this page's storage is its own: an iOS home-screen app (`navigator.standalone`). Not `display-mode:
  *  standalone` alone: a desktop browser's installed app shares the browser's storage. */
