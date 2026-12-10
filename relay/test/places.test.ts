@@ -134,6 +134,22 @@ describe('the diff', () => {
     expect(again.status().count).toBe(8);
     expect(counts()).toBe(1);
   });
+  it('the adders\' names are found once and kept with the state: a version bump by the same adders, a wake, never scan for them again', () => {
+    const items = fixtureItems();
+    const calls: string[] = [];
+    const exec = db.sql.exec.bind(db.sql);
+    (db.sql as { exec: typeof exec }).exec = ((q: string, ...b: never[]) => (calls.push(q), exec(q, ...b))) as typeof exec;
+    const scans = () => calls.filter((q) => /DISTINCT adder/.test(q)).length;
+    core.apply(items.slice(0, 6), false);
+    const first = JSON.parse(core.read(null).body) as { people: string[] };
+    expect(scans()).toBe(1);
+    core.apply(items.slice(0, 6).map((i) => ({ ...i, note: `${i.note}!` })), false);
+    core.read(0);
+    const again = new PlacesCore({ sql: db.sql, tx: db.tx, now: () => now, meta: (k) => meta.get(k) ?? null, setMeta: (k, v) => void meta.set(k, v) });
+    expect((JSON.parse(again.read(null).body) as { people: string[] }).people).toEqual(first.people);
+    expect(scans()).toBe(1);
+  });
+
   it('a full read marks the missing gone, and a place back on the list is live again', () => {
     const items = fixtureItems();
     core.apply(items, true);

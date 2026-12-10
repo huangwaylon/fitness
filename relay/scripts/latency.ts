@@ -6,10 +6,10 @@
 //   npm run latency                      (the test copy; N=30 each)
 //   RELAY_URL=wss://… N=50 npm run latency
 import { makeTicket, TICKET_TTL_MS } from '../../app/src/lib/contract/ticket.ts';
-import { Client, smokeKeys, stats, type Msg } from './lib.ts';
+import { Client, smokeKeys, stats, writableTarget, type Msg } from './lib.ts';
 import { DAY_MS, tokyoMidnightAfter } from '../../app/src/lib/contract/tokyo.ts';
 
-const URL_ = process.env.RELAY_URL ?? 'wss://island-fund-relay-test.island-fund-relay.workers.dev/room';
+const URL_ = writableTarget(process.env.RELAY_URL ?? 'wss://island-fund-relay-test.island-fund-relay.workers.dev/room');
 const ORIGIN = 'https://island-fund.pages.dev';
 const N = Number(process.env.N ?? 30);
 

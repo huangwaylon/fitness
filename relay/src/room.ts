@@ -887,8 +887,9 @@ function seqOf(raw: unknown): number | null {
   return kind !== 'ping' && kind !== 'hello' && Number.isInteger(c) && (c as number) > 0 && (c as number) < 1e15 ? (c as number) : null;
 }
 
-/** A message's `kind` for the log (a token: room.drop), `bad` when it has none it could say. */
-function kindOf(raw: unknown): string {
+/** A message's `kind` for the log (a token: room.drop), `bad` when it has none it could say; past MAX_BYTES `big`, never
+ *  parsed. @public (roomObject.ts) */
+export function kindOf(raw: unknown): string {
   if (typeof raw !== 'string') return 'binary';
   if (raw.length > MAX_BYTES) return 'big';
   try {

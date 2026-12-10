@@ -3,9 +3,9 @@
 //   npm run smoke                       (the test copy)
 //   RELAY_URL=wss://… npm run smoke     (another deployment with those keys)
 import { makeTicket, TICKET_TTL_MS } from '../../app/src/lib/contract/ticket.ts';
-import { adminSecret, Client as Socket, placesSecret, sigHeaders, smokeKeys, stats, type Msg } from './lib.ts';
+import { adminSecret, Client as Socket, placesSecret, sigHeaders, smokeKeys, stats, writableTarget, type Msg } from './lib.ts';
 
-const URL_ = process.env.RELAY_URL ?? 'wss://island-fund-relay-test.island-fund-relay.workers.dev/room';
+const URL_ = writableTarget(process.env.RELAY_URL ?? 'wss://island-fund-relay-test.island-fund-relay.workers.dev/room');
 // the app's page (Cloudflare Pages); the old one, GitHub Pages, is refused since 2026-11-05
 const ORIGIN = 'https://island-fund.pages.dev';
 const OLD_ORIGIN = 'https://huangwaylon.github.io';

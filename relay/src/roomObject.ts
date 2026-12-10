@@ -6,7 +6,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { HB_PING, HB_PONG, type Notice, type RecordMark, type Who } from '../../app/src/lib/contract/live-protocol.ts';
 import { wxWetDays } from '../../app/src/lib/contract/wet.ts';
 import { subprotocolOf, TICKET_HEADER } from './auth.ts';
-import { HELLO_MS, RoomCore, SILENT_MS, type Meta, type RoomSaved, type SgRow } from './room.ts';
+import { HELLO_MS, kindOf, RoomCore, SILENT_MS, type Meta, type RoomSaved, type SgRow } from './room.ts';
 import { record, sinkOf, warnOf } from './objects.ts';
 import { errData, errName } from './log.ts';
 import { TOKYO, WX_EMPTY, due, fetchTick, fixture, omUrl, wxHealth, type WxState } from './weather.ts';
@@ -288,12 +288,4 @@ type WxTick = { ok: boolean; fetched: boolean; fail?: string; sent?: boolean; he
 /** The cron's heartbeat (`cronAt`) put this often at most when its tick fetched nothing. */
 const CRON_BEAT_MS = 3_600_000;
 
-/** A message's `kind` (cheaply: the room parses it again), '' when it has none. */
-function kindOf(raw: string): string {
-  try {
-    const k = (JSON.parse(raw) as { kind?: unknown } | null)?.kind;
-    return typeof k === 'string' ? k : '';
-  } catch {
-    return '';
-  }
-}
+

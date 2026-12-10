@@ -42,7 +42,6 @@ function heard(out: unknown): { text: string; words?: { w: string; t0: number; t
 export function sttRoute(req: Request, env: SttEnv): Promise<Response> {
   return aiRoute(req, env, 'stt', async ({ ai, role, done, warm }) => {
     const log = (st: number, inB: number, err?: Parameters<typeof done>[2], body?: object) => done(st, { inB, model: 'turbo' }, err, body);
-    if (Number(req.headers.get('Content-Length') ?? 0) > STT_MAX) return log(413, Number(req.headers.get('Content-Length')), 'too_large');
     const bytes = await readCapped(req, STT_MAX);
     if (!bytes) return log(413, STT_MAX + 1, 'too_large');
     if (!bytes.length) return warm();

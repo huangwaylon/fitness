@@ -14,6 +14,15 @@ export const keysOfFile = (file: string): Record<string, string> =>
 /** The test copy's keys (KEY_C, the guest's, and PLACES_KEY optional): relay/.smoke-keys first, the environment's only
  *  for another deployment (RELAY_URL) or with no file (this Mac's shell exports the production keys, which the test copy
  *  refuses: its first ticketed socket failed, 2026-11-19). */
+/** The writing tools' target (smoke.ts, latency.ts: test rows, kept intents): the test copy or a local relay only, unless
+ *  SMOKE_PROD=1 (`RELAY_URL` at the production Worker with this Mac's exported keys would ingest A's steps for a past
+ *  day over the real ones and put fixtures on the live room: R9c RB-L4). Throws on any other host. */
+export function writableTarget(url: string): string {
+  const host = new URL(url.replace(/^ws/, 'http')).hostname;
+  if (/-test\.|^localhost$|^127\.0\.0\.1$/.test(host) || process.env.SMOKE_PROD === '1') return url;
+  throw new Error(`${host}: not the test copy or a local relay (these tools write test data): SMOKE_PROD=1 to mean it`);
+}
+
 export function smokeKeys(): Keys {
   const file = `${import.meta.dirname}/../.smoke-keys`;
   if (process.env.KEY_A && process.env.KEY_B && (process.env.RELAY_URL || !existsSync(file))) return { KEY_A: process.env.KEY_A, KEY_B: process.env.KEY_B, KEY_C: process.env.KEY_C };

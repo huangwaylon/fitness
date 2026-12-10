@@ -368,6 +368,9 @@ export interface PlacesState {
   /** The live places (status' count), kept with each write: a whole-table count on every wake was ~20k rows an hour
    *  (each pull's status twice, each cron tick's jobs; 2026-11-25). Absent: counted once. */
   n?: number;
+  /** The adders' names, sorted (a read's `people`), kept as the list's rows change: a DISTINCT over every row on the
+   *  first read after each version bump or wake was ~3.4k rows a places open (R9c RB-L6). Absent: found once. */
+  adders?: string[];
 }
 const NO_STATE: PlacesState = { ver: 0, syncedAt: null, fullAt: null, err: null };
 
@@ -385,8 +388,6 @@ export interface ApplyOut { added: number; changed: number; gone: number; ver: n
 export class PlacesCore {
   /** The last full payload built, by version, sync time and audience (a read between two changes serves it again). */
   private cache: { key: string; body: string } | null = null;
-  /** The adders' names at a version (`people`: a delta's indices are the full payload's). */
-  private people: { ver: number; names: string[] } | null = null;
   private io: PlacesIO;
   constructor(io: PlacesIO) {
     this.io = io;
@@ -455,7 +456,10 @@ export class PlacesCore {
         else added++;
       }
       const any = added + changed + gone > 0;
-      this.setState({ ...s, ver: any ? ver : s.ver, syncedAt: now, ...(full ? { fullAt: now } : {}), err: null, ...(typeof s.n === 'number' ? { n: s.n + added - gone } : {}) });
+      // (a new adder: the names found again on the next read; one whose places all went keeps its place in the list)
+      const { adders, ...kept } = s;
+      const newAdder = !adders || items.some((it) => it.adder && !adders.includes(it.adder as string));
+      this.setState({ ...kept, ...(newAdder ? {} : { adders }), ver: any ? ver : s.ver, syncedAt: now, ...(full ? { fullAt: now } : {}), err: null, ...(typeof s.n === 'number' ? { n: s.n + added - gone } : {}) });
       return { added, changed, gone, ver: any ? ver : s.ver };
     });
   }
@@ -485,8 +489,11 @@ export class PlacesCore {
     const key = `${s.ver}|${s.syncedAt}`;
     if (full && this.cache?.key === key) return { ver: s.ver, body: this.cache.body };
     const rows = this.io.sql.exec<Row>(`SELECT ${ALL_COLS.join(', ')} FROM places WHERE ${full ? 'deleted_at IS NULL' : 'ver > ?'} ORDER BY added DESC, id`, ...(full ? [] : [since])).toArray();
-    if (this.people?.ver !== s.ver) this.people = { ver: s.ver, names: this.io.sql.exec<{ adder: string }>("SELECT DISTINCT adder FROM places WHERE adder != '' ORDER BY adder").toArray().map((r) => r.adder) };
-    const people = this.people!.names;
+    let people = s.adders;
+    if (!people) {
+      people = this.io.sql.exec<{ adder: string }>("SELECT DISTINCT adder FROM places WHERE adder != '' ORDER BY adder").toArray().map((r) => r.adder);
+      this.setState({ ...s, adders: people });
+    }
     const pix = new Map(people.map((p, i) => [p, i]));
     const live = rows.filter((r) => r.deleted_at === null);
     const places: Place[] = live.map((r) => {
@@ -661,10 +668,10 @@ export class PlacesCore {
       if (inserted(this.io.sql, `INSERT OR IGNORE INTO places (${ALL_COLS.join(', ')}) VALUES (${ALL_COLS.map(() => '?').join(', ')})`, ...(r as (string | number | null)[]))) out.places++;
       top = Math.max(top, r[VER] as number);
     }
-    const { n: _n, ...s } = this.state();
-    // (the count again on the next status: a load's rows came)
+    const { n: _n, adders: _a, ...s } = this.state();
+    // (the count and the adders again on the next status and read: a load's rows came)
     this.setState({ ...s, ver: Math.max(s.ver, top) });
-    this.cache = this.people = null;
+    this.cache = null;
     return out;
   }
 }
