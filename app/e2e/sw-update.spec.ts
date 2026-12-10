@@ -526,8 +526,9 @@ test('a deploy keeps the newest older shell and the open pages\' own, then only 
 });
 
 // Two builds in sequence (storage.use `shells` 2 on 37 of 39 phone samples, 11-22..12-10): the build before's shell
-// (this one's files, its wedding board at an older hash: a feature chunk that changed has a new URL) goes once the
-// deploy's install has carried the board in, so the next cold worker reads one shell's entries, not two (caches.ts
+// (this one's files, 英語すごろく's word lists at an older hash: a feature chunk that changed has a new URL; never
+// prefetched, unlike the wedding board, so this shell has none of it till the install carries it) goes once the
+// deploy's install has carried them in, so the next cold worker reads one shell's entries, not two (caches.ts
 // olderDroppable: by feature, not URL); a Cache API cache from before IndexedDB (11-24) swept at the activation.
 test('two builds in sequence leave one shell: the older one goes once this one carries its features, a changed chunk\'s new URL notwithstanding; a pre-IndexedDB cache swept', { tag: '@chromium' }, async ({ page, context }) => {
   await page.goto('?demo');
@@ -535,12 +536,14 @@ test('two builds in sequence leave one shell: the older one goes once this one c
   await controlled(page);
   await saidBuild(page);
   const own = (await shellsOf(page))[0];
-  const board = await page.evaluate(async () => {
+  const words = await page.evaluate(async () => {
     const scope = (await navigator.serviceWorker.getRegistration())!.scope;
     const from = await caches.open((await caches.keys()).find((k) => k.startsWith('island-shell-'))!), to = await caches.open('island-shell-before');
-    for (const r of await from.keys()) await to.put(r, (await from.match(r))!);
-    const old = new URL('_app/immutable/chunks/wedding.0ld0ld00.js', scope).href;
+    // (the old word lists first: a launch's end mid-copy runs dropOlder, which would drop a part copy holding nothing
+    // this shell lacks, its later puts into a deleted cache: the gate's slow runners)
+    const old = new URL('_app/immutable/chunks/sg.0ld0ld00.js', scope).href;
     await to.put(old, new Response('export {};', { headers: { 'content-type': 'text/javascript' } }));
+    for (const r of await from.keys()) await to.put(r, (await from.match(r))!);
     await (await caches.open('island-room-v1')).put(new URL('room/x.glb', scope).href, new Response('x'));
     return old;
   });
@@ -550,10 +553,10 @@ test('two builds in sequence leave one shell: the older one goes once this one c
   // (its launch's hold over: the drop runs after it)
   await page.evaluate(() => navigator.serviceWorker.controller?.postMessage({ k: 'flush' }));
   await expect.poll(() => shellsOf(page), { timeout: 15_000 }).toEqual([own]);
-  // the board carried in at its new hash, the old one gone with its shell
-  const held = await page.evaluate(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url).filter((u) => /\/chunks\/wedding\./.test(u)), `island-shell-${own}`);
+  // the word lists carried in at their new hashes, the old one gone with its shell
+  const held = await page.evaluate(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url).filter((u) => /\/chunks\/sg\./.test(u)), `island-shell-${own}`);
   expect(held.length).toBeGreaterThan(0);
-  expect(held).not.toContain(board);
+  expect(held).not.toContain(words);
   await fromMenu(page, 'settings');
   await expect(page.locator('dialog[open] [data-settings]')).toBeVisible();
 });
