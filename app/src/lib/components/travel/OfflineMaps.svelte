@@ -3,7 +3,7 @@
   // area's save (lib/offline/areas.svelte.ts, as the trail's SaveButton): the size, then saving (% and 止める: what's in
   // kept), 保存済み with its date and size (更新 past 30 days), 一部のみ and 消えました with もう一度; a save that can't
   // start says why for a few seconds; offline, the save is greyed and its line says so. The trash deletes at once with 取り消す (the tiles kept till the banner ends); a
-  // gone area's only forgets it. The guides load as the tab opens (their chunks, kept by the worker), the plans a
+  // gone area's only forgets it. The guides load as the level opens (their chunks, kept by the worker), the plans a
   // frame later, one a frame; an area saved whose guide doesn't load is listed from the registry (its trash only).
   import { onMount } from 'svelte';
   import type { L, Trip, TripId } from '#lib/travel/types.ts';

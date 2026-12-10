@@ -1,7 +1,7 @@
 <script lang="ts">
   // りょこう's first level (docs/design.md §Trips): a boarding pass per trip (Pass.svelte) under これからの旅 (on now
-  // and coming, soonest first) and これまで (the past, newest first, each stamped), on the list's 旅 tab (TravelSheet; km | mi on its 設定
-  // tab). From the trips' meta only (trips/meta.ts): no guide loads for the list. `foot`: a line at the list's end, in
+  // and coming, soonest first) and これまで (the past, newest first, each stamped), the sheet's first level (TravelSheet; km | mi on the 設定
+  // level). From the trips' meta only (trips/meta.ts): no guide loads for the list. `foot`: a line at the list's end, in
   // its scroll (the friends' viewer's: until when the link works).
   import type { Snippet } from 'svelte';
   import type { TripId } from '#lib/travel/types.ts';

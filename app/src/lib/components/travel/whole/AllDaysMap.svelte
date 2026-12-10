@@ -1,12 +1,12 @@
 <script lang="ts">
   // 地図 (docs/travel.md "Maps"; lib/travel/itinerary.ts MapTabProps): the whole trip on one real map, full height, the
-  // app's one trip map (the shared page /s's too). Every day's route in its colour and its stops as small dots
+  // app's one trip map (the friends' viewer's too). Every day's route in its colour and its stops as small dots
   // (whole/style.ts); the foot row 全体 · ● 11 · ● 12 … focuses a day (fitted, the others faded; onday) or every day.
   // A dot tapped is ringed where it is, the zoom kept, and its card shows 「11:55 ワイトモ鍾乳洞 日程で見る ✕」
   // (日程で見る: onlist). It follows the sheet's `day` and `stop` as they change. Top right: the locate button (the
   // dot; far from the trip a note, not a flight; none on the viewer's, `readOnly`) and under it the layers button (a trip with candidates: Okinawa's
   // campsites, nature, food, off at first; in the app the saved places near the shown days, `places`, first and on:
-  // never on /s). A campsite's dot opens its card (CampSheet), another candidate's its name; a saved place's square its
+  // never the friends' viewer's). A campsite's dot opens its card (CampSheet), another candidate's its name; a saved place's square its
   // floating card (PlaceFloat). The maps' status (MapStatus): loading, offline (the route alone), 「保存した範囲のみ」 offline with the
   // trip's area saved (lib/offline), the location's notes. A trip with nothing to draw: 「この旅には地図がありません」.
   // Its life: mount it once per trip page and keep it mounted while another tab shows (`active` false: hidden, idle,
@@ -47,7 +47,7 @@
     locale?: Locale;
     /** The trip note's private values (a campsite's card). */
     note?: Record<string, string> | null;
-    /** The saved places' layer, made for the shown days' path (TripView's: the app's alone, never /s's). */
+    /** The saved places' layer, made for the shown days' path (TripView's: the app's alone, never the friends' viewer's). */
     places?: (path: () => [number, number][] | null) => PlacesLayer;
     /** The friends' viewer's: the trip for reference, no locate button (as its trail maps). */
     readOnly?: boolean;

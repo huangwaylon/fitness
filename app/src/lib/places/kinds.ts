@@ -2,7 +2,7 @@
 // (docs/places.md "Categories"): each one's top and sub in the contract's taxonomy (contract/places.ts PLACE_CATS),
 // whether it overrides the relay's pair (hard: a cuisine, a shrine, a peak, a station) or only fills an empty sub or an
 // その他 top (soft: カフェ・喫茶, レストラン, ホテル…), and the words a search finds it by: the kind itself, its Japanese
-// variants, English and romaji. The most common ~390 kinds by hand (most of the list's places: data/places-kinds.json),
+// variants, English and romaji. The most common ~480 kinds by hand (most of the list's places: data/places-kinds.json),
 // then a few suffix rules (…料理店, …博物館, …教会) for the rest. Specific kinds stay distinct: 神社 is no temple, 銭湯 no onsen. Pure.
 import { isRec } from '../contract/guards.ts';
 import { isPlaceCat, isPlaceSub, type PLACE_CATS, type PlaceCat } from '../contract/places.ts';

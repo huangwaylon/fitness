@@ -51,7 +51,6 @@
   const L = $derived(i18n.locale);
 
   let el: HTMLDivElement | undefined = $state();
-  /** The stub's view: its centre, as a pan moves it. */
 
   /** A flight asked before the engine is in (a fresh phone's fly to me): flown once it is. */
   let pend: { at: LL; z?: number } | null = null;

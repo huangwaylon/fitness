@@ -38,8 +38,8 @@ export function phaseOf(trip: Clock, now: number): Phase {
   return to > 0 ? { k: 'soon', days: Math.max(0, daysBetween(localDateAt(now), trip.start)) } : { k: 'past' };
 }
 
-/** A trip that's over is read-only (the user, 2026-11-07: "they are finished"): its packing list the seed, frozen (no
- *  ticks, no edits, nothing read from or sent to the relay); nothing else on it changes either. The one rule, for
+/** A trip that's over is read-only (the user, 2026-11-07: "they are finished"): its packing list frozen as the record's
+ *  fold left it (no ticks, no edits, nothing sent to the relay); nothing else on it changes either. The one rule, for
  *  every trip (NZ too, once it's over). */
 export const readOnly = (trip: Clock, now: number): boolean => phaseOf(trip, now).k === 'past';
 

@@ -2,7 +2,7 @@
 // copy read once the map has a path (offline too: IndexedDB first), the ones near it (places/geo.ts nearTrack: within
 // 2 km of the path, at most 40, nearest first; the path, never the view: the set stays put as the map pans), the
 // phone's one switch (setting.ts), and the one chosen (its floating card: places/PlaceFloat). Made in a component's
-// script (its effect). The GL side is layer.ts; /s (a shared trip) never makes one, so never loads the store.
+// script (its effect). The GL side is layer.ts; the friends' viewer never makes one, so never loads the store.
 import { untrack } from 'svelte';
 import type { Place } from '#lib/contract/places.ts';
 import { places } from '#lib/places/store.svelte.ts';

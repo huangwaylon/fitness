@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Period, Place, PlaceCat } from '../contract/places.ts';
 import { areaOf, areasOf } from './area.ts';
-import { homeOf, nearTrack } from './geo.ts';
+import { homeOf, nearTrack, TRACK_BREAK } from './geo.ts';
 import { distM, M_LAT } from '#lib/contract/geo.ts';
 import { setUnits, fmtDist } from '#lib/units.ts';
 import { hoursNow, opensOn, weekRows } from './hours.ts';
@@ -773,6 +773,14 @@ describe('near the trail', () => {
     expect(nearTrack(items, track, 2000, 1).map((x) => x.it.id)).toEqual(['on']);
     expect(nearTrack(items, []).length).toBe(0);
     expect(Math.round(nearTrack(items, track)[1].d / 100)).toBe(11);
+  });
+  it('pieces apart (TRACK_BREAK): no chord between them, a one-point piece its point (R9c TR-L2: a trip day\'s end back to its start)', () => {
+    // a day out east and a stop back west: the place in between is near neither
+    const out = [[139.5, 35.6], [139.8, 35.6]], home = [139.5, 35.7];
+    const items = [{ lat: 35.65, lng: 139.65, id: 'between' }, { lat: 35.701, lng: 139.5, id: 'byStop' }, { lat: 35.601, lng: 139.7, id: 'onLine' }];
+    expect(nearTrack(items, [...out, home]).map((x) => x.it.id).sort()).toEqual(['between', 'byStop', 'onLine']);
+    expect(nearTrack(items, [...out, TRACK_BREAK, home]).map((x) => x.it.id).sort()).toEqual(['byStop', 'onLine']);
+    expect(nearTrack(items, [TRACK_BREAK]).length).toBe(0);
   });
   it('a long segment: a point beside its middle, far from both ends; one point; dense tracks', () => {
     const items = [{ lat: 35.65, lng: 139.65, id: 'mid' }, { lat: 35.68, lng: 139.62, id: 'off' }];

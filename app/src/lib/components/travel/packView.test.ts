@@ -21,7 +21,6 @@ const listOf = (rows: PackEntry[]) => packList('okinawa', SEED, packFold(rows));
 // the guest's own category with its own item, and a member's item in the seed's category
 const G_CAT = row('G', 'pack', { trip: 'okinawa', id: '_g0000001', at: T, kind: 'cat', ord: 2, name: { ja: 'おやつ' }, icon: '🍙', by: 'G' });
 const G_ITEM = row('G', 'pack', { trip: 'okinawa', id: '_g0000002', at: T + 1, kind: 'item', cat: '_g0000001', ord: 0, name: { ja: 'ちんすこう' }, by: 'G' });
-const A_ITEM = row('A', 'pack', { trip: 'okinawa', id: '_a0000001', at: T + 2, kind: 'item', cat: 'ok-1', ord: 1, name: { ja: 'ぼうし' }, by: 'A' });
 
 describe('packView', () => {
   it('counts my ticks per category and overall', () => {
@@ -37,9 +36,9 @@ describe('packView', () => {
     expect(myProgress(packView(packList('okinawa', { cats: [] }, packFold([])), 'A', 'ja'))).toEqual({ mine: 0, total: 0, done: false });
   });
 
-  it('before I am known: nothing mine, nothing editable', () => {
+  it('before I am known: nothing mine (編集 shows only once I am: PackList)', () => {
     const v = packView(listOf([chk('A', 'ok-0-0'), G_CAT, G_ITEM]), null, 'ja');
-    expect(v.flatMap((c) => [c.editable, c.mine, ...c.rows.map((r) => r.editable || r.mine)]).some(Boolean)).toBe(false);
+    expect(v.flatMap((c) => [c.mine, ...c.rows.map((r) => r.mine)]).some(Boolean)).toBe(false);
   });
 
   it('clips a name for the one-line banner', () => {
@@ -55,15 +54,6 @@ describe('packView', () => {
     const ja = packView(listOf([]), 'A', 'ja'), en = packView(listOf([]), 'A', 'en');
     expect([ja[0].name, ja[0].rows[0].text, ja[0].rows[0].note, ja[0].rows[1].text]).toEqual(['書類', '身分証明書', 'On the phone', 'Licence']);
     expect([en[0].name, en[0].rows[0].text, en[1].name, en[1].rows[0].text]).toEqual(['Documents', 'Photo ID', 'ふく', 'Tシャツ']);
-  });
-
-  it('edit permissions: anyone anything once known, the guest too (2026-11-24); nothing before', () => {
-    const list = listOf([G_CAT, G_ITEM, A_ITEM]);
-    for (const who of ['A', 'B', 'G'] as const) {
-      const v = packView(list, who, 'ja');
-      expect(v.every((c) => c.editable && c.rows.every((r) => r.editable))).toBe(true);
-    }
-    expect(packView(list, null, 'ja').some((c) => c.editable || c.rows.some((r) => r.editable))).toBe(false);
   });
 
   it('icons: the guides\' categories their NH item (on disk), other guide names drawn by the kit, an emoji as itself, anything else a bag', () => {

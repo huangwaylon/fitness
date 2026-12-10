@@ -37,7 +37,6 @@ export const S = {
   copy: { ja: 'コピー', en: 'Copy' },
   copied: { ja: '住所をコピーしました', en: 'Address copied' },
   web: { ja: 'ウェブサイト', en: 'Website' },
-  tel: { ja: '電話', en: 'Call' },
   photos: { ja: '写真：Googleマップ', en: 'Photos: Google Maps' },
   noteHint: { ja: 'メモはGoogleマップで編集', en: 'Edit notes in Google Maps' },
   added: { ja: '保存日', en: 'Saved' },

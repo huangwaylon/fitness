@@ -10,7 +10,7 @@ import type { GeoJSONSource } from 'maplibre-gl';
 import numFont from '@fontsource/fredoka/files/fredoka-latin-700-normal.woff2?url';
 import { PLACE_CAT_KEYS, type PlaceCat } from '#lib/contract/places.ts';
 import type { Locale } from '#lib/i18n/index.ts';
-import { M_LAT, type LL } from '#lib/contract/geo.ts';
+import type { LL } from '#lib/contract/geo.ts';
 import { fontFaces } from '../../map/fonts.ts';
 import { attribOf, fitBox, fromUser, locDot, makeMap, removeMap, setData, settledOf, styleLife, tapRouter, watchMode, type EngineMode } from '../../map/gl.ts';
 import { lazyImages } from '../../map/gl-images.ts';
@@ -48,13 +48,10 @@ export interface Engine {
   fly(at: LL, z?: number): void;
   /** The px the sheet covers at the bottom and the controls at the top: a flight centres in between. */
   setPad(bottom: number, top: number): void;
-  /** The map's centre and the metres to the nearer edge of what shows between the pads. */
-  view(): { center: LL; r: number };
   /** The map between `top` and `bottom` px (browse mode's box: PlacesView): [west, south, east, north]. */
   bounds(bottom: number, top: number): [number, number, number, number];
   /** All of them shown between the pads (全体を見る), a lone one at z15; `now`: jumped, not eased (the first view). */
   fit(lls: readonly LL[], bottom: number, top: number, now?: boolean): void;
-  cam(): Cam;
   /** The specs' view: the matches, what's drawn (clusters, badges, the chosen one's ring, the location dot), the cluster's point nearest the middle, the chosen place on screen (px in the map). */
   state(): { features: number; clusters: number; badges: number; ring: number; loc: number; cluster: [number, number] | null; selAt: [number, number] | null; z: number; settled: boolean; attrib: string };
   destroy(): void;
@@ -152,14 +149,6 @@ export function createEngine(
     setPad(bottom, top) {
       pad = { ...pad, bottom, top };
     },
-    view() {
-      const h = el.clientHeight || 600, w = el.clientWidth || 390;
-      const midY = pad.top + Math.max(1, h - pad.top - pad.bottom) / 2;
-      const c = map.unproject([w / 2, midY]);
-      const edge = map.unproject([w / 2, Math.max(pad.top, midY - Math.min(w / 2, (h - pad.top - pad.bottom) / 2))]);
-      const r = Math.max(300, Math.abs(edge.lat - c.lat) * M_LAT);
-      return { center: [c.lng, c.lat], r };
-    },
     bounds(bottom, top) {
       const h = el.clientHeight || 600, w = el.clientWidth || 390;
       const nw = map.unproject([0, Math.min(top, h - 1)]), se = map.unproject([w, Math.max(top + 1, h - bottom)]);
@@ -171,10 +160,6 @@ export function createEngine(
     fit(lls, bottom, top, now = false) {
       const box = bboxOf(lls);
       if (box) fitBox(map, box, { pad: { top: top + 24, bottom: bottom + 24, left: 32, right: 32 }, maxZoom: 15, duration: now ? 0 : 600 });
-    },
-    cam() {
-      const c = map.getCenter();
-      return { center: [c.lng, c.lat], zoom: map.getZoom() };
     },
     state() {
       const q = (layer: string) => (loaded ? map.queryRenderedFeatures({ layers: [layer] }) : []);

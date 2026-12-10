@@ -145,11 +145,13 @@
           <div class="top"><NavBar pad title={t('travel.title')} closes={t('travel.title')} onclose={close} trailing={tools} /></div>
           <TripList trips={TRIP_META} {now} onopen={show} />
         {:else if trip}
-          <!-- (its id held: a popped trip's view fading out still reads its page) -->
-          {@const id = trip.id}
-          <TripView bind:this={view} {trip} {now} note={packing.note(id)} {parts} places={placesOf} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail}
+          <!-- (the trip and its id held: a popped trip's view fading out still reads them; the root `trip` is null by then,
+               and a late scroll's track() read its days: R9c M14, the 12-09 js.error) -->
+          {@const shown = trip}
+          {@const id = shown.id}
+          <TripView bind:this={view} trip={shown} {now} note={packing.note(id)} {parts} places={placesOf} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail}
             bind:tab={() => tabs[id] ?? 'days', (v) => (tabs[id] = v)} data-trip-view={id}>
-            {#snippet pack()}<PackList {trip} store={packing} Art={OfficialArt} />{/snippet}
+            {#snippet pack()}<PackList trip={shown} store={packing} Art={OfficialArt} />{/snippet}
           </TripView>
         {:else}
           <div class="top"><NavBar pad title={pick(meta?.title, i18n.locale)} depth={1} backTo={t('travel.title')} closes={t('travel.title')} onback={back} onclose={close} /></div>

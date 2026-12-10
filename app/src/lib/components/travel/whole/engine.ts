@@ -2,7 +2,7 @@
 // (never on first load, never under mapStub()). map/gl.ts makes the map (the shared options, the CSP-safe worker, the
 // tiles through the page: the service worker keeps them). A focus (a day, or 全体) fits its box; a stop selected is
 // ringed with the zoom kept, the map only panned if the stop sits off its visible part. Over the trip: the candidate
-// dots (Okinawa's layers), the saved places near the shown days (map/places/layer.ts: the app's, never /s's) and the
+// dots (Okinawa's layers), the saved places near the shown days (map/places/layer.ts: the app's, never the friends' viewer's) and the
 // location dot. Hidden (another tab), it does no work: a focus or a size change waits for the tab to show again.
 // destroy() lets go of it all (its WebGL context, its font faces: map/gl.ts removeMap).
 import { relabel as relabelBase } from '../../map/basemap.ts';
@@ -24,7 +24,7 @@ export interface WholeInput {
   /** The candidates shown (their layers on), the chosen one. */
   cands: readonly Place[];
   cand: string | null;
-  /** The saved places near the shown days (none on /s), shown or hidden, the one chosen. */
+  /** The saved places near the shown days (none on the friends' viewer), shown or hidden, the one chosen. */
   saved?: { pts: readonly MapPlace[]; shown: boolean; sel: MapPlace | null };
 }
 

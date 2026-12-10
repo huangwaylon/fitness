@@ -5,6 +5,7 @@ import type { Locale } from '#lib/i18n/index.ts';
 import { pick } from '#lib/i18n/pair.ts';
 import type { Place } from '#lib/travel/types.ts';
 import { distM, type LL } from '#lib/contract/geo.ts';
+import { TRACK_BREAK } from '#lib/places/geo.ts';
 import { bboxOf, fc, ln, pt, type Collection, type LineFeature, type PointFeature } from '../../map/geojson.ts';
 import type { Fix } from '../../map/types.ts';
 import type { Layer, Layers, MapDay, MapStop } from './types.ts';
@@ -68,11 +69,15 @@ export const dom = (date: string): string => String(Number(date.slice(8, 10)));
 export const inView = (p: { x: number; y: number }, w: number, h: number, cover: number, edge = 16): boolean =>
   p.x >= edge && p.x <= w - edge && p.y >= edge && p.y <= h - cover - edge;
 
-/** The path the saved places are near (map/places/near.ts): the focused day's (every day's under 全体) stops and
- *  lines, [lng, lat] in order; null for none. */
+/** The path the saved places are near (places/geo.ts nearTrack): the focused day's (every day's under 全体) lines and
+ *  stops, [lng, lat], each line and each stop a piece of its own (TRACK_BREAK between: never a chord across a day);
+ *  null for none. */
 export function pathOf(days: readonly MapDay[], focus: number | null): [number, number][] | null {
-  const pts = days.filter((d) => focus == null || d.i === focus).flatMap((d) => [...lines(d).flatMap((l) => l.line!.map((p): [number, number] => [p[0], p[1]])), ...d.stops.filter(located).map((s): [number, number] => [s.lng, s.lat])]);
-  return pts.length ? pts : null;
+  const pieces = days.filter((d) => focus == null || d.i === focus).flatMap((d) => [
+    ...lines(d).map((l) => l.line!.map((p): [number, number] => [p[0], p[1]])),
+    ...d.stops.filter(located).map((s): [number, number][] => [[s.lng, s.lat]])
+  ]).filter((p) => p.length);
+  return pieces.length ? pieces.flatMap((p, i) => (i ? [[...TRACK_BREAK] as [number, number], ...p] : p)) : null;
 }
 
 /** A fix this far from every stop (home, before the trip) is somewhere else: the dot shown, the map kept on the trip. */

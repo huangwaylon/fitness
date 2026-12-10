@@ -5,8 +5,8 @@
   // the text and its note in the reader's language, and on the right who has packed it (each name by their colour's
   // dot). 編集 (once the phone knows who I am): no ticks on the rows; a row or a category tapped opens its actions
   // (ActionSheet: 名前を変更 · 上へ · 下へ · 削除), 「＋ 追加」 under each category, a new category, チェックをリセット
-  // (mine only). An item's 削除 is at once with とりけす on the banner; a category's and the reset ask first, then
-  // とりけす too. The guest adds, and changes only what it added. A trip that's over (when.ts readOnly) is frozen: the
+  // (mine only). An item's 削除 is at once with とりけす on the banner; a category's and the reset ask first, then go
+  // at once. Everyone, the guest too, changes anything (docs/travel.md). A trip that's over (when.ts readOnly) is frozen: the
   // final list as everyone left it, 「終わった旅」 and its count, who packed what, no ticks, no 編集 (packing.svelte.ts
   // sends nothing for it). The name form: the kit's form sheet (ui/Sheet, 保存 in its footer; the return key saves too).
   // The friends' viewer's (no `store`: src/pub/trips/TripShare) is read-only: `list`, the share's snapshot, its
@@ -169,10 +169,10 @@
           {#if 'emoji' in ic}{ic.emoji}{:else if 'art' in ic}{#if Art}<Art key={ic.art} size={26}>{#snippet fallback()}<Icon name="shopping-bag" size={18} />{/snippet}</Art>{:else}<Icon name="shopping-bag" size={18} />{/if}{:else}<Icon name={ic.icon} size={18} />{/if}
         </span>
         <span class="cn" id="pc-{c.id}">{@render txt(c.name)}</span>
-        {#if editing}{#if c.editable}<span class="mo"><Icon name="more" size={20} /></span>{/if}{:else if frozen}<span class="cc">{c.total}</span>{:else}<span class="cc" data-pack-cat-mine={c.mine}>{t('travel.pack.count', { n: c.mine, m: c.total })}</span>{/if}
+        {#if editing}<span class="mo"><Icon name="more" size={20} /></span>{:else if frozen}<span class="cc">{c.total}</span>{:else}<span class="cc" data-pack-cat-mine={c.mine}>{t('travel.pack.count', { n: c.mine, m: c.total })}</span>{/if}
       {/snippet}
       {#if editing}
-        <button type="button" class="row ch" class:sel={acting && target?.kind === 'cat' && target.cat.id === c.id} aria-disabled={c.editable ? undefined : 'true'} aria-label={t('travel.pack.actsOf', { name: c.name })} data-pack-acts={c.id} data-sfx="open"
+        <button type="button" class="row ch" class:sel={acting && target?.kind === 'cat' && target.cat.id === c.id} aria-label={t('travel.pack.actsOf', { name: c.name })} data-pack-acts={c.id} data-sfx="open"
           onclick={() => act({ kind: 'cat', cat: c, i: ci, n: view.length })}>{@render catHead()}</button>
       {:else}
         <h3 class="row ch">{@render catHead()}</h3>
@@ -190,11 +190,11 @@
             <span class="tx"><span class="it">{r.text}</span>{#if r.note}<small>{r.note}</small>{/if}</span>
             {@render by(r.item.ticks, true)}
           {:else}
-            <button type="button" class="eb" class:sel={acting && target?.kind === 'item' && target.id === r.id} aria-disabled={r.editable ? undefined : 'true'} aria-label={t('travel.pack.actsOf', { name: r.text })} data-pack-acts={r.id} data-sfx="open"
+            <button type="button" class="eb" class:sel={acting && target?.kind === 'item' && target.id === r.id} aria-label={t('travel.pack.actsOf', { name: r.text })} data-pack-acts={r.id} data-sfx="open"
               onclick={() => act({ kind: 'item', id: r.id, name: r.text, i: ri, n: c.rows.length })}>
               <span class="grip" aria-hidden="true"><Icon name="grip" size={20} stroke={2.6} /></span>
               <span class="tx"><span class="it">{r.text}</span></span>
-              {#if r.editable}<span class="mo"><Icon name="more" size={20} /></span>{/if}
+              <span class="mo"><Icon name="more" size={20} /></span>
             </button>
           {/if}
         </div>
@@ -287,10 +287,9 @@
     appearance: none; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent;
     flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: var(--hit); padding: 10px 12px;
   }
-  .eb:active:not([aria-disabled='true']) { background: var(--hl); }
+  .eb:active { background: var(--hl); }
   .eb:focus-visible { outline-offset: -3px; }
   /* can't act (another's): the dense row's look (theme.css), its text soft */
-  .eb[aria-disabled='true'] { color: var(--text-soft); cursor: default; }
   .grip { color: var(--edge); display: flex; flex: none; margin-right: -2px; }
   /* the row (or category) whose actions are open */
   .sel { background: var(--hl); }

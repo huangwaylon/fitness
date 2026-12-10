@@ -356,9 +356,9 @@
     const tone = h.k === 'always' || (h.k === 'open' && !h.soon) ? 'open' : h.k === 'open' ? 'soon' : h.k === 'closed' ? 'closed' : 'unknown';
     return { t: (L === 'ja' ? SHORT : SHORT_EN)[tone], tone };
   }
-  /** The sub line's head, Google's kind (else the sub, else the top), and its tail 「 · 渋谷 · 320 m」. */
   /** The first load failed (offline, an error, refused): LoadError in the head. */
   const loadFailed = $derived(!places.rows && (places.net === 'offline' || places.net === 'failed' || places.net === 'refused'));
+  /** The sub line's head, Google's kind (else the sub, else the top), and its tail 「 · 渋谷 · 320 m」. */
   const kindOf = (e: (typeof visible)[number]['e']) => e.kind || e.sub || e.cat;
   const tailOf = (e: (typeof visible)[number]['e'], i: number) =>
     [e.area.label, result?.shown && Number.isFinite(result.dist[i]) ? fmtDist(result.dist[i]) : ''].filter(Boolean).map((x) => ` · ${x}`).join('');

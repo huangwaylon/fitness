@@ -1,5 +1,5 @@
 // The map areas saved on this phone (offline phase B, docs/backend.md "Service worker" › Offline): their state for the
-// save buttons (SaveButton.svelte: each area's save, and its 削除). A registry in localStorage
+// save buttons (SaveButton.svelte: each area's save, and its 削除) and 旅行's 設定 list (OfflineMaps.svelte). A registry in localStorage
 // mirrors each area's manifest (save.ts), so an area whose cache Safari evicted is still listed, as gone. One save at a
 // time; it goes on while the phone shows anything else in the app (the page's), and a reload resumes it on the next tap.
 import type { L } from '#lib/contract/pack.ts';
