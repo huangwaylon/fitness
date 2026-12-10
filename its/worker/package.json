@@ -13,12 +13,12 @@
     "vapid:keys": "node scripts/vapid-keys.ts"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261129.1",
+    "@cloudflare/workers-types": "^5.20261201.1",
     "@types/node": "^26.6.11",
-    "knip": "^6.49.0",
+    "knip": "^6.50.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.169.1"
+    "wrangler": "^4.170.0"
   },
   "engines": {
     "node": ">=24"
