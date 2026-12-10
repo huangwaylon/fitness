@@ -9,10 +9,9 @@ const RELAY_EVENTS = {
   // `unauthorized`: the first 4 hex of the SHA-256 of the key it presented (never the key: a stale device, an e2e's
   // fake and a stranger told apart)
   req: { src: 'r', f: { action: LOG_ACTIONS, st: LOG_STATUS, ms: 'n', inB: 'n', outB: 'n', n: 'n', rej: 'n', why: 't', m: 'n', sk: 'n', w: 'n', dup: 'n', exc: 't', pg: 'n', k: ['fin', 'bank'], rw: 'n', rr: 'n', kh: 't', same: 'n' } },
-  // rw: the rows the room wrote (its storage puts) since it last said (the Free plan's rows written a day)
   // dv (2026-11-24): the socket's hello `dev` (this device and tab), as the phone's ws.close says it: one socket joined
   // across the two (with the time)
-  "room.close": { src: 'r', f: { code: 'n', secs: 'n', socks: 'n', rw: 'n', dv: 't' } },
+  "room.close": { src: 'r', f: { code: 'n', secs: 'n', socks: 'n', dv: 't' } },
   "room.full": { src: 'r', f: { socks: 'n' } },
   // (2026-11-22) a socket the room closed itself (room.ts shut: these never reach webSocketClose's room.close): its code
   // (4001 unauthorized, 4002 replaced, 4003 no hello or silent, 4004 version), its seconds open, why

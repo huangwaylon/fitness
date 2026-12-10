@@ -821,7 +821,7 @@ describe('IslandRoom', () => {
     expect(st.kv.get('gone')).toEqual({ A: NOW });
   });
 
-  it('its rows written: kept with the record\'s marks (one row a notify), said on the next close, kept across a restart', async () => {
+  it('the record\'s marks: one key a notify; the close says no rows written (the room\'s are Cloudflare\'s, R9c RB-L1)', async () => {
     let meta: unknown = { who: null, opened: NOW };
     const ws = { deserializeAttachment: () => meta, serializeAttachment: (m: unknown) => void (meta = m), send() {}, close() {} };
     const { r, st } = await make({ sockets: () => [ws] });
@@ -830,18 +830,12 @@ describe('IslandRoom', () => {
     r.notify({ what: 'event', who: 'B', at: '2026-11-02T02:59:00.000Z', rev: 'e1' });
     r.notify({ what: 'event', who: 'B', at: '2026-11-02T02:59:01.000Z', rev: 'e1' });
     // one key for both marks (was two rows a notify)
-    expect([st.kv.has('rec'), st.kv.has('rec-g'), st.kv.get('marks')]).toEqual([false, false, { rec: { at: '2026-11-02T02:59:01.000Z', rev: 'e1' }, recG: { at: '2026-11-02T02:59:01.000Z', rev: 'e1' }, rw: 2, sent: 0 }]);
-    // a restart (a hibernation) keeps the count; the close says it with the hello's (the weather's failure, a row) and
-    // its own `gone`
-    const again = new IslandRoom(st.state, envOf());
-    await settle();
-    again.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ v: LIVE_V, kind: 'hello', key: KEY_A }));
+    expect([st.kv.has('rec'), st.kv.has('rec-g'), st.kv.get('marks')]).toEqual([false, false, { rec: { at: '2026-11-02T02:59:01.000Z', rev: 'e1' }, recG: { at: '2026-11-02T02:59:01.000Z', rev: 'e1' } }]);
+    r.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ v: LIVE_V, kind: 'hello', key: KEY_A }));
     await ticks();
-    expect(st.kv.get('wx')).toMatchObject({ fails: 1 });
-    again.webSocketClose(ws as unknown as WebSocket, 1000);
+    r.webSocketClose(ws as unknown as WebSocket, 1000);
     await settle();
-    // since the hello: the weather's failure, the close's `gone` and the two marks
-    expect(added().find((e) => e.e === 'room.close')).toMatchObject({ d: { rw: 4 } });
+    expect(added().find((e) => e.e === 'room.close')?.d).not.toHaveProperty('rw');
   });
 
   it('すごろく: a move a row of its own (never the ring), the game back after a restart', async () => {

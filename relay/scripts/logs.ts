@@ -68,15 +68,17 @@ function query(): Record<string, unknown> {
   };
 }
 
-/** Every row of the query, oldest first, a page at a time (at most `max`). */
-async function all(q: Record<string, unknown>, max = 50_000): Promise<Row[]> {
+/** Every row of the query, oldest first, a page at a time (at most `max`: `cut` the last row's time when it stopped
+ *  there, R9c RB-L5). */
+async function all(q: Record<string, unknown>, max = 50_000): Promise<{ rows: Row[]; cut: number | null }> {
   const out: Row[] = [];
   let after: number | undefined;
   for (;;) {
     const r = (await signed({ op: 'logs', ...q, limit: 1000, ...(after ? { after } : {}) })) as { ok: boolean; rows?: Row[]; next?: number | null; error?: string };
     if (!r.ok) throw new Error(`logs: ${JSON.stringify(r)}`);
     out.push(...(r.rows ?? []));
-    if (!r.next || out.length >= max) return out;
+    if (!r.next) return { rows: out, cut: null };
+    if (out.length >= max) return { rows: out, cut: out[out.length - 1].ts };
     after = r.next;
   }
 }
@@ -110,8 +112,10 @@ const countBy = <T>(xs: T[], key: (x: T) => string) => {
   return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
 };
 
-function report(rows: Row[], since: number): void {
+/** `cut`: the rows stopped at all()'s max, this the last one's time (the window's rates up to it). */
+function report(rows: Row[], since: number, cut: number | null): void {
   const sessions = new Set(rows.filter((r) => r.sid).map((r) => r.sid));
+  if (cut) console.log(`(the first ${rows.length} rows only, to ${tokyo(cut)}: narrow --since/--until)`);
   console.log(`${rows.length} events since ${tokyo(since)} (Tokyo), ${sessions.size} sessions; ` +
     LV.map((l, i) => `${l} ${rows.filter((r) => r.lvl === i).length}`).join(', '));
   const errs = rows.filter((r) => r.lvl === 3);
@@ -132,13 +136,13 @@ function report(rows: Row[], since: number): void {
     const bad = xs.filter((x) => x.d.st !== 'ok');
     return [a, xs.length, ms(pct(t, 0.5)), ms(pct(t, 0.95)), ms(Math.max(...t)), bad.length, xs.reduce((n, x) => n + (Number(x.d.rej) || 0), 0), countBy(bad, (x) => String(x.d.st)).map(([s, ys]) => `${s} ${ys.length}`).join(', ')];
   }));
-  // the Free plan's rows written (100k a day, the account's): the record's per request, the room's as it says them
-  // (room.close); the log's own only in `stats` (rowsLog)
+  // the Free plan's rows written (100k a day, the account's): the record's per request; the log's own only in `stats`
+  // (rowsLog), the room's only in Cloudflare's count (ボット → Jobs, /jobs `usage`)
   const sum = (xs: Row[]) => xs.reduce((n, x) => n + (Number(x.d.rw) || 0), 0);
-  const days = Math.max(1, (Date.now() - since) / 86_400_000);
-  const rwStore = sum(req), rwRoom = sum(rows.filter((r) => r.ev === 'room.close'));
-  console.log(`\nRows written in the window: the record ${rwStore} (${countBy(req.filter((r) => r.d.rw), (r) => String(r.d.action)).map(([a, xs]) => `${a} ${sum(xs)}`).join(', ')}), the room ${rwRoom}; ` +
-    `${Math.round((rwStore + rwRoom) / days)} a day of the plan's 100,000, the log's own left out (today's: stats rowsLog)`);
+  const days = Math.max(1, ((cut ?? Date.now()) - since) / 86_400_000);
+  const rwStore = sum(req);
+  console.log(`\nRows written in the window by the record's requests: ${rwStore} (${countBy(req.filter((r) => r.d.rw), (r) => String(r.d.action)).map(([a, xs]) => `${a} ${sum(xs)}`).join(', ')}); ` +
+    `${Math.round(rwStore / days)} a day of the plan's 100,000 (the log's own: stats rowsLog; the room's and the account's: /jobs usage)`);
   table('Refusals by rule', ['n', 'rule'], countBy(req.filter((r) => r.d.why), (r) => String(r.d.why)).slice(0, 10).map(([w, xs]) => [xs.length, w]));
   // the signed ops (the reads only when they failed): by op, outcome and tool, the record's rows they wrote
   table('Admin ops', ['n', 'op', 'st', 'via', 'rows written', 'max ms'], countBy(rows.filter((r) => r.ev === 'admin'), (r) => `${r.d.op}|${r.d.st}|${r.d.via ?? r.d.by ?? '-'}`).map(([k, xs]) => [xs.length, ...k.split('|'), sum(xs), ms(Math.max(...xs.map((x) => Number(x.d.ms) || 0)))]));
@@ -310,7 +314,8 @@ try {
     case 'report': {
       const q = { ...query(), since: timeOf(opt('since'), Date.now() - 86_400_000) };
       await scanCheck(q.since, Number((q as Record<string, unknown>).until));
-      report((await all(q)).filter(osOk), q.since as number);
+      const { rows, cut } = await all(q);
+      report(rows.filter(osOk), q.since as number, cut);
       break;
     }
     case 'stats':

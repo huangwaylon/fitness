@@ -141,22 +141,22 @@ describe('the relay’s events, the query, retention', () => {
     expect(log.stats()).toMatchObject({ e1h: 2, e6h: 1, w6h: 0, unavailable6h: 1, phones24h: 1, oldestDays: 0 });
   });
 
-  it('counts the day\'s rows written by object (the Free plan\'s 100k): the log\'s own, the record\'s `req` rw, the room\'s', () => {
+  it('counts the day\'s rows written by object (the Free plan\'s 100k): the log\'s own, the record\'s `req` rw', () => {
     log.ingestText(batch([ev('app.show'), ev('app.show')]));
     // 2 events + the batch id (the caps' rows not yet: CAPS_SAVE_MS)
-    expect(log.stats()).toMatchObject({ rowsLog: 3, rowsStore: 0, rowsRoom: 0, rowsPct: 0 });
-    log.add([{ e: 'req', l: 1, d: { action: 'events', st: 'ok', rw: 40_000 } }, { e: 'room.close', l: 1, d: { code: 1000, rw: 12_000 } }, { e: 'room.close', l: 1, role: 'A', d: { code: 1000, rw: 7 } }]);
+    expect(log.stats()).toMatchObject({ rowsLog: 3, rowsStore: 0, rowsPct: 0 });
+    log.add([{ e: 'req', l: 1, d: { action: 'events', st: 'ok', rw: 40_000 } }, { e: 'room.close', l: 1, d: { code: 1000 } }, { e: 'room.close', l: 1, role: 'A', d: { code: 1000 } }]);
     // + 3 events
-    expect(log.stats()).toMatchObject({ rowsLog: 6, rowsStore: 40_000, rowsRoom: 12_007, rowsPct: 52 });
+    expect(log.stats()).toMatchObject({ rowsLog: 6, rowsStore: 40_000, rowsPct: 40 });
     // written once CAPS_SAVE_MS passed (here by the object's timer): 3 caps rows (c:A:i, r:i, all); kept across a
     // restart, and the next UTC day starts again
     log.saveCaps();
     log = make();
-    expect(log.stats()).toMatchObject({ rowsLog: 9, rowsStore: 40_000, rowsRoom: 12_007 });
+    expect(log.stats()).toMatchObject({ rowsLog: 9, rowsStore: 40_000 });
     log.add([{ e: 'cron.wx', l: 1, d: { ok: true } }]);
     expect(log.stats()).toMatchObject({ rowsLog: 10 });
     now += DAY;
-    expect(log.stats()).toMatchObject({ rowsLog: 0, rowsStore: 0, rowsRoom: 0, rowsPct: 0 });
+    expect(log.stats()).toMatchObject({ rowsLog: 0, rowsStore: 0, rowsPct: 0 });
     // a log from before the column: it is added, the old rows kept
     const old = memSql();
     old.sql.exec('CREATE TABLE caps (day TEXT NOT NULL, bucket TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, bucket)) WITHOUT ROWID');

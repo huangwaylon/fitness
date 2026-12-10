@@ -15,8 +15,8 @@
 // - A batch id is taken once (`batches`, two days): a phone re-sends a batch it never saw acked.
 // - The account's rows written a UTC day, by object (the day's `all` cap row's `rw`, written with it: no row of its
 //   own): the log's own (its SQLite cursors' counts, reqMeta.ts countingSql, as the record's), the record's (each
-//   `req`'s `rw`, the backup's, the rest by `meter`) and the room's (`room.close`'s `rw`); and read, the log's and the
-//   record's the same way; `stats` says them against the Free plan's ROWS_DAY and READS_DAY.
+//   `req`'s `rw`, the backup's, the rest by `meter`); and read, the log's and the record's the same way; `stats` says
+//   them against the Free plan's ROWS_DAY and READS_DAY. The room's only in Cloudflare's count (cfUsage.ts).
 // - The write guard (2026-11-25, #41): past WRITE_SHED_PCT of ROWS_DAY written (the account's, Cloudflare's count when
 //   the object has it, logObject.ts; else this copy's own) the log keeps only errors (`closed` till midnight UTC, as a
 //   capped day) and the optional work is refused as over the read budget (reads().shed): the phones' writes go on.
@@ -98,8 +98,8 @@ type BackupMeta = { good: number; st: string };
 /** The day's rows written by object (RowsWritten), and since 2026-11-24 read (`rLog`, `rStore`), on its `all` cap
  *  row (2026-11-09: a column added to a log that had none). */
 const RW_COLUMN = 'ALTER TABLE caps ADD COLUMN rw TEXT';
-type RowsWritten = { log: number; store: number; room: number; rLog: number; rStore: number };
-const NO_ROWS: RowsWritten = { log: 0, store: 0, room: 0, rLog: 0, rStore: 0 };
+type RowsWritten = { log: number; store: number; rLog: number; rStore: number };
+const NO_ROWS: RowsWritten = { log: 0, store: 0, rLog: 0, rStore: 0 };
 
 /** A stored event as a query returns it. */
 export interface LogRow {
@@ -185,7 +185,7 @@ export class LogCore {
       } catch {
         /* as none */
       }
-      this.rw = { log: Number(rw.log) || 0, store: Number(rw.store) || 0, room: Number(rw.room) || 0, rLog: Number(rw.rLog) || 0, rStore: Number(rw.rStore) || 0 };
+      this.rw = { log: Number(rw.log) || 0, store: Number(rw.store) || 0, rLog: Number(rw.rLog) || 0, rStore: Number(rw.rStore) || 0 };
     }
     return day;
   }
@@ -216,7 +216,7 @@ export class LogCore {
   }
 
   /** The rows written today by `obj`: `n` more (kept on the `all` row). */
-  private wrote(obj: 'log' | 'store' | 'room', n: number): void {
+  private wrote(obj: 'log' | 'store', n: number): void {
     if (!(n > 0)) return;
     this.rw[obj] += Math.round(n);
     this.dirty.add('all');
@@ -253,7 +253,7 @@ export class LogCore {
   account(day: string, n: number, read?: number): void {
     if (day !== this.today()) return;
     this.tally();
-    if (n >= 0) this.acct = { day, n, own: this.rw.log + this.rw.store + this.rw.room };
+    if (n >= 0) this.acct = { day, n, own: this.rw.log + this.rw.store };
     if (typeof read === 'number' && read >= 0) this.acctR = { day, n: read, own: this.rw.rLog + this.rw.rStore };
   }
 
@@ -261,7 +261,7 @@ export class LogCore {
    *  known, this copy's own; `shed` past the write guard's share. No SQL. */
   writes(): { n: number; pct: number; shed: boolean } {
     const day = this.today();
-    const own = this.rw.log + this.rw.store + this.rw.room;
+    const own = this.rw.log + this.rw.store;
     const n = Math.max(own, this.acct.day === day ? this.acct.n + own - this.acct.own : 0);
     const pct = Math.round((n / ROWS_DAY) * 1000) / 10;
     return { n, pct, shed: pct >= (this.io.writeShedPct ?? WRITE_SHED_PCT) };
@@ -375,13 +375,11 @@ export class LogCore {
       for (const ev of evs) {
         if (!isLogEvent(ev.e) || ALL_LOG_EVENTS[ev.e].src !== 'r') continue;
         const l = levelOf(ev.l);
-        // (the record's rows for a request, the room's since it last said: before the cap, so a capped day still
-        // counts those it hears)
+        // (the record's rows for a request: before the cap, so a capped day still counts those it hears)
         if (ev.e === 'req' || ev.e === 'cron.backup') {
           this.wrote('store', Number(ev.d?.rw));
           this.read('rStore', Number(ev.d?.rr));
         }
-        if (ev.e === 'room.close') this.wrote('room', Number(ev.d?.rw));
         if ((wshed && l !== 3) || !this.take(`r:${l === 3 ? 'e' : 'i'}`)) continue;
         const role = ev.role === 'A' || ev.role === 'B' || ev.role === 'G' ? ev.role : null;
         const id = this.nextId(), d = cleanAnyData(ev.e, ev.d);
@@ -510,7 +508,6 @@ export class LogCore {
       // today's rows written (UTC), by object, and their share of the Free plan's ROWS_DAY (the alert warns past 50)
       rowsLog: this.rw.log,
       rowsStore: this.rw.store,
-      rowsRoom: this.rw.room,
       // (the account's, every object's, once Cloudflare has said: the write guard's share, writes(); `wshed` past it)
       rowsPct: Math.round(w.pct),
       wshed: w.shed,

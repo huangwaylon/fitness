@@ -23,11 +23,10 @@ const SG = 'sg:';
 const SG_NEEDS = new Set(['hello', 'sg', 'sgv']);
 /** The day's claims and nests (room.ts DayIndex): apart from the ring, which trims. */
 const DAY = 'day';
-/** The record's last change (welcome `rec`), the last the guest heard of (room.ts guestNotice: no member's ingest), and
- *  the room's rows written (`rw`: all since the object began; `sent`: those the log has heard of): one key, written on
- *  nearly every record write (Marks). */
+/** The record's last change (welcome `rec`) and the last the guest heard of (room.ts guestNotice: no member's ingest):
+ *  one key, written on nearly every record write (Marks). The room's rows written are Cloudflare's count (cfUsage.ts). */
 const MARKS = 'marks';
-type Marks = { rec: RecordMark | null; recG: RecordMark | null; rw: number; sent: number };
+type Marks = { rec: RecordMark | null; recG: RecordMark | null };
 /** What the room acked but doesn't keep (room.ts Acked): a resend after a wake is acked again. */
 const ACKED = 'acked';
 /** The high-fives held for a partner who was away (room.ts Held). */
@@ -52,18 +51,7 @@ export class IslandRoom extends DurableObject<Env> {
   private wx: WxState = WX_EMPTY;
   /** The fetch under way (one at a time: the cron's and a hello's share it). */
   private wxBusy: Promise<WxTick> | null = null;
-  /** The rows this room wrote (each put one row of the object's SQLite), kept on MARKS with each of its writes. */
-  private marks: Marks = { rec: null, recG: null, rw: 0, sent: 0 };
-  private put(k: string, v: unknown): Promise<void> {
-    this.marks.rw++;
-    return this.ctx.storage.put(k, v);
-  }
-  /** The rows written since the log last heard (room.close's `rw`), now heard. */
-  private unsaid(): number {
-    const n = this.marks.rw - this.marks.sent;
-    this.marks.sent = this.marks.rw;
-    return n;
-  }
+  private marks: Marks = { rec: null, recG: null };
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -73,7 +61,7 @@ export class IslandRoom extends DurableObject<Env> {
       // (the keys at once: one call, each key still a row read)
       const got = await ctx.storage.get([RING, MARKS, HELD, GONE, DAY, ACKED, MUSIC, PRES, WX]);
       const at = <T>(k: string): T | undefined => got.get(k) as T | undefined;
-      this.marks = at<Marks>(MARKS) ?? { rec: null, recG: null, rw: 0, sent: 0 };
+      this.marks = at<Marks>(MARKS) ?? { rec: null, recG: null };
       this.wx = at<WxState>(WX) ?? WX_EMPTY;
       const saved: Partial<RoomSaved> = {
         ring: at(RING), rec: this.marks.rec, recG: this.marks.recG, held: at(HELD), gone: at(GONE), wx: this.wx.wx, day: at(DAY), acked: at(ACKED),
@@ -85,20 +73,20 @@ export class IslandRoom extends DurableObject<Env> {
         setMeta: (s, m) => s.serializeAttachment(m),
         keys: { KEY_A: env.KEY_A, KEY_B: env.KEY_B, KEY_C: env.KEY_C },
         now: () => Date.now(),
-        save: (r) => void this.put(RING, r),
-        saveDay: (d) => void this.put(DAY, d),
+        save: (r) => void this.ctx.storage.put(RING, r),
+        saveDay: (d) => void this.ctx.storage.put(DAY, d),
         saveRec: (rec, recG) => {
-          this.marks = { ...this.marks, rec, recG, rw: this.marks.rw + 1 };
+          this.marks = { rec, recG };
           void this.ctx.storage.put(MARKS, this.marks);
         },
-        saveAcked: (a) => void this.put(ACKED, a),
-        hold: (h) => void this.put(HELD, h),
-        saveGone: (g) => void this.put(GONE, g),
-        saveMusic: (m) => void this.put(MUSIC, m),
-        savePres: (p) => void this.put(PRES, p),
+        saveAcked: (a) => void this.ctx.storage.put(ACKED, a),
+        hold: (h) => void this.ctx.storage.put(HELD, h),
+        saveGone: (g) => void this.ctx.storage.put(GONE, g),
+        saveMusic: (m) => void this.ctx.storage.put(MUSIC, m),
+        savePres: (p) => void this.ctx.storage.put(PRES, p),
         // room.shut, room.drop, ws.hello (best effort, off the socket's path)
         log: (e) => this.log([e]),
-        saveSg: (k, e) => void this.put(k, e),
+        saveSg: (k, e) => void this.ctx.storage.put(k, e),
         dropSg: (keys) => {
           for (let i = 0; i < keys.length; i += 128) void this.ctx.storage.delete(keys.slice(i, i + 128));
         },
@@ -142,7 +130,7 @@ export class IslandRoom extends DurableObject<Env> {
    *  a new epoch (`restored`), so every phone refetches; kept in the room's storage (the record's is the bookmark's). */
   async restoring(): Promise<void> {
     const due = Date.now() + RESTORE_AFTER_MS;
-    await this.put(RESTORE, { due, tries: 0 });
+    await this.ctx.storage.put(RESTORE, { due, tries: 0 });
     await this.alarmBy(due);
   }
 
@@ -174,8 +162,7 @@ export class IslandRoom extends DurableObject<Env> {
   webSocketClose(ws: WebSocket, code: number): void {
     const m = ws.deserializeAttachment() as Meta | null;
     this.core.close(ws);
-    const rw = this.unsaid();
-    this.log([{ e: 'room.close', l: 1, role: m?.who ?? null, d: { code, secs: m?.opened ? Math.round((Date.now() - m.opened) / 1000) : -1, socks: this.ctx.getWebSockets().length - 1, ...(rw ? { rw } : {}), ...(m?.dv ? { dv: m.dv } : {}) } }]);
+    this.log([{ e: 'room.close', l: 1, role: m?.who ?? null, d: { code, secs: m?.opened ? Math.round((Date.now() - m.opened) / 1000) : -1, socks: this.ctx.getWebSockets().length - 1, ...(m?.dv ? { dv: m.dv } : {}) } }]);
     try {
       ws.close(code === 1005 || code === 1006 ? 1000 : code, 'bye');
     } catch {
@@ -209,7 +196,7 @@ export class IslandRoom extends DurableObject<Env> {
     if (!force && !due(this.wx, now)) {
       if (cron && now - (this.wx.cronAt ?? 0) >= CRON_BEAT_MS) {
         this.wx = { ...this.wx, cronAt: now };
-        await this.put(WX, this.wx);
+        await this.ctx.storage.put(WX, this.wx);
       }
       return { ok: true, fetched: false, heard: 0, health: wxHealth(this.wx, now), wet: wxWetDays(this.wx.wx, now) };
     }
@@ -219,7 +206,7 @@ export class IslandRoom extends DurableObject<Env> {
         const r = await fetchTick(this.wx, now, (u, i) => fetch(u, i), omUrl(lat, lon));
         const cronAt = cron ? now : this.wx.cronAt;
         this.wx = { ...r.st, ...(cronAt ? { cronAt } : {}) };
-        await this.put(WX, this.wx);
+        await this.ctx.storage.put(WX, this.wx);
         if (r.fail) console.warn('wx-fail', r.fail);
         const heard = this.core.setWx(r.st.wx, r.send);
         return { ok: !r.fail, fetched: true, ...(r.fail ? { fail: r.fail } : {}), sent: r.send, heard, health: wxHealth(r.st, Date.now()), wet: wxWetDays(r.st.wx, Date.now()) };
@@ -241,7 +228,7 @@ export class IslandRoom extends DurableObject<Env> {
       if (!fxd) return { ok: false, error: 'bad_request' };
       const st = { ...fxd, ...(this.wx.cronAt ? { cronAt: this.wx.cronAt } : {}) };
       this.wx = st;
-      await this.put(WX, st);
+      await this.ctx.storage.put(WX, st);
       return { ok: true, wx: st.wx, heard: this.core.setWx(st.wx, true) };
     }
     return { ok: true, wx: this.wx.wx, health: wxHealth(this.wx, now) };
@@ -273,7 +260,7 @@ export class IslandRoom extends DurableObject<Env> {
         const held = await this.ctx.storage.get<{ due: number; tries: number }>(RESTORE);
         if (held?.due !== r.due || held.tries !== r.tries) due = held ? held.due : null;
         else if (due === null) await this.ctx.storage.delete(RESTORE);
-        else await this.put(RESTORE, { due, tries: r.tries + 1 });
+        else await this.ctx.storage.put(RESTORE, { due, tries: r.tries + 1 });
       }
       if (due !== null) next = next === null ? due : Math.min(next, due);
     }
