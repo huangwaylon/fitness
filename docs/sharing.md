@@ -68,7 +68,8 @@ a module reaching `static/` beyond `travel`, `hiking` (the umeway checkout) fail
 `POST /share {t}` once the page is visible, the token in memory only), drawn by kind: **trips** the app's trips pages
 read-only (`src/pub/trips/`), **trails** トレイル's screens read-only (`components/hiking/Trails.svelte` on
 `shareSource.ts`), **calendar** the board ([calendar](calendar.md#the-viewer)); each kind's pages a chunk loaded with
-its reply (first load ~50 KB gz). A card per state: expired with its date, unusable (no token, off and unknown alike),
+its reply (first load ~50 KB gz). Fonts `styles/fonts-viewer.css`: no 700 kanji face, so a bold title's kanji take
+the system's bold (~180 KB of fonts a cold load, not ~620). A card per state: expired with its date, unusable (no token, off and unknown alike),
 busy, offline (もう一度). JA/EN: a small 日本 | EN in the title bar's trailing slot, where the app has ✕ (the trips list,
 トレイル's list and 地図; not a trip's or a trail's page, nor a message), the browser's language first, kept this
 session. A trail's map has no location or compass discs (the trails for reference: no hike mode). A level (a trip, a

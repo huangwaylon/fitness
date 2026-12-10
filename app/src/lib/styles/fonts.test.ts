@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { jaStrings } from '#lib/english/i18n.ts';
-import { FONT_DIR, GYM_FAMILY, PARTS, WEIGHTS, cmapOf, fontFile, fullCover, gymFile, gymWanted, joyo, shippedCover, toRanges, wanted } from '../../../scripts/font-subsets.ts';
+import { FONT_DIR, GYM_FAMILY, PARTS, WEIGHTS, cmapOf, fontFile, fullCover, gymFile, gymWanted, joyo, shippedCover, toRanges, viewerCss, wanted } from '../../../scripts/font-subsets.ts';
 
 const css = readFileSync(join(import.meta.dirname, 'fonts.css'), 'utf8');
 const I18N = join(import.meta.dirname, '..', 'i18n');
@@ -61,6 +61,16 @@ describe('Zen Maru Gothic, our subsets', () => {
   });
   it('a few rules, not @fontsource\'s 160 slices', () => {
     expect(css.length).toBeLessThan(12_000);
+  });
+});
+
+// the friends' viewer's (fonts-viewer.css, src/pub only): fonts.css without the 700 weight's kanji
+describe("Zen Maru Gothic, the friends' viewer's", () => {
+  it('fonts-viewer.css is fonts.css without the 700 joyo and extra faces (else npm run fonts:subset)', () => {
+    const viewer = readFileSync(join(import.meta.dirname, 'fonts-viewer.css'), 'utf8');
+    expect(viewer).toBe(viewerCss(css));
+    const files = [...viewer.matchAll(/url\(\.\/fonts\/([\w-]+\.woff2)\)/g)].map((m) => m[1]);
+    expect(files).toEqual([fontFile(500, 'kana'), fontFile(500, 'joyo'), fontFile(500, 'extra'), fontFile(700, 'kana')]);
   });
 });
 

@@ -44,13 +44,19 @@ const offCentre = (page: Page) => page.locator('.navbar .ttl').first().evaluate(
 const open = (page: Page, q = '') => page.goto(`./${q}#${TOKEN}`);
 
 test('a stranger opens the link: the list, a trip with 🔒 for every private value, its notes and 持ち物, ‹ back; no key, nothing kept', async ({ page, relay }) => {
-  const keyed: string[] = [];
+  const keyed: string[] = [], fonts: string[] = [];
   page.on('request', (r) => /[0-9a-f]{32}/i.test(`${r.url()} ${r.postData() ?? ''}`) && keyed.push(r.url()));
+  page.on('request', (r) => r.url().endsWith('.woff2') && fonts.push(r.url().split('/').pop()!));
   await page.clock.install({ time: Date.parse('2026-11-04T03:00:00.000Z') });
   await open(page);
   const list = page.locator('[data-share-trips]');
   await expect(list.locator('[data-trip="okinawa"]')).toBeVisible();
   await expect(list.locator('[data-memories]')).toBeVisible();
+  // the fonts (src/lib/styles/fonts-viewer.css): bold kana in Zen Maru Gothic, never its 700 kanji (~540 KB for a title's
+  // kanji: the system's bold font draws them)
+  await page.evaluate(() => document.fonts.ready);
+  expect(fonts.some((f) => f.startsWith('zen-maru-gothic-700-kana'))).toBe(true);
+  expect(fonts.filter((f) => /^zen-maru-gothic-700-(joyo|extra)/.test(f))).toEqual([]);
   await expect(page).toHaveTitle(/旅行 · 旅のしおり/);
   // one read: the token alone, as text/plain
   expect(relay.seen.map((s) => s.body)).toEqual([{ t: TOKEN }]);
