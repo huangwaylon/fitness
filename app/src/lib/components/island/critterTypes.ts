@@ -5,6 +5,7 @@ import type { Leg, P3 } from './critterPath.ts';
 import type { BugId, BugPlace, FishId, Flight, JunkId, StalkState, Swim } from '#lib/world/critters.ts';
 import type { Water } from '#lib/world/critterBits.ts';
 import type { PondFishId } from '#lib/world/pondFish.ts';
+import type { DiveItem } from '#lib/world/sea.ts';
 
 /** Where a shadow is, one at a time each: a stretch of the coast (coast.ts: `sea` off the front beach, `sea1`…
  *  round the rest, ambient life's sea channels) or a fresh water. */
@@ -55,3 +56,7 @@ export interface Bug {
 /** A shared critter's id and where its itinerary comes from: its seed, when it came (relay ms) and how long it stays
  *  in all (ms). */
 export interface Shared { cid?: string; path?: { seed: number; t0: number; total: number } }
+/** A spot of bubbles in the sea: something to dive for. */
+export interface Bubbles { n: number; item: DiveItem; x: number; z: number; cid?: string }
+/** A dive: the splash, then (a quick one) its shadow darting off, catchable until `until`. */
+export interface Dive { n: number; item: DiveItem; x: number; z: number; ax: number; az: number; ms: number; size: number; chase: boolean; until: number; gone: boolean; cid?: string }
