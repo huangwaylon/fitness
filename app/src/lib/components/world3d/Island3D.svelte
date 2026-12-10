@@ -1168,13 +1168,16 @@
     // The new ground's fields and bands are made in the fields' worker (fieldsPrime.ts, as at the launch: a whole river's
     // change was one ~550 ms long task here at 4x CPU, its fields ~380 and its bands ~150), the old ground drawn till
     // they're in; then only the changed bands are swapped in. Changes landing meanwhile are gathered: the last layout's
-    // answer rebuilds them all (an earlier one, no longer the island's, rebuilds nothing).
+    // answer rebuilds them all (an earlier one, no longer the island's, rebuilds nothing). So a change with no chunks of
+    // its own landing while some wait (a burst told in parts: the river's tiles, then the bridge it moved) asks for the
+    // new layout's fields too, else the waiting chunks were never rebuilt (the old river drawn on that phone till a reload)
     const pendingChunks = new Set<number>();
     const isNow = (l: Layout) => meshKeyOf(layoutNow()) === meshKeyOf(l);
     const rebuild = (chunks: number[]) => {
-      if (!lground || !chunks.length) return;
-      const l = layoutNow();
+      if (!lground) return;
       for (const c of chunks) pendingChunks.add(c);
+      if (!pendingChunks.size) return;
+      const l = layoutNow();
       groundWait ??= groundLayout;
       void primeFields(l, 4000, isNow).then(() => {
         if (!lground || eng !== e || !isNow(l) || !pendingChunks.size) return;
