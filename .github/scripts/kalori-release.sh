@@ -55,7 +55,9 @@ case "$cmd" in
         u=; sleep $((i * 5))
       done
       [ -n "$u" ] || { echo "::error::$f did not upload"; exit 1; }
-      a=$(gh api "repos/$GH_REPO/releases/tags/$WIP" --jq "[.assets[] | select(.name == \"$f\" or (.name | startswith(\"$f.\")))]")
+      # (X and its put copies X.<run>-<attempt>-<try> only: never another asset whose name starts with X's)
+      a=$(gh api "repos/$GH_REPO/releases/tags/$WIP" --jq '.assets' | jq --arg f "$f" \
+        '[.[] | select(.name == $f or ((.name | startswith($f + ".")) and (.name | ltrimstr($f + ".") | test("^[0-9]+-[0-9]+-[0-9]+$"))))]')
       new=$(echo "$a" | jq -r --arg u "$u" '.[] | select(.name == $u and .state == "uploaded") | .id')
       [ -n "$new" ] || { echo "::error::$u is not on the release"; exit 1; }
       old=$(echo "$a" | jq -r --arg f "$f" '.[] | select(.name == $f) | .id')

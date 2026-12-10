@@ -15,7 +15,7 @@ import { KEYS, KEY_OF, RELAY_ORIGIN, type Who, fulfillJson } from './relay.ts';
 interface Sent { who: Who; type: string; data: Record<string, unknown>; ok: boolean; error?: string; group?: string }
 
 type Notify = ConstructorParameters<typeof StoreCore>[0]['notify'];
-/** A snapshot's rows: [id, sender, at, type, data]. */
+/** A snapshot's rows: [at, sender, id, type, data] (contract/api.ts EventRow). */
 type Rows = { rows: { events: [string, Who, string, string, string][] } };
 
 /** A record of its own; `notify`: its writes' pushes (newIsland's room), else none. */
