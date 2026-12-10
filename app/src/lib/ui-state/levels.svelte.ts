@@ -1,4 +1,4 @@
-// A presentation's levels (docs/design.md "Navigation"; generalised from ごはん's food/levels.svelte.ts): the stack of
+// A presentation's levels (docs/design.md "Navigation"; generalised from ごはん's levels, components/food/levels.ts): the stack of
 // what was pushed over the top level, and the push / pop that keeps where the one under it was scrolled and what
 // opened it. NavBar reads it: ‹ shows only with a level below (`depth`), named after that one (`under`: 「〇〇に戻る」).
 // A push focuses the new level's heading (NavBar's h2, tabindex -1) unless a field is being typed in; a pop scrolls the
@@ -12,6 +12,7 @@
 //   const levels = new NavLevels<Level>({ scroller: () => body, root: () => el, title: (l) => (l ? l.name : '旅行') });
 //   <NavBar title={levels.title} depth={levels.depth} backTo={levels.under} onback={() => levels.back()} onclose={…} />
 //   {#key levels.key}<div class="lvl" in:levelMotion={levels} out:levelMotion={levels}>…</div>{/key}
+import { visible } from './visible.ts';
 import { tick, untrack } from 'svelte';
 import { cubicOut } from 'svelte/easing';
 import type { TransitionConfig } from 'svelte/transition';
@@ -36,8 +37,6 @@ interface Options<L> {
 /** Under each level: where the one below was scrolled, what opened it and how far down the scroller's view that was. */
 type Under = { top: number; focus: string | null; y: number | null };
 
-/** Shown: neither display: none nor visibility: hidden (a KeptPane kept under another page holds its bar's heading). */
-const visible = (el: Element) => (el as HTMLElement).checkVisibility?.({ visibilityProperty: true }) ?? (el as HTMLElement).offsetParent !== null;
 const typing = () => typeof document === 'undefined' || (document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, select, [contenteditable]'));
 
 /** @public (the area packages' level machines) */

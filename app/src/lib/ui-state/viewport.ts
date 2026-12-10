@@ -9,7 +9,7 @@ import { isStandalone } from '#lib/standalone.ts';
 /**
  * The screen height when standalone and the window spans a full screen side (not Split View / Stage Manager).
  * `screen` doesn't swap on iOS rotation, so the orientation comes from the width. Null otherwise.
- */
+ * @internal (exported for the tests) */
 export function fullScreenHeight(width: number, standalone: boolean, screenW: number, screenH: number): number | null {
   if (!standalone) return null;
   const short = Math.min(screenW, screenH);

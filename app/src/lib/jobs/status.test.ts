@@ -224,9 +224,9 @@ describe('English only, whatever the app’s language', () => {
     await loadEnglish();
     expect(i18n.locale).toBe('ja');
     expect([agoOf(NOW - 30_000, NOW), agoOf(NOW - 5 * MIN, NOW), agoOf(NOW - 2 * H, NOW), agoOf(NOW - 3 * D, NOW)]).toEqual(['Just now', '5 min ago', '2 h ago', '3 d ago']);
-    expect(runLine({ t: NOW - D, st: 'fail', c: 'failure', ms: 9000, by: 's' }, NOW)).toBe('Mon 11/23 12:20 · Failed (failure) · 9 s · Scheduled');
+    expect(runLine({ t: NOW - D, st: 'fail', c: 'failure', ms: 9000, by: 's' }, NOW)).toBe('11/23 (Mon) 12:20 · Failed (failure) · 9 s · Scheduled');
     expect(runLine({ t: NOW, st: 'ok', ms: 300_000, by: 'p' }, NOW)).toBe('12:20 · OK · 5 min · Push');
-    expect(dayCells(row('wx', [], [['2026-11-24', 2, 1]]), NOW).at(-1)!.label).toBe('Tue 11/24 · 2 OK · 1 failed');
+    expect(dayCells(row('wx', [], [['2026-11-24', 2, 1]]), NOW).at(-1)!.label).toBe('11/24 (Tue) · 2 OK · 1 failed');
     expect(extraRows({ id: 'nightly', runs: [], days: [], x: { ledgercheck: 9.3, tombprune: -1 } }, NOW)).toEqual([
       { id: 'ledgercheck', label: 'Ledger check', value: '9 h ago' }, { id: 'tombprune', label: 'Deleted-row prune', value: 'Not yet' }
     ]);
@@ -237,7 +237,7 @@ describe('English only, whatever the app’s language', () => {
       diff: { added: 12, gone: 1200, valuesChanged: 38, endedChanged: 3, tripped: [{ code: 'band_gone', key: 'gone', share: 0.021, limit: 0.015 }] } }, NOW)!;
     const m = menuDetail(k, NOW);
     expect([m.say, m.next, m.outcome, m.change?.summary]).toEqual([
-      "Too many changes, not applied (Removed 2.1%, limit 1.5%). The app keeps Wed 11/18's data.", 'Fri 11/27 12:20', '54,269 items · 448 shops', 'Last changes: Added 12, Values changed 38, Ended 3, Removed 1,200'
+      "Too many changes, not applied (Removed 2.1%, limit 1.5%). The app keeps 11/18 (Wed)'s data.", '11/27 (Fri) 12:20', '54,269 items · 448 shops', 'Last changes: Added 12, Values changed 38, Ended 3, Removed 1,200'
     ]);
     expect(m.weeks.empty?.text).toBe('First update around 11/27');
     const all = [verdictOf(status([row('tick', [{ t: NOW - 3 * H, st: 'ok' }])]), NOW).word, m.facts.map((f) => f.label + f.value).join(), m.weeks.summary];
@@ -258,7 +258,7 @@ describe('Chain menus’ last run', () => {
   it('is status.json’s run, the one Took times: its start, state, duration and trigger', () => {
     const last = lastRun(gh, done)!;
     expect(last).toEqual({ t: scrape.t, st: 'ok', ms: 16 * MIN + 20_000, by: 'd' });
-    expect(runLine(last, now)).toBe('Wed 11/18 3:42 · OK · 16 min · Dispatched');
+    expect(runLine(last, now)).toBe('11/18 (Wed) 3:42 · OK · 16 min · Dispatched');
     expect(menuDetail(done, now).facts.find((f) => f.id === 'took')?.value).toBe('16 min');
     expect(agoOf(last.t, now)).toBe('6 d ago');
   });

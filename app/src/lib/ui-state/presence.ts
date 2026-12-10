@@ -6,9 +6,9 @@
 import type { Who } from '#lib/types.ts';
 import type { Gone } from '#lib/contract/live-protocol.ts';
 
-/** One who left stays online this long (ms, the relay's clock): no flicker for a reload or a moment in another app. */
+/** One who left stays online this long (ms, the relay's clock): no flicker for a reload or a moment in another app. @internal (exported for the tests) */
 export const GRACE_MS = 45_000;
-/** A tap keeps a sleeping villager up this long (ms), in the island's life, then it sleeps where it ends up. */
+/** A tap keeps a sleeping villager up this long (ms), in the island's life, then it sleeps where it ends up. @internal (exported for the tests) */
 export const WAKE_MS = 60_000;
 
 /** The two spans (ms): the e2e's shorter (`?grace=`, `?wake=`: cast.ts setSpans). */

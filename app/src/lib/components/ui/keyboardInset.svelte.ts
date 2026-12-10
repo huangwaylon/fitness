@@ -83,7 +83,7 @@ export const keyboardInset = {
 };
 
 /** The lift a keyboard root needs (px, ≥ 0) so `box` (a client rect, measured with the root lifted by `lift`) sits
- *  `margin` above the keyboard, its top kept `margin` inside the visible part; 0 with no keyboard. Pure (the unit tests). */
+ *  `margin` above the keyboard, its top kept `margin` inside the visible part; 0 with no keyboard. Pure (the unit tests). @internal (exported for the tests) */
 export function liftFor(box: { top: number; bottom: number }, lift: number, kb: Pick<KeyboardInset, 'clientTop' | 'height' | 'open'>, margin = 12): number {
   if (!kb.open) return 0;
   const want = lift + box.bottom + margin - (kb.clientTop + kb.height);

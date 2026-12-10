@@ -43,7 +43,9 @@
 
   let { onopen, openRow = null }: { onopen?: (tab: BotId) => void; openRow?: RowKey | null } = $props();
 
-  pinLocale('en');
+  // (the getter form: pinned without loadEnglish's every part; the page's English, bots.* and the shared catalog, is
+  // i18n/jobs.ts's ask)
+  pinLocale(() => 'en');
   const bot = useBot<JobsView>('jobs', driver);
   // the bots this phone has (BotsSheet's tabs): read while Jobs is shown, as their own tabs read them
   const tabs = botTabs();

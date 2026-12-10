@@ -12,11 +12,11 @@ import { resolve } from '$app/paths';
 import { version } from '$app/env';
 import { swallowed } from '#lib/quiet.ts';
 
-/** On the island, registered by this long after the start whatever the island is doing. */
+/** On the island, registered by this long after the start whatever the island is doing. @internal (exported for the tests) */
 export const ISLAND_CAP_MS = 30_000;
 /** A first launch's resource timings cleared once this long after the start (perf.boot reads them within 30 s). */
 const TIMINGS_KEEP_MS = 31_000;
-/** Off the island: after the window's load, then this. */
+/** Off the island: after the window's load, then this. @internal (exported for the tests) */
 export const IDLE_MS = 2000;
 
 let release: () => void = () => {};

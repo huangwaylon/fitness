@@ -5,6 +5,7 @@ import type { Who } from '#lib/types.ts';
 import { t } from '#lib/i18n/index.ts';
 import { inMemory } from '#lib/held.ts';
 
+/** @internal (exported for the tests) */
 export interface Toast {
   text: string;
   id: number;
@@ -30,15 +31,16 @@ type ToastOptions = Pick<Toast, 'action' | 'reaction' | 'person' | 'npc' | 'code
 
 /** An undo's window: its banner's life, and how long the act it can take back is held before it is sent. */
 export const UNDO_MS = 4000;
-/** The banner's slide-out before it is dropped. */
+/** The banner's slide-out before it is dropped. @internal (exported for the tests) */
 export const TOAST_OUT_MS = 200;
-/** A notice that came while an undo showed waits for it to go; older than this by then, it is dropped. */
+/** A notice that came while an undo showed waits for it to go; older than this by then, it is dropped. @internal (exported for the tests) */
 export const WAIT_MAX_MS = 3000;
-/** After hover/focus leaves, the banner stays at least this long. */
+/** After hover/focus leaves, the banner stays at least this long. @internal (exported for the tests) */
 export const RESUME_MIN_MS = 2000;
 
 let seq = 0;
 
+/** @internal (exported for the tests) */
 export class Toasts {
   current = $state<Toast | null>(null);
   /** お金's screens up (`plainScope`, each its own count): every banner plain, no figure, no reaction, its type and

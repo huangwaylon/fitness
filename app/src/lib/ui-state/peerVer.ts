@@ -9,7 +9,7 @@ import type { Who } from '#lib/types.ts';
 import type { PageVer } from '#lib/contract/live-protocol.ts';
 
 /** Whether `theirs` is a newer app than `mine`: a later protocol revision, or other seat tables on a later build (a
- *  seat my tables don't have shows its sitter standing). Builds compare as their dates (`2026-11-22.ab12cd3`). */
+ *  seat my tables don't have shows its sitter standing). Builds compare as their dates (`2026-11-22.ab12cd3`). @internal (exported for the tests) */
 export function newer(mine: PageVer, theirs: PageVer | undefined): boolean {
   if (!theirs) return false;
   if ((theirs.pr ?? 0) > (mine.pr ?? 0)) return true;

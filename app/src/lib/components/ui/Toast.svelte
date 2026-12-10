@@ -227,7 +227,7 @@
   .plain-act:active { background: var(--sunken); }
   .act.plain-act { margin: 0; }
   .banner.below { translate: 0 68px; }
-  .banner.leaving { pointer-events: none; animation: out 220ms var(--ease-soft) both; }
+  .banner.leaving { pointer-events: none; animation: out 200ms var(--ease-soft) both; } /* (toast.svelte.ts TOAST_OUT_MS: it goes then) */
   .banner.plain.leaving { animation: down-out 160ms var(--ease-soft) both; }
   .banner.snack.leaving { animation: down-out 160ms var(--ease-soft) both; }
   @keyframes out { to { transform: translateY(-120%); opacity: 0; } }

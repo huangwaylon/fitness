@@ -8,6 +8,7 @@
   import { reachOf } from '../ui/photoStrip.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import PhotoPager from '../ui/PhotoPager.svelte';
+  import { photoFallback } from '../ui/photoFallback.ts';
 
   interface Props {
     urls: string[];
@@ -26,22 +27,18 @@
   // (the props as opened: the viewer is made again on each opening)
   let at = $state(untrack(() => start));
   let reach = $state(untrack(() => Math.max(cardReach, Math.min(urls.length - 1, start + 1))));
-  let bad = $state<readonly number[]>([]);
   const look = (left: number, w: number) => (reach = Math.max(reach, reachOf(left, w, w, n, true)));
 </script>
 
 <PhotoPager {n} {start} bind:at label={photosOf(name, L)} onlook={look} onclose={() => onclose(at)} data-photo-viewer>
   {#snippet page(i)}
-    {#if bad.includes(i)}
-      <div class="miss" role="img" aria-label={photoOf(name, i, n, L)}></div>
-    {:else if i <= reach}
-      <img src={urls[i]} alt={photoOf(name, i, n, L)} crossorigin="anonymous" referrerpolicy="no-referrer" decoding="async"
-        onerror={() => (bad = [...bad, i])} />
+    <!-- (a photo that can't load: the kit's paper and glyph, as in the card's strip: R9c TR-L7) -->
+    {#if i <= reach}
+      <img src={urls[i]} alt={photoOf(name, i, n, L)} width="600" height="338" crossorigin="anonymous" referrerpolicy="no-referrer" decoding="async" {@attach photoFallback} />
     {/if}
   {/snippet}
 </PhotoPager>
 
 <style>
   img { width: 100%; height: auto; max-height: 100%; aspect-ratio: 600 / 338; object-fit: contain; background: var(--ctl-off); }
-  .miss { width: 100%; aspect-ratio: 600 / 338; background: var(--ctl-off); }
 </style>

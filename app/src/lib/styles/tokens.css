@@ -205,16 +205,14 @@
 /* a part of a sheet in from the right (the panel's day, English's levels): --dur-sheet --ease-out; a NavLevels
    level's push and pop are ui-state/levels.svelte.ts levelMotion's */
 @keyframes if-lvl { from { opacity: 0; transform: translateX(var(--nav-shift)); } to { opacity: 1; transform: none; } }
-/* a paper sheet up (--dur-sheet --ease-out; its scrim fading in) and down (ui/sheetGhost.ts's picture, 200ms) */
+/* a paper sheet up (--dur-sheet --ease-out; its scrim fading in); down is ui/sheetGhost.ts's picture, in JS (200ms) */
 @keyframes if-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
-@keyframes if-sheet-down { to { transform: translateY(100%); } }
 @keyframes if-fade-in { from { opacity: 0; } }
 /* Reduced motion (the one variant: docs/design.md "Navigation"): every push, pop, rise and sink a 120ms crossfade */
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-sheet: 120ms; --nav-shift: 0px; }
   @keyframes if-lvl { from { opacity: 0; } }
   @keyframes if-sheet-up { from { opacity: 0; } }
-  @keyframes if-sheet-down { to { opacity: 0; } }
 }
 
 /* ======================================================================================

@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrast } from '#lib/styles/wcag.ts';
+import { contrast } from '#lib/styles/wcag.fixture.ts';
 import { ACCENTS, DEFAULT_ACCENT } from './accent.svelte.ts';
 
 const css = readFileSync(join(import.meta.dirname, 'fin-palette.css'), 'utf8');

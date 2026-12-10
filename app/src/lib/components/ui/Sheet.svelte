@@ -61,6 +61,7 @@
   import NavBar from './NavBar.svelte';
   import { withKeyboardInset } from './keyboardInset.svelte.ts';
   import { lockScroll } from './scrollLock.ts';
+  import { visible } from '#lib/ui-state/visible.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { count, logOn, sheetShown } from '#lib/sync/log.ts';
   import { noteUse } from '#lib/ui-state/featureUse.ts';
@@ -283,7 +284,7 @@
   /** Its NavBar's ‹ when one shows (not a sheet's inside it, nor a level's kept unseen). */
   function shownBack(): HTMLElement | undefined {
     if (!dlg) return;
-    return [...dlg.querySelectorAll<HTMLElement>('[data-nav-back]')].find((b) => b.closest('dialog') === dlg && !b.closest('[inert]') && (b.checkVisibility?.() ?? b.offsetParent !== null));
+    return [...dlg.querySelectorAll<HTMLElement>('[data-nav-back]')].find((b) => b.closest('dialog') === dlg && !b.closest('[inert]') && visible(b));
   }
   /** Esc: what's open inside first (`ondismiss`; a listener after this one that takes it, preventDefault: a row open in
    *  place, a popover), then ‹ if one shows, else ✕. Decided as the keydown ends (on the window, after every other
@@ -389,7 +390,7 @@
   /* `verb`: the form's slim bar, 48 with its padding (its button 36 + its small lip, its hit 44), the verb at its end (or its width) */
   .foot.slim {
     display: flex; justify-content: flex-end; padding-top: 4px; padding-bottom: calc(6px + var(--safe-bottom));
-    background: var(--surface); box-shadow: 0 -1.5px 0 var(--line-soft, rgb(0 0 0 / .08));
+    background: var(--surface); box-shadow: 0 -1.5px 0 rgb(0 0 0 / .08);
   }
   dialog:global([data-kb-open]) > .foot.slim { padding-bottom: 6px; }
   /* (drawn 36, its hit 44: an ::after 4px over and under it, inside the bar's padding) */

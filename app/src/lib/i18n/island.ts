@@ -6,4 +6,5 @@
 import ja from './island.ja.json';
 import { addStrings } from './index.ts';
 
-addStrings(ja, () => import('./island.en.json'));
+/** The island's English alone (ボット's Jobs tab names itself with bots.say and bots.attention, here). */
+export const islandEnglish = addStrings(ja, () => import('./island.en.json'));

@@ -3,13 +3,13 @@
 import { i18n, t, type Locale } from './index.ts';
 import { addDays, dateMs, isoWeekday, localDateAt } from '#lib/time/dates.ts';
 
-/** `水` / `Wed`. */
-export const weekdayOf = (d: string, locale: Locale = i18n.locale): string => t(`weekday.${isoWeekday(d)}`, undefined, locale);
+/** `水` / `Wed` (`locale` unset: the pinned one, else the app's: t's). */
+export const weekdayOf = (d: string, locale?: Locale): string => t(`weekday.${isoWeekday(d)}`, undefined, locale);
 /** `10/28` (both locales). */
 export const md = (d: string): string => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
-/** A day, short: `1/16（土）` / `1/16 (Sat)` (one order in English, the date first: 共有's visits, the calendar's days). */
-export const shortDay = (d: string, locale: Locale = i18n.locale): string =>
-  locale === 'ja' ? `${md(d)}（${weekdayOf(d, locale)}）` : `${md(d)} (${weekdayOf(d, locale)})`;
+/** A day, short: `1/16（土）` / `1/16 (Sat)`, the app's one short day (`fmt.day`: one order in English, the date first;
+ *  the bots' too, when.ts; R9c UI-L7). `locale` unset: the pinned one, else the app's. */
+export const shortDay = (d: string, locale?: Locale): string => t('fmt.day', { md: md(d), wd: weekdayOf(d, locale) }, locale);
 /** A stamp's `10/28` on the phone's own clock, not Tokyo's (a saved offline map's date: read abroad). */
 export const localMd = (ms: number): string => `${new Date(ms).getMonth() + 1}/${new Date(ms).getDate()}`;
 

@@ -2,13 +2,11 @@
   // A trail's photos full screen (PhotoStrip's tap) on the kit's frame (ui/PhotoPager: Esc closes, a swipe through
   // them, the shown one and its neighbours load), and under them the shown photo's acts: リストの写真にする (the card's
   // photo in the list, anyone's choice: `hike_cover`), on the list's one もとの写真にもどす where the trail ships a photo,
-  // and 削除 on one's own (held for the banner's 取り消す: the record keeps a removal for good). Open, it is the topmost
-  // sheet (ui.sheets), so the banner and its 取り消す render inside it (ToastHost), over the photos.
+  // and 削除 on one's own (held for the banner's 取り消す: the record keeps a removal for good; the banner shows over the
+  // photos: PhotoPager's ToastHost).
   import { untrack } from 'svelte';
-  import ToastHost from '../ui/ToastHost.svelte';
   import PhotoPager from '../ui/PhotoPager.svelte';
   import Icon from '../ui/Icon.svelte';
-  import { useSheetSlot } from '#lib/ui-state/ui.svelte.ts';
   import { shipsPic, useSource } from './source.ts';
   import { S } from '#lib/hiking/strings.ts';
   import type { Trail } from '#lib/hiking/types.ts';
@@ -29,8 +27,6 @@
   const onList = $derived(!!cur && src.cover(trail)?.id === cur.id);
   const mine = $derived(!!cur && !!cur.who && cur.who === app?.photos.me);
 
-  /** Its place among the open sheets. */
-  const slot = useSheetSlot();
   // (the last photo gone: closed)
   $effect(() => {
     if (!n) untrack(onclose);
@@ -68,7 +64,6 @@
         {/if}
       </div>
     {/if}
-    {#if slot.top}<ToastHost />{/if}
   {/snippet}
 </PhotoPager>
 

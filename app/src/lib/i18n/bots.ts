@@ -4,4 +4,6 @@
 import ja from './bots.ja.json';
 import { addStrings } from './index.ts';
 
-addStrings(ja, () => import('./bots.en.json'));
+/** bots.* in English, asked alone (with the shared en.json): Jobs, English on any phone (JobsPage), needs these and
+ *  never every part's (R9c UI-L3: loadEnglish on a Japanese phone fetched each part's English for the session). */
+export const botsEnglish = addStrings(ja, () => import('./bots.en.json'));

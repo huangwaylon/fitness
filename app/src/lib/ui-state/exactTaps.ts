@@ -13,16 +13,16 @@
 import { ISLAND_SLOP } from '#lib/touch.ts';
 
 
-/** Where the touch lifted: client px, when (performance.now()), whether it moved off its pointerdown. */
+/** Where the touch lifted: client px, when (performance.now()), whether it moved off its pointerdown. @internal (exported for the tests) */
 export interface Lift { x: number; y: number; t: number; moved: boolean }
 
 /** A click this long after its pointerup is no tap's (iOS clicks at once once a page can't double-tap zoom). */
 const CLICK_MS = 1000;
-/** What a click is re-aimed for: inside one of these, or moved onto one from outside. */
+/** What a click is re-aimed for: inside one of these, or moved onto one from outside. @internal (exported for the tests) */
 export const ROOT = '[data-exact-taps]';
 
 /** What a trusted click does, given the last tap's lift and what's under its point now (`under`): `keep` it as it
- *  came, or `move` it there (none: under nothing, dropped). Pure: exactTaps.test. */
+ *  came, or `move` it there (none: under nothing, dropped). Pure: exactTaps.test. @internal (exported for the tests) */
 export function aim(click: { target: Element | null; x: number; y: number; t: number }, lift: Lift | null, under: Element | null): 'keep' | 'move' {
   if (!lift || lift.moved || click.t - lift.t > CLICK_MS || click.t < lift.t) return 'keep';
   if (!click.target?.closest(ROOT) && !under?.closest(ROOT)) return 'keep';

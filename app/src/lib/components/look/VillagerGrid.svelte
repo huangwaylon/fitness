@@ -10,6 +10,7 @@
   import { progressive } from '#lib/ui-state/progressive.svelte.ts';
   import type { Who } from '#lib/types.ts';
   import Avatar from '../characters/Avatar.svelte';
+  import Icon from '../ui/Icon.svelte';
   import { roving } from '../ui/roving.ts';
   import { artUrl, villagerArt } from '#lib/art.ts';
   import { ROSTER, type RosterId } from '#lib/villagers/roster.ts';
@@ -100,7 +101,7 @@
               {:else}
                 <Avatar person={who} villager={id} size={64} />
               {/if}
-              {#if current === id}<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check" /></svg>{/if}
+              {#if current === id}<span class="ck" aria-hidden="true"><Icon name="check" size={14} stroke={3} /></span>{/if}
             </button>
           {/each}
         </div>
@@ -155,7 +156,7 @@
   .rv:active { transform: scale(1.06, .92); transition-duration: var(--dur-tap); }
   .rv[aria-checked='true'] { box-shadow: 0 0 0 3px var(--ctl-sel), 0 0 0 5px var(--c-edge); }
   .ck {
-    position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; padding: 3px; border-radius: 50%;
+    position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 3px; border-radius: 50%;
     background: var(--ctl-sel); color: var(--c-ink); box-shadow: inset 0 0 0 1.5px var(--c-edge);
   }
 </style>

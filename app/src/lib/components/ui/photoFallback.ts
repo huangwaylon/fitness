@@ -9,8 +9,10 @@ const ICON = `data:image/svg+xml,${encodeURIComponent(
 export function photoFallback(img: HTMLImageElement): () => void {
   let kept: string | null = null;
   const swap = () => {
-    if (kept !== null || img.currentSrc === ICON) return;
-    kept = img.style.cssText;
+    // (by the attribute: a second photo failing on the same <img>, the src changed in place after the icon, swaps too;
+    // R9c UI-L1: it showed WebKit's "?")
+    if (img.getAttribute('src') === ICON) return;
+    kept ??= img.style.cssText;
     const w = img.getAttribute('width'), h = img.getAttribute('height');
     if (w && h) img.style.aspectRatio = `${w} / ${h}`;
     img.style.objectFit = 'none';

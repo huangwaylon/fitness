@@ -4,7 +4,7 @@
 // on a lost WebGL context (iOS short of memory takes those first).
 // An open sheet is never let go.
 
-/** At most this many kept (the open ones among them). */
+/** At most this many kept (the open ones among them). @internal (exported for the tests) */
 export const KEEP_MAX = 3;
 
 interface Kept { id: number; release: () => void; isOpen: () => boolean }

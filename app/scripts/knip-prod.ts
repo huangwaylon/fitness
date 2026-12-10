@@ -7,9 +7,13 @@
 import { spawnSync } from 'node:child_process';
 
 /** The folders this holds to it (prefixes of app-relative paths). */
-const SCOPE = ['src/lib/components/finance/', 'src/lib/finance/'];
+const SCOPE = ['src/lib/components/finance/', 'src/lib/finance/', 'src/lib/ui-state/', 'src/lib/components/ui/', 'src/lib/styles/'];
 /** Files made for a caller still to come (each with who): drop one from here as its caller lands. */
-const PENDING: Record<string, string> = {};
+const PENDING: Record<string, string> = {
+  // (new on 12-10, their authors' to tag or wire: the core precache's usage counts, L4; the NookPhone's version line)
+  'src/lib/ui-state/featureUse.ts': 'the L4 idle prefetch (the SW agent)',
+  'src/lib/ui-state/appVersion.ts': 'the version indicator (F)'
+};
 
 type Item = { name: string; line?: number; col?: number };
 type Issue = { file: string } & Record<string, Item[] | unknown>;
@@ -23,7 +27,8 @@ if (r.status !== 0 && !r.stdout) {
 const report = JSON.parse(r.stdout) as { issues: Issue[] };
 const found: string[] = [];
 for (const it of report.issues) {
-  if (!SCOPE.some((p) => it.file.startsWith(p)) || it.file in PENDING) continue;
+  // (a test helper by its name, `*.fixture.ts`: reached by tests alone on purpose)
+  if (!SCOPE.some((p) => it.file.startsWith(p)) || it.file in PENDING || it.file.endsWith('.fixture.ts')) continue;
   for (const k of KINDS) {
     const list = it[k];
     if (!Array.isArray(list)) continue;

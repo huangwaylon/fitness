@@ -96,17 +96,17 @@ describe('verdictView', () => {
     expect(v({ verdict: 'running', run: { ...(sample().run as object), result: 'running', round: 3, shardsDone: 7, endedAt: null, startedAt: NOW - 3600_000 } }))
       .toEqual(['busy', 'Fetching', 'Round 3 · 7 of 20 shards done']);
     expect(v({ verdict: 'held', reasons: ['band_gone'], diff: { ...(sample().diff as object), tripped: [{ code: 'band_gone', key: 'gone', share: 0.021, limit: 0.015 }] } }))
-      .toEqual(['warn', 'Held', "Too many changes, not applied (Removed 2.1%, limit 1.5%). The app keeps Wed 11/11's data."]);
+      .toEqual(['warn', 'Held', "Too many changes, not applied (Removed 2.1%, limit 1.5%). The app keeps 11/11 (Wed)'s data."]);
     // only the gates that tripped, never a band within its limit; a file from before `tripped`: the words alone
     expect(v({ verdict: 'held', reasons: ['band_values'], diff: { ...(sample().diff as object), tripped: [{ code: 'band_values', key: 'renamed', share: 0.012, limit: 0.01 }] } })[2])
-      .toBe("Too many changes, not applied (Renamed 1.2%, limit 1.0%). The app keeps Wed 11/11's data.");
-    expect(v({ verdict: 'held', reasons: ['band_gone'] })[2]).toBe("Too many changes, not applied (Removed). The app keeps Wed 11/11's data.");
+      .toBe("Too many changes, not applied (Renamed 1.2%, limit 1.0%). The app keeps 11/11 (Wed)'s data.");
+    expect(v({ verdict: 'held', reasons: ['band_gone'] })[2]).toBe("Too many changes, not applied (Removed). The app keeps 11/11 (Wed)'s data.");
     expect(v({ verdict: 'held', reasons: ['band_gone'], diff: { ...(sample().diff as object), tripped: [{ code: 'band_gone', key: 'gone', share: null, limit: 0.015 }] } })[2])
-      .toBe("Too many changes, not applied (Removed). The app keeps Wed 11/11's data.");
+      .toBe("Too many changes, not applied (Removed). The app keeps 11/11 (Wed)'s data.");
     expect(v({ verdict: 'held', reasons: ['tests'] })[2]).toBe('Tests failed.');
-    expect(v({ verdict: 'held', reasons: ['band_items'] })[2]).toBe("Unusual changes, not applied (Item count). The app keeps Wed 11/11's data.");
+    expect(v({ verdict: 'held', reasons: ['band_items'] })[2]).toBe("Unusual changes, not applied (Item count). The app keeps 11/11 (Wed)'s data.");
     expect(v({ verdict: 'held', reasons: ['main_moved'] })).toEqual(['warn', 'Held', 'Held: something else changed at the same time.']);
-    expect(v({ verdict: 'late' })).toEqual(['warn', 'Late', "The Wed 11/11 2:41 run hasn't started yet."]); // the missed run, not `next`
+    expect(v({ verdict: 'late' })).toEqual(['warn', 'Late', "The 11/11 (Wed) 2:41 run hasn't started yet."]); // the missed run, not `next`
     expect(v({ verdict: 'failing', reasons: ['limits'] })).toEqual(['bad', 'Failing', 'Still rate-limited after 2 rounds.']);
     expect(v({ verdict: 'failing', reasons: ['drift'] })[2]).toBe("The site changed; pages don't parse.");
     expect(v({ verdict: 'none', run: null, dataset: null, history: [] })).toEqual(['idle', 'No data yet', '']); // the strip's first update line
@@ -131,18 +131,18 @@ describe('遅れ by the phone’s clock', () => {
     const s = status({ next: LAST, run: { ...(sample().run as object), startedAt: LAST - WEEK, endedAt: LAST - WEEK + 3600_000 } });
     expect(verdictOf(s, LAST + DAY - 1)).toBe('healthy');
     expect(verdictOf(s, LAST + DAY + 1)).toBe('late');
-    expect(verdictView(s, LAST + DAY + 1).sentence).toBe("The Wed 11/11 2:41 run hasn't started yet.");
+    expect(verdictView(s, LAST + DAY + 1).sentence).toBe("The 11/11 (Wed) 2:41 run hasn't started yet.");
   });
   it('the file’s 遅れ names the missed run, not the coming one the workflows wrote as `next`', () => {
     // the watch's 遅れ: no refresh since 11/04, the file written 11/13 with next = 11/18
     const run = { ...(sample().run as object), startedAt: LAST - WEEK, endedAt: LAST - WEEK + 3600_000 };
     const s = status({ verdict: 'late', reasons: ['late'], run });
-    expect(verdictView(s, NOW).sentence).toBe("The Wed 11/11 2:41 run hasn't started yet.");
-    expect(reasonText(s, 'late', NOW)).toBe("The Wed 11/11 2:41 run hasn't started yet.");
+    expect(verdictView(s, NOW).sentence).toBe("The 11/11 (Wed) 2:41 run hasn't started yet.");
+    expect(reasonText(s, 'late', NOW)).toBe("The 11/11 (Wed) 2:41 run hasn't started yet.");
     // a week on, still none: the last one due
-    expect(verdictView(status({ verdict: 'late', next: NEXT + WEEK, run }), NEXT + DAY).sentence).toBe("The Wed 11/18 2:41 run hasn't started yet.");
+    expect(verdictView(status({ verdict: 'late', next: NEXT + WEEK, run }), NEXT + DAY).sentence).toBe("The 11/18 (Wed) 2:41 run hasn't started yet.");
     // 遅れ by the phone's clock: `next` itself is the missed one
-    expect(verdictView(status({ next: LAST, run }), LAST + DAY + 1).sentence).toBe("The Wed 11/11 2:41 run hasn't started yet.");
+    expect(verdictView(status({ next: LAST, run }), LAST + DAY + 1).sentence).toBe("The 11/11 (Wed) 2:41 run hasn't started yet.");
   });
   it('not once a run started since, nor over 保留 or 不調', () => {
     const late = NEXT + 2 * DAY;
@@ -158,7 +158,7 @@ describe('edges and factRows', () => {
     expect(edges(status(), NOW)).toEqual({ next: '11/18', outcome: '54,269 items · 448 shops' });
     expect(edges(status({ next: null, dataset: null }), NOW)).toEqual({ next: null, outcome: null });
     const h = sample().history as Record<string, unknown>[];
-    expect(edges(status({ verdict: 'failing', history: [...h.slice(0, -1), { ...h.at(-1), result: 'failed' }] }), NOW).outcome).toBe('Last success Wed 11/4 2:42');
+    expect(edges(status({ verdict: 'failing', history: [...h.slice(0, -1), { ...h.at(-1), result: 'failed' }] }), NOW).outcome).toBe('Last success 11/4 (Wed) 2:42');
   });
   it('くわしく: データ, 網羅, 実行 (unless ⋯ opens it), 所要時間, ラウンド, 変更率 and PR (unless 保留 says them), デプロイ', () => {
     const f = factRows(status({ merge: { sha: null, deploy: 'pending', pr: 'https://github.com/huangwaylon/fitness/pull/812' } }), NOW);
@@ -218,8 +218,8 @@ describe('weekStrip (直近8週)', () => {
     expect(cells.map((c) => c.state)).toEqual(['ok', 'ok', 'none', 'ok', 'ok', 'warn', 'fail', 'ok']);
     expect(cells.at(-1)!.start).toBeLessThanOrEqual(NOW);
     expect(cells.at(-1)!.end).toBeGreaterThan(NOW);
-    expect(cells.at(-1)!.label).toBe('Wed 11/11 · published · +12 · 38 changed · 3 ended · 4 h 12 min');
-    expect(cells[2].label).toBe('Wed 10/7 · no run');
+    expect(cells.at(-1)!.label).toBe('11/11 (Wed) · published · +12 · 38 changed · 3 ended · 4 h 12 min');
+    expect(cells[2].label).toBe('10/7 (Wed) · no run');
     expect(ticks.map((t) => t.i)).toEqual([1, 3, 5, 7]);
     expect(ticks.at(-1)!.label).toBe('11/11');
     expect(summary).toBe('Last 8 weeks: 5 published, 1 held, 1 failed');

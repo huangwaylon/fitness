@@ -22,7 +22,7 @@
 {#if week.offline || stuck}
   <button type="button" class="chip sync" aria-label={week.offline ? label : undefined} aria-disabled={week.syncing} data-sfx="sync"
     data-sync-waiting={week.offline ? waiting : undefined} data-sync-stuck={week.offline ? undefined : stuck} onclick={() => week.refresh({ unpark: true })}>
-    <span class="ico" class:spin={week.syncing}><Icon name="sync" size={14} stroke={2.2} /></span>
+    <span class="ico" class:spin={week.syncing}><Icon name="refresh" size={14} stroke={2.2} /></span>
     <span aria-hidden={week.offline || undefined}>{week.syncing ? t('sync.syncing') : week.offline ? t('sync.offline') : t('sync.stuck', { n: stuck })}</span>
     {#if week.offline && waiting && !week.syncing}<span class="n" aria-hidden="true">{t('sync.queued', { n: waiting })}</span>{/if}
   </button>

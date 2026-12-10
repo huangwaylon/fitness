@@ -41,7 +41,7 @@
   "error.money": "Back to Money",
   "error.notFound": "We couldn't find that page",
   "kiroku.range": "{a}–{b}",
-  "fmt.day": "{wd} {md}",
+  "fmt.day": "{md} ({wd})",
   "bells.amount": "{n} Bells",
   "island.me": "{name}: today {bells}",
   "sound.nowPlaying": "♪ Now playing: the {hour}:00 tune",

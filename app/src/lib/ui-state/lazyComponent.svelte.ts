@@ -6,7 +6,7 @@ import type { Component } from 'svelte';
 import { lazy } from './reload.ts';
 import { nextChance } from './retry.ts';
 
-/** A lazy component's loads a page at most: the first and its retries. */
+/** A lazy component's loads a page at most: the first and its retries. @internal (exported for the tests) */
 export const MAX_TRIES = 5;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

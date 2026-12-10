@@ -39,6 +39,7 @@ export function foliageFor(d: Date): Foliage {
   return 'green';
 }
 
+/** @internal (exported for the tests) */
 export function todFor(d: Date): TimeOfDay {
   const h = jst(d).hour;
   if (h >= 19 || h < 5) return 'night';
@@ -68,8 +69,9 @@ export function deriveTheme(d: Date, o: ThemeInput = {}): ThemeState {
 /**
  * The sky table's top stop (= `--sky-top` of `.if-scene` in tokens.css, season then time of day; season.test.ts
  * checks they agree), for <meta name="theme-color">.
- */
+ * @internal (exported for the tests) */
 export const SKY_TOP: Record<Season, string> = { spring: '#4AA3F6', summer: '#2F92F0', autumn: '#4AA3F6', winter: '#8EC2EE' };
+/** @internal (exported for the tests) */
 export const TOD_TOP: Partial<Record<TimeOfDay, string>> = { dawn: '#7FA8E8', dusk: '#5B6FC4', night: '#1F2C66' };
 
 /** The browser chrome colour: the top of the sky. */

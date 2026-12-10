@@ -20,7 +20,7 @@
   .foot {
     position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 8px;
     margin: 0 calc(-1 * var(--side)); padding: 4px var(--side) 6px; min-height: 48px; box-sizing: border-box;
-    background: var(--surface); box-shadow: 0 -1.5px 0 var(--line-soft, rgb(0 0 0 / .08));
+    background: var(--surface); box-shadow: 0 -1.5px 0 rgb(0 0 0 / .08);
   }
   .foot::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: var(--body-pad, 0px); background: var(--surface); }
   .more { display: flex; align-items: center; gap: 8px; min-width: 0; margin-right: auto; }
