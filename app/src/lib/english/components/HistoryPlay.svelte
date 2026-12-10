@@ -5,6 +5,7 @@
   // retired question its line, 意味 and phrase only. No player here: もう一度（新しい質問） opens the lesson (its ‹ back here).
   // A clip gone from the library: said quietly, nothing to open; a play not found, or its questions all gone from the
   // bank: a note, never a blank page.
+  import { online } from '#lib/ui-state/online.svelte.ts';
   import { untrack } from 'svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import ChipRow from '#lib/components/ui/ChipRow.svelte';
@@ -77,7 +78,7 @@
       </header>
       {#if clip}
         {#if failed}
-          <LoadError text={navigator.onLine ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
+          <LoadError text={online.current ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
         {:else if !bank}
           <p class="card pad sub" aria-live="polite">{s('loading')}</p>
         {:else if !play.r.length}

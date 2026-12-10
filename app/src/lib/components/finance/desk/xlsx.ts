@@ -55,7 +55,7 @@ export function crc32(b: Uint8Array): number {
 }
 
 /** Files zipped stored (method 0), names UTF-8 (flag 0x800), the time fixed (1980-01-01: the same table, the same bytes). */
-export function zipStored(files: readonly [string, Uint8Array][]): Uint8Array {
+function zipStored(files: readonly [string, Uint8Array][]): Uint8Array {
   const chunks: Uint8Array[] = [], central: Uint8Array[] = [];
   let off = 0;
   for (const [name, data] of files) {

@@ -10,7 +10,6 @@ import { BATCH_MAX, type Batch } from './batches.ts';
 import { opOf } from '#lib/finance/ops.ts';
 import { CLEARABLE, FILLABLE, GRID_COLS, cellText, cellWrite, writable, type GridCol, type Range } from './grid.ts';
 
-
 /** One cell to write: the entry's id, the column, the text as typed or pasted. */
 export interface Write {
   id: string;

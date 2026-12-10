@@ -174,7 +174,8 @@ export interface ShopHit {
 }
 
 /** The chain menus' shops holding every word of a query (no shop named in it: shopIn), the most foods first (a food
- *  in its states once), each with its name; the chips under the search's field (FoodSearch, from findFoods). */
+ *  in its states once), each with its name; the chips under the search's field (FoodSearch, from findFoods).
+ *  @internal (exported for the tests: the app reads findFoods' `shops`) */
 export const shopsFor = (db: FoodDb, query: string): ShopHit[] => findFoods(db, query, 1).shops;
 /** The shipped layout this app reads (index.json `schema`; scripts/food-data.ts writes it): 3, every dataset by column,
  *  a file's `delta` columns delta-coded (2: none; read the same). An index of a later one is refused (load.ts
@@ -300,7 +301,8 @@ export function variantsOf(db: FoodDb | null, it: Item): Item[] {
 
 /** The best `limit` items for a query (search.ts: exact > prefix > substring > alias, one row per verify group). A
  *  shop named in it (shopIn: セブン, スタバ, すき家) narrows it to that shop's menu, the other words searched within it
- *  (the shop's name alone: its whole menu); nothing there: the query as it is, over everything. */
+ *  (the shop's name alone: its whole menu); nothing there: the query as it is, over everything.
+ *  @internal (exported for the tests: the app reads findFoods' `items`) */
 export const searchFoods = (db: FoodDb, query: string, limit = 60): Item[] => findFoods(db, query, limit).items;
 
 /** Each catalog's last query's words and the entries holding them (of its `n` entries then): a query typed on from it

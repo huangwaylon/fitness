@@ -375,7 +375,7 @@
           <button type="button" class="prow" data-sfx="page" data-en-offline-phrases onclick={onphrases}><span class="prl">{s('offlinePhrases')}</span><span class="chev" aria-hidden="true"></span></button>{/if}
       </article>
     {:else if bank === 'failed'}
-      <LoadError text={navigator.onLine ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
+      <LoadError text={online.current ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
     {:else if bank === 'loading'}
       <article class="card pad" data-en-bank="loading" aria-live="polite"><p class="meta">{s('loading')}</p></article>
     {:else if q && cur}

@@ -2,6 +2,7 @@
 // longer word is always there, and a word's points. Pure: every random is the caller's seeded one.
 
 import seeds from './seeds.json';
+import { shuffle } from '#lib/random.ts';
 
 /** The racks' seeds: common words of 5–8 letters a fresh bag can spell, the first `e` everyday ones. */
 const SEEDS = seeds as { e: number; w: string[] };
@@ -30,10 +31,7 @@ const COMMON = new Set('strnd');
 /** A fresh bag, shuffled. */
 export function newBag(r: () => number): string[] {
   const bag = Object.entries(COUNT).flatMap(([l, n]) => Array<string>(n).fill(l));
-  for (let i = bag.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [bag[i], bag[j]] = [bag[j], bag[i]];
-  }
+  shuffle(bag, r);
   return bag;
 }
 
@@ -83,10 +81,7 @@ export function refill(keep: readonly string[], bag: readonly string[], r: () =>
     if (!okBag) continue;
     const fill = left.slice(0, room - missing.length);
     const rack = [...keep, ...missing, ...fill];
-    for (let i = rack.length - 1; i > 0; i--) {
-      const j = Math.floor(r() * (i + 1));
-      [rack[i], rack[j]] = [rack[j], rack[i]];
-    }
+    shuffle(rack, r);
     return { rack, bag: left.slice(room - missing.length) };
   }
   let rack: string[] = [];

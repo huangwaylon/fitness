@@ -292,7 +292,7 @@ export function kaloriPage(it: Pick<Item, 'id' | 'shop'>): string | null {
   return n && it.shop ? `https://kalori.jp/ja/shops/${encodeURIComponent(it.shop)}/products/${n}/` : null;
 }
 
-/** The chips under the search's field (FoodSearch): at most 6 while typing, the shops of the results (shopsFor) when
+/** The chips under the search's field (FoodSearch): at most 6 while typing, the shops of the results (findFoods' `shops`) when
  *  two or more hold some and none is named. */
 const SHOP_CHIPS = 6;
 export const shopChips = <S,>(shops: readonly S[]): S[] => (shops.length >= 2 ? shops.slice(0, SHOP_CHIPS) : []);

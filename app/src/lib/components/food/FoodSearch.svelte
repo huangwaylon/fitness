@@ -24,6 +24,7 @@
   // query, the row open at what it was set to, every row drawn and the scroll (`keep`, on the search's level: Levels
   // restores the scroll, so the rows are drawn in the first frame, from the catalog already held). A meal's search has
   // バーコードで探す at the field's right end (`onscan`: the scanner level, FoodScan).
+  import { online } from '#lib/ui-state/online.svelte.ts';
   import type { Who } from '#lib/types.ts';
   import type { FoodCustom, FoodEntry, FoodSnap } from '#lib/contract/food.ts';
   import type { Recipe } from '#lib/model/food.ts';
@@ -545,7 +546,7 @@
 
 {#snippet catalog()}
   {#if failed}
-    <LoadError offline={!navigator.onLine} onretry={() => tries++} data-food-fail />
+    <LoadError offline={!online.current} onretry={() => tries++} data-food-fail />
     {@render recentRows()}
   {:else if !db}
     <p class="note" role="status"><Phrases text={t('food.loading')} /></p>

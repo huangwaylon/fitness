@@ -3,7 +3,10 @@ import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { W, pathOf, riverY, type Board } from '#lib/sugoroku/board.ts';
 import { CLASSIC } from '#lib/sugoroku/classic.fixture.ts';
 import { boardOf, layoutKey } from '#lib/sugoroku/layout.ts';
-import { DIE_FACES, FOV, HOP_H, ROLL_MS, TOP_RAY_MIN, bridges, cameraFor, forkAim, hopAt, hopsOf, normalOf, restOf, slotOf, stoneAt as stoneOf, toWorld, topFace, topOf as topOn, topRayOf, tumbleAt, visibleOf } from './plan.ts';
+import { DIE_FACES, FOV, HOP_H, ROLL_MS, TOP_RAY_MIN, bridges, cameraFor, forkAim, hopAt, hopsOf, normalOf, restOf, slotOf, stoneAt as stoneOf, toWorld, topOf as topOn, topRayOf, tumbleAt, visibleOf } from './plan.ts';
+
+/** The value on top of a die turned `q` (each face's normal turned; the highest). */
+const topFace = (q: Quaternion): number => DIE_FACES.reduce((best, n) => (normalOf(n).applyQuaternion(q).y > normalOf(best).applyQuaternion(q).y ? n : best), DIE_FACES[0] as number);
 
 const C = CLASSIC, BOARD = C.spaces, FORK = C.forks[0], GOAL = C.goal;
 const stoneAt = (i: number) => stoneOf(C, i), topOf = (i: number) => topOn(C, i);

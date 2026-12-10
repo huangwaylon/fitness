@@ -5,7 +5,7 @@
 // (setInsets: the canvas full-bleed, never resized by a phase; plan.ts visibleOf, cameraFor). Plain three.js on one canvas (its own screen: one WebGL
 // context at a time on an iPhone); the pure part is plan.ts. Kept minimal (2026-11-18: the island-model version was too heavy).
 // Drawn on demand (world3d/stage.ts createStage, at most FPS a second): every frame while something moves (a hop, the
-// die, the camera, an action), at rest only a blink's frame, nothing while paused. In the logic mode (testMode.ts
+// die, the camera, an action), at rest only a blink's frame. In the logic mode (testMode.ts
 // drawOff) the frames run and nothing is drawn, and no model is loaded (each player its stand-in pawn).
 import {
   AmbientLight, CapsuleGeometry, Color, DirectionalLight, Fog, Group, HemisphereLight, Mesh, MeshLambertMaterial, PerspectiveCamera, Quaternion, Scene, SphereGeometry, Vector3
@@ -25,16 +25,9 @@ import { buildDie } from './die.ts';
 import { DIE_SIZE, FOV, HOP_MS, PERSON_H, ROLL_MS, cameraFor, forkAim, hopAt, hopsOf, restOf, slotOf, stoneAt, topOf, tumbleAt, visibleOf } from './plan.ts';
 
 /** A seat at the table: who, the look they wear (store/look.ts lookOf), their villager pref (the `villager` pref:
- *  drawn for a villager look). @public (the game sheet, once wired) */
+ *  drawn for a villager look). */
 interface BoardPerson { who: Who; look: Look; villager?: string | null }
 export type Celebration = 'joy' | 'small' | 'sad-free';
-
-export interface Board3DOpts {
-  /** Where the models are (default the site's room/villagers3d/ and room/player/). */
-  dirs?: Dirs;
-  /** The canvas's size till it's laid out (CSS px). */
-  at?: [number, number];
-}
 
 export interface Board3D {
   /** The players in turn order (k = the index): a seat whose who and look stay keeps its model and its stone; a new one
@@ -61,9 +54,6 @@ export interface Board3D {
   setFork(on: boolean): void;
   /** The みんなで！ stones played: their tops a ことば's from then (scenery.ts markPlayed). */
   setPlayed(stones: readonly number[]): void;
-  /** No frames (under a sheet, the turn's English full screen): a walk or roll under way finishes at once. */
-  pause(): void;
-  resume(): void;
   /** The space player k stands on (where its walk ends, while it walks). */
   at(k: number): number;
   /** How it ran here so far (the log's perf.sg, contract/log.ts): ms to the first frame drawn and to the last model in
@@ -94,8 +84,8 @@ const V3_SCALE = PERSON_H / 80;
 /** The camera's ease (ms to close ~63 % of the way). */
 const CAM_TAU = 220;
 
-export function createBoard3D(canvas: HTMLCanvasElement, board: Board, opts: Board3DOpts = {}): Board3D {
-  const dirs: Dirs = opts.dirs ?? { villagers: staticUrl('room/villagers3d/'), player: staticUrl('room/player/') };
+export function createBoard3D(canvas: HTMLCanvasElement, board: Board): Board3D {
+  const dirs: Dirs = { villagers: staticUrl('room/villagers3d/'), player: staticUrl('room/player/') };
   const scene = new Scene();
   const sky = new Color(0xbfe6f4);
   scene.background = sky;
@@ -112,10 +102,10 @@ export function createBoard3D(canvas: HTMLCanvasElement, board: Board, opts: Boa
   const camera = new PerspectiveCamera(FOV, 1, 10, 2400);
 
   const seats: Seat[] = [];
-  let focusK = 0, paused = false, gone = false, lastT = 0, camSet = false;
+  let focusK = 0, gone = false, lastT = 0, camSet = false;
   const camPos = new Vector3(), camAt = new Vector3();
   /** The canvas's CSS size; the overlays' insets wanted, and as eased so far (the camera's ease). */
-  let cw = opts.at?.[0] ?? 300, ch = opts.at?.[1] ?? 150, fork = false, insetSet = false;
+  let cw = 300, ch = 150, fork = false, insetSet = false;
   const inset = { top: 0, bottom: 0 }, insetNow = { top: 0, bottom: 0 }, view = { w: 0, h: 0, top: -1, hv: 0 };
   /** The projection for the visible part (the canvas drawn whole, framed by the part between the overlays). */
   function frameView() {
@@ -139,7 +129,7 @@ export function createBoard3D(canvas: HTMLCanvasElement, board: Board, opts: Boa
   let roll: { t0: number; n: number; rest: Quaternion; axis: Vector3; from: Vector3; to: Vector3; done: () => void } | null = null;
 
   // (kept light for an iPhone: 1.5× pixels, not 2–3×; the board's few flat shapes need no more)
-  const stage = createStage(canvas, { antialias: true, dpr: Math.min(1.5, globalThis.devicePixelRatio || 1), power: 'default', at: opts.at }, frame, (w, h) => {
+  const stage = createStage(canvas, { antialias: true, dpr: Math.min(1.5, globalThis.devicePixelRatio || 1), power: 'default' }, frame, (w, h) => {
     (cw = w), (ch = h);
     frameView();
   });
@@ -214,7 +204,7 @@ export function createBoard3D(canvas: HTMLCanvasElement, board: Board, opts: Boa
   // ---- the frame ----
   const tmp = new Vector3();
   function frame(t: number): number {
-    if (gone || paused) return Infinity;
+    if (gone) return Infinity;
     const dt = lastT ? Math.min(100, t - lastT) : 16;
     lastT = t;
     let moving = false;
@@ -330,7 +320,6 @@ export function createBoard3D(canvas: HTMLCanvasElement, board: Board, opts: Boa
         s.walk = { hops, t0: performance.now(), done };
         s.v3?.set('walk');
         settle();
-        if (paused) finishWalk(s);
         stage.kick();
       });
     },
@@ -360,7 +349,6 @@ export function createBoard3D(canvas: HTMLCanvasElement, board: Board, opts: Boa
       die.group.position.copy(from);
       return new Promise<void>((done) => {
         roll = { t0: performance.now(), n, rest: restOf(n, yaw), axis, from, to, done };
-        if (paused) finishRoll();
         stage.kick();
       });
     },
@@ -388,18 +376,6 @@ export function createBoard3D(canvas: HTMLCanvasElement, board: Board, opts: Boa
       if (fork === on) return;
       fork = on;
       stage.kick();
-    },
-    pause() {
-      paused = true;
-      lastMove = 0;
-      for (const s of seats) finishWalk(s);
-      finishRoll();
-    },
-    resume() {
-      if (!paused) return;
-      paused = false;
-      lastT = 0;
-      redraw();
     },
     at: (k) => {
       const s = seats[k];
