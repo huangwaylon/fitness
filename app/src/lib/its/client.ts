@@ -11,11 +11,9 @@ import {
   type PushEndpointInput, type PushKind, type PushOutcome, type PushSubscribeInput,
   type Reason, type RunInput, type ScanMinute, type Verdict
 } from './contract.ts';
-import { keyed } from '#lib/keyed.ts';
-import { botErr, errCode } from '#lib/bots/types.ts';
+import { botCall, failOf, logFail } from '#lib/bots/call.ts';
 import { getKey } from '#lib/sync/storage.ts';
 import { isRec, numOrNull, strOrNull, strs } from '#lib/contract/guards.ts';
-import { log } from '#lib/sync/log.ts';
 import { ITS_ORIGIN } from '#lib/config/origins.ts';
 
 /** The Worker's origin; VITE_ITS_URL overrides it (empty = ボット's 保養所 tab hidden), as GYM_URL does. */
@@ -131,21 +129,19 @@ const CALL_MS = 20_000;
 async function call<T>(op: Op, method: 'GET' | 'PUT' | 'POST', path: string, body: unknown, signal: AbortSignal | undefined, url: string,
   parse: (json: unknown) => T | null): Promise<{ ok: true; value: T } | ItsFail> {
   // (a dead signal sends nothing: aborted)
-  const c = await keyed(`${url}${path}`, getKey(), { method, cache: 'no-store', json: body, ...(signal ? { signal } : {}), rid: true, read: true, own: true }, CALL_MS);
+  const c = await botCall(`${url}${path}`, getKey(), { method, json: body, signal }, CALL_MS);
+  const f = failOf(c);
   let r: { ok: true; value: T } | ItsFail;
-  if (c.ok) {
-    const v = parse(c.body);
-    r = v ? { ok: true, value: v } : { ok: false, err: 'json', http: c.res.status, status: null, rid: c.rid };
-  } else if (!c.res) r = { ok: false, err: botErr(c.why), http: null, status: null, ...(c.rid ? { rid: c.rid } : {}) };
+  if (!f) {
+    const v = parse(c.ok ? c.body : undefined);
+    r = v ? { ok: true, value: v } : { ok: false, err: 'json', http: c.res?.status ?? null, status: null, rid: c.rid };
+  } else if (!c.res) r = { ok: false, ...f, status: null, ...(c.rid ? { rid: c.rid } : {}) };
   else {
     const o = isRec(c.body) ? c.body : {};
-    r = { ok: false, err: c.res.status === 409 ? 'conflict' : errCode(o.error), http: c.res.status, status: parseStatus(o.status) ?? parseStatus(c.body), rid: c.rid };
+    r = { ok: false, err: c.res.status === 409 ? 'conflict' : f.err, http: f.http, status: parseStatus(o.status) ?? parseStatus(c.body), rid: c.rid };
   }
   // leaving the page (its abort) is no failure; a refusal the page words and expects: info
-  if (!r.ok && r.err !== 'no_key' && !signal?.aborted) {
-    const level = r.err === 'offline' || r.err === 'rate_limited' || r.err === 'not_subscribed' ? 1 : 2;
-    log('its.fail', { op, err: r.err, rid: c.rid, ms: c.ms ?? 0, ...(r.http === null ? {} : { http: r.http }) }, level);
-  }
+  if (!r.ok) logFail('its.fail', op, r, c, signal, r.err === 'offline' || r.err === 'rate_limited' || r.err === 'not_subscribed' ? 1 : 2);
   return r;
 }
 

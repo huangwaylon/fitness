@@ -10,9 +10,9 @@
 import { getKey } from '#lib/sync/storage.ts';
 import { linkKey } from './linkKey.ts';
 import { keyed } from '#lib/keyed.ts';
-import { botErr, errCode } from '#lib/bots/types.ts';
+import { errCode } from '#lib/bots/types.ts';
+import { botCall, failOf, logFail } from '#lib/bots/call.ts';
 import { isNum, isRec, isText } from '#lib/contract/guards.ts';
-import { log } from '#lib/sync/log.ts';
 import { GYM_URL } from './status.ts';
 import { takeEarly } from './early.ts';
 import {
@@ -141,9 +141,9 @@ const ACT_MS = 20_000;
  *  components/bots/gymActs.svelte.ts; 今すぐ確認 the page's life). */
 export async function postAct(input: ActInput, signal?: AbortSignal, url = GYM_URL, key = linkKey() ?? getKey()): Promise<ActReply> {
   // (a dead signal sends nothing: aborted)
-  const c = await keyed(`${url}/gym/act`, key, { method: 'POST', cache: 'no-store', json: input, ...(signal ? { signal } : {}), rid: true, read: true, own: true }, ACT_MS);
+  const c = await botCall(`${url}/gym/act`, key, { method: 'POST', json: input, signal }, ACT_MS);
   let r: ActReply;
-  if (!c.res) r = { ok: false, err: botErr(c.why), http: null };
+  if (!c.res) r = { ok: false, ...failOf(c)!, http: null };
   else {
     const o = isRec(c.body) ? c.body : {};
     const config = parseConfig(o.config) ?? undefined;
@@ -160,8 +160,6 @@ export async function postAct(input: ActInput, signal?: AbortSignal, url = GYM_U
       };
     }
   }
-  if (!r.ok && r.err !== 'no_key' && !signal?.aborted) {
-    log('gym.fail', { op: 'act', err: r.err, rid: c.rid, ms: c.ms ?? 0, ...(r.http === null ? {} : { http: r.http }) }, EXPECTED.has(r.err) ? 1 : 2);
-  }
+  if (!r.ok) logFail('gym.fail', 'act', r, c, signal, EXPECTED.has(r.err) ? 1 : 2);
   return r;
 }

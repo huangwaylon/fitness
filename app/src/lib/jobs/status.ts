@@ -5,10 +5,10 @@
 // Cloudflare limits), its verdict over all of them, and the rows' strips (the last RUNS_KEPT runs, the newest at the
 // right edge) and the detail's 14 days. Pure but for the fetch: JobsPage.svelte stays thin.
 import { t, formatNum, inLocale } from '#lib/i18n/index.ts';
-import { keyed } from '#lib/keyed.ts';
+import { botCall, failOf } from '#lib/bots/call.ts';
 import { getKey } from '#lib/sync/storage.ts';
 import { relayUrl } from '#lib/sync/transport.ts';
-import { botErr, shown, worstTone, type BotReply, type BotTone, type BotVerdict, type BotWord, type Fact, type VerdictView } from '#lib/bots/types.ts';
+import { shown, worstTone, type BotReply, type BotTone, type BotVerdict, type BotWord, type Fact, type VerdictView } from '#lib/bots/types.ts';
 import { JOBS, RUNS_KEPT, DAYS_KEPT, issueUrl, parseJobs, parseUsage, type JobId, type JobRow, type JobRun, type JobsStatus, type RunSt, type Usage, type UsageKey } from '#lib/contract/jobs.ts';
 import { isRec } from '#lib/contract/guards.ts';
 import { alertLines, changeParts, edges, factRows as kaloriFacts, fetchStatus, menuLinks, parseStatus, verdictOf as kaloriVerdict, verdictView, weekStrip, type KaloriStatus } from '#lib/kalori/status.ts';
@@ -39,10 +39,10 @@ const JOBS_MS = 20_000;
  *  code: /jobs's; status.json failing only leaves `kalori` null; a refusal's usage kept in `outage`). Never throws. */
 export async function fetchJobs(signal?: AbortSignal): Promise<BotReply<JobsView>> {
   const [c, k] = await Promise.all([
-    keyed(relayUrl('/jobs'), getKey(), { cache: 'no-store', ...(signal ? { signal } : {}), rid: true, read: true, own: true }, JOBS_MS),
+    botCall(relayUrl('/jobs'), getKey(), { signal }, JOBS_MS),
     fetchStatus(signal).catch(() => null)
   ]);
-  if (!c.res) return { ok: false, err: botErr(c.why), http: null };
+  if (!c.res) return { ok: false, ...failOf(c)!, http: null };
   // (a refusal may carry the free tier's usage: the record over a limit, outage.svelte.ts)
   outage.usage = c.ok ? null : (isRec(c.body) ? parseUsage(c.body.usage) : null);
   if (!c.ok) return { ok: false, err: 'http', http: c.res.status };
