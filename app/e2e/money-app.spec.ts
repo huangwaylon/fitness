@@ -402,8 +402,9 @@ test('the island and お金 each keep their own language: neither switch moves t
   await openMoney();
   await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
-  // the record's language pref: the island's two switches only, none of お金's
-  expect(localePrefs(record)).toEqual(['en', 'ja']);
+  // the record's language pref: the island's two switches only, none of お金's (polled: the last one's send may still
+  // be on its way, as the page reads Japanese at once)
+  await expect.poll(() => localePrefs(record)).toEqual(['en', 'ja']);
   await ctx.close();
 });
 
