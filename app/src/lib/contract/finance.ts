@@ -90,8 +90,7 @@ export const isBp = (v: unknown): v is number => isInt(v, 0, FIN_BP);
 /** A month `YYYY-MM`. @public (lib/finance/) */
 export const isMonthKey = (v: unknown): v is string => typeof v === 'string' && MONTH.test(v);
 const isPayer = (v: unknown): v is PersonId => v === 'A' || v === 'B';
-/** A text as the record keeps it: one clean line (contract/text.ts cleanLine) of at most `max` characters; '' allowed
- *  when `empty`. */
+/** At most `n` distinct texts, each one clean line (contract/text.ts isClean) of at most `max` characters, none ''. */
 const isCleanList = (v: unknown, max: number, n: number): v is string[] =>
   Array.isArray(v) && v.length <= n && v.every((s) => isClean(s, max, false)) && new Set(v).size === v.length;
 /** The months a template runs in: 1…12, sorted, distinct ([] every month). */

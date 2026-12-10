@@ -72,8 +72,8 @@ const SAVED_ID_RE = /^[a-z0-9]{8}$/;
 
 /**
  * The part table (generated from the QA'd shapes by the closet pipeline; store/look.ts sets it). Until one is set every well-formed
- * id of its slot passes; once set (usePartTable), only its ids do: the record refuses the rest, a phone reads them as the
- * default look's part. A `Set<string>` of ids fits.
+ * id of its slot passes; once set (usePartTable: the phones only, the relay keeps the form check), only its ids do: a phone reads the rest as
+ * the default look's part. A `Set<string>` of ids fits.
  */
 export interface PartTable { has(id: string): boolean }
 let partTable: PartTable | null = null;

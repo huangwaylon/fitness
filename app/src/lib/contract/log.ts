@@ -31,10 +31,6 @@ export const logSheetOf = (name: string | undefined): LogSheet | undefined => {
   return w && w !== 'other' && (LOG_SHEETS as readonly string[]).includes(w) ? (w as LogSheet) : undefined;
 };
 const EV_TYPES = [...EVENT_TYPES, 'other'] as const;
-/** What asked for the island's frames at the full rate (world3d/engine.ts `why`; `vil` `walk` (someone walking in view)
- *  `nodes` (a node moving: camera.svelte.ts moveStart) `mirror` its scene's: Island3D, `world` the two as builds before
- *  2026-11-14 sent them; `crit-fish` a fish's dart, `crit-bug` a bug's move, `crit-rear` the tarantula rearing:
- *  critters.svelte.ts, `crit` the three as builds before 2026-11-13 sent them): perf.rest's top three. @public (world3d/engine.ts) */
 /** What a node moving says it is (camera.svelte.ts moveStart's tag, perf.rest's `nd1`; `float` as builds before
  *  2026-11-15 sent it: fishing3d.ts floatWants since). */
 const LOG_MOVE_TAGS = ['wash', 'shake', 'zap', 'crit', 'popper', 'present', 'float', 'other'] as const;
@@ -43,6 +39,10 @@ export type LogMoveTag = (typeof LOG_MOVE_TAGS)[number];
  *  `ac1`): a finger's pan, zoom, fling or touch, the camera put (go), its ends (limits), the time of day's light (tod),
  *  an option, a camera move's tail (move), a flourish (fx). @public (world3d/engine.ts) */
 export const LOG_ACTIVE_TAGS = ['pan', 'zoom', 'fling', 'touch', 'go', 'limits', 'tod', 'opts', 'move', 'fx', 'other'] as const;
+/** What asked for the island's frames at the full rate (world3d/engine.ts `why`; `vil` `walk` (someone walking in view)
+ *  `nodes` (a node moving: camera.svelte.ts moveStart) `mirror` its scene's: Island3D, `world` the two as builds before
+ *  2026-11-14 sent them; `crit-fish` a fish's dart, `crit-bug` a bug's move, `crit-rear` the tarantula rearing:
+ *  critters.svelte.ts, `crit` the three as builds before 2026-11-13 sent them): perf.rest's top three. @public (world3d/engine.ts) */
 export const LOG_FULL_WHY = ['focus', 'fling', 'settle', 'things', 'scene', 'vil', 'world', 'walk', 'nodes', 'mirror', 'cards', 'fx', 'crit', 'crit-fish', 'crit-bug', 'crit-rear', 'bite', 'ground', 'lights', 'touch', 'active', 'other'] as const;
 
 /** A field's kind: `n` a number (rounded to 0.1, within ±1e7), `b` a boolean, `t` a token, a closed set (an array),
@@ -252,7 +252,7 @@ export type LogEventName = keyof typeof LOG_EVENTS;
 export type LogData = Record<string, number | boolean | string>;
 
 /** perf.boot's fields left out at their usual value (since 2026-11-24: 97–100 % of launches had each, ~120 B a
- *  launch): a reader takes a missing one as this. @public (relay/scripts/logs.ts) */
+ *  launch): a reader takes a missing one as this. @public (tests) */
 export const BOOT_DEFAULTS = { sw: 'ctl', net: 0, garden: 'first', farm: 'first', fields: 'cache', tx: 0, txFail: 0, txWebp: 0, txOff: false, swRoom: 0, swCold: true } as const;
 /** A launch's report as perf.boot sends it: its fields at BOOT_DEFAULTS' value left out. */
 export function bootFields(r: object): Record<string, unknown> {

@@ -1,6 +1,6 @@
 // The record's tables and API shapes (docs/backend.md#tables, #api). Shared by the record (relay/src/store.ts), the
-// model and the client: row tuples, reply shapes and the validation regexes both sides apply. Dependency-free (type
-// imports only).
+// model and the client: row tuples, reply shapes and the validation regexes both sides apply. Pure (guards.ts its one
+// value import; types from ledger.ts and types.ts).
 import type { FieldWire, Ledgers } from './ledger.ts';
 import type { PersonId, Who } from '../types.ts';
 import { isRec } from './guards.ts';
