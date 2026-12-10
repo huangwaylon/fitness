@@ -1,5 +1,6 @@
-# The full logic tier, the drawn smoke, the unit tests' coverage floors and the shards' test times on the deployed
-# commit, after each green *Deploy UI* push run and on demand (docs/ops/testing.md "CI"). Never holds a deploy back, so a failure is red: the next push's.
+# After the deploy: the drawn smoke, the unit tests' coverage floors, the friends' viewer and the gate's test times, on
+# the deployed commit, after each green *Deploy UI* push run and on demand (docs/ops/testing.md "CI"). Never holds a
+# deploy back, so a failure is red: the next push's. (The Chromium logic tier itself is the gate since 2026-12-10.)
 name: e2e logic full
 
 on:
@@ -28,60 +29,6 @@ jobs:
       sha: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - run: echo "the tier on ${{ github.event.workflow_run.head_sha || github.sha }}"
-
-  # Every test in 6 shards balanced by time (e2e/timings.json), one retry: flaky ones go to the flaky ledger
-  # (flaky-<shard>), which the gate reads.
-  e2e-logic:
-    needs: go
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      # (4 of the 6 at once: the account's 20 runners stay free for the next gate, as it never waits on this tier)
-      max-parallel: 4
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-    defaults:
-      run:
-        working-directory: app
-    env:
-      E2E_RENDER: none
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-          ref: ${{ needs.go.outputs.sha }}
-      - uses: ./.github/actions/node-app
-        with:
-          playwright: chromium-shell
-      - run: npm run build
-      - run: node scripts/e2e-shards.ts plan 6 shards e2e/timings.json -- --project=chromium --grep-invert "@render|@quarantine"
-      - id: e2e
-        # (the plan leaves them out, but a whole spec file in a shard list (serial or ›-titled) brings its quarantined
-        # tests back in: so filter here too)
-        run: npx playwright test --project=chromium --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20
-        env:
-          E2E_FLAKY_FILE: flaky.json
-      - if: failure() && steps.e2e.outcome == 'failure'
-        run: node scripts/e2e-report.ts playwright-results.json "Failed in the full logic tier, shard ${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
-      # (each test's time, for the plan)
-      - if: always() && steps.e2e.outcome != 'skipped'
-        run: cp playwright-results.json timings-${{ matrix.shard }}.json 2>/dev/null || true
-      - if: always() && steps.e2e.outcome != 'skipped'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: timings-${{ matrix.shard }}
-          path: app/timings-${{ matrix.shard }}.json
-          if-no-files-found: ignore
-          retention-days: 1
-      # the flaky ledger's entry (a run with a flaky test writes one)
-      - if: always() && steps.e2e.outcome != 'skipped'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: flaky-${{ matrix.shard }}
-          path: app/flaky.json
-          if-no-files-found: ignore
-          retention-days: 3
 
   # The unit tests' coverage floors (scripts/coverage-floors.ts: contract/, sync/ and store/actions.ts per file), on
   # the deployed commit: red when a file falls under its floor.
@@ -147,14 +94,15 @@ jobs:
           playwright: webkit
       - run: npm run e2e:pub
 
-  # The tier's test times folded into e2e/timings.json (the `e2e-timings` artifact) and the shards' spread; and the
-  # failing specs the deployed commit's gate didn't run (scripts/e2e-missed.ts): the next e2e/impact.json rule. Red when
-  # the committed times are stale against the tests (e2e-shards.ts check).
+  # The gate's test times (its shards' `timings-*`) folded into e2e/timings.json (the `e2e-timings` artifact) and the
+  # shards' spread. Red when the committed times are stale against the tests (e2e-shards.ts check). After a deploy
+  # only: a dispatch has no gate run to read.
   timings:
-    needs: [go, e2e-logic]
-    if: always() && needs.e2e-logic.result != 'skipped'
+    needs: go
+    if: github.event.workflow_run.id
     runs-on: ubuntu-latest
-    # (the Deploy UI run's gate-plan)
+    timeout-minutes: 10
+    # (the Deploy UI run's timings-*)
     permissions:
       contents: read
       actions: read
@@ -175,19 +123,12 @@ jobs:
           pattern: timings-*
           path: reports
           merge-multiple: true
-      - if: github.event.workflow_run.id
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: gate-plan
-          path: gate-plan
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
       - run: |
           cp app/e2e/timings.json e2e-timings.json
           node app/scripts/e2e-shards.ts timings e2e-timings.json reports/*.json
           node app/scripts/e2e-shards.ts spread reports/*.json >> "$GITHUB_STEP_SUMMARY"
-          node app/scripts/e2e-missed.ts gate-plan reports/*.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-timings

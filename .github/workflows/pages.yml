@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The gate's plan, once for all 4 shards (each choosing its own could disagree); the shards and the deploy wait on
+  # The gate's plan, once for all 12 shards (each choosing its own could disagree); the shards and the deploy wait on
   # it by `needs`, never by polling the API (the workflow token's quota is per repo and hourly: 2026-11-11's polls ran
   # it out and every gate went red).
   plan:
@@ -75,15 +75,14 @@ jobs:
         run: |
           node scripts/e2e-impact.ts ${BASE:+--base "$BASE"} --out sel >> "$GITHUB_STEP_SUMMARY"
           node scripts/e2e-flakes.ts --out sel/quarantine.txt >> "$GITHUB_STEP_SUMMARY"
-      # (the selected files unquoted: the list splits into them; chromium* takes in chromium-x3; --lead: shard 1 uploads
-      # `site` before its tests, ~9 s of its 3 workers)
+      # (every test: the gate is the whole Chromium logic tier, A.md 2026-12-10; chromium* takes in chromium-x3, the
+      # changed specs ×3; --lead: shard 1 uploads `site` before its tests, ~9 s of its 3 workers)
       - env:
           E2E_RENDER: none
         run: |
           E2E_X3="$(tr '\n' ' ' < sel/x3.txt)"
           export E2E_X3
-          # shellcheck disable=SC2046
-          node scripts/e2e-shards.ts plan 4 shards e2e/timings.json --lead 27000 -- --project='chromium*' --grep-invert "@render|@quarantine" --test-list-invert sel/quarantine.txt $(cat sel/specs.txt sel/x3.txt)
+          node scripts/e2e-shards.ts plan 12 shards e2e/timings.json --lead 27000 -- --project='chromium*' --grep-invert "@render|@quarantine" --test-list-invert sel/quarantine.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-plan
@@ -93,10 +92,10 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The checks. With app/static/: Kit types asset() by its files.
+  # The checks and the unit tests. With app/static/: Kit types asset() by its files.
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: app
@@ -111,27 +110,13 @@ jobs:
       - run: node scripts/e2e-quarantine.ts >> "$GITHUB_STEP_SUMMARY"
       # the docs' links, anchors and paths, and the code's citations of them (docs/ops/testing.md "Before you push")
       - run: node scripts/docs-check.ts
+      # vitest in this job (~2-3 min; the checks' ~1.5 min before it), inside the e2e shards' ~5 min: three jobs of
+      # their own held 2 more of the account's 20 runners for nothing (the gate's 12 e2e shards take most). Run even
+      # when a check above is red, so a push learns both at once.
+      - if: success() || failure()
+        run: npx vitest run
 
-  # vitest in 3 shards (by file): one job's ~110-180 s was the gate's longest; a shard's ~50 s beside the e2e's
-  # (review 11-24 R6). `unit` in GATE is the matrix as a whole: red when any shard is.
-  unit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/node-app
-      - run: npx vitest run --shard=${{ matrix.shard }}/3
-
-  # The gate's e2e (docs/ops/testing.md "The gate"), on the plan.
+  # The gate's e2e: every Chromium logic test (docs/ops/testing.md "The gate"), on the plan.
   e2e-gate:
     needs: plan
     runs-on: ubuntu-latest
@@ -139,8 +124,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # (each shard is named in the deploy's GATE: a shard added here, red deploys till it is there too)
-        shard: [1, 2, 3, 4]
+        # (`e2e-gate` in the deploy's GATE is the matrix as a whole: red when any shard is)
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     defaults:
       run:
         working-directory: app
@@ -180,6 +165,16 @@ jobs:
           E2E_FLAKY_FILE: flaky.json
       - if: failure() && steps.e2e.outcome == 'failure'
         run: node scripts/e2e-report.ts playwright-results.json "Failed in the gate, shard ${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
+      # (each test's time: e2e-logic-full.yml's timings job folds them into e2e-timings, the shards' spread)
+      - if: always() && steps.e2e.outcome != 'skipped'
+        run: cp playwright-results.json timings-${{ matrix.shard }}.json 2>/dev/null || true
+      - if: always() && steps.e2e.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: timings-${{ matrix.shard }}
+          path: app/timings-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          retention-days: 1
       # the flaky ledger's entry (a run with a flaky test writes one)
       - if: always() && steps.e2e.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -193,7 +188,7 @@ jobs:
   # (`always()`, so a red one is reported here, not skipped), then scripts/deploy-gate.ts on their results, before
   # anything is fetched.
   deploy:
-    needs: [plan, checks, unit, e2e-gate]
+    needs: [plan, checks, e2e-gate]
     if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     # (the quiet window's 20 min, the relay guard's 15 at most, the deploy's own)
@@ -247,7 +242,7 @@ jobs:
       # of the gate's jobs (a job added to `needs` and not here is red).
       - if: steps.ready.outputs.go == 'true'
         env:
-          GATE: plan,checks,unit,e2e-gate
+          GATE: plan,checks,e2e-gate
           NEEDS: ${{ toJSON(needs) }}
         run: |
           printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"

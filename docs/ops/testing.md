@@ -21,23 +21,22 @@ when no frame drew (`simTick`; at rest the 12 fps frames step it).
 *Deploy UI* runs on a push touching `app/**` (docs: `docs.yml`; relay: `relay.yml`, runbook §8). Jobs wait by `needs`.
 
 - `plan` (`scripts/e2e-impact.ts`, `e2e-flakes.ts`, `e2e-shards.ts`); `checks` (`check`, `knip`, quarantine owners,
-  docs-check); `unit` ×3; `e2e-gate` ×4 (Chromium, logic mode, no `@render|@quarantine`, on `scripts/serve-build.ts`,
-  split by `e2e/timings.json`; shard 1's build is the `site` artifact).
+  docs-check, vitest); `e2e-gate` ×12 (every Chromium logic test, no `@render|@quarantine`, on `scripts/serve-build.ts`,
+  split by `e2e/timings.json`; shard 1's build is the `site` artifact). ~5.5 min; 13 of the account's 20 runners.
 - `deploy` (`scripts/deploy-gate.ts`): `site` to Pages, then the live URL must serve it with its CSP within 6 min, else
   **Deploy not served**. Before it: `deploy-order.ts` (never older over newer), `deploy-quiet.ts` (20 min after the live
   deploy unless an `Urgent:` trailer or `urgent` dispatch), `deploy-keep.ts` (older hashed files, 3 days, ≤ 3,000),
   `relay-first.ts` (≤ 15 min for the relay). `contract/compat.test.ts` pins `LIVE_V`, `LIVE_VS`, `ROOM_PROTOCOL` per `COMPAT`.
 
-After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-logic` ×6 (every test), `e2e-render` (advisory),
+After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-render` (advisory),
 `coverage` (`contract/`, `sync/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`),
-`timings` (`npm run e2e:timings`; `scripts/e2e-missed.ts`), `e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its
+`timings` (the gate's shard times; `npm run e2e:timings`), `e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its
 own build; the umeway site publishes from the deployed commit nightly). *e2e flake hunt* (nightly): WebKit as an iPhone 15, logic
 tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
 
-- **The gate** (`npm run e2e:impact` previews): `e2e/gate.json` (15 stable files); the specs the push **changed**, each
-  3× unretried (`chromium-x3`); the specs its files **reach** (a helper's importers, over `MAX_IMPORTERS` 10 or
-  fixtures.ts: the gate set; `e2e/impact.json`; specs spelling a changed i18n string). Over `CAP_MS` (~1550 s) reached
-  specs drop first, then changed ones run once (also over `MAX_CHANGED` 8).
+- **The gate** is the whole Chromium logic tier (a selected gate let through what the full tier found
+  after the deploy, 217 h red in 30 days). The specs the push **changed** run 3× unretried (`chromium-x3`; once each
+  over `MAX_CHANGED` 8).
 - **Flakes**: CI `retries: 1`; passing on retry is flaky (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:
   auto-quarantined out of the gate (max 5, never the gate set) till its spec changes. Locally no retry.
 - **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of gate and full tier (annotation: owner, why);

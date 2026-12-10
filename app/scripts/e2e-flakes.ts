@@ -27,8 +27,8 @@ import { inflateRawSync } from 'node:zlib';
 import { ghFetch, ghJson } from './ci.ts';
 import { fileOfKey, listLine } from './pwReport.ts';
 
-// (SHARDS: the most flaky-<n> any workflow uploads: the full logic tier's 6, the gate's 4)
-const HOURS = 48, MIN_SHAS = 2, MAX_QUARANTINED = 5, SHARDS = 6, RUNNER_FLAKY = 10;
+// (SHARDS: the most flaky-<n> any workflow uploads: the gate's 12)
+const HOURS = 48, MIN_SHAS = 2, MAX_QUARANTINED = 5, SHARDS = 12, RUNNER_FLAKY = 10;
 type Entry = { key: string; project: string; file: string; line: number; error: string };
 /** a shard's entry: its flaky tests, and (since 2026-11-09) how many tests it ran and how many failed outright */
 export type Ledger = { run: string; sha: string; workflow: string; at: string; flaky: Entry[]; total?: number; failed?: number };
