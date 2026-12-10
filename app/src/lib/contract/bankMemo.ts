@@ -68,9 +68,6 @@ export function memoParts(memo: string): MemoParts {
   return { shop, ref: visa?.[1] ?? null, nfc, via: rakuten ? 'rakuten-pay' : null, info, merchant: foldKey(shop.replace(DATES, '').replace(/\d+/g, '')) };
 }
 
-/** A memo's merchant key (memoParts). */
-export const merchantKey = (memo: string): string => memoParts(memo).merchant;
-
 /** An entry's memo from its line's (a new entry's default; the Bank tab's Memo): the shop, and ` · ` the 参考情報 when
  *  any (a memo with no shop left: as stored). */
 export function memoDesc(memo: string): string {

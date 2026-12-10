@@ -1,6 +1,8 @@
 // A bank line's memo (contract/bankMemo.ts) and the money's text fold (contract/fold.ts). Made-up memos only.
 import { describe, expect, it } from 'vitest';
-import { bankMemo, memoDesc, memoParts, merchantKey } from './bankMemo.ts';
+import { bankMemo, memoDesc, memoParts } from './bankMemo.ts';
+
+const merchantKey = (memo: string): string => memoParts(memo).merchant;
 import { fold, foldKey } from './fold.ts';
 
 // The statement's shapes (bankMemo.ts), each with MADE-UP shops: the raw 摘要 as the file prints it (U+3000 in the

@@ -29,7 +29,7 @@ const HIKE_MAX = 300;
 /** A hike's status, source and difficulty, each one of these. @public (the hike sheet's choices) */
 export const HIKE_STATUS = ['done', 'planned', 'want'] as const;
 /** @public (the hike sheet) */
-export const HIKE_SRC = ['yamap', 'gpx', 'manual'] as const;
+const HIKE_SRC = ['yamap', 'gpx', 'manual'] as const;
 /** @public (the hike sheet's choices) */
 export const HIKE_DIFF = ['easy', 'moderate', 'hard', 'veryhard'] as const;
 /** @public (the hike sheet) */
