@@ -1,6 +1,6 @@
 # WebKit's quarantine: the WebKit tier (e2e-webkit.yml) leaves these out (--test-list-invert; docs/ops/testing.md
 # "Flakes"). Each failed both tries in CI's Linux WebKit (run 48293488317) and passes in macOS WebKit, the phones' engine
-# (mbp3, CI=1, ×2). Chromium still runs them. An entry's reason is the comment above it; out once it passes on Linux.
+# (mbp3 or this Mac, ×2). Chromium still runs them. An entry's reason is the comment above it; out once it passes on Linux.
 
 # owner: English (speech, すごろく speaking), since 2026-12-09: Linux WebKit's fake mic records nothing (no WAV bytes,
 # 録音中… never shown)
@@ -29,3 +29,17 @@
 
 # owner: トレイル, since 2026-12-09: Linux's fonts set the sheet's lines taller: a 1 px sliver of the chart shows at the peek
 [webkit] › hiking.spec.ts › hike mode: 歩きはじめる (a row under the chart, the sheet opened to it); the strip is the peek (歩いた · のこり · のぼり · 山頂到着 ごろ), fresh fixes; off the route after 3 fixes over 20 s, back on it; the wake switch; 終了 and its 取り消す
+
+# owner: island sync (two phones), since 2026-12-10: Linux WebKit's slow start (run 48459374153, both tries): the
+# second phone's __world3d not up when read (sync-harness), K.K.'s shared point not heard in 10 s (kk-sync); both pass
+# ×2 in macOS WebKit (this Mac, 12-10)
+[webkit] › sync-harness.spec.ts › two phones, one island: a scripted session leaves both (and a phone opening later) with the same state
+[webkit] › kk-sync.spec.ts › K.K. for everyone: A asks, B hears it from the same point; G opening mid-song comes in there; B stops it for all
+
+# owner: トレイル, since 2026-12-10: Linux WebKit decodes and resizes the added photos past the 30 s (run 48459374153,
+# both tries); passes ×2 in macOS WebKit
+[webkit] › hiking-photos.spec.ts › 写真を追加 → the strip → full screen → リストの写真 on the list → 削除, 取り消す, 削除
+
+# owner: ジム bot page, since 2026-12-10: Linux's system fonts lack glyphs the page draws, so WebKit falls back to the
+# app's own Zen Maru subsets too (the "no app font files" check, run 48459374153, both tries); passes ×2 in macOS WebKit
+[webkit] › bare-pages.spec.ts › /gym: its own title and the paper's theme-color, its own font files, no app shell

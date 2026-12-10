@@ -21,6 +21,7 @@ dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron
 | places-pull.yml [Google Maps sync] | `23,53 * * * *` | its-bot :15/:45 | §9 the list | failed twice → `places-alert`; `placesH` ≥ 3 → `alert` |
 | places-details.yml [Place hours] | `41 19 * * *` | its-bot 03:30 | the details | failed, none in 48 h → `places-alert` |
 | e2e-flake-hunt.yml [Flaky-test hunt] | `30 19 * * *` | its-bot 04:30 | testing.md "CI" | failures, `hunt_broken` → `flake` |
+| e2e-webkit.yml | `0 21,6 * * *` | schedule, 06:00 and 15:00 | testing.md "CI" (the WebKit tier; not on the Jobs page yet) | failed both tries, `tier_broken` → `flake` |
 | kalori-scrape.yml [Chain menus] | `41 17 * * 2` | Wed 02:41; its-bot if missed | §13 | status.json |
 | kalori-watch.yml | `29 */6 * * *` | schedule only | §13: late, stuck, the deploy | → `kalori-alert` |
 | Deploy UI [Site deploy], e2e logic full [Full test run], Relay checks [Relay deploy], ITS booker checks, Gym bot checks | — | a push | testing.md, §8; its-bot and gym-bot deploy themselves from main once green (its.yml, gym.yml `deploy`) | the red run, mailed |

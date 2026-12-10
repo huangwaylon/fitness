@@ -7,6 +7,9 @@
 name: e2e WebKit
 
 on:
+  # twice a day: 06:00 and 15:00 Tokyo (never 03:00-03:45, the relay's batch), and on demand
+  schedule:
+    - cron: '0 21,6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -98,7 +101,8 @@ jobs:
             v=$(cat "wk/wk-$i/verdict" 2>/dev/null) || v=
             case "$v" in ok) ;; red) red=$((red + 1)) ;; *) none=$((none + 1)) ;; esac
           done
-          where=$(cat wk/wk-*/summary.md 2>/dev/null | grep -E '^- .e2e/' | grep -v 'the browser crashed' | sed -E 's/^- .(e2e\/[^ ]+). .*/\1/' | awk '!s[$0]++') || where=
+          # (the title names the tests that failed both tries; a 1-of-2 flake stays in the body)
+          where=$(cat wk/wk-*/summary.md 2>/dev/null | grep -E '^- .e2e/' | awk 'match($0, /failed [0-9]+ of [0-9]+\./) { split(substr($0, RSTART, RLENGTH), a, " "); if (a[2] + 0 == a[4] + 0) print }' | grep -v 'the browser crashed' | sed -E 's/^- .(e2e\/[^ ]+). .*/\1/' | awk '!s[$0]++') || where=
           why=
           [ "$red" = 0 ] || why=$(printf '%s\n' "$where" | node app/scripts/flake-why.ts)
           [ "$none" = 0 ] || why="${why:+$why; }tier_broken: $none of 10 shards gave no verdict"
