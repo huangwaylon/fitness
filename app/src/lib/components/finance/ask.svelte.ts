@@ -1,5 +1,5 @@
 // A yes-or-no asked on a sheet (ConfirmSheet, FinConfirm) as a promise of its answer: pair.ts keepKey's `confirm` for
-// MoneyPair and the desk, in place of the browser's own confirm(). The sheet reads `text`; its verb and キャンセル answer.
+// MoneyPair and the desk, in place of the browser's own dialog. The sheet reads `text`; its verb and キャンセル answer.
 
 export class Ask {
   /** The question open (null: none, the sheet closed). */

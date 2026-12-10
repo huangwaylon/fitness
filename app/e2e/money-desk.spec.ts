@@ -333,13 +333,12 @@ test('the guest: 「メンバー専用」, the money never asked for, no table t
   await shot(page, 'desk-guest');
   // a member's code pairs this browser: the guest's key replaced only on a confirm
   await page.getByRole('checkbox', { name: /This session only/ }).uncheck();
-  const said: string[] = [];
-  page.once('dialog', (d) => (said.push(d.message()), void d.accept()));
   await page.locator('[data-pair-code]').fill(rec.paircode('B'));
   await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
+  await expect(page.locator('[data-desk-replace-ask]')).toContainText('the guest\'s key');
+  await page.locator('[data-desk-replace-yes]').click();
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   await expect(page.locator('[data-desk]')).toHaveAttribute('data-me', 'B');
-  expect(said).toEqual([expect.stringContaining('the guest\'s key')]);
   expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me')])).toEqual([KEY_OF.B, '"B"']);
 });
 

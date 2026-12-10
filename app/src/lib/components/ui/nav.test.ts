@@ -122,12 +122,12 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     ]);
   });
 
-  it('a confirm has one キャンセル (its own); an ActionSheet none (✕ is it); no native confirm( but the desk’s', () => {
+  it('a confirm has one キャンセル (its own); an ActionSheet none (✕ is it); no native confirm( anywhere', () => {
     const twice = svelte.filter((x) => !x.f.endsWith('ui/ConfirmSheet.svelte') && tags(x.src, 'ConfirmSheet').length > 0 && /t\('common\.cancel'\)/.test(x.src)).map((x) => x.f);
     only(twice, []);
     const rows = svelte.filter((x) => uses(x.src, 'ActionSheet') && /label:\s*t\('common\.cancel'\)|id:\s*'cancel'/.test(x.src)).map((x) => x.f);
     only(rows, []);
-    const native = app.filter((x) => !x.f.startsWith('lib/components/finance/desk/') && (/\bwindow\.confirm\(/.test(x.src) || (/(?<![\w.$])confirm\(/.test(x.src) && !/(?:const|let|function)\s+confirm\b/.test(x.src)))).map((x) => x.f);
+    const native = app.filter((x) => /\bwindow\.confirm\(/.test(x.src) || (/(?<![\w.$])confirm\(/.test(x.src) && !/(?:const|let|function)\s+confirm\b/.test(x.src))).map((x) => x.f);
     only(native, []);
   });
 
