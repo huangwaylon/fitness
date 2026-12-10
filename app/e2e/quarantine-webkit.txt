@@ -1,6 +1,7 @@
-# WebKit's quarantine: the WebKit tier (e2e-webkit.yml) leaves these out (--test-list-invert; docs/ops/testing.md
-# "Flakes"). Each failed both tries in CI's Linux WebKit (run 48293488317) and passes in macOS WebKit, the phones' engine
-# (mbp3 or this Mac, ×2). Chromium still runs them. An entry's reason is the comment above it; out once it passes on Linux.
+# Linux WebKit's quarantine: the gate's WebKit lane (pages.yml e2e-webkit, Linux) leaves these out (--test-list-invert;
+# docs/ops/testing.md "Flakes"). Each fails in CI's Linux WebKit and passes in macOS WebKit, the phones' engine: the
+# twice-daily WebKit tier (macOS) and the nightly hunt run them all. An entry's reason is the comment above it; out once
+# it passes on Linux (e2e-webkit.yml by hand, runner linux).
 
 # owner: English (speech, すごろく speaking), since 2026-12-09: Linux WebKit's fake mic records nothing (no WAV bytes,
 # 録音中… never shown)

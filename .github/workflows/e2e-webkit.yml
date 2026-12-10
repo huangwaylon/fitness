@@ -1,19 +1,27 @@
-# The WebKit logic tier (docs/ops/testing.md "CI"): every logic test in Linux WebKit as an iPhone 15, the gate's own way
-# (logic mode, retries 1) but never gating: the phones run WebKit and the gate runs Chromium, so this catches what only
-# WebKit breaks within hours, not the nightly hunt's day. 10 shards of 2 workers (Linux WebKit runs a test ~2× its
-# Chromium time, 3× at p90; 3 workers timed tests out), planned by the Chromium times. Linux WebKit's own failures (no
-# mic, slowness, fonts; passing in macOS WebKit, the phones' engine) are entries in e2e/quarantine-webkit.txt, each with
-# its owner and why. A red run opens or comments on the `flake` label's "webkit tier" issue; a green one closes it.
+# The WebKit logic tier (docs/ops/testing.md "CI"): every logic test in WebKit as an iPhone 15, on macOS (Safari's own
+# WebKit, the phones' engine; GitHub's macOS runners are free for a public repo, 5 at a time), the gate's way (logic mode,
+# retries 1) but never gating: the gate runs Chromium, so this catches what only WebKit breaks within 12 hours, not the
+# nightly hunt's day. 5 shards of 2 workers, 60 s a test (the VM runs a test 2-3x its Linux time), planned by the Chromium
+# times, on one Linux build (the flake hunt's way). No quarantine: e2e/quarantine-webkit.txt is Linux WebKit's (the
+# gate's lane), and every entry passed on macOS (the hunt, 12-10). By hand, runner linux hunts a Linux WebKit failure
+# (10 shards, the quarantine run too). A red run opens or comments on the `flake` label's "webkit tier" issue; green
+# closes it.
 name: e2e WebKit
 
 on:
-  # every 12 h: 06:00 and 18:00 Tokyo (the Jobs page's cadence, contract/jobs.ts; never 03:00-03:45, the relay's
-  # batch), and on demand
+  # every 12 h: 07:00 and 19:00 Tokyo (the Jobs page's cadence, contract/jobs.ts; clear of the hunt's 04:30 on the same
+  # 5 macOS runners, and of the relay's 03:00 batch), and on demand
   schedule:
-    - cron: '0 21,9 * * *'
-  # (by hand: `specs` to hunt a Linux WebKit failure in just those files, `repeat` times each, retries off)
+    - cron: '0 22,10 * * *'
+  # (by hand: `specs` to hunt a failure in just those files, `repeat` times each, retries off; `runner` linux for Linux
+  # WebKit's, the gate lane's)
   workflow_dispatch:
     inputs:
+      runner:
+        description: macos (Safari's WebKit) or linux (the gate lane's)
+        type: choice
+        options: [macos, linux]
+        default: macos
       specs:
         description: Spec files only (e2e/x.spec.ts[:line] …), else every test
         default: ''
@@ -29,20 +37,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  e2e:
+  # The site, once (Linux builds it in ~30 s): the shards test this one build.
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-app
+      - run: npm run build
+      # (and the client manifest boot.spec finds the 3D island's chunk by: its name is a hash)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: |
+            app/build-pages
+            app/.svelte-kit/output/client/.vite/manifest.json
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 1
+
+  e2e:
+    needs: build
+    runs-on: ${{ inputs.runner == 'linux' && 'ubuntu-latest' || 'macos-latest' }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      # (5 at a time: the gate's 14 of the account's 20 runners stay free)
-      max-parallel: 5
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: ${{ fromJSON(inputs.runner == 'linux' && '[1,2,3,4,5,6,7,8,9,10]' || '[1,2,3,4,5]') }}
     defaults:
       run:
         working-directory: app
     env:
       E2E_RENDER: none
+      SHARDS: ${{ inputs.runner == 'linux' && '10' || '5' }}
+      # (a test's time: macOS's VM runs one 2-3x its Linux time)
+      TIMEOUT: ${{ inputs.runner == 'linux' && '30000' || '60000' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -50,16 +84,18 @@ jobs:
       - uses: ./.github/actions/node-app
         with:
           playwright: webkit
-      - run: npm run build
-      # (specs and repeat reach the shell through env: spec paths and digits only)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: app
+      # (specs and repeat reach the shell through env: spec paths and digits only; Linux by hand runs its quarantine
+      # too: a hunt is how an entry is proven or lifted)
       - env:
           SPECS: ${{ inputs.specs }}
         run: |
           case "$SPECS" in *[!A-Za-z0-9_./:\ -]*) echo "::error::specs: paths only"; exit 1;; esac
-          # (by hand the quarantine runs too: a hunt is how an entry is proven or lifted)
-          if [ -n "$SPECS" ]; then skip=(); else skip=(--test-list-invert e2e/quarantine-webkit.txt); fi
           # shellcheck disable=SC2086
-          node scripts/e2e-shards.ts plan 10 shards e2e/timings.json -- --project=webkit --grep-invert "@render|@quarantine" "${skip[@]}" $SPECS
+          node scripts/e2e-shards.ts plan "$SHARDS" shards e2e/timings.json -- --project=webkit --grep-invert "@render|@quarantine" $SPECS
       - id: e2e
         continue-on-error: true
         env:
@@ -68,7 +104,7 @@ jobs:
         run: |
           case "$REPEAT$RETRIES" in ''|*[!0-9]*) echo "::error::repeat is not a number"; exit 1;; esac
           if ! grep -q . shards/${{ matrix.shard }}.txt; then echo "nothing in this shard"; exit 0; fi
-          npx playwright test --project=webkit --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20 --workers=2 --repeat-each="$REPEAT" --retries="$RETRIES"
+          npx playwright test --project=webkit --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --grep-invert "@render|@quarantine" --max-failures=20 --workers=2 --timeout="$TIMEOUT" --repeat-each="$REPEAT" --retries="$RETRIES"
       - name: Report
         if: always()
         env:
@@ -121,7 +157,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           red=0 none=0
-          for i in $(seq 10); do
+          n=${{ inputs.runner == 'linux' && '10' || '5' }}
+          for i in $(seq "$n"); do
             v=$(cat "wk/wk-$i/verdict" 2>/dev/null) || v=
             case "$v" in ok) ;; red) red=$((red + 1)) ;; *) none=$((none + 1)) ;; esac
           done
@@ -129,7 +166,7 @@ jobs:
           where=$(cat wk/wk-*/summary.md 2>/dev/null | grep -E '^- .e2e/' | awk 'match($0, /failed [0-9]+ of [0-9]+\./) { split(substr($0, RSTART, RLENGTH), a, " "); if (a[2] + 0 == a[4] + 0) print }' | grep -v 'the browser crashed' | sed -E 's/^- .(e2e\/[^ ]+). .*/\1/' | awk '!s[$0]++') || where=
           why=
           [ "$red" = 0 ] || why=$(printf '%s\n' "$where" | node app/scripts/flake-why.ts)
-          [ "$none" = 0 ] || why="${why:+$why; }tier_broken: $none of 10 shards gave no verdict"
+          [ "$none" = 0 ] || why="${why:+$why; }tier_broken: $none of $n shards gave no verdict"
           counts=$(cat wk/wk-*/summary.md 2>/dev/null | head -c 60000) || counts=
           WHY=$why COUNTS="${counts:-no summaries}" LOOK="docs/ops/testing.md \"CI\" (a WebKit-only failure: fix the app; Linux WebKit's own: e2e/quarantine-webkit.txt)" \
             .github/scripts/ops-issue.sh flake "webkit tier"

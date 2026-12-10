@@ -25,7 +25,7 @@ export const JOBS: readonly { id: JobId; group: JobGroup; every: number | null; 
   { id: 'places-pull', group: 'github', every: 30 * MIN, at: '2026-11-24T00:15+09:00' },
   { id: 'places-details', group: 'github', every: D, at: '2026-11-24T03:30+09:00' },
   { id: 'e2e-flake-hunt', group: 'github', every: D, at: '2026-11-24T04:30+09:00' },
-  { id: 'e2e-webkit', group: 'github', every: 12 * H, at: '2026-11-24T06:00+09:00' },
+  { id: 'e2e-webkit', group: 'github', every: 12 * H, at: '2026-11-24T07:00+09:00' },
   { id: 'kalori-watch', group: 'github', every: 6 * H, at: '2026-11-24T03:29+09:00' },
   { id: 'kalori-scrape', group: 'github', every: 7 * D, at: '2026-11-25T02:41+09:00' },
   { id: 'pages', group: 'github', every: null },

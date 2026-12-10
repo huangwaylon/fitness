@@ -2,7 +2,7 @@
 // `node scripts/e2e-quarantine.ts`: lists them (Markdown, for a job summary); exits 1 when one has no
 // `annotation: { type: 'quarantine', description: 'owner: …' }`: a quarantined test nobody owns is a deleted test.
 //
-// And WebKit's (e2e/quarantine-webkit.txt, the WebKit tier's --test-list-invert, e2e-webkit.yml): what Linux CI's
+// And Linux WebKit's (e2e/quarantine-webkit.txt, the gate's WebKit lane's --test-list-invert, pages.yml): what Linux CI's
 // WebKit can't run that macOS's WebKit (the phones' engine) passes, each entry under a `# owner: …` comment: listed,
 // red without one or naming a spec file that is gone.
 //
