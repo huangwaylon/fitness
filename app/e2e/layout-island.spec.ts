@@ -191,13 +191,18 @@ test('the layout’s water flows: the river, the waterfall and the pond move fro
   const fall = g.RIVER.find(([, z]) => Math.abs(z - g.CLIFF.z0) < 20)!;
   for (const [name, x, z] of [['river', cross[0], cross[1]], ['falls', fall[0], fall[1]], ['pond', g.POND.x, g.POND.z]] as const) {
     await page.evaluate(([x, z]) => (window as unknown as { __world3d: { go(z: number, k: number, x: number): void } }).__world3d.go(z - 60, 2.4, x), [x, z]);
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { camStill(): boolean } }).__world3d.camStill())).toBe(true);
+    // (the camera's glide is so many of the engine's frames: drawn on a loaded machine, past the 5 s default; the wait
+    // the island's own rest helpers give it, e2e/island.ts quiet)
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { camStill(): boolean } }).__world3d.camStill()), { timeout: 20_000 }).toBe(true);
     await page.waitForTimeout(800);
     const [cx, cy] = await page.evaluate(([x, z]) => (window as unknown as { __world3d: { client(x: number, z: number): [number, number] } }).__world3d.client(x, z), [x, z]);
     const clip = { x: Math.round(cx - 8), y: Math.round(cy - 4), width: 16, height: 8 };
     const a = await page.screenshot({ clip });
-    await page.waitForTimeout(500);
-    expect(a.equals(await page.screenshot({ clip })), `${name} flows`).toBe(false);
+    // shot again till the water's pixels move (stopped water never does: red as before). Not one shot a fixed 500 ms
+    // later: on a loaded machine under software GL no frame was on the screen yet by then, the engine's own frames
+    // either (its GPU process presents them late), the pixels the same, "flows" red (4 of 10 at mbp3's load 30–45, the
+    // tier ×5 side by side, 12-10)
+    await expect.poll(async () => !a.equals(await page.screenshot({ clip })), { timeout: 30_000, intervals: [500], message: `${name} flows` }).toBe(true);
   }
 });
 

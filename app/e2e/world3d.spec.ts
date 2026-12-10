@@ -3,7 +3,7 @@
 // POC's address) opens it.
 import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { openRewards } from './hud.ts';
-import { fxSince, islandUp, islandURL, lawnTap, loaded3d, pageNow, tapOn, type W3 as W3Probe } from './island.ts';
+import { fxSince, islandUp, islandURL, lawnTap, loaded3d, pageNow, quiet, tapOn, type W3 as W3Probe } from './island.ts';
 import { BACK_TREES, tieredOps } from '../src/lib/components/world3d/tiered.cases.ts';
 
 type W3 = {
@@ -35,7 +35,8 @@ test('the island draws in 3D and a tap on the lawn walks my villager', { tag: '@
   expect(scripts).toContain('three');
   await expect(page.locator('.if-scene[data-3d]')).toBeVisible();
   // (drawn the frame after its first placing is in: till then the launch holds it all back, hold.ts launchHeld)
-  await expect.poll(() => w3(page, (w) => w.stats().calls)).toBeGreaterThan(10);
+  // (the launch's hold, drawn under software GL beside other drawn tests: past the 5 s default, as the canvas above)
+  await expect.poll(() => w3(page, (w) => w.stats().calls), { timeout: 30_000 }).toBeGreaterThan(10);
   const s = await w3(page, (w) => w.stats());
   expect(s.dpr).toBeLessThanOrEqual(2);
   // the models' textures (the homes', the villagers' and the players' too) from their KTX2, transcoded in the worker
@@ -45,6 +46,10 @@ test('the island draws in 3D and a tap on the lawn walks my villager', { tag: '@
   expect([k.fail, k.webp, k.off]).toEqual([0, 0, false]);
 
   // a tap on open lawn between the villagers' homes and the stream (near world 200, 300) walks mine there
+  // (once the island's opening is over, its own state: drawn on a loaded machine, the page's main thread was held ~10 s
+  // after its first models came in, and a tap before then had its walk's 10 s poll spent inside that stall, the walk
+  // done just after: "~98 u", 7 of 15 at mbp3's load 44, 12-10)
+  await quiet(page);
   const { at: [lx, lz], x, y } = await lawnTap(page, 200, 300);
   await expect.poll(() => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.matches('.stage'), [x, y])).toBe(true);
   await page.mouse.click(x, y);
@@ -380,7 +385,8 @@ test("the launch's programs linked ahead: a second launch makes the first's set 
   const b = (await boot())!;
   expect(b.progPre).toBeGreaterThan(0);
   expect(b.progHit).toBeGreaterThan(0);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { stats(): { calls: number } } }).__world3d.stats().calls)).toBeGreaterThan(10);
+  // (the launch's hold, drawn under software GL beside other drawn tests: past the 5 s default)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { stats(): { calls: number } } }).__world3d.stats().calls), { timeout: 30_000 }).toBeGreaterThan(10);
   expect(errors).toEqual([]);
 });
 
@@ -392,7 +398,8 @@ test('nothing drawn strays off the island: no NaN or far-flung vertex (the falli
   await page.goto(`?${Q}`);
   await ready(page);
   const strays = () => page.evaluate(() => (window as unknown as { __world3d: { strays(): unknown[] } }).__world3d.strays());
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { stats(): { calls: number } } }).__world3d.stats().calls)).toBeGreaterThan(10);
+  // (the launch's hold, drawn under software GL beside other drawn tests: past the 5 s default)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { stats(): { calls: number } } }).__world3d.stats().calls), { timeout: 30_000 }).toBeGreaterThan(10);
   for (let i = 0; i < 12; i++) {
     expect(await strays()).toEqual([]);
     await page.waitForTimeout(300); // (sampling the flourishes as they come and go)
@@ -409,7 +416,8 @@ test('at night the glows add light without touching the canvas\'s alpha (a lamp\
     const w = (window as unknown as { __world3d: { go(z: number, k?: number): void; limits(): { min: number } } }).__world3d;
     w.go(w.limits().min, 99);
   });
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { stats(): { calls: number } } }).__world3d.stats().calls)).toBeGreaterThan(10);
+  // (the launch's hold, drawn under software GL beside other drawn tests: past the 5 s default)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { stats(): { calls: number } } }).__world3d.stats().calls), { timeout: 30_000 }).toBeGreaterThan(10);
   expect(await page.evaluate(() => (window as unknown as { __world3d: { alphaBlends(): string[] } }).__world3d.alphaBlends())).toEqual([]);
 });
 

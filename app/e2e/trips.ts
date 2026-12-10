@@ -26,8 +26,9 @@ export async function openTrips(page: Page) {
   // its unfold timed out. (A boolean, not island.ts is3d's wait: the JSHandle a waitForFunction returns to the island's
   // hooks object kept every island alive, which leaks.spec counts.)
   await page.waitForFunction(() => {
-    const w = window as unknown as { __world?: unknown; __world3d?: { loaded(): boolean } };
-    return !!w.__world && (!document.querySelector('.if-scene[data-3d]') || !!w.__world3d?.loaded());
+    const w = window as unknown as { __world?: unknown; __world3d?: { loaded(): boolean; fxWarmed(): boolean; stats(): { drawn: boolean } } };
+    // (drawn, the flourishes' warm-up over too: island.ts loaded3d)
+    return !!w.__world && (!document.querySelector('.if-scene[data-3d]') || (!!w.__world3d?.loaded() && (!w.__world3d.stats().drawn || w.__world3d.fxWarmed())));
   }, null, { timeout: 30_000 });
   await expect(hudMenu(page)).toBeVisible();
   await fromMenu(page, 'travel');

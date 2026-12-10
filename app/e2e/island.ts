@@ -125,8 +125,15 @@ export async function islandUp(page: Page, { timeout = 30_000 }: { timeout?: num
 }
 
 /** The 3D island's first models loaded (its hooks there; no check for the no-WebGL message: `is3d`). */
+/** (Drawn, also its flourishes' warm-up over, `fxWarmed`: its programs' first uses are sync reads that wait for the GPU,
+ *  and under software GL on a loaded machine they held the page's main thread ~10 s just after the models came in, a
+ *  tap, a menu or a poll's budget spent inside that stall: the render tier at mbp3's load 45, 12-10. Logic mode draws
+ *  nothing: not waited for.) */
 export const loaded3d = (page: Page, timeout = 30_000) =>
-  page.waitForFunction(() => !!(window as unknown as { __world3d?: { loaded(): boolean } }).__world3d?.loaded(), null, { timeout });
+  page.waitForFunction(() => {
+    const w = (window as unknown as { __world3d?: { loaded(): boolean; fxWarmed(): boolean; stats(): { drawn: boolean } } }).__world3d;
+    return !!w?.loaded() && (!w.stats().drawn || w.fxWarmed());
+  }, null, { timeout });
 
 /** The app's own navigation to `path` (a link's click: SvelteKit's router), as a door does. */
 export const nav = (page: Page, path: string) => page.evaluate((h) => {

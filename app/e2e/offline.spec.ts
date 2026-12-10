@@ -21,7 +21,14 @@ const dayHead = (p: Page, d: number) => tripsSheet(p).locator(`[data-day-head="$
 const dayPhoto = (p: Page, d: number) => tripsSheet(p).locator(`[data-day-tip="${d}"] img`);
 const hiking = (p: Page) => p.locator('dialog[open] [data-hiking]');
 const URL_ = `${BASE}/?demo&date=${PINNED_DATE}`;
-const up = (page: Page) => page.waitForFunction(() => !!(window as unknown as { __world?: unknown }).__world, null, { timeout: 30_000 });
+/** The island up, its first models in when it's 3D (trips.ts openTrips' wait): drawn, their load held the main thread
+ *  for seconds, and the menu's check after a tap on it timed out with the menu long open (the render tier at mbp3's
+ *  load 40, 12-10). A boolean, never a handle to the island's hooks (leaks.spec counts what holds an island). */
+const up = (page: Page) => page.waitForFunction(() => {
+  const w = window as unknown as { __world?: unknown; __world3d?: { loaded(): boolean; fxWarmed(): boolean; stats(): { drawn: boolean } } };
+  // (drawn, the flourishes' warm-up over too: island.ts loaded3d)
+  return !!w.__world && (!document.querySelector('.if-scene[data-3d]') || (!!w.__world3d?.loaded() && (!w.__world3d.stats().drawn || w.__world3d.fxWarmed())));
+}, null, { timeout: 30_000 });
 
 test.describe('offline after a visit', () => {
   test.use({ serviceWorkers: 'allow' });

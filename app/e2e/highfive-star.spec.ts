@@ -108,16 +108,34 @@ test('the high five\'s star is drawn sharp mid-flight: no texture smaller than i
     const [ax, az] = W.__world.mine(), [bx, bz] = W.__world.partner();
     W.__world3d.fx('zap', (ax + bx) / 2, (az + bz) / 2, 60, { ms: 8000 });
   });
-  await page.waitForFunction(() => (window as unknown as { __fx3: Fx3 }).__fx3.live('zap').some((p) => p.s > 10), null, { polling: 'raf', timeout: 10_000 });
-  // (two frames more: drawn at that size)
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  // the frames held where they are (the canvas keeps the last one drawn) while it's measured and shot
+  // in the page, frame by frame (no round trip between): the star at its size, two engine frames more (drawn at that
+  // size), then the frames held where they are (the canvas keeps the last one drawn) while it's measured and shot, once
+  // the engine's next ask for a frame is in the held list (its pacer keeps one ask out at a time, world3d/pace.ts: the
+  // frame already asked for has run, drawn, so the star read is the star on the canvas). With a round trip each (a
+  // raf-polled wait, two frames, the hold, the read), drawn at mbp3's load 40 the 8 s star had ended before it was read
+  // (`live('zap')[0]` undefined), or a frame ran after the read, the shot a frame on: its gold short, 176 of 230, 12-10.
+  await page.evaluate(() => new Promise<void>((done, fail) => {
+    const W = window as unknown as { __fx3: Fx3; __held?: FrameRequestCallback[]; __world3d: { stats(): { frames: number } } };
+    const raf = window.requestAnimationFrame.bind(window), t0 = performance.now();
+    let at = -1;
+    const f = () => {
+      const n = W.__world3d.stats().frames;
+      if (at < 0 && W.__fx3.live('zap').some((p) => p.s > 10)) at = n;
+      if (at >= 0 && n >= at + 2) {
+        window.requestAnimationFrame = (cb) => ((W.__held ??= []).push(cb), 0);
+        const held = () => (W.__held?.length ? done() : setTimeout(held, 20));
+        return held();
+      }
+      if (performance.now() - t0 > 20_000) return fail(new Error(at < 0 ? 'the star never at its size' : 'no frames after it'));
+      raf(f);
+    };
+    raf(f);
+  }));
   const at = await page.evaluate(() => {
     const W = window as unknown as {
-      __fx3: Fx3 & { maps(n: string): ([number, number] | null)[][] }; __held?: FrameRequestCallback[];
+      __fx3: Fx3 & { maps(n: string): ([number, number] | null)[][] };
       __world3d: { client(x: number, z: number, l?: number): [number, number]; water(x: number, z: number): [number, number] };
     };
-    window.requestAnimationFrame = (f) => ((W.__held ??= []).push(f), 0);
     const p = W.__fx3.live('zap')[0], lift = p.y - W.__world3d.water(p.x, p.z)[1];
     const c = W.__world3d.client(p.x, p.z, lift), up = W.__world3d.client(p.x + p.s, p.z, lift);
     return { c, r: Math.hypot(up[0] - c[0], up[1] - c[1]), maps: W.__fx3.maps('zap').flat(), dpr: devicePixelRatio };

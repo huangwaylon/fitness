@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PINNED_DATE, expect, test, type Browser, type Locator, type Page, type Route } from './fixtures.ts';
-import { BASE, islandUp } from './island.ts';
+import { BASE, islandUp, loaded3d } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { drawn } from './trips.ts';
 import { newIsland } from './liveRoom.ts';
@@ -38,6 +38,9 @@ async function openTrails(page: Page, draw = false, net: unknown = null, date = 
   // (the island up first, as after any goto: drawn, the menu unfolded while the island was still mounting never had
   // its pills in place)
   await islandUp(page);
+  // (drawn, its models and its flourishes' warm-up too: island.ts loaded3d; inside that stall on a loaded machine the
+  // sheet's tap came to nothing within the wait, the render tier at mbp3's load 30, 12-10)
+  if (draw) await loaded3d(page);
   await fromMenu(page, 'hiking');
   const all = await regionN(page, 'all');
   expect(all).toBeGreaterThan(1);
