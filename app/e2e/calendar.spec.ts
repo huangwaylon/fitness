@@ -1,7 +1,8 @@
 // カレンダー (docs/calendar.md; the menu's tile: docs/design.md "Island" Menu): the カレンダー tile, beside 共有 and 設定, on
 // a phone paired with a record of its own (e2e/record.ts: the relay's real code). A new calendar from the paste box (25
 // names, the chips, a 31st flagged and 作成 held), its page's link row (共有… stubbed: sendStubs.ts) and its
-// board; the board marks through the record (the name kept on this phone); 編集 renames and keeps the marks, a member
+// board; the board marks through the record (the name kept on this phone; the link row hidden while marking, back at
+// 完了); 編集 renames and keeps the marks, a member
 // with marks removed asks first; a save after another phone's says so (a different field kept, the same one theirs);
 // deleted on another phone (opening, saving, the board's write): back to the list, said, the kept name gone; a draft asks
 // before ‹ ✕; a link turned off made again for calShareDays' days; a 7th month's hint; まとめて追加; 削除 asks, then the
@@ -97,8 +98,13 @@ test('the board: a name picked, a day tapped goes to the record (cal_mark); the 
   await expect(sheet(a).locator('[data-cal-board]')).toBeVisible();
   await sheet(a).locator('[data-cal-pick]')[how]();
   await a.locator(`dialog[open] [data-cal-name="${ume.id}"]`)[how]();
+  // (marking: the task's screen the board's alone, the link row back at 完了)
+  await expect(sheet(a).locator('[data-cal-link]')).toHaveCount(0);
   await sheet(a).locator('[data-day="2027-01-02"]')[how]();
+  await sheet(a).locator('[data-cal-done]')[how]();
   await expect.poll(async () => (await call(a, { action: 'cal_get', id: cal.id })).marks[ume.id]?.['2027-01']?.[1]).toBe('o');
+  await expect(sheet(a).locator('[data-cal-link]')).toBeVisible();
+  await expect(banner(a)).toContainText('1日を入力しました');
   expect(await a.evaluate((id) => JSON.parse(localStorage.getItem(`island.calMe.${id}`) ?? 'null')?.me, cal.id)).toBe(ume.id);
   if (process.env.SHOTS) await shot(a, `calendar-board-${browserName}`);
 });
@@ -197,6 +203,14 @@ test('the guest makes one too; the list and a calendar at 375×667 and 393×659'
     const grid = (await sheet(g).locator('[data-cal-grid]').boundingBox())!;
     expect(grid.y + grid.height).toBeLessThanOrEqual(viewport.height);
     if (process.env.SHOTS) await shot(g, `calendar-page-${viewport.width}-${browserName}`);
+    // (marking: the link row hidden, the whole month on the first screen too)
+    await sheet(g).locator('[data-cal-pick]')[how]();
+    await g.locator(`dialog[open] [data-cal-name="${cal.members[0].id}"]`)[how]();
+    await expect(sheet(g).locator('[data-cal-done]')).toBeVisible();
+    await noSideScroll(g);
+    const marking = (await sheet(g).locator('[data-cal-grid]').boundingBox())!;
+    expect(marking.y + marking.height).toBeLessThanOrEqual(viewport.height);
+    await sheet(g).locator('[data-cal-done]')[how]();
     await sheet(g).locator('[data-cal-more]')[how]();
     await g.locator('dialog[open] [data-cal-act-edit]')[how]();
     await expect(sheet(g).locator('[data-cal-member]')).toHaveCount(25);
@@ -205,13 +219,14 @@ test('the guest makes one too; the list and a calendar at 375×667 and 393×659'
   }
 });
 
-/** Nothing in the sheet wider than its column: the sheet, its scroller and every element inside within the screen. */
+/** Nothing in the sheet wider than its column: the sheet, its scroller and every element inside within the screen (the
+ *  screen reader's only text aside: clipped to 1 px by design). */
 async function noSideScroll(page: Page) {
   // (each level's slide-in over first: a pushed level comes in from the right)
   await expect.poll(() => sheet(page).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   expect(await sheet(page).evaluate((el) => {
     const w = document.documentElement.clientWidth;
-    const wide = [el, ...el.querySelectorAll('*')].filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX !== 'visible' || n.getBoundingClientRect().right > w + 1);
+    const wide = [el, ...el.querySelectorAll('*:not(.sr-only)')].filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).overflowX !== 'visible' || n.getBoundingClientRect().right > w + 1);
     return wide.map((n) => `${n.tagName}.${n.className}`);
   })).toEqual([]);
 }

@@ -1,8 +1,9 @@
 <script lang="ts">
   // カレンダー's sheet (docs/design.md "Island" Menu; the カレンダー tile, a page of its own, its own chunk with its strings):
   // 予定調整カレンダー, a calendar friends mark through its link (○ △ ✕ a day). Three levels (ui-state/levels.svelte.ts):
-  // the list (CalendarList; ＋ a new one), a calendar (its link's one row: LinkCard; under it the board: calboard/Board over appIO, my last
-  // name kept in island.calMe.<id>; ⋯ 編集 · 削除) and the form
+  // the list (CalendarList; ＋ a new one), a calendar (its link's one row: LinkCard, hidden while marking: the task's
+  // screen the board's alone; under it the board: calboard/Board over appIO, my last name kept in island.calMe.<id>;
+  // ⋯ 編集 · 削除) and the form
   // (CalendarForm, the sheet's verb 作成 / 保存; a draft asks before ‹ ✕ throw it away). 削除 asks first (it takes the
   // link and everyone's marks), then back to the list with 削除しました. Online only (the relay's actions, never queued):
   // offline says so, with もう一度. Anyone paired, the guest too. Read again at each opening.
@@ -218,7 +219,7 @@
                 <LoadError onretry={() => void read(top.id)} data-cal-failed />
               {:else if shown}
                 <FullTitle title={shown.cal.title} {root} />
-                <LinkCard share={liveShare} title={shown.cal.title} busy={linkBusy} onmake={() => void makeLink()} />
+                {#if sync?.mode !== 'input'}<LinkCard share={liveShare} title={shown.cal.title} busy={linkBusy} onmake={() => void makeLink()} />{/if}
                 {#if sync}<Board {sync} />{/if}
               {:else}
                 <p class="none" aria-busy="true"><Phrases text={t('cal.loading')} /></p>

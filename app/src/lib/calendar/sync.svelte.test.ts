@@ -2,7 +2,8 @@
 // hand: the 1.2 s batch, chunks of 62, the overlay and the sent-value rule; the keepalive leaves the cells in flight
 // (and in a keepalive still out) out; dispose sends what's left and lets go of the page; the backoff ends, busy
 // retries once, a hidden page owes its retry; stale read once (nothing sent meanwhile) then bad; bad and gone drop; a
-// read older than a write's reply dropped; idle polls stop; the opening mode and each name's unsent cells kept.
+// read older than a write's reply dropped; idle polls stop; always opening on the results, edit() and done() (sending at once); each name's unsent
+// cells kept.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calDates, type CalCell, type CalData } from '#lib/contract/calendar.ts';
 import { calSync, type CalIOResult, type CalSaved, type CalStore } from './sync.svelte.ts';
@@ -49,19 +50,43 @@ beforeEach(() => vi.useFakeTimers({ now: Date.parse('2027-01-05T03:00:00Z') }));
 afterEach(() => (vi.useRealTimers(), vi.unstubAllGlobals()));
 
 describe('calSync', () => {
-  it('opens on the results without a name; a name with marks on the results, one without on its input; a name gone is 見るだけ', () => {
+  it('opens on the results, a name kept or not; a pick is input; done() the results; a name gone is 見るだけ', () => {
     const r = relay();
     expect(calSync(r.io, cal()).mode).toBe('results');
     expect(calSync(r.io, cal({ [A]: { '2027-01': row('o') } }), memStore({ me: A, pending: {} })).mode).toBe('results');
     const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
-    expect([s.me, s.mode]).toEqual([A, 'input']);
+    expect([s.me, s.mode]).toEqual([A, 'results']);
+    s.edit();
+    expect(s.mode).toBe('input');
+    s.done();
+    expect(s.mode).toBe('results');
     const gone = memStore({ me: 'cccccccc', pending: { '2027-01-02': 'o' } });
     const g = calSync(r.io, cal(), gone);
     expect([g.me, g.mode, gone.kept]).toEqual([null, 'results', { me: null, pending: {} }]);
+    // (no name: nothing to enter)
+    g.edit();
+    expect(g.mode).toBe('results');
     s.setMe(B);
     expect(s.mode).toBe('input');
     s.setMe(null);
     expect(s.mode).toBe('results');
+  });
+
+  it('done(): what waits goes at once (no 1.2 s); after a failed send, tried again', async () => {
+    const r = relay();
+    const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
+    s.edit();
+    s.tap('2027-01-02');
+    s.done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(r.writes.map((w) => w.args.cells)).toEqual([[['2027-01-02', 'o']]]);
+    await r.writes[0].answer({ ok: false, error: 'busy' });
+    expect(s.status).toBe('failed');
+    s.edit();
+    s.done();
+    expect(r.writes).toHaveLength(2);
+    await r.writes[1].answer(ok(cal({ [A]: { '2027-01': row('-o') } })));
+    expect([s.status, s.unsent, s.mode]).toEqual(['saved', 0, 'results']);
   });
 
   it('three quick taps are one write 1.2 s after the last; the reply replaces the data; saved', async () => {

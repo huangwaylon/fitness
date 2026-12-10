@@ -1,5 +1,6 @@
 // The calendar board's state and its saving (docs/calendar.md "Saving"), the friends' viewer's and the app's alike:
-// the calendar as last read with the unsent marks laid over it; who is marking and the mode; taps sent in batches.
+// the calendar as last read with the unsent marks laid over it; who is marking and the mode (results, the home; input,
+// a task entered with edit() and left with done(), which sends what's waiting at once); taps sent in batches.
 //   - A tap (or a set, a fill) is shown at once and kept as pending (date → mark); 1,200 ms after the last one the
 //     pending cells go out, CAL_CELLS_MAX at a time, one request in flight. The reply's calendar replaces the one shown,
 //     the still unconfirmed cells over it; a cell leaves pending only if it's unchanged since it went.
@@ -21,7 +22,6 @@ import { isRec } from '#lib/contract/guards.ts';
 import { localKV, readJson, remove, writeJson } from '#lib/sync/storage.ts';
 import { onReturn } from '#lib/ui-state/onReturn.ts';
 import { dayCol } from './grid.ts';
-import { rowMarked } from './summary.ts';
 
 export type CalIOResult = { ok: true; data: CalData } | { ok: false; error: 'gone' | 'busy' | 'stale' | 'bad' | 'offline' };
 /** The board's relay: the viewer's (`POST /share`, `POST /share/mark` with the token), the app's (`cal_get`, `cal_mark`). */
@@ -44,7 +44,7 @@ export type CalFill = 'empty-o' | 'weekdays-o' | 'weekends-o' | 'clear';
 export interface CalSync {
   readonly data: CalData; readonly me: string | null; readonly mode: 'input' | 'results';
   readonly status: 'idle' | 'saving' | 'saved' | 'offline' | 'failed'; readonly unsent: number;
-  setMe(id: string | null): void; setMode(m: 'input' | 'results'): void;
+  setMe(id: string | null): void; edit(): void; done(): void;
   tap(date: string): void; set(date: string, v: CalMark | ''): void;
   fill(kind: CalFill, month: string): void; undo(): void;
   refresh(): Promise<void>; retry(): void; dispose(): void;
@@ -140,8 +140,6 @@ class Sync implements CalSync {
       if (cells?.size) this.#pend.set(m, cells);
     }
     this.#me = me;
-    // (a remembered name with marks opens on the results, one without on its input; no name: the results)
-    this.#mode = me && !rowMarked(this.data.marks[me]) ? 'input' : 'results';
     if (s && (s.me !== me || Object.keys(others).some((m) => !this.#pend.has(m)))) this.#save();
     this.#listen();
     this.#armPoll();
@@ -160,10 +158,19 @@ class Sync implements CalSync {
     if (was && was !== id && this.#pend.get(was)?.size) void this.#out();
   }
 
-  setMode(m: 'input' | 'results'): void {
-    if (m === 'input' && !this.#me) return;
-    this.#mode = m;
+  /** Input, for the name picked. */
+  edit(): void {
+    if (!this.#me) return;
+    this.#mode = 'input';
     this.#touch();
+  }
+
+  /** Input done: back to the results, what's waiting sent now (no batch wait; a failed send tried again). */
+  done(): void {
+    this.#mode = 'results';
+    this.#touch();
+    if (this.#status === 'failed') this.retry();
+    else if (this.unsent) void this.#out();
   }
 
   tap(date: string): void {

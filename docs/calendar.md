@@ -6,13 +6,14 @@ model `contract/calendar.ts` (rows packed a char a day; ≤ 62 cells a write, la
 
 ## The board
 
-`components/calboard/Board.svelte` over `lib/calendar/sync.svelte.ts`'s `CalSync`, viewer's and app's: the who row
-(名前を選んで入力, or name ▾ and 入力 | 結果); the month (Monday first, 58 px rows: all in view at 375×667), a line
-under its name only when offline or failed. A cell: its day (today ringed) and one thing: the ○ count or ◎, tinted
-(results; answered with no ○ a soft 0, nobody blank; a past day a faint cell, its count soft, no tint), or my mark
-(`Mark.svelte`, input). Under it: holidays, then the hint and まとめて入力 (input) or 候補日 (from today; every
-day once all are past) and 入力状況's row (results). Input taps cycle ○ → △ → ✕ → blank; results taps open
-`DayDetail`; the bar's title cut short is shown whole under it (`FullTitle`).
+`components/calboard/Board.svelte` over `lib/calendar/sync.svelte.ts`'s `CalSync`. Results are home, input a
+task: 名前を選んで入力 (a pick enters), or name ▾ and one slot, 入力する / 入力を変更 → 完了 (sends now,
+「n日を入力しました」; other exits lose nothing). The month: 58 px rows, in view at 375×667; a line
+under its name only offline or failed. A cell: its day (today ringed) and the ○ count or ◎, tinted (results; no ○ a
+soft 0, nobody blank; past days faint), or my mark (`Mark.svelte`). Under it: holidays, then the hint and
+この月をまとめて's chips (input) or 候補日 (from today; all once past) and 入力状況 (results). Input taps
+cycle ○ → △ → ✕ → blank; results taps open `DayDetail`; the app's link row hides while marking; `FullTitle` shows a
+cut title whole.
 
 ## Saving
 
@@ -25,5 +26,5 @@ while touched in 3 min, never while writing.
 ## The viewer
 
 `pub/calendar/CalendarShare.svelte`: the title bar (日本 | EN) over the board; `markWrite.ts` writes;
-name and unsent cells in localStorage `cal:<FNV-1a of the token>` (storage.ts VIEWER), never the token. Opens on 結果
-for a name with marks or none, else 入力.
+name and unsent cells in localStorage `cal:<FNV-1a of the token>` (storage.ts VIEWER), never the token. Opens on
+results.

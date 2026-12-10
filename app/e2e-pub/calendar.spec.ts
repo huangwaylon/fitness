@@ -1,8 +1,9 @@
 // The friends' viewer, a `calendar` share (docs/calendar.md "The viewer", src/pub/calendar): the board on a stranger's
-// phone. The first visit's 名前を選んで入力, the picker (30 names: search, its own scroll), the name kept with no token
-// in storage and the opening rules; the tap cycle and its live announcement, three quick taps one `{t,m,c}`; the
+// phone. The first visit's 名前を選んで入力, the picker (30 names: search, its own scroll; 名前を外す), the name kept
+// with no token in storage, always opening on the results (入力する / 入力を変更); 完了 (sent at once, said, back on the
+// results; offline it still leaves and says so); the tap cycle and its live announcement, three quick taps one `{t,m,c}`; the
 // results (◎, the ○ count, never a name or a ✕ count in the grid; the marks read out by their words); the day detail;
-// まとめて入力 and 取り消す; offline → online, busy (once more, then もう一度), stale, bad, gone; the keepalive on hide
+// この月をまとめて's chips and 取り消す; offline → online, busy (once more, then もう一度), stale, bad, gone; the keepalive on hide
 // and a reload sending what it kept; English; the poll stopping when idle; the layout at 320/375/393 (the whole month
 // above the fold at 375×667, targets ≥ 44, text ≥ 13, the picker and the day detail too). The relay is mocked (a calendar of its own the writes apply to; any other
 // host fails the test), the clock fixed on Tue 2027-01-05.
@@ -66,7 +67,7 @@ async function pickName(page: Page, i: number) {
 const visibility = (page: Page, v: 'hidden' | 'visible') =>
   page.evaluate((v) => (Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }), document.dispatchEvent(new Event('visibilitychange'))), v);
 
-test('first visit: 名前を選んで入力 over the results; a pick opens the input; the name kept (never the token); the opening rules', async ({ page, relay }) => {
+test('first visit: 名前を選んで入力 over the results; a pick opens the input; the name kept (never the token); always opening on the results', async ({ page, relay }) => {
   await open(page);
   await expect(page.locator('[data-cal-pick]')).toHaveText('名前を選んで入力');
   await expect(board(page)).toHaveAttribute('data-mode', 'results');
@@ -77,40 +78,52 @@ test('first visit: 名前を選んで入力 over the results; a pick opens the i
   await expect(page.locator('.navbar [data-share-lang]')).toHaveCount(2);
   await pickName(page, 1);
   await expect(board(page)).toHaveAttribute('data-mode', 'input');
-  await expect(page.locator('[data-cal-me] span')).toHaveText('たろう');
-  // (the button tapped is gone: the focus on the name, never lost to the page)
-  await expect(page.locator('[data-cal-me]')).toBeFocused();
+  await expect(page.locator('[data-cal-me] b')).toHaveText('たろう');
+  await expect(page.locator('[data-cal-me] small')).toHaveText('入力中');
+  // (the button tapped is gone: the focus on the task's heading, never lost to the page)
+  await expect(page.locator('[data-cal-mode-head]')).toBeFocused();
+  await expect(page.locator('[data-cal-mode-head]')).toHaveText('たろうとして入力中');
   const kept = await page.evaluate(() => Object.entries(localStorage));
   expect(kept).toEqual([[expect.stringMatching(/^cal:[0-9a-f]{8}$/), JSON.stringify({ me: id(1), pending: {} })]]);
   expect(JSON.stringify(kept)).not.toContain(TOKEN);
-  // a remembered name without marks: its input
+  // a remembered name without marks: the results, 入力する (green) its way in
   await page.reload();
-  await expect(page.locator('[data-cal-me] span')).toHaveText('たろう');
+  await expect(page.locator('[data-cal-me] b')).toHaveText('たろう');
+  await expect(board(page)).toHaveAttribute('data-mode', 'results');
+  await expect(page.locator('[data-cal-edit="new"]')).toHaveText('入力する');
+  await expect(page.locator('[data-cal-me] small')).toHaveCount(0);
+  await page.locator('[data-cal-edit]').tap();
   await expect(board(page)).toHaveAttribute('data-mode', 'input');
-  // …with marks: the results
+  await expect(page.locator('[data-cal-mode-head]')).toBeFocused();
+  // …with marks: the results too, 入力を変更 (cream)
   await day(page, '2027-01-06').tap();
   await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   await page.reload();
   await expect(board(page)).toHaveAttribute('data-mode', 'results');
-  // a remembered name no longer a member: 見るだけ
+  await expect(page.locator('[data-cal-edit="change"]')).toHaveText('入力を変更');
+  await expect(page.locator('[data-cal-edit]')).toHaveClass(/paper/);
+  // a remembered name no longer a member: no name
   relay.cal = { ...calendar(3), members: calendar(3).members.filter((m) => m.id !== id(1)) };
   await page.reload();
   await expect(page.locator('[data-cal-pick]')).toBeVisible();
-  // 見るだけ: the button back, the results
+  // 名前を外す (only with a name kept): the button back and focused, the results
   relay.cal = calendar(3);
   await page.reload();
   await pickName(page, 0);
   await pickName(page, -1);
-  await expect(page.locator('[data-cal-pick]')).toBeVisible();
+  await expect(page.locator('[data-cal-pick]')).toBeFocused();
   await expect(board(page)).toHaveAttribute('data-mode', 'results');
+  await page.locator('[data-cal-pick]').tap();
+  await expect(page.locator('[data-cal-names] [data-cal-name=""]')).toHaveCount(0);
 });
 
-test('the picker with 30 names: 見るだけ first, a search (NFKC, any case) past 8, the list its own scroll', async ({ page, relay }) => {
+test('the picker with 30 names: a search (NFKC, any case) past 8, the list its own scroll; 名前を外す first with a name kept', async ({ page, relay }) => {
   relay.cal = calendar(30, { [id(3)]: { '2027-01': 'ooo' } });
   await open(page);
-  await page.locator('[data-cal-pick]').tap();
+  await pickName(page, 0);
+  await page.locator('[data-cal-me]').tap();
   const names = page.locator('[data-cal-names]');
-  await expect(names.locator('button').first()).toHaveText('見るだけ（入力しない）');
+  await expect(names.locator('button').first()).toHaveText('名前を外す');
   await expect(names.locator('[data-cal-name]')).toHaveCount(31);
   expect(await names.locator('.list').evaluate((e) => e.scrollHeight > e.clientHeight + 100)).toBe(true);
   const search = names.locator('[data-cal-search]');
@@ -119,7 +132,7 @@ test('the picker with 30 names: 見るだけ first, a search (NFKC, any case) pa
   const before = await room();
   await search.fill('ＳＡＫ');
   await expect(names.locator('.list [data-cal-name]')).toHaveText(['Sakura']);
-  // (searching: 見るだけ steps aside, its room the list's)
+  // (searching: 名前を外す steps aside, its room the list's)
   await expect(names.locator('.view')).toBeHidden();
   expect(await room()).toBeCloseTo(before + 60, 0);
   await search.fill('さ');
@@ -127,7 +140,7 @@ test('the picker with 30 names: 見るだけ first, a search (NFKC, any case) pa
   await search.fill('ん');
   await expect(names.locator('.list [data-cal-name]')).toHaveText(['れん']);
   await names.locator('.list [data-cal-name]').tap();
-  await expect(page.locator('[data-cal-me] span')).toHaveText('れん');
+  await expect(page.locator('[data-cal-me] b')).toHaveText('れん');
 });
 
 test('a tap cycles ○ → △ → ✕ → blank, said in the live region; three quick taps are one {t, m, c}', async ({ page, relay }) => {
@@ -154,6 +167,44 @@ test('a tap cycles ○ → △ → ✕ → blank, said in the live region; three
   await expect(cell).toHaveAttribute('data-mine', 'none');
   await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.marks.at(-1)?.c).toEqual([['2027-01-06', '']]);
+});
+
+test('完了: what waits goes at once, back on the results, said once, the focus kept; offline it still leaves, says so, keeps the marks', async ({ page, relay }) => {
+  await open(page);
+  await pickName(page, 0);
+  // (the clock held: a batch's 1.2 s never comes, only 完了 sends)
+  await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
+  await day(page, '2027-01-06').tap();
+  await day(page, '2027-01-07').tap();
+  expect(relay.marks).toEqual([]);
+  await page.locator('[data-cal-done]').tap();
+  await expect.poll(() => relay.marks.map((b) => b.c)).toEqual([[['2027-01-06', 'o'], ['2027-01-07', 'o']]]);
+  await expect(board(page)).toHaveAttribute('data-mode', 'results');
+  await expect(page.locator('[data-toast-live]')).toContainText('2日を入力しました');
+  const slot = page.locator('[data-cal-edit="change"]');
+  await expect(slot).toHaveText('入力を変更');
+  await expect(slot).toBeFocused();
+  await expect(page.locator('[data-cal-best]')).toBeVisible();
+  // offline: 完了 still leaves; the marks kept, said, and sent once back online
+  relay.mark = 'abort';
+  await slot.tap();
+  await day(page, '2027-01-08').tap();
+  await page.locator('[data-cal-done]').tap();
+  await expect(board(page)).toHaveAttribute('data-mode', 'results');
+  await expect(page.locator('[data-toast-live]')).toContainText('オフライン：1日は、つながったら送ります');
+  await expect(status(page)).toHaveText('オフライン · 未送信 1日');
+  expect(await page.evaluate(() => Object.values(localStorage).join())).toContain('"pending":{"2027-01-08":"o"}');
+  relay.mark = 'ok';
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
+  expect(relay.cal.marks[id(0)]['2027-01'].slice(5, 8)).toBe('ooo');
+  // nothing marked: 完了 says nothing
+  await page.locator('[data-cal-edit]').tap();
+  await page.locator('[data-cal-bulk] [data-action="clear"]').tap();
+  await expect(page.locator('[data-toast-act]')).toBeVisible();
+  await page.locator('[data-cal-done]').tap();
+  await expect(board(page)).toHaveAttribute('data-mode', 'results');
+  await expect(page.locator('[data-toast-live]')).not.toContainText('日を入力しました');
 });
 
 test('results: ◎ when everyone can, else the ○ count, tinted; never a name or a ✕ count in the grid; 候補日 from today', async ({ page, relay }) => {
@@ -217,7 +268,7 @@ test('入力状況 a row, its names in a sheet; the day detail: everyone as chip
   await expect(dd.locator('[data-cal-set]')).toHaveCount(0);
   await page.getByRole('dialog').locator('[data-nav-close]').tap();
   await pickName(page, 0);
-  await page.locator('[data-cal-mode="results"]').tap();
+  await page.locator('[data-cal-done]').tap();
   await day(page, '2027-01-10').tap();
   await expect(dd.locator('[data-cal-set="x"]')).toHaveAttribute('aria-label', '参加できない');
   // (自分: ○ △ ✕ one radio group, 消す a plain button)
@@ -251,24 +302,24 @@ test('a finished calendar: past days keep their counts (soft), answered with no 
   await expect(page.locator('[data-cal-best-day]').first()).toHaveAttribute('data-cal-best-day', '2026-12-01');
 });
 
-test('まとめて入力: one batch, 取り消す takes it back; この月をクリア brings the hint back', async ({ page, relay }) => {
+test('この月をまとめて: four chips under the grid, one batch each, 取り消す takes it back; クリア brings the hint back', async ({ page, relay }) => {
   await open(page);
   await pickName(page, 0);
-  await page.locator('[data-cal-bulk]').tap();
-  await page.locator('[data-action="weekdays-o"]').tap();
+  const bulk = page.locator('[data-cal-bulk]');
+  await expect(bulk.locator('h3')).toHaveText('この月をまとめて');
+  await expect(bulk.locator('[data-action]')).toHaveText(['空欄を○', '平日を○', '土日を○', 'クリア']);
+  await bulk.locator('[data-action="weekdays-o"]').tap();
   await expect(day(page, '2027-01-04')).toHaveAttribute('data-mine', 'o');
   await expect(day(page, '2027-01-09')).toHaveAttribute('data-mine', 'none');
   await page.locator('[data-toast-act]').tap();
   await expect(day(page, '2027-01-04')).toHaveAttribute('data-mine', 'none');
   await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.cal.marks[id(0)]).toEqual({});
-  await page.locator('[data-cal-bulk]').tap();
-  await page.locator('[data-action="empty-o"]').tap();
+  await bulk.locator('[data-action="empty-o"]').tap();
   await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.marks.at(-1)?.c).toHaveLength(31);
   await expect(page.locator('[data-cal-hint]')).toHaveCount(0);
-  await page.locator('[data-cal-bulk]').tap();
-  await page.locator('[data-action="clear"]').tap();
+  await bulk.locator('[data-action="clear"]').tap();
   await expect(page.locator('[data-cal-hint]')).toBeVisible();
 });
 
@@ -359,8 +410,12 @@ test('English: the switch, the hint, the days and the month', async ({ page, rel
   await expect(page.locator('[data-cal-holidays]')).toHaveText("Holidays: 1/1 New Year's Day · 1/11 Coming of Age Day");
   await pickName(page, 0);
   await expect(page.locator('[data-cal-hint] .sr-only')).toHaveText("Tap: Can go → Maybe → Can't → blank");
+  await expect(page.locator('[data-cal-done]')).toHaveText('Done');
   await day(page, '2027-01-06').tap();
   await expect(page.locator('[data-cal-said]')).toHaveText('Wed, Jan 6 Can go');
+  await page.locator('[data-cal-done]').tap();
+  await expect(page.locator('[data-toast-live]')).toContainText('1 days marked');
+  await expect(page.locator('[data-cal-edit]')).toHaveText('Edit days');
 });
 
 test('the poll: every 60 s while touched in the last 3 minutes, then it stops', async ({ page, relay }) => {
@@ -397,16 +452,18 @@ for (const [w, h] of [[320, 568], [375, 667], [393, 852]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await open(page);
     await pickName(page, 0);
-    for (const mode of ['input', 'results']) {
-      await page.locator(`[data-cal-mode="${mode}"]`).tap();
+    for (const go of ['', '[data-cal-done]']) {
+      if (go) await page.locator(go).tap();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+      // (the who row one height, entering and leaving from the same slot)
+      expect(Math.round((await page.locator('[data-cal-me]').boundingBox())!.height)).toBe(44);
       expect(Math.round((await day(page, '2027-01-06').boundingBox())!.height)).toBe(58);
       expect(await undersized(page, 'main')).toEqual({ small: [], tiny: [] });
     }
     // the status line when a send failed: inside the row (nothing cut, nothing wider than the screen), the month not moved
     const month = page.locator('[data-month] h3'), at = (await month.boundingBox())!.y;
     relay.mark = reply({ ok: false, error: 'bad' }, 400);
-    await page.locator('[data-cal-mode="input"]').tap();
+    await page.locator('[data-cal-edit]').tap();
     await day(page, '2027-01-07').tap();
     await expect(status(page)).toHaveAttribute('data-cal-status', 'failed');
     const sb = (await page.locator('[data-cal-status] .retry').boundingBox())!;
@@ -415,7 +472,7 @@ for (const [w, h] of [[320, 568], [375, 667], [393, 852]] as const) {
     expect((await month.boundingBox())!.y).toBe(at);
     expect(await undersized(page, 'main')).toEqual({ small: [], tiny: [] });
     relay.mark = 'ok';
-    await page.locator('[data-cal-mode="results"]').tap();
+    await page.locator('[data-cal-done]').tap();
     if (w === 375) {
       // the whole month above the fold: Safari's visible height at 375×667 with its bars is 553
       const g = (await page.locator('[data-cal-grid]').boundingBox())!;

@@ -432,7 +432,6 @@ test('カレンダー’s board marked, ‹, closed, four times: its poll and li
     await press(page, `dialog[open] [data-cal-row="${made.cal.id}"]`);
     await press(page, 'dialog[open] [data-cal-pick], dialog[open] [data-cal-me]');
     await press(page, `dialog[open] [data-cal-name="${made.cal.members[0].id}"]`);
-    await press(page, 'dialog[open] [data-cal-mode="input"]');
     await press(page, `dialog[open] [data-day="2026-11-${10 + k++}"]`);
     await expect(page.locator('dialog[open] [data-cal-status]')).toHaveAttribute('data-cal-status', 'saved');
     await expect.poll(timers, { message: "the board's next read scheduled" }).toBeGreaterThan(base);

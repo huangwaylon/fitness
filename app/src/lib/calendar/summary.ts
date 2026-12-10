@@ -43,8 +43,10 @@ export function bestDays(data: CalData, dates: readonly string[], today: string,
     .slice(0, n);
 }
 
-/** The days a member has marked. */
-export const rowMarked = (row: CalRow | undefined): boolean => !!row && Object.values(row).some((s) => /[oax]/.test(s));
+/** How many days a member has marked (完了's 「n日 入力しました」). */
+export const daysMarked = (row: CalRow | undefined): number => Object.values(row ?? {}).join('').replace(/[^oax]/g, '').length;
+/** A member has marked a day at least. */
+export const rowMarked = (row: CalRow | undefined): boolean => daysMarked(row) > 0;
 
 /** The members who have marked a day at least, and those who haven't, each in the calendar's order. */
 export function answered(data: CalData): { done: CalMember[]; todo: CalMember[] } {
