@@ -1,4 +1,4 @@
-// The leaf menu's 英語 dot (review 11-24): a calm leaf dot on the pill while today has no まとめ yet and this week
+// The leaf menu's 英語 dot (docs/english.md "The page"): a calm leaf dot on the pill while today has no まとめ yet and this week
 // hasn't its 3 days (progress.ts WEEK_TARGET), a pull back to English with no push (the island stays push-free).
 // Kept tiny and apart from progress.ts: the menu is in the island's first load.
 import { listenOf } from '#lib/contract/listen.ts';

@@ -1,9 +1,7 @@
 <script lang="ts">
-  // The player's own controls under the video (docs/english.md "The player"; the embed has none: controls=0), all 44 pt.
-  // One row: play / pause (on from where it stopped), the scrubber with the time (seeking is never locked; a question's
-  // segment is its card's この部分を聞く), and 字幕 (YouTube's own captions, one tap: オフ → 英語 → 日本語, off by default,
-  // this lesson's: `oncc`, the lesson's, counts it; the size and the rest are in ツール, StudySheet). Off a question card
-  // (`compact`: the choices need the height) a second: −5秒 and 0.75× / 1× (only when the frame offers more speeds).
+  // The player's own controls under the video (docs/english.md "The player"; the embed has none: controls=0), 44 pt:
+  // play / pause, the scrubber (seeking never locked) and 字幕 (オフ → 英語 → 日本語); off a question card (`compact`: the
+  // choices need the height) a second row: −5秒 and 0.75× / 1× (only when the frame offers more speeds).
   import Icon from '#lib/components/ui/Icon.svelte';
   import type { CcMode, YtPlayer } from '../player.svelte.ts';
   import { clock, s } from '../i18n.ts';

@@ -1,8 +1,7 @@
 <script lang="ts">
-  // A clip's thumbnail (docs/english.md "The page"): YouTube's own still, hotlinked from i.ytimg.com (CSP img-src; no
-  // referrer, lazy), mqdefault (320×180) in a row, hqdefault (480×360, its letterbox cropped) on today's card. Offline,
-  // failed, or YouTube's 120×90 stand-in for a removed video: a sunk paper tile with the show's name. A finished clip
-  // gets the leaf ✓ disc in its corner; today's card the length on it.
+  // A clip's thumbnail (docs/english.md "The page"): YouTube's own still from i.ytimg.com (CSP img-src; no referrer,
+  // lazy), mqdefault in a row, hqdefault on today's card. Offline, failed, or YouTube's 120×90 stand-in for a removed
+  // video: a sunk paper tile with the show's name.
   import type { Show } from '../catalog.ts';
 
   let { video, show, hero = false, done = false, len }: { video: string; show: Show; hero?: boolean; done?: boolean; len?: string } = $props();

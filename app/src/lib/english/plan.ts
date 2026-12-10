@@ -1,11 +1,6 @@
-// English Study's shared plan (docs/english.md "The plan"): the one order every phone offers the clips in, today's clip
-// being the first in it I've neither finished nor skipped, so both members meet the same clip most days without either
-// seeing the other's. A slow ramp (each clip's ease: its wpm and how little of its bank is B1, as ranks in the
-// library; for the A1–A2 learner, slow and plain first) and the `late` clips (a bank's `// A2 LATE:` line) after the
-// others, with variety (never three of a show or of a situation in a row where a near clip avoids it; the shows at about their
-// share). plan-order.ts keeps the order once written (scripts/english-plan.ts), so a clip added later goes after the
-// planned ones and nobody's today jumps back; the build orders the library's index by planOf (vite.config.ts
-// english-data). Pure.
+// English Study's shared plan (docs/english.md "The plan"): one clip order on every phone, a slow ramp by ease, the
+// `late` clips (`// A2 LATE:`) last, varied by show. plan-order.ts keeps the order once written, so a clip added later
+// goes after the planned ones and nobody's today jumps back. Pure.
 import { PLANNED } from './plan-order.ts';
 import type { Clip } from './types.ts';
 
@@ -14,9 +9,9 @@ type PlanClip = Pick<Clip, 'id' | 'wpm' | 'dur' | 'tags' | 'show' | 'questions'>
 /** How far ahead of the ramp a clip may come for variety (clips). */
 const WINDOW = 5;
 
-/** Each clip's ease, 0 (easiest) to 1: its wpm's rank (0.6), its length's (0.2: the review 11-24, an A2 learner's
- *  clip ≤ 2:30 when one can be; the plan written before it keeps its order) and the rank of its live non-C2 items'
- *  non-B1 share (0.2) in `clips` (one with no live non-C2 item counts as the others' mean). */
+/** Each clip's ease, 0 (easiest) to 1: its wpm's rank (0.6), its length's (0.2: an A2 learner's clip ≤ 2:30 when
+ *  one can be) and the rank of its live non-C2 items' non-B1 share (0.2) in `clips` (one with no live non-C2 item
+ *  counts as the others' mean). */
 function easeOf(clips: readonly PlanClip[]): Map<string, number> {
   const share = (c: PlanClip) => {
     const core = c.questions.filter((q) => !q.retired && q.level !== 'C2');

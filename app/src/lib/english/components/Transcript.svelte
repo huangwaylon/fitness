@@ -1,10 +1,7 @@
 <script lang="ts">
-  // セリフ (docs/english.md "Transcripts"): a level of the lesson, under its pinned player. Every line of the clip's
-  // transcript, in time order: its m:ss, the English, and under it in smaller grey our Japanese when the clip's
-  // translation is in (the bank's lines carry it; a translation landing is a new bank file, so a row never grows under
-  // the reader). The line at the playhead follows playback (scenes.ts atTime), on the yuzu fill the scenes list
-  // marks "the one on now" with, and is scrolled into view on a line change — never over the user's own scrolling: a
-  // touch or a wheel on the list holds the follow for a few seconds. A line tapped plays from its start.
+  // セリフ (docs/english.md "Transcripts"): a level of the lesson, under its pinned player: every line of the transcript
+  // with its m:ss and our Japanese. The line at the playhead follows playback, scrolled into view, never over the
+  // user's own scrolling (a touch or a wheel holds the follow a few seconds). A line tapped plays from its start.
   import { atTime } from '../scenes.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import { clock, s } from '../i18n.ts';

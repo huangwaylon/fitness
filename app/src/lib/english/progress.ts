@@ -1,7 +1,5 @@
-// English Study's progress (docs/english.md "Progress"), pure over the record's `listen` rows (state.listen): mine
-// whole, the others' as summaries. Only English Study's rows count (gm 'tv'). A day is a Tokyo day a まとめ was reached
-// (`f`); weeks start on Monday. The run of 「3日の週」 grows with each week of 3+ days, holds through a week of 1–2 and
-// through one empty week, and ends with two empty weeks in a row.
+// English Study's progress (docs/english.md "Progress"), pure over the record's `listen` rows (gm 'tv' only): mine
+// whole, the others' as summaries. A day is a Tokyo day a まとめ was reached (`f`); weeks start on Monday.
 import type { EventRow } from '#lib/contract/api.ts';
 import { listenOf, listenSummaryOf } from '#lib/contract/listen.ts';
 import { listenEventsOf, listensOf } from './listens.ts';

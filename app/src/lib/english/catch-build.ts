@@ -1,10 +1,6 @@
-// 聞き取りチャレンジ's lines, made at build time (docs/english.md "Catch the line"; vite.config.ts english-data): a
-// clip's caption-checked short lines with their chunks' times. A line is a live question's `line` (one speaker, one
-// sentence: no — … / nor "Name:"), 3–10 words, every word found in YouTube's auto captions (english-captions/<video>
-// .en.json3) near the question's segment, in order, spoken within MAX_SPAN s; its Japanese the one 「…」 its `said`
-// quotes. Its segment is cut from the caption words' own times (LEAD before the first, the player's 0.4 s tail after the
-// last), so the line is all that plays. Chunks (catch.ts chunksOf) and 1–2 distractor chunks (a minimal pair swapped
-// into one of its chunks, or a word of another line of the clip). Pure: the caller reads the files.
+// 聞き取りチャレンジ's lines, made at build time (docs/english.md "Catch the line"; vite.config.ts english-data): a live
+// question's `line`, every word found in order in YouTube's auto captions near its segment, cut by the caption words'
+// own times, with its chunks and 1–2 distractors. Pure: the caller reads the files.
 import type { CatchLine, Clip, Question } from './types.ts';
 import { normWord as norm, type CaptionWord as Word } from './json3.ts';
 

@@ -1,12 +1,7 @@
 <script lang="ts">
-  // 英語すごろく's 絵 turn (docs/sugoroku.md "Rules"): an everyday thing's picture (Noto Emoji), its Japanese beside it, its English name to
-  // spell by the seat's level: やさしい taps one of three spellings; ふつう puts its letters in order, the first given;
-  // むずかしい its letters with two more mixed in, none given. Right → its stars; not → 「おしい！」 and one
-  // more go; a second miss → 「答えはこれ」. Never red, never ×. With the speaking step on (`speak`: game.ts speakOn, a
-  // person's key), the answer is followed by 「この絵で一文言ってみよう」 (SpeakStep, its own chunk, asked for as the turn
-  // opens); its 次へ adds the sentence's stars. Online, its state (the step's too) goes to the others at the table
-  // (`onview`), and a phone watching shows it as the player's (`mirror`: view.ts, read-only; the step's chunk asked for
-  // once the player's step shows).
+  // 英語すごろく's 絵 turn (docs/sugoroku.md "Rules"): a picture (Noto Emoji) to spell by the seat's level; a miss →
+  // 「おしい！」 and one more go, a second → 「答えはこれ」 (never red, never ×). With `speak` on, SpeakStep follows (its own
+  // chunk). Online, its state goes to the others (`onview`); a phone watching shows it (`mirror`: view.ts, read-only).
   import { untrack } from 'svelte';
   import Nudge from './Nudge.svelte';
   import TurnResult from './TurnResult.svelte';

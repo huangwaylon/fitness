@@ -1,10 +1,7 @@
 <script lang="ts">
-  // A play's page in これまでの記録 (docs/english.md "Progress"): its day (the title), the clip, then its questions from the clip's
-  // bank (fetched alone), もう一度聞きたい場面 (the ones answered and not heard in full the first time; shown first when there are any) or
-  // すべて: each its stem, 「答えはこれ」 and the right choice (never what was picked), the line, 意味 and 使えるフレーズ; a
-  // retired question its line, 意味 and phrase only. No player here: もう一度（新しい質問） opens the lesson (its ‹ back here).
-  // A clip gone from the library: said quietly, nothing to open; a play not found, or its questions all gone from the
-  // bank: a note, never a blank page.
+  // A play's page in これまでの記録 (docs/english.md "Progress"): the clip, then its questions from the bank (もう一度聞きたい場面
+  // or すべて), each its stem, the right choice (never what was picked), the line and notes. No player here. A clip gone
+  // from the library, a play not found or its questions gone from the bank: a quiet note, never a blank page.
   import { online } from '#lib/ui-state/online.svelte.ts';
   import { untrack } from 'svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';

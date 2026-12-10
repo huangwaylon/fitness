@@ -1,5 +1,5 @@
-// The classic board, the one hand-drawn board before layouts (games retired 2026-11-20): kept for the tests only (the
-// route helpers and the 3D board's plan against a fixed, known board: its fork, its river, its stretches).
+// A fixed hand-drawn board, for the tests only (the route helpers and the 3D board's plan against a known board: its
+// fork, its river, its stretches).
 import { RIVER_HALF, riverY, routeDist, signsOf, type AreaId, type Board, type Space, type SpaceKind } from './board.ts';
 
 const K: Record<string, SpaceKind> = { S: 'start', w: 'word', d: 'double', s: 'sentence', p: 'picture', e: 'event', G: 'goal' };

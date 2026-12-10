@@ -1,13 +1,7 @@
 <script lang="ts">
-  // English Study's sheet (docs/english.md "The page"), its own chunk: a full sheet on the unified kit, three tabs (ホーム,
-  // フレーズ, すごろく: the kit's TabBar, shown on them only; the one left on remembered for the session: ui-state/tabs;
-  // the same bar tools on each: ⚙ → 設定)
-  // and the levels pushed over them (ui-state/levels NavLevels: ‹ one back, named after the level below, ✕ the sheet):
-  // the library, 聞けたセリフ (home's row, a return's, or まとめ's link: then over the lesson), これまでの記録 (home's row,
-  // 今週's link) and a play's page, a clip's lesson, ⚙, and フレーズ over a lesson with nothing to play. A lesson under
-  // 聞けたセリフ or フレーズ stays mounted, unseen and paused (its まとめ and its player kept for ‹). Each opening starts
-  // on its remembered tab with no level, or what show(arg) asked for, taken once (lazySheet take(): never a stale one).
-  // The island is paused under it (+page's sheetOpen).
+  // English Study's sheet (docs/english.md "The page"), its own chunk: three tabs (ホーム, フレーズ, すごろく) and the
+  // levels pushed over them (ui-state/levels NavLevels). A lesson under 聞けたセリフ or フレーズ stays mounted, unseen and
+  // paused (its まとめ and player kept for ‹). The island is paused under it (+page's sheetOpen).
   import Sheet from '#lib/components/ui/Sheet.svelte';
   import TabBar from '#lib/components/ui/TabBar.svelte';
   import Lazy from '#lib/components/ui/Lazy.svelte';

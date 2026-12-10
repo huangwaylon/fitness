@@ -1,8 +1,6 @@
-// The speech test's mic and relay (docs/speech-test.md): a take recorded with MediaRecorder (Safari's mp4), decoded and
-// resampled to 16 kHz by an OfflineAudioContext, sent as WAV to the relay's /stt with this phone's key (Workers AI
-// Whisper; the relay keeps nothing). Each step timed, so both phones can be compared. (Capturing the samples through a
-// Web Audio graph instead was tried 2026-11-18: in the iOS Simulator and Playwright's WebKit its context never ran
-// outside a real tap, where MediaRecorder's take decoded every time.)
+// The speech test's mic and relay (docs/speech-test.md): a take recorded with MediaRecorder (Safari's mp4; a Web Audio
+// graph's context never ran outside a real tap in the Simulator and Playwright's WebKit), resampled to 16 kHz WAV, sent
+// to the relay's /stt with this phone's key (Workers AI Whisper; the relay keeps nothing). Each step timed.
 import { keyed, type Keyed } from '#lib/keyed.ts';
 import { log } from '#lib/sync/log.ts';
 import { relayUrl } from '#lib/sync/transport.ts';
@@ -106,7 +104,7 @@ function upload(wav: Uint8Array, signal?: AbortSignal): Promise<Keyed> {
 
 /** A recorded take (16 kHz) sent, its silence at either end cut (match.ts trimSilence): what was heard and each step's
  *  time; or why not. `t0`: when 止める was tapped; `signal`: the upload dropped (the step left). An upload that never
- *  reached the relay (fetch threw: 2 takes in 8 on the phone, 2026-11-19, the relay none the wiser) is sent once more
+ *  reached the relay (fetch threw: 2 takes in 8 on the phone, the relay none the wiser) is sent once more
  *  after RETRY_MS (the audio in hand; the relay keeps nothing, so twice is harmless), logged once (`stt.retry`). */
 export async function transcribe(pcm: Float32Array, t0 = performance.now(), signal?: AbortSignal): Promise<Heard> {
   const bad = takeMiss(pcm);

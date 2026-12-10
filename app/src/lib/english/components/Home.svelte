@@ -1,14 +1,7 @@
 <script lang="ts">
-  // English Study's home (docs/english.md "The page"): three cards, under 聞けたセリフ's returns when lines are back
-  // (ShelfReturn). 今日の動画: the first clip in the shared plan
-  // (plan.ts: the library's order) neither finished nor skipped (progress.ts dailyOf: once today's is finished, the
-  // next; 別の動画にする shows the next and skips this one for 14
-  // days: prefs.ts), its thumbnail, one meta line and
-  // the one button (始める, 続きから, もう一度（新しい質問）). 今週 (WeekProgress; これまで N本 › the history level), then
-  // これまでの記録's and 聞けたセリフ's rows (always: each says when it's empty). ライブラリ: at most five rows (a play left
-  // part-way, a finished clip offered again at most once a week (progress.ts reviewOf), the next clips in order, すべて見る ›
-  // the library level). The bar's ⚙ is the sheet's (EnglishSheet: on every tab). After 7+ days away, once: おかえり. Today's bank (and the
-  // next, part-way and offered ones', and フレーズ's deck file) is fetched ahead while idle.
+  // English Study's home (docs/english.md "The page"): 聞けたセリフ's returns (ShelfReturn) when lines are back, then
+  // 今日の動画 (progress.ts dailyOf), 今週 (WeekProgress) with これまでの記録's and 聞けたセリフ's rows, and ライブラリ's rows.
+  // After 7+ days away, once: おかえり. Today's bank and the next ones are fetched ahead while idle.
   import { onMount, untrack, type Snippet } from 'svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';

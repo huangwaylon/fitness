@@ -1,9 +1,7 @@
 <script lang="ts">
-  // English Study's library (docs/english.md "The page"), a level like 設定's: one ChipRow, by show (すべて, 短い動画:
-  // 2分30秒 or less, each show: a preset, one at a time), then its clips in the plan's order, the plays left part-way first and the finished
-  // last (✓, never hidden), 20 at a time with もっと見る. On すべて, 場面で選ぶ first: a tile a situation (collections.ts),
-  // each a level of its own (its note under the bar, the same rows, no chips; ‹ back to the library). Situations are
-  // never chips too: one way to each group. A row shows its state and band; nothing is locked.
+  // English Study's library (docs/english.md "The page"), a level like 設定's: one ChipRow (すべて, 短い動画, each show),
+  // its clips in the plan's order (part-way first, finished last, never hidden), 20 at a time; on すべて, 場面で選ぶ's tiles
+  // first (collections.ts), each a level of its own. Nothing is locked.
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import ChipRow from '#lib/components/ui/ChipRow.svelte';
@@ -18,7 +16,7 @@
   import type { Who } from '#lib/types.ts';
 
   const PAGE = 20;
-  /** The 短い動画 chip's filter (no show is named so): clips of 2:30 or less (the review 11-24: the plan's median is 3:29). */
+  /** The 短い動画 chip's filter (no show is named so): clips of 2:30 or less (the plan's median is 3:29). */
   const SHORT = ' short';
   const SHORT_S = 150;
   /** `filter`: a show ('' all); `col`: the collection open ('' none); `count`: the rows shown. All kept

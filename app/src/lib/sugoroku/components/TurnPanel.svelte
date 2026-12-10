@@ -1,10 +1,7 @@
 <script lang="ts">
-  // 英語すごろく's turn, the play screen's bottom sheet's body (docs/sugoroku.md "Rules"): by the phase, whose turn it is
-  // and the dice (with a pocket letter to send), the fork's two ways, the space's ことば, ぶん, 絵, イベント or あがり;
-  // another phone's turn online: whose it is and the last move, or, once its player's view comes (`watch`: view.ts),
-  // their panel as their sheet shows it, read-only (inert) under 「Xが考え中…」. Every action one move (`onact`): the
-  // same move folds the game on this phone (passed round) and on every phone (online). Online, my turn: the panel's
-  // state as it changes (`onview`), for the others to watch.
+  // 英語すごろく's turn, the play screen's bottom sheet's body (docs/sugoroku.md "Rules"): by the phase, the dice, the
+  // fork, the space's stone; another phone's turn online: whose it is, or its player's panel read-only (`watch`: view.ts).
+  // Every action one move (`onact`), folded the same passed round and online; my turn online sends its view (`onview`).
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import LoadError from '#lib/components/ui/LoadError.svelte';
   import Avatar from '#lib/components/characters/Avatar.svelte';

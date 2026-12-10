@@ -4,7 +4,7 @@ import { fnv1a } from '#lib/random.ts';
 
 /** The generator's version: a layout key is `${GEN}:${seed}`; a change to the generator bumps it (an older key then
  *  reads as no board: its save as none; layout.test's golden boards fail on a change without it), and so wire.ts RULES.
- *  2: the boards with 2–3 みんなで！ stones a route (1, before them, retired 2026-11-20). */
+ *  2: the boards with 2–3 みんなで！ stones a route (1's keys, before them, read as no board). */
 export const GEN = 2;
 export const FAMILIES = ['snake', 'zigzag', 'wave', 'loop', 'cross', 'forks'] as const;
 export type Family = (typeof FAMILIES)[number];

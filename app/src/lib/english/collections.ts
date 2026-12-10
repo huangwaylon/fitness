@@ -1,6 +1,5 @@
-// English Study's situations (docs/english.md "The page"): the library's 場面で選ぶ tiles on すべて, each a level of its
-// own. One a situation tag (店・レストラン and 買い物 one: お店), so no group shows twice; a few curated ids join the tag's
-// clips. Not courses: no order to finish, nothing locked, the count only information; one shows once it has MIN_CLIPS.
+// English Study's situations (docs/english.md "The page"): the library's 場面で選ぶ tiles, each a level of its own: one a
+// situation tag plus a few curated ids, shown once it has MIN_CLIPS. Not courses: nothing to finish, nothing locked.
 // Titles and notes: i18n.ts `col.<id>` / `colNote.<id>`. Pure.
 import type { ClipMeta } from './catalog.ts';
 

@@ -1,9 +1,7 @@
 <script lang="ts">
-  // 聞けたセリフ (docs/english.md "聞けたセリフ"), a level from home's row: the count of lines I now hear as is (a return
-  // caught first try at full speed with no tile given: it only ever grows), then every line caught in 聞き取りチャレンジ,
-  // the latest met first: the line, its Japanese, how it was caught then → how now (or when it's back), and ▶ for its
-  // segment. One player for the page, mounted at the first ▶ (pinned under the bar), the next clip cued into it. Never a
-  // miss shown: a line not heard this time just says when it's back.
+  // 聞けたセリフ (docs/english.md "聞けたセリフ"), a level from home's row: the count of lines heard, then every caught line,
+  // the latest met first, how it was caught then → now (or when it's back) and ▶ its segment. One player for the page,
+  // mounted at the first ▶, the next clip cued into it. Never a miss shown.
   import { tick, untrack } from 'svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';

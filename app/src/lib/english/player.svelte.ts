@@ -1,13 +1,6 @@
 // YouTube's embed driven over postMessage (docs/english.md "The player"): no iframe_api script (a third-party
-// script-src). The frame is told `listening` until it answers; it reports `onReady`, `infoDelivery` (the time, the
-// state) and `onError`; it's sent `command`s (seekTo, playVideo, pauseVideo). A segment pauses SEG_TAIL past its end:
-// the time between deliveries is extrapolated (≤ LEAP_S for the stop), checked every 100 ms while it plays. Another
-// video goes into the same frame (`cue`: cueVideoById), so フレーズ's cards share one embed. A play that doesn't start
-// (iOS wants a tap on the video itself the first time) says so (`stuck`). The quality can't be set (setPlaybackQuality
-// has been a no-op since YouTube's 2019-10-24 revision): YouTube picks it from the frame's device pixels, so the player
-// is full width. Captions off, unless the lesson's 字幕 choice turns YouTube's own on (`setCaptions`; this player's, so a
-// lesson's: off again at the next): English, or Japanese (a Japanese track if the video has one, else YouTube's
-// auto-translation of the English).
+// script-src). The quality can't be set (setPlaybackQuality is a no-op): YouTube picks it from the frame's device
+// pixels, so the player is full width. A play iOS doesn't start (it wants a first tap on the video) says so: `stuck`.
 import type { CcSize } from './prefs.ts';
 // (字幕の大きさ's sizes live with its store, prefs.ts: a plain module, no runes)
 export { CC_SIZES, type CcSize } from './prefs.ts';

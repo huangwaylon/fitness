@@ -1,7 +1,6 @@
 // English Study's library index (docs/english.md "Data"): what home, the library and ⚙ need of every clip, without its
 // bank. The build makes it from clips/index.ts's CLIPS (vite.config.ts english-data: the module
-// `clips/index.ts?english-index`, in the sheet's chunk) and writes each bank as a file of its own, fetched when a
-// lesson opens (data.ts). Pure.
+// `clips/index.ts?english-index`) and writes each bank as a file of its own (fetched by data.ts). Pure.
 import { drawSize } from './draw.ts';
 import { fnv1a } from '#lib/random.ts';
 import { clipHash, fnv, scenesHash, transcriptHash } from './hash.ts';

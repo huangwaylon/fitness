@@ -1,10 +1,6 @@
 // 英語すごろく's board for a game (docs/sugoroku.md "The board"), generated from the game's layout seed so every phone
-// and every reload builds the same one: a family's shape (くねくね rows, ジグザグ legs, なみ waves, わっか loops round a
-// pond, 十字路 lanes with a crossing, みつまた three forks), 1–3 forks (split lanes, a corner cut short or gone round,
-// a crossroads where the lanes swap; joining early or late), the island's stretches in a new order with a few new ones,
-// every stone's kind mixed under rules (no runs, the rare kinds spread out), and every route through it about as long
-// and as rich as the others. A layout that breaks a rule (a stone too close, one in the river, a route out of the band)
-// is tried again with the next sub-seed; `problems` is the rules (the tests run it over many seeds).
+// and every reload builds the same one: a family's shape, 1–3 forks, the stretches reordered, the stones' kinds mixed.
+// A layout that breaks a rule is tried again with the next sub-seed; `problems` is the rules (the tests run it widely).
 import { seeded } from '#lib/random.ts';
 import { dist } from '#lib/math.ts';
 import { RIVER_HALF, W, predecessors, riverY, routeDist, routesFrom, segDist, signsOf, stoneKind, type AreaId, type Board, type Space, type StoneKind } from './board.ts';

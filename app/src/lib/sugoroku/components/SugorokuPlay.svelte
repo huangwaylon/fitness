@@ -1,11 +1,7 @@
 <script lang="ts">
-  // 英語すごろく's own screen's game (docs/sugoroku.md "The 3D board", routes/sugoroku): the board full-bleed under a top
-  // overlay (「‹ 英語」 and ⋯ with the team's stars and the players' pills: a page, no ✕) and the turn's bottom sheet (TurnPanel; it folds to a
-  // bar to see the board, and the camera frames the part the two leave) → Results (もう一度遊ぶ: Setup here, the same
-  // table). Played on one phone passed round (saved after every step: save.ts, so 「‹ 英語」 mid-game leaves it to 続きから), or on
-  // each player's own phone (online.svelte.ts: every action a move to the relay, the game the moves folded; a phone whose
-  // turn it isn't watches, the player's panel live and read-only: view.ts). One rules path: an action is a move (online.ts applyMove), applied here when passed round,
-  // sent when online. No ベル. Started from the tab (SugorokuMenu).
+  // 英語すごろく's own screen's game (docs/sugoroku.md "The 3D board", routes/sugoroku): the board full-bleed under a
+  // top overlay (a page: 「‹ 英語」, no ✕) and the turn's bottom sheet (TurnPanel) → Results. Played passed round (saved
+  // after every step: save.ts) or online (online.svelte.ts); one rules path: an action is a move (online.ts applyMove).
   import { untrack } from 'svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import NavButton from '#lib/components/ui/NavButton.svelte';

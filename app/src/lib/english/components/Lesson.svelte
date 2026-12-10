@@ -1,8 +1,7 @@
 <script lang="ts">
   // A clip's lesson (docs/english.md "Lesson"): the player pinned on top, the watch card, the questions in order and
-  // まとめ (its ふりかえり over the scenes to hear again, nothing recorded), never locked; ツール (StudySheet) and the
-  // levels it opens (この動画のセリフと解説, セリフ) under the same player.
-  // The place is kept on this phone (session.ts); `listen` rows carry the study time; failures go to english.fail.
+  // まとめ, never locked; ツール (StudySheet) and its levels under the same player. The place is kept on this phone
+  // (session.ts); `listen` rows carry the study time; failures go to english.fail.
   import { onDestroy, untrack } from 'svelte';
   import LoadError from '#lib/components/ui/LoadError.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
@@ -108,8 +107,8 @@
   let act: Active = newActive(saved?.unsent ?? 0, resume ? saved!.perQ : {});
   let player = $state<YtPlayer>();
   let watched = $state(false);
-  /** The clip played (▶ 全部見る, or to its end): its button says もう一度見る. 質問へ is the primary either way (the
-   *  review 11-24: lessons were left on this card, before any question, a minute or two into a 3–5 min clip). */
+  /** The clip played (▶ 全部見る, or to its end): its button says もう一度見る. 質問へ is the primary either way (lessons
+   *  were left on this card, before any question, a minute or two into a 3–5 min clip). */
   const played = $derived(watched || player?.state === 'ended');
   /** Nothing to play (the player's offline note or its unavailable one in the video's place): ▶ 全部見る sunk. */
   const noPlay = $derived(player ? player.state === 'error' : !online.current);
@@ -308,14 +307,13 @@
       const t = setTimeout(() => (armed = true), doneGuard.ms);
       return () => clearTimeout(t);
     });
-  /** 訳を見る: the question's Japanese, hidden till tapped, then shown on every card for the rest of this lesson (the
-   *  review 11-24: a tap a card was friction for an A2 reader), always at the reveal; a listening item's choices' too (a
+  /** 訳を見る: the question's Japanese, hidden till tapped, then shown on every card for the rest of this lesson (a tap
+   *  a card was friction for an A2 reader), always at the reveal; a listening item's choices' too (a
    *  form item's never before answering: it would answer it). Nothing recorded. */
   let jaAll = $state(false);
   const FORM = new Set<Question['skill']>(['marker', 'phrase', 'sound', 'dict']);
-  /** A meaning item's choices in Japanese first, their English under them once answered (the owner 11-28: "the
-   *  questions were vague and hard to answer correctly"; first-try gist ~50 %, pragma ~33 % with English choices: what
-   *  was missed was reading three English readings of a scene, not hearing it). */
+  /** A meaning item's choices in Japanese first, their English under them once answered (first-try gist ~50 %,
+   *  pragma ~33 % with English choices: what was missed was reading three English readings of a scene, not hearing it). */
   const MEANING = new Set<Question['skill']>(['gist', 'infer', 'pragma', 'attitude', 'who', 'humor']);
   const jaOn = $derived(!!cur?.r || jaAll);
   const jaFirst = $derived(!!q?.choicesJa && MEANING.has(q.skill));
@@ -420,7 +418,7 @@
               <dl class="why"><dt>{s('mean')}</dt><dd>{q.mean}</dd></dl>
               <p class="phrase"><b>{s('use')}</b> <span lang="en">{q.use}</span></p>
               <!-- the deeper notes (言っていること, 迷いやすい点) one tap away, a miss too: 意味 and the phrase are what a card
-                   says (the owner 11-28 read too much and kept too little); the same card whatever the pick -->
+                   says (the learner read too much and kept too little); the same card whatever the pick -->
               <details class="more" data-en-more>
                 <summary data-sfx="tick">{s('details')}<span class="chev" aria-hidden="true"></span></summary>
                 <dl class="why">

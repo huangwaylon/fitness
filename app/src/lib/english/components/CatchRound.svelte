@@ -1,8 +1,7 @@
 <script lang="ts">
-  // 聞き取りチャレンジ at a lesson's まとめ (docs/english.md "Catch the line"): the clip's lines not on the shelf yet, ones
-  // this play didn't ask about first (catch.ts lessonLines), PER_LESSON at most, one at a time on the lesson's own
-  // player. Each caught goes on 聞けたセリフ (shelf.ts) with how; then 次のセリフ, and after the last a line saying so.
-  // None (no caption-checked line, or all on the shelf): nothing at all. Picked once, as the lesson reached まとめ.
+  // 聞き取りチャレンジ at a lesson's まとめ (docs/english.md "Catch the line"): up to PER_LESSON of the clip's lines not on
+  // the shelf yet (catch.ts lessonLines), picked once as the lesson reached まとめ, one at a time on the lesson's player;
+  // each caught goes on 聞けたセリフ (shelf.ts) with how. None: nothing at all.
   import { untrack } from 'svelte';
   import CatchLine from './CatchLine.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';

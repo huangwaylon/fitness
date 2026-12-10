@@ -1,10 +1,7 @@
 <script lang="ts">
-  // ツール (docs/english.md "The page"): the lesson bar's ツール icon opens it. 字幕 オフ / 英語 / 日本語 (the lesson's, as the
-  // chip), 字幕の大きさ 小 / 中 / 大 / 特大 (this phone's, 大 by default: YouTube's captions fontSize), 再生速度 1× / 0.75×
-  // (when the frame offers it) and, for a clip with scenes, the 場面のあらすじ switch (this phone's); then the ways into the
-  // clip's words: 場面のあらすじ's list, セリフ (a bank with lines only) and この動画のセリフと解説 (it shows the answers, and
-  // says so); then ⚑ この動画を報告 and the credit. Each setting applies at once, the clip playing on; a row closes the
-  // sheet and opens its own.
+  // ツール (docs/english.md "The page"), the lesson bar's sheet: 字幕, 字幕の大きさ, 再生速度, 場面のあらすじ, then the ways
+  // into the clip's words (場面のあらすじ's list, セリフ, この動画のセリフと解説), ⚑ and the credit. A setting applies at once,
+  // the clip playing on; a row closes the sheet and opens its own.
   import Sheet from '#lib/components/ui/Sheet.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Segmented from '#lib/components/ui/Segmented.svelte';

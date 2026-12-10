@@ -1,12 +1,7 @@
 <script lang="ts">
-  // 英語すごろく's speaking step (docs/sugoroku.md "Speaking"), after a 絵 turn's answer, before 次へ, always skippable:
-  // 「この絵で一文言ってみよう」 (+2): 話す (tap to record, tap to stop, 10 s at most: lib/speech/stt.ts) or 書く →
-  // 聞こえた文, editable (これでOK; もう一回 twice, then the keyboard) → the feedback: their sentence, 「こう言うともっと
-  // 自然」 with the recast, the tip folded, praise. /grade is asked as soon as the words arrive (again only if edited), and
-  // never waited on with a label: the stars come at これでOK, the recast slides in, nothing after GRADE_WAIT_MS (praise
-  // only). Its own chunk (PictureTurn imports it only with the switch on). Never red, ×, % or 間違い. Online, its state
-  // and words go to the others at the table (`onview`: never kept), and a phone watching shows the player's (`mirror`:
-  // read-only, 録音中… for the take).
+  // 英語すごろく's speaking step (docs/sugoroku.md "Speaking"), after a 絵 turn's answer, always skippable: 話す or 書く →
+  // これでOK → the feedback; /grade asked as soon as the words arrive, never waited on (past GRADE_WAIT_MS: praise only).
+  // Its own chunk. Never red, ×, % or 間違い. Online, `onview` sends its state, `mirror` shows the player's (read-only).
   import Icon from '#lib/components/ui/Icon.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import { log } from '#lib/sync/log.ts';

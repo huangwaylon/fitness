@@ -1,11 +1,6 @@
-// 英語すごろく on several phones (docs/sugoroku.md "Online"): this phone's online game (its id and moves, kept on the
-// phone: DEVICE.sugorokuOnline), heard from and sent to the relay (`sg` intents, kept by the room per game: a phone that
-// opens later or reloads gets the moves again, its own included). Listening starts with the app (the layout, on every
-// screen), so a game someone starts with me in it comes as an invitation (invite.svelte.ts: a banner with 参加,
-// straight into the game's screen) wherever the phone is. Light (wire.ts only): the rules and the content (online.ts,
-// content.ts) load only when an invitation may ask, the menu's card shows or the game's screen opens; the game is the
-// moves folded once here (onlineGame), for all three. The turn's live view (view.ts, `sgv`: presence only)
-// is sent from here while it's my turn, and the latest heard kept for the sheet to show while it isn't.
+// 英語すごろく on several phones (docs/sugoroku.md "Online"): this phone's online game (kept: DEVICE.sugorokuOnline),
+// heard from and sent to the relay (`sg` intents) from the app's start, so an invitation comes anywhere (invite.svelte.ts).
+// Light (wire.ts only): the rules and content load only when needed; the game is the moves folded once here (onlineGame).
 import { untrack } from 'svelte';
 import type { Intent, Relayed, SgIntent, SgView } from '#lib/contract/live-protocol.ts';
 import type { Live } from '#lib/sync/live.ts';

@@ -1,12 +1,6 @@
-// 英語すごろく's board in 3D (docs/sugoroku.md "The board"): the island (scenery.ts) with the route's stepping stones,
-// the players as their own characters (person3d: their human player or their villager, as the rooms draw them) standing
-// on their stones and hopping stone to stone, a die tossed and settling on its face (die.ts), and a fixed 3/4 camera
-// that eases after the player in focus down the long board, framing the part of the canvas the screen's overlays leave
-// (setInsets: the canvas full-bleed, never resized by a phase; plan.ts visibleOf, cameraFor). Plain three.js on one canvas (its own screen: one WebGL
-// context at a time on an iPhone); the pure part is plan.ts. Kept minimal (2026-11-18: the island-model version was too heavy).
-// Drawn on demand (world3d/stage.ts createStage, at most FPS a second): every frame while something moves (a hop, the
-// die, the camera, an action), at rest only a blink's frame. In the logic mode (testMode.ts
-// drawOff) the frames run and nothing is drawn, and no model is loaded (each player its stand-in pawn).
+// 英語すごろく's board in 3D (docs/sugoroku.md "The 3D board"): the island with the route's stones, the players hopping
+// stone to stone, a die, and a fixed 3/4 camera easing after the player in focus. Plain three.js on one canvas (one WebGL
+// context at a time on an iPhone), kept light, drawn on demand (world3d/stage.ts createStage); the pure part is plan.ts.
 import {
   AmbientLight, CapsuleGeometry, Color, DirectionalLight, Fog, Group, HemisphereLight, Mesh, MeshLambertMaterial, PerspectiveCamera, Quaternion, Scene, SphereGeometry, Vector3
 } from 'three';
