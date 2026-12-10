@@ -37,7 +37,7 @@ export function phoneDays(layout: Layout, year = 2026): (Day & { date: string })
   return days.map(([season, foliage, md]) => {
     const date = `${year}-${md}`, sw = swapsOn(date);
     const swaps = Object.fromEntries(scenery.map((s) => [s.id, sw[s.id] ?? { key: s.key, h: s.h }]));
-    return { date, season, foliage, month: Number(md.slice(0, 2)), swaps, structures: true };
+    return { date, season, foliage, month: Number(md.slice(0, 2)), swaps };
   });
 }
 
@@ -47,7 +47,7 @@ export function phoneDays(layout: Layout, year = 2026): (Day & { date: string })
 export function islandDay(layout: Layout, d: { season: Season; foliage: string; month: number; date: string; hour: number; seed?: string }): Day {
   const w = worldOf(layout), sw = swapsOn(d.date);
   const swaps = Object.fromEntries(w.SCENERY.map((s) => [s.id, sw[s.id] ?? { key: s.key, h: s.h }]));
-  return { season: d.season, foliage: d.foliage, month: d.month, date: d.date, swaps, pieces: piecesOn(d.date, d.hour, d.seed, w.ARCH), structures: true };
+  return { season: d.season, foliage: d.foliage, month: d.month, date: d.date, swaps, pieces: piecesOn(d.date, d.hour, d.seed, w.ARCH) };
 }
 
 /** The editor's preview's day (editor/Preview3D.svelte): the island's, with what the island draws by other means as
@@ -56,8 +56,7 @@ export const previewDay = (layout: Layout, d: Parameters<typeof islandDay>[1]): 
 
 /** Drawn by something else than placeObjects' instances, or never drawn. */
 function elsewhere(layout: Layout, id: string, k: string, day: Day): boolean {
-  if (k === 'spot' || k === 'stairs' || k === 'board' || isMarker(k)) return true;
-  if (k === 'bridge') return !!day.structures;
+  if (k === 'spot' || k === 'stairs' || k === 'bridge' || k === 'board' || isMarker(k)) return true;
   if (k === 'home') return layout.homes[WHO_OF_HOME[id] ?? 'A'].m !== 'campsite';
   if (k === 'beach-chair' || k === 'sandcastle' || k === 'snowboy') return !day.pieces?.some((p) => p.id === id);
   return false;

@@ -21,7 +21,7 @@ import { modelCache } from '../world3d/modelCache.ts';
 import { mapsOf, releaseAll, type Res } from '../world3d/release.ts';
 import { ACTION_MS, FADE_MS, action, base, isGym, mix, over, poseBuf, rockAt, type Action, type Body, type Pose, type State } from './poses.ts';
 import { SETTLE_MS, gaitOf, legOf, settle, strideOf, type Gait } from './gait.ts';
-import type { BaseOpts } from './poses-kit.ts';
+import { SINK, type BaseOpts } from './poses-kit.ts';
 import { cellTransform, eyeAt, faceChangeIn, mouthAt, type Face } from './faces.ts';
 import { rigOf, type Rig, type RigOpts } from './rig.ts';
 import type { Anchor } from './seats3d.ts';
@@ -32,8 +32,6 @@ import { loopNow } from './loopClock.ts';
 const HAPPY: ReadonlySet<Action> = new Set(['hop', 'highfive', 'wave', 'laugh', 'dance', 'twirl', 'proud']);
 /** Sitting down or getting up (ms): the turn, the step onto it, the pose's change. */
 const SIT_MS = 420;
-/** How far the seat's top is under the hips' joint (model units): the body's round bottom sits into it a little. */
-const SINK = 0.55;
 /** A bed shorter than this of the body (its length to the body's height) has the knees drawn up to fit it. */
 const BED_FIT = 0.95;
 /** Down onto its front, or up off it (ms): getting up is slower than a state's change. */

@@ -16,20 +16,20 @@ describe('seats3d: the seats and beds from the models', () => {
   it('has a seat for every chair the tent can hold, and the island’s seats', () => {
     for (const k of ['f4039', 'f4044', 'f4038', 'f1792']) expect(seatShape(k)?.k).toBe('s');
     for (const k of ['f4081', 'f4041', 'f1434', 'f3230', 'f1620']) expect(seatShape(k)?.k).toBe('l');
-    for (const k of ['park-bench', 'log-bench', 'log-stool']) expect(shapeOf('island', k)?.k).toBe('s');
-    expect(shapeOf('island', 'hammock')).toMatchObject({ k: 'l', sway: 1 });
+    for (const k of ['park-bench', 'log-bench', 'log-stool']) expect(shapeOf(k)?.k).toBe('s');
+    expect(shapeOf('hammock')).toMatchObject({ k: 'l', sway: 1 });
     // the gym's: the weight bench lain on to press, the rest used in place
-    expect(shapeOf('island', 'weight-bench')).toMatchObject({ k: 'l', use: 'press' });
-    for (const [k, use] of [['exercise-bike', 'pedal'], ['treadmill', 'run'], ['punching-bag', 'punch'], ['exercise-ball', 'bounce'], ['pullup', 'pullup']]) expect(shapeOf('island', k), k).toMatchObject({ k: 'u', use });
+    expect(shapeOf('weight-bench')).toMatchObject({ k: 'l', use: 'press' });
+    for (const [k, use] of [['exercise-bike', 'pedal'], ['treadmill', 'run'], ['punching-bag', 'punch'], ['exercise-ball', 'bounce'], ['pullup', 'pullup']]) expect(shapeOf(k), k).toMatchObject({ k: 'u', use });
   });
 
   it('a gym piece used in place: its spot turned with the piece, facing its own way, stood on or sat on', () => {
-    const [run] = anchorsOf(shapeOf('island', 'treadmill'), { x: 0, z: 0, y: 2, yaw: 0, s: 3 });
+    const [run] = anchorsOf(shapeOf('treadmill'), { x: 0, z: 0, y: 2, yaw: 0, s: 3 });
     // on the belt, facing its console (−x), its feet's anchor
     expect(run).toMatchObject({ use: 'run', stand: true, lie: false });
     expect(run.y).toBeCloseTo(2 + 1.2 * 3);
     expect(Math.sin(run.yaw)).toBeCloseTo(-1);
-    const [bike] = anchorsOf(shapeOf('island', 'exercise-bike'), { x: 0, z: 0, y: 0, yaw: Math.PI / 2, s: 3 });
+    const [bike] = anchorsOf(shapeOf('exercise-bike'), { x: 0, z: 0, y: 0, yaw: Math.PI / 2, s: 3 });
     expect(bike).toMatchObject({ use: 'pedal', stand: false });
     // turned a quarter: it faces the console's way turned with it (−x → +z)
     expect(Math.cos(bike.yaw)).toBeCloseTo(1);
@@ -50,8 +50,8 @@ describe('seats3d: the seats and beds from the models', () => {
     // facing +x: its step up is to the +x of the seat
     expect(a.from[0]).toBeGreaterThan(a.x + 3);
     expect(Math.abs(a.from[1] - a.z)).toBeLessThan(0.5);
-    const [b] = anchorsOf(shapeOf('island', 'park-bench'), { x: 0, z: 0, y: 5, yaw: 0, s: 3 });
-    expect(b.y).toBeCloseTo(5 + shapeOf('island', 'park-bench')!.y * 3);
+    const [b] = anchorsOf(shapeOf('park-bench'), { x: 0, z: 0, y: 5, yaw: 0, s: 3 });
+    expect(b.y).toBeCloseTo(5 + shapeOf('park-bench')!.y * 3);
   });
 
   it('a cot is lain along its length, its head on the pillow end', () => {
@@ -68,7 +68,7 @@ describe('seats3d: the seats and beds from the models', () => {
     const all = (['tent', 'island'] as const).flatMap((where) => Object.keys(D[where]).map((k) => [where, k] as const));
     expect(all.length).toBeGreaterThan(120);
     for (const [where, k] of all) for (let f = 0; f < 4; f++) {
-      const sh = (where === 'tent' ? seatShape(k) : shapeOf(where, k))!, s = where === 'island' ? 3 : 1, P = { x: 7, z: -4, y: 2, yaw: (f * Math.PI) / 2, s };
+      const sh = (where === 'tent' ? seatShape(k) : shapeOf(k))!, s = where === 'island' ? 3 : 1, P = { x: 7, z: -4, y: 2, yaw: (f * Math.PI) / 2, s };
       anchorsOf(sh, P).forEach((a, i) => {
         const local: [number, number, number] = sh.k === 'l' ? (sh.a === 'x' ? [sh.head < 0 ? sh.s[0] : sh.s[1], 0, sh.c[i]] : [sh.c[i], 0, sh.head < 0 ? sh.s[0] : sh.s[1]])
           : sh.k === 's' ? [sh.x[i], 0, sh.z0] : [sh.x, 0, sh.z];

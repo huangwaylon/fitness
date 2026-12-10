@@ -5,10 +5,8 @@
 // does meanwhile (motionOf: a spin, a rumble, a squash) and where the slide carries its rider (slideAt) are here too, so
 // the rooms (tent/rideFx.ts) and the island (world3d/villagers.ts) move them alike off the same clock. Pure: unit-tested.
 import { clamp01, smooth01 } from '#lib/math.ts';
-import { ARMS, TAU, add, arms, breathe, cyc, drift, rest, sitOn, squat, type BaseOpts, type Body, type Pose, type UseDef } from './poses-kit.ts';
+import { ARMS, SINK, TAU, add, arms, breathe, cyc, drift, rest, sitOn, squat, type BaseOpts, type Body, type Pose, type UseDef } from './poses-kit.ts';
 
-/** How far a seated pose's hips sit under where they'd stand (villager3d.ts SINK, the seat's give). */
-const SINK = 0.55;
 /** A sitting pose on a stood anchor (the slide's top): the body lowered so the hips are on it. */
 const seatDrop = (b: Body) => -(b.hip - SINK);
 

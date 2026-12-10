@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { innerFloorOf, rayFloor } from '../../../../scripts/inner-floor.ts';
-import type { Sample } from '../../../../scripts/room-surfaces.ts';
-import { anchorsOf, shapeOf } from './seats3d.ts';
-import { seatShape, seatsOf, usable } from '../tent/seats.ts';
-import { ITEMS } from '../tent/items.ts';
+import { innerFloorOf, rayFloor } from './inner-floor.ts';
+import type { Sample } from './room-surfaces.ts';
+import { anchorsOf, shapeOf } from '../src/lib/components/villager3d/seats3d.ts';
+import { seatShape, seatsOf, usable } from '../src/lib/components/tent/seats.ts';
+import { ITEMS } from '../src/lib/components/tent/items.ts';
 
 /** A tub's rays: a `w` × `d` tiles box, its rim `rim` high round the edge (`wall` thick), its basin's floor `floor` up, the
  *  water's slab at `water` (a closed volume: a face up, a face down 0.3 under), half-unit steps. */
@@ -61,8 +61,8 @@ describe('a bath\'s inner floor (scripts/inner-floor.ts) and its soak', () => {
       expect(usable(code), code).toBe(true);
     }
     // (the island's drum can: narrow and deep, soaked upright at its floor's middle)
-    expect(shapeOf('island', 'oil-barrel-bathtub')).toMatchObject({ k: 'u', use: 'soak', z: 0, upright: 1 });
-    expect(anchorsOf(shapeOf('island', 'oil-barrel-bathtub'), { x: 0, z: 0, y: 0, yaw: 0, s: 3 })[0].upright).toBe(true);
+    expect(shapeOf('oil-barrel-bathtub')).toMatchObject({ k: 'u', use: 'soak', z: 0, upright: 1 });
+    expect(anchorsOf(shapeOf('oil-barrel-bathtub'), { x: 0, z: 0, y: 0, yaw: 0, s: 3 })[0].upright).toBe(true);
   });
 });
 
@@ -87,7 +87,7 @@ describe('the rooms\' pieces used in place (tent/seats-own.json `u`; seats.ts)',
     expect(anchorsOf(seatShape('f3819'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0]).toMatchObject({ stand: false, upright: true, x: 0, z: 0 });
     // facing the wall's holds (its front, +z): back to us
     expect(Math.cos(climb.yaw)).toBeCloseTo(-1);
-    expect(anchorsOf(shapeOf('island', 'climbing-wall'), { x: 0, z: 0, y: 0, yaw: 0, s: 3 })[0].top).toBeCloseTo(30);
+    expect(anchorsOf(shapeOf('climbing-wall'), { x: 0, z: 0, y: 0, yaw: 0, s: 3 })[0].top).toBeCloseTo(30);
     expect(anchorsOf(seatShape('f1757'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0]).toMatchObject({ stand: false, rim: 7.97 });
     expect(anchorsOf(seatShape('f4078'), { x: 0, z: 0, y: 0, yaw: 0, s: 1 })[0].stand).toBe(true);
   });

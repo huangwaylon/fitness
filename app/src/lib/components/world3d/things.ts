@@ -467,7 +467,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
     // (a fading critter: a slight scale-up as it comes)
     const sc = o.scale * (ov?.size ?? 1) * (fd ? 0.85 + 0.15 * fd.a : 1);
     tmpS.set(sc * (1 + squash), sc * (1 - squash), sc * (1 + squash));
-    const y = lift + (o.id === 'bridge' ? height(x, z - 30) - 1 : height(x, z));
+    const y = lift + height(x, z);
     return out.compose(tmpV.set(x, y, -z), tmpQ, tmpS);
   }
   /** An instance's spot written to its group's meshes (`only`; all of them when absent). */

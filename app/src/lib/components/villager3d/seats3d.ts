@@ -98,7 +98,7 @@ export interface Place {
 }
 
 /** What one does on an island piece of the gym (by its model name: the layout's kind), or null: not the gym's. */
-export const useOf = (key: string): Use | null => shapeOf('island', key)?.use ?? null;
+export const useOf = (key: string): Use | null => shapeOf(key)?.use ?? null;
 /** A toilet stall's door (ms): open as one goes in (or out), held open while they step through, shut; how far it swings
  *  (rad, out). One in there is hidden once it's shut behind them (STALL_HIDE_MS): the rooms' (tent/uses.ts) and the
  *  island's (world3d/villagers.ts). */
@@ -106,7 +106,7 @@ export const STALL_DOOR = { open: 280, hold: 520, shut: 380, swing: 1.45 } as co
 export const STALL_HIDE_MS = STALL_DOOR.open + STALL_DOOR.hold + STALL_DOOR.shut;
 /** The shape of an island piece by its model name (an outdoor catalogue piece's, its kind `nh-<code>`: its room
  *  piece's, layout/outdoor.ts); a room's piece's: tent/seats.ts seatShape. */
-export const shapeOf = (_where: 'island', key: string): Shape | null => D.island[key] ?? (outdoorSeat(key) as Shape | null);
+export const shapeOf = (key: string): Shape | null => D.island[key] ?? (outdoorSeat(key) as Shape | null);
 
 /** A piece's anchors (one a seat or a sleeper), or [] when it has no shape. */
 export function anchorsOf(sh: Shape | null, p: Place): Anchor[] {

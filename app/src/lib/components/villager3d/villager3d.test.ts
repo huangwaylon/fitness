@@ -87,7 +87,7 @@ const BODY: Body = { thigh: 2, shin: 0.8, hip: 3.2 };
 
 describe('the villagers’ motion (poses.ts)', () => {
   it('walks in a cycle of two steps, the feet half a cycle apart, the arms against the legs (gait.test.ts: the feet planted)', () => {
-    const a = walk(0, 0.25, 200, BODY), b = walk(0, 0.75, 200, BODY), c = walk(0, 1.25, 200, BODY);
+    const a = walk(0.25, 200, BODY), b = walk(0.75, 200, BODY), c = walk(1.25, 200, BODY);
     // (the right foot a half cycle behind the left)
     expect(b.j.Leg_1_R![0]).toBeCloseTo(a.j.Leg_1_L![0]);
     expect(c.j.Leg_1_L![0]).toBeCloseTo(a.j.Leg_1_L![0]);

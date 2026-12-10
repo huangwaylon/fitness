@@ -45,7 +45,7 @@ export function benchSeats(id: string): MuseumSeat[] {
   if (was) return was;
   const b = BENCHES.find((q) => q.id === id);
   if (!b) return [];
-  const out: MuseumSeat[] = anchorsOf(shapeOf('island', BENCH_MODEL), { x: b.x, z: b.z, y: 0, yaw: b.yaw, s: BENCH_S }).map((a, n) => ({
+  const out: MuseumSeat[] = anchorsOf(shapeOf(BENCH_MODEL), { x: b.x, z: b.z, y: 0, yaw: b.yaw, s: BENCH_S }).map((a, n) => ({
     id: b.id, n, lie: a.lie, at: [a.x, a.z] as Pt, from: a.from, anchor: a
   }));
   seatsOf.set(id, out);

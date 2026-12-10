@@ -30,7 +30,7 @@ export interface SeatSpot {
 
 /** A piece's seats (none: not a seat, or no model of it to sit on). */
 export function seatSpots(l: Layout, o: Obj): SeatSpot[] {
-  if (!shapeOf('island', o.k)) return [];
+  if (!shapeOf(o.k)) return [];
   return seatsOf(l, o).map(([name, at], n) => ({ name, at, piece: o.id, kind: o.k, n, lie: liesOn(o.k) }));
 }
 
@@ -57,7 +57,7 @@ export function seatAnchor(l: Layout, name: string, floor: number): Anchor | nul
   const s = seatNamed(l, name), o = s && l.objects.get(s.piece);
   if (!s || !o) return null;
   const [x, z] = objMid(l, o);
-  return anchorsOf(shapeOf('island', o.k), { x, z: -z, y: floor, yaw: yawOf(o), s: scaleOf(o) })[s.n] ?? null;
+  return anchorsOf(shapeOf(o.k), { x, z: -z, y: floor, yaw: yawOf(o), s: scaleOf(o) })[s.n] ?? null;
 }
 
 /** Which of a piece's seats to take from `from`: the nearest one nobody else is on (`taken`), or null (all taken). */
@@ -74,14 +74,14 @@ export function seatOpen(s: SeatSpot, pieces: readonly { id: string; key: string
 }
 
 /** Whether an art key is a seat's own look (`deco/<kind>` with a model seat: its tap area sits). */
-export const sitLook = (key: string): boolean => key.startsWith('deco/') && !!shapeOf('island', key.slice(5));
+export const sitLook = (key: string): boolean => key.startsWith('deco/') && !!shapeOf(key.slice(5));
 
 /** The seat piece on the ground at (x, z), its footprint and a little round it (a tap there: a 3D piece with no tap
  *  area of its own, an iron chair), or null. */
 export function seatPieceAt(l: Layout, x: number, z: number, pad = 8): Obj | null {
   for (const o of l.objects.values()) {
     const def = kindDef(o.k);
-    if (!def?.foot || !shapeOf('island', o.k)) continue;
+    if (!def?.foot || !shapeOf(o.k)) continue;
     const [mx, mz] = objMid(l, o), [w, d] = def.turns && o.f % 2 ? [def.foot[1], def.foot[0]] : def.foot;
     if (Math.abs(x - mx) <= w / 2 + pad && Math.abs(z - mz) <= d / 2 + pad) return o;
   }

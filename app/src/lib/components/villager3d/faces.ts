@@ -27,27 +27,28 @@ export const BLINK = { eye: 14, ms: 110, every: [2400, 5400] } as const;
  *  villager its own rhythm). Closed faces (asleep, happy, squeezed) never blink. */
 export function eyeAt(face: Face, t: number, seed = 0): number {
   const [eye] = FACES[face];
-  if (eye === 14 || eye === 9 || eye === 11) return eye;
-  // the blink times: a deterministic jitter per period (no Math.random: the same seed blinks the same way)
-  const [a, b] = BLINK.every;
-  const span = (a + b) / 2;
-  const n = Math.floor((t + seed * 997) / span);
-  const jitter = frac(Math.sin(n * 12.9898 + seed * 78.233) * 43758.5453);
-  const at = n * span + jitter * (span - BLINK.ms) - seed * 997;
+  if (CLOSED.has(eye)) return eye;
+  const at = blinkAt(blinkN(t, seed), seed);
   return t >= at && t < at + BLINK.ms ? BLINK.eye : eye;
 }
 const frac = (x: number) => x - Math.floor(x);
+/** The eye cells of the closed faces (asleep, happy, squeezed): they never blink. */
+const CLOSED = new Set([14, 9, 11]);
+/** The blinks' period (ms), the period `t` falls in, and its blink's start: a deterministic jitter per period (no
+ *  Math.random: the same seed blinks the same way). */
+const BLINK_SPAN = (BLINK.every[0] + BLINK.every[1]) / 2;
+const blinkN = (t: number, seed: number) => Math.floor((t + seed * 997) / BLINK_SPAN);
+const blinkAt = (n: number, seed: number) => n * BLINK_SPAN + frac(Math.sin(n * 12.9898 + seed * 78.233) * 43758.5453) * (BLINK_SPAN - BLINK.ms) - seed * 997;
 
 /** How long (ms) from t till the face's eye or mouth cell next changes (eyeAt, mouthAt): a blink's start or end, a
  *  snore's; Infinity when it never does (a closed face, no snore). A room asks again then, not a few times a second. */
 export function faceChangeIn(face: Face, t: number, seed = 0): number {
   let next = Infinity;
   const [eye] = FACES[face];
-  if (eye !== 14 && eye !== 9 && eye !== 11) {
-    const [a, b] = BLINK.every, span = (a + b) / 2;
-    const n0 = Math.floor((t + seed * 997) / span);
+  if (!CLOSED.has(eye)) {
+    const n0 = blinkN(t, seed);
     for (let n = n0; n <= n0 + 1 && next === Infinity; n++) {
-      const at = n * span + frac(Math.sin(n * 12.9898 + seed * 78.233) * 43758.5453) * (span - BLINK.ms) - seed * 997;
+      const at = blinkAt(n, seed);
       if (t < at) next = at - t;
       else if (t < at + BLINK.ms) next = at + BLINK.ms - t;
     }
@@ -55,7 +56,8 @@ export function faceChangeIn(face: Face, t: number, seed = 0): number {
   if (face === 'sleepy') {
     // (sin(t / 900) crossing 0.55: up at asin, down at π − asin, each turn)
     const th = t / 900, a0 = Math.asin(0.55), turn = Math.PI * 2, k = Math.floor(th / turn);
-    for (const c of [a0, Math.PI - a0, a0 + turn, Math.PI - a0 + turn].map((x) => x + k * turn)) {
+    for (let i = 0; i < 4; i++) {
+      const c = (i & 1 ? Math.PI - a0 : a0) + (i >> 1) * turn + k * turn;
       if (c > th) {
         next = Math.min(next, (c - th) * 900);
         break;

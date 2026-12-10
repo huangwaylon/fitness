@@ -435,11 +435,12 @@ export function createPrecip(add: (o: Object3D) => () => void, kick: () => void)
   rings.name = 'precip:rings';
   const offs = [rain, snow, rings].map((m) => add(m));
   // (three calls onAfterRender once a draw; the renderer's frame count tells the last frame's draws from older ones)
-  let drew = { frame: -1, n: 0 }, gl: WebGLRenderer | null = null;
+  const drew = { frame: -1, n: 0 };
+  let gl: WebGLRenderer | null = null;
   for (const m of [rain, snow, rings])
     m.onAfterRender = (r) => {
       gl = r;
-      if (r.info.render.frame !== drew.frame) drew = { frame: r.info.render.frame, n: 0 };
+      if (r.info.render.frame !== drew.frame) (drew.frame = r.info.render.frame), (drew.n = 0);
       drew.n++;
     };
 

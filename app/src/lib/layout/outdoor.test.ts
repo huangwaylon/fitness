@@ -119,7 +119,7 @@ describe('its kinds on the island', () => {
         const l = withChanges(defaultLayout(), { set: [o] });
         const spots = seatsOf(l, o), on = outdoorSeatOn(o.k)!;
         expect(spots.length, c).toBe(on.x.length);
-        const sh = shapeOf('island', o.k)!;
+        const sh = shapeOf(o.k)!;
         const a = anchorsOf(sh, { x: 0, z: 0, y: 0, yaw: 0, s: DECOR_U });
         // (the spot a step in front, across where the anchor gets on: a bed along x has its sleepers on one side;
         // further out when that's inside the piece's footprint on the island: seatSpots.test)

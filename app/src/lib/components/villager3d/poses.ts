@@ -81,14 +81,13 @@ export function sit(t: number, body: Body, seed = 0): Pose {
 
 
 /** Asleep lying down: slower, deeper breaths, the head rolled to one side (the knees drawn up on a short bed). */
-function nap(t: number, seed = 0, short = 0, body?: Body): Pose {
+function nap(t: number, short = 0, body?: Body): Pose {
   const p = arms(rest(), ARMS + 0.25);
   breathe(p, t, 5200, 2.2);
   p.pitch = -Math.PI / 2;
   p.j.Head = [-0.1, 0.5, 0.1];
   p.j.Arm_1_L = add(p.j.Arm_1_L, [-0.4, 0, 0.3]);
   knees(p, short, body);
-  void seed;
   return p;
 }
 
@@ -141,10 +140,10 @@ export function base(state: State, t: number, o: BaseOpts): Pose {
   if (use) return use.pose(t, o);
   switch (state) {
     case 'fish': return fish(t, o.seed);
-    case 'walk': return walk(t, o.phase, o.speed, o.body);
+    case 'walk': return walk(o.phase, o.speed, o.body);
     case 'sit': return o.seatH !== undefined ? sitOn(t, o.body, o.seatH, !!o.back, o.seed, !!o.ride) : sit(t, o.body, o.seed);
     case 'lie': return lie(t, o.seed, o.short, o.body);
-    case 'nap': return nap(t, o.seed, o.short, o.body);
+    case 'nap': return nap(t, o.short, o.body);
     case 'doze': return doze(t, o.seed);
     case 'prone': return prone(t, o.seed);
     default: return idle(t, o.seed);

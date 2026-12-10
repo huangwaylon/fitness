@@ -158,7 +158,7 @@ function islandSeat(name: string, floor: number): Anchor | null {
   const p = slot ?? sc;
   if (!p) return null;
   const s = slot ? DECOR_U : sc!.h / (MU[sc!.key]?.mu[1] ?? 4.2), yaw = sc?.flip ? 0.7 : 0;
-  return anchorsOf(shapeOf('island', model), { x: p.x, z: -p.z, y: floor, yaw, s })[n] ?? null;
+  return anchorsOf(shapeOf(model), { x: p.x, z: -p.z, y: floor, yaw, s })[n] ?? null;
 }
 /** A seat on the layout: any piece's of the layout's with a model seat, default or new (island/sitting.ts:
  *  layout/nav.ts seatsOf's names, on its model as placeObjects stands it). */

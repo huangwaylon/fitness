@@ -6,7 +6,9 @@
 // release(), freeLoaded(): three's listeners on a cached model's resources would hold the renderer, and three uploads
 // them again to the next). Bounded: the users of each are counted (use, unuse; or a renderer's user()), and of those
 // none uses, the `keep` last used stay (back at once), the older let go of (geometry, textures, images closed; fetched
-// again if asked for again). One loaded and never used stays for the page's life (the island's standing models).
+// again if asked for again). One loaded and never used stays for the page's life (the island's standing models). Two
+// keep their own, outside it: structure.ts's page-wide GLBs (the bridges', never let go of) and a mount's props
+// (props3d.ts islandProp's callers: per mount, gone with it).
 import { Texture, type Object3D } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { keepUsed } from './keepUsed.ts';

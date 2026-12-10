@@ -66,7 +66,7 @@ function pedal(t: number, body: Body, h: number, seed = 0): Pose {
 /** Running in place on the treadmill's belt: the run's own stride (walk at a run's speed), the belt carrying the feet
  *  back under it. */
 function run(t: number, body: Body): Pose {
-  return walk(t, t / (REP.run * 2), 300, body);
+  return walk(t / (REP.run * 2), 300, body);
 }
 
 /** At the punching bag: the guard up (the fists by the chin), a jab with one hand then the other, the body turning into

@@ -27,7 +27,7 @@ const KK_ID = 'kk-slider';
  *  looked to be standing on the spot with no stool: the user, "the stool should follow where K.K. Slider is placed"). */
 export const KK_STOOL_H = 30;
 /** Its seat's top (u over the ground): the log stool's own seat (villager3d/seats3d.json) at that height. */
-export const KK_SEAT = ((mu) => anchorsOf(shapeOf('island', 'log-stool'), { x: 0, z: 0, y: 0, yaw: 0, s: KK_STOOL_H / mu })[0]?.y ?? KK_STOOL_H * 0.66)(
+export const KK_SEAT = ((mu) => anchorsOf(shapeOf('log-stool'), { x: 0, z: 0, y: 0, yaw: 0, s: KK_STOOL_H / mu })[0]?.y ?? KK_STOOL_H * 0.66)(
   (MODELS as unknown as Record<string, { mu: [number, number] }>)['deco/log-stool']?.mu[1] ?? 6.3
 );
 

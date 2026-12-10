@@ -22,7 +22,6 @@ export const WAIT_MAX_MS = 3000;
 type Prog = { isReady(): boolean; getUniforms(): unknown; program?: unknown };
 type Props = WebGLRenderer['properties'];
 
-/** A material's textures (its maps, a shader's uniforms'). */
 /** A step of the museum's compile poll (ms). */
 const POLL_MS = 40;
 /** Poll `waiting` (the materials a compile started) every POLL_MS, each let go of once `ready`, then `done()`: when

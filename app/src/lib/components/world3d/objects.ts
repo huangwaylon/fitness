@@ -72,8 +72,6 @@ export interface Day {
   fruit?: boolean;
   /** Today's hybrid flower (care.ts): its spot (a flower's id) shows that flower. */
   hybrid?: { id: string; flower: string } | null;
-  /** The scene draws the bridges itself (structure.ts, NH's own models): none here. */
-  structures?: boolean;
   /** The bulletin board as an instance here (the editor's preview); the 3D island's is its DOM node's model
    *  (board/Board.svelte: the same model at the same spot), so none by default. */
   board?: boolean;
@@ -216,8 +214,7 @@ export function placeObjects(layout: Layout, day: Day): { insts: Inst[]; standin
     // (a pack's kinds, the camp goods, the food and the rest of the gym, wear the ずかん's icon: their model is the key's)
     const decor = keyModel(`decor/${o.k}-0`);
     if (def.icon.startsWith('decor/') || decor) {
-      const a = decor;
-      if (a) thing(a.m as ModelName, a.s);
+      if (decor) thing(decor.m as ModelName, decor.s);
       else if (has(o.k)) thing(o.k, DECOR_U);
       else standins.push({ id: o.id, key: `decor/${o.k}-${o.f}`, x, z, h });
       continue;
@@ -283,15 +280,8 @@ export function placeObjects(layout: Layout, day: Day): { insts: Inst[]; standin
         thing(m, scaleOf(key, m, h));
         break;
       }
-      case 'bridge': {
-        if (day.structures) break;
-        // NH's stone bridge (its deck along the model's x), long enough to span the footprint's water
-        const span = Math.max(...footOf(layout, o)), along = MODELS['bridge-stone'].max[0] - MODELS['bridge-stone'].min[0];
-        out.push({ id: o.id, model: 'bridge-stone', x, z, scale: (span * 30 * 0.72) / along, yaw: o.f % 2 ? 0 : Math.PI / 2 });
-        break;
-      }
       case 'home': {
-        const style = layout.homes[o.id === 'home-B' ? 'B' : o.id === 'home-G' ? 'G' : 'A'];
+        const style = layout.homes[WHO_OF_HOME[o.id] ?? 'A'];
         if (style.m !== 'campsite') break; // NH's tents and houses: world3d/home.ts
         const scale = scaleOf(WORLD_2D.BUILDINGS[0].key, 'tent', WORLD_2D.BUILDINGS[0].h);
         const door = doorOf(layout, o).at;
@@ -329,8 +319,8 @@ export function placeObjects(layout: Layout, day: Day): { insts: Inst[]; standin
         out.push({ id: `${o.id}:lily-flower`, model: 'proc/lily-flower' as ModelName, x: fx, z: fz, lift: POND_Y + 0.1, scale: 1.7 });
         break;
       }
-      case 'stairs': case 'spot': case 'plaza': case 'beach-spot':
-        break; // the stairs are the ground's (terrain.ts); a spot, a visitors' spot (IslandEdit marks it), is never drawn
+      case 'bridge': case 'stairs': case 'spot': case 'plaza': case 'beach-spot':
+        break; // the bridges are the scene's (structure.ts, NH's own models), the stairs the ground's (terrain.ts); a spot, a visitors' spot (IslandEdit marks it), is never drawn
       case 'board': {
         // NH's bulletin board (its winter look in winter), as Board.svelte stands it: at its own scale, turned its way
         const a = day.board ? keyModel('deco/bulletin-board', season === 'winter') : null;
@@ -340,8 +330,7 @@ export function placeObjects(layout: Layout, day: Day): { insts: Inst[]; standin
       default: {
         // the fixed decor's spots: the day's piece there (a seasonal spot empty out of its season), else its own look
         const piece = pieces?.get(o.id);
-        if (pieces && SEASONAL.has(o.k) && !piece) break;
-        if (!pieces && SEASONAL.has(o.k)) break;
+        if (SEASONAL.has(o.k) && !piece) break;
         const key = piece?.key ?? `deco/${o.k}`;
         // its art key's model, else a model of the kind's own name (a new piece's: models.json), else a card
         const m = PROP[key] ?? (!piece && has(o.k) ? o.k : undefined), k = m ? null : keyModel(key, season === 'winter');

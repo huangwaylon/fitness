@@ -813,7 +813,7 @@
       const farm = farmNow;
       // (what the launch's first placing had, perf.boot: the garden's models known, the record's fields)
       if (!loaded) firstPlace ??= { garden: gardenIn ? 'first' : wantsGarden(lay, date) ? 'late' : 'none', farm: farm ? 'first' : 'late' };
-      const { insts, standins: st } = placeObjects(lay, { season, foliage, month, date, pieces, hybrid, swaps: Object.fromEntries(scenery.map((s) => [s.id, { key: s.key, h: s.h }])), fruit: false, structures: true, ...(farm ? { farm: farm.plots } : {}) });
+      const { insts, standins: st } = placeObjects(lay, { season, foliage, month, date, pieces, hybrid, swaps: Object.fromEntries(scenery.map((s) => [s.id, { key: s.key, h: s.h }])), fruit: false, ...(farm ? { farm: farm.plots } : {}) });
       placedIds = new Set(insts.map((i) => i.id));
       void e.place(insts).then(() => {
         if (!loaded) {

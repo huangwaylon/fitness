@@ -51,6 +51,9 @@ export const armOf = (b: Body): number => b.arm ?? 1.15 * b.hip;
 
 /** The arms lowered from NH's T (radians about z): by the sides, a little out. */
 export const ARMS = 1.22;
+/** How far a seat's top is under the hips' joint (model units): the body's round bottom sits into it a little (a seated
+ *  pose's hips that much under where they'd stand). */
+export const SINK = 0.55;
 export const TAU = Math.PI * 2;
 /** A smooth, slow wander in −1 … 1 (two sines out of step: no randomness, so a frame is reproducible). */
 export const drift = (t: number, seed: number) => 0.6 * Math.sin(t * 0.00041 + seed * 1.7) + 0.4 * Math.sin(t * 0.00097 + seed * 4.1);
