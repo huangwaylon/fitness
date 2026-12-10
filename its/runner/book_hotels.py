@@ -310,8 +310,10 @@ def _write_bookings(bookings, path):
 
 
 def get_booked_hotels(date_str):
+    """The hotels held for a date, or None when holds.json can't be read (`_load_bookings`: never "nothing held")."""
     with _bookings_lock:
-        return _load_bookings(HOLDS_FILE)[0].get(date_str, [])
+        bookings, ok = _load_bookings(HOLDS_FILE)
+        return bookings.get(date_str, []) if ok else None
 
 
 class Response(str):
@@ -1019,7 +1021,12 @@ def _book_date_once(target_date, label, tag, booked, attempted, guests=None):
         log(f"{tag} {C}Found {len(all_hotels)} hotels: "
             f"{', '.join(n for _, n in all_hotels)}{X}")
 
-        seen = {_norm_hotel(n) for n in get_booked_hotels(target_date)}
+        held = get_booked_hotels(target_date)
+        if held is None:
+            # (unknown, never "nothing held": every hotel held for the night would be applied for again; R9d)
+            log(f"{tag} {R}{HOLDS_FILE} could not be read: not applying for {target_date}{X}")
+            return 'done'
+        seen = {_norm_hotel(n) for n in held}
         seen |= {_norm_hotel(n) for n in attempted}
         hotels, filtered = [], []
         for gid, name in all_hotels:

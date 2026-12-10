@@ -733,6 +733,20 @@ def test_already_booked_not_repeated(port):
               env.bookings() == {TARGET: [NAGU, RESOL, NIKKO]}, str(env.bookings()))
 
 
+def test_unreadable_holds_apply_for_nothing(port):
+    """holds.json unreadable: the hotels held for the night are unknown, so none is applied for (R9d: the read took
+    it for "nothing held" and would have applied for every one again, the write side already refusing)."""
+    with Env(port) as env:
+        bh.save_booking(TARGET, NAGU)
+        with open(bh.HOLDS_FILE, 'w') as f:
+            f.write('{"truncated')
+        with CapturedLog() as logs:
+            _, booked = bh.book_all_hotels_for_date(TARGET, 'TEST')
+        check('unreadable holds: nothing applied for', booked == [], str(booked))
+        check('unreadable holds: said', logs.saw('could not be read'))
+        check('unreadable holds: the file left as it was', open(bh.HOLDS_FILE).read() == '{"truncated')
+
+
 def test_503_on_calendar_get_is_retried(port):
     """The single biggest source of lost slots in the production log.
 
