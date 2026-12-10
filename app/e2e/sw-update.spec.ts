@@ -581,9 +581,10 @@ test('a slow install is waited for (no reload before its worker is in); a static
     const p = new URL(r.url()).pathname;
     if (installing && r.serviceWorker() && /\/(art|hiking|travel)\/|\.webmanifest$/.test(p)) statics.add(p.split('/').at(-1)!);
   });
-  // the chunk takes 20 s (past the old 15 s wait, which then reloaded into the old shell); the manifest 404s
+  // the chunk takes 12 s (past every give-up the page and the worker have, 10 s: reload.ts ACTIVATE_WAIT_MS,
+  // netFallback.ts NO_COPY_WAIT_MS; the old 15 s install wait reloaded into the old shell, gone since); the manifest 404s
   const slow = async (route: import('@playwright/test').Route) => {
-    await new Promise((r) => setTimeout(r, 20_000));
+    await new Promise((r) => setTimeout(r, 12_000));
     await route.fallback().catch(() => {});
   };
   const gone = (route: import('@playwright/test').Route) => route.fulfill({ status: 404, body: '' });
