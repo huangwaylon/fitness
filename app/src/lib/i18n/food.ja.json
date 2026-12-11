@@ -204,6 +204,7 @@
   "food.rcp.copied": "コピーしました",
   "food.gone": "削除されました",
   "food.rcp.saveFailed": "保存できませんでした",
+  "food.photoKeepFailed": "写真をこの端末に保存できませんでした",
   "food.photo.add": "写真を追加",
   "food.photo.change": "写真を変える",
   "food.photo.remove": "写真を削除",

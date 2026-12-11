@@ -204,6 +204,7 @@
   "food.rcp.copied": "Copied",
   "food.gone": "This was deleted.",
   "food.rcp.saveFailed": "Couldn’t save",
+  "food.photoKeepFailed": "Couldn’t keep the photo on this phone",
   "food.photo.add": "Add a photo",
   "food.photo.change": "Change the photo",
   "food.photo.remove": "Remove the photo",

@@ -77,7 +77,8 @@ export class CustomFlow {
     if (!res.ok || !res.id) return false;
     if (ph?.blob) {
       // (drawn from its bytes at once; uploaded after: customPics drainPhotos)
-      void keepPhoto(ph.img, ph.blob).then(drainPhotos);
+      // (not kept on this phone, storage full: said, never to reach the relay; customPics keepPhoto counts it)
+      void keepPhoto(ph.img, ph.blob).then((ok) => (ok ? drainPhotos() : said('food.photoKeepFailed', {}, true)));
       this.photo = { img: ph.img };
     }
     said('food.my.saved', { name: v.n });
