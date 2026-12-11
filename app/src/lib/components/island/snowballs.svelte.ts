@@ -25,7 +25,9 @@ import { mdOf, snowGround } from '#lib/ui-state/season.ts';
 import { DECOR_SLOTS, FLOWERS, GOAL_TREES, surfaceAt, worldGen, type Pt } from '#lib/world/world.ts';
 import { walkNav } from '#lib/world/nav.ts';
 import { blockBox, levelAt, reachable, walkable } from '#lib/layout/nav.ts';
-import { BALL_IDS, KICK_S, KICK_SPEED, SPAWN_S, ballR, ballsNow, kickPlan, kicks, pushPlan, pushes, respawnAt, rollAt, spawnsOn, stackOf, stackedOf, wireS, type Ball, type Ground, type KeepOff, type Roll } from '#lib/world/snowball.ts';
+import { plotAt } from '#lib/layout/field.ts';
+import { GRID, TILE } from '#lib/layout/grid.ts';
+import { BALL_IDS, KICK_SPEED, SPAWN_S, ballR, ballsNow, kickPlan, kicks, pushPlan, pushes, respawnAt, rollAt, spawnsOn, stackOf, stackedOf, wireS, type Ball, type Ground, type KeepOff, type Roll } from '#lib/world/snowball.ts';
 import { actors, livePos, walkGen } from '../motion/director.svelte.ts';
 import { cameOutAt, partnerTurnTo, pushWalk, turnTo } from './avatar.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
@@ -69,8 +71,9 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
     let ground: { gen: number; g: Ground } | null = null;
     const g = (): Ground => {
       if (ground?.gen === worldGen()) return ground.g;
-      const nav = walkNav();
-      return (ground = { gen: worldGen(), g: { surface: surfaceAt, walkable: (x, z) => walkable(nav, x, z), level: (x, z) => levelAt(nav, x, z), reach: (x, z) => reachable(nav, x, z) } }).g;
+      const nav = walkNav(), lay = site.layout;
+      const field = (x: number, z: number) => !!lay && !!plotAt(lay, Math.floor((x - GRID.x0) / TILE), Math.floor((z - GRID.z0) / TILE));
+      return (ground = { gen: worldGen(), g: { surface: surfaceAt, walkable: (x, z) => walkable(nav, x, z), level: (x, z) => levelAt(nav, x, z), reach: (x, z) => reachable(nav, x, z), field } }).g;
     };
     /** The snowboys built before today still standing (a ball lies clear of them; today's never moves today's spawns). */
     const standingKey = $derived((week.model?.state.snowboys ?? []).filter((r) => r.d < date && snowboyStage(r.d, date) !== null).map((r) => r.at.join(',')).join(';'));
@@ -100,7 +103,7 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
     /** Each ball where it is, a stacked one where it touched the other; the day's stack (the snowboy) of them. */
     const pre = $derived.by(() => {
       minuteNow();
-      return ballsNow(spawns, shared.day.balls, shared.now(), respawn);
+      return ballsNow(spawns, shared.day.balls, shared.now(), respawn, (p) => !!g().field?.(p[0], p[1]));
     });
     const stack = $derived(winter ? stackedOf(pre, shared.day.balls) : null);
     /** The balls on the island: none once they're the day's snowboy (stacked, or his row on the record). */
@@ -285,14 +288,12 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
       return !!b && pushOn(b, x, z);
     }
 
+    /** A tap on a ball within reach kicks it (a big one: a short shove, kickPlan); out of reach: come closer. */
     function tapBall(b: Ball) {
-      const from = me();
-      if (kicks(from, b)) return kick(b);
+      if (kicks(me(), b)) return kick(b);
       turnTo(b.x);
       bump(b);
-      // touching a big one: how to push it; else: come closer (a word over it)
-      const touching = dist(from, [b.x, b.z]) <= ballR(b.s) + 30;
-      pop([Math.round(b.x), Math.round(b.z)], t(b.s >= KICK_S && touching ? 'world.snow.push' : 'world.snow.near'));
+      pop([Math.round(b.x), Math.round(b.z)], t('world.snow.near'));
     }
 
     // ---------- tap boxes ----------

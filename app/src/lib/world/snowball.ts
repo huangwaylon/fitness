@@ -16,15 +16,16 @@ import { snowboyPerfect } from '#lib/contract/snow.ts';
 
 export const BALL_IDS = ['sb1', 'sb2'] as const;
 
-/** A new ball's size (0–1), the most a kick moves (smaller than this), the largest. */
+/** A new ball's size (0–1); from KICK_S up a tap shoves it SHOVE_U at push pace instead of kicking it KICK_U. */
 export const SPAWN_S = 0.2;
-export const KICK_S = 0.45;
+const KICK_S = 0.45;
 /** A ball's radius (u) at size `s`: 7 u new, 18 u at its largest. */
 export const ballR = (s: number): number => 4 + 14 * s;
 /** A push's pace (u/s: a run is 300), a kick's, how far a kick sends it (u). */
 export const PUSH_SPEED = 70;
 export const KICK_SPEED = 150;
 export const KICK_U = 45;
+export const SHOVE_U = 30;
 /** A kick stopped under KICK_MIN (u) tries these turns (°, each way); one stopped short bounces back KICK_BACK at most. */
 const KICK_MIN = 15, KICK_BACK = 15;
 const KICK_TURNS = [30, 45, 60, 75, 90, 105, 120, 135];
@@ -54,6 +55,9 @@ export interface Ground {
   level(x: number, z: number): number;
   /** Walkable in the island's main region (a spawn must be reachable). */
   reach(x: number, z: number): boolean;
+  /** A field's plot (layout/field.ts plotAt): walkable, but a ball never lies on the crops: it slides along the
+   *  field's edge and never comes on it. */
+  field?(x: number, z: number): boolean;
 }
 
 export interface Ball {
@@ -84,7 +88,9 @@ export function rollAlong(g: Ground, b: Ball, way: readonly Pt[], other?: Ball |
   const pts: Pt[] = [prev], sizes = [s];
   const out = (end: RollEnd): Roll => ({ pts, sizes, len, end });
   // in the way: a blocked cell or a climb (water and drops aren't: they break it)
-  const stuck = (p: Pt) => !wet(g.surface(p[0], p[1])) && (!g.walkable(p[0], p[1]) || g.level(p[0], p[1]) - lv > STEP);
+  // (a field by the ball's whole width: none of it over the crops, their taps free)
+  const onField = (p: Pt) => !!g.field && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => g.field!(p[0] + a * ballR(s), p[1] + c * ballR(s)));
+  const stuck = (p: Pt) => !wet(g.surface(p[0], p[1])) && (!g.walkable(p[0], p[1]) || onField(p) || g.level(p[0], p[1]) - lv > STEP);
   for (const to of way) {
     const seg = dist(prev, to);
     for (let used = 0; used < seg - 1e-6; ) {
@@ -177,15 +183,18 @@ export function pushPlan(g: Ground, from: Pt, pts: readonly Pt[], b: Ball, other
   return { roll, walk, ms: Math.round((roll.len / PUSH_SPEED) * 1000) };
 }
 
-/** A kick: ball `b` rolls KICK_U on, away from my villager at `from` (straight across it, `faceX`, when on top of it).
- *  Stopped under KICK_MIN (a corner), it goes the turn of KICK_TURNS that rolls it farthest unbroken (the smaller turn
- *  on a tie); stopped short, it bounces back a third of what was left (KICK_BACK at most). */
+/** A tap's kick: ball `b` rolls KICK_U on (a big one, KICK_S up, a SHOVE_U shove at push pace), away from my
+ *  villager at `from` (straight across it, `faceX`, when on top of it). Stopped under KICK_MIN (a corner), it goes the
+ *  turn of KICK_TURNS that rolls it farthest unbroken (the smaller turn on a tie); stopped short, it bounces back a
+ *  third of what was left (KICK_BACK at most). The shove is what frees a big ball from a corner: my villager can't get
+ *  behind it there to push it out (the ground behind is under its tap area or a piece's). */
 export function kickPlan(g: Ground, from: Pt, b: Ball, faceX: number, other?: Ball | null): { roll: Roll; ms: number } {
+  const big = b.s >= KICK_S, far = big ? SHOVE_U : KICK_U, pace = big ? PUSH_SPEED : KICK_SPEED;
   const d = dist(from, [b.x, b.z]);
   const [ux, uz] = d >= 1 ? [(b.x - from[0]) / d, (b.z - from[1]) / d] : [faceX < 0 ? -1 : 1, 0];
   const turned = (deg: number) => {
     const c = Math.cos((deg * Math.PI) / 180), n = Math.sin((deg * Math.PI) / 180);
-    return rollAlong(g, b, [[b.x + (ux * c - uz * n) * KICK_U, b.z + (ux * n + uz * c) * KICK_U]], other);
+    return rollAlong(g, b, [[b.x + (ux * c - uz * n) * far, b.z + (ux * n + uz * c) * far]], other);
   };
   let roll = turned(0);
   if (roll.end === 'stop' && roll.len < KICK_MIN)
@@ -193,7 +202,7 @@ export function kickPlan(g: Ground, from: Pt, b: Ball, faceX: number, other?: Ba
       const r = turned(deg);
       if (r.end !== 'broke' && r.len > roll.len) roll = r;
     }
-  const rest = KICK_U - roll.len;
+  const rest = far - roll.len;
   if (roll.end === 'stop' && rest > 1) {
     // the bounce: back the way it came in (toward my villager when it never moved)
     const n = roll.pts.length, p = roll.pts[n - 1], q: Pt = n > 1 ? roll.pts[n - 2] : [p[0] - ux, p[1] - uz];
@@ -201,11 +210,11 @@ export function kickPlan(g: Ground, from: Pt, b: Ball, faceX: number, other?: Ba
     const r = rollAlong(g, { id: b.id, x: p[0], z: p[1], s: roll.sizes[n - 1] }, [[p[0] + ((q[0] - p[0]) / L) * back, p[1] + ((q[1] - p[1]) / L) * back]], other);
     roll = { pts: [...roll.pts, ...r.pts.slice(1)], sizes: [...roll.sizes, ...r.sizes.slice(1)], len: roll.len + r.len, end: r.end === 'ok' ? 'stop' : r.end };
   }
-  return { roll, ms: Math.round((roll.len / KICK_SPEED) * 1000) };
+  return { roll, ms: Math.round((roll.len / pace) * 1000) };
 }
 
-/** Whether a tap on ball `b` kicks it (small enough, my villager at `from` within reach). */
-export const kicks = (from: Pt, b: Ball): boolean => b.s < KICK_S && dist(from, [b.x, b.z]) <= ballR(b.s) + KICK_REACH;
+/** Whether a tap on ball `b` kicks (or shoves) it: my villager at `from` within reach. */
+export const kicks = (from: Pt, b: Ball): boolean => dist(from, [b.x, b.z]) <= ballR(b.s) + KICK_REACH;
 
 // ---------- where they are ----------
 
@@ -214,9 +223,12 @@ export type KeepOff = readonly [number, number, number?];
 
 /** Whether a ball may lie at `p`: reachable snowy grass, WATER_U from any water, clear of `keepOff` and of `apart`. */
 function fits(g: Ground, p: Pt, keepOff: readonly KeepOff[], apart: readonly Pt[]): boolean {
-  if (!g.reach(p[0], p[1]) || g.surface(p[0], p[1]) !== 'grass') return false;
-  // snowy grass all round it (never on a path's edge: a first roll would shrink it)
-  for (let a = 0; a < 8; a++) if (g.surface(p[0] + Math.cos((a * Math.PI) / 4) * SNOW_U, p[1] + Math.sin((a * Math.PI) / 4) * SNOW_U) !== 'grass') return false;
+  if (!g.reach(p[0], p[1]) || g.surface(p[0], p[1]) !== 'grass' || g.field?.(p[0], p[1])) return false;
+  // snowy grass all round it, off the fields (never on a path's or a field's edge)
+  for (let a = 0; a < 8; a++) {
+    const q: Pt = [p[0] + Math.cos((a * Math.PI) / 4) * SNOW_U, p[1] + Math.sin((a * Math.PI) / 4) * SNOW_U];
+    if (g.surface(q[0], q[1]) !== 'grass' || g.field?.(q[0], q[1])) return false;
+  }
   for (let a = 0; a < 8; a++) if (wet(g.surface(p[0] + Math.cos((a * Math.PI) / 4) * WATER_U, p[1] + Math.sin((a * Math.PI) / 4) * WATER_U))) return false;
   return keepOff.every((q) => dist(p, [q[0], q[1]]) >= (q[2] ?? KEEP_OFF_U)) && apart.every((q) => dist(p, q) >= APART_U);
 }
@@ -266,11 +278,13 @@ interface Rolled {
 
 /** Each ball now: where its last roll left it (`rolls`, by id: sizes 0–100), else its spawn; a broken one gone till
  *  RESPAWN_MS after (`back`), then at `respawn`'s spot new. A stacked one where it touched the other (stackedOf: both
- *  are the day's snowboy then). */
-export function ballsNow(spawns: readonly Ball[], rolls: Readonly<Record<string, Rolled>>, now: number, respawn: (b: Ball, at: Pt) => Pt): (Ball & { back?: number })[] {
+ *  are the day's snowboy then). One left on a field's plot (`onField`: rolled there by a build before balls kept off
+ *  the fields, or a field placed under it) is at `respawn`'s spot at once, new: never over the crops. */
+export function ballsNow(spawns: readonly Ball[], rolls: Readonly<Record<string, Rolled>>, now: number, respawn: (b: Ball, at: Pt) => Pt, onField: (p: Pt) => boolean = () => false): (Ball & { back?: number })[] {
   return spawns.map((b) => {
     const r = rolls[b.id];
     if (!r) return b;
+    if (r.end !== 'broke' && onField(r.at)) return ((p) => ({ id: b.id, x: p[0], z: p[1], s: SPAWN_S }))(respawn(b, r.at));
     if (r.end !== 'broke') return { id: b.id, x: r.at[0], z: r.at[1], s: r.s / 100 };
     if (now < r.t + RESPAWN_MS) return { ...b, back: r.t + RESPAWN_MS };
     const [x, z] = respawn(b, r.at);

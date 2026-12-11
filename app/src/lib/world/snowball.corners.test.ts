@@ -32,7 +32,7 @@ describe('snowballs in the default island\'s corners', () => {
       }
     }
     expect(corners.length).toBeGreaterThan(10);
-    const dead: string[] = [], stuckBig: string[] = [];
+    const dead: string[] = [], stuckBig: string[] = [], shoveDead: string[] = [];
     let tried = 0, spots = 0, freeSpots = 0, still = 0;
     const tile = (p: Pt) => `(${Math.round(p[0])},${Math.round(p[1])}) tile ${Math.floor((p[0] - GRID.x0) / 30)},${Math.floor((p[1] - GRID.z0) / 30)}`;
     // the spots round a ball my villager can stand on (feet e u past its radius, every 7.5°)
@@ -68,11 +68,16 @@ describe('snowballs in the default island\'s corners', () => {
         return p.roll.len >= 15 && p.roll.end !== 'broke';
       }));
       if (!pushed) stuckBig.push(tile(at));
+      // and as the phone lets it go: my villager can't get behind a big ball in a corner (the ground there is under its
+      // tap area or a piece's), only to its open side; a tap from there shoves it out
+      const open = around(B, [8, 16]).filter((p) => (p[0] - B.x) * c.out[0] + (p[1] - B.z) * c.out[1] > 0);
+      if (open.length && !open.some((from) => kicks(from, B) && ((k) => k.roll.len >= 15 && k.roll.end !== 'broke')(kickPlan(g, from, B, 1)))) shoveDead.push(tile(at));
     }
-    console.log(`corners ${corners.length}, balls in them ${tried}; small: kick-dead ${dead.length} ${dead.join(' ')}, kicks that free it ${freeSpots}/${spots}, do nothing ${still}; big: push-dead ${stuckBig.length} ${stuckBig.join(' ')}`);
+    console.log(`corners ${corners.length}, balls in them ${tried}; small: kick-dead ${dead.length} ${dead.join(' ')}, kicks that free it ${freeSpots}/${spots}, do nothing ${still}; big: push-dead ${stuckBig.length} ${stuckBig.join(' ')}, shove-dead from the open side ${shoveDead.length} ${shoveDead.join(' ')}`);
     expect(tried).toBeGreaterThan(10);
     expect(dead).toEqual([]);
     expect(still).toBe(0);
     expect(stuckBig).toEqual([]);
+    expect(shoveDead).toEqual([]);
   });
 });

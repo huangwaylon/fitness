@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_IDS, KICK_U, PUSH_SPEED, RESPAWN_MS, SPAWN_S, ballR, ballsNow, cutWalk, stackOf, stackedOf, kickPlan, kicks, pushPlan, pushes, respawnAt, rollAlong, rollAt, spawnsOn, wireS, type Ground } from './snowball.ts';
+import { BALL_IDS, KICK_U, PUSH_SPEED, SHOVE_U, RESPAWN_MS, SPAWN_S, ballR, ballsNow, cutWalk, stackOf, stackedOf, kickPlan, kicks, pushPlan, pushes, respawnAt, rollAlong, rollAt, spawnsOn, wireS, type Ground } from './snowball.ts';
 import { dist } from '#lib/math.ts';
 import type { Pt } from './world.ts';
 import { walkNav } from './nav.ts';
@@ -133,10 +133,13 @@ describe('stacking (a snowboy)', () => {
 });
 
 describe('kicks and pushes', () => {
-  it('a tap on a small ball within reach kicks it KICK_U away from my villager; a big one, or one too far, no', () => {
+  it('a tap on a ball within reach kicks it KICK_U away from my villager (a big one: a SHOVE_U shove); too far, no', () => {
     expect(kicks([200, 80], ball(200, 100))).toBe(true);
     expect(kicks([200, 0], ball(200, 100))).toBe(false);
-    expect(kicks([200, 80], ball(200, 100, 0.5))).toBe(false);
+    expect(kicks([200, 80], ball(200, 100, 0.5))).toBe(true);
+    const shove = kickPlan(g, [200, 80], ball(200, 100, 0.5), 1);
+    expect(shove.roll.pts.at(-1)![1]).toBeCloseTo(100 + SHOVE_U);
+    expect(shove.ms).toBeCloseTo((SHOVE_U / PUSH_SPEED) * 1000, -1);
     const k = kickPlan(g, [200, 80], ball(200, 100), 1);
     expect(k.roll.pts.at(-1)![1]).toBeCloseTo(100 + KICK_U);
     expect(k.ms).toBeGreaterThan(0);
@@ -215,5 +218,38 @@ describe('where they lie', () => {
   });
   it('a size on the wire: 0–100', () => {
     expect([wireS(0.423), wireS(-1), wireS(2)]).toEqual([42, 0, 100]);
+  });
+});
+
+describe('fields and big balls in corners (the prod island, 12-11: a ball on the crops, a big one stuck by the gym)', () => {
+  /** g with a field's plots on x 200–380, z 200–320 (walkable: my villager walks among the crops). */
+  const fg: Ground = { ...g, field: (x, z) => x >= 200 && x < 380 && z >= 200 && z < 320 };
+  it('a ball never rolls onto a field: it slides along its edge', () => {
+    const r = rollAlong(fg, ball(150, 260, 0.3), [[300, 260]]);
+    expect(r.end).toBe('stop');
+    expect(r.pts.every((p) => !fg.field!(p[0] + ballR(0.6), p[1]))).toBe(true);
+    const slid = rollAlong(fg, ball(150, 150, 0.3), [[300, 330]]);
+    expect(slid.pts.every((p) => !fg.field!(p[0], p[1]))).toBe(true);
+    expect(slid.len).toBeGreaterThan(60);
+  });
+  it('never spawns on or beside a field', () => {
+    const near: Ground = { ...fg, field: (x, z) => x >= 100 && x < 600 && z >= 0 && z < 260 };
+    for (const d of ['2026-12-11', '2026-12-12', '2027-01-10']) for (const b of spawnsOn(d, 'seed', near, [250, 200]))
+      for (let a = 0; a < 8; a++) expect(near.field!(b.x + Math.cos(a * Math.PI / 4) * 24, b.z + Math.sin(a * Math.PI / 4) * 24)).toBe(false);
+  });
+  it('one left on a plot (an older build rolled it there) is at its respawn spot at once, new', () => {
+    const spawns = [ball(150, 150), { ...ball(450, 500), id: 'sb2' }];
+    const rolls = { sb1: { at: [300, 260] as [number, number], s: 60, end: 'ok' as const, t: 0 } };
+    const [b1] = ballsNow(spawns, rolls, 1, () => [140, 160], (p) => fg.field!(p[0], p[1]));
+    expect(b1).toEqual({ id: 'sb1', x: 140, z: 160, s: SPAWN_S });
+    expect(ballsNow(spawns, rolls, 1, () => [140, 160])[0]).toMatchObject({ x: 300, z: 260 });
+  });
+  it('a big ball in a corner: a tap from the open side shoves it out along the wall', () => {
+    // the wall's west face and a block across its south end make a corner; my villager on the open side (north-west)
+    const corner: Ground = { ...g, walkable: (x, z) => g.walkable(x, z) && !(x >= 260 && x <= 320 && z >= 420 && z <= 440) };
+    const b = ball(285, 405, 0.6);
+    const k = kickPlan(corner, [265, 385], b, 1);
+    expect(k.roll.end).not.toBe('broke');
+    expect(k.roll.len).toBeGreaterThanOrEqual(15);
   });
 });

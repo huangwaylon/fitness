@@ -320,12 +320,14 @@ seeded, shared; first finds go in the ずかん.
 yesterday by anyone is 1 in 4 a hybrid today (`hybridFor`, seeded, the same on every phone), greeted once per phone.
 
 ### Snowballs
-`world/snowball.ts`, `island/snowballs.svelte.ts`: winter only, two shared balls a day on snowy grass; the live `roll`
-and the island row's `snow` share them.
-- **Kick and push:** a tap kicks a small ball (< 0.45) in place. Touching a ball, a tap beyond it pushes it along the
-  walk (a push that can't move walks instead). It grows on snow and shrinks off it.
-- **Blocked:** it slides along what's in its way. In a corner it stops; a kick there takes the turn that rolls
-  farthest, and a short kick bounces back. It breaks in water or off a drop and comes back in 10 min or after a
+`world/snowball.ts`, `island/snowballs.svelte.ts`: winter only, two shared balls a day on snowy grass, never on a
+field (its plots stay tappable; one left there is back at its respawn spot); the live `roll` and the island row's
+`snow` share them.
+- **Kick and push:** a tap kicks a ball in place; from 0.45 it's a short shove, which frees a big ball in a corner
+  (nobody can get behind it there). Touching a ball, a tap beyond it pushes it along the walk (a push that can't move
+  walks instead). It grows on snow and shrinks off it.
+- **Blocked:** it slides along what's in its way and a field's edge. In a corner it stops; a kick there takes the turn
+  that rolls farthest, and a short kick bounces back. It breaks in water or off a drop and comes back in 10 min or after a
   building visit.
 - **Snowboy** (`island/snowboys.svelte.ts`): one ball pushed into the other stacks them, the larger as the body (the
   record's `snowboy`). Perfect = both ≥ 85 and the head 80–95 % of the body. He stands his day and the next three,
