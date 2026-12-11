@@ -23,7 +23,7 @@
 // - Retention: 30 days (`prune`, the object's daily alarm, 5,000 rows a chunk).
 import { roleOfKey, type Keys } from './auth.ts';
 import { countingSql } from './reqMeta.ts';
-import { errName, isLogId, levelOf, LOG_BATCH_MAX, LOG_V, type LogData, type LogLevel } from '../../app/src/lib/contract/log.ts';
+import { API_SLOW_MS, errName, isLogId, levelOf, LOG_BATCH_MAX, LOG_V, type LogData, type LogLevel } from '../../app/src/lib/contract/log.ts';
 import { cleanAnyData, isLogEvent, ALL_LOG_EVENTS, type AnyLogEvent } from '../../app/src/lib/contract/logRelay.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import type { Bind, Sql } from './sql.ts';
@@ -63,6 +63,10 @@ const PRUNE_CHUNK = 5_000, PRUNE_CHUNKS = 4;
 /** The caps' counts are written at most this often (or when a bucket fills, or the day turns): a burst's requests share
  *  one write of them. */
 export const CAPS_SAVE_MS = 10_000;
+/** A fast ok `req` (st ok, info, under API_SLOW_MS, no money read `k`, no refusal) is kept 1 in REQ_SAMPLE an action,
+ *  its row weighed `sw` (the report scales by it); every other `req` kept. Its rows written and read are counted before,
+ *  so the guards' figures are whole. (Each row ~4 rows written with its index and its prune: `req` was ~37 % of the log.) */
+export const REQ_SAMPLE = 10;
 /** The Free plan's rows written and read a day, the account's (every Durable Object's). */
 export const ROWS_DAY = 100_000;
 const READS_DAY = 5_000_000;
@@ -150,6 +154,8 @@ export class LogCore {
   private acctR = { day: '', n: 0, own: 0 };
   /** The buckets counted since their rows were last written, and when that was. */
   private dirty = new Set<Bucket>();
+  /** Fast ok `req`s seen by action (REQ_SAMPLE), in memory: a new instance starts each at its first kept. */
+  private reqSeen = new Map<string, number>();
   private savedAt = 0;
   private sql: Sql;
   /** The rows this log's statements wrote since the last look (reqMeta.ts countingSql). */
@@ -311,6 +317,14 @@ export class LogCore {
     this.dirty.clear();
   }
 
+  /** A `req`'s weight: REQ_SAMPLE for the kept one of a fast ok run, 0 for the others, 1 for any other (REQ_SAMPLE). */
+  private reqSample(d: Record<string, unknown> | undefined): number {
+    if (!d || d.st !== 'ok' || d.k !== undefined || d.rej !== undefined || d.why !== undefined || d.exc !== undefined || !(Number(d.ms) < API_SLOW_MS)) return 1;
+    const a = String(d.action), n = this.reqSeen.get(a) ?? 0;
+    this.reqSeen.set(a, n + 1);
+    return n % REQ_SAMPLE === 0 ? REQ_SAMPLE : 0;
+  }
+
   private insert(r: Bind[]): void {
     this.sql.exec('INSERT INTO log (id, ct, lvl, ev, src, role, sid, rid, q, build, os, d) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', ...r);
   }
@@ -380,9 +394,11 @@ export class LogCore {
           this.wrote('store', Number(ev.d?.rw));
           this.read('rStore', Number(ev.d?.rr));
         }
-        if ((wshed && l !== 3) || !this.take(`r:${l === 3 ? 'e' : 'i'}`)) continue;
+        const sw = ev.e === 'req' && l === 1 ? this.reqSample(ev.d) : 1;
+        if (sw === 0 || (wshed && l !== 3) || !this.take(`r:${l === 3 ? 'e' : 'i'}`)) continue;
         const role = ev.role === 'A' || ev.role === 'B' || ev.role === 'G' ? ev.role : null;
         const id = this.nextId(), d = cleanAnyData(ev.e, ev.d);
+        if (sw > 1) d.sw = sw;
         this.insert([id, null, l, ev.e, 'r', role, isLogId(ev.sid) ? ev.sid : null, isLogId(ev.rid) ? ev.rid : null, null, null, null, JSON.stringify(d)]);
         if (ev.e === 'cron.backup') this.setBackup({ good: d.ok === true ? id : (this.backup()?.good ?? 0), st: String(d.st ?? '') });
         kept++;

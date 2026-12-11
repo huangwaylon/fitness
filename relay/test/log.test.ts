@@ -2,7 +2,7 @@
 // rules (its key gives the role, never kept), once per batch id, within the day's caps; the relay's own events; the
 // admin's query; retention; and no key, health value, food name, name or free text ever reaches a stored row.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CAPS_SAVE_MS, LOG_CAPS, LOG_KEEP_DAYS, LOG_READS_MAX, LogCore, SHED_PCT, WRITE_SHED_PCT, type RelayEvent } from '../src/log.ts';
+import { CAPS_SAVE_MS, REQ_SAMPLE, LOG_CAPS, LOG_KEEP_DAYS, LOG_READS_MAX, LogCore, SHED_PCT, WRITE_SHED_PCT, type RelayEvent } from '../src/log.ts';
 import { logHealthRoute, logRoute, relaySink, resetLogRoute, type LogRoom } from '../src/logRoute.ts';
 import { apiWithMeta, countingSql } from '../src/reqMeta.ts';
 import { apiRoute, type StoreRoom } from '../src/storeRoute.ts';
@@ -10,6 +10,7 @@ import { StoreCore } from '../src/store.ts';
 import { keyOwner } from '../src/auth.ts';
 import { memSql } from './sqlite.ts';
 import type { Sql } from '../src/sql.ts';
+import { API_SLOW_MS } from '../../app/src/lib/contract/log.ts';
 
 const KEY_A = '3f9a'.repeat(16), KEY_B = 'b2'.repeat(32), KEY_C = 'c3'.repeat(32);
 const keys = { KEY_A, KEY_B, KEY_C };
@@ -84,6 +85,27 @@ describe('the relay’s events, the query, retention', () => {
   it("an admin op's audit keeps which secret signed it (`by: places`, PLACES_KEY's)", () => {
     log.add([{ e: 'admin', l: 1, d: { op: 'places_ingest', st: 'ok', by: 'places' } }, { e: 'admin', l: 1, d: { op: 'counts', st: 'ok', by: 'other' } }]);
     expect(rows().map((x) => x.d)).toEqual([{ op: 'places_ingest', st: 'ok', by: 'places' }, { op: 'counts', st: 'ok' }]);
+  });
+
+  it('a fast ok req is kept 1 in REQ_SAMPLE an action, weighed `sw`; its rows written and read counted whole', () => {
+    const fast = (action: string, rw = 7): RelayEvent => ({ e: 'req', l: 1, role: 'A', d: { action, st: 'ok', ms: 30, rw, rr: 5 } });
+    for (let i = 0; i < 25; i++) log.add([fast('ingest')]);
+    for (let i = 0; i < 3; i++) log.add([fast('snapshot', 0)]);
+    const kept = rows().filter((r) => r.ev === 'req');
+    // (the 1st, 11th and 21st ingest, the 1st snapshot: each its own action's run)
+    expect(kept.map((r) => [r.d.action, r.d.sw])).toEqual([['ingest', REQ_SAMPLE], ['ingest', REQ_SAMPLE], ['ingest', REQ_SAMPLE], ['snapshot', REQ_SAMPLE]]);
+    log.saveCaps();
+    // (the guards' figures: every request's rows, the dropped ones' too)
+    expect(log.stats()).toMatchObject({ rowsStore: 25 * 7, readStore: 28 * 5 });
+  });
+
+  it('never samples a req that is not ok, slow, a money read, refused, a warning or an error', () => {
+    const base = { action: 'events', st: 'ok', ms: 30 };
+    const odd = [{ st: 'unavailable' }, { ms: API_SLOW_MS }, { k: 'fin' }, { rej: 1, why: 'buy.pocket_short' }, { exc: 'TypeError' }, {}];
+    for (let n = 0; n < 3; n++) for (const [i, o] of odd.entries()) log.add([{ e: 'req', l: (i === odd.length - 1 ? 2 + (n % 2) : 1) as RelayEvent['l'], d: { ...base, ...o } }]);
+    const kept = rows().filter((r) => r.ev === 'req');
+    expect(kept).toHaveLength(18);
+    expect(kept.every((r) => r.d.sw === undefined)).toBe(true);
   });
 
   it('filters and pages (by time, level, name or prefix, role, session, request), newest first too', () => {

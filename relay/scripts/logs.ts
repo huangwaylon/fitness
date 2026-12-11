@@ -131,14 +131,17 @@ function report(rows: Row[], since: number, cut: number | null): void {
     return [xs.reduce((n, x) => n + (Number(x.d.n) || 1), 0), ev, [...new Set(xs.map((x) => x.role ?? '-'))].join(''), tokyo(Math.max(...xs.map((x) => x.ts))), `${top || '-'}${ys.length < xs.length ? ` (${ys.length})` : ''}`.slice(0, 80)];
   }));
   const req = rows.filter((r) => r.ev === 'req');
-  table('Relay /api requests (wall ms)', ['action', 'n', 'p50', 'p95', 'max', 'not ok', 'refused', 'by status'], countBy(req, (r) => String(r.d.action)).map(([a, xs]) => {
-    const t = xs.map((x) => Number(x.d.ms)).filter(Number.isFinite);
+  // (a fast ok request is a 1-in-REQ_SAMPLE sample since 2026-12-12, its row's `sw` its weight: counts, percentiles and
+  // rows written scaled by it; every other request whole)
+  const sw = (r: Row) => Number(r.d.sw) || 1;
+  table('Relay /api requests (wall ms; fast ok ones sampled, weighed)', ['action', 'n', 'p50', 'p95', 'max', 'not ok', 'refused', 'by status'], countBy(req, (r) => String(r.d.action)).map(([a, xs]) => {
+    const t = xs.flatMap((x) => (Number.isFinite(Number(x.d.ms)) ? Array<number>(sw(x)).fill(Number(x.d.ms)) : []));
     const bad = xs.filter((x) => x.d.st !== 'ok');
-    return [a, xs.length, ms(pct(t, 0.5)), ms(pct(t, 0.95)), ms(Math.max(...t)), bad.length, xs.reduce((n, x) => n + (Number(x.d.rej) || 0), 0), countBy(bad, (x) => String(x.d.st)).map(([s, ys]) => `${s} ${ys.length}`).join(', ')];
+    return [a, xs.reduce((n, x) => n + sw(x), 0), ms(pct(t, 0.5)), ms(pct(t, 0.95)), ms(Math.max(...t)), bad.length, xs.reduce((n, x) => n + (Number(x.d.rej) || 0), 0), countBy(bad, (x) => String(x.d.st)).map(([s, ys]) => `${s} ${ys.length}`).join(', ')];
   }));
-  // the Free plan's rows written (100k a day, the account's): the record's per request; the log's own only in `stats`
-  // (rowsLog), the room's only in Cloudflare's count (ボット → Jobs, /jobs `usage`)
-  const sum = (xs: Row[]) => xs.reduce((n, x) => n + (Number(x.d.rw) || 0), 0);
+  // the Free plan's rows written (100k a day, the account's): the record's per request (a sampled one's × its weight);
+  // the log's own only in `stats` (rowsLog), the room's only in Cloudflare's count (ボット → Jobs, /jobs `usage`)
+  const sum = (xs: Row[]) => xs.reduce((n, x) => n + (Number(x.d.rw) || 0) * sw(x), 0);
   const days = Math.max(1, ((cut ?? Date.now()) - since) / 86_400_000);
   const rwStore = sum(req);
   console.log(`\nRows written in the window by the record's requests: ${rwStore} (${countBy(req.filter((r) => r.d.rw), (r) => String(r.d.action)).map(([a, xs]) => `${a} ${sum(xs)}`).join(', ')}); ` +

@@ -8,7 +8,7 @@ const RELAY_EVENTS = {
   // rw, rr: the rows the record wrote and read for it (SQLite cursors: the Free plan's 100k rows written a day); kh, on
   // `unauthorized`: the first 4 hex of the SHA-256 of the key it presented (never the key: a stale device, an e2e's
   // fake and a stranger told apart)
-  req: { src: 'r', f: { action: LOG_ACTIONS, st: LOG_STATUS, ms: 'n', inB: 'n', outB: 'n', n: 'n', rej: 'n', why: 't', m: 'n', sk: 'n', w: 'n', dup: 'n', exc: 't', pg: 'n', k: ['fin', 'bank'], rw: 'n', rr: 'n', kh: 't', same: 'n' } },
+  req: { src: 'r', f: { action: LOG_ACTIONS, st: LOG_STATUS, ms: 'n', inB: 'n', outB: 'n', n: 'n', rej: 'n', why: 't', m: 'n', sk: 'n', w: 'n', dup: 'n', exc: 't', pg: 'n', k: ['fin', 'bank'], rw: 'n', rr: 'n', kh: 't', same: 'n', sw: 'n' } },
   // dv (2026-11-24): the socket's hello `dev` (this device and tab), as the phone's ws.close says it: one socket joined
   // across the two (with the time)
   "room.close": { src: 'r', f: { code: 'n', secs: 'n', socks: 'n', dv: 't' } },
