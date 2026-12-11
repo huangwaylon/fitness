@@ -85,7 +85,9 @@ tab's and a Safari tab's are left out (by the session's `app.open` `route` / `pw
 `health.yml` ([runbook §0](runbook.md#0-scheduled-work), §2) reads `/health/log` and opens `alert` when, in the last
 6 h, any of these holds:
 - errors > 20, `unavailable` > 5, a cap reached, the day's events > 50 % of the cap;
-- rows written or read > 50 % of the Free plan's;
+- rows written or read > 50 % of the Free plan's (the account's, every object's, once Cloudflare has said);
+- any data-integrity event (`crit6h`: a phone's write dropped or parked, `store.corrupt`, `ledger.drift`, a job's
+  `do.error`);
 - the oldest event > 32 days; no backup or nightly in 30 h (`backupH`, `nightlyH`); the places list unpulled 3 h
   (`placesH`);
 - the money check drifted (`finDrift`); the friends' daily budget reached (`shareFull`);

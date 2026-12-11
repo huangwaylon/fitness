@@ -501,10 +501,15 @@ export class LogCore {
     const h1 = (now - 3_600_000) * 1000, h6 = (now - 6 * 3_600_000) * 1000;
     // (over the read budget: the day's scan skipped, its counts -1; `shed` the optional work refused, reads or writes)
     const r = this.reads(), shedNow = r.shed, w = this.writes();
-    const c = r.logsShed ? { e1h: -1, e6h: -1, w6h: -1, u6h: -1, p24: -1 } : this.sql.exec<Record<string, number | null>>(
+    // (crit6h: the data-integrity events, each alone worth the alert (health.yml): a phone's write thrown away or parked
+    // (queue.drop, queue.poison: their errors; a paid reward's drop is info), a stored row unreadable, a ledger drift,
+    // a job's failure)
+    const c = r.logsShed ? { e1h: -1, e6h: -1, w6h: -1, u6h: -1, p24: -1, crit6h: -1 } : this.sql.exec<Record<string, number | null>>(
       `SELECT sum(id >= ? AND lvl = 3) AS e1h, sum(id >= ? AND lvl = 3 AND d NOT LIKE '%"leaving":true%') AS e6h, sum(id >= ? AND lvl = 2) AS w6h,
-        sum(id >= ? AND ev = 'req' AND d LIKE '%"st":"unavailable"%') AS u6h, sum(src = 'c') AS p24 FROM log WHERE id >= ?`,
-      h1, h6, h6, h6, (now - DAY) * 1000
+        sum(id >= ? AND ev = 'req' AND d LIKE '%"st":"unavailable"%') AS u6h, sum(src = 'c') AS p24,
+        sum(id >= ? AND ((ev IN ('queue.drop', 'queue.poison') AND lvl = 3) OR (ev IN ('store.corrupt', 'ledger.drift', 'do.error') AND lvl >= 2))) AS crit6h
+        FROM log WHERE id >= ?`,
+      h1, h6, h6, h6, h6, (now - DAY) * 1000
     ).toArray()[0] ?? {};
     const n = (k: string) => Number(c[k] ?? 0);
     const oldest = Number(this.sql.exec<{ m: number | null }>('SELECT min(id) AS m FROM log').toArray()[0]?.m ?? 0);
@@ -518,6 +523,7 @@ export class LogCore {
       e6h: n('e6h'),
       w6h: n('w6h'),
       unavailable6h: n('u6h'),
+      crit6h: n('crit6h'),
       phones24h: n('p24'),
       today: this.caps.get('all') ?? 0,
       budgetPct: Math.round(((this.caps.get('all') ?? 0) / LOG_CAPS.all) * 100),
@@ -527,11 +533,12 @@ export class LogCore {
       // (the account's, every object's, once Cloudflare has said: the write guard's share, writes(); `wshed` past it)
       rowsPct: Math.round(w.pct),
       wshed: w.shed,
-      // and read (the log's and the record's; READS_DAY the Free plan's 5M, the account's: the test copy's not here)
+      // and read: this copy's own (the log's and the record's), and the share of READS_DAY the account's (every object's,
+      // the test copy's and the agents' scans too: the 11-25 outage's kind; reads(), else this copy's own) as the alert's
       readLog: this.rw.rLog,
       readStore: this.rw.rStore,
       rowsRead: this.rw.rLog + this.rw.rStore,
-      rowsReadPct: Math.round(((this.rw.rLog + this.rw.rStore) / READS_DAY) * 100),
+      rowsReadPct: Math.round(r.pct),
       // (the optional reads refused now: reads(); the scan above skipped)
       shed: shedNow,
       capped,

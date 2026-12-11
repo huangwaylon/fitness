@@ -99,11 +99,11 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       build: env.COMMIT,
       now: () => Date.now(),
       notify: (n, guest, to) => this.tellRoom(n, guest, to),
-      // a stored row that isn't JSON, skipped by a fold: a warning in the log (storeBase.ts rowRec)
-      corrupt: (where) => this.log([{ e: 'store.corrupt', l: 2, d: { where } }]),
-      // the stored ledger's (storeShop.ts ledgerReady, ledgerCheck): a seed is news (info), a drift the admin's to settle (warn)
-      // (the money check's drift an error: finance.ts check)
-      log: (e, d) => this.log([{ e, l: e === 'ledger.drift' || e === 'share.budget' ? 2 : e === 'fin.check' && d.drift === true ? 3 : 1, d }]),
+      // a stored row that isn't JSON, skipped by a fold: an error (storeBase.ts rowRec: damage or a bug, never fixed by itself)
+      corrupt: (where) => this.log([{ e: 'store.corrupt', l: 3, d: { where } }]),
+      // the stored ledger's (storeShop.ts ledgerReady, ledgerCheck): a seed is news (info), a drift an error (never fixed by
+      // itself: the admin's to settle); the money check's drift an error (finance.ts check); the friends' budget a warning
+      log: (e, d) => this.log([{ e, l: e === 'ledger.drift' || (e === 'fin.check' && d.drift === true) ? 3 : e === 'share.budget' ? 2 : 1, d }]),
       // a kept `todo` row may move the next reminder: the alarm again (after the write's transaction)
       onTodo: () => this.ctx.waitUntil(this.arm()),
       // 共有's friends' day (share.ts ShareDay): its one key a row, the next meter's

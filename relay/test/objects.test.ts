@@ -368,7 +368,7 @@ describe('IslandStore', () => {
     expect(await s.placesTick()).toEqual({ ok: true, full: false, ruled: 0, ai: 0, aiFail: 0, ms: expect.any(Number) });
   });
 
-  it('nightly() runs the stored ledgers’ check: a drift from the rows’ fold logged `ledger.drift` (warn), a seed `ledger.seed`; the day’s line once', async () => {
+  it('nightly() runs the stored ledgers’ check: a drift from the rows’ fold logged `ledger.drift` (an error), a seed `ledger.seed`; the day’s line once', async () => {
     const st = fakeState();
     const s = new IslandStore(st.state, envOf());
     expect((await admin(s, { op: 'adjust', id: 'adj-1', who: 'A', v: 100, note: 'x' })).body).toMatchObject({ ok: true, before: 0, after: 100 });
@@ -385,7 +385,7 @@ describe('IslandStore', () => {
     reads = { n: 1_200_000, pct: 24, shed: false, rshed: false, logsShed: false };
     expect(await s.nightly(true)).toEqual({ ok: true, ran: ['islandprune', 'ledgerprune', 'tombprune'], failed: [], left: [] });
     await settle();
-    expect(added().filter((x) => x.e === 'ledger.drift').map((x) => [x.l, x.d?.part])).toEqual([[2, 'p'], [2, 'z']]);
+    expect(added().filter((x) => x.e === 'ledger.drift').map((x) => [x.l, x.d?.part])).toEqual([[3, 'p'], [3, 'z']]);
     expect(added().filter((x) => x.e === 'ledger.seed').map((x) => x.d?.who)).toEqual(['B', 'G']);
     expect(added().filter((x) => x.e === 'cron.nightly')).toEqual([{ e: 'cron.nightly', l: 1, d: { drift: 2, fin: 0, swept: 0, island: 0, ledger: 0, tomb: 0, late: true, ms: 0 } }]);
     // done today: a tick's catch-up runs nothing and says nothing; /health/log's ages

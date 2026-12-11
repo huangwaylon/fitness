@@ -152,6 +152,23 @@ describe('the relay’s events, the query, retention', () => {
     expect(Number(seen[1][1][1])).toBe(top.next);
   });
 
+  it('crit6h: each data-integrity event of the last 6 h counts alone (a write thrown away or parked, a row unreadable, a drift, a job failed); info drops and old ones do not', () => {
+    log.ingestText(batch([ev('queue.drop', { type: 'event', err: 'bad_request' }, 3), ev('queue.poison', { n: 1 }, 3), ev('queue.drop', { type: 'sg_reward', err: 'reward_paid' }, 1)]));
+    log.add([{ e: 'store.corrupt', l: 3, d: { where: 'shop' } }, { e: 'ledger.drift', l: 3, d: { who: 'A', part: 'p', stored: 1, fold: 0, keys: 1 } }, { e: 'do.error', l: 3, d: { where: 'nightly' } }, { e: 'req', l: 3, d: { st: 'unavailable' } }]);
+    expect(log.stats()).toMatchObject({ crit6h: 5 });
+    now += 7 * 3_600_000;
+    expect(log.stats()).toMatchObject({ crit6h: 0 });
+  });
+
+  it('rowsReadPct is the account’s share of the Free plan’s reads once Cloudflare has said (the 11-25 kind: others’ reads), else this copy’s', () => {
+    log.add([{ e: 'req', l: 1, d: { action: 'snapshot', st: 'ok', rr: 50_000 } }]);
+    // (this copy's own: the record's 50k and the log's few)
+    const own = log.stats();
+    expect([Math.floor(Number(own.rowsRead) / 1000), own.rowsReadPct]).toEqual([50, 1]);
+    log.account(new Date(now).toISOString().slice(0, 10), 10_000, 4_000_000);
+    expect(log.stats()).toMatchObject({ rowsReadPct: 80 });
+  });
+
   it('prunes past 30 days in chunks, and the batch ids past two; stats count the window', () => {
     log.ingestText(batch([ev('js.error', {}, 3), ev('app.show', {}, 2)]));
     now += (LOG_KEEP_DAYS + 1) * DAY;
