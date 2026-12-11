@@ -3,7 +3,7 @@
 // sell of the one at its price, the day's garden piece a find); without it, the ask, then a kind word. Wiring only:
 // who asks and for what is vegRequest.test's.
 import { expect, test, type Page } from './fixtures.ts';
-import { camTo, geo, islandUp, tapFigure, visitorOut } from './island.ts';
+import { camTo, geo, islandUp, tapFigure, treatSeen, visitorOut } from './island.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 type Seed = [type: string, data: object, who: 'A' | 'B' | 'G'];
@@ -36,9 +36,10 @@ test('Chip wants a carrot: his caption, and a tap with one in my pocket hands it
   const chip = () => visitorOut(page, 'chip');
   await expect.poll(async () => (await chip())?.vegAsk).toBe('carrot');
   await expect(page.locator('[data-mumble]')).toHaveText('ニンジンが たべたいなあ');
+  const treated = treatSeen(page, 'chip');
   await tapFigure(page, 'visitor', 'chip');
   await expect(talk(page)).toHaveAttribute('aria-label', /^うおまさ: わあ、 ニンジン！ ありがとう！\nおれいに 18かいがら どうぞ それと、 これも うけとって！/);
-  await expect.poll(async () => (await chip())?.treat).toBe(true);
+  expect(await treated).toBe(true);
   await expect.poll(() => sent(page, 'sell')).toEqual([{ species: 'goods:carrot', n: 1, v: 18 }]);
   await expect.poll(async () => (await sent(page, 'find')).filter((f) => f.kind === 'item').length).toBe(1);
   // handed over: no more ask (a reload too)

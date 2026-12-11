@@ -373,6 +373,15 @@ export const feetOf = async (page: Page, slot = 'mine'): Promise<[number, number
  *  'jack'))?.shown).toBe(true)`. */
 export const visitorOut = async (page: Page, id: string, slot?: string): Promise<Visitor | null> =>
   (await ready3d(page), page.evaluate(([id, slot]) => (window as unknown as { __world3d: W3 }).__world3d.visitors().find((v) => v.id === id && (!slot || v.slot === slot)) ?? null, [id, slot ?? null] as const));
+/** Visitor `id`'s treat seen popping up (`treat`: true for its 2.4 s): watched in the page every 50 ms from this call
+ *  on, so start it before what pops it and await it after. A poll from here missed it under load (its round trips and
+ *  backoff outlasted the 2.4 s, #73); in the page, the watch's next tick always comes before the treat's end. */
+export const treatSeen = async (page: Page, id: string): Promise<boolean> => {
+  await ready3d(page);
+  return page.evaluate((id) => new Promise<boolean>((ok) => {
+    const t = setInterval(() => (window as unknown as { __world3d: W3 }).__world3d.visitors().some((v) => v.id === id && v.treat) && (clearInterval(t), ok(true)), 50);
+  }), id);
+};
 /** The visitors out but K.K. (the day's one), only `slot`'s if given. */
 export const visitorsOut = async (page: Page, slot?: string): Promise<Visitor[]> =>
   (await ready3d(page), page.evaluate((slot) => (window as unknown as { __world3d: W3 }).__world3d.visitors().filter((v) => v.id !== 'kk' && (!slot || v.slot === slot)), slot ?? null));

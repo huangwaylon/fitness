@@ -107,11 +107,17 @@ test('our product: read live, the camera off, its amount (1食分) in the scanne
   const held = new Promise<void>((ok) => (release = ok));
   const products: number[] = [];
   await page.route('**/food/products.json*', async (r) => (products.push(Date.now()), await held, r.continue()));
-  // (ごはん open, its core catalog fetched at idle: the products not asked for till the search)
-  const core = Promise.all(['dishes', 'jbfd'].map((f) => page.waitForResponse(`**/food/${f}.json*`, { timeout: 15_000 })));
+  // (ごはん open, its core catalog fetched at idle: the products not asked for till the search. Its responses seen
+  // from the start, waited for from ごはん's open: a 15 s wait begun before the page load ran out in the page's slow
+  // boot under load, still opening けんこう, #73)
+  const core = new Set<string>();
+  page.on('response', (r) => {
+    const f = /\/food\/(dishes|jbfd)\.json/.exec(r.url())?.[1];
+    if (f) core.add(f);
+  });
   let searched = 0;
   await openScanner(page, async () => {
-    await core;
+    await expect.poll(() => core.size, { timeout: 15_000 }).toBe(2);
     searched = Date.now();
   });
   expect(await overflow(page)).toEqual([]);
