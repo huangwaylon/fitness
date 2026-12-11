@@ -240,6 +240,31 @@ describe('the stored ledger', () => {
     expect(t.store.shop.ledgerPrune()).toEqual({ shop: 0, tallies: 0, more: false });
   });
 
+  for (const retired of [false, true])
+    it(`another relay's farm rules at start (its meta key): ${retired ? 'the record ledger-only (production since 11-27): the field kept as it is, never folded from rows it no longer has' : 'the rows kept: the field folded again from them, ours marked'}`, () => {
+      const t = setup();
+      const P = 'fd:f.0.0';
+      t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:whale-shark': 1 } });
+      t.send('A', 'sell', { species: 'fish:whale-shark', n: 1, v: sellPrice('fish:whale-shark')! });
+      t.send('A', 'buy_starts', { crop: 'tomato', n: 1, v: FARM.startBuy });
+      if (retired) expect(t.store.shop.ledgerRetire({ confirm: 'retire-ledger-rows' }).ok).toBe(true);
+      expect(t.send('A', 'farm', { ops: [{ o: 'plant', p: P, c: 'tomato', src: 'start' }] }).ok).toBe(true);
+      const field = () => t.db.db.prepare("SELECT seq, v FROM ledger WHERE who = 'F'").get() as { seq: number; v: string };
+      const before = field();
+      // (a relay of other rules left its key: a rollback, an older build)
+      t.db.db.exec("DELETE FROM meta WHERE k LIKE 'farm|%'; INSERT INTO meta (k, v) VALUES ('farm|t1d', 'x')");
+      storeOf(t.db, () => (t.box.now += 10));
+      const after = field();
+      const keys = (t.db.db.prepare("SELECT k FROM meta WHERE k LIKE 'farm|%' ORDER BY k").all() as { k: string }[]).map((r) => r.k);
+      if (retired) {
+        expect(after).toEqual(before);
+        expect(keys).toEqual([]);
+      } else {
+        expect([after.seq, after.v]).toEqual([before.seq + 1, before.v]);
+        expect(keys).toEqual(['farm|t6h']);
+      }
+    });
+
   it('the field is stored: a farm row steps it, an ack and a snapshot carry it (by its seq), the retire takes the farm rows too', () => {
     const t = setup();
     const P = 'fd:f.0.0';
