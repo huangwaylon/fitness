@@ -7,6 +7,9 @@
 import { availableParallelism } from 'node:os';
 import { defineConfig, devices, type Project } from '@playwright/test';
 import { checkoutPort } from './scripts/port.ts';
+import { awakeWhileTesting } from './scripts/e2e-awake.ts';
+
+awakeWhileTesting();
 
 // Locally the preview is reused (reuseExistingServer), so each checkout gets its own port from its path: two worktrees on
 // one port tested each other's build. E2E_PORT overrides; CI keeps 4173.

@@ -82,6 +82,17 @@ describe('money worker: a deploy', () => {
     expect(await installMoney(list, memCache().cache, [], ROOT)).toEqual(list);
   });
 
+  it("fails when the shell it fetched is another build's (a deploy between the worker's fetch and these): asked again, never kept for the build", async () => {
+    const shell = `${ROOT}money/`;
+    const as = (v: string) => {
+      const c = memCache();
+      c.cache.addAll = async (rs: Request[]) => { for (const r of rs) c.m.set(r.url, new Response(r.url === shell ? `<script>version: "${v}"</script>` : 'x')); };
+      return c;
+    };
+    await expect(installMoney(list, as('v2').cache, [], ROOT, { shell, version: 'v1' })).rejects.toThrow('another build');
+    expect(await installMoney(list, as('v1').cache, [], ROOT, { shell, version: 'v1' })).toEqual(list);
+  });
+
   it('keeps the newest older cache while a page open at activate is; the older ones go', () => {
     const keys = [`${MONEY_PREFIX}v1`, `${MONEY_PREFIX}v2`, `${MONEY_PREFIX}v3`];
     expect(staleMoneyCaches(keys, `${MONEY_PREFIX}v3`)).toEqual([`${MONEY_PREFIX}v2`, `${MONEY_PREFIX}v1`]);

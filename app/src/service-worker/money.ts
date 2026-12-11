@@ -50,10 +50,13 @@ export function moneyFiles(list: unknown, root: string): string[] | null {
  * newest first) copied, the rest fetched (the shell and the unhashed past the HTTP cache: a deploy's must be this
  * build's). Fails whole (the old worker stays) when a fetch does. The URLs fetched.
  */
-export async function installMoney(list: readonly string[], cache: Pick<Cache, 'keys' | 'put' | 'addAll'>, olds: readonly Pick<Cache, 'keys' | 'match'>[], root: string): Promise<string[]> {
+export async function installMoney(list: readonly string[], cache: Pick<Cache, 'keys' | 'put' | 'addAll' | 'match'>, olds: readonly Pick<Cache, 'keys' | 'match'>[], root: string, own?: { shell: string; version: string }): Promise<string[]> {
   const missing = new Set(await copyChunks(list.filter(hashed), cache, olds, root));
   const fetch = list.filter((u) => !hashed(u) || missing.has(u));
   await cache.addAll(fetch.map((u) => new Request(u, { cache: hashed(u) ? 'default' : 'no-cache' })));
+  // (a deploy between the browser's fetch of this worker and these: another build's shell, never this one's for the
+  // build's life, every launch network-first (3 s on lie-fi): fails, as the island's install does, and is asked again)
+  if (own && !(await moneyShell(cache, own.shell, own.version))) throw new Error('money: the shell is another build\'s');
   return fetch;
 }
 
@@ -117,7 +120,7 @@ export function startMoney(self: Worker, version: string): void {
       const res = await fetch(new URL(MONEY_LIST, root), { cache: 'no-cache' });
       const list = moneyFiles(res.ok ? await res.json() : null, root);
       if (!list) throw new Error(`${MONEY_LIST}: not a list`);
-      await installMoney(list, await own(), await olderCaches(), root);
+      await installMoney(list, await own(), await olderCaches(), root, { shell, version });
       files = Promise.resolve(new Set(list.map((u) => new URL(u)).map((x) => x.origin + x.pathname)));
       await self.skipWaiting();
     })());

@@ -5,7 +5,10 @@
 // answered locally (e2e/mapTiles.ts), any other host fails the test (e2e-pub/viewer.spec.ts).
 //   npm run e2e:pub
 import { defineConfig, devices } from '@playwright/test';
+import { awakeWhileTesting } from './scripts/e2e-awake.ts';
 import { checkoutPort } from './scripts/port.ts';
+
+awakeWhileTesting();
 
 // (a checkout's own port, beside the app suite's)
 const PORT = Number(process.env.E2E_PUB_PORT ?? checkoutPort(import.meta.dirname, 5200, 700, 11));
