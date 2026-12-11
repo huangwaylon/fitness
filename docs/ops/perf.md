@@ -33,7 +33,7 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   (`sync/logLite.ts` holds early calls till `sync/log.ts` loads) and the island's copy (`i18n/island.ts`) stay off every
   bare page. A static skeleton (CLS 0) paints first. No
   content-visibility on day sections (it broke WebKit taps: scrollIntoView into skipped content).
-- **The model**: `npm run bench`, year 3 compacted ≤ 15 ms.
+- **The model**: `npm run bench`, year 3 compacted ≤ 15 ms (`BENCH_YEARS=5`: 3.6 ms with food, 12-11).
 - **The island's length**: a band (8 tile rows) is 4 draws and a ~2 MB bake target, ≤ 12 baked (terrain.ts
   `BAND_BUDGET`); draws per frame don't grow with length.
 - **Frames**: ≤ 30 fps ([design](../design.md#frame-rate)), 12 at rest (`calm`), critters calm after 15 s
@@ -70,7 +70,7 @@ stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CPU p95 2 ms).
 ## Backlog (open)
 | # | Change | Why | Where |
 |---|---|---|---|
-| L1 | The phones' late wave (shown − loaded ~800 ms p50) | biggest open win | service worker, world3d/things.ts |
+| P1 | Before the island's mount (phones 12-08..11: mount p50 705, chunkEnd 592, fieldsMs 375 with `fields: main` on every launch) | the launch's biggest share now | layout/fieldsPrime.ts, the entry's chunks |
 | C3 | One packed startup file (default layout's models) | one request, not ~70 | scripts/world3d-models.ts |
 | W2 | Pack the tent's tray icons | faster cold worker | scripts/room-packs.ts |
 | R3 | Keep the GL renderer across island ⇄ room | ~150 ms return frame | world3d/engine.ts |
@@ -80,5 +80,7 @@ stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CPU p95 2 ms).
 | B5 | `content-visibility: auto` on long sheet bodies | layout and paint | food, travel, hiking |
 | A1 | Check a sheet's first sound tap in `perf.sheet` | maybe a faster first tap | sound/engine.ts |
 | G1 | Reuse mirror's and roundedIn's scratch arrays | garbage while dragging | world3d |
+
+Done: L1, the late wave (phones 12-08..11: shown − loaded p50 83 / p95 195 ms, the last model 6 ms after `loaded`).
 
 Not pursued: a launch snapshot; View Transitions; merging the small launch chunks; a processed-model IndexedDB cache.
