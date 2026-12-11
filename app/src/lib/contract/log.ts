@@ -222,8 +222,9 @@ export const LOG_EVENTS = {
   // frames drawn a second, the 95th-percentile frame gap and those over 50 ms; its draw calls, pixel ratio, seconds shown
   "perf.sg": { src: 'c', f: { first: 'n', models: 'n', fps: 'n', p95: 'n', long: 'n', calls: 'n', dpr: 'n', s: 'n' } },
   // (c1 r3 W1) and each one's entries (`<field>N`: a cold worker's first cache read grows with the origin's entries),
-  // `shells` the shell caches kept, `ents` all the entries
-  "storage.use": { src: 'c', f: { useMb: 'n', quotaMb: 'n', persisted: 'b', shell: 'n', room: 'n', art: 'n', photos: 'n', tiles: 'n', foodImg: 'n', food: 'n', fonts: 'n', audio: 'n', other: 'n', shellN: 'n', roomN: 'n', artN: 'n', photosN: 'n', tilesN: 'n', foodImgN: 'n', foodN: 'n', fontsN: 'n', audioN: 'n', otherN: 'n', shells: 'n', ents: 'n' } },
+  // `shells` the shell caches kept, `ents` all the entries; where it was measured (12-11: `route`, `pwa` as app.open's:
+  // a desktop /editor tab's left out of the phones' in logs.ts report; rows before have neither)
+  "storage.use": { src: 'c', f: { useMb: 'n', quotaMb: 'n', persisted: 'b', route: LOG_ROUTES, pwa: 'b', shell: 'n', room: 'n', art: 'n', photos: 'n', tiles: 'n', foodImg: 'n', food: 'n', fonts: 'n', audio: 'n', other: 'n', shellN: 'n', roomN: 'n', artN: 'n', photosN: 'n', tilesN: 'n', foodImgN: 'n', foodN: 'n', fontsN: 'n', audioN: 'n', otherN: 'n', shells: 'n', ents: 'n' } },
   "storage.fail": { src: 'c', f: { store: ['ls', 'idb', 'log'], kind: ['full', 'unavailable', 'blocked', 'other'] } },
   use: { src: 'c', f: { '*': 'n' } },
   "log.drop": { src: 'c', f: { n: 'n', why: ['cap', 'full', 'day', 'pending'] } },

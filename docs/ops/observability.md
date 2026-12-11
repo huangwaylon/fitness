@@ -72,7 +72,9 @@ npm run logs -- purge --before … [--person A]              # delete before 30 
 ```
 **Investigating:** `stats` (incl. `rowsPct`, `rowsReadPct`), then `report --since 1d` (what fails, for whom, since
 which build), then `--level warn`, `--sid`, `--rid`; live `npx wrangler tail`. Off switch: `LOG_OFF = "1"` in
-`[vars]`, deploy. Keep `--since` to a day (a report reads every row of its window).
+`[vars]`, deploy. Keep `--since` to a day (a report reads every row of its window). The report's performance and
+"Storage" tables are the phones' Home Screen app only: a Mac's rows, a desktop `/editor` tab's, a Safari tab's
+(their session's `app.open` `route`/`pwa`; `storage.use` carries both itself since 12-11) left out.
 
 ## The alert
 `health.yml` ([runbook §0](runbook.md#0-scheduled-work), §2) reads `/health/log` and opens `alert` when, in the last

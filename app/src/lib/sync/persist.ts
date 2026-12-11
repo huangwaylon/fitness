@@ -3,7 +3,7 @@
 // record's offline copy. Asked after the first sync that worked (the app is in use, its data worth keeping), only in
 // the Home Screen app (a Safari tab's answer is no); the answer logged, no PII.
 import { DEVICE, localKV, readJson, writeJson, type KV } from './storage.ts';
-import { log } from './log.ts';
+import { log, logWhere } from './log.ts';
 import { tokyoDayNum } from '#lib/contract/live-protocol.ts';
 import { quiet } from '#lib/quiet.ts';
 import { isStandalone } from '#lib/standalone.ts';
@@ -28,8 +28,9 @@ let measuring = false;
  *  its growth over days, whether it's kept from eviction, and what each of the service worker's caches holds
  *  (cacheSizes.ts: MB a cache) (the log's storage.use, MB only). The day is marked done
  *  only once it's logged: the app hidden or closed meanwhile (the launch's first sync, mid-launch), the next sync tries
- *  again (marked first, storage.use stopped on 11-12). */
-export async function storageDaily(kv: KV | null = localKV(), storage: StorageManager | undefined = globalThis.navigator?.storage, now = Date.now(), sizes: () => Promise<Record<string, number>> = () => import('./cacheSizes.ts').then((m) => m.cacheSizes()), wait = STORAGE_WAIT_MS): Promise<void> {
+ *  again (marked first, storage.use stopped on 11-12). Where it was measured (`where`: the route, the Home Screen app or
+ *  a tab) goes with it: a desktop /editor tab's report kept out of the phones' (logs.ts report). */
+export async function storageDaily(kv: KV | null = localKV(), storage: StorageManager | undefined = globalThis.navigator?.storage, now = Date.now(), sizes: () => Promise<Record<string, number>> = () => import('./cacheSizes.ts').then((m) => m.cacheSizes()), wait = STORAGE_WAIT_MS, where = logWhere): Promise<void> {
   const day = tokyoDayNum(now);
   if (measuring || !storage?.estimate || readJson(kv, DEVICE.storageDay) === day) return;
   measuring = true;
@@ -41,7 +42,7 @@ export async function storageDaily(kv: KV | null = localKV(), storage: StorageMa
     if (!est) return;
     const persisted = await storage.persisted?.().catch(() => false) ?? false;
     const by: Record<string, number> = await quiet(sizes(), 'storage.caches', {});
-    log('storage.use', { useMb: mb(est.usage), quotaMb: mb(est.quota), persisted, ...by });
+    log('storage.use', { useMb: mb(est.usage), quotaMb: mb(est.quota), persisted, ...where(), ...by });
     if (by.ents) writeJson(kv, DEVICE.cacheEnts, by.ents);
     writeJson(kv, DEVICE.storageDay, day);
   } finally {

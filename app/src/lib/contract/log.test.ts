@@ -94,6 +94,9 @@ describe('cleanAnyData', () => {
     expect(cleanAnyData('perf.boot', { swUp: 40, swOwn: 212.4, swFresh: 230, swAns: 231, lastC: 'decor/illumi-tree', cardF: 900, cardA: 950, hid: true, url: '/art/x.webp' })).toEqual({ swUp: 40, swOwn: 212.4, swFresh: 230, swAns: 231, lastC: 'decor/illumi-tree', cardF: 900, cardA: 950, hid: true });
     expect(cleanAnyData('perf.boot', { ents: 4120 })).toEqual({ ents: 4120 });
     expect(cleanAnyData('storage.use', { shell: 20.1, shellN: 1040.2, artN: 512, shells: 2, ents: 3011, art: 4.4, name: 'island-shell-x' })).toEqual({ shell: 20.1, shellN: 1040.2, artN: 512, shells: 2, ents: 3011, art: 4.4 });
+    // (where it was measured, 12-11: a route the log doesn't name is `other`'s, never kept as said)
+    expect(cleanAnyData('storage.use', { useMb: 50, route: '/editor', pwa: false })).toEqual({ useMb: 50, route: '/editor', pwa: false });
+    expect(cleanAnyData('storage.use', { route: '/secret/path' }).route).not.toBe('/secret/path');
     expect(cleanAnyData('perf.rest', { ac1: 'tod', aw1: 12, nd1: 'wash' })).toEqual({ ac1: 'tod', aw1: 12, nd1: 'wash' });
     expect(cleanAnyData('perf.rest', { ac1: 'flowers' })).toEqual({});
     // a graded sentence: closed sets and counts only, never the sentence (`s`) or the tip

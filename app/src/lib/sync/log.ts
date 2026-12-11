@@ -180,6 +180,10 @@ const flushFor = (l: LogLevel): number => (l === 3 ? FLUSH_ERROR_MS : l === 2 ? 
  * FP_MAX events of one a session). `tag`: the code that caught it (quiet.ts caught), its `src`. An import cut off as
  * the page goes, or the one a chunk.fail just said, is counted only.
  */
+/** Where the page runs, as its app.open says (`route`; `pwa`: the Home Screen app, else a browser tab), for an event
+ *  read apart from its session's app.open: storage.use (the report keeps a desktop /editor tab's out of the phones'). */
+export const logWhere = (): { route: ReturnType<typeof logRoute>; pwa: boolean } => ({ route: logRoute(st.route() ?? '/'), pwa: isStandalone() });
+
 export function logError(kind: 'error' | 'rejection', err: unknown, src?: { file?: string; line?: number; route?: string; leaving?: boolean; tag?: string }): void {
   if (!st.on) return;
   const msg = err instanceof Error ? `${err.name}: ${err.message}` : typeof err === 'string' ? err : String((err as { message?: unknown } | null)?.message ?? err);

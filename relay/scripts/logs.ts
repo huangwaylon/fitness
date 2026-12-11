@@ -170,8 +170,11 @@ function report(rows: Row[], since: number, cut: number | null): void {
   table('Sync: the queue, refreshes, the key', ['n', 'event', 'detail'], countBy(q, (r) => `${r.ev} ${r.d.type ?? ''} ${r.d.err ?? r.d.from ?? ''}`).slice(0, 10).map(([k, xs]) => [xs.length, k.split(' ')[0], k.split(' ').slice(1).join(' ')]));
   const ws = rows.filter((r) => r.ev === 'ws.close' || r.ev === 'room.close');
   table('Live socket closes by code', ['code', 'phones', 'relay', 'median secs'], countBy(ws, (r) => String(r.d.code)).map(([c, xs]) => [c, xs.filter((x) => x.src === 'c').length, xs.filter((x) => x.src === 'r').length, ms(pct(xs.map((x) => Number(x.d.secs)).filter((x) => x >= 0), 0.5))]));
-  // (the phones only: A's Mac sessions would mix into the p50/p95)
-  const phone = (ev: string) => rows.filter((r) => r.ev === ev && !(r.os ?? '').startsWith('macos'));
+  // (the phones' Home Screen app only: A's Mac sessions, a desktop /editor tab, a Safari tab (its session's app.open
+  // `pwa` false: one opened before the window is kept) would mix into the p50/p95)
+  const notApp = (r: Row) => (r.os ?? '').startsWith('macos') || r.d.pwa === false || r.d.route === '/editor';
+  const tabs = new Set(rows.filter((r) => r.ev === 'app.open' && r.sid && notApp(r)).map((r) => r.sid));
+  const phone = (ev: string) => rows.filter((r) => r.ev === ev && !notApp(r) && !tabs.has(r.sid));
   // (a launch hidden before ready, `hid`, counts its time away: left out, its count in the label)
   const readyAll = phone('app.ready'), ready = readyAll.filter((r) => r.d.hid !== true).map((r) => Number(r.d.ms));
   const frames = phone('perf.frames');
@@ -240,6 +243,12 @@ function report(rows: Row[], since: number, cut: number | null): void {
   const fell = bootsAll.filter((r) => Number(r.d.txFail) > 0 || Number(r.d.txWebp) > 0 || r.d.txOff === true);
   const total = (f: string) => fell.reduce((n, r) => n + (Number(r.d[f]) || 0), 0);
   if (bootsAll.length) console.log(`\nKTX2 fallbacks: ${fell.length} of ${bootsAll.length} launches drew WebPs${fell.length ? ` (${total('txFail')} KTX2s not had, ${total('txWebp')} WebPs drawn, ${fell.filter((r) => r.d.txOff === true).length} gave the transcoder up)` : ''}`);
+  // each person's newest storage report (storage.use, once a Tokyo day: sync/persist.ts), the app's only (`phone`)
+  const store = phone('storage.use'), latest = new Map<string, Row>();
+  for (const r of store) if (!latest.has(r.role ?? '-') || latest.get(r.role ?? '-')!.ts < r.ts) latest.set(r.role ?? '-', r);
+  const left = rows.filter((r) => r.ev === 'storage.use').length - store.length;
+  table(`Storage (each phone's newest storage.use; MB, entries${left ? `; ${left} from a Mac or a tab left out` : ''})`, ['who', 'when (Tokyo)', 'use', 'kept', 'room', 'roomN', 'art', 'shell', 'ents'], [...latest].sort().map(([w, r]) =>
+    [w, tokyo(r.ts), String(r.d.useMb ?? '-'), r.d.persisted === true ? 'yes' : 'no', String(r.d.room ?? '-'), String(r.d.roomN ?? '-'), String(r.d.art ?? '-'), String(r.d.shell ?? '-'), String(r.d.ents ?? '-')]));
   // the newest 10 builds (by their last event), the rest summed
   const builds = countBy(rows.filter((r) => r.src === 'c'), (r) => r.build ?? '-').map(([b, xs]) => ({ b, xs, last: Math.max(...xs.map((x) => x.ts)) })).sort((a, b) => b.last - a.last);
   table(`Builds (the newest 10 of ${builds.length})`, ['build', 'sessions', 'events', 'errors', 'os', 'last (Tokyo)'], builds.slice(0, 10).map(({ b, xs, last }) => [b, new Set(xs.map((x) => x.sid)).size, xs.length, xs.filter((x) => x.lvl === 3).length, [...new Set(xs.map((x) => x.os ?? '-'))].join(' '), tokyo(last)]));

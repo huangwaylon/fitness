@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEVICE, type KV } from './storage.ts';
 
 const logged: [string, unknown][] = [];
-vi.mock('./log.ts', () => ({ log: (e: string, d: unknown) => void logged.push([e, d]) }));
+vi.mock('./log.ts', () => ({ log: (e: string, d: unknown) => void logged.push([e, d]), logWhere: () => ({ route: '/tent', pwa: true }) }));
 const { persistOnce, storageDaily } = await import('./persist.ts');
 
 const mem = (): KV & { m: Map<string, string> } => {
@@ -47,11 +47,11 @@ describe('storageDaily (the storage in use, once a Tokyo day)', () => {
   it('logs the use and the quota (MB), whether it is kept and each cache\'s MB, once a Tokyo day', async () => {
     const kv = mem(), st = storage(true, false), by = async () => ({ shell: 8.2, room: 31.5, ents: 2100 });
     const t = Date.parse('2026-11-11T10:00:00+09:00');
-    await storageDaily(kv, st.s, t, by, 0);
+    await storageDaily(kv, st.s, t, by, 0, () => ({ route: '/', pwa: true }));
     await storageDaily(kv, st.s, t + 3_600_000, by, 0);
-    // (past Tokyo's midnight: the next day's; the caches unreadable: the rest as ever)
-    await storageDaily(kv, st.s, Date.parse('2026-11-12T00:30:00+09:00'), () => Promise.reject(new Error('no')), 0);
-    expect(logged).toEqual([['storage.use', { useMb: 52, quotaMb: 1024, persisted: true, shell: 8.2, room: 31.5, ents: 2100 }], ['storage.use', { useMb: 52, quotaMb: 1024, persisted: true }]]);
+    // (past Tokyo's midnight: the next day's; the caches unreadable: the rest as ever; a desktop /editor tab says so)
+    await storageDaily(kv, st.s, Date.parse('2026-11-12T00:30:00+09:00'), () => Promise.reject(new Error('no')), 0, () => ({ route: '/editor', pwa: false }));
+    expect(logged).toEqual([['storage.use', { useMb: 52, quotaMb: 1024, persisted: true, route: '/', pwa: true, shell: 8.2, room: 31.5, ents: 2100 }], ['storage.use', { useMb: 52, quotaMb: 1024, persisted: true, route: '/editor', pwa: false }]]);
     // (the entries kept for the next launch's perf.boot, the last count's)
     expect(kv.m.get(DEVICE.cacheEnts)).toBe('2100');
     await storageDaily(mem(), undefined, t, by, 0);
@@ -75,7 +75,7 @@ describe('storageDaily (the storage in use, once a Tokyo day)', () => {
       const again = storageDaily(kv, st, t + 60_000, by, 15_000);
       await vi.advanceTimersByTimeAsync(15_000);
       await again;
-      expect(logged).toEqual([['storage.use', { useMb: 52, quotaMb: 1024, persisted: true, shell: 8.2 }]]);
+      expect(logged).toEqual([['storage.use', { useMb: 52, quotaMb: 1024, persisted: true, route: '/tent', pwa: true, shell: 8.2 }]]);
       expect(kv.m.has(DEVICE.storageDay)).toBe(true);
     } finally {
       vi.useRealTimers();
