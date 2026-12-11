@@ -25,7 +25,7 @@ dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron
 | kalori-scrape.yml [Chain menus] | `41 17 * * 2` | Wed 02:41; its-bot if missed | §13 | status.json |
 | kalori-watch.yml | `29 */6 * * *` | schedule only | §13: late, stuck, the deploy | → `kalori-alert` |
 | Deploy UI [Site deploy], e2e logic full [After-deploy checks], Relay checks [Relay deploy], ITS booker checks, Gym bot checks | — | a push | testing.md, §8; its-bot and gym-bot deploy themselves from main once green (its.yml, gym.yml `deploy`) | the red run, mailed |
-| automerge.yml | — | a check's end on a Dependabot PR | merges it once all checks are green (majors too), retrying when main moved, dispatches relay.yml / pages.yml; no PR waits on a person | red: failed jobs re-run once, then left open (a peer-range clash clears when the lagging package's bump rebases it); a failed merge comments. A `.github/workflows` bump needs the App's token (`GH_APP_ID`, `GH_APP_KEY`; Workflows + Pull requests: write) |
+| automerge.yml | — | a Dependabot PR's check ends | merges it all-green (majors too), retried if main moved, dispatches relay.yml / pages.yml; no PR waits on a person | red: failed jobs re-run once, then left open (a peer-range clash clears as the lagging bump rebases); a failed merge comments. A workflows bump needs the App's token (`GH_APP_ID`, `GH_APP_KEY`: Workflows + Pull requests write) |
 | restore drill | — | by hand, monthly | §6 | — |
 
 ## 1. Deploy the UI

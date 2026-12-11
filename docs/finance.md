@@ -75,17 +75,17 @@ Mac. Logs carry counts only, never an amount, memo or category (`contract/logRel
 
 ## Bank lines
 - **Key** (`contract/bankKey.ts bankKey`): `<P>:<acct>:<date>:<signed yen>:<n>`, e.g. `A:sony:2026-11-03:-1480:0`;
-  `n` is the line's order among the file's readable lines of that date and yen. Never the memo (the bank rewrites
-  it). A stored key is the line's for good.
+  `n` the line's order among the file's readable lines of that date and yen; never the memo (the bank rewrites it). A
+  stored key is the line's for good.
 - **Memo** (`contract/bankMemo.ts`): stored as printed (NFKC, the 摘要, then ` · ` and the 参考情報). Read from it,
-  never stored: the shop, the Visa approval number, the `/NFC` and ラクテンペイ flags, the merchant key, and a new
-  entry's default memo (`memoDesc`).
+  never stored: the shop, the Visa approval number, the `/NFC` and ラクテンペイ flags, the merchant key, a new entry's
+  default memo (`memoDesc`).
 - **Decision:** `x` links an entry, whose meaning (shared, refund, settlement) the line takes (`bankMeaning`); `v`:
   personal (`'p'`, with `cat?`) or not spending (`'n'`); neither: pending. `r`: the rule that decided it, cleared when
   a person changes the decision. `note`: the person's own. `gone`: a line the bank no longer lists.
 - **Accounts:** `ACCOUNTS` in `bankKey.ts` names each account, its format and whether its statements are `complete`;
-  each format is an adapter in `contract/sources/` (`SOURCES`, `detectSource`). `statement.ts` decodes (`table.ts`:
-  UTF-8 or Shift_JIS), reads and keys a file.
+  a format is an adapter in `contract/sources/` (`SOURCES`, `detectSource`). `statement.ts` decodes (`table.ts`: UTF-8
+  or Shift_JIS), reads and keys a file.
 - **Chain** (`contract/chain.ts`): each balance follows from the one before; the file's first line from the stored
   line before it (no day cap), its last into the stored line after. States: `ok`, `none`, `broken`, `tail`.
 
@@ -98,9 +98,9 @@ browser only. Core `lib/finance/import/`: `prepare` once per file, `apply` per e
   `missing` (stored, absent from the file's days: marked `gone`), `bad` (unreadable, or past a chain break). After a
   break nothing goes in and no line is marked missing; nor for an account not `complete`.
 - **Precedence** (`suggest.ts PRECEDENCE`): a new or pending line takes the first that applies: `settle` →
-  `transfer` → `recurLink` → `recurRecord` → `lookAlike` → `refund` → `rule` → `past`. Look windows: `WINDOWS`
-  (`settle`, `lookAlike`, `recur`, `refund`). No step: left out, personal for money out, not spending for money in.
-  Category: the step's, else the merchant's last; only ever one of Settings'.
+  `transfer` → `recurLink` → `recurRecord` → `lookAlike` → `refund` → `rule` → `past` (windows `WINDOWS`). No step:
+  left out, personal for money out, not spending for money in. Category: the step's, else the merchant's last; only
+  ever one of Settings'.
 - **Suggestions are never pre-ticked.** Only `rule` sets the default; other steps ready the line's action for one
   click. No step writes an entry's memo.
 - **Review:** Include on is shared, off personal (money in: not spending). Split presets `SPLIT_PRESETS`, default
@@ -117,8 +117,7 @@ A member's own `fin_r`, never in the repo; one module, `contract/finRules.ts`, f
   another pattern); `dir` (`in`·`out`) and `acct` narrow it; an empty `match` with a `dir` is that direction's default
   (put it last). `set` is `{share}` (shared at that split) or `{v}` (personal / not spending); `cat` never with not
   spending. Caps: `RULES_MAX`, `RULE_PATTERNS_MAX`, `RULE_PATTERN_MAX`.
-- **First match wins** (`ruleFor`), as step `rule` of the precedence: after the specific links, before `past`.
-- **Provenance:** a line a rule decided keeps its id in `r`.
+- **First match wins** (`ruleFor`), as the precedence's step `rule`; a line a rule decided keeps its id in `r`.
 - **Apply rules to pending** (Bank tab): over the pending lines, previewed, one group.
 - **Amended** in Settings → Import rules, or by the owner's CLI `relay/scripts/fin-rules.ts`
   ([runbooks](finance-runbooks.md#import-rules-cli)); either is one `fin_r` op.
@@ -150,10 +149,9 @@ the old app's look: system fonts, 🐼 / 🐻 for A / B, no island chrome or ass
   sheet's `lang` follow it, English once お金's own English is in; on /money the whole page.
 
 ## The /money app
-`/money/` (`routes/money`, `MoneyApp.svelte`) is bare: its own manifest and service worker
-(`service-worker/money.ts`, never `/api`, never the island's precache). Data (`standalone.svelte.ts`): `snapshot
-{kinds: 'fin'}` paged, then polled `since`, kept in IndexedDB (`moneyCache.ts`). `?demo` (test mode only): made-up
-rows, `&as=G` the guest.
+`/money/` (`routes/money`, `MoneyApp.svelte`) is bare: its own manifest and service worker (`service-worker/money.ts`,
+never `/api` or the island's precache). Data (`standalone.svelte.ts`): `snapshot {kinds: 'fin'}` paged, then polled
+`since`, kept in IndexedDB (`moneyCache.ts`). `?demo` (test mode only): made-up rows, `&as=G` the guest.
 
 ## The desktop
 お金の管理 (`desk/DeskApp.svelte`, `deskStore.svelte.ts`, its own chunk): mouse and keyboard, online only, English.
@@ -169,7 +167,7 @@ rows, `&as=G` the guest.
   Month heads: `monthLabel` (Japanese would read 2027年1月).
 - **Bank** (`BankPanel.svelte`, `bankTab.ts`): the owner's lines by status (shared with its split, personal, not
   spending, pending), **Not shared** by default; a month's totals by status and category. In Edit any line's status
-  can be set, one group each.
+  can be set (one group each).
 - **Settings** (`ConfigPanel.svelte`, `RulesPanel.svelte`): categories, default split, frequent memos, アクセントカラー,
   import rules. One edit model: Save sends what changed (the rules' op before the config's), Revert drops both; another
   tab asks first while unsaved. A category renamed or removed offers to move its rows (`catMove.ts`: entries, costs,
@@ -216,8 +214,8 @@ link's yen differs from its entry's). A drift logs `fin.check` as an error (coun
 - **Load** (`app/scripts/load-budget.ts`): `MONEY_FIRST_JS`, `MONEY_FIRST_CSS` for /money's first load,
   `MONEY_FRESH` for a fresh container. The island carries none of お金 and お金 none of the island; statement readers
   stay with the desk (`lib/deps.test.ts`).
-- **Benches** (`FIN_BENCH=1`): `lib/finance/fold.bench.test.ts` (the fold at 20,000 entries) and
-  `lib/finance/import/stage.bench.test.ts` (years of lines, full rules); the limits in each file.
+- **Benches** (`FIN_BENCH=1`): `lib/finance/fold.bench.test.ts` (the fold at 20,000 entries),
+  `lib/finance/import/stage.bench.test.ts` (years of lines, full rules); limits in each file.
 - **Rows:** a few dozen written a day; `finlog` reads within `FINLOG_SCAN_MAX` and `FINLOG_PER_MINUTE`.
 
 ## Tests

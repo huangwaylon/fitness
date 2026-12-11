@@ -14,9 +14,9 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **Local-first sync:** paint from the snapshot, poll, queue optimistic taps until acked ([backend](backend.md#write-queue)).
   Why: a tap never waits for the network.
 - **The record takes only what the app reads:** known types and persons only. Why: no code for unproduced rows.
-- **予定調整カレンダー** ([calendar](calendar.md)): side tables; friends pick only our names (the link is the capability);
-  a member's marks one packed row, patched per cell; edits need `upd`; a delete takes its links. Why: cheap rows, no
-  lost edits, nothing left shared.
+- **予定調整カレンダー** ([calendar](calendar.md)): side tables, a member's marks one packed row patched per cell;
+  friends pick only our names (the link is the capability). Why: cheap rows, no lost edits (`upd`), nothing left shared
+  (a delete takes its links).
 - **Live room on Cloudflare:** a WebSocket relays small intents, never positions or the record: an outage loses
   liveness, not data ([backend](backend.md#live-relay)). Why: Free plan, hibernation, ~20 ms from Tokyo.
 - <a id="relay-versions-side-by-side"></a>**Relay versions side by side:** every version in `LIVE_VS` (others closed
@@ -62,10 +62,9 @@ Changing one is a conscious decision: edit the line, don't let it drift.
   ([finance](finance.md#the-desks-import)). Why: a rebuild would revert the members' edits; one import path.
 - **Per-person keys for お金 too:** a pairing code returns the member's own key, not a device token; a lost device
   rotates that key ([runbook §3](ops/runbook.md#3-rotate-a-key)). Why: one key model; the rare loss costs a re-pair.
-- **お金's phone page keeps the shared-expense app's design** ([finance](finance.md#the-phone)): layout, copy, system
-  fonts, colours, per-device アクセントカラー, 🐼 / 🐻 marks (its exception to no emoji in chrome); plain toasts, no
-  island chrome; no settle button (the desk settles); deletes confirm first and come back from 削除ずみ. Why: the two
-  already know that app.
+- **お金's phone page keeps the shared-expense app's design** ([finance](finance.md#the-phone)): its layout, copy,
+  fonts and colours, 🐼 / 🐻 marks (its exception to no emoji in chrome), no island chrome, no settle button (the desk
+  settles). Why: the two already know that app.
 - **お金's desk is English** ([finance](finance.md#the-desktop)): its user's language; the phone's お金 has its own 言語
   per device, apart from the island's.
 - <a id="the-guest"></a>**The guest:** the same app as a member, its villager and own wallet too, but never the
@@ -87,8 +86,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - <a id="health-trends"></a>**Health trends:** plain numbers on read; smoothing only in the pace card and the 体重
   trend ([design](design.md#kenkou)). Why: anyone can check them.
 - <a id="weight-pace-a-forecast-on-request"></a>**Weight pace: a forecast on request:** Theil–Sen over 28 days of
-  weigh-ins, never a day's number or calorie verdict; from `pref goalWeightFrom`; members only, no ベル
-  (`model/pace.ts`). Why: daily noise punishes.
+  weigh-ins, never a day's number or calorie verdict; from `pref goalWeightFrom`; members only, no ベル. Why: daily
+  noise punishes.
 - <a id="no-watch-days"></a>**No-watch days:** Move, Exercise, Stand all 0 or absent = no data; a day's Move counts for
   TDEE only with ≥ 60 min Stand ([design](design.md#kenkou)). Why: the Shortcut sends 0 without samples.
 - **筋肉量 and 骨格筋量 estimated** from fat-free mass (× 0.94; SMM 0.57 / 0.54), replaced by own InBody sheets
@@ -97,7 +96,7 @@ Changing one is a conscious decision: edit the line, don't let it drift.
   chart lines only, ベル keep 60 / 120. Why: a lower weight is never rewarded.
 - <a id="low-kcal-goals-warn-allow"></a>**Low kcal goals: warn, allow** (under resting energy or 1,500 / 1,200 kcal).
   Why: supervised plans exist.
-- **Meal log:** entries snapshot the food per 100 g, edited only by their logger, seen by all, no ベル
+- **Meal log:** entries snapshot the food per 100 g, edited by their logger only, seen by all, no ベル
   ([design](design.md#gohan)). Why: history never rewrites itself.
 - <a id="recalculation-future-automatic-past-by-hand"></a>**Recalculation: future automatic, past by hand:** a いつもの
   takes newer values (±30 % kcal / ±1 g salt); a logged entry only by a tap. Why: what was eaten stays.
@@ -166,8 +165,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 
 ## Rooms
 - **Rooms are three.js** (`components/tent/`), NH furniture ([world3d-assets](world3d-assets.md#the-rooms-catalogue)).
-- **A room is scoped `decor` ops** (`contract/tent.ts`, ≤ 120); a held piece is `drag` presence, the drop the op; a
-  home's look is its owner's, its room anyone's (`scopeMayWrite`).
+- **A room is scoped `decor` ops** (≤ 120); a held piece is `drag` presence, the drop the op; a home's look is its
+  owner's, its room anyone's (`scopeMayWrite`).
 - **A size never drops a piece** ([design](design.md#the-tent)); **a whole-room change is one `group`**; saved
   arrangements are `room_save` events.
 - **The museum draws one room at a time** ([design](design.md#the-museum)); **edit mode holds one thing;** surfaces per

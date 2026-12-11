@@ -1,8 +1,8 @@
 # お金: runbooks
 
 Procedures for the money ([finance](finance.md) is the model). Commands run from `relay/` and print counts; details go
-to 0600 files under `~/.config/island-fund/`, never the repo or a log. `--test` aims a tool at the test relay;
-`--owner B` at B's own data where a tool takes it.
+to 0600 files under `~/.config/island-fund/`, never the repo or a log. `--test` aims a tool at the test relay, `--owner
+B` at B's own data where a tool takes it.
 
 ## Monthly import
 1. On the desk, **Import**, drop the statement (Sony Bank: `FutsuRireki*.csv`). Overlap with the last file is fine;
@@ -18,9 +18,9 @@ to 0600 files under `~/.config/island-fund/`, never the repo or a log. `--test` 
 ## Import rules CLI
 Preview, change, preview again. `scripts/fin-rules.ts` uses the desk's module (`contract/finRules.ts`); every write is
 one `fin_r` op; the desk's Settings → Import rules does the same.
-1. `node scripts/fin-rules.ts preview --csv sony=<file> [--rules <proposed.json>]` (read only). Shows the new and
-   pending lines by where their default comes from (link, rule, past, default), each rule's lines, what a proposed
-   file would change, and the pending merchants no rule names, most first.
+1. `node scripts/fin-rules.ts preview --csv sony=<file> [--rules <proposed.json>]` (read only): the new and pending
+   lines by where their default comes from (link, rule, past, default), each rule's lines, what a proposed file would
+   change, and the pending merchants no rule names, most first.
 2. Change:
    - `add --match "A, B" (--shared <bp> | --personal | --not-spending) [--in | --out] [--acct sony] [--cat <c>] [--first]`.
      Without `--match` it is a default for every line of `--in` / `--out`; add it last.
@@ -29,9 +29,9 @@ one `fin_r` op; the desk's Settings → Import rules does the same.
 3. `preview` again and check the counts moved as intended.
 
 ## Categories
-From the desk's **Settings** alone: Edit the list → **Save**. Renaming or removing a category in use offers to move its
-rows (entries, recurring costs, your bank lines, your rules) to another, counted, in the same save; **Revert** drops
-every unsaved change. A row whose category Settings lacks stays editable, `uncat` in the nightly check until moved.
+From the desk's **Settings** alone: Edit the list → **Save** (renaming or removing one in use offers to move its rows,
+as [finance](finance.md#the-desktop) says); **Revert** drops every unsaved change. A row whose category Settings lacks
+stays editable, `uncat` in the nightly check until moved.
 
 ## Nightly check
 `fincheck` runs at 03:00. By hand: `node scripts/record.ts fincheck` (read only).
@@ -49,7 +49,7 @@ As [runbook §6](ops/runbook.md#6-backups):
    record goes back, the money with its log and digest whole; other features' later changes go too.
 2. **From a dump** (past PITR): `verify-dump [date]` first (no never-deleted table, `metrics` or `fin_log`, above the
    live record's; fin_log matches the dump's `finHead`), then `load <dump>` into an empty record and `rev`. `load`
-   skips rows it has, so a big load stopped by the day's free writes resumes after the 09:00 JST reset.
+   skips rows it has: a big load stopped by the day's free writes resumes after the 09:00 JST reset.
 3. Then `fincheck`: clean, or a digest drift to `ack` once the restored log is the one wanted.
 
 Never rebuild the money from statements.
@@ -61,8 +61,8 @@ Never rebuild the money from statements.
    the /money app or desk, or paste the new key.
 
 ## An import that fails partway
-Each group is all or none and a line never spans groups, so the record holds whole lines only; the desk names the
-group that stopped and how many went in.
+Each group is all or none and a line never spans groups: the record holds whole lines only; the desk names the group
+that stopped and how many went in.
 - **Finish it:** fix the cause (offline, `budget` near the daily write cap, a refused op's reason), then import the
   same file again. Lines already in are decided and send nothing; the rest go.
 - **Or back it out:** **Undo import** puts back every group the run got in (the run is kept on this computer before

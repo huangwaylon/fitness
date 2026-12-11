@@ -14,9 +14,9 @@ there only) and the homes.
 
 ## The island's size
 `layout/resize.ts` `resizeEdge(layout, edge, ±n)` → `{ codes, blocked }` (the editor's 島 panel; one action, one
-burst): an edge's outermost land a tile out or in. `MARGIN` (2) tiles of sea round the land, at least `MIN` (6)
-across; the default 15 × 57 can grow to 152 rows. What's in the way moves to its nearest clear tile (`moveInside`,
-`clearTile`), `fixed` and biggest first; a stuck fixed one blocks. The camera centres on the land box (`model.ts midXOf`).
+burst): an edge's outermost land a tile out or in. `MARGIN` (2) tiles of sea round the land, ≥ `MIN` (6) across; the
+default 15 × 57 can grow to 152 rows. What's in the way moves to its nearest clear tile (`moveInside`, `clearTile`),
+`fixed` and biggest first; a stuck fixed one blocks. The camera centres on the land box (`model.ts midXOf`).
 
 ## The layout is data
 `layout/model.ts` `Layout` (`codes`, `objects`, `homes`):
@@ -44,7 +44,7 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
 | `t`, `u`, `v` | the three homes' rooms (contract/tent.ts, `TENT_MAX` 120) | A, B, G |
 
 - Enforced by `contract/layout.ts` `scopeMayWrite` (record), `live-protocol.ts` `scopeMaySend` (room);
-  `relay/test/guest.test.ts`. The room relays ops live, keeps none; `drag` with `sc: 'o'` still parses (nothing sends it).
+  `relay/test/guest.test.ts`. The room relays ops live, keeps none; `drag` with `sc: 'o'` still parses (none sent).
 - **A burst** (`week.sendMany`): one queue write, one rebuild; the room takes 20 at once, then `busy`.
 - **Two edits on one tile**: only the later op's phone moves its piece aside (`layout/resolve.ts clearTile`,
   `resolveMoves`). New ids `o<time><random>` (`model.ts newObjId`).
@@ -52,13 +52,13 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
 ## Derived, never hand-made
 - **Heights** (`layout/height.ts` `heightAt`, `fieldOf`): NH's rounded corners; stairs ramp, bridges arch.
 - **Nav** (`layout/nav.ts` `navOf`): half-tile grid, A* (`findPath`, `snapTap`, `reachable`, `planTap`). Stairs only
-  along their climb; an arch's posts block, its way through doesn't (`archTiles`); today's empty seasonal spots block
-  nothing (`navOf(l, bare)`, `fixedDecor.ts emptySpots`, `site.bare`).
+  along their climb; an arch's posts block, its way through doesn't (`archTiles`); today's empty seasonal spots don't
+  block (`navOf(l, bare)`, `fixedDecor.ts emptySpots`, `site.bare`).
 - **Arches over water** (`standLift`): a piece whose way through spans water stands on its posts' highest bank.
 - **The visitors' stage** (`layout/spots.ts` `stageOf`): the plaza mark, else open grass near the middle; `washedUp`
   for Gulliver; marks `markerSpot`, `spotWhy`; a retired `guest-spot` is dropped on read (`model.ts isRetired`).
-- **Validation** (`layout/validate.ts`): advisory (`error`/`warn`); the record keeps whatever is saved. `objIssues`:
-  on the grid, on land, one tier; a piece with a way through (`pa`) only by its posts, which may span water. `overlap`:
+- **Validation** (`layout/validate.ts`): advisory (`error`/`warn`); the record keeps what is saved. `objIssues`: on
+  the grid, on land, one tier; a piece with a way through (`pa`) only by its posts, which may span water. `overlap`:
   solids never share ground, nothing on stairs or a deck. The default has none (layout.test.ts).
 - **Diff** (`layout/diff.ts` `diffLayouts`): chunks, objects, homes.
 - **The day's spots** (`spots.ts` `daySpots`): up to 15 weed and 8 dig spots on open grass (`layout/clear.ts`), seeded
@@ -118,11 +118,11 @@ moved, one burst), so old builds and caches follow it.
 - Drawn by `world3d/home.ts buildHome(style, base, winter)` (winter: NH's snowy roofs, tents and first-house wall,
   homes.json `snow`), placed by `world3d/objects.ts homePlaces`.
 - **家を変える** (`components/homes/HomePicker.svelte`): owner only; sends `h`, turning (`f`) too.
-- **The rooms**: the tent's room system (`routes/tent/?home=B|G`; `store/tent.svelte.ts` `rooms`), anyone enters and
+- **The rooms**: the tent's room system (`routes/tent/?home=B|G`; `store/tent.svelte.ts` `rooms`): anyone enters and
   arranges (design.md "Whose room"); presence `store/where.svelte.ts`.
 
 ## The island's buildings
-Museum and shop: group `building`, 7 × 4, one each, `fixed` ([design](design.md#the-shop)). The door is the front
+Museum and shop: group `building`, 7 × 4, one each, `fixed` ([design](design.md#the-shop)). The door: the front
 edge's middle (`model.ts doorOf`), kept clear; a tap walks in (`world/layoutWorld.ts` BUILDINGS, `catalog.ts goesIn`).
 Specs find lawn via `e2e/island.ts` `lawnTap`.
 
@@ -135,8 +135,8 @@ Specs find lawn via `e2e/island.ts` `lawnTap`.
 ## The outdoor catalogue
 NH's outdoor housewares, miscellaneous and gyroids (394, kind `nh-<code>`): `npm run catalog:outdoor`
 (`scripts/outdoor-catalog.ts`) → `layout/outdoor.json`, rerun after room-models (`layout/outdoor.test.ts`). Drawn from
-room models (`world3d/outdoorModels.ts`, `tent/roomPacks.ts`); `layout/outdoor.ts` loads only for an `nh-` piece or an
-editor.
+room models (`world3d/outdoorModels.ts`, `tent/roomPacks.ts`); `layout/outdoor.ts` loads only for an `nh-` piece or
+the editor.
 
 ## Table tops
 Small things on surfaces as in rooms (`lib/surface.ts`, `layout/tops.ts`, `tops.test.ts`): the thing keeps its tile and
@@ -144,8 +144,8 @@ names its surface (`on`); a moved table carries them (`carryTops`).
 
 ## Phone editing
 `components/editor/IslandEdit.svelte`: the island's もようがえ in the editor's phone view, the tent's tray way (tabs
-`TABS`): place, drag, ↻, ✕, ✓, 片付ける; furniture only, anyone. A stage `{ host, toScreen, toGround, size, moved, hide
-}`: `/editor/?view=phone&edit` (`&cam=<z>`; `&preview=0` for e2e).
+`TABS`): place, drag, ↻, ✕, ✓, 片付ける; furniture only, anyone. A stage `{ host, toScreen, toGround, size, moved,
+hide }`: `/editor/?view=phone&edit` (`&cam=<z>`; `&preview=0` for e2e).
 
 ## How the 3D island reads it
 **API for the 3D scene:** the pure functions above and the store (`layout.current`, `on(fn)` with a diff, `apply(ops)`); `buildGround(layout,

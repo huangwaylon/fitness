@@ -6,8 +6,8 @@ do the English the space asks. A1–A2; never "incorrect"; one team total toward
 their island characters.
 
 ## Rules
-- **Seats**: 2–3 (the guest too), each its own level (`game.ts LEVEL`: what its spaces ask); first seat from the seed. **Length** (`ROUND_CAP`): 短い (someone home, or round 7), 普通 (someone home), 長い (everyone
-  home, ≤ 20 rounds).
+- **Seats**: 2–3 (the guest too), each its own level (`game.ts LEVEL`: what its spaces ask); first seat from the seed.
+  **Length** (`ROUND_CAP`): 短い (someone home, or round 7), 普通 (someone home), 長い (everyone home, ≤ 20 rounds).
 - **The board** (`board.ts`, `layout.ts`, `family.ts`): generated from the layout seed, the same on every phone; every
   route 37–45 steps (`problems`). A generator change bumps `GEN` (`layout.test`'s golden hash).
 - **A turn** (`game.ts`, a pure seeded reducer): roll 1–6; a fork asks; catch-up dice 6+ steps apart (`rollMode`).
@@ -44,10 +44,10 @@ after; never 判定 or 採点. `POST /grade` (`relay/src/gradeRoute.ts`): wasei 
 
 ## Online
 それぞれのスマホで: a game is its moves (`live-protocol.ts` SgIntent, ≤ 256 bytes) kept by the room
-([backend](backend.md#shared-world): 2 days, 12 games) and each phone; every phone folds them through the same rules
-(`online.ts foldMoves`); a move counts only from whose turn it is. Watching (`sgv`) mirrors my turn's panel, never kept.
-Races (`wire.ts`): the first of each `i` stands. **Version**: the start carries `RULES`; another version folds nothing
-(`updateNeeded()`); bump RULES with any change to a fold. Invitations: an in-app banner once a game, never Web Push.
+([backend](backend.md#shared-world): 2 days, 12 games) and each phone; every phone folds them by the same rules
+(`online.ts foldMoves`); a move counts only from whose turn it is. Watching (`sgv`) mirrors my turn's panel, never
+kept. Races (`wire.ts`): the first of each `i` stands. **Version**: the start carries `RULES`; another version folds
+nothing (`updateNeeded()`); bump RULES with any change to a fold. Invitations: an in-app banner once a game, no push.
 
 ## Words
 `scripts/sugoroku-wordlist.py`, then `npm run sugoroku:words`: `accept.txt`, `words.txt` (hints), `everyday.json`
