@@ -691,6 +691,34 @@ describe('food data fetches (foodFetch)', () => {
     await settled();
     expect(cache.m.size).toBe(0);
   });
+  it('a lazy dataset this phone never opened (products, 4 MB) holds no update back; one it opened must be whole first (its offline copy)', async () => {
+    const lazyIndex = (v: string) => JSON.stringify({ version: v, datasets: [{ file: 'foods.json' }, { file: 'products.json', lazy: true }], files: { 'foods.json': v, 'products.json': v, 'verify.json': v } });
+    const serveLazy = (v: string) => (serve(v), (served[`${BASE}index.json`] = lazyIndex(v)));
+    const core = (v: string) => [`${BASE}foods.json?v=${v}`, `${BASE}verify.json?v=${v}`];
+    serveLazy('aaa');
+    await get(`${BASE}index.json`);
+    for (const u of core('aaa')) await get(u);
+    await settled();
+    serveLazy('bbb');
+    await get(`${BASE}index.json`);
+    for (const u of core('bbb')) await get(u);
+    await settled();
+    expect(JSON.parse((await (await cache.match(`${BASE}index.json`))!.text())).version, 'products never opened: promoted').toBe('bbb');
+    expect(cache.m.has(`${BASE}foods.json?v=aaa`), 'the older core dropped').toBe(false);
+    // products opened now (bbb), then a new version: held till its products are in too
+    await get(`${BASE}products.json?v=bbb`);
+    await settled();
+    serveLazy('ccc');
+    await get(`${BASE}index.json`);
+    for (const u of core('ccc')) await get(u);
+    await settled();
+    expect(JSON.parse((await (await cache.match(`${BASE}index.json`))!.text())).version, 'products opened: held').toBe('bbb');
+    await get(`${BASE}products.json?v=ccc`);
+    await settled();
+    expect(JSON.parse((await (await cache.match(`${BASE}index.json`))!.text())).version).toBe('ccc');
+    expect(cache.m.has(`${BASE}products.json?v=bbb`)).toBe(false);
+  });
+
 });
 
 describe('the room cache\'s bound (roomEvict)', () => {

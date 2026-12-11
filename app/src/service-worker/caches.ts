@@ -278,13 +278,14 @@ const NEXT = '?next';
 
 /** The files an index.json names (its datasets and verify.json), as the app fetches them (load.ts fileV): each under
  *  its own version (`files`), beside it; null for an index short of one. */
-function foodFiles(index: unknown, indexUrl: string): string[] | null {
-  const x = index as { files?: unknown; datasets?: { file?: unknown }[] } | null;
+function foodFiles(index: unknown, indexUrl: string): { files: string[]; lazy: Set<string> } | null {
+  const x = index as { files?: unknown; datasets?: { file?: unknown; lazy?: unknown }[] } | null;
   if (!x || !x.files || typeof x.files !== 'object' || !Array.isArray(x.datasets)) return null;
   const own = x.files as Record<string, unknown>;
-  const files = [...x.datasets.map((d) => d.file), 'verify.json'];
-  if (files.some((f) => typeof f !== 'string' || typeof own[f] !== 'string')) return null;
-  return (files as string[]).map((f) => new URL(`${f}?v=${encodeURIComponent(own[f] as string)}`, indexUrl).href);
+  const names = [...x.datasets.map((d) => d.file), 'verify.json'];
+  if (names.some((f) => typeof f !== 'string' || typeof own[f] !== 'string')) return null;
+  const href = (f: string) => new URL(`${f}?v=${encodeURIComponent(own[f] as string)}`, indexUrl).href;
+  return { files: (names as string[]).map(href), lazy: new Set(x.datasets.filter((d) => d.lazy === true).map((d) => href(d.file as string))) };
 }
 
 type FoodCacheLike = Pick<Cache, 'match' | 'put' | 'delete'> & { keys(): Promise<readonly { url: string }[]> };
@@ -298,10 +299,15 @@ async function promoteFood(cache: FoodCacheLike, indexUrl: string): Promise<void
   const next = await cache.match(indexUrl + NEXT);
   if (!next) return;
   const text = await next.text();
-  const files = foodFiles(JSON.parse(text), indexUrl);
+  const named = foodFiles(JSON.parse(text), indexUrl);
   const keep = () => new Response(text, { headers: { 'content-type': 'application/json' } });
-  if (!files) return void (await cache.delete(indexUrl + NEXT));
-  const have = await Promise.all(files.map((u) => cache.match(u)));
+  if (!named) return void (await cache.delete(indexUrl + NEXT));
+  const { files, lazy } = named;
+  // (a lazy dataset this phone never opened, no version of it cached: not waited for; a phone that never searches
+  // products held every update back, each week's ~7 MB of chain menus kept and its offline index the first, review T3-04)
+  const cached = new Set((await cache.keys()).map((k) => k.url.split('?')[0]));
+  const due = files.filter((u) => !lazy.has(u) || cached.has(u.split('?')[0]));
+  const have = await Promise.all(due.map((u) => cache.match(u)));
   if (!have.every(Boolean)) {
     if (!(await cache.match(indexUrl))) await cache.put(indexUrl, keep());
     return;
