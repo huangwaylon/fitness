@@ -19,7 +19,7 @@ interface Ring {
 }
 
 export interface Plan {
-  /** `trip-<id>` or `trail-<slug>`: its cache is `island-offline-<id>`. */
+  /** `trip-<id>` or `trail-<slug>`: its files' area in the store (store.ts). */
   id: string;
   source: Source;
   /** 'z/x/y', each once, by zoom then x then y. */

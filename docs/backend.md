@@ -199,8 +199,7 @@ on a `COMPAT` break or a lost chunk also as it hides. A worker change must serve
 keep older builds' hashed files 3 days (`scripts/deploy-keep.ts`). Navigations serve the cached shell, checked behind
 (`checkShell`; `SHELLS_KEPT`). Cache API: shells, audio, food data, English, fonts; IndexedDB
 (`blobCache.ts`): models, art, tiles, photos; the saved map areas their own (`lib/offline/store.ts`, `island-offline`:
-each file keyed by area and key, the record beside; the worker's `savedFile` first, an area's old Cache API cache moved
-over once by `areas.svelte.ts`, 12-10). A feature chunk gives up on the network after 10 s (`netFallback.ts`).
+each file keyed by area and key, the record beside; the worker's `savedFile` first). A feature chunk gives up on the network after 10 s (`netFallback.ts`).
 What was shown once reads offline (`e2e/offline.spec.ts`); precache `scripts/load-budget.ts PRECACHE`.
 
 ## Tests

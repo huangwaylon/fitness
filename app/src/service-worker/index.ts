@@ -12,7 +12,7 @@ import { fetchWithin, netOrSaved } from './netFallback.ts';
 import { savedFile } from '../lib/offline/store.ts';
 import { swCounter, SW_COUNTS_CACHE } from './counts.ts';
 import { HIKE_PHOTO_PENDING, isOwnPhotoUrl, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING, ownPhotoEvict, ownPhotoFetch } from './caches.ts';
-import { artEvict, foodImgEvict, fetchKeep, MAP_META_CACHE, PHOTO_CAP_BYTES, PHOTO_FRESH_MS, TILE_CAP_BYTES, TILE_CAP_N, TILE_FRESH_MS, LIVE_KEY, liveShells, bytesEvict, carried, isSavedArea, SAVE_HEADER, saveFetch, savedTile, carryPlan, isGuidePhoto, isTileJson, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, FOOD_CACHE, foodImgFetch, ENGLISH_CACHE, englishFetch, isEnglishData, isFoodImg, placePicEvict, offlineMiss, isPlacePic, placePicFetch, ROOM_INDEX, SHELL, foodFetch, roomEvict, roomFiles, type RoomIndex, isAudio, isShellOf, fetchShared, staleFonts, isFoodData, isCritterArt, isDecorArt, isFont, isRoomAsset, isVillagerArt, installStatics, copyChunks, dedupeShells, keepShell, marked, netLog, type Steps, checkShell, checkLog, CHECK_MS, type Checked, freshNow, fromOlder, FRESH_KEY, STATIC_HASHES, type StaticFile, lruEvict, olderDroppable, olderShells, precachable, staleCaches, staleUse, warmable } from './caches.ts';
+import { artEvict, foodImgEvict, fetchKeep, MAP_META_CACHE, PHOTO_CAP_BYTES, PHOTO_FRESH_MS, TILE_CAP_BYTES, TILE_CAP_N, TILE_FRESH_MS, LIVE_KEY, liveShells, bytesEvict, carried, SAVE_HEADER, saveFetch, carryPlan, isGuidePhoto, isTileJson, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, FOOD_CACHE, foodImgFetch, ENGLISH_CACHE, englishFetch, isEnglishData, isFoodImg, placePicEvict, offlineMiss, isPlacePic, placePicFetch, ROOM_INDEX, SHELL, foodFetch, roomEvict, roomFiles, type RoomIndex, isAudio, isShellOf, fetchShared, staleFonts, isFoodData, isCritterArt, isDecorArt, isFont, isRoomAsset, isVillagerArt, installStatics, copyChunks, dedupeShells, keepShell, marked, netLog, type Steps, checkShell, checkLog, CHECK_MS, type Checked, freshNow, fromOlder, FRESH_KEY, STATIC_HASHES, type StaticFile, lruEvict, olderDroppable, olderShells, precachable, staleCaches, staleUse, warmable } from './caches.ts';
 import { isMoneyWorker, startMoney } from './money.ts';
 
 if (isMoneyWorker(self.location.href)) startMoney(self, version);
@@ -109,7 +109,7 @@ function island(): void {
   self.addEventListener('activate', (event) => {
     const done = (async () => {
       const keys = await caches.keys();
-      for (const key of staleCaches(keys, CACHE, [FONTS, AUDIO_CACHE, FOOD_CACHE, ENGLISH_CACHE, MAP_META_CACHE, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING, HIKE_PHOTO_PENDING, SW_COUNTS_CACHE], await openShells(keys))) await caches.delete(key); // (never a saved area: caches.ts isSavedArea; retired ones go here too: ききみみ's island-listen-v1, the vendored places' island-place-v1, and the room's, art's, tiles', photos' and ごはん's pictures' caches from before IndexedDB, 11-24: blobCache.ts)
+      for (const key of staleCaches(keys, CACHE, [FONTS, AUDIO_CACHE, FOOD_CACHE, ENGLISH_CACHE, MAP_META_CACHE, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING, HIKE_PHOTO_PENDING, SW_COUNTS_CACHE], await openShells(keys))) await caches.delete(key); // (retired ones go here too: the saved map areas' island-offline-<id> from before 12-10 (lib/offline/store.ts), ききみみ's island-listen-v1, the vendored places' island-place-v1, and the room's, art's, tiles', photos' and ごはん's pictures' caches from before IndexedDB, 11-24: blobCache.ts)
       await self.clients.claim();
       // the navigations' network answer asked as each starts (the launch's race: fetch below), not once this worker is up
       await self.registration.navigationPreload?.enable().catch(() => {});
@@ -183,21 +183,13 @@ function island(): void {
   const placePicUsed = boundedCache(PLACE_PIC_FILES, '__place-pic-index', (idx, now) => placePicEvict(idx, now));
   const ownPhotoUsed = boundedCache(OWN_PHOTO_CACHE, '__own-photo-index', (idx) => ownPhotoEvict(idx));
 
-  /** The saved areas' caches from before 12-10 (lib/offline/store.ts holds them now; areas.svelte.ts moves an old one
-   *  over), listed again at most every 2 s (a burst of tiles asks once): looked in after the store, till none is left. */
-  let areas: { at: number; names: Promise<string[]> } | null = null;
-  const savedAreas = (): Promise<string[]> => {
-    if (!areas || Date.now() - areas.at > 2000) areas = { at: Date.now(), names: caches.keys().then((k) => k.filter(isSavedArea), () => []) };
-    return areas.names;
-  };
-
   /** A map tile (its key: caches.ts tileKey): the saved areas' first (never revalidated: an area keeps the build it was
    *  saved at, outside the seen tiles' bound), then the seen tiles, else the network (kept after). The one place a tile
    *  is looked up. The page's own fetch of a tile to save (SAVE_HEADER) skips both: caches.ts saveFetch. */
   async function serveTile(event: FetchEvent, key: string): Promise<Response> {
     const seen = TILE_FILES;
     if (event.request.headers.has(SAVE_HEADER)) return saveFetch(event.request, seen, key, (r) => fetch(r));
-    const saved = (await savedFile(key)) ?? (await savedTile(caches, await savedAreas(), key));
+    const saved = await savedFile(key);
     if (saved) return saved;
     // offline, a tile neither saved nor seen isn't asked of the network at all (a map past its saved area)
     return swrFetch(event.request, seen, (r) => (self.navigator.onLine === false ? Promise.reject(new TypeError('offline')) : fetch(r)), (p) => event.waitUntil(p), { key, freshMs: TILE_FRESH_MS, used: (k, n) => event.waitUntil(tileUsed(k, n).catch(() => {})) });
@@ -307,7 +299,7 @@ function island(): void {
       if (tile) event.respondWith(serveTile(event, tile));
       else if (isTileJson(url)) {
         event.respondWith(caches.open(MAP_META_CACHE).then((cache) => tileJsonFetch(req, cache, (r) => fetch(r), (p) => event.waitUntil(p))).catch(() => null)
-          .then(async (res) => (res?.ok ? res : ((await savedFile(req.url)) ?? (await savedTile(caches, await savedAreas(), req.url)) ?? res ?? Response.error()))));
+          .then(async (res) => (res?.ok ? res : ((await savedFile(req.url)) ?? res ?? Response.error()))));
       }
       return; // the relay (the record, the room): always live
     }
@@ -437,7 +429,7 @@ function island(): void {
         const cache = PHOTO_FILES;
         const net = swrFetch(req, cache, (r) => fetch(r, { cache: 'no-cache' }), (p) => event.waitUntil(p), { freshMs: PHOTO_FRESH_MS, used: (k, n) => event.waitUntil(photoUsed(k, n).catch(() => {})) }).catch(() => null);
         // (a weak network: the saved copy after NET_FALLBACK_MS, at once offline: netFallback.ts)
-        const res = await netOrSaved(net, async () => (await savedFile(req.url)) ?? savedTile(caches, await savedAreas(), req.url), { online: navigator.onLine });
+        const res = await netOrSaved(net, () => savedFile(req.url), { online: navigator.onLine });
         // (a photo none of: a quiet 504, not the network's error — caches.ts offlineMiss; a trail's net file keeps it)
         return res.type === 'error' && /\.(webp|jpe?g|png|avif)$/i.test(url.pathname) ? offlineMiss() : res;
       })());

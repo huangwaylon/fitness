@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { artEvict, ART_CAP_BYTES, ART_CAP_N, ART_KEEP_MS, copyChunks, dedupeShells, fetchKeep, SHELLS_KEPT, SHELLS_UNSURE, liveShells, FOOD_IMG_CAP_N, TILE_CAP_N, TILE_CAP_BYTES, marked, netLog, bigFetchName, BIG_FETCH, checkShell, checkLog, CHECK_MS, FRESH_MS, freshNow, fromOlder, contentHash, installStatics, STATIC_HASHES, MAP_META_CACHE, isSavedArea, saveFetch, savedTile, PRECACHED_FONTS, bytesEvict, carried, carryPlan, isGuidePhoto, isTileJson, carriedNameOf, keepable, PAK_UNUSED_MS, ROOM_UNUSED_MS, ROOM_CAP_N, staleFonts, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, ROOM_CAP_BYTES, ROOM_KEEP_MS, foodFetch, FOOD_CACHE, foodImgEvict, foodImgFetch, foodImgStale, FOOD_IMG_CAP_BYTES, isDecorArt, isFoodImg, isAudio, isFoodData, fetchShared, isMusic, isShellOf, keepShell, lruEvict, olderDroppable, olderShells, precachable, roomEvict, roomFiles, staleCaches, staleFood, staleUse, warmable, WARM_MAX, type RoomIndex } from './caches.ts';
+import { artEvict, ART_CAP_BYTES, ART_CAP_N, ART_KEEP_MS, copyChunks, dedupeShells, fetchKeep, SHELLS_KEPT, SHELLS_UNSURE, liveShells, FOOD_IMG_CAP_N, TILE_CAP_N, TILE_CAP_BYTES, marked, netLog, bigFetchName, BIG_FETCH, checkShell, checkLog, CHECK_MS, FRESH_MS, freshNow, fromOlder, contentHash, installStatics, STATIC_HASHES, MAP_META_CACHE, saveFetch, PRECACHED_FONTS, bytesEvict, carried, carryPlan, isGuidePhoto, isTileJson, carriedNameOf, keepable, PAK_UNUSED_MS, ROOM_UNUSED_MS, ROOM_CAP_N, staleFonts, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, ROOM_CAP_BYTES, ROOM_KEEP_MS, foodFetch, FOOD_CACHE, foodImgEvict, foodImgFetch, foodImgStale, FOOD_IMG_CAP_BYTES, isDecorArt, isFoodImg, isAudio, isFoodData, fetchShared, isMusic, isShellOf, keepShell, lruEvict, olderDroppable, olderShells, precachable, roomEvict, roomFiles, staleCaches, staleFood, staleUse, warmable, WARM_MAX, type RoomIndex } from './caches.ts';
 
 describe('service worker cache generations', () => {
   const keep = ['island-fonts-v1', 'island-villagers-v1'];
@@ -44,13 +44,9 @@ describe('service worker cache generations', () => {
     expect(olderShells(['island-shell-1'], 'island-shell-1')).toEqual([]);
   });
 
-  it('never drops a saved map area (offline phase B), nor lets the seen tiles\' bound reach one', () => {
-    const keys = ['island-offline-trip-nz', 'island-shell-1', 'island-offline-trail-lake-22', 'island-shell-2', 'island-shell-3'];
-    expect(staleCaches(keys, 'island-shell-3', keep, [])).toEqual(['island-shell-1']);
-    expect(isSavedArea('island-offline-trip-nz')).toBe(true);
-    expect(isSavedArea(MAP_META_CACHE)).toBe(false);
-    // the bound's index holds the seen tiles only: an area's tiles are never in it
-    expect(bytesEvict({ a: [70_000_000, 1] }, 10, 60_000_000)).toEqual(['a']);
+  it('drops the saved map areas\' Cache API caches from before 12-10 (lib/offline/store.ts holds the areas)', () => {
+    const keys = ['island-offline-trip-nz', 'island-shell-1', 'island-shell-2', 'island-shell-3'];
+    expect(staleCaches(keys, 'island-shell-3', keep, [])).toEqual(['island-offline-trip-nz', 'island-shell-1']);
   });
 
   it('drops caches from older schemes', () => {
@@ -907,16 +903,6 @@ describe("ごはん's picture fetches (foodImgFetch)", () => {
 
 describe('saved areas in the worker (offline phase B)', () => {
   const key = 'https://tiles.openfreemap.org/planet/_/12/3629/1612.pbf';
-  it('a tile from the first saved area holding it; an area not there is never made', async () => {
-    const asked: { key: string; cacheName?: string }[] = [];
-    const held: Record<string, string> = { 'island-offline-b': 'B' };
-    const store = { match: async (k: string, o?: { cacheName?: string }) => (asked.push({ key: k, cacheName: o?.cacheName }), held[o?.cacheName ?? ''] ? new Response(held[o!.cacheName!]) : undefined) };
-    const hit = await savedTile(store, ['island-offline-a', 'island-offline-b', 'island-offline-c'], key);
-    expect(await hit?.text()).toBe('B');
-    expect(asked.map((a) => a.cacheName)).toEqual(['island-offline-a', 'island-offline-b']);
-    expect(await savedTile(store, [], key)).toBeUndefined();
-  });
-
   it("the page's save fetch: OpenFreeMap's from the network without the header; a raster tile's seen copy first", async () => {
     const nets: Request[] = [];
     const net = async (r: Request) => (nets.push(r), new Response('net'));

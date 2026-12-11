@@ -3,11 +3,6 @@ import { hex } from '../lib/contract/hex.ts';
 
 export const SHELL = 'island-shell-';
 
-/** The map areas saved ahead (offline phase B, lib/offline/save.ts): one cache an area, `island-offline-<id>`, its
- *  tiles under their tileKey and its manifest (SAVED_MANIFEST). Kept until the phone deletes them: never a build's
- *  cleanup nor the seen tiles' bound. */
-export const SAVED_PREFIX = 'island-offline-';
-export const isSavedArea = (name: string): boolean => name.startsWith(SAVED_PREFIX);
 /** お金's own app's worker (service-worker/money.ts, its own registration under /money/): its shell's cache,
  *  `island-money-<version>`. Never the island worker's to delete (one Safari origin holds both). */
 export const MONEY_PREFIX = 'island-money-';
@@ -15,8 +10,6 @@ export const isMoneyCache = (name: string): boolean => name.startsWith(MONEY_PRE
 /** The mark, there while /money/ shows the desk (routes/money: a wide window), that its worker answers a navigation
  *  online from the network (a reload is the deployed build), not its cached shell first (the phone's launch). */
 export const MONEY_DESK = `${MONEY_PREFIX}desk`;
-/** An area's manifest's key in its cache (no tile's URL). */
-export const SAVED_MANIFEST = 'https://island-fund.invalid/__manifest';
 /** The page's own fetch of a tile to save (lib/offline/save.ts): the worker answers it from the network (USGS's and
  *  GSI's from the seen copy if there is one), never storing it among the seen tiles, and drops this header (a
  *  cross-origin request with it would need a preflight the tile hosts refuse). */
@@ -34,11 +27,11 @@ export const SHELLS_KEPT = 1;
 export const SHELLS_UNSURE = 1;
 
 /** What `activate` deletes: every cache but the current shell, the newest older one and the open pages' (`live`: their
- *  shells, null when one's build isn't known: the SHELLS_UNSURE newest older ones), the long-lived runtime caches and
- *  the saved areas (and お金's own worker's: isMoneyCache). `keys` is in creation order (CacheStorage.keys()). */
+ *  shells, null when one's build isn't known: the SHELLS_UNSURE newest older ones), the long-lived runtime caches
+ *  and お金's own worker's (isMoneyCache). `keys` is in creation order (CacheStorage.keys()). */
 export function staleCaches(keys: readonly string[], current: string, keep: readonly string[], live: readonly string[] | null = null): string[] {
   const previous = new Set([...keys.filter((k) => k.startsWith(SHELL) && k !== current).slice(-(live ? SHELLS_KEPT : SHELLS_UNSURE)), ...(live ?? [])]);
-  return keys.filter((k) => k !== current && !previous.has(k) && !keep.includes(k) && !isSavedArea(k) && !isMoneyCache(k));
+  return keys.filter((k) => k !== current && !previous.has(k) && !keep.includes(k) && !isMoneyCache(k));
 }
 
 /** The key, in a shell, of the open pages' builds as each said them to its worker (the app's `live` message:
@@ -858,16 +851,6 @@ export function tileKey(u: URL): string | null {
   if (u.hostname !== OPENFREEMAP) return u.href;
   const m = /^\/([\w-]+)\/[\w.-]+\/(\d+\/\d+\/\d+\.pbf)$/.exec(u.pathname);
   return m ? `${u.origin}/${m[1]}/_/${m[2]}` : null;
-}
-
-/** A tile from the saved areas (`names`), else undefined. `match` with a cacheName never creates the cache (an area
- *  deleted a moment ago stays deleted). */
-export async function savedTile(store: Pick<CacheStorage, 'match'>, names: readonly string[], key: string): Promise<Response | undefined> {
-  for (const cacheName of names) {
-    const hit = await store.match(key, { cacheName }).catch(() => undefined);
-    if (hit) return hit;
-  }
-  return undefined;
 }
 
 /** The answer to the page's fetch of a tile to save (SAVE_HEADER): a raster tile's seen copy (USGS's and GSI's have no

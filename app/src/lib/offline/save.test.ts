@@ -3,9 +3,9 @@
 // before 12-10 (its own Cache API cache) moved over.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { SAVED_MANIFEST, SAVE_HEADER } from '../../service-worker/caches.ts';
+import { SAVE_HEADER } from '../../service-worker/caches.ts';
 import type { Plan } from './plan.ts';
-import { deleteArea, moveOldArea, oldAreaIds, readManifest, saveArea, TILEJSON_URL, type SaveDeps } from './save.ts';
+import { deleteArea, readManifest, saveArea, TILEJSON_URL, type SaveDeps } from './save.ts';
 import { configureOffline, savedFile } from './store.ts';
 
 let idb: IDBFactory;
@@ -26,26 +26,6 @@ async function filesOf(id: string): Promise<Map<string, string | null>> {
   });
   d.close();
   return new Map(rows.filter((r) => r.a === id).map((r) => [r.u, r.v]));
-}
-
-/** CacheStorage on Maps (an old area's cache, before 12-10). */
-function memCaches() {
-  const all = new Map<string, Map<string, Response>>();
-  const cache = (m: Map<string, Response>) => ({
-    match: async (k: RequestInfo | URL) => m.get(String(k instanceof Request ? k.url : k))?.clone(),
-    put: async (k: RequestInfo | URL, r: Response) => void m.set(String(k instanceof Request ? k.url : k), r.clone()),
-    keys: async () => [...m.keys()].map((u) => new Request(u)),
-    delete: async (k: RequestInfo | URL) => m.delete(String(k instanceof Request ? k.url : k))
-  }) as unknown as Cache;
-  return {
-    all,
-    store: {
-      open: async (n: string) => cache(all.get(n) ?? (all.set(n, new Map()), all.get(n)!)),
-      has: async (n: string) => all.has(n),
-      delete: async (n: string) => all.delete(n),
-      keys: async () => [...all.keys()]
-    } as unknown as CacheStorage
-  };
 }
 
 const TPL = (build: string) => `https://tiles.openfreemap.org/planet/${build}/{z}/{x}/{y}.pbf`;
@@ -218,32 +198,5 @@ describe('saving an area', () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(h.tiles().length).toBe(asked);
     expect(asked).toBeLessThan(12);
-  });
-});
-
-describe('an area from before 12-10 (its own Cache API cache)', () => {
-  it('moved over: each tile with its build and bytes, its files, the record from its manifest; the cache gone; a cache with no manifest left alone', async () => {
-    const { all, store } = memCaches();
-    const c = await store.open('island-offline-trail-x');
-    const T = 'https://tiles.openfreemap.org/planet/_/14/0/7.pbf', NET = 'https://app.test/hiking/net/x.json';
-    await c.put(T, new Response(new Uint8Array(100), { headers: { 'content-type': 'application/x-protobuf', 'x-island-bytes': '100', 'x-island-build': 'b_pt' } }));
-    await c.put('https://tiles.openfreemap.org/planet/_/14/1/7.pbf', new Response(new Uint8Array(90), { headers: { 'x-island-bytes': '90' } }));
-    await c.put(NET, new Response('{}', { headers: { 'content-type': 'application/json' } }));
-    await c.put(TILEJSON_URL, Response.json({ tiles: [] }));
-    await c.put(SAVED_MANIFEST, Response.json({ id: 'trail-x', source: 'ofm', tileVersion: 'b_pt', tiles: 2, stored: 2, empty: [], bytes: 190, done: true, at: 5 }));
-    await store.open('island-offline-orphan');
-    expect((await oldAreaIds(store)).sort()).toEqual(['orphan', 'trail-x']);
-    expect(await moveOldArea(store, 'trail-x', { ja: 'x', en: 'x' })).toBe(true);
-    expect(all.has('island-offline-trail-x')).toBe(false);
-    expect(await readManifest('trail-x')).toMatchObject({ source: 'ofm', tileVersion: 'b_pt', stored: 2, bytes: 190, done: true, at: 5, name: { ja: 'x', en: 'x' } });
-    expect((await readManifest('trail-x'))!.have).toEqual({ [T]: { v: 'b_pt', n: 100 }, 'https://tiles.openfreemap.org/planet/_/14/1/7.pbf': { v: 'b_pt', n: 90 }, [NET]: { v: null, n: 2 } });
-    expect(await (await savedFile(T))!.arrayBuffer()).toHaveProperty('byteLength', 100);
-    // a resume of it asks nothing (its tiles this build's)
-    const h = host({ build: 'b_pt' });
-    const p = { ...plan('ofm', 2), id: 'trail-x', files: ['hiking/net/x.json'] };
-    expect(await saveArea(p, { ...deps(h), fileUrl: (path) => `https://app.test/${path}` })).toMatchObject({ stored: 2, done: true });
-    expect(h.tiles()).toEqual([]);
-    expect(await moveOldArea(store, 'orphan', null)).toBe(false);
-    expect(all.has('island-offline-orphan')).toBe(true);
   });
 });

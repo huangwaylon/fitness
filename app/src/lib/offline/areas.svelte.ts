@@ -3,16 +3,13 @@
 // (store.ts, IndexedDB) is the truth; a mirror in localStorage keeps each area's entry, so an area the browser evicted
 // is still listed, as gone. Nothing is ever deleted because a list reads empty (R9c M16: an unreadable registry once
 // meant every area's tiles deleted): only 削除 deletes, and an area in the store but not the mirror is listed again.
-// An area saved before 12-10 (its own Cache API cache) is moved into the store once, in the background (save.ts
-// moveOldArea; the worker answers from the old cache meanwhile). One save at a
-// time; it goes on while the phone shows anything else in the app (the page's), and a reload resumes it on the next tap.
+// One save at a time; it goes on while the phone shows anything else in the app (the page's), and a reload resumes it on the next tap.
 import type { L } from '#lib/contract/pack.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { overCaps, TOTAL_CAP_BYTES, type Plan, type Source } from './plan.ts';
-import { deleteArea, moveOldArea, oldAreaIds, readManifest, saveArea, type Manifest } from './save.ts';
+import { deleteArea, readManifest, saveArea, type Manifest } from './save.ts';
 import { allAreas } from './store.ts';
-import { SAVED_PREFIX } from '../../service-worker/caches.ts';
-import { quiet, swallowed } from '#lib/quiet.ts';
+import { quiet } from '#lib/quiet.ts';
 import { log } from '#lib/sync/log.ts';
 import { staticUrl } from '#lib/staticUrl.ts';
 import { heldFor, type HeldAct } from '#lib/held.ts';
@@ -51,11 +48,6 @@ export function saveReport(plan: Pick<Plan, 'source' | 'tiles'>, m: Pick<Manifes
     kB: Math.round((m?.bytes ?? 0) / 1024), ms, ...(why ? { why } : {})
   };
 }
-
-/** An area's old cache (from before 12-10), if it has one, deleted. */
-const dropOld = async (id: string): Promise<void> => {
-  if (typeof caches !== 'undefined' && (await caches.has(`${SAVED_PREFIX}${id}`).catch(() => false))) await caches.delete(`${SAVED_PREFIX}${id}`).catch(() => false);
-};
 
 /** An area's entry from its record (its name the mirror's, else the record's, else its id). */
 const entryOf = (r: Manifest, name?: L): Entry => ({ name: name ?? r.name ?? { ja: r.id, en: r.id }, source: r.source, bytes: r.bytes, at: r.at, done: r.done, tileVersion: r.tileVersion });
@@ -102,11 +94,10 @@ class Areas {
   }
 
   /** Each area as the store has it (its numbers; one the mirror lost listed again), a listed one the store hasn't
-   *  marked gone, and the old caches moved over: once per page. */
+   *  marked gone: once per page. */
   async refresh(): Promise<void> {
     if (this.checked) return;
     this.checked = true;
-    const old = typeof caches === 'undefined' ? [] : await oldAreaIds(caches).catch(() => [] as string[]);
     // (a 削除 cut off as the page went: finished now, never listed again)
     const deleting = readJson<string[]>(localKV(), DEVICE.offlineDeleting) ?? [];
     for (const id of deleting) await deleteArea(id).catch(() => false);
@@ -114,28 +105,8 @@ class Areas {
     const recs = (await quiet(allAreas(), 'offline.manifest', [] as Manifest[])).filter((r) => !deleting.includes(r.id));
     for (const r of recs) if (this.job?.id !== r.id) this.list[r.id] = entryOf(r, this.list[r.id]?.name);
     const gone: Record<string, true> = {};
-    for (const id of Object.keys(this.list)) if (this.job?.id !== id && !recs.some((r) => r.id === id) && !old.includes(id)) gone[id] = true;
+    for (const id of Object.keys(this.list)) if (this.job?.id !== id && !recs.some((r) => r.id === id)) gone[id] = true;
     this.gone = gone;
-    this.keep();
-    if (old.length) void this.moveOld(old);
-  }
-
-  /** The old caches into the store, one after another (a move cut off is done again next time); an unlisted one with
-   *  no manifest was a 削除 cut off as the page went: let go. */
-  private async moveOld(ids: readonly string[]): Promise<void> {
-    for (const id of ids) {
-      if (this.job?.id === id) continue;
-      try {
-        if (await moveOldArea(caches, id, this.list[id]?.name ?? null)) {
-          const r = await readManifest(id);
-          if (r && this.job?.id !== id && !this.held[id]) this.list[id] = entryOf(r, this.list[id]?.name);
-        } else if (!this.list[id]) await caches.delete(`${SAVED_PREFIX}${id}`);
-      } catch {
-        // (the store refusing, full: the old cache kept, still answered; asked again next page)
-        swallowed('offline.move');
-        return;
-      }
-    }
     this.keep();
   }
 
@@ -168,8 +139,6 @@ class Areas {
     this.running = new Promise<void>((r) => (ended = r));
     this.job = { id: plan.id, done: 0, total: plan.tiles.length, bytes: 0 };
     const entry = (m: Pick<Manifest, 'bytes' | 'done' | 'at' | 'tileVersion'>): Entry => ({ name, source: plan.source, bytes: m.bytes, at: m.at, done: m.done, tileVersion: m.tileVersion });
-    // (an old cache of this area not moved yet: gone, the save starts it again in the store)
-    await dropOld(plan.id);
     this.list[plan.id] = entry({ bytes: this.list[plan.id]?.bytes ?? 0, done: false, at: Date.now(), tileVersion: this.list[plan.id]?.tileVersion ?? null });
     delete this.gone[plan.id];
     this.keep();
@@ -227,13 +196,13 @@ class Areas {
       this.removing = null;
     }
     // (unlisted and marked first: a delete cut off as the page goes is finished by the next refresh(); its files and
-    // record go in one transaction, and an old cache of it with them)
+    // record go in one transaction)
     const marked = readJson<string[]>(localKV(), DEVICE.offlineDeleting) ?? [];
     writeJson(localKV(), DEVICE.offlineDeleting, [...new Set([...marked, id])]);
     delete this.list[id];
     delete this.gone[id];
     this.keep();
-    await Promise.all([deleteArea(id).catch(() => false), dropOld(id)]);
+    await deleteArea(id).catch(() => false);
     writeJson(localKV(), DEVICE.offlineDeleting, (readJson<string[]>(localKV(), DEVICE.offlineDeleting) ?? []).filter((x) => x !== id));
   }
 }

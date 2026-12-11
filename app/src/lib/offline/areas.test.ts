@@ -7,10 +7,7 @@ const fake = vi.hoisted(() => ({
   run: null as null | ((signal: AbortSignal) => Promise<unknown>),
   /** The manifests on "disk", by area. */
   disk: new Set<string>(),
-  deleted: [] as string[],
-  /** Old caches (before 12-10) not moved yet, and those moved. */
-  old: new Set<string>(),
-  moved: [] as string[]
+  deleted: [] as string[]
 }));
 const rec = (id: string) => ({ id, source: 'ofm', bytes: 5, done: false, at: 0, tileVersion: null, name: null, tiles: 1, stored: 0, empty: [], have: {} });
 vi.mock('./save.ts', () => ({
@@ -20,9 +17,7 @@ vi.mock('./save.ts', () => ({
     return { bytes: 1, done: true, at: 0, tileVersion: null };
   },
   readManifest: async (id: string) => (fake.disk.has(id) ? rec(id) : null),
-  deleteArea: async (id: string) => (fake.deleted.push(id), fake.disk.delete(id)),
-  oldAreaIds: async () => [...fake.old],
-  moveOldArea: async (_s: unknown, id: string) => (fake.old.delete(id), fake.moved.push(id), fake.disk.add(id), true)
+  deleteArea: async (id: string) => (fake.deleted.push(id), fake.disk.delete(id))
 }));
 vi.mock('./store.ts', () => ({ allAreas: async () => [...fake.disk].map(rec) }));
 import { areas, saveReport, saveWhy } from './areas.svelte.ts';
@@ -36,7 +31,6 @@ describe('areas.save', () => {
     let free!: () => void;
     const slow = new Promise<void>((r) => (free = r));
     vi.stubGlobal('navigator', { onLine: true, storage: { estimate: () => slow.then(() => ({ quota: 1e12, usage: 0 })), persist: async () => true } });
-    vi.stubGlobal('caches', { has: async () => false, delete: async () => false });
     const plan = { id: 'a1', source: 'ofm', tiles: [], bytes: 1000 } as never;
     const first = areas.save(plan, { ja: 'x', en: 'x' } as never);
     const second = await areas.save(plan, { ja: 'x', en: 'x' } as never);
@@ -48,7 +42,6 @@ describe('areas.save', () => {
 describe('areas.remove mid-save', () => {
   it('the save stopped and waited for: its last manifest write doesn’t list the area again, its cache deleted after', async () => {
     vi.stubGlobal('navigator', { onLine: true, storage: { estimate: async () => ({ quota: 1e12, usage: 0 }), persist: async () => true } });
-    vi.stubGlobal('caches', { has: async () => false, delete: async () => false });
     let started!: () => void;
     const go = new Promise<void>((r) => (started = r));
     // a save that writes its manifest as it stops (save.ts's finally), a moment after the abort
@@ -88,29 +81,23 @@ describe('the log\'s offline.save', () => {
 });
 
 describe('areas.refresh', () => {
-  it('the store is the truth (R9c M16): a mirror read empty lists the store\'s areas again, deletes nothing; one the store lost is gone; an old cache moved over', async () => {
-    vi.stubGlobal('caches', { has: async () => false, delete: async () => false });
+  it('the store is the truth (R9c M16): a mirror read empty lists the store\'s areas again, deletes nothing; one the store lost is gone', async () => {
     fake.deleted.length = 0;
     fake.disk.clear();
     fake.disk.add('kept').add('lost-from-mirror');
-    fake.old.add('old-one');
     const entry = { name: { ja: 'x', en: 'x' }, source: 'ofm', bytes: 1, at: 0, done: true, tileVersion: null } as never;
     areas.list = { kept: entry, evicted: entry };
     await areas.refresh();
-    expect([areas.state('kept').k, areas.state('lost-from-mirror').k, areas.state('evicted').k, areas.state('old-one').k]).toEqual(['partial', 'partial', 'gone', 'none']);
+    expect([areas.state('kept').k, areas.state('lost-from-mirror').k, areas.state('evicted').k]).toEqual(['partial', 'partial', 'gone']);
     expect(areas.list['lost-from-mirror'].name).toEqual({ ja: 'lost-from-mirror', en: 'lost-from-mirror' });
-    await vi.waitFor(() => expect(fake.moved).toEqual(['old-one']));
-    await vi.waitFor(() => expect(areas.state('old-one').k).toBe('partial'));
     expect(fake.deleted).toEqual([]);
   });
 
   it('a 削除 cut off as the page went (its mark kept): finished at the next look, never listed again', async () => {
     const m = new Map<string, string>();
     configureStorage({ local: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) } });
-    vi.stubGlobal('caches', { has: async () => false, delete: async () => false });
     fake.deleted.length = 0;
     fake.disk.clear();
-    fake.old.clear();
     fake.disk.add('half-deleted').add('kept2');
     m.set(DEVICE.offlineDeleting, JSON.stringify(['half-deleted']));
     (areas as unknown as { checked: boolean }).checked = false;

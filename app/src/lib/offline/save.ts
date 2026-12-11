@@ -5,9 +5,8 @@
 // tile the record has is skipped. Whole or said so: the tiles that failed are asked again up to 3 times, then the
 // record says `done: false` (「一部のみ」, a retry). The plan's own files (a trail's net file) go into the same area
 // under their URL, asked again as the tiles are; the worker answers them from there when it has no other copy
-// (index.ts). An area from before 12-10 (a Cache API cache, `island-offline-<id>`) is moved over by moveOldArea. Pure
-// but for the injected fetch and the store (save.test.ts runs it on fake-indexeddb).
-import { OPENFREEMAP, SAVED_MANIFEST, SAVED_PREFIX, SAVE_HEADER, isSavedArea, tileKey } from '../../service-worker/caches.ts';
+// (index.ts). Pure but for the injected fetch and the store (save.test.ts runs it on fake-indexeddb).
+import { OPENFREEMAP, SAVE_HEADER, tileKey } from '../../service-worker/caches.ts';
 import type { Plan, Source } from './plan.ts';
 import { areaRec, deleteAreaFiles, dropFiles, putArea, putFile, type AreaRec } from './store.ts';
 import type { L } from '#lib/contract/pack.ts';
@@ -234,35 +233,3 @@ export async function saveArea(plan: Plan, d: SaveDeps, onProgress: (p: Progress
 
 /** The area gone (its record and files). */
 export const deleteArea = (id: string): Promise<boolean> => deleteAreaFiles(id);
-
-// ---- areas saved before 12-10: a Cache API cache each, moved over ----
-
-/** The ids of the areas still in their old caches. */
-export const oldAreaIds = async (store: Pick<CacheStorage, 'keys'>): Promise<string[]> => (await store.keys()).filter(isSavedArea).map((n) => n.slice(SAVED_PREFIX.length));
-
-/**
- * An old area's cache moved into the store: each tile and file copied (its build and bytes from its own headers, else
- * the manifest's), the record written from its manifest (named `name`), then the cache deleted. A move cut off (the
- * page hidden) leaves the cache as it was, the worker still answering from it, and is done again whole next time (a
- * copy is the same row put again). A cache with no manifest: false, left alone (areas.svelte.ts decides). Throws if
- * the store refuses (full: the cache kept).
- */
-export async function moveOldArea(store: Pick<CacheStorage, 'open' | 'delete'>, id: string, name: L | null): Promise<boolean> {
-  const cache = await store.open(`${SAVED_PREFIX}${id}`);
-  const mres = await cache.match(SAVED_MANIFEST);
-  if (!mres) return false;
-  const old = (await mres.json()) as Omit<Manifest, 'have' | 'name'>;
-  const have: Manifest['have'] = {};
-  for (const r of await cache.keys()) {
-    if (r.url === SAVED_MANIFEST) continue;
-    const res = await cache.match(r);
-    if (!res) continue;
-    const b = await res.blob();
-    const v = r.url === TILEJSON_URL ? null : (res.headers.get('x-island-build') ?? (r.url.endsWith('.pbf') ? old.tileVersion : null));
-    await putFile(id, r.url, b, res.headers.get('content-type') ?? 'application/octet-stream', v);
-    if (r.url !== TILEJSON_URL) have[r.url] = { v, n: Number(res.headers.get('x-island-bytes')) || b.size };
-  }
-  await putArea({ ...old, name, have });
-  await store.delete(`${SAVED_PREFIX}${id}`);
-  return true;
-}
