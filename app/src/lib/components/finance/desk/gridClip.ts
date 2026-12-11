@@ -44,12 +44,13 @@ export function writeClip(text: string, box: ClipBox | undefined, doc: ClipDoc =
 }
 
 /** A pasted text as the writes it makes from the range's top-left corner (`beyond`: rows and columns past the table's
- *  edge, left out), or null (nothing in it, the desk's export, the new-row line). */
-export function pastePlan(text: string, g: Range, newRow: number, rows: readonly FinEntry[], cols: readonly GridCol[]): { writes: Write[]; beyond: { rows: number; cols: number } } | null {
+ *  edge, left out), the refusal to show instead (the desk's export, the new-row line), or null (nothing in it). */
+export function pastePlan(text: string, g: Range, newRow: number, rows: readonly FinEntry[], cols: readonly GridCol[]): { writes: Write[]; beyond: { rows: number; cols: number } } | { refused: string } | null {
   const cells = parseBlock(text);
   // (the export's columns aren't the grid's: its rows would land in the wrong cells)
-  if (isExport(cells)) return null;
+  if (isExport(cells)) return { refused: 'That’s an export: its columns aren’t the grid’s, so it can’t be pasted here' };
   const block = withoutTitles(cells);
-  if (!block.length || g.r0 >= newRow) return null;
+  if (!block.length) return null;
+  if (g.r0 >= newRow) return { refused: 'Can’t paste into the new row (type into it instead)' };
   return pasteWrites(block, { r: g.r0, c: g.c0 }, rows, cols);
 }

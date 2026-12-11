@@ -30,6 +30,8 @@ export interface GridHost {
   setCursor(p: Pos, extend?: boolean): void;
   /** A row scrolled into view (and drawn). */
   reveal(r: number): void;
+  /** A refusal on the desk's status line (DeskApp's say). */
+  say(text: string): void;
   onsend(b: Batch): Promise<void>;
   onselect(next: Set<string>): void;
   onlocked(): void;

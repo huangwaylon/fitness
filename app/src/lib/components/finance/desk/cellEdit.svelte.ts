@@ -15,7 +15,7 @@ import { cellWrite, moveBy, writable, type CellCol } from './grid.ts';
 import { columnWrites } from './gridPlan.ts';
 import type { GridHost } from './gridHost.ts';
 import type { GridOps } from './gridOps.svelte.ts';
-import { entryTitle } from './labels.ts';
+import { entryTitle, fieldLabel } from './labels.ts';
 
 /** A cell's value as its editor starts with it (and cellWrite reads it back). */
 function valueOf(e: FinEntry, col: CellCol): string {
@@ -73,7 +73,7 @@ export class CellEdit {
     const col = h.cols[c];
     if (!e) return;
     if (!h.editable) return h.onlocked();
-    if (!writable(e, col)) return;
+    if (!writable(e, col)) return h.say(`${fieldLabel(col)} is read-only`);
     h.cursor = { r, c };
     h.reveal(r);
     this.editing = { r, id: r === h.NEW ? null : e.id, col, typed: typed !== undefined };

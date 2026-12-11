@@ -265,6 +265,7 @@ test('the new-row line: typing makes a draft, kept till it has an amount; Enter 
   // a paste on the line makes no rows
   await paste(page, 'a\tb\nc\td');
   await expect(preview(page)).toHaveCount(0);
+  await expect(toast(page)).toHaveText('Can’t paste into the new row (type into it instead)');
   expect(rec.sent).toHaveLength(1);
 });
 
@@ -457,10 +458,11 @@ test('an exact split edited unchanged writes nothing; the export pasted is refus
   await expect(editor(page)).toHaveCount(0);
   await expect(ps).toHaveText('33.33 : 66.67');
 
-  // the export's TSV (Export → Copy for a spreadsheet) pasted into the grid: refused, nothing previewed
+  // the export's TSV (Export → Copy for a spreadsheet) pasted into the grid: refused on the status line, nothing previewed
   await ps.click();
   await paste(page, 'Date\tMemo\tCategory\tPaid by\tShare A (%)\tShare B (%)\tAmount\tType\tStatus\tBalance (A side)\tID\n2026-11-30\t三等分\tDining\tウェイ\t33.33\t66.67\t3000\tExpense\t\t0\te2e-third');
   await expect(preview(page)).toHaveCount(0);
+  await expect(toast(page)).toContainText('That’s an export');
 
   // ⌥Enter: the cursor row's History (the cursor on its memo, as a row's clock button does)
   await page.keyboard.press('Alt+Enter');

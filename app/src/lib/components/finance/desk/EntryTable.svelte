@@ -59,8 +59,10 @@
     editable: boolean;
     /** An edit tried in view only (a key, a double-click, a paste): DeskApp's hint. */
     onlocked: () => void;
+    /** A refusal said on DeskApp's status line. */
+    say: (text: string) => void;
   }
-  let { rows, all, bal, totals, names, cats, config, me, today, sort, selected, showDel, showId = false, linked = new Map(), pending, onsort, onselect, onsend, current, onhistory, pressed, editable, onlocked }: Props = $props();
+  let { rows, all, bal, totals, names, cats, config, me, today, sort, selected, showDel, showId = false, linked = new Map(), pending, onsort, onselect, onsend, current, onhistory, pressed, editable, onlocked, say }: Props = $props();
 
   /** The columns shown (状態 with the deleted rows). */
   const COLS = $derived(gridCols(showDel, showId));
@@ -105,7 +107,7 @@
     get cols() { return COLS; }, get NEW() { return NEW; }, get page() { return page; },
     get cursor() { return cursor; }, set cursor(p) { cursor = p; }, get anchor() { return anchor; }, set anchor(p) { anchor = p; },
     get range() { return range; }, get multi() { return multi; },
-    setCursor: (p, extend) => setCursor(p, extend), reveal: (r) => reveal(r), onsend: (b) => onsend(b), onselect: (n) => onselect(n), onlocked: () => onlocked(),
+    setCursor: (p, extend) => setCursor(p, extend), reveal: (r) => reveal(r), say: (t) => say(t), onsend: (b) => onsend(b), onselect: (n) => onselect(n), onlocked: () => onlocked(),
     current: (t, id) => current(t, id), pressed: () => pressed(),
     get wrap() { return wrap; }, get scroller() { return scroller; }, get clip() { return clip; }
   };

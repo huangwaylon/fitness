@@ -65,6 +65,7 @@ export class GridOps {
     if (!h.editable) return h.onlocked();
     const p = pastePlan(text, h.range, h.NEW, h.rows, h.cols);
     if (!p) return;
+    if ('refused' in p) return h.say(p.refused);
     this.open('paste', p.writes, p.beyond);
   }
 
@@ -88,7 +89,7 @@ export class GridOps {
     // (a row changed since, by another device: planned again over it and shown again, never written over it)
     if (stalePlan(p, (t, id) => h.current(t, id))) {
       this.plan = planWrites(p.kind, p.writes, h.all, h.names, h.cats, idFor(p.kind === 'clear' ? 'clear' : 'grid'), p.beyond);
-      return;
+      return h.say('Changed elsewhere, so the preview was updated');
     }
     this.plan = null;
     await h.onsend(p.batch);

@@ -260,7 +260,7 @@
       <EntryTable {rows} all={entries} {bal} {totals} {names} cats={ledger.config.cats} config={ledger.config} {me} {today} {sort} {selected} {pending} showDel={filter.del} showId={showIds} linked={store.linked} onsend={send} current={store.current}
         pressed={lastPressed}
         onsort={(k: SortKey) => (sort = sort.key === k ? { key: k, dir: sort.dir === 1 ? -1 : 1 } : { key: k, dir: k === 'd' || k === 'amt' || k === 'bal' ? -1 : 1 })}
-        editable={editMode} {onlocked} onselect={(s) => (selected = s)} onhistory={(e) => onhistory({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
+        editable={editMode} {onlocked} {say} onselect={(s) => (selected = s)} onhistory={(e) => onhistory({ type: 'fin_e', id: e.id, title: entryTitle(e) })} />
     {/if}
   </main>
 {/if}

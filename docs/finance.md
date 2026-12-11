@@ -160,7 +160,9 @@ never `/api` or the island's precache). Data (`standalone.svelte.ts`): `snapshot
 - **View only until Edit** (⌘E): Done, ⌘E or `IDLE_MS` idle ends it. Dialogs, Import, Recurring and Settings write
   either way. Add expense is ✕ + its verb (typed: closing asks); a bulk or grid change a confirm.
 - **Entries** (`EntryTable.svelte`): a spreadsheet grid with running balances; a refused value keeps its editor with
-  the reason; categories are picked (`CatPicker.svelte`), never typed.
+  the reason; a refused paste (the desk's own export, into the new-row line), a read-only cell typed into and a preview
+  planned again over another device's change are said on the status line; categories are picked (`CatPicker.svelte`),
+  never typed.
 - **Batches** (`batches.ts`, `lib/finance/ops.ts`): any change is ONE `events` group, all or none, ≤ `BATCH_MAX` ops,
   previewed with its balance move. ⌘Z sends the inverse, skipping slots changed since.
 - **Recurring** (`RecurPanel.svelte`): every cost and a 12-month grid; a due fixed month recorded with a click.
