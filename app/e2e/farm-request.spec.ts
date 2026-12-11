@@ -20,6 +20,19 @@ const sent = (page: Page, type: string) => page.evaluate((type) => (JSON.parse(l
 /** A field (the island farms: the ask comes). */
 const FIELD: Seed = ['decor', { sc: 'o', id: 'field-A', at: 1.79e12, k: 'field', x: 10, z: 17, f: 0, s: 'f-2x2' }, 'A'];
 const talk = (page: Page) => page.locator('[data-fx="talk"].placed');
+/** Every caption over a head (`[data-mumble]`) the page shows, from its start, and a wait in the page for `text`
+ *  among them (the test's own timeout its bound). A caption shows for 3 s, once, 2.5 s after the visitor is here and its
+ *  names are in (5-7 s into the page with 4 workers): a look after the polls before it came too late (the gate's
+ *  WebKit, 12-11), and a 5 s look begun there ran out just before it. */
+const mumbles = async (page: Page) => {
+  await page.addInitScript(() => {
+    const seen: string[] = ((window as unknown as { __mumbles: string[] }).__mumbles = []);
+    new MutationObserver(() => {
+      for (const e of document.querySelectorAll('[data-mumble]')) if (e.textContent && !seen.includes(e.textContent)) seen.push(e.textContent);
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  return (text: string) => page.waitForFunction((t) => (window as unknown as { __mumbles: string[] }).__mumbles.includes(t), text, { timeout: 0 });
+};
 
 async function up(page: Page, url: string, who: string) {
   await page.goto(url);
@@ -32,10 +45,11 @@ async function up(page: Page, url: string, who: string) {
 test('Chip wants a carrot: his caption, and a tap with one in my pocket hands it over (one sold at 18, his garden piece a find)', async ({ page }) => {
   const D = '2026-11-16';
   await seed(page, D, [FIELD, ['tally', { date: D, counts: { 'goods:carrot': 2 } }, 'A']]);
+  const captioned = await mumbles(page);
   await up(page, `?demo&date=${D}T12:00&visitor=chip&critter=none`, 'chip');
   const chip = () => visitorOut(page, 'chip');
   await expect.poll(async () => (await chip())?.vegAsk).toBe('carrot');
-  await expect(page.locator('[data-mumble]')).toHaveText('ニンジンが たべたいなあ');
+  await captioned('ニンジンが たべたいなあ');
   const treated = treatSeen(page, 'chip');
   await tapFigure(page, 'visitor', 'chip');
   await expect(talk(page)).toHaveAttribute('aria-label', /^うおまさ: わあ、 ニンジン！ ありがとう！\nおれいに 18かいがら どうぞ それと、 これも うけとって！/);
