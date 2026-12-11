@@ -31,8 +31,8 @@
 # owner: island sync (two phones), since 2026-12-10: Linux WebKit's page crashes as three tabs play the song
 # (page.on('crash'), 2 of 12 in the Playwright Linux image, 12-10, failing at the hush's check as run 48459374153 did);
 # passes in macOS WebKit (25 of 25 on this Mac under load, 12-10). sync-harness's session: its first run in the gate's
-# WebKit job (cold, no retry) missed joined's 5 s (run 48495977122), the islands now waited for first; out once the tier
-# passes it
+# WebKit job (cold, no retry) missed joined's 5 s (run 48495977122), the islands now waited for first; out once a Linux
+# run passes it (the tier runs macOS WebKit: it can't lift a Linux entry)
 [webkit] › sync-harness.spec.ts › two phones, one island: a scripted session leaves both (and a phone opening later) with the same state
 [webkit] › kk-sync.spec.ts › K.K. for everyone: A asks, B hears it from the same point; G opening mid-song comes in there; B stops it for all
 
