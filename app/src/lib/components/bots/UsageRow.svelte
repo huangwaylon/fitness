@@ -41,20 +41,11 @@
 </li>
 
 <style>
-  /* JobRow's row, a bar in its strip's place */
-  .job + :global(.job), :global(.job) + .job { border-top: 1.5px dashed var(--stitch); }
-  .head {
-    appearance: none; display: grid; gap: 6px; width: 100%; min-height: var(--hit); margin: 0; padding: 10px 12px;
-    border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
-  }
-  .head:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; border-radius: var(--r-card); }
-  .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .name { flex: 1; min-width: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .age { flex: none; display: inline-flex; align-items: baseline; gap: 8px; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* JobRow's row (JobsPage: the head, its lines, the detail and its facts), a bar in its strip's place */
+  .age { display: inline-flex; align-items: baseline; gap: 8px; }
   .pct { min-width: 3.2ch; text-align: right; color: var(--text); }
   .pct.bad { color: var(--coral-text); }
 
-  .l2 { padding-left: 18px; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .bar { display: block; height: 8px; margin: 0 0 2px 18px; border-radius: 4px; background: var(--ctl-off); box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; }
   .fill { display: block; height: 100%; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--edge); }
   .fill.good { background: var(--c-leaf); }
@@ -62,10 +53,4 @@
   .fill.bad { background: repeating-linear-gradient(135deg, var(--c-coral) 0 3px, color-mix(in srgb, var(--c-coral) 45%, var(--card)) 3px 5px); }
   .fill.idle { background: color-mix(in srgb, var(--edge) 45%, var(--ctl-off)); }
 
-  .detail { display: grid; gap: 8px; padding: 0 12px 12px 30px; }
-  .about { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); color: var(--text-soft); text-wrap: pretty; }
-  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
-  .kv div { display: contents; }
-  .kv dt { font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
-  .kv dd { margin: 0; min-width: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 </style>

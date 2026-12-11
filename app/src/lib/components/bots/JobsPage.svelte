@@ -134,6 +134,24 @@
 <style>
   .jobs { list-style: none; margin: 0; padding: 0; overflow: hidden; }
   .jobs > :global(li + li) { border-top: 1.5px dashed var(--stitch); }
+  /* a row's (JobRow, ServiceRow, UsageRow): its head (a button: the dot, the name, the age, the chevron; the words under),
+     its detail once unfolded and the detail's facts */
+  .jobs :global(.job > .head) {
+    appearance: none; display: grid; gap: 4px; width: 100%; min-height: var(--hit); margin: 0; padding: 10px 12px;
+    border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  }
+  .jobs :global(.job.cf > .head) { gap: 6px; }
+  .jobs :global(.job > .head:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; border-radius: var(--r-card); }
+  .jobs :global(.job .l1) { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .jobs :global(.job .name) { flex: 1; min-width: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jobs :global(.job .age) { flex: none; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .jobs :global(.job .l2) { display: flex; flex-wrap: wrap; gap: 0 10px; padding-left: 18px; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
+  .jobs :global(.job > .detail) { display: grid; gap: 8px; padding: 0 12px 12px 30px; }
+  .jobs :global(.job .about) { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); color: var(--text-soft); text-wrap: pretty; }
+  .jobs :global(.job .kv) { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+  .jobs :global(.job .kv div) { display: contents; }
+  .jobs :global(.job .kv dt) { font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
+  .jobs :global(.job .kv dd) { margin: 0; min-width: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .hrow { display: flex; align-items: baseline; gap: 6px; }
   .hrow .above { letter-spacing: 0; }
   .hrow .n { margin-left: auto; letter-spacing: 0; font-variant-numeric: tabular-nums; }

@@ -115,16 +115,6 @@
 </li>
 
 <style>
-  .job + .job { border-top: 1.5px dashed var(--stitch); }
-  .head {
-    appearance: none; display: grid; gap: 4px; width: 100%; min-height: var(--hit); margin: 0; padding: 10px 12px;
-    border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
-  }
-  .head:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; border-radius: var(--r-card); }
-  .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .name { flex: 1; min-width: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .age { flex: none; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .l2 { display: flex; flex-wrap: wrap; gap: 0 10px; padding-left: 18px; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .why.warn { color: var(--text); }
   .why.bad { color: var(--coral-text); }
   .why.unknown, .why.idle { color: var(--text-soft); }
@@ -143,14 +133,8 @@
   .cell.none { box-shadow: none; background: color-mix(in srgb, var(--edge) 35%, var(--ctl-off)); }
   .dstrip { height: 22px; gap: 3px; }
 
-  .detail { display: grid; gap: 8px; padding: 0 12px 12px 30px; }
   .say { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); text-wrap: pretty; }
   .links { display: flex; flex-wrap: wrap; gap: 8px; }
-  .about { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); color: var(--text-soft); text-wrap: pretty; }
-  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
-  .kv div { display: contents; }
-  .kv dt { font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
-  .kv dd { margin: 0; min-width: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .sec-label small { margin-left: 8px; font-size: inherit; color: var(--text); }
   .days { display: grid; gap: 4px; }
   .runs { list-style: none; margin: 0; padding: 0; display: grid; }
