@@ -21,9 +21,6 @@ const RETIRED_KEEP_DAYS = 2;
 const TALLY_KEEP_DAYS = 36;
 /** What the admin's `ledger_retire` must say to run. */
 const RETIRE_CONFIRM = 'retire-ledger-rows';
-/** The wallets' `seq` from the stored ledger (walletsFor): its `hp` count past this, above any running ledger's. */
-const WALLET_SEQ_FROM = 1_000_000;
-
 /** The meta key that marks the stored field as this relay's rules' (contract/farm.ts: shared plots, 6 h growth since
  *  2026-11-25). Another relay's key at the start (older rules, a rollback) means a field and rows this one didn't
  *  reckon: the field is folded again from the rows, at once. */
@@ -43,21 +40,6 @@ export class StoreShop {
    *  as they are (a load never moves one: ledger.ts; a load into an empty record seeds them again). */
   shopForget(): void {
     this.fieldRefold();
-  }
-
-  /** The wallets a phone is told (a reply's `wallets`, an older build's number): `who`'s of them (all by default),
-   *  each the stored ledger's かいがら and its `hp` count past WALLET_SEQ_FROM (above the running ledger's count a phone
-   *  heard before 2026-11-24: it keeps each person's highest); everyone's to anyone, the guest's phone too. */
-  walletsFor(_me: Who, who: Iterable<Who> = ['A', 'B', 'G']): Partial<Record<Who, { h: number; seq: number }>> {
-    const out: Partial<Record<Who, { h: number; seq: number }>> = {};
-    for (const w of who) {
-      // (one not seeded yet: its rows' fold, read only; a read never writes)
-      const r = this.b.io.sql.exec<{ seq: number; v: string }>("SELECT seq, v FROM ledger WHERE who = ? AND part = 'hp'", w).toArray()[0];
-      // (a stored value that isn't one, damage: the fold's, told to the log once, rowRec)
-      const h = r ? this.storedH(r.v) : null;
-      out[w] = { h: h ?? Math.max(0, this.shopFold(w).l.shells), seq: WALLET_SEQ_FROM + (r?.seq ?? 0) };
-    }
-    return out;
   }
 
   /** The admin's `shopcheck {fix?}`: the stored field against the fold of the farm rows, while they're kept (`fix`: the
@@ -235,7 +217,7 @@ export class StoreShop {
   }
 
   /** The stored ledgers' parts this request wrote and the `hp` of each person its events may have moved, kept or
-   *  refused (`touched`: a refused buy's ack says the かいがら as they are, as the wallets do), each its state now (an
+   *  refused (`touched`: a refused buy's ack says the かいがら as they are), each its state now (an
    *  ack's `ledgers`), and the stored field as it is now after any farm event, kept or refused (`farm`: a phone whose
    *  op was refused shows the field the record judged it on, at once), or nothing. */
   ledgersMoved(touched: ReadonlySet<Who> = new Set(), farm = false): { ledgers?: Ledgers; field?: FieldWire } {
@@ -445,7 +427,7 @@ export class StoreShop {
  *  give-backs, the ledger of their shop rows (contract/shop.ts). */
 type Pocket = { caught: Map<string, number>; back: Map<string, number>; l: Ledger };
 
-/** The wallets a batch of `me`'s may move (an op's ack carries them): theirs for a ledger's event of theirs (a tally,
+/** The people whose かいがら a batch of `me`'s may move (an op's ack carries their `hp`: ledgersMoved): theirs for a ledger's event of theirs (a tally,
  *  a give-back, the shop's, the field's), each recipient's for a reward. */
 export function walletsTouched(me: Who, events: readonly unknown[]): Set<Who> {
   const out = new Set<Who>();

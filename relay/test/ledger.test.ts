@@ -89,10 +89,11 @@ describe('the stored ledger', () => {
         } else t.box.now += DAY;
         const c = t.store.shop.ledgerCheck();
         expect(c.drift, `seed ${seed} step ${step}`).toEqual([]);
-        // the stored かいがら are the served wallets'
-        const served = (t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>).wallets;
+        // the stored かいがら are the served ledgers' (a snapshot carries no `wallets` since 2026-12-11)
+        const served = t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>;
         const l = t.read();
-        for (const w of WHO) if (l[w]) expect(l[w].hp.v.h, `seed ${seed} step ${step} ${w}`).toBe(served[w].h);
+        expect(served.wallets).toBeUndefined();
+        for (const w of WHO) if (l[w]) expect(served.ledgers[w].hp.v.h, `seed ${seed} step ${step} ${w}`).toBe(l[w].hp.v.h);
       }
       expect(t.logs.filter((x) => x.e === 'ledger.drift')).toEqual([]);
       expect(t.logs.filter((x) => x.e === 'ledger.seed').length).toBeGreaterThan(0);
@@ -141,8 +142,8 @@ describe('the stored ledger', () => {
     expect(t.read().A.hp.v).toEqual({ h: K, p: [] });
     expect(t.read().A.z.v).toEqual([]);
     expect(t.store.shop.ledgerCheck().drift).toEqual([]);
-    // (the wallets an older build reads: the same かいがら)
-    expect((t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>).wallets.A.h).toBe(K);
+    // (the snapshot's ledgers: the same かいがら)
+    expect((t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>).ledgers.A.hp.v.h).toBe(K);
   });
 
   it('a dump’s ledger loads as it was; a load into an empty record without one seeds again from the loaded rows', () => {
@@ -276,25 +277,25 @@ describe('a stored value that isn’t JSON (2026-12-08 review)', () => {
     return { db, store, told, send, arm: () => (armed = true) };
   };
 
-  it('a person’s stored かいがら damaged: the wallets carry their fold, told to the log, never a throw', () => {
+  it('a person’s stored かいがら damaged: the snapshot leaves that part out, never a throw', () => {
     const t = make();
     expect(t.send('B', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 2 } }).ok).toBe(true);
     t.db.db.exec("UPDATE ledger SET v = 'not json' WHERE who = 'B' AND part = 'hp'");
     const s = t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>;
     expect(s.ok).toBe(true);
-    expect(s.wallets.B.h).toBe(0); // (a tally adds nothing till it is sold: the fold's)
-    expect(t.told).toEqual(['shop']);
+    expect(s.ledgers.B.hp).toBeUndefined();
+    expect(s.ledgers.B.z.v).toEqual([['fish:koi', 2]]);
   });
 
-  it('the wallets read after the commit throwing: the op still ok (kept), the reply without them', () => {
-    const t = make(/^SELECT seq, v FROM ledger WHERE who = \? AND part = 'hp'$/); // (walletsFor's read alone)
+  it('the ledger parts read after the commit throwing: the op still ok (kept), the reply without them', () => {
+    const t = make(/^SELECT who, part, seq, at, v FROM ledger WHERE at > \?/); // (ledgersMoved's read alone)
     expect(t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 1 } }).ok).toBe(true);
     t.arm();
     const r = t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 3 } });
-    expect([r.ok, r.error, r.wallets]).toEqual([true, undefined, undefined]);
+    expect([r.ok, r.error, r.ledgers]).toEqual([true, undefined, undefined]);
     expect(t.told).toEqual(['shop']);
     const b = t.store.handle({ key: KEY_A, action: 'events', events: [{ id: 'c9', type: 'tally', data: { date: '2026-11-04', counts: { 'fish:koi': 4 } } }] }, 100) as Record<string, any>;
-    expect([b.ok, b.results[0].ok, b.wallets]).toEqual([true, true, undefined]);
+    expect([b.ok, b.results[0].ok, b.ledgers]).toEqual([true, true, undefined]);
     // (kept: the day's tally slot holds the last one)
     expect(t.db.db.prepare("SELECT id FROM events WHERE type = 'tally'").all()).toEqual([{ id: 'c9' }]);
   });

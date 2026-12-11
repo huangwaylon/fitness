@@ -376,11 +376,8 @@ export class StoreCore {
     // SNAPSHOT_KINDS; members only, route): no metrics, wallets or ledgers. A kind picks the rows; rowsFor still decides each
     if (body.kinds !== undefined && !(typeof body.kinds === 'string' && Object.hasOwn(SNAPSHOT_KINDS, body.kinds))) return fail('bad_request');
     // every row but, for the guest, the body data (contract/guest.ts rowsFor)
-    // (and the かいがら: the relay's wallets, the phones' number since 2026-11-18, walletsFor; with a first fetch or
-    // rows only, as a wallet moves only with a row kept, so a poll with nothing new still reads nothing; read before
-    // the head's rev, as an older relay's ledger read starts a new epoch: shopState)
-    const wallets = (rows: SnapshotRows) => (!since || rows.metrics.length || rows.events.length ? { wallets: this.shop.walletsFor(me) } : {});
-    // (the stored ledgers' parts changed after `since`, all on a first fetch, ledger.ts: on a paged fetch's last page,
+    // (the stored ledgers' parts changed after `since`, all on a first fetch, ledger.ts, the かいがら among them (`hp`:
+    // the phones' number; the `wallets` beside them went 2026-12-11, every build in use reading these): on a paged fetch's last page,
     // read with its rows, so a part is never older than a row the fetch brought; always there, if empty: a reply
     // without it is an older relay's, and the phones fold the rows again)
     const ledgers = (): Rec => {
@@ -401,14 +398,12 @@ export class StoreCore {
       return { ...head(), rows: rowsFor(me, { metrics: [], events: f.events }), ...(f.next ? { next: f.next } : {}) };
     }
     if (!page) {
-      // (its wallets by the rows it is sent: the guest's poll never learns when a member wrote a row it doesn't get)
-      const rows = islandRows(me, rowsSince(this.io.sql, since)), w = wallets(rows);
-      return { ...head(), rows, ...w, ...ledgers() };
+      return { ...head(), rows: islandRows(me, rowsSince(this.io.sql, since)), ...ledgers() };
     }
     // (a page skips the rows it never sends in the read, so its `next` is the last row it was sent: never a hidden
-    // row's place, storeRows.ts rowsPage `hide`; and the guest's wallets go only with rows it sees)
-    const p = rowsPage(this.io.sql, since, page.after, page.limit, hiddenFrom(me)), w = wallets(p.rows);
-    return { ...head(), rows: islandRows(me, p.rows), ...(p.next ? { next: p.next } : {}), ...w, ...(p.next ? {} : ledgers()) };
+    // row's place, storeRows.ts rowsPage `hide`)
+    const p = rowsPage(this.io.sql, since, page.after, page.limit, hiddenFrom(me));
+    return { ...head(), rows: islandRows(me, p.rows), ...(p.next ? { next: p.next } : {}), ...(p.next ? {} : ledgers()) };
   }
 
   private uploads(me: Who): Reply {
@@ -525,7 +520,7 @@ export class StoreCore {
     // (an owner row's write only its owner's devices: room.ts notify `to`)
     if (r.ok && r.at) this.notifyEvents(me, r.at, calmType(body.type), guestSees(String(body.type), isRec(body.data) ? body.data : {}), isOwnerType(body.type));
     const { at: _at, ...reply } = r;
-    return { ...reply, ...this.moved(me, walletsTouched(me, [body]), body.type === 'farm') };
+    return { ...reply, ...this.moved(walletsTouched(me, [body]), body.type === 'farm') };
   }
 
   /** `me`'s events kept, the last at `at`, to the open phones: the sender's session (`sid`: its own phone skips it),
@@ -535,12 +530,12 @@ export class StoreCore {
     this.io.notify({ what: 'event', who: me, at, rev: this.base.rev(), ...(this.sid ? { sid: this.sid } : {}), ...(calm ? { calm: true } : {}) }, forG ? undefined : false, ownerOnly ? me : undefined);
   }
 
-  /** The wallets and stored ledger parts a reply carries, read after the commit: one that throws (a damaged row) is
+  /** The stored ledger parts a reply carries (the かいがら: each touched person's `hp`), read after the commit: one that throws (a damaged row) is
    *  left out, told to the log (store.corrupt `shop`), never turning what was kept into `unavailable` (the phone
    *  refetches them with its next snapshot). */
-  private moved(me: Who, touched: ReadonlySet<Who>, farm: boolean): Rec {
+  private moved(touched: ReadonlySet<Who>, farm: boolean): Rec {
     try {
-      return { ...(touched.size ? { wallets: this.shop.walletsFor(me, touched) } : {}), ...this.shop.ledgersMoved(touched, farm) };
+      return this.shop.ledgersMoved(touched, farm);
     } catch {
       this.io.corrupt?.('shop');
       return {};
@@ -580,8 +575,8 @@ export class StoreCore {
     }
     // (owner rows alone, a member's bank lines: only that member's devices hear of it, room.ts notify `to`)
     if (last) this.notifyEvents(me, last, calm, forG, ownerOnly);
-    // (the wallets the batch may have moved, kept or refused: a phone keeps each one's highest `seq`)
-    return { ok: true, results, ...this.moved(me, walletsTouched(me, list), list.some((e) => isRec(e) && e.type === 'farm')) };
+    // (the ledger parts the batch may have moved, kept or refused: a phone keeps each one's highest `seq`)
+    return { ok: true, results, ...this.moved(walletsTouched(me, list), list.some((e) => isRec(e) && e.type === 'farm')) };
   }
 
   /** One event of a batch kept as `keep` would; a write that throws is `unavailable` (its transaction rolled back, its

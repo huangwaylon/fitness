@@ -103,12 +103,12 @@ describe('the paged snapshot', () => {
     const r0 = db.reads();
     const p = fetchAll(KEY_A, 1000);
     const sent = p.metrics.length + p.events.length, read = db.reads() - r0;
-    // (each page's own reads besides its rows: the head and the wallets, here ~80 a page as no ledger is stored yet and
-    // each is a fold of its rows; the record's own are a row each. The two tables' reads: ~1.7 × sent)
-    expect(read).toBeLessThan(sent + p.pages * 100);
+    // (each page's own reads besides its rows: the head, a row or two; the wallets' fold of the rows for a person not
+    // seeded yet, ~80 a page, went 2026-12-11)
+    expect(read).toBeLessThan(sent + p.pages * 5);
     // the guest's: its hidden rows read as it pages past them, never a page's worth more
     const g0 = db.reads(), g = fetchAll(KEY_C, 1000);
-    expect(db.reads() - g0).toBeLessThan(sent + g.pages * 100);
+    expect(db.reads() - g0).toBeLessThan(sent + g.pages * 5);
   });
 
   it('a page cut inside one ingest (rows sharing an `at`) and between the tables loses and repeats nothing', () => {

@@ -626,7 +626,7 @@ describe('the security review’s findings (2026-11-28)', () => {
     expect(await send({ action: 'pairredeem', code: a('paircode').code }, '203.0.113.9')).toEqual({ ok: true, me: 'A', key: KEY_A });
   });
 
-  it('the guest’s unpaged poll: wallets only with rows it is sent, so a member’s money or body row never shows in its timing', () => {
+  it('the guest’s unpaged poll: nothing of a member’s money or body row shows in it (no wallets, no ledger part)', () => {
     const since = new Date(T0).toISOString();
     now += 1000;
     a('event', ev('m1', 'fin_e', entry('m1')));
@@ -634,10 +634,9 @@ describe('the security review’s findings (2026-11-28)', () => {
     const gs = g('snapshot', { since });
     expect(gs.rows).toEqual({ metrics: [], events: [] });
     expect(gs.wallets).toBeUndefined();
-    // a member's poll as before; and the guest's, once a row it sees arrives
-    expect(a('snapshot', { since }).wallets).toBeDefined();
-    a('event', ev('f1', 'find', { kind: 'fish', id: 'fish-1' }));
-    expect(g('snapshot', { since }).wallets).toBeDefined();
+    expect(gs.ledgers).toEqual({});
+    // (no reply carries `wallets` since 2026-12-11: the ledgers' `hp` holds the かいがら)
+    expect(a('snapshot', { since }).wallets).toBeUndefined();
   });
 
   it('pairredeem: the record’s global ceiling counts only code-shaped tries and logs its refusal once a minute', () => {
