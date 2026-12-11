@@ -69,6 +69,9 @@ describe("the record's layout", () => {
       expect(standins.map((s) => s.id).filter((id) => id !== 'board')).toEqual([]);
       // an oak in winter is NH's snowy one, the season's otherwise
       expect(drawn.get(oak)).toBe({ spring: 'oak-spring', summer: 'oak-summer', autumn: 'oak-fall', winter: 'trees/oak-winter' }[day.season]);
+      // and so are the goal trees (no swap of their own: they kept the summer oak in the snow till 12-11)
+      for (const g of [...l.objects.values()].filter((o) => o.k === 'goal-tree'))
+        expect(drawn.get(g.id), `${g.id} in ${day.season}`).toBe(day.season === 'winter' ? 'trees/oak-winter' : drawn.get(oak));
     }
   });
 

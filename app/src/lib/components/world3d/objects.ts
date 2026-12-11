@@ -153,6 +153,13 @@ export function placeObjects(layout: Layout, day: Day): { insts: Inst[]; standin
     const yaw = yawOf(o);
     const h = SCENERY_H[o.id] ?? def.h;
     const thing = (model: ModelName, scale: number, extra: Partial<Inst> = {}) => out.push({ id: o.id, model, x, z, scale, yaw, tap: 'thing', ...extra });
+    /** An oak at height `ht`: the season's, NH's snowy one in winter (the goal trees too: they stood summer-green in
+     *  the snow, 12-11, while the scenery's oaks took their winter look through `swaps`). */
+    const oakThing = (ht: number) => {
+      const w = season === 'winter' ? keyModel(`trees/${oak}`, true) : null;
+      if (w) thing(w.m as ModelName, ht / (MU[`trees/${oak}`]?.mu[1] ?? modelH(w.m as ModelName)), { tap: 'tree' });
+      else thing(oak, scaleOf(`trees/${oak}`, oak, ht), { tap: 'tree' });
+    };
     // the garden (layout/garden.ts; its models lazy, world3d/garden.ts: nothing till they're known) at NH's furniture
     // scale: a fence its piece for its neighbours, turned to them; a crop its stage today on its soil; a garden flower;
     // a cedar in its festive lights (its own model's scale: the same tree, lit)
@@ -221,14 +228,14 @@ export function placeObjects(layout: Layout, day: Day): { insts: Inst[]; standin
     }
     switch (o.k) {
       case 'oak':
-        thing(oak, scaleOf(`trees/${oak}`, oak, h), { tap: 'tree' });
+        oakThing(h);
         break;
       case 'cedar': case 'palm': case 'bamboo':
         thing(o.k, scaleOf(`trees/${o.k}`, o.k, h), { tap: 'tree' });
         break;
       case 'goal-tree': {
         const who = o.s === 'b' ? 'B' : 'A';
-        thing(oak, scaleOf(`trees/${oak}`, oak, TREE_H), { tap: 'tree' });
+        oakThing(TREE_H);
         if (day.fruit !== false)
           TREE_FRUIT.forEach(([dx, up], k) => {
             const m = FRUIT[k];
