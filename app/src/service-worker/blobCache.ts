@@ -106,13 +106,17 @@ export function blobCache(store: StoreName): FileStore {
       const row: Row = { b: await res.blob(), t: res.headers.get('content-type') ?? '', s: res.status, ...(h.length ? { h } : {}) };
       const d = await open();
       if (!d) return;
+      let ok = false;
       try {
         const t = d.transaction(store, 'readwrite');
         t.objectStore(store).put(row, keyOf(req));
-        await done(t);
+        ok = await done(t);
       } catch {
-        // (full, unavailable: fetched again next time)
+        /* (refused at once: as a failed transaction) */
       }
+      // (full, unavailable: fetched again next time; said, so the caller counts it (swallow:sw.put) and marks no bytes
+      // as kept (bounded.ts used): it resolved as stored before, review T3-07)
+      if (!ok) throw new Error(`blobCache ${store}: not kept`);
     },
     async delete(req) {
       const d = await open();

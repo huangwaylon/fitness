@@ -482,7 +482,8 @@ function island(): void {
     // (once at a time: a player's pack asked by two tabs, fetchShared)
     return fetchShared(flying, req.url, () => fetchKeep(req, fetch, async (copy) => {
       const sized = used ? copy.clone() : null;
-      await cache.put(req, copy).catch((e: unknown) => (putFailed(), Promise.reject(e)));
+      // (a failed keep counted by fetchKeep: swallow:sw.put; no bytes marked used)
+      await cache.put(req, copy);
       if (sized) await used!(req.url, await sizeOf(sized, req.url));
     }, waitUntil));
   }

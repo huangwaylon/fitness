@@ -73,4 +73,24 @@ describe("the room's and the art's files in IndexedDB (blobCache.ts)", () => {
     expect(await room.match(U)).toBeUndefined();
     expect(await room.keys()).toEqual([]);
   });
+
+  it('a put the store refuses (full: its transaction fails) rejects, so the caller counts it and marks no bytes kept', async () => {
+    const idb = new IDBFactory();
+    const refusing = { open: (...a: Parameters<IDBFactory['open']>) => {
+      const r = idb.open(...a);
+      r.addEventListener('success', () => {
+        const db = r.result, real = db.transaction.bind(db);
+        db.transaction = ((...x: Parameters<IDBDatabase['transaction']>) => {
+          const t = real(...x);
+          if (x[1] === 'readwrite') queueMicrotask(() => t.abort());
+          return t;
+        }) as IDBDatabase['transaction'];
+      });
+      return r;
+    } } as unknown as IDBFactory;
+    configureFiles(refusing);
+    const room = blobCache('room');
+    await expect(room.put(U, new Response('x'))).rejects.toThrow('not kept');
+    expect(await room.match(U)).toBeUndefined();
+  });
 });
