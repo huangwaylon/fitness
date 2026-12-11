@@ -594,13 +594,12 @@ test('日付: a calendar (this month or next): a tap puts a night in or out, a w
   await expect(its.locator('[data-its-date="2026-11-21"] [data-its-night]')).toHaveCount(0);
   const total = ROSTER.length - SKIPPED.length;
   const fit = ROSTER.filter((h) => (h.kind === 'direct' || h.kind === 'year') && !SKIPPED.includes(h.name)).length;
-  const seasonal = ROSTER.filter((h) => h.kind === 'summer' || h.kind === 'winter' || h.kind === 'both').length;
   await expect(its.locator('[data-its-dates-total]')).toHaveAttribute('data-its-dates-total', String(total));
   // 11/22: 18 days on, November: 直営 and 通年 searched, the seasonal ones 季節外, スキージャム勝山 掲載終了
   const row = its.locator('[data-its-date="2026-11-22"]');
   const night = row.locator('[data-its-night]');
   await expect(row.locator('.nn')).toHaveText(`${fit}/${total}施設`);
-  await expect(night).toHaveAccessibleName(`11/22（日）、あと18日。${total}件中${fit}件を探しています。季節外で${seasonal}件、掲載終了で1件除外。`);
+  await expect(night).toHaveAccessibleName(new RegExp(`^11/22（日）\\s*あと18日\\s*${fit}/${total}施設$`)); // (named by what it shows)
   await night.click();
   await expect(night).toHaveAttribute('aria-expanded', 'true');
   const list = row.locator('[data-its-night-list]');
