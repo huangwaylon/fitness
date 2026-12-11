@@ -28,7 +28,10 @@ export const GOODS: Readonly<Record<string, string>> = {
   // the field's (contract/farm.ts): a harvest's vegetables and the starts (the shop's かう, a dug-up plant)
   tomato: 'tomato', wheat: 'wheat', sugarcane: 'sugarcane', potato: 'potato', carrot: 'carrot', pumpkin: 'orange pumpkin',
   'tomato-start': 'tomato start', 'wheat-start': 'wheat start', 'sugarcane-start': 'sugarcane start', 'potato-start': 'seed potato',
-  'carrot-start': 'carrot start', 'pumpkin-start': 'pumpkin start'
+  'carrot-start': 'carrot start', 'pumpkin-start': 'pumpkin start',
+  // a snowboy's (contract/snow.ts): a perfect one's (or a person's first) to its builder, and one a day for talking to
+  // a perfect one the three days after
+  'large-snowflake': 'large snowflake'
 };
 
 /** The goal trees' fruit (island/FruitTree.svelte) since 2026-11-16, the user's economy review: goods of their own,

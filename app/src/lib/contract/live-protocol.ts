@@ -18,7 +18,7 @@ export const LIVE_V = 3;
  *  file's code (compat.test.ts holds each revision's fingerprint and its note), said in the hello (`pr`) and passed on to
  *  the others (`ver`), so a page on an older revision can tell its person to update. A page reads what it can of a newer
  *  revision's messages (intentOf `lax`): an unknown place is "inside somewhere", a point past its extent clamped. */
-export const LIVE_REV = 6;
+export const LIVE_REV = 7;
 /** @public (relay/) The versions the relay speaks: v3 only (the rolling-log world with the guest, `G`:
  *  docs/backend.md#the-guest). v1 and v2 went on 2026-11-05, once every phone's hello said v3 (the log's `ws.hello` then; the phone's `ws.close` `v` since 2026-11-13). */
 export const LIVE_VS = [3] as const;
@@ -515,9 +515,13 @@ function decorWire(o: Obj): DecorWire | null {
 export const scopeMaySend = (who: Who, sc: string | undefined, id: string): boolean => scopeMayWrite(who, { sc, id });
 
 /** Whether `who` may pick up this thing (`pick`'s id): a goal tree's fruit (`fr:<person>:<fruit>`) its owner alone
- *  (2026-11-16: credited to the tree's owner, contract/pocket.ts GOAL_GOODS), anything else anyone. The room refuses
- *  the rest. @public (relay/, island/FruitTree.svelte) */
-export const pickMaySend = (who: Who, id: string): boolean => !id.startsWith('fr:') || id.startsWith(`fr:${who}:`);
+ *  (2026-11-16: credited to the tree's owner, contract/pocket.ts GOAL_GOODS), a snowboy's large snowflake
+ *  (`sf:<person>:<b|t>`, the day's one for building, the day's one for talking: contract/snow.ts) its person alone,
+ *  anything else anyone. The room refuses the rest. @public (relay/, island/FruitTree.svelte) */
+export const pickMaySend = (who: Who, id: string): boolean => {
+  const own = id.startsWith('fr:') ? 'fr' : id.startsWith('sf:') ? 'sf' : null;
+  return own === null || id.startsWith(`${own}:${who}:`);
+};
 
 /** A point as a page reads a newer build's (intentOf `lax`): two finite numbers, rounded and held within [x0, x1] ×
  *  [z0, z1] (an extent widened since this build: the villager at its edge, not left where it was last heard), else

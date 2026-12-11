@@ -732,6 +732,12 @@ describe('the shared world (docs/backend.md#shared-world)', () => {
     expect(b.sent.map((m) => m.kind)).toEqual(['pick']);
     say(b, { kind: 'pick', id: 'fr:B:gold', what: 'fruit:gold', at: [150, 40] });
     expect(a.sent.at(-1)).toMatchObject({ kind: 'pick', id: 'fr:B:gold', who: 'B' });
+    // a snowboy's large snowflake (contract/snow.ts): the person's own claim alone
+    a.sent = [];
+    say(b, { kind: 'pick', id: 'sf:A:t', what: 'large-snowflake', at: [150, 40] });
+    expect(a.sent).toEqual([]);
+    say(b, { kind: 'pick', id: 'sf:B:t', what: 'large-snowflake', at: [150, 40] });
+    expect(a.sent.at(-1)).toMatchObject({ kind: 'pick', id: 'sf:B:t', who: 'B' });
   });
 
   it('keeps the world while the partner is away, and replays it to a phone that opens later', () => {

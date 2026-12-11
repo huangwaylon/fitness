@@ -28,6 +28,7 @@ import { isBirth, isSex } from './profile.ts';
 import { lookPrefOk, lookPrefRead, savedLooksOk } from './look.ts';
 import { DAY_MS, localDateAt, nextDay } from './tokyo.ts';
 import { farmOf } from './farm.ts';
+import { snowboyOf } from './snow.ts';
 import { CHECK_PAST_DAYS, checkOf, checkSlot } from './checks.ts';
 import { finSlot, isFinType } from './finSlot.ts';
 import type { LocalDate, ShopItemId, Who } from '../types.ts';
@@ -149,6 +150,9 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
     case 'inbody':
       // an InBody sheet (contract/bodyEst.ts): the admin's only (relay/src/store.ts inbody), as a correction
       return false;
+    case 'snowboy':
+      // a winter day's snowboy (contract/snow.ts: its day yesterday to tomorrow, the perfect verdict right)
+      return snowboyOf(d, now) !== null;
     case 'room_save': {
       // a room's saved arrangement or its slot emptied (contract/roomSave.ts: its name already clean), its `at` as decor's
       const op = roomSaveOf(d);
@@ -271,6 +275,7 @@ export function prefTaken(key: unknown, v: unknown): boolean {
  *   trail's slug (the latest to arrive wins);
  * - a `food` op: its entry's id, a `food_repeat` op its repeat's, a `food_recipe` op its recipe's, a `food_custom` op
  *   its custom food's (`foodAccept` decides whether it replaces);
+ * - a `snowboy`: its id, one a day (contract/snow.ts: the latest to arrive wins);
  * - a `room_save`: its room and slot (the latest to arrive wins, contract/roomSave.ts);
  * - a `check`: its sender, day and check (contract/checks.ts: the latest wins);
  * - a `fin_e`, a `fin_t`: its id; the `fin_c` its one slot (contract/finance.ts finSlot: the latest to arrive wins; a
@@ -304,6 +309,8 @@ export function eventSlot(type: EventType | string, sender: Who, subject: Who, d
       return typeof d.p === 'string' ? `farm_water|${d.p}` : null;
     case 'room_save':
       return roomSaveSlot(d);
+    case 'snowboy':
+      return typeof d.id === 'string' ? `snowboy|${d.id}` : null;
     case 'check':
       return checkSlot(sender, d);
     case 'inbody':

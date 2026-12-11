@@ -47,6 +47,10 @@ const REVS: Record<number, { fp: string; note: string }> = {
   6: {
     fp: 'c9877d5afbfd',
     note: 'the snowball throw (2026-12-11, docs/design.md "Snowballs"): `snow` {to, s}, presence only (never kept, acked or replayed), one a person each SNOW_GAP_MS. An older page drops it (an unknown kind): the throw isn\'t seen there, nothing else changes; no COMPAT'
+  },
+  7: {
+    fp: '1cd79c878a20',
+    note: 'a snowboy\'s large snowflake (2026-12-11, contract/snow.ts): pickMaySend keeps a `pick` of `sf:<person>:…` to that person, as a goal fruit\'s. An older page never sends one; the room refuses another\'s; no COMPAT'
   }
 };
 

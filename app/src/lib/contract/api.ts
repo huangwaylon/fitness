@@ -10,7 +10,7 @@ export type { PersonId, Who };
 
 /** The event types the server accepts and the model reads (anything else is refused with `bad_request`). Every
  *  finance type starts with `fin_` (contract/finance.ts FIN_TYPES; members only: contract/guest.ts keys on the prefix). */
-export const EVENT_TYPES = ['spend', 'spend_void', 'harvest', 'pref', 'find', 'tally', 'island', 'decor', 'board', 'food', 'food_repeat', 'food_recipe', 'food_custom', 'sell', 'buy', 'tally_back', 'listen', 'pack', 'pack_chk', 'pack_reset', 'trip_note', 'wtask', 'wdone', 'wconf', 'wnote', 'farm', 'buy_starts', 'wet', 'farm_water', 'room_save', 'eflag', 'eflag_done', 'sg_reward', 'shop_adjust', 'check', 'inbody', 'todo', 'hike', 'hike_trk', 'hike_start', 'hike_pic', 'hike_cover', 'fin_e', 'fin_t', 'fin_c', 'fin_b', 'fin_r'] as const;
+export const EVENT_TYPES = ['spend', 'spend_void', 'harvest', 'pref', 'find', 'tally', 'island', 'decor', 'board', 'food', 'food_repeat', 'food_recipe', 'food_custom', 'sell', 'buy', 'tally_back', 'listen', 'pack', 'pack_chk', 'pack_reset', 'trip_note', 'wtask', 'wdone', 'wconf', 'wnote', 'farm', 'buy_starts', 'wet', 'farm_water', 'room_save', 'eflag', 'eflag_done', 'sg_reward', 'shop_adjust', 'check', 'inbody', 'todo', 'hike', 'hike_trk', 'hike_start', 'hike_pic', 'hike_cover', 'fin_e', 'fin_t', 'fin_c', 'fin_b', 'fin_r', 'snowboy'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /**

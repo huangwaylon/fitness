@@ -59,6 +59,7 @@ clock (`decor`, `board`, `food*`, `pack*`, `w*`) are refused past `AHEAD_MS` (a 
 | `hike`, `hike_trk`, `hike_start` | `hike.ts`, `hikeStart.ts` | [hiking.md](hiking.md) |
 | `hike_pic`, `hike_cover` | `hikePic.ts` | [hiking.md](hiking.md#photos); another's removal `forbidden`; `hike_pic full` past 300 a person (meta `hpic_live`, kept by each op, recounted after a load or the 03:00 sweep) |
 | `check` | `checks.ts` | [daily checks](design.md#daily-checks) |
+| `snowboy` | `snow.ts` | [snowballs](design.md#snowballs): one a day (`sb-<d>`), the perfect verdict checked |
 | `fin_e`, `fin_t`, `fin_c`, `fin_b`, `fin_r` | `finance.ts` | [finance.md](finance.md#the-record): members only, `fin_b`, `fin_r` owner only (`FIN_AUDIENCE`) |
 
 <a id="pref"></a>**`pref`** `{key, value, person?}` (`PREF_KEYS`): cosmetic (`locale`, `villager*`, `look`, `menu*`,

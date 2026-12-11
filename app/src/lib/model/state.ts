@@ -17,6 +17,7 @@ import { hikeCoverOf, hikePicRowOf, type HikeCoverOp, type HikePicEntry } from '
 import { goalFallback, goalKeysOf, goalOfKey, GOALS, isGoalValue, type DailyGoalId, type LatestGoalKey } from '#lib/contract/goals.ts';
 import { tentFavsOk, tentOpOf, type TentEntry } from '#lib/contract/tent.ts';
 import { roomSaveOf, type RoomSaveOp } from '#lib/contract/roomSave.ts';
+import { snowboyOf, type SnowboyOp } from '#lib/contract/snow.ts';
 import { isRoomScope, layoutOpOf, type LayoutEntry } from '#lib/contract/layout.ts';
 import { shopRowOf, type LedgerEvent, type ShopRowAt } from '#lib/contract/shop.ts';
 import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
@@ -125,6 +126,9 @@ export interface State {
   /** The rooms' saved arrangements (`room_save`: contract/roomSave.ts), in server order: a slot's last row is it. Never
    *  read by the economy. */
   roomSaves: (RoomSaveOp & { who: Who })[];
+  /** The snowboys (`snowboy`: contract/snow.ts), in server order, their builder's: a day's last row is it. Never read by
+   *  the economy. */
+  snowboys: (SnowboyOp & { who: Who })[];
   /** The bulletin board (`board`: each post's ops, contract/board.ts), in server order, a queued one marked `queued`;
    *  the posts are their fold (components/board/posts.svelte.ts). Never read by the economy. */
   board: BoardRow[];
@@ -359,6 +363,7 @@ function reduceAll(r: SnapshotRows, rev: string | null, queued?: ReadonlySet<str
     tent: [],
     layout: [],
     roomSaves: [],
+    snowboys: [],
     board: [],
     pack: [],
     wedding: [],
@@ -673,6 +678,10 @@ const ON_EVENT: Record<Exclude<EventType, RawEvent>, OnEvent> = {
     const op = checkOf(d);
     if (op) put(s, 'checks', { ...op, at, person });
   }),
+  snowboy(s, person, _at, d) {
+    const op = snowboyOf(d);
+    if (op) put(s, 'snowboys', { ...op, who: person });
+  },
   room_save(s, person, _at, d) {
     const op = roomSaveOf(d);
     if (op) put(s, 'roomSaves', { ...op, who: person });

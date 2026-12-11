@@ -1,5 +1,5 @@
 {
-  "version": 64,
+  "version": 65,
   "files": {
     "bridges/stone-front": {
       "path": "bridges/stone-front.webp",
@@ -1968,6 +1968,12 @@
       "w": 96,
       "h": 96,
       "source": "nh:Layout_FtrIcon_FtrFossilFirstMammal"
+    },
+    "finds/large-snowflake": {
+      "path": "finds/large-snowflake.webp",
+      "w": 96,
+      "h": 96,
+      "source": "nh:Layout_MenuIcon_SnowCrystalLarge"
     },
     "finds/large-star-fragment": {
       "path": "finds/large-star-fragment.webp",

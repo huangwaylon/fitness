@@ -330,5 +330,6 @@ export const SELL: Readonly<Record<string, number>> = {
   "goods:sugarcane-start": 4,
   "goods:potato-start": 4,
   "goods:carrot-start": 4,
-  "goods:pumpkin-start": 4
+  "goods:pumpkin-start": 4,
+  "goods:large-snowflake": 125
 };
