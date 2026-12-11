@@ -419,8 +419,11 @@ test('the poll: every 60 s while touched in the last 3 minutes, then it stops', 
 
 /** The buttons and fields under `root` drawn under 44 tall (an ::after hit counted), the text under 13 px (the
  *  visually hidden text aside). */
-const undersized = (page: Page, root: string) => page.evaluate((root) => {
+const undersized = (page: Page, root: string) => page.evaluate(async (root) => {
   const box = document.querySelector(root)!, small: string[] = [], tiny: string[] = [];
+  // (measured at rest: a sheet's control read mid-transition (scaled, 43.6 px for its 44) was "small" at random: gate
+  // run 48896726469's 閉じる; the endless ones never end, left out)
+  await Promise.all(box.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})));
   for (const e of box.querySelectorAll('button, input')) {
     const r = e.getBoundingClientRect(), a = getComputedStyle(e, '::after');
     const hit = a.position === 'absolute' ? r.height - parseFloat(a.top) - parseFloat(a.bottom) : r.height;
