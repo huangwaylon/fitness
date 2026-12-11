@@ -539,6 +539,25 @@ export async function contentHash(buf: BufferSource): Promise<string> {
   return hex(d.subarray(0, 8));
 }
 
+/** The static files the install's record (`key`) lacks (one fetch that failed then), fetched now and recorded: true once
+ *  the record names them all. Else the shell stayed short for the whole build, its older shell never dropped
+ *  (index.ts dropOlder: hundreds of Cache API entries more for a cold worker's first read; review T3-05). */
+export async function topUpStatics(files: readonly StaticFile[], cache: Pick<Cache, 'put' | 'match'>, net: (path: string) => Promise<Response>, key: string): Promise<boolean> {
+  const rec = ((await (await cache.match(key))?.json().catch(() => null)) ?? null) as Record<string, string> | null;
+  if (!rec) return false;
+  const missing = files.filter((f) => !(f.path in rec));
+  if (!missing.length) return true;
+  await Promise.allSettled(missing.map(async ({ path }) => {
+    const res = await net(path);
+    if (!res.ok) return;
+    const got = await contentHash(await res.clone().arrayBuffer());
+    await cache.put(path, res);
+    rec[path] = got;
+  }));
+  await cache.put(key, new Response(JSON.stringify(rec), { headers: { 'content-type': 'application/json' } }));
+  return files.every((f) => f.path in rec);
+}
+
 /**
  * An install's static files (the art, the manifest, the trails' tracks: ~300, unhashed names): one an older shell holds
  * at the build's hash (that shell's STATIC_HASHES) is copied, the rest fetched (`net`: past the HTTP cache), each on its

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onPutFail, artEvict, ART_CAP_BYTES, ART_CAP_N, ART_KEEP_MS, copyChunks, dedupeShells, fetchKeep, SHELLS_KEPT, SHELLS_UNSURE, liveShells, FOOD_IMG_CAP_N, TILE_CAP_N, TILE_CAP_BYTES, marked, netLog, bigFetchName, BIG_FETCH, checkShell, checkLog, CHECK_MS, FRESH_MS, freshNow, fromOlder, contentHash, installStatics, STATIC_HASHES, MAP_META_CACHE, saveFetch, PRECACHED_FONTS, bytesEvict, carried, carryPlan, isGuidePhoto, isTileJson, carriedNameOf, keepable, PAK_UNUSED_MS, ROOM_UNUSED_MS, ROOM_CAP_N, staleFonts, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, ROOM_CAP_BYTES, ROOM_KEEP_MS, foodFetch, FOOD_CACHE, foodImgEvict, foodImgFetch, foodImgStale, FOOD_IMG_CAP_BYTES, isDecorArt, isFoodImg, isAudio, isFoodData, fetchShared, isMusic, isShellOf, keepShell, lruEvict, olderDroppable, olderShells, precachable, roomEvict, roomFiles, staleCaches, staleFood, staleUse, warmable, WARM_MAX, type RoomIndex } from './caches.ts';
+import { topUpStatics, onPutFail, artEvict, ART_CAP_BYTES, ART_CAP_N, ART_KEEP_MS, copyChunks, dedupeShells, fetchKeep, SHELLS_KEPT, SHELLS_UNSURE, liveShells, FOOD_IMG_CAP_N, TILE_CAP_N, TILE_CAP_BYTES, marked, netLog, bigFetchName, BIG_FETCH, checkShell, checkLog, CHECK_MS, FRESH_MS, freshNow, fromOlder, contentHash, installStatics, STATIC_HASHES, MAP_META_CACHE, saveFetch, PRECACHED_FONTS, bytesEvict, carried, carryPlan, isGuidePhoto, isTileJson, carriedNameOf, keepable, PAK_UNUSED_MS, ROOM_UNUSED_MS, ROOM_CAP_N, staleFonts, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, ROOM_CAP_BYTES, ROOM_KEEP_MS, foodFetch, FOOD_CACHE, foodImgEvict, foodImgFetch, foodImgStale, FOOD_IMG_CAP_BYTES, isDecorArt, isFoodImg, isAudio, isFoodData, fetchShared, isMusic, isShellOf, keepShell, lruEvict, olderDroppable, olderShells, precachable, roomEvict, roomFiles, staleCaches, staleFood, staleUse, warmable, WARM_MAX, type RoomIndex } from './caches.ts';
 
 describe('service worker cache generations', () => {
   const keep = ['island-fonts-v1', 'island-villagers-v1'];
@@ -1152,5 +1152,25 @@ describe('a background cache write that fails is counted (swallow:sw.put), never
     await Promise.all(kept);
     expect([await res.text(), failed]).toEqual(['a', 1]);
     onPutFail(() => {});
+  });
+});
+
+describe('a static file the install missed (topUpStatics)', () => {
+  it('fetched and recorded later: the record whole (its older shell may go); still failing: false, the record as it was plus what came', async () => {
+    const m = new Map<string, Response>();
+    const cache = { match: async (k: string) => m.get(k)?.clone(), put: async (k: string, r: Response) => void m.set(k, r) };
+    const KEY = 'https://x/__statics';
+    m.set(KEY, new Response(JSON.stringify({ 'a.webp': 'ha' })));
+    const files = [{ path: 'a.webp', hash: 'ha' }, { path: 'b.webp', hash: 'hb' }, { path: 'c.webp', hash: 'hc' }];
+    let up = { 'b.webp': true, 'c.webp': false } as Record<string, boolean>;
+    const net = async (p: string) => (up[p] ? new Response(`body ${p}`) : new Response('', { status: 503 }));
+    expect(await topUpStatics(files, cache, net, KEY)).toBe(false);
+    expect(Object.keys(await m.get(KEY)!.clone().json())).toEqual(['a.webp', 'b.webp']);
+    up = { 'c.webp': true };
+    expect(await topUpStatics(files, cache, net, KEY)).toBe(true);
+    expect(await m.get('c.webp')!.clone().text()).toBe('body c.webp');
+    expect(await topUpStatics(files, cache, async () => { throw new Error('not asked'); }, KEY), 'whole: nothing fetched').toBe(true);
+    m.delete(KEY);
+    expect(await topUpStatics(files, cache, net, KEY), 'no record (no shell at the install): not whole').toBe(false);
   });
 });

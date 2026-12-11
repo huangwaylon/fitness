@@ -12,7 +12,7 @@ import { fetchWithin, netOrSaved } from './netFallback.ts';
 import { savedFile } from '../lib/offline/store.ts';
 import { swCounter, SW_COUNTS_CACHE } from './counts.ts';
 import { HIKE_PHOTO_PENDING, isOwnPhotoUrl, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING, ownPhotoEvict, ownPhotoFetch } from './caches.ts';
-import { artEvict, foodImgEvict, fetchKeep, onPutFail, MAP_META_CACHE, PHOTO_CAP_BYTES, PHOTO_FRESH_MS, TILE_CAP_BYTES, TILE_CAP_N, TILE_FRESH_MS, LIVE_KEY, liveShells, bytesEvict, carried, SAVE_HEADER, saveFetch, carryPlan, isGuidePhoto, isTileJson, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, FOOD_CACHE, foodImgFetch, ENGLISH_CACHE, englishFetch, isEnglishData, isFoodImg, placePicEvict, offlineMiss, isPlacePic, placePicFetch, ROOM_INDEX, SHELL, foodFetch, roomEvict, roomFiles, type RoomIndex, isAudio, isShellOf, fetchShared, staleFonts, isFoodData, isCritterArt, isDecorArt, isFont, isRoomAsset, isVillagerArt, installStatics, copyChunks, dedupeShells, keepShell, marked, netLog, type Steps, checkShell, checkLog, CHECK_MS, type Checked, freshNow, fromOlder, FRESH_KEY, STATIC_HASHES, type StaticFile, lruEvict, olderDroppable, olderShells, precachable, staleCaches, staleUse, warmable } from './caches.ts';
+import { artEvict, foodImgEvict, fetchKeep, onPutFail, MAP_META_CACHE, PHOTO_CAP_BYTES, PHOTO_FRESH_MS, TILE_CAP_BYTES, TILE_CAP_N, TILE_FRESH_MS, LIVE_KEY, liveShells, bytesEvict, carried, SAVE_HEADER, saveFetch, carryPlan, isGuidePhoto, isTileJson, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, FOOD_CACHE, foodImgFetch, ENGLISH_CACHE, englishFetch, isEnglishData, isFoodImg, placePicEvict, offlineMiss, isPlacePic, placePicFetch, ROOM_INDEX, SHELL, foodFetch, roomEvict, roomFiles, type RoomIndex, isAudio, isShellOf, fetchShared, staleFonts, isFoodData, isCritterArt, isDecorArt, isFont, isRoomAsset, isVillagerArt, installStatics, topUpStatics, copyChunks, dedupeShells, keepShell, marked, netLog, type Steps, checkShell, checkLog, CHECK_MS, type Checked, freshNow, fromOlder, FRESH_KEY, STATIC_HASHES, type StaticFile, lruEvict, olderDroppable, olderShells, precachable, staleCaches, staleUse, warmable } from './caches.ts';
 import { isMoneyWorker, startMoney } from './money.ts';
 
 if (isMoneyWorker(self.location.href)) startMoney(self, version);
@@ -237,8 +237,8 @@ function island(): void {
     if (!olds.length) return;
     const shell = await caches.open(CACHE);
     if (!(await shell.match(SCOPE))) return;
-    const rec = (await (await shell.match(new URL(STATIC_HASHES, self.registration.scope).href))?.json().catch(() => null)) as Record<string, string> | null;
-    if (!rec || STATICS.some((f) => !(f.path in rec))) return;
+    // (a static file the install missed fetched now: else this shell stays short and the older one kept all build long)
+    if (!(await topUpStatics(STATICS, shell, (p) => fetch(fresh(p)), new URL(STATIC_HASHES, self.registration.scope).href))) return;
     const live = await openShells(keys);
     if (!live) return;
     const own = new Set((await shell.keys()).map((r) => r.url));
