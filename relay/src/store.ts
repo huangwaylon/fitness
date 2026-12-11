@@ -376,10 +376,9 @@ export class StoreCore {
     // SNAPSHOT_KINDS; members only, route): no metrics, wallets or ledgers. A kind picks the rows; rowsFor still decides each
     if (body.kinds !== undefined && !(typeof body.kinds === 'string' && Object.hasOwn(SNAPSHOT_KINDS, body.kinds))) return fail('bad_request');
     // every row but, for the guest, the body data (contract/guest.ts rowsFor)
-    // (the stored ledgers' parts changed after `since`, all on a first fetch, ledger.ts, the かいがら among them (`hp`:
-    // the phones' number; the `wallets` beside them went 2026-12-11, every build in use reading these): on a paged fetch's last page,
-    // read with its rows, so a part is never older than a row the fetch brought; always there, if empty: a reply
-    // without it is an older relay's, and the phones fold the rows again)
+    // (the stored ledgers' parts changed after `since`, all on a first fetch, ledger.ts, the かいがら among them (`hp`,
+    // the phones' only number for it): on a paged fetch's last page, read with its rows, so a part is never older than a
+    // row the fetch brought; always there, if empty: a reply without it is an older relay's, and the phones fold the rows)
     const ledgers = (): Rec => {
       // (and the stored field, when it changed since or isn't the one the phone holds, `fseq`: ledger.ts fieldWire)
       const field = this.ledger.fieldWire(since, fseq);
