@@ -38,7 +38,7 @@ Other workflows (none gates a deploy):
 
 | Workflow | When | What |
 |---|---|---|
-| *e2e logic full* (`e2e-logic-full.yml`) | after each deploy | `e2e-render` (advisory); `coverage` (`contract/`, `sync/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`); `timings` (`npm run e2e:timings`) |
+| *e2e logic full* (`e2e-logic-full.yml`) | after each deploy | `e2e-render` (advisory); `coverage` (`contract/`, `sync/`, `offline/`, `service-worker/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`); `timings` (`npm run e2e:timings`) |
 | *e2e WebKit* (`e2e-webkit.yml`) | 07:00 and 19:00 Tokyo (its-bot dispatches; the schedule is the backstop), on demand | every logic test in macOS WebKit (5 shards × 2 workers, 60 s a test, one Linux build); a shard the macOS pool never started runs once more after the rest; red → the `Ops: flake: webkit tier` issue |
 | *e2e flake hunt* (`e2e-flake-hunt.yml`) | nightly | WebKit as an iPhone 15, logic tier ×3, no retries; failures to the `flake` issue (`scripts/flake-why.ts`) |
 
