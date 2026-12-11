@@ -11,11 +11,15 @@ An append-only log with slots (a later row replaces the earlier). `IslandStore` 
 authenticates, checks shapes, stamps `at`, appends; the client derives every number. Actions are `event` rows from a
 persisted queue; health data comes from each phone's Shortcut (`ingest`). Workers AI routes have day caps
 (`STT_DAY_MAX`, `GRADE_DAY_MAX`; `STT_OFF` / `GRADE_OFF` `"1"` turns one off).
-<a id="pictures"></a>**Pictures** (`relay/src/img.ts`): phone-made JPEG / WebP without Exif, named by the first 128
-bits of their SHA-256 (a capability, never logged); read keyless (`GET /img/<id>`, `/himg/<id>`, a year's private
-cache), sent by `POST` with a key under a role's day cap. `food_img` (マイ食品: 384 px square, ≤ 64 KB, 100 a person,
-`IMG_DAY_MAX` 30); `hike_img` (トレイル's photos: ≤ 1600 px, ≤ 1 MB, 600 a person, `HIMG_DAY_MAX` 300). The person's
-cap reads `img_count`; the 03:00 sweep drops pictures no op names after an hour and recounts. `food_img` rides in the dump, `hike_img` in its own bundles
+<a id="pictures"></a>**Pictures** (`relay/src/img.ts`): phone-made JPEG / WebP without Exif, named by 128 bits of their
+SHA-256 (a capability, never logged); read keyless (`GET /img/<id>`, `/himg/<id>`), sent with a key under a day cap.
+
+| Table | Size | Per person | Day cap |
+|---|---|---|---|
+| `food_img` (マイ食品) | 384 px square, ≤ 64 KB | 100 | `IMG_DAY_MAX` 30 |
+| `hike_img` (トレイル) | ≤ 1600 px, ≤ 1 MB | 600 | `HIMG_DAY_MAX` 300 |
+
+The 03:00 sweep drops pictures no op names after an hour. `food_img` rides in the dump, `hike_img` in its own bundles
 ([runbook §6](ops/runbook.md#6-backups)).
 
 <a id="tabs"></a>
@@ -83,10 +87,9 @@ relay first. **The look** ([players.md](players.md), `contract/look.ts`): `look`
 | `cal_*` | 予定調整カレンダー: [below](#calendar-api) | |
 | `paircode` / `pairredeem` / `finlog` | the money's ([finance](finance.md#api)): a code redeems for the member's own key; `snapshot` `kinds: 'fin'` its rows alone | |
 
-<a id="calendar-api"></a>**予定調整カレンダー** (`contract/calendar.ts`, any key): `cal_list` `{}` → `{ok, cals}` (+ `n`,
-`share`); `cal_get` `{id}` → `{ok, cal, marks, share}`; `cal_save` `{id?, upd?, title, months, members}` (new: its link
-too; edit: `upd` must match) → `{ok, cal, share}`; `cal_del` `{id}` (its links too) → `{ok}`; `cal_mark` `{id, m, c}`
-→ `{ok, data}`. Refusals: `bad_request`, `detail` `gone` · `stale` · `cap` · `bad` · a draft problem.
+<a id="calendar-api"></a>**予定調整カレンダー** (any key): `cal_list`, `cal_get`, `cal_save` (an edit's `upd` must match;
+a new one makes its link), `cal_del` (its links too), `cal_mark`; shapes and refusals in `contract/calendar.ts` and
+`relay/src/calendar.ts`.
 
 <a id="groups"></a>A **group** (the shop's 全部, a room's change) commits all or none (`detail: 'group'`). **Keys:**
 `KEY_A`, `KEY_B`, `KEY_C` (guest `G`), one per person (お金's pairing hands out the same), constant-time;
@@ -110,22 +113,17 @@ promoted ([runbook §9](ops/runbook.md#9-the-record)). All-zero activity = no Wa
 60 days; the record keeps every Health row.
 
 ### Write queue
-`sync/queue.ts` (header): `island.queue`, sent in order in `events` batches, halved when the relay refuses a whole
-batch. An event failing `PARK_AFTER` times is parked (`queue.poison`, counted on the sync pill, never dropped); held
-events (`holdMs`, undo) wait; `bad_request` / `too_large` drop with a message; `unauthorized` → pairing; others back
-off. `store/view.ts composeModel` shows queued events at once; かいがら is the cached [ledger](#the-ledger) plus unsent
-rows. Its server-clock `now` is never before a row the phone holds (else an acked event's row, `addOwnRows`, reads as
-not yet made). Two tabs share the queue: a flush holds the `island.queue` Web Lock (where there is one; a hide's
-keepalive takes none); /money flushes only its `fin_*` events ([finance](finance.md#the-phone)). Callers overlapping a
-flush (`store/live.ts`) wait for it and one trailing flush.
+`sync/queue.ts`: `island.queue`, sent in order in `events` batches (halved when the relay refuses a whole batch).
+- An event failing `PARK_AFTER` times is parked (`queue.poison`, counted on the sync pill), never dropped; held events
+  (`holdMs`, undo) wait.
+- `bad_request` / `too_large` drop with a message; `unauthorized` → pairing; others back off.
+- `store/view.ts composeModel` shows queued events at once; かいがら is the cached [ledger](#the-ledger) plus unsent rows.
+- Two tabs share the queue: a flush holds the `island.queue` Web Lock; /money flushes only its `fin_*` events.
 
 <a id="live-sync"></a>
 ### When it syncs
-Launch, show (≤ every 30 s), a sync tap, `online`, and the relay's `changed` ([Push](#push)): flush, then fetch (a
-`welcome` whose `rec` is cached only flushes). Failed fetches retry (`FAIL_RETRY_MS`); a request caught by a hide is
-resent on return (`AGAIN_ON_RESUME`). One socket per device and tab (4002 replaces it); its backoff restarts only
-after a socket lived 30 s past its welcome (`STABLE_MS`). A second tab's snapshot-cache save makes the next save
-rewrite every segment.
+Launch, show (≤ every 30 s), a sync tap, `online`, and the relay's `changed` ([Push](#push)): flush, then fetch.
+Retries and the socket's backoff: `store/live.ts`, `sync/live.ts`. One socket per device and tab (4002 replaces it).
 
 <a id="the-record"></a>
 ## The record
@@ -141,7 +139,7 @@ rewrite every segment.
   stepped by each op in its transaction, never below 0 (`hp`'s `h` is the phones' かいがら); `ledger_log` 60 days; `ledgercheck` at 03:00. `F|field` folds
   the `farm` rows (meta `farm|t6h` names the rules), sent when changed or `seq` ≠ the phone's `fseq`, and with every
   `farm` ack. A refused `farm` says its first op's reason; dropped ops log `farm.refused`.
-- **Snapshot size:** a year of three is ~50–100k rows (3–6 MB), so it is paged (`storeRows.ts` rowsPage).
+- **Snapshot size:** a year of three is ~50–100k rows (3–6 MB), so it is paged.
 - **Restore:** `/api` is `unavailable` until the restart; a new epoch ([runbook §6](ops/runbook.md#6-backups)).
 
 ## Live relay
@@ -190,18 +188,14 @@ may see); the phone refreshes after `PUSH_GATHER_MS`. Web Push for やること:
 `VAPID_PRIVATE`.
 
 ## Service worker
-`app/src/service-worker/` (rules, cache bounds: `caches.ts`), registered late (`swLate.ts`). A page takes a deploy
-only at a safe moment (`ui-state/update.svelte.ts`): back after 5 min away, before its first touch, nothing in hand;
-on a `COMPAT` break or a lost chunk also as it hides. A worker change must serve the previous build's page. Deploys
-keep older builds' hashed files 3 days (`scripts/deploy-keep.ts`). Navigations serve the cached shell, checked behind
-(`checkShell`; `SHELLS_KEPT`). Where things are kept:
-- Cache API: shells, audio, food data, English, fonts.
-- IndexedDB (`blobCache.ts`): models, art, tiles, photos.
-- The saved map areas: their own IndexedDB store (`lib/offline/store.ts`, `island-offline`); the worker reads it
-  first (`savedFile`).
-
-A feature chunk gives up on the network after 10 s (`netFallback.ts`). What was shown once reads offline
-(`e2e/offline.spec.ts`); precache cap `scripts/load-budget.ts PRECACHE`.
+`app/src/service-worker/` (cache bounds: `caches.ts`), registered late (`swLate.ts`).
+- **Updates** (`ui-state/update.svelte.ts`): a page takes a deploy only at a safe moment: back after 5 min away, before
+  its first touch, nothing in hand; on a `COMPAT` break or a lost chunk also as it hides. A worker change must serve the
+  previous build's page; deploys keep older hashed files 3 days (`scripts/deploy-keep.ts`).
+- **Stores:** the Cache API holds shells, audio, food data, English, fonts; IndexedDB (`blobCache.ts`) models, art,
+  tiles, photos; the saved map areas have their own (`lib/offline/store.ts`).
+- What was shown once reads offline (`e2e/offline.spec.ts`); a chunk with no copy gives up after 10 s
+  (`netFallback.ts`).
 
 ## Tests
 `relay/test/` (node:sqlite); the app's queue, cache, sync and store tests; `GOLDEN_UPDATE=1`; `npm run bench`

@@ -16,10 +16,8 @@ person's wallet, spent on two treats. Japanese first, English per person.
 - **Principles:** zero required taps a day; both see all data; only opt-in notifications; reduced motion only for the
   sheets and levels ([Navigation](#navigation)) and お金.
 
-Code map: [architecture.md](architecture.md#code-layout) (`deps.test.ts` enforces import direction). Helpers: `lazy`
-(`ui-state/reload.ts`), `quiet()` (`lib/quiet.ts`), `lib/math.ts`, `staticUrl()`, last-writer-wins maps
-(`store/synced.svelte.ts`). <a id="maps"></a>**Maps:** controls, status and location dot in `components/map/`;
-features import it, not each other.
+Code map: [architecture.md](architecture.md#code-layout) (`deps.test.ts` enforces import direction).
+<a id="maps"></a>**Maps:** controls, status and location dot in `components/map/`; features import it, not each other.
 
 ## Simplicity rules
 - No app tab bar: 島, the health popup and the menu's sheets.
@@ -123,71 +121,48 @@ both tap, the week's recap. **Pair** (`routes/pair`): paste the key or open a `#
 ### Navigation
 One rule app-wide (`ui/nav.test.ts`; its v2 rules list the files still breaking them).
 
-- **‹ and ✕** (`ui/NavBar`, 48px, solid, no blur). ‹ sits top-left only when there is a level below (`depth`,
-  `onback`) and goes one step back, to exactly where you came from. ✕ sits top-right always and closes the whole
-  presentation (in a paper sheet: that sheet). The two are never swapped or one handler, お金 included.
-- **The bar:** each level's title is 18/700, centred, one line, ellipsized. Tools: a top level ≤ 2 + ✕, a level ≤ 1
-  + ✕, more in ⋯; お金's band 3 (＋ ↻ ⚙). Scrolled: a dashed stitch under the bar.
-- **Every other way out is ‹ or ✕:** Esc = ‹ while ‹ shows, else ✕ (what's open inside closes first: a popover's
-  `dismiss` stopEsc, `ondismiss`). Paper sheets only: the backdrop and a drag down from the title bar = ✕ (a confirm's:
-  キャンセル); no grabber but お金's.
-- **Routes and rooms:** the labelled pill (`NavButton kind="back" text=`, 「‹ しま」), no ✕. Out through
-  `ui-state/leave.ts`: `history.back()` when entered from the island, else the island replaces the entry, then
-  `restore`. No per-level history in the app (the viewer's levels excepted).
-- **Names:** ‹ is 「〇〇に戻る」 "Back to …" (`backTo`, the level below's title); a page's ✕ 「〇〇を閉じる」 (`closes`);
-  a paper sheet's 閉じる. A push focuses the new level's heading, a pop what opened it (`ui-state/levels.svelte.ts`
-  NavLevels).
-- **Buttons:** `ui/NavButton` (`.disc`, 32 in 44). Over a map or the world, `float` (`--disc-world` 44 in 48 at the
-  object's edge, `--sh-float`; top `--hud-top`, sides `--chrome-x` past the safe area). No words but the title.
-- **Tabs:** `TabBar` for sibling sections, `Segmented` for views of one content. The same bar tools on every tab; 設定
-  is a ⚙'s level, never a tab. The shown tab is kept for the session (`ui-state/tabs.svelte.ts` rememberTab; a
-  lazySheet's ask read once, `take()`). A tap on the shown tab scrolls to the top.
-- **Forms and confirms:** a form is ✕ + one verb in the slim footer bar (Sheet `verb`: 48 with its padding, above the
-  keyboard, the verb at its end; no キャンセル, no big card). A hike's form keeps a full footer for 読み込む's spinner.
-  An inline edit is キャンセル + its verb.
-  - **Drafts:** a changed draft asks once on any way out (「入力した内容を破棄しますか？」 [編集を続ける] [破棄する]):
-    Sheet `dirty`, `guardForm` (`ui/discard.svelte.ts`), a level's `dirty`. Every Sheet with a text field declares
-    one or `navNoDraft`.
-  - **Confirm or undo, never both:** a confirm (`ConfirmSheet`: no ✕, [キャンセル][verb], titled with the question and
-    its object, never はい / いいえ) only when the act is irreversible, affects someone else, is bulk, or is お金. Else
-    act at once with 取り消す. No tap-twice.
-  - `ActionSheet`: actions + ✕, no キャンセル row; a follow-up replaces it in place (`swap`).
-- **Undo outlives the sheet:** closing never ends the banner; it moves with its time left to the next host (the sheet
-  under, else the shell's), held while focused or touched.
-- **Motion:** full sheets from the island open and close at once. A pushed level comes in from `--nav-shift` (32px)
-  with a fade in 240 ms and leaves the same way in 200 ms. Paper rises in 240 ms, sinks in 200 ms. Under
-  `prefers-reduced-motion` each is a 120 ms crossfade (`styles/tokens.css`).
+- **‹ and ✕** (`ui/NavBar`, 48px, solid): ‹ top-left only with a level below (`depth`, `onback`), one step back to
+  where you came from; ✕ top-right always, closing the whole presentation (a paper sheet: that sheet). Never swapped
+  or one handler, お金 too. Titles 18/700, centred, one line. Tools: a top level ≤ 2 + ✕, a level ≤ 1 + ✕, more in ⋯;
+  お金's band 3 (＋ ↻ ⚙). Scrolled: a dashed stitch under the bar.
+- **Every other way out is ‹ or ✕:** Esc = ‹ while it shows, else ✕ (what's open inside first: `dismiss` stopEsc).
+  Paper sheets only: the backdrop and a drag down from the title bar = ✕; no grabber but お金's. Routes and rooms: the
+  labelled pill (「‹ しま」, `NavButton kind="back"`), out through `ui-state/leave.ts`. No per-level history (the
+  viewer's levels excepted).
+- **Names:** ‹ 「〇〇に戻る」 (`backTo`); a page's ✕ 「〇〇を閉じる」 (`closes`), a paper sheet's 閉じる. A push focuses the
+  new level's heading, a pop what opened it (`ui-state/levels.svelte.ts`).
+- **Buttons:** `ui/NavButton` (`.disc`, 32 in 44); over a map or the world `float` (`--disc-world` 44 in 48). No words
+  but the title.
+- **Tabs:** `TabBar` for sibling sections, `Segmented` for views of one content; the same bar tools on every tab; 設定
+  is a ⚙'s level, never a tab; the shown tab kept for the session (`rememberTab`); a tap on it scrolls to the top.
+- **Forms and confirms:** a form is ✕ + one verb in the slim footer bar (Sheet `verb`; no キャンセル); an inline edit
+  キャンセル + its verb. A changed draft asks once on any way out (「入力した内容を破棄しますか？」; `dirty`, `guardForm`;
+  every Sheet with a text field declares one or `navNoDraft`). A confirm (`ConfirmSheet`: [キャンセル][verb], titled with
+  the question, never はい / いいえ) only when irreversible, affecting someone else, bulk, or お金; else act at once with
+  取り消す. Never both, no tap-twice. `ActionSheet`: actions + ✕; a follow-up replaces it (`swap`).
+- **Undo outlives the sheet:** the banner moves with its time left to the next host.
+- **Motion:** full sheets from the island open and close at once; a level slides `--nav-shift` with a fade (240 ms in,
+  200 out); paper rises 240, sinks 200. Reduced motion: a 120 ms crossfade (`styles/tokens.css`).
 
 ### Unified kit
-One look for every sheet (theme.css; components in `ui/`, shown on `/dev/kit`).
+One look for every sheet: theme.css, components in `ui/` (shown on `/dev/kit`).
 
-- <a id="sizes"></a>**Sizes:** `:is(dialog, .sheet-copy)`: title bar 48, controls 32–36px in a 44px hit, rows 44–52.
-  The world (HUD, menu, rooms, dialogue) keeps the game's sizes.
-- **Type:** `--font-ui` 700 (Zen Maru Gothic), `--font-num` 600 (Fredoka), `--font-body`; sizes 18 · 15 · 13 · 11.
-- **Components:** `Sheet` (`verb`), `NavBar`, `NavButton`, `TabBar`, `Chip`/`ChipRow`, `Segmented`, `Tick`,
-  `StatStrip`, `PhotoBand`, `ProgressBar`, `ActionSheet`, `PhotoPager` (a place's or trail's photos full screen),
-  `LoadError` (one string, 「読み込めませんでした」, its cause in brackets: （オフライン）).
-- **Controls:** `Segmented` picks one of ≤ 6, `.chip` many, `.prow` + `.sw` is on/off, `.btn` a verb; selected = yuzu.
-- **Can't act** (theme.css only, no local look): a `.btn` or `.chip` sunk (a chosen chip keeps its yuzu); a `.disc`'s
-  glyph or an `.icon-btn` faded; a dense card's `button.row` / `summary.row` with soft text.
-- **Small parts:** steppers (‹ › 今日) are `.disc` + Icon 20, 今日 `.disc.pill`; a row's bare ✕/🗑 is `.icon-btn`.
-  A focused text field has the one 3px `--focus` ring (`.input`; `.input-box` round a search's input); お金 uses its
-  accent inside `.fin`.
-- **Heads:** a card's title `.card-title` (18, the `.hcard`'s); a group in a card `.group-head` (15); a section outside
-  the cards `.sec-label`.
-- <a id="rows"></a>**Rows** (two looks only):
-  - **information**: a row in a dense card (`.card.dense > .row`: cream, soft lip, no edge, 44px+, stitched). A topic's
-    rows share one card; a `button.row` / `summary.row` acts in place; a `.btn` may end one.
-  - **a control**: its own `.prow` (cream, the brown edge, 52px, label then a switch, slider, select or chevron; on =
-    yuzu). One that can't act keeps its look: label soft, control faded (never sunk).
-- **The chevron** `.chev` (an empty span): 22 on a control row (`.prow`, 設定's 季節), 18 on an information row, 16/14
-  in けんこう's person Pick. **Folds:** `details.card.dense > summary.row` + `.chev`, or a section's `.sec-label.fold`
-  (a button or summary); the chevron points down, up once open.
-- **Language:** `Segmented` 日本語 | English (/pair; 設定 a select; お金 its own); the viewer's bar 日本 | EN (its title
-  centred at 375); each name carries its `lang`.
-- **Icons:** `ui/Icon` only (24 grid, 2px stroke, `currentColor`); no emoji in chrome; NH art only where named. **The
-  one exception:** the health sheet's switches (`Segmented`'s page variant: 💪 健康 · 🍙 ごはん, 👟 活動 · 🧸 体, ごはん's
-  📝 記録 · 📊 グラフ) carry an emoji before the name, drawn by CSS from `data-emoji` (not in the text or the name).
+- <a id="sizes"></a>**Sizes:** `:is(dialog, .sheet-copy)`: title bar 48, controls 32–36px in a 44px hit, rows 44–52;
+  the world keeps the game's sizes. **Type:** `--font-ui` 700 (Zen Maru Gothic), `--font-num` 600 (Fredoka); 18 · 15 ·
+  13 · 11.
+- **Controls:** `Segmented` one of ≤ 6, `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected = yuzu. Steppers
+  `.disc` + Icon 20; a row's bare ✕/🗑 `.icon-btn`; one 3px `--focus` ring on a text field. `LoadError`'s one string:
+  「読み込めませんでした」（cause）.
+- **Can't act** (theme.css only): a `.btn` or `.chip` sunk; a `.disc` or `.icon-btn` faded; a dense row's text soft.
+- **Heads:** `.card-title` (18), `.group-head` (15), `.sec-label` outside the cards.
+- <a id="rows"></a>**Rows** (two looks only): **information** is a row in a dense card (`.card.dense > .row`, 44px+,
+  stitched; a topic's rows share a card); **a control** its own `.prow` (brown edge, 52px, label then switch, slider,
+  select or chevron). One that can't act: label soft, control faded, never sunk.
+- **The chevron** `.chev`: 22 on a control row, 18 on an information row. **Folds:** `details.card.dense >
+  summary.row` or `.sec-label.fold`; the chevron points down, up once open.
+- **Language:** `Segmented` 日本語 | English; the viewer's bar 日本 | EN; each name carries its `lang`.
+- **Icons:** `ui/Icon` only (24 grid, 2px stroke); no emoji in chrome; NH art only where named. **The one exception:**
+  the health sheet's switches (💪 健康 · 🍙 ごはん, 👟 活動 · 🧸 体, 📝 記録 · 📊 グラフ), emoji drawn by CSS from `data-emoji`.
 
 ## Economy
 Rule `scoring/bells.ts`, on read `model/bells.ts`, values `config/rules.ts` (`RULES`, `STRETCH`), `contract/rules.ts`
@@ -505,12 +480,10 @@ Compact = `(max-height: 700px) or (max-width: 359px)`, tiny = `(max-width: 339px
 320×568.
 
 ## Official art
-NH renders only from `static/art/` via `<OfficialArt>` (a missing file never breaks a screen); WebP, never upscaled.
-Manifest `lib/art.ts`; `scripts/fetch-assets.ts`, NH icons `scripts/nh-icons.ts`; villagers `lib/villagers/roster.ts`;
-Japanese names; one file a picture (`scripts/art-dedupe.ts`, `static-files.test`). **Packed icons**
-(`scripts/art-packs.ts`): clothing, recipes, artworks in `static/art/finds/pack/`, cut by `lib/artPack`, evicted by
-`artEvict`. **The 3D renders** (`scripts/models.ts`): `world/models.json` (feet and box per model), the sprites
-([world3d-assets.md](world3d-assets.md)).
+NH art only from `static/art/` via `<OfficialArt>` (a missing file never breaks a screen); WebP, never upscaled;
+Japanese names; one file a picture (`scripts/art-dedupe.ts`). Manifest and pipeline: `lib/art.ts`, `scripts/art-packs.ts`
+(the ずかん's packed icons), [runbook §7](ops/runbook.md#7-refresh-the-official-art); models
+[world3d-assets.md](world3d-assets.md).
 
 ## Sound
 `lib/sound/`. <a id="sound-settings"></a>**Sound settings** (設定 → サウンド): ミュージック, 効果音, 音量 0–10; off at
