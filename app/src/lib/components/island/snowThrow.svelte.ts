@@ -26,10 +26,10 @@ import { SNOW_GAP_MS } from '#lib/contract/live-protocol.ts';
 import type { Who } from '#lib/types.ts';
 import { throwUi, type Throw } from './throwUi.svelte.ts';
 
-/** The shipped snowball's model (snowballs.svelte.ts: ±4.96 model units × 1.403 across) and the thrown one's size (u). */
-const KEY = 'critters/dung-beetle-ball', MODEL_U = 13.9, BALL_U = 11;
-/** A puff of snow behind the ball this often while it flies (ms). */
-const TRAIL_MS = 70;
+/** The shipped snowball's model (snowballs.svelte.ts: ±4.96 model units × 1.403 across), the thrown one's size (u) and
+ *  its blob of shadow on the ground under it as it flies (radius, u: white on the snow, the shadow is what reads at the
+ *  default zoom; one disc, things3.ts M3 `blob`). */
+const KEY = 'critters/dung-beetle-ball', MODEL_U = 13.9, BALL_U = 14, BLOB_U = 9;
 /** Another's throw heard this late (ms: a page that stalled) is let go; heard after its flight, it only lands. */
 const STALE_MS = 10_000;
 
@@ -41,7 +41,7 @@ export interface ThrowRow { from: string; to: string; mine: boolean; plan: numbe
 export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () => Visitor | undefined; nameOf: (w: Who) => string }): { stop: () => void } {
   const { enabled } = o;
   const stop = $effect.root(() => {
-    const flights = new Map<string, { off: () => void; stop: () => void; trail: ReturnType<typeof setInterval>; land: ReturnType<typeof setTimeout> }>();
+    const flights = new Map<string, { off: () => void; stop: () => void; land: ReturnType<typeof setTimeout> }>();
     const log: ThrowRow[] = [];
     let last = -Infinity, seq = 0;
 
@@ -63,19 +63,28 @@ export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () 
       // (heard late, a hidden page's: landed already)
       if (ago >= ms) return land(to, mine);
       const key = `${from}>${seq++}`, t0 = performance.now() - ago;
-      const at = () => {
-        const k = Math.min(1, (performance.now() - t0) / ms), p = arcAt(hand(from), chest(to.id), lift, k);
-        return [p[0], p[2], p[1] - height(p[0], p[2])] as const;
+      // (each frame of the flight: the ball between the two where they are now, in arrays of its own, nothing made)
+      const pa: [number, number, number] = [0, 0, 0], pb: [number, number, number] = [0, 0, 0], p: [number, number, number] = [0, 0, 0];
+      const out: [number, number, number] = [a[0], a[2], HAND_Y];
+      const put = (q: [number, number, number], id: ActorId, dy: number) => {
+        const [x, z] = livePos(id);
+        (q[0] = x), (q[1] = height(x, z) + dy), (q[2] = z);
       };
-      const off = thing(w, { x: a[0], z: a[2], h: 20, live: at, m3: { key: KEY, id: `snowthrow-${key}`, size: BALL_U / MODEL_U } })();
-      const trail = setInterval(() => ((x, z, l) => fx3d('snow', x, z, l, { size: 0.35 }))(...at()), TRAIL_MS);
+      const at = () => {
+        put(pa, from, HAND_Y);
+        put(pb, to.id, CHEST_Y);
+        arcAt(pa, pb, lift, Math.min(1, (performance.now() - t0) / ms), p);
+        (out[0] = p[0]), (out[1] = p[2]), (out[2] = p[1] - height(p[0], p[2]));
+        return out;
+      };
+      const off = thing(w, { x: a[0], z: a[2], h: 20, live: at, m3: { key: KEY, id: `snowthrow-${key}`, size: BALL_U / MODEL_U, blob: BLOB_U, pop: true } })();
       const end = setTimeout(() => {
         done(key);
         row.flying = false;
         row.hit = true;
         land(to, mine);
       }, ms - ago);
-      flights.set(key, { off, stop: w.moveStart('other'), trail, land: end });
+      flights.set(key, { off, stop: w.moveStart('other'), land: end });
     }
     function done(key: string) {
       const f = flights.get(key);
@@ -83,7 +92,6 @@ export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () 
       flights.delete(key);
       f.off();
       f.stop();
-      clearInterval(f.trail);
       clearTimeout(f.land);
     }
 
@@ -125,7 +133,8 @@ export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () 
       shared.hear((m) => {
         if (m.kind !== 'snow') return;
         const to = targetOf(m.to), from = actorOf(m.who), ago = Math.max(0, shared.serverNow() - m.s);
-        if (from === 'mine' || to.id === from || ago > STALE_MS) return;
+        // (a visitor gone on this phone, or never come: nothing to fly at)
+        if (from === 'mine' || to.id === from || ago > STALE_MS || (to.id === 'visitor' && !o.visitor()?.name)) return;
         turnFrom(from, chest(to.id)[0]);
         setMotion(from, 'throw');
         fly(from, to, ago, false);

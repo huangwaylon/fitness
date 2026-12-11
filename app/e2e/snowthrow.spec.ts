@@ -4,7 +4,7 @@
 // The hold is a finger's own PointerEvents (touch, as e2e/balloon.ts: a page can't hold a real touch), the taps real.
 // Pinned to a winter day (seeded), the demo's two tabs as the two phones.
 import { expect, test, type Page } from './fixtures.ts';
-import { camTo, islandUp, pointOn, quiet, settled, tapOn, tapWorld, villager, w3, watchComings } from './island.ts';
+import { camTo, islandUp, loaded3d, pointOn, quiet, settled, tapOn, tapWorld, villager, w3, watchComings } from './island.ts';
 import { mkdirSync } from 'node:fs';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -20,6 +20,9 @@ const SHOTS = process.env.SHOTS_DIR;
 async function open(page: Page, q = '') {
   await page.goto(`?demo&date=${DATE}${q}`);
   await islandUp(page);
+  // (its programs compiled too: under software GL their first uses held the page ~2-5 s just after it came up, a
+  // partner tab's poll spent inside that stall on a loaded machine)
+  await loaded3d(page);
   await quiet(page);
 }
 
@@ -168,19 +171,23 @@ test('out of winter: a hold on the partner throws nothing, and the picker has no
   await expect(page.locator('[data-say-snow]')).toHaveCount(0);
 });
 
-test('screenshots of a throw mid-flight (SHOTS_DIR only: the clock paused through it)', async ({ page }) => {
-  test.skip(!SHOTS, 'SHOTS_DIR unset');
+test('the ball in flight is drawn whole from the hand (no critter fade-in) over its shadow; screenshots with SHOTS_DIR', async ({ page }) => {
+  // (the clock paused through the flight: the ball stays in the air while it's read)
   await page.clock.install({ time: new Date(`${DATE}:00+09:00`) });
   await page.clock.resume();
   await open(page);
   await pair(page, 130, true);
   const p = await partnerPt(page);
   await page.clock.pauseAt(new Date(`${DATE}:00+09:00`).getTime() + 3_600_000);
-  mkdirSync(SHOTS!, { recursive: true });
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   void hold(page, p.x, p.y, 600);
   for (const [i, ms] of [[0, 600], [1, 120], [2, 120]] as const) {
     await page.clock.runFor(ms);
-    await page.screenshot({ path: `${SHOTS}/snowthrow-flight-${test.info().project.name}-${i}.png` });
+    if (i === 1) {
+      // (its model the dung beetle's ball, a critter's: those fade in over 600 ms, longer than a whole flight)
+      await expect.poll(() => w3(page, (w) => w.where('snowthrow-mine>0')?.fade ?? null), { message: 'the ball drawn' }).toBe(1);
+    }
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/snowthrow-flight-${test.info().project.name}-${i}.png` });
   }
   await page.clock.resume();
 });

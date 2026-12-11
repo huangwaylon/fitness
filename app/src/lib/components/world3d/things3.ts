@@ -64,6 +64,8 @@ export interface M3 {
   /** A soft blob of shadow under it this wide (radius, u), as the villagers have (a snowball on the snow: white on white
    *  reads by it). */
   blob?: number;
+  /** Drawn whole at once, never a critter's fade in or out (objects.ts Inst `pop`: a thrown snowball). */
+  pop?: true;
 }
 /** A thing as mirror draws it: its id, its model, where it is now. */
 export interface Model3 {

@@ -63,7 +63,8 @@ export function useSnowboys(w: World, o: { enabled: () => boolean; say?: Say; to
       const [x, z] = r.at, k = rb(r), blob = k * 1.15;
       if (r.stage > 0) return [thing(w, { x, z, h: tall(r), m3: { key: `deco/snowboy-${r.stage}`, id: id3(r), size: (2 * k) / MELT_U, blob } })()];
       return [
-        thing(w, { x, z, h: tall(r), lift: k, m3: { key: BALL_KEY, id: id3(r), size: (2 * k) / BALL_U, blob } })(),
+        // (whole at once with his head, never the ball model's critter fade-in under a face already there)
+        thing(w, { x, z, h: tall(r), lift: k, m3: { key: BALL_KEY, id: id3(r), size: (2 * k) / BALL_U, blob, pop: true } })(),
         thing(w, { x, z, h: tall(r), lift: 2 * k + (1 - SINK) * rh(r), m3: { key: HEAD_KEY, id: `${id3(r)}-head`, size: (2 * rh(r)) / HEAD_U } })()
       ];
     });

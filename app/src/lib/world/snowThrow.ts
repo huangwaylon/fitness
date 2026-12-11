@@ -68,9 +68,11 @@ function slab(ax: number, bx: number, x0: number, x1: number, az: number, bz: nu
   return lo <= hi ? [lo, hi] : [];
 }
 
-/** The ball `k` (0–1) of the way along the arc from `a` to `b` rising `lift` at its middle. */
-export function arcAt(a: P3, b: P3, lift: number, k: number): [number, number, number] {
-  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + 4 * k * (1 - k) * lift, a[2] + (b[2] - a[2]) * k];
+/** The ball `k` (0–1) of the way along the arc from `a` to `b` rising `lift` at its middle, into `out` (a flight's
+ *  every frame: nothing made). */
+export function arcAt(a: P3, b: P3, lift: number, k: number, out: [number, number, number] = [0, 0, 0]): [number, number, number] {
+  (out[0] = a[0] + (b[0] - a[0]) * k), (out[1] = a[1] + (b[1] - a[1]) * k + 4 * k * (1 - k) * lift), (out[2] = a[2] + (b[2] - a[2]) * k);
+  return out;
 }
 
 /** The nearest of `list` to `at` within reach (THROW_RANGE, in plan), or null. */

@@ -36,7 +36,7 @@ export type W3 = {
   /** Where model `id` is drawn, `lift` above its base (`where`'s y is world height, the raised ground's in it); null: not in, or hidden. */
   modelAt(id: string, lift?: number): [number, number] | null;
   things(id: string): boolean;
-  where(id: string): { x: number; y: number; z: number; hidden: boolean; model: string } | null;
+  where(id: string): { x: number; y: number; z: number; hidden: boolean; model: string; fade: number } | null;
   /** The ids of the lamps lit now (a stand-in's `s:` prefixed). */
   lamps(): string[];
   /** What a tap at client (cx, cy) goes to (a villager, a door, a tree, a seat, …: island/probe.ts), or null: the

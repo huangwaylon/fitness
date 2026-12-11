@@ -80,10 +80,12 @@
   });
 
   /** しずえ's first-time snowball line (once a phone, FARM_HINT_MS long): the first snowy day the island shows (not with
-   *  the e2e's ambient life off: it would stand over their taps). */
+   *  the e2e's ambient life off: it would stand over their taps), with nothing of hers before it (the harvest, a
+   *  birthday: her news shows one line, and a hint spent under another was never seen). */
   let snowHint = $state<'wait' | 'shown' | 'gone'>(readJson(localKV(), DEVICE.snowHint) ? 'gone' : 'wait');
   $effect(() => {
     if (snowHint !== 'wait' || !view || ui.overlay || farmHint === 'shown' || hook('idle') === 'none' || !snowGround(mdOf(islandDay()))) return;
+    if (view.harvest || birthdaysShown(localDateAt(minuteNow().getTime()), scenePreview().event).length) return;
     snowHint = 'shown';
     writeJson(localKV(), DEVICE.snowHint, 1);
     later(() => (snowHint = 'gone'), FARM_HINT_MS);

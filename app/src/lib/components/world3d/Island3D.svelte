@@ -637,7 +637,7 @@
         const drop = n.m3.drop ?? 0;
         L = { m: a.m, on: false, x: n.x, z: n.z, lift: lift + drop, to: [n.x, n.z, lift], from: [n.x, n.z, lift + drop], t0: t, ms: drop ? (n.m3.ms ?? 500) : 0, yaw: 0, grey: -1 };
         // (one the layout's objects already draw, its id theirs: the rock, the tape deck, the board: not twice)
-        if (!placedIds.has(n.id)) add.push({ id: n.id, model: a.m, x: n.x, z: n.z, lift, scale: a.s });
+        if (!placedIds.has(n.id)) add.push({ id: n.id, model: a.m, x: n.x, z: n.z, lift, scale: a.s, ...(n.m3.pop && { pop: true as const }) });
         live3.set(n.id, L);
       } else if (n.x !== L.to[0] || n.z !== L.to[1] || lift !== L.to[2]) {
         // (in place: a moving one's every frame)

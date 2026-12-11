@@ -434,7 +434,10 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
   /** The critters' fades (SOFT): how much there (0 … 1), heading for `to`, as of `t` (ms); `dying`: taken away, gone
    *  once faded out. */
   const fades = new Map<string, { a: number; to: 0 | 1; t: number; dying?: boolean }>();
+  /** The instances drawn whole at once though their model is a critter's (Inst `pop`). */
+  const pops = new Set<string>();
   const softId = (id: string) => {
+    if (pops.has(id)) return false;
     const m = byId.get(id)?.g.name ?? extra.get(id)?.model ?? still.get(id)?.model;
     return !!m && SOFT.has(m);
   };
@@ -541,7 +544,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
     const tints = insts.some((o) => o.tint !== undefined);
     const g: Group = { name, sig, list: insts, meshes: [], base: [], soft, near, form: '', tints, tinted: [] };
     // (a critter new here fades in: now, or once it's shown)
-    if (SOFT.has(name)) for (const o of insts) if (!fades.has(o.id)) fades.set(o.id, { a: 0, to: overs.get(o.id)?.hidden ? 0 : 1, t: performance.now() });
+    if (SOFT.has(name)) for (const o of insts) if (!fades.has(o.id) && !pops.has(o.id)) fades.set(o.id, { a: 0, to: overs.get(o.id)?.hidden ? 0 : 1, t: performance.now() });
     const flapAt = FLAPS.test(name) && soft ? hingeOf(gl.scene) : null;
     gl.scene.traverse((n) => {
       const mesh = n as Mesh;
@@ -688,6 +691,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
         // faded out: gone now
         fades.delete(id);
         extra.delete(id);
+        pops.delete(id);
         overs.delete(id);
         flaps.delete(id);
         died = true;
@@ -762,6 +766,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
     set(list) {
       for (const o of list) {
         extra.set(o.id, o);
+        if (o.pop) pops.add(o.id);
         const f = fades.get(o.id);
         if (f?.dying) f.dying = false;
       }

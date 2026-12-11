@@ -44,6 +44,9 @@ export interface Inst {
   tint?: number;
   /** Drawn see-through at this opacity (an empty plot's faint sprout: FAINT), its group soft (things.ts). */
   fade?: number;
+  /** Shown and taken away at once, never a critter's fade in or out (things.ts SOFT: a thrown snowball, the dung
+   *  beetle's ball model, flies 0.5-0.8 s and was half see-through for all of it). */
+  pop?: true;
   /** Tappable: what it is (a tree jiggles). */
   tap?: 'tree' | 'rock' | 'tent' | 'thing';
   id: string;
