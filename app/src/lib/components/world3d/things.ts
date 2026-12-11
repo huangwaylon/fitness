@@ -784,6 +784,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
         }
         fades.delete(id);
         extra.delete(id);
+        pops.delete(id);
         overs.delete(id);
         flaps.delete(id);
       }

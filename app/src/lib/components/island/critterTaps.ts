@@ -68,9 +68,9 @@ export function critterTaps(w: World, d: Tapped) {
     if (b) {
       // what it draws: on its tap box (hitbox.ts, at least 44px) it's caught
       const r = (br = bugBox(b));
-      const d = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
+      const off = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
       // (a percher on a trunk: a wider box, 56px, over the tree's own: the critters answer a tap first)
-      const swing = inside(grow(r, b.flight === 'perch' ? 56 : undefined), px, py) ? 'catch' : netSwing(d, Math.max(r.width, r.height));
+      const swing = inside(grow(r, b.flight === 'perch' ? 56 : undefined), px, py) ? 'catch' : netSwing(off, Math.max(r.width, r.height));
       const act = b.flight === 'stalk' && b.stalk ? stalkTap(b.stalk, swing) : null;
       if (act === 'rear' || act === 'charge') return { kind: 'bug', b, r, act };
       if (b.flight === 'burrow') return swing === 'catch' ? { kind: 'bug', b, r, act } : { kind: 'stop' };
@@ -241,17 +241,15 @@ export function critterTaps(w: World, d: Tapped) {
    *  button over it hides it, and the button keeps its tap (a canopy over the pond shakes its tree). */
   function onCritter(px: number, py: number): boolean {
     if (d.line()) return false;
-    return d.bugs().some((b) => {
-      return !b.gone && !theirs(b.cid) && inside(grow(bugBox(b), 0, 0), px, py);
-    });
+    return d.bugs().some((b) => !b.gone && !theirs(b.cid) && inside(grow(bugBox(b), 0, 0), px, py));
   }
   /** The bug a tap is for: of those mine to catch and shown, the one nearest it as drawn (null: none about). */
   function nearestBug(px: number, py: number, seen: Seen): Bug | null {
     let best: Bug | null = null, bd = Infinity;
     for (const b of d.bugs()) {
       if (b.gone || theirs(b.cid) || !seen(b.x, b.z)) continue;
-      const r = bugBox(b), d = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
-      if (d < bd) (best = b), (bd = d);
+      const r = bugBox(b), off = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
+      if (off < bd) (best = b), (bd = off);
     }
     return best;
   }

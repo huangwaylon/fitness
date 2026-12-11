@@ -67,7 +67,6 @@ export function useCritters(w: World, o: {
   const enabled = o.enabled;
   let api!: Critters;
   const stop = $effect.root(() => {
-
     const rand = Math.random;
     const between = (a: number, b: number) => a + rand() * (b - a);
 
@@ -80,9 +79,7 @@ export function useCritters(w: World, o: {
     const loadSea = once(() => import('#lib/world/sea.ts').then((m) => (S = m)));
     let seq = 0;
     $effect(() => {
-      const list = () => bugLife.bugs().flatMap((b) => {
-        return !b.gone ? [{ box: grow(bugBox(b)), kind: 'bug' }] : [];
-      });
+      const list = () => bugLife.bugs().flatMap((b) => (!b.gone ? [{ box: grow(bugBox(b)), kind: 'bug' }] : []));
       hitSources.add(list);
       return () => void hitSources.delete(list);
     });
@@ -125,7 +122,6 @@ export function useCritters(w: World, o: {
       }
       return null;
     }
-
 
     function preload(key: string) {
       const url = artUrl(key);
