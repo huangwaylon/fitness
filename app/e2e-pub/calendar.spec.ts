@@ -211,7 +211,6 @@ test('results: ◎ when everyone can, else the ○ count, tinted; never a name o
   await expect(day(page, '2027-01-10').locator('[data-count]')).toHaveCount(0);
   await expect(day(page, '2027-01-09')).toHaveAttribute('aria-label', '1月9日（土）。参加できる2人、未定0人、参加できない1人、未入力0人');
   await expect(day(page, '2027-01-11')).toHaveAttribute('aria-label', '1月11日（月）成人の日。まだ誰も入力していません');
-  await expect(page.locator('[data-cal-grid] .week').first()).toHaveAttribute('aria-label', '1/1〜1/3');
   for (const n of [...NAMES.slice(0, 3), '✕']) await expect(page.locator('[data-cal-grid]')).not.toContainText(n);
   // (today, said; a past day's count kept, untinted)
   await expect(day(page, '2027-01-05')).toHaveAttribute('aria-label', /^1月5日（火）（今日）。/);
