@@ -209,14 +209,13 @@ alike; goals `goalBodyFat`, `goalBmi`, `goalLean`.
 an 80u villager. **No WebGL:** a line (`[data-no3d]`), the rest works. **In 3D**: no island DOM; things from
 `world3d/things3.ts`.
 
-- **The camera** (`world3d/islandCam.ts`; `camera.svelte.ts` `World`, `world.at(…)`): zoom 1 to 3.2, out to the land's
-  width (`zoomOutOf`), springing back only past the ends; x centred; one finger scrolls (no snap or automatic move);
-  backs off with the land's height under the view (`liftProfile`); scroll ends per zoom (`fitZoomEnds`).
+- **The camera** (`world3d/islandCam.ts`): zoom 1 to 3.2, out to the land's width, springing back only past the ends;
+  x centred; one finger scrolls (no snap or automatic move).
 - **Layout** (`layout/default.json`, `npm run layout`): home A left, B right. **The sea's wash**: `layout/swash.ts`.
 - **Decor** (`world/fixedDecor.ts`): obstacles answering a tap in place, life in `island/ambient.ts`. **Sitting**
   (`island/sitting.ts`): a seat tap walks to the nearest free seat.
-- **Lights** (`world3d/lights.ts`): models' own lights at dusk and night; snowy models in winter (trees, bushes, the
-  board, the bridge, the campsite, the museum, the shop, the homes' roofs: NH's own snow, docs/world3d-assets.md).
+- **Lights** (`world3d/lights.ts`): models' own lights at dusk and night. Winter swaps in NH's snowy models
+  ([world3d-assets](world3d-assets.md#rules)).
 
 ### Startup
 [ops/perf.md](ops/perf.md). The 3D import starts while the week loads (`ui-state/boot.ts`); ground fields from a worker
@@ -425,14 +424,11 @@ plays ラジオ体操 on the [shared stage](#shared-music), awake villagers stre
 旅行 ([travel.md](travel.md)): `travel/TravelSheet.svelte`. <a id="offline-maps"></a>**Offline maps**:
 `offline/SaveButton`, `travel/OfflineMaps`.
 
-- **The list** (`travel/TripList`, the viewer's too): no tab bar; 共有, ⚙ (`travel/TravelSettings`).
-- **A trip** (`travel/TripView`; the viewer's `src/pub/trips/TripShare.svelte` hands it read-only parts):
-  日程 · 地図 · 準備 · 持ち物.
-- **日程** (`travel/Itinerary.svelte`): every day on one page, a boarding pass each (its stub held at the top); a stop:
-  arrival, place, one line of how we got there, 「泊」, **未予約** in bold; notes, km, sun, maps only on a tap. Each fact
-  once a screen.
-- **Now:** one yuzu line on the stop we're heading to, earlier lines soft; the page opens on it. Later days are
-  `content-visibility: auto` with a guessed height, never one with an open line.
+- **The list** (`travel/TripList`, the viewer's too): no tab bar; 共有, ⚙. **A trip** (`travel/TripView`): 日程 · 地図 ·
+  準備 · 持ち物.
+- **日程** (`travel/Itinerary.svelte`): every day on one page, a boarding pass each; a stop shows arrival, place, how we
+  got there, 「泊」, **未予約** in bold; notes, km, sun, maps only on a tap. Each fact once a screen.
+- **Now:** one yuzu line on the stop we're heading to; the page opens on it.
 
 ### Seasonal look
 `ui-state/preview.ts`, `panel/SeasonSection.svelte`: forces the island's look only (`pref seasonLook`).

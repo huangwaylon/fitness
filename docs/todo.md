@@ -33,8 +33,7 @@ G > B > A; removal wins. ≤ 500 items standing (`todo full`); not `calm`. An ol
 acknowledged and dropped.
 
 ### The move from lists
-`todo-migrate` (`relay/src/todoMigrate.ts`) folds an older dump's lists (a list one item, its items the note) after a
-`load` ([runbook §9](ops/runbook.md#9-the-record)).
+An older dump's lists fold in with `todo-migrate` after a `load` ([runbook §9](ops/runbook.md#9-the-record)).
 
 ## Due dates and reminders
 `contract/todoDue.ts`, alike for the record, the alarm and the sheet: `due` `YYYY-MM-DD[THH:MM]` Tokyo time; `rem`

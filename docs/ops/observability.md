@@ -129,10 +129,8 @@ run.
 Free plan, daily: 100k Worker requests; 100k DO requests (a WebSocket connect is one, incoming messages 20:1), 13,000
 GB-s (hibernated sockets are free), 5M rows read, 100k written, 5 GB.
 
-A generous day for three: ~720 Worker requests (0.7 %), ~1,770 DO (1.8 %), ~630 GB-s (4.8 %), ~22k rows read (0.4 %),
-~7.5k written (7.5 %). The big shares: sockets (120 requests, ~150 GB-s), the room's ~2,000 intents (~2,000 written),
-~50 Shortcut ingests (~15k read, ~1.5k written), the log (~790 DO requests, ~2.5k written), an hour of online すごろく
-(~250 GB-s).
+A generous day for three uses ~0.4–7.5 % of each (rows written the most: the room's intents, Shortcut ingests, the
+log).
 
 ### Account-wide
 Shared by relay, relay-test, gym-bot and its-bot ([gym](../../gym/README.md#quotas), [its](../../its/README.md#quotas)

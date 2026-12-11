@@ -42,11 +42,10 @@ the すごろく tab or ⚙.
 - **Home**: 今日の動画 (`progress.ts dailyOf`; 別の動画にする skips 14 days), 今週, これまでの記録, ライブラリ; もう一度 a
   finished clip with new questions at most weekly (`reviewOf`). A member sees the partner's line.
 - **The library**: すべて, 短い動画 (≤ 2:30), by show; 場面で選ぶ (`collections.ts`).
-- **Lesson**: the player pinned on top; 質問へ, ‹ 前へ / 次へ ›, まとめ always open; a card fits above the fold at
-  393×852; 訳を見る records nothing. ツール (`StudySheet.svelte`): 字幕, size, speed, あらすじ, セリフ, phrases, ⚑.
+- **Lesson**: the player pinned on top; 質問へ, ‹ 前へ / 次へ ›; 訳を見る records nothing; ツール (`StudySheet.svelte`):
+  字幕, size, speed, あらすじ, セリフ, phrases, ⚑.
 - **A miss**: the segment again, the `cue`, 答えを見る; a second miss shows 「答えはこれ」. ◎ first try, ○ second.
-- **まとめ** writes the row ([Progress](#progress)), lists scenes to hear again; おわる ignores a tap within 600 ms
-  (`ui-state/tapGuard.ts`). ふりかえり replays the scenes, records nothing.
+- **まとめ** writes the row ([Progress](#progress)) and lists scenes to hear again; ふりかえり replays them, records nothing.
 
 ## Catch the line
 聞き取りチャレンジ (`catch.ts`, `CatchRound.svelte` over まとめ, `CatchLine.svelte`): ≤ 2 of the clip's lines not on the

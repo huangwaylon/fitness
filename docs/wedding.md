@@ -22,9 +22,7 @@ e2e `wedding-board.spec.ts`). Tabs プラン / メモ, ＋ ⚙ on each.
 | `wconf` | `{k, at, v}`, `k` in `p1`, `p2`, `date`, `time`, `venue`, `tz`, `cats` | `wconf\|<k>` |
 | `wnote` | `{at, md, base?}`, kept with `was?` | `wnote` |
 
-Latest `at` wins, then who; `rm` final, `del` soft; a `parent` must be a held top-level task. A note save names its
-`base`; a mismatch keeps the replaced note as `was`. `imported: true` (from the old Sheet) a phone may not set.
+Merge and the note's `base` / `was`: `contract/wedding.ts` header.
 
 ## Migration
-Loaded once from the old board (tools at git tag `wedding-import`; `relay/test/wedding.test.ts` keeps those shapes
-valid). Open, outside the repo: rotate the Apps Script `APP_KEY`, archive the old deployment and repo.
+Imported once from the old board (git tag `wedding-import`); the old Apps Script's retirement is outside the repo.

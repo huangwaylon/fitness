@@ -13,9 +13,8 @@ design.md "Sound"; this doc is the mechanism.
 
 ## The stage record
 One record per source, kept on the room.
-- **Contract** (`contract/live-protocol.ts`): `{ kind: 'music', src, at, song?, ms?, pc? }` (no `song` = stop; `ms` ≤
-  `MUSIC_MS_MAX`); last writer by `(at, who)` (`newerMusic`, `musicBeats`); `musicAt` clamps `at` past
-  `MUSIC_SKEW_MS`. The guest may send. Acked, resent after reconnect, never in the day's ring.
+- **Contract** (`contract/live-protocol.ts` `music`): `{src, at, song?, ms?}` (no `song` = stop); last writer by
+  `(at, who)`; the guest may send. Acked, resent after reconnect, never in the day's ring.
 - **Relay** (`relay/src/room.ts`): persisted per source (`RoomIO.saveMusic`); a beaten record gets ack false and the
   winner; `hello` replays. Demo relay: `sync/live-local.ts`.
 - **Client** (`sound/stage.svelte.ts`): `request`, `hush`, `hear`, `live`, `enterStage`; one timer at the earliest end;

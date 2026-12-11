@@ -21,20 +21,11 @@ own `?v=` (`lib/food/load.ts`). A meal keeps a per-100 g snapshot, so a refresh 
 + items. **Shipped** by column (schema 3, `db.ts FOOD_SCHEMA`, `toColumns` / `decodeItems`); `kalori.json` delta-codes
 `id`, `img`. An index whose `schema` is past the app's is refused. A null shows 「–」, a day's total missing one 「≥」.
 
-**ITEM** (`lib.py validate`; `Item` in `app/src/lib/food/types.ts`):
-
-| Field | |
-|---|---|
-| `id` | `"<source>:<local id>"`, unique (`mext:01088`, `off:4902705126558`) |
-| `name`, `full`, `en`, `aliases` | display name; official name; English; search terms (never `name`) |
-| `cat` | one of the 29 in `lib.py CATS` |
-| `kcal` `p` `f` `c` `salt` | **per 100 g** (100 ml = 100 g); `kcal` int, the rest 1 decimal or `null` |
-| `fib` | 食物繊維 per 100 g, **absent when unknown**; alcohol not tracked |
-| `portions` | `[{label, g}]`, the first the default; the app adds 100 g |
-| `pop` | 1–3 search boost; −1 a rare or discontinued form |
-| `vg`, `st` | one food in its states (生 · 焼き): the group's default id, the chip's label |
-| `jan`, `brand`, `note` | products only |
-| `desc`, `gloss` | 「これは…」 line ≤ 40 chars ([Descriptions](#descriptions)); everyday name ≤ 20 chars (`glosses.json`) |
+**ITEM**: fields in `Item` (`app/src/lib/food/types.ts`), checked by `lib.py validate`. The rules: `id` is
+`<source>:<local id>`, unique; values **per 100 g** (100 ml = 100 g; Kalori's per serving), `kcal` an int, the rest 1
+decimal or `null`; `fib` **absent when unknown**, alcohol untracked; `cat` one of `lib.py CATS`; the first of
+`portions` is the default; `pop` 1–3 boosts search (−1 rare or discontinued); `desc` ≤ 40 chars and `gloss` ≤ 20
+([Descriptions](#descriptions)).
 
 MEXT markers: `Tr` → 0, `(N)` → N, `-` → null (`lib.mext_values`).
 

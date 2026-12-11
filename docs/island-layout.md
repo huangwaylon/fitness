@@ -80,23 +80,16 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
 `/editor/` (`routes/editor/+page.svelte` → `components/editor/EditorPage.svelte`, its own chunk, kept once used, never
 precached; `Editor.svelte`, `plan.ts`, `edits.ts`, `Preview3D.svelte`): unlinked, noindex, anyone paired; `?demo` on
 the made-up island.
-- **Plan and tools**: top-down map, select/drag, terrain brush, cliff tier, palette. Delete never takes a goal tree,
-  home, spot or one-off (seasonal pieces via the 季節 tab). ⌘Z one action; each action sent at once (a drag as it
-  drops). 回す · 複製 (`edits.ts duplicate`, where every copy fits; never bridges or stairs) · 削除; the ghost green
-  only where `placeErrors` passes; ⌘V pastes all or nothing.
-- **Chrome:** kanji names (`layout/labels.ts labelOf`; the world keeps kana); search over kanji, kana, romaji, English
-  (`editor/search.ts`; "/" focuses, Enter picks); the badge: the socket plus unsent ops; Escape drops a drag; 0 / 全体
-  fits the island.
-- **Two layouts**: desktop, three columns (palette | plan | 3D) and shortcuts; ≤ 760 px (iPhone), the plan full-bleed
-  under a top bar (↶ ↷, 3D off by default), a dock (選択 置く 塗る 崖 川 島), a card for the selection or brush, palette
-  and 島 as sheets; controls 44 px.
-- **Fingers** (`planFingers.ts`): a tap selects, places or dabs; one finger drags a selected piece, a stroke, a run or
-  a knot, else pans; two pinch and pan, cancelling a stroke. No long press or hover.
-- **3D preview** (`?view=orbit&eye=…&at=…` or `?view=phone`, `world3d/islandCam.ts`): the island's own builders
-  (`world3d/built.ts`); `world3d/previewDraw.test.ts` fails for an undrawn kind; ≤ 30 fps.
-- **`?check`** (`world3d/drawCheck.ts`): objects the 3D island can't draw, and why.
-- **Files**: JSON export/import (`toJson`/`fromJson`); 最初の島に戻す (the `r` op, home looks kept) behind
-  `editor/ResetConfirm.svelte`.
+- **Tools:** plan, select/drag, terrain brush, cliff tier, palette, 回す · 複製 · 削除; ⌘Z one action; each action sent
+  at once. Delete never takes a goal tree, home, spot or one-off; the ghost is green only where `placeErrors` passes;
+  ⌘V pastes all or nothing. Kanji names (`layout/labels.ts`; the world keeps kana); search over kanji, kana, romaji,
+  English (`editor/search.ts`).
+- **Two layouts:** desktop, three columns (palette | plan | 3D); ≤ 760 px (iPhone), the plan full-bleed with a dock
+  (選択 置く 塗る 崖 川 島), 3D off by default, controls 44 px. Fingers (`planFingers.ts`): a tap acts, one finger drags
+  or pans, two pinch; no long press or hover.
+- **3D preview** (`?view=orbit…` or `?view=phone`): the island's own builders (`world3d/built.ts`), ≤ 30 fps;
+  `world3d/previewDraw.test.ts` fails for an undrawn kind; `?check` (`world3d/drawCheck.ts`) lists what can't be drawn.
+- **Files:** JSON export/import; 最初の島に戻す (the `r` op, home looks kept) behind `editor/ResetConfirm.svelte`.
 
 ### The river tool
 `layout/riverPath.ts` (pure, editor chunk): the main river as knots, saved as **tiles** (`c` ops plus `o` ops for what

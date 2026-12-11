@@ -11,16 +11,10 @@ changes. Members wear their player by default, the guest its villager until it p
 are always villagers.
 
 ## The look
-`contract/look.ts` (pure, shared with the relay):
-- **`PlayerLook` v1**: hair, eye, mouth (+ resting frame), skin, cheek, nose, top (or one-piece, `bottom` null),
-  bottom, socks, shoes, glasses, ornament, hat; colours `#rrggbb`; ids carry their slot prefix (`PART_SLOTS`).
-- **Prefs**, each the sender's own: `look` (`{kind: 'player', look}` / `{kind: 'villager'}`; none = いつもの) and
-  `savedLooks` (コーデ).
-- **いつもの is code, never stored** (`DEFAULT_LOOKS`; A's and B's from `app/design/avatar/render/outfits/`, pinned by
-  `look.test.ts`; the guest's is its villager).
-- **Limits** (`LOOK_LIMITS`): 20 コーデ, names ≤ 12 characters.
-- **Checks**: the record checks form (`lookPrefOk`, `savedLooksOk`); the phone maps unknown ids to いつもの's
-  (`contract/partIds.json`, `usePartTable`) and never sends one. No part is gated.
+`contract/look.ts` (pure, shared with the relay; its header and `PlayerLook` list the parts and checks). Two prefs,
+each the sender's own: `look` (none = いつもの) and `savedLooks` (コーデ; `LOOK_LIMITS`: 20, names ≤ 12 characters).
+**いつもの is code, never stored** (`DEFAULT_LOOKS`; A's and B's from `app/design/avatar/render/outfits/`; the guest's
+is its villager). The phone reads an unknown part as いつもの's and never sends one. No part is gated.
 
 ## The closet
 `look/closet.ts` over `player3d/parts.json`: all free (the shop sells no clothing); NH's wear rules; curated colours

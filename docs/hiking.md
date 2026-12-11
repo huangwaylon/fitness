@@ -83,20 +83,15 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
 - **Adding a hike:** ＋ → YAMAPのリンク · GPX · 手で入力 (`HikeForm.svelte`). Units follow km / mi.
 
 ## Photos
-Anyone's photos on any trail (guide or registered), seen by all three, the guest too.
-- **The record** (`contract/hikePic.ts`): `hike_pic` `{id, at, slug, img, th, w, h}` (a removal `{id, at, rm}`: its
-  sender's alone, final; 300 standing a person) and `hike_cover` `{slug, pic}` (the card's photo; null: the default,
-  the shipped photo, else its oldest). The bytes: the relay's `hike_img` ([backend](backend.md#pictures): caps,
-  backups), a picture and a thumb (≤ 640 px: the list's band and row, the strip), made on the phone with no location.
-- **On the phone** (`components/hiking/photos.svelte.ts`, `photo.ts`): decoded by an `<img>` (orientation applied),
-  redrawn into canvases (WebP, WebKit's JPEG stepped down to fit; every APP1/APP13 cut); the op queued at once, the
-  pictures in the Cache API's `island-hike-photo-pending-v1` till `POST /himg` takes them (`sync/picQueue.ts`, as
-  マイ食品's: on add, a trail's opening, back online; one refused for itself dropped), drawn from their bytes
-  meanwhile. Others read `/himg/<id>` (CSP `img-src`: that path only).
-- **The sheet:** 写真 after the plan (`PhotoStrip.svelte`): ＋ 写真を追加 (several at once), square thumbs, the list's
-  one marked; a tap full screen (`PhotoViewer.svelte` on `ui/PhotoPager`: swipe, リストの写真にする / もとの写真にもどす,
-  削除 on one's own with 取り消す, the banner in the viewer). **The list**: a chosen photo's thumb on the row and the 予定
-  band. e2e: `hiking-photos.spec.ts` (two phones on a record of their own, `/himg` routed).
+Anyone's photos on any trail, seen by all three, the guest too.
+- **The record** (`contract/hikePic.ts`): `hike_pic` (a removal its sender's alone, final; 300 standing a person) and
+  `hike_cover` (the card's photo; null: the shipped photo, else its oldest). Bytes in the relay's `hike_img`
+  ([backend](backend.md#pictures)): a picture and a ≤ 640 px thumb, made on the phone with no location.
+- **On the phone** (`components/hiking/photos.svelte.ts`, `photo.ts`): redrawn into canvases (every APP1/APP13 cut);
+  the op queued at once, the pictures held in the Cache API's `island-hike-photo-pending-v1` till `POST /himg` takes
+  them (`sync/picQueue.ts`). Others read `/himg/<id>` (CSP `img-src`: that path only).
+- **The sheet:** 写真 after the plan (`PhotoStrip.svelte`, several at once); a tap opens `PhotoViewer.svelte`
+  (リストの写真にする, 削除 on one's own with 取り消す). e2e: `hiking-photos.spec.ts`.
 
 ## Open
 - On a real iPhone: the GPX picker's `accept=` in iOS Files; hike mode outdoors.

@@ -20,24 +20,16 @@ A share has a 22-character token (16 random bytes), an expiry (1週間 · 1か�
 its visits; at most 20 live a kind (`SHARE_LINKS_MAX`; 2 a calendar). Its link `shareUrl(token)` carries the token in
 the fragment: never sent to Pages, never in a Referer.
 
-**API** (`/api`, any of the three keys): `share_list {}` (every share, newest first, and `today: {n, max}`, the
-friends' reads today: [Guardrails](#guardrails)); `share_make {kind, ref?, days, label?}` (`ref` an existing calendar's
-id; `cap` past the live links); `share_set {id, days?, label?, off?}`; `share_visits {id}`; `share_del {id}` (an ended
-link and its visits, never its calendar; `live` refused); `share_clear {ids}` (the ended links the phone's confirm
-counted, ≤ 500, each only if still ended; no `ids`: every ended one; `{ok, n}`).
+**API** (`/api`, any of the three keys; shapes in `relay/src/share.ts`): `share_list` (with `today: {n, max}`, the
+friends' reads today), `share_make` (`cap` past the live links), `share_set`, `share_visits`, `share_del` (an ended
+link only, never its calendar), `share_clear` (ended links, ≤ 500, each only if still ended).
 
 ## The visitor's reads
 - **`POST /share`** `{t}` (text/plain JSON; `self: true` from a paired phone: not a visit) → `{ok: true, kind, ref,
   exp, data}`, `{ok: false, error: 'gone', why: 'off' | 'expired', exp?}` (an unknown token answers `off`) or `{ok:
   false, error: 'busy'}` (429, 503).
-- `trails`' `data` is `{trails: SharedTrail[]}` (`sharedTrailsOf`): the guide's trails in their order, then the hikes
-  by creation.
-  - a guide trail `{key: slug, guide: slug, pics, cover, start?}`, its fields from the viewer's build
-    (`SHARE_GUIDE_FIELDS`, plan and walk too: a plan's `{p:}` values stay tokens there);
-  - a hike `{key: 'u1'…, hike: {name, area, km?, gainM?, downM?, time?, diff?, status, date?, track | null}, pics,
-    cover, start?}` (never its id);
-  - `pics` `{n, w, h}` (its place on the trail from 0, the full picture's size), every standing one, oldest first
-    (bounded by the record's `HPIC_MAX` a person); `cover` an `n` or null; `start` `hike_start`'s, 'HH:MM'.
+- `trails`' `data` (`contract/share.ts` `sharedTrailsOf`): the guide's trails, then the hikes; a hike keyed `u1`…,
+  never its id; a plan's `{p:}` values stay tokens; photos as their place on the trail (`n`) and size.
 - **`POST /share/mark`** `{t, m, c}` (text/plain JSON, ≤ 2,048 characters; a `calendar` link's only): member `m`'s
   cells `c` (1..62 `[date, 'o' | 'a' | 'x' | '']`, `calCellsOf`) applied cell by cell (last writer wins a cell, no one
   else's touched; idempotent) → `{ok: true, data: CalData}` (the whole calendar: a write is a refresh), 200 `stale` (the
