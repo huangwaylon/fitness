@@ -84,22 +84,18 @@ E2E_RENDER=none npm run e2e -- --project=chromium      # the logic tier
 WebGL after a test with sound: one worker per test.
 
 ## Before you push
-1. `npm run verify` (`-- --quick`, `-- --build`): lockfile, `check`, `knip` (then `scripts/knip-prod.ts`: production
-   mode over the money's folders, a test-only export red unless `@internal (exported for the tests)` or `@public (who)`),
-   vitest, quarantine owners, docs-check (rename a heading and its citations together). `.githooks/pre-push` runs it
-   planned by `scripts/verifyPlan.ts` (nothing for a verified tree; >50 MB of new blobs needs `BIG_PUSH=1`). A push
-   changing `src/` or `e2e/` also runs its e2e (`scripts/verifyE2e.ts`): changed and new specs, then those named after
-   its files (`fishing3d.ts` → `fishing3d*.spec.ts`), cheapest first to ~3 min of test time, logic mode, Chromium and
-   WebKit, no retry; once per tree (the stamp); `SKIP_E2E=1` skips it. Where it runs: the heavy steps (`check`,
-   `knip`, vitest, the build) and the e2e go to mbp3 as one job when `~/.local/bin/mbp3-run` exists and mbp3 answers;
-   mbp3 is off now, so everything runs on this Mac. Always here: the lockfile, relay's knip, quarantine owners,
-   docs-check.
+1. `npm run verify` (`-- --quick`, `-- --build`): lockfile, `check`, `knip` + `scripts/knip-prod.ts` (a test-only export
+   is red unless `@internal (exported for the tests)` or `@public (who)`), vitest, quarantine owners, docs-check (rename
+   a heading and its citations together). Steps: `scripts/verify.ts` header.
+   - `.githooks/pre-push` runs it (`scripts/verifyPlan.ts`: nothing for a verified tree; > 50 MB of new blobs needs
+     `BIG_PUSH=1`), plus the push's e2e (`scripts/verifyE2e.ts`: changed specs and those named after changed files,
+     ~3 min, logic mode, Chromium and WebKit, no retry; `SKIP_E2E=1` skips).
+   - The heavy steps go to mbp3 when `~/.local/bin/mbp3-run` answers; mbp3 is off, so all of it runs on this Mac.
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
-3. `npm run push`: rebase, push, again if main moved; refused while main's newest finished gate is red (it names the
-   red jobs and the commits since the last green: fix it first, or push the fix with `-- --red-ok`). Then `gh run watch
-   -i 30 --exit-status` (the 3-s default spends the shared gh token: ~3,000 calls an hour a watcher). No per-agent
-   pace: push each green piece; past ~30 commits on main in an hour (or the gh token under 500) `npm run push` says to
-   batch (never a refusal).
+3. `npm run push`: rebases and pushes, again if main moved; refused while main's newest finished gate is red (fix it,
+   or push the fix with `-- --red-ok`). Past ~30 commits on main in an hour (or the gh token under 500) it says to
+   batch, never refuses.
+4. `gh run watch <id> -i 30 --exit-status` (the 3 s default spends the shared gh token).
 
 ## Hermetic
 Every e2e is sealed (e2e/fixtures.ts header; import Playwright from it). The clock pinned at `PINNED_DATE` (Wednesday
@@ -132,12 +128,9 @@ Anywhere: `?panel=rewards`, `?dpr=`, `?aa=0|1`, `?shadows=0|1`, `?ambient=<fps>`
 quirk). Editor: [island-layout.md](../island-layout.md).
 
 ## Guardrails
-`src/lib/e2e-lint.test.ts` caps per file (`e2e/budgets.json`): `waits`, `wallClock`, `longTests` (over 30 s),
-`textSelectors`, `liveCounts`. Lower with `UPDATE_BUDGETS=1 npx vitest run src/lib/e2e-lint`. `liveCounts`: a count
-matcher (`toHaveCount`, `toHaveLength`, `.length` / `.count()` `toBe`) whose number is a literal ≥ 2 on a hook of
-shipped content (`CONTENT`: trails, the rooms' and editor's pieces, ずかん's grids and cast, English's clips), or a live
-collection's size (an ALL_CAPS import from `src/`, a constant from a `src/` JSON, a local filtered from one), unless
-`Math.min(`. A count the spec fixes itself on such a hook (its seeds in a filtered view, a UI cap): `// pinned: why`.
+`src/lib/e2e-lint.test.ts` (its header lists the rules) caps per file (`e2e/budgets.json`): `waits`, `wallClock`,
+`longTests` (over 30 s), `textSelectors`, `liveCounts` (a literal count ≥ 2 of shipped content). Lower with
+`UPDATE_BUDGETS=1 npx vitest run src/lib/e2e-lint`; a count the spec fixes itself: `// pinned: why`.
 
 ## Writing a stable spec
 Run a new spec `--repeat-each=10` and its file `--workers=8`. Read and tap in one frame (`tapAt`) or pin the scene;
@@ -147,9 +140,8 @@ wait on state (`expect.poll`, `__world.idle()`, `__world3d.camStill()`, `data-*`
 rest (`e2e/hud.ts unfoldMenu`); fish via e2e/island.ts `toTheWater`, `castIn`, `reelOnBite`; route failing chunks just
 before the tap (`e2e/stale.spec.ts`); phone width 390/393 px; screenshots only under `SHOTS=<dir>`.
 
-Count what the spec seeds, never what ships: content grows on its own. Pin a fixture (the spec's record, a `?demo` variant, a route mock) or assert a relation:
-≥ 1, the one it added is there, the list against its own chip's count, `Math.min(20, n)` for a page, a grid that draws
-every one against the module's ids (`toEqual` on the sorted ids).
+Count what the spec seeds, never what ships: pin a fixture (the spec's record, a `?demo` variant, a route mock) or
+assert a relation (≥ 1, the one it added, the list against its chip's count, the grid against the module's ids).
 
 ## Memory
 `e2e/leaks.spec.ts` and `e2e/leaks-sheets.spec.ts` check after round trips and a forced GC that no WebGL context,
@@ -163,7 +155,7 @@ End renderers with world3d/stage.ts `endRenderer`, maps with components/map/gl.t
 gzipped, with no three.js, MapLibre or feature sheet (the scene's taps, balloons, phrase picker and board load beside
 the 3D island); precache ≤ 600 files and 4.63 MiB (the museum and editor carried once used); caps for the share page,
 `/gym`, `/money` ([finance](../finance.md#budgets)) and English. Gzipped by fflate (pure JS, pinned): the same bytes on
-every machine and Node, ~3 % over Node's zlib (whose builds differ by ±0.5 %). Timing: [perf.md](perf.md#measuring).
+every machine and Node. Timing: [perf.md](perf.md#measuring).
 
 ## Unused assets
 `npm run unused` (read-only: safe/used/unsure); confirm with `npm run unused:probe -- <port> /tmp/seen.txt` against

@@ -124,30 +124,20 @@ A member's own `fin_r`, never in the repo; one module, `contract/finRules.ts`, f
   ([runbooks](finance-runbooks.md#import-rules-cli)); either is one `fin_r` op.
 
 ## The phone
-One screen (`MoneyView.svelte`) in the island's お金 sheet (`MoneySheet.svelte`, a lazy chunk) and the /money app, in
-the old app's look: system fonts, 🐼 / 🐻 for A / B, no island chrome or assets.
-- **The band** (`Header.svelte`, sticky): the viewer's balance (or 精算ずみ), ↻, ⚙ (no ＋, no settle button); a
-  recorded settlement opens as 精算を編集.
-- **The page:** ‹ month ›, the summary (支出, ひとりあたり, a donut), the month's unrecorded recurring costs (one tap;
-  the form if the amount varies), a section per day, then 削除ずみ (元に戻す).
-- **The add/edit form** (`EntryForm.svelte`, `entryDraft.ts`): `ui/NavBar` in お金's skin, 追加 / 保存 in ui/Sheet's
-  slim footer bar (`FinSheet verb`). Fields: 金額 (grouped off focus: ¥7,300), メモ, カテゴリー chips
-  (`CategoryField.svelte`, Settings' list), 支払った人, 日付, 分担; a typed draft asks before it's dropped. An edit's 履歴
-  is a level inside it (‹ back to the form as typed).
-- **Delete:** a row swiped left shows 削除 (`rowSwipe.ts`; Esc closes the open row only); a delete confirms first
-  (`FinConfirm`, over the form) and comes back from 削除ずみ.
-- **Sheets:** one at a time, each its own chunk (a question over it). Half-height sheets dismiss by a swipe down
-  (`ui/Sheet swipe`); the expense form is full-screen. 設定 shows the config read only (the desk edits it), a pairing
-  code, and full-screen levels (NavLevels): 定期の支出 → a cost's form, and 変更履歴.
-- **Dynamic Type:** on an iPhone the text follows the reader's size, on お金's roots only (`fin.css`).
-- **Offline:** writes go through `sync/queue.ts`; an offline add waits as 保存中… /money flushes only its own `fin_*`
-  events (`flush({only})`).
-- **Toasts:** plain while お金 shows (`toasts.plainScope`): no figure, no reaction, at the foot; a refused op said in
-  お金's language (`finRefused`).
-- **アクセントカラー:** the old app's presets, per device (`accent.svelte.ts`).
-- **言語:** its own per device, apart from the island's (設定's 日本語 | English; `lang.svelte.ts`,
-  `DEVICE.moneyLocale`, never synced); the first use keeps the app's. Strings, dates, ui parts (`pinLocale`) and the
-  sheet's `lang` follow it; on /money, the whole page.
+One screen (`MoneyView.svelte`) in the island's お金 sheet (`MoneySheet.svelte`, lazy) and the /money app, in the old
+app's look: system fonts, 🐼 / 🐻 for A / B, no island chrome or assets.
+- **The band** (sticky): the viewer's balance (or 精算ずみ), ↻, ⚙; no ＋, no settle button.
+- **The page:** ‹ month ›, the summary (支出, ひとりあたり, a donut), the month's unrecorded recurring costs (one tap),
+  a section per day, then 削除ずみ (元に戻す).
+- **The form** (`EntryForm.svelte`): 金額, メモ, カテゴリー (Settings' list), 支払った人, 日付, 分担; 追加 / 保存 in the
+  footer bar; an edit's 履歴 is a level inside it.
+- **Delete:** swipe a row left → 削除, confirmed first (`FinConfirm`); it comes back from 削除ずみ.
+- **Sheets:** one at a time, each its own chunk; 設定 shows the config read-only (the desk edits it), a pairing code,
+  定期の支出 and 変更履歴.
+- **Text size** follows the iPhone's Dynamic Type on お金's roots only (`fin.css`). **Offline:** writes queue
+  (`sync/queue.ts`), shown as 保存中…. **Toasts:** plain, no figure, a refusal said in お金's language (`finRefused`).
+- **アクセントカラー** and **言語** are per device (`accent.svelte.ts`, `lang.svelte.ts` `DEVICE.moneyLocale`, never
+  synced); 言語 is apart from the island's and pins strings, dates and ui parts (`pinLocale`).
 
 ## The /money app
 `/money/` (`routes/money`, `MoneyApp.svelte`) is bare: its own manifest and service worker (`service-worker/money.ts`,
@@ -155,25 +145,21 @@ never `/api` or the island's precache). Data (`standalone.svelte.ts`): `snapshot
 `since`, kept in IndexedDB (`moneyCache.ts`). `?demo` (test mode only): made-up rows, `&as=G` the guest.
 
 ## The desktop
-お金の管理 (`desk/DeskApp.svelte`, `deskStore.svelte.ts`, its own chunk): mouse and keyboard, online only, English.
-- **Tabs:** Entries, Recurring, Import, Bank, Settings, History (in the URL). Top bar: the balance; on Entries Undo,
-  Add expense, Settle up, Export (CSV, TSV, XLSX), Edit.
-- **View only until Edit** (⌘E): Done, ⌘E or `IDLE_MS` idle ends it. Dialogs, Import, Recurring and Settings write
-  either way. Add expense is ✕ + its verb (typed: closing asks); a bulk or grid change a confirm.
-- **Entries** (`EntryTable.svelte`): a spreadsheet grid with running balances. A refused value keeps its editor with
-  the reason; other refusals (a paste, a read-only cell typed into, a preview re-planned over another device's change)
-  show on the status line. Categories are picked (`CatPicker.svelte`), never typed.
+お金の管理 (`desk/DeskApp.svelte`, its own chunk): mouse and keyboard, online only, English. Tabs: Entries, Recurring,
+Import, Bank, Settings, History (in the URL); the top bar holds the balance and, on Entries, Undo, Add expense,
+Settle up, Export (CSV, TSV, XLSX), Edit.
+- **View only until Edit** (⌘E; Done, ⌘E or `IDLE_MS` idle ends it). Dialogs, Import, Recurring and Settings write
+  either way. A bulk or grid change asks first.
+- **Entries:** a spreadsheet grid with running balances; categories are picked, never typed; refusals stay in the
+  cell or on the status line.
 - **Batches** (`batches.ts`, `lib/finance/ops.ts`): any change is ONE `events` group, all or none, ≤ `BATCH_MAX` ops,
   previewed with its balance move. ⌘Z sends the inverse, skipping slots changed since.
-- **Recurring** (`RecurPanel.svelte`): every cost and a 12-month grid; a due fixed month recorded with a click.
-  Month heads: `monthLabel` (Japanese would read 2027年1月).
-- **Bank** (`BankPanel.svelte`, `bankTab.ts`): the owner's lines by status (shared with its split, personal, not
-  spending, pending), **Not shared** by default; a month's totals by status and category. In Edit any line's status
-  can be set (one group each).
-- **Settings** (`ConfigPanel.svelte`, `RulesPanel.svelte`): categories, default split, frequent memos, アクセントカラー,
-  import rules. One edit model: Save sends what changed (the rules' op before the config's), Revert drops both; another
-  tab asks first while unsaved. A category renamed or removed offers to move its rows (`catMove.ts`: entries, costs,
-  my lines, rules), counted, in the same save.
+- **Recurring:** every cost and a 12-month grid; a due fixed month recorded with a click.
+- **Bank:** the owner's lines by status, **Not shared** by default, a month's totals; in Edit any line's status can be
+  set (one group each).
+- **Settings:** categories, default split, frequent memos, アクセントカラー, import rules. Save sends what changed (the
+  rules' op first), Revert drops it; a renamed or removed category offers to move its rows (`catMove.ts`) in the same
+  save.
 
 ## History
 `components/finance/history.ts`: a change per row, fields before → after; a group (`g`) is one line named by its kind
