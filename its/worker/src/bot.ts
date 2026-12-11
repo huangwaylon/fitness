@@ -1,7 +1,7 @@
 // The record (README "How it works"): one Durable Object holding the settings, the bookings, the runner's last report,
 // the lease, the dispatch, the events and the seen names, each under its own storage key. All of it is read once at
 // start (one storage call) and kept in memory: a status read touches no storage, and each change is one batched put
-// of the keys it changed. The Worker calls it by RPC (index.ts) with bodies already checked; the rules are rules.ts.
+// of the keys it changed (a report's heartbeat at most every BEAT_SAVE_MS). The Worker calls it by RPC (index.ts) with bodies already checked; the rules are rules.ts.
 import { DurableObject } from 'cloudflare:workers';
 import {
   DEFAULT_SETTINGS, LEASE_SEC, PUSH_HOSTS, PUSH_TEST_EVERY_SEC,
@@ -48,6 +48,13 @@ const DAY_SAVE_MS = 30 * 60_000;
 type DayKey = 'rep' | 'runErr' | 'disp' | 'dispFail' | 'inc' | 'alert' | 'push' | 'pushFail';
 type DayCounts = { d: string } & Partial<Record<DayKey, number>>;
 type Days = { cur: DayCounts; prev: DayCounts | null };
+/** A heartbeat's keys (report: the runner shown, the lease's renewal, the scans' marks): a report that changes only
+ *  these is kept in memory and written with the next save at most every BEAT_SAVE_MS (each key a row written; a report
+ *  every 30 s wrote ~4: the account's biggest writer while the booker ran, 2026-12-11). An instance gone first loses
+ *  those seconds: the lease stored still ≥ LEASE_SEC − BEAT_SAVE_MS ahead, heardAt at most that early (no push under
+ *  WATCH_PUSH_MIN_MS, no dispatch while GitHub shows the run), the scans' minutes a gauge. */
+const BEAT_KEYS = ['runner', 'lease', 'scanned', 'minutes'] as const satisfies readonly (keyof ItsRecord)[];
+const BEAT_SAVE_MS = 2 * 60_000;
 
 /** A name or detail in a log line: one line, short (they are checked already; this only keeps lines readable). */
 const q = (s: string | undefined) => JSON.stringify((s ?? '').slice(0, 120));
@@ -57,6 +64,9 @@ export class ItsBot extends DurableObject<Env> {
   days: Days = { cur: { d: '' }, prev: null };
   private daySaved = 0;
   private dayDirty = false;
+  private beatSaved = 0;
+  /** The heartbeat's keys held in memory, not written yet (saveReport). */
+  private readonly beatHeld = new Set<(typeof BEAT_KEYS)[number]>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -77,11 +87,28 @@ export class ItsBot extends DurableObject<Env> {
    *  acknowledged (the request fails). The runtime's input gate holds other requests while the put runs. */
   private async save(patch: Partial<ItsRecord>): Promise<void> {
     if (!Object.keys(patch).length) return;
-    // (the day's counts ride along: DAY_SAVE_MS)
+    // (the day's counts ride along: DAY_SAVE_MS; a heartbeat held in memory too: BEAT_SAVE_MS)
     const day = this.dayDirty && Date.now() - this.daySaved >= DAY_SAVE_MS;
-    await this.ctx.storage.put({ ...(patch as Record<string, unknown>), ...(day ? { [DAY_KEY]: this.days } : {}) });
+    const beat = Object.fromEntries([...this.beatHeld].map((k) => [k, this.rec[k]]));
+    await this.ctx.storage.put({ ...beat, ...(patch as Record<string, unknown>), ...(day ? { [DAY_KEY]: this.days } : {}) });
     if (day) [this.dayDirty, this.daySaved] = [false, Date.now()];
+    if (this.beatHeld.size || BEAT_KEYS.some((k) => k in patch)) {
+      this.beatHeld.clear();
+      this.beatSaved = Date.now();
+    }
     Object.assign(this.rec, patch);
+  }
+
+  /** A report's patch: kept in memory alone when it is a heartbeat (BEAT_KEYS only, the holder's renewal of the lease
+   *  it holds, the runner shown the same run) and one was written within BEAT_SAVE_MS; else saved. */
+  private async saveReport(patch: Partial<ItsRecord>, renewal: boolean, now: number): Promise<void> {
+    const beat = renewal && this.rec.runner?.runId === patch.runner?.runId && Object.keys(patch).every((k) => (BEAT_KEYS as readonly string[]).includes(k));
+    if (beat && now - this.beatSaved < BEAT_SAVE_MS) {
+      Object.assign(this.rec, patch);
+      for (const k of Object.keys(patch) as (typeof BEAT_KEYS)[number][]) this.beatHeld.add(k);
+      return;
+    }
+    await this.save(patch);
   }
 
   /** `k` counted on today's (Tokyo) counts; a new day moves today's to the day before's, and saves them soon. */
@@ -419,7 +446,7 @@ export class ItsBot extends DurableObject<Env> {
     }
     const queued = ev ? this.queuePushes(ev.added, ev.events.important, now) : null;
     if (queued) Object.assign(patch, { pushq: queued.pushq, pushlog: queued.pushlog });
-    await this.save(patch);
+    await this.saveReport(patch, !ended && !late && held?.holder === r.runId, now);
     await this.arm(now);
     if (late) console.warn(`its lease renewed_late run=${r.runId} late=${Math.round((now - held!.until) / 1000)}s`);
     const c = runnerConfig(this.rec, this.mode, r.runId, now, true);
@@ -547,7 +574,9 @@ export class ItsBot extends DurableObject<Env> {
       if (!times.length) return;
       const at = Math.max(now, Math.min(...times));
       if (check) this.armed = await this.ctx.storage.getAlarm();
-      if (at === this.armed) return;
+      // (one set already due sooner stays: firing early it looks, finds nothing due and sets the next; a report every
+      // 30 s moving the watchdog's look on by 30 s wrote a row each)
+      if (this.armed !== null && this.armed > now && this.armed <= at) return;
       await this.ctx.storage.setAlarm(at);
       this.armed = at;
     } catch (e) {

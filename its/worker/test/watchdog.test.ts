@@ -436,11 +436,13 @@ describe('the alarm: the push outbox and the fast watchdog, one alarm', () => {
   const cancels = () => gh.mock.calls.filter(([u]) => String(u).includes('/cancel') || String(u).includes('/force-cancel')).map(([u]) => u);
   const answerCancel = () => gh.mockImplementation(async (url: string) => (url.includes('/runs?') ? runsAnswer(url) : new Response(null, { status: String(url).includes('cancel') ? 202 : 204 })));
 
-  it('every report and claim re-arms it to WATCH_FAST_MS after; the outbox’s earlier send wins; firing does both duties', async () => {
-    expect(state.alarms.at(-1)).toBe(NOW + WATCH_FAST_MS);
+  it('a report or claim wants the look WATCH_FAST_MS after it, one set sooner stays (firing early it looks and sets the next); the outbox’s earlier send wins; firing does both duties', async () => {
+    // (開始's poll, sooner than the claim's look: kept, never moved on by every 30 s report: a row written each)
+    expect(state.alarms.at(-1)).toBe(NOW + WATCH_POLL_MS);
+    const n = state.alarms.length;
     at(0.5);
     await bot.report(report());
-    expect(state.alarms.at(-1)).toBe(NOW + 30_000 + WATCH_FAST_MS);
+    expect(state.alarms.length).toBe(n);
     const job = { key: 'k', ep: 'nobody', kind: 'test' as const, id: 'test', urgency: 'high' as const, until: NOW + HOUR_, tries: 0, next: NOW + 40_000 };
     bot.rec.pushq = [job];
     await bot.claim({ runId: RUN, host: 'actions' });
@@ -466,7 +468,8 @@ describe('the alarm: the push outbox and the fast watchdog, one alarm', () => {
     expect(dispatches()).toBe(1);
     await bot.claim({ runId: 'next-1', host: 'actions' });
     await bot.report(report({ runId: 'next-1' }));
-    expect(state.alarms.at(-1)).toBe(NOW + 6 * MIN + WATCH_FAST_MS);
+    // (the incident's next poll, sooner than the new run's look, stays: it fires, finds the run alive)
+    expect(state.alarms.at(-1)).toBe(NOW + 6 * MIN + WATCH_POLL_MS);
     expect(await tick()).toBe('alive');
   });
 

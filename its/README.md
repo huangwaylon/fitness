@@ -32,8 +32,8 @@ Contract: `app/src/lib/its/contract.ts`; both languages test against `its/contra
 ## How it works
 
 `its/worker/src/`: `index.ts` (routes, auth, CORS, 64 KB body cap, the cron's `scheduled`), `bot.ts` (`ItsBot`: record
-in memory, one put per change), `rules.ts` (lease, events, bookings, verdict, the watchdog's decision), `validate.ts`,
-`dispatch.ts` (GitHub dispatch, run lists, cancel), `env.ts`, `ghApp.ts` (the relay keeps a copy), `push.ts`,
+in memory, one put per change, a heartbeat's every 2 min), `rules.ts` (lease, events, bookings, verdict, the
+watchdog's decision), `validate.ts`, `dispatch.ts` (GitHub dispatch, run lists, cancel), `env.ts`, `ghApp.ts` (the relay keeps a copy), `push.ts`,
 `webpush.ts` (RFC 8291/8292).
 
 | Route | Who | |
@@ -180,4 +180,5 @@ it when healthy. The watchdog's `runner_silent` push is the faster alert. The ve
 ## Quotas
 
 Workers Free, account-wide: [observability "Account-wide"](../docs/ops/observability.md#account-wide). A runner all
-day: ~3,200 Worker requests, ~6,000 DO requests, ~6,500 rows written, ~2,900 alarm writes; the cron 288 a day.
+day: ~3,200 Worker requests, ~7,300 DO requests (the watchdog's alarm fires every ~90 s), ~2,900 rows written (a
+report's heartbeat at most every 2 min, `bot.ts` BEAT_SAVE_MS), ~1,400 alarm writes; the cron 288 a day.

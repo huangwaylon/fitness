@@ -300,7 +300,10 @@ describe('the reads counted (a retried report’s count once)', () => {
     expect(kept[0][0]).toBe('run-1');
     await bot.report(report({ scansLog: [scan(NOW)] }));
     const rows = state.count.rows;
+    // (each past the heartbeat's BEAT_SAVE_MS, so each is written)
+    vi.setSystemTime(NOW + 2 * MIN);
     await bot.report(report());
+    vi.setSystemTime(NOW + 4 * MIN);
     await bot.report(report({ scansLog: [scan(NOW - 1000)] }));   // older than the run's newest: a retry's
     expect(state.count.rows - rows).toBe(4);   // runner + lease, twice
   });
@@ -433,8 +436,48 @@ describe('storage', () => {
     expect(s2.count).toMatchObject({ puts: 2, rows: 3 });
     await b2.report(report({ events: [ev(1)], seen: ['X'] }));   // + events, acks, seen
     expect(s2.count).toMatchObject({ puts: 3, rows: 8 });
-    await b2.report(report({ events: [ev(1)], seen: ['X'] }));   // nothing new: runner + lease only
+    await b2.report(report({ events: [ev(1)], seen: ['X'] }));   // nothing new: a heartbeat, held (BEAT_SAVE_MS)
+    expect(s2.count).toMatchObject({ puts: 3, rows: 8 });
+    vi.setSystemTime(NOW + 2 * MIN);
+    await b2.report(report());                                   // the heartbeat's interval out: runner + lease
     expect(s2.count).toMatchObject({ puts: 4, rows: 10 });
+  });
+
+  it('a heartbeat (30 s reports) writes its rows at most every 2 min; anything else at once, the held heartbeat with it', async () => {
+    const s2 = fakeState(new Map(state.kv));
+    const b2 = await start(s2);
+    await b2.claim({ runId: RUN, host: 'actions' });
+    const rows0 = s2.count.rows;
+    for (let i = 1; i <= 20; i++) {
+      vi.setSystemTime(NOW + i * 30_000);
+      await b2.report(report({ scansLog: [{ t: NOW + i * 30_000, ok: true, ms: 800, avail: 0 }] }));
+    }
+    // (10 minutes of reports: 4 keys every 2 min instead of every 30 s; 80 before)
+    expect(s2.count.rows - rows0).toBe(20);
+    // the memory is the record's: the status says the last report, the lease its renewal
+    expect((await b2.status()).runner?.lastSeen).toBe(NOW + 20 * 30_000);
+    expect(b2.rec.lease?.until).toBe(NOW + 20 * 30_000 + LEASE_SEC * 1000);
+    // an event: written at once, the heartbeat held in memory with it
+    vi.setSystemTime(NOW + 20 * 30_000 + 1000);
+    await b2.report(report({ events: [ev(1)] }));
+    expect((s2.kv.get('runner') as { lastSeen: number }).lastSeen).toBe(NOW + 20 * 30_000 + 1000);
+  });
+
+  it('an eviction with the heartbeat held: the lease stored still covers the gap, so a second runner’s claim is refused', async () => {
+    await bot.claim({ runId: RUN, host: 'actions' });
+    for (let i = 1; i <= 7; i++) {
+      vi.setSystemTime(NOW + i * 30_000);
+      await bot.report(report());
+    }
+    // (the last write ≤ BEAT_SAVE_MS ago; the instance goes, memory with it)
+    const stored = state.kv.get('lease') as { until: number; holder: string };
+    expect(stored.until - (NOW + 7 * 30_000)).toBeGreaterThanOrEqual(LEASE_SEC * 1000 - 2 * MIN);
+    const again = await start(fakeState(new Map(state.kv)));
+    vi.setSystemTime(NOW + 7 * 30_000 + 1000);
+    expect(await again.claim({ runId: 'other-1', host: 'actions' })).toMatchObject({ ok: false, lease: { holder: RUN } });
+    // the holder's next report renews it as ever
+    await again.report(report());
+    expect(again.rec.lease).toMatchObject({ holder: RUN, until: NOW + 7 * 30_000 + 1000 + LEASE_SEC * 1000 });
   });
 
   it('keeps everything across an eviction', async () => {
