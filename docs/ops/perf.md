@@ -73,14 +73,15 @@ stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CPU p95 2 ms).
 | P1 | Before the island's mount (phones 12-08..11: mount p50 705, chunkEnd 592, fieldsMs 375 with `fields: main` on every launch) | the launch's biggest share now | layout/fieldsPrime.ts, the entry's chunks |
 | C3 | One packed startup file (default layout's models) | one request, not ~70 | scripts/world3d-models.ts |
 | W2 | Pack the tent's tray icons | faster cold worker | scripts/room-packs.ts |
-| R3 | Keep the GL renderer across island ⇄ room | ~150 ms return frame | world3d/engine.ts |
 | R5 | Instance repeats in a full room | fewer calls | tent/engine.ts |
-| B2 | `createImageBitmap` for the remaining WebP textures | ~50 ms main thread | world3d/things.ts |
-| B3a | Back pass flip as a uniform | −7 programs | world3d/sides.ts |
 | B5 | `content-visibility: auto` on long sheet bodies | layout and paint | food, travel, hiking |
 | A1 | Check a sheet's first sound tap in `perf.sheet` | maybe a faster first tap | sound/engine.ts |
-| G1 | Reuse mirror's and roundedIn's scratch arrays | garbage while dragging | world3d |
 
-Done: L1, the late wave (phones 12-08..11: shown − loaded p50 83 / p95 195 ms, the last model 6 ms after `loaded`).
+Done: L1, the late wave (phones 12-08..11: shown − loaded p50 83 / p95 195 ms, the last model 6 ms after `loaded`). G1: mirror() keeps its sets frame to frame (e305d2436), roundedIn allocates nothing.
 
 Not pursued: a launch snapshot; View Transitions; merging the small launch chunks; a processed-model IndexedDB cache.
+Not pursued, by the phones' perf.boot/perf.back (12-08..11, 122 launches, 13 returns): R3, one GL renderer across island
+⇄ room (a return's `shown` p50 209 / p95 391 ms, ~4 a day; the context's lifetime across three engines and WebKit's
+lost-context quirks for ~150 ms of it); B2, `createImageBitmap` for WebP textures (`txWebp` 0 on every launch: the
+KTX2 path carries them); B3a, the back pass's flip as a uniform (three keys a program by its side, so it takes a
+renderer patch, for 7 programs the launch links ahead: progCache's `prog` p50 0 / p95 173 ms).
