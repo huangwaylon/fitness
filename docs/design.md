@@ -64,11 +64,13 @@ today's ベル; the two [rewards](#rewards), bought from my wallet after a confi
 
 <a id="sugata"></a>**すがた** (`look/LookPage.svelte`): [players.md "The dresser"](players.md#the-dresser).
 
-<a id="profile"></a>**プロフィール** (`panel/ProfileSection.svelte`, `model/profile.ts`): read-only, locked sex and birth
-date ([backend](backend.md#pref)). Feeds height √(weight ÷ BMI); resting energy (`bmrOn`: InBody's formula on
-`smoothLine`'s lean line within 60 days, else Mifflin–St Jeor); daily energy = resting + the mean Move of the last 28
-Watch-worn days (≥ 7, `activityOn`), else × 1.4, within 1.2–2.2 × resting; ごはん's default goals (`contract/goals.ts`
-`derived`); BMI category (Asian cut-offs 23 / 25).
+<a id="profile"></a>**プロフィール** (`panel/ProfileSection.svelte`, `model/profile.ts`): read-only; sex and birth date
+are locked ([backend](backend.md#pref)). It feeds:
+- height = √(weight ÷ BMI);
+- resting energy (`bmrOn`): InBody's formula on `smoothLine`'s lean line within 60 days, else Mifflin–St Jeor;
+- daily energy = resting + the mean Move of the last 28 Watch-worn days (≥ 7 needed, `activityOn`), else resting ×
+  1.4; always within 1.2–2.2 × resting;
+- ごはん's default goals (`contract/goals.ts` `derived`) and the BMI category (Asian cut-offs 23 / 25).
 
 ### Kiroku
 The ベル ledger (`model/bells.ts` bellsLedger, `components/kiroku/*`), read-only in [ベル](#wallet): weeks newest
@@ -102,15 +104,17 @@ idle.
   lowKcal`) gets a gentle note asking about drinks, snacks and oil, and still counts.
 - **Goals:** kcal, protein, fat, carbs, salt, fibre; defaults from [Profile](#profile)
   ([fibre](decisions.md#fibre-no-alcohol); [low kcal warns](decisions.md#low-kcal-goals-warn-allow)).
-- **Search** (`FoodSearch`; ranking `food/search.ts`, golden queries `food/load.test.ts`): recent, best matches, 近いもの;
-  empty, さいきん lists this meal's items at their amount first (`foodUi.ts recentOf`); chain menus
-  ([food-data.md](food-data.md#kalori)) rank under generic foods unless the shop is named. **Barcode** (`FoodScan`,
-  [food-data.md](food-data.md#barcodes)): not found → この商品を登録. **Amount** (`FoodAmount`, `FoodPortion`): past 15 g
-  salt, 2,500 kcal or 200 g of a seasoning mix shows 「量を確認」 (`food/portionCheck.ts amountCheck`), never blocking; a
-  name stating its weight takes grams too (`food/nutrition.ts servingGrams`). **Forgotten items** (`food/quick.ts`):
-  chips on my day's meals with entries (drink, oil, alcohol, snack, kinds logged there before) add my most-logged item
-  of the kind (90 days); the snackbar undoes. **いつもの:** a meal on set weekdays, changes from tomorrow. **My recipes
-  and foods:** everyone's; the maker deletes.
+- **Search** (`FoodSearch`; ranking `food/search.ts`, golden queries `food/load.test.ts`): recent, best matches,
+  近いもの. Empty, さいきん lists this meal's items at their amount first (`foodUi.ts recentOf`). Chain menus
+  ([food-data.md](food-data.md#kalori)) rank under generic foods unless the shop is named.
+- **Barcode** (`FoodScan`, [food-data.md](food-data.md#barcodes)): not found → この商品を登録.
+- **Amount** (`FoodAmount`, `FoodPortion`): past 15 g salt, 2,500 kcal or 200 g of a seasoning mix shows 「量を確認」
+  (`food/portionCheck.ts amountCheck`), never blocking. A name stating its weight takes grams too
+  (`food/nutrition.ts servingGrams`).
+- **Forgotten items** (`food/quick.ts`): chips on my day's meals (drink, oil, alcohol, snack, kinds logged there
+  before) add my most-logged item of the kind (90 days); the snackbar undoes.
+- **いつもの:** a meal on set weekdays; changes apply from tomorrow. **My recipes and foods:** everyone's; the maker
+  deletes.
 
 ### Sheets and harvest
 One sheet skin, `ui/Sheet.svelte` (a `<dialog>`). **Harvest** (`sheets/HarvestOverlay.svelte`): Sunday 19:30 until
@@ -155,32 +159,35 @@ One rule app-wide (`ui/nav.test.ts`; its v2 rules list the files still breaking 
   `prefers-reduced-motion` each is a 120 ms crossfade (`styles/tokens.css`).
 
 ### Unified kit
-<a id="sizes"></a>**Sizes:** `:is(dialog, .sheet-copy)` in theme.css: title bar 48, controls 32–36px in a 44px hit,
-rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
+One look for every sheet (theme.css; components in `ui/`, shown on `/dev/kit`).
 
-- **Type:** `--font-ui` 700 (Zen Maru Gothic), `--font-num` 600 (Fredoka), `--font-body`; 18 · 15 · 13 · 11.
-- **Components** (ui/, on `/dev/kit` with the bar's states): `Sheet` (`verb`), `NavBar`, `NavButton`, `TabBar`,
-  `Chip`/`ChipRow`, `Segmented`, `Tick`, `StatStrip`, `PhotoBand`, `ProgressBar`, `ActionSheet`, `LoadError` (a failed
-  load's one string 「読み込めませんでした」, its cause in brackets: （オフライン）), `PhotoPager` (a place's or a
-  trail's photos full screen). **A focused text field:** the one 3px `--focus` ring (`.input`, `.input-box` round a
-  search's input); お金 its accent inside `.fin`. **Language:** `Segmented` 日本語 | English (/pair; 設定 a select, お金
-  its own), the viewer's bar 日本 | EN (its title centred at 375); each name its `lang`. **Controls:** `Segmented` one
-  of ≤ 6, `.chip` many, `.prow` + `.sw` on/off, `.btn` a verb; selected = yuzu. **Can't act** (theme.css, no local
-  look): a `.btn` or `.chip` sunk (a chosen chip keeps its yuzu), a `.disc`'s glyph faded, an `.icon-btn` faded, a
-  dense card's `button.row` / `summary.row` its text soft. **Steppers** (‹ › 今日): `.disc` + Icon 20, 今日
-  `.disc.pill`. A row's bare ✕/🗑: `.icon-btn`. **Heads:** a card's title `.card-title` (18, the `.hcard`'s), a group's
-  in a card `.group-head` (15), a section outside the cards `.sec-label`.
-- <a id="rows"></a>**Rows** (theme.css, two looks only): **information** is a row in a dense card (`.card.dense >
-  .row`: cream, soft lip, no edge, 44px+, stitched; a topic's rows share one card; a `button.row` / `summary.row` acts
-  in place, a `.btn` may end one); **a control** is its own `.prow` (cream, the brown edge, 52px, label then a switch,
-  slider, select or chevron; on = yuzu); one that can't act keeps its look: label soft, control faded (never sunk).
-  **The chevron** `.chev` (an empty span): 22 on a control row (`.prow`, 設定's 季節), 18 on an information row, 16/14
-  in けんこう's person Pick. **Folds:** `details.card.dense > summary.row` + `.chev`, a section's `.sec-label.fold` (a
-  button or summary); the chevron points down, up once open.
+- <a id="sizes"></a>**Sizes:** `:is(dialog, .sheet-copy)`: title bar 48, controls 32–36px in a 44px hit, rows 44–52.
+  The world (HUD, menu, rooms, dialogue) keeps the game's sizes.
+- **Type:** `--font-ui` 700 (Zen Maru Gothic), `--font-num` 600 (Fredoka), `--font-body`; sizes 18 · 15 · 13 · 11.
+- **Components:** `Sheet` (`verb`), `NavBar`, `NavButton`, `TabBar`, `Chip`/`ChipRow`, `Segmented`, `Tick`,
+  `StatStrip`, `PhotoBand`, `ProgressBar`, `ActionSheet`, `PhotoPager` (a place's or trail's photos full screen),
+  `LoadError` (one string, 「読み込めませんでした」, its cause in brackets: （オフライン）).
+- **Controls:** `Segmented` picks one of ≤ 6, `.chip` many, `.prow` + `.sw` is on/off, `.btn` a verb; selected = yuzu.
+- **Can't act** (theme.css only, no local look): a `.btn` or `.chip` sunk (a chosen chip keeps its yuzu); a `.disc`'s
+  glyph or an `.icon-btn` faded; a dense card's `button.row` / `summary.row` with soft text.
+- **Small parts:** steppers (‹ › 今日) are `.disc` + Icon 20, 今日 `.disc.pill`; a row's bare ✕/🗑 is `.icon-btn`.
+  A focused text field has the one 3px `--focus` ring (`.input`; `.input-box` round a search's input); お金 uses its
+  accent inside `.fin`.
+- **Heads:** a card's title `.card-title` (18, the `.hcard`'s); a group in a card `.group-head` (15); a section outside
+  the cards `.sec-label`.
+- <a id="rows"></a>**Rows** (two looks only):
+  - **information**: a row in a dense card (`.card.dense > .row`: cream, soft lip, no edge, 44px+, stitched). A topic's
+    rows share one card; a `button.row` / `summary.row` acts in place; a `.btn` may end one.
+  - **a control**: its own `.prow` (cream, the brown edge, 52px, label then a switch, slider, select or chevron; on =
+    yuzu). One that can't act keeps its look: label soft, control faded (never sunk).
+- **The chevron** `.chev` (an empty span): 22 on a control row (`.prow`, 設定's 季節), 18 on an information row, 16/14
+  in けんこう's person Pick. **Folds:** `details.card.dense > summary.row` + `.chev`, or a section's `.sec-label.fold`
+  (a button or summary); the chevron points down, up once open.
+- **Language:** `Segmented` 日本語 | English (/pair; 設定 a select; お金 its own); the viewer's bar 日本 | EN (its title
+  centred at 375); each name carries its `lang`.
 - **Icons:** `ui/Icon` only (24 grid, 2px stroke, `currentColor`); no emoji in chrome; NH art only where named. **The
-  one exception:** the health sheet's switches (`Segmented`'s page variant 💪 健康 · 🍙 ごはん, 👟 活動 · 🧸 体,
-  ごはん's 📝 記録 · 📊 グラフ), the dumbbell sheet's playful doorway, carry an emoji before the name, drawn by CSS from
-  `data-emoji` (not in the text or the name).
+  one exception:** the health sheet's switches (`Segmented`'s page variant: 💪 健康 · 🍙 ごはん, 👟 活動 · 🧸 体, ごはん's
+  📝 記録 · 📊 グラフ) carry an emoji before the name, drawn by CSS from `data-emoji` (not in the text or the name).
 
 ## Economy
 Rule `scoring/bells.ts`, on read `model/bells.ts`, values `config/rules.ts` (`RULES`, `STRETCH`), `contract/rules.ts`
