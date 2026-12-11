@@ -118,13 +118,8 @@ export interface Place {
   sub: string;
   /** When it was put on the list (epoch seconds). */
   added: number;
-  /** Always null now (the relay's OpenStreetMap hours, dropped 2026-11-24: the details' `det` instead); kept so older
-   *  builds' check (placesPayloadOf) still takes the payload. */
-  hours: Period[] | null;
-  /** Its IANA time zone (the hours': places/hours.ts). */
+  /** Its IANA time zone (the hours': places/hours.ts; the hours and website are the details', `det`). */
   tz: string;
-  /** Always '' now (as `hours`). */
-  web: string;
   /** The note on the list ('' none). Members only: never in the guest's payload. */
   note?: string;
   /** Who put it on the list (an index into the payload's `people`, -1 unknown). Members only. */
@@ -156,11 +151,7 @@ export interface PlacesPayload {
     cat: PlaceCat[];
     sub: string[];
     added: number[];
-    /** (a relay from before R9c CT-L6's second step only) */
-    hours?: (Period[] | null)[];
     tz: string[];
-    /** (as `hours`) */
-    web?: string[];
     note?: string[];
     by?: number[];
     /** Google's details (older relays: absent; older builds ignore it). */
@@ -187,7 +178,7 @@ export interface PlacesStatus {
   lastError?: { what: string; at: number };
 }
 
-const COLS = ['id', 'name', 'lat', 'lng', 'addr', 'cat', 'sub', 'added', 'hours', 'tz', 'web'] as const;
+const COLS = ['id', 'name', 'lat', 'lng', 'addr', 'cat', 'sub', 'added', 'tz'] as const;
 const isStrArr = (v: unknown, n: number): v is string[] => Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'string');
 const isNumArr = (v: unknown, n: number): v is number[] => Array.isArray(v) && v.length === n && v.every(isNum);
 
@@ -197,11 +188,9 @@ export function placesPayloadOf(j: unknown): PlacesPayload | null {
   if (!(j.syncedAt === null || isNum(j.syncedAt)) || !isStrArr(j.gone, (j.gone as unknown[] | undefined)?.length ?? -1)) return null;
   const c = j.cols, n = j.n;
   for (const k of ['id', 'name', 'addr', 'sub', 'tz'] as const) if (!isStrArr(c[k], n)) return null;
-  // (`hours` and `web`, always null and '' since 2026-11-24: read when sent, a relay without them taken, R9c CT-L6)
-  if (c.web !== undefined && !isStrArr(c.web, n)) return null;
+  // (an older relay's always-null `hours` and always-'' `web` columns ignored: the relay sends neither since 2026-12-11)
   for (const k of ['lat', 'lng', 'added'] as const) if (!isNumArr(c[k], n)) return null;
   if (!Array.isArray(c.cat) || c.cat.length !== n || !c.cat.every(isPlaceCat)) return null;
-  if (c.hours !== undefined && (!Array.isArray(c.hours) || c.hours.length !== n || !c.hours.every((h) => h === null || (Array.isArray(h) && h.every(isPeriod))))) return null;
   if (c.note !== undefined && !isStrArr(c.note, n)) return null;
   if (c.by !== undefined && !isNumArr(c.by, n)) return null;
   // (a det that fails its check is read as none: one odd field never costs the list)
@@ -217,7 +206,7 @@ export function placesPayloadOf(j: unknown): PlacesPayload | null {
 function placeRows(p: PlacesPayload): Place[] {
   const c = p.cols, out: Place[] = [];
   for (let i = 0; i < p.n; i++) {
-    const r: Place = { id: c.id[i], name: c.name[i], lat: c.lat[i], lng: c.lng[i], addr: c.addr[i], cat: c.cat[i], sub: c.sub[i], added: c.added[i], hours: c.hours?.[i] ?? null, tz: c.tz[i], web: c.web?.[i] ?? '' };
+    const r: Place = { id: c.id[i], name: c.name[i], lat: c.lat[i], lng: c.lng[i], addr: c.addr[i], cat: c.cat[i], sub: c.sub[i], added: c.added[i], tz: c.tz[i] };
     if (c.note) r.note = c.note[i];
     if (c.by) r.by = c.by[i];
     if (c.det) r.det = c.det[i];
@@ -240,7 +229,7 @@ const byAdded = (a: Place, b: Place) => b.added - a.added || (a.id < b.id ? -1 :
 
 /** The columnar payload of some rows (the relay's; `people` passed for a member's). */
 export function placesPayload(rows: readonly Place[], o: { ver: number; full: boolean; syncedAt: number | null; gone?: string[]; people?: string[] }): PlacesPayload {
-  const cols = Object.fromEntries(COLS.map((k) => [k, rows.map((r) => r[k])])) as PlacesPayload['cols'];
+  const cols = Object.fromEntries(COLS.map((k) => [k, rows.map((r) => r[k])])) as unknown as PlacesPayload['cols'];
   if (o.people) {
     cols.note = rows.map((r) => r.note ?? '');
     cols.by = rows.map((r) => r.by ?? -1);

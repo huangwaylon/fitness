@@ -3,7 +3,8 @@
 // ones too), the hours known for few (overnight runs, a 24-hour one), no website, ~a third named in Latin letters, a few names with
 // emoji, long names (to ~100 characters), no address on ~4%, notes on ~3%, a few saved within 3 days, a few at one spot.
 // Seeded: the same list every run.
-import type { Period, Place, PlaceCat } from '../src/lib/contract/places.ts';
+import type { Period, PlaceCat } from '../src/lib/contract/places.ts';
+import type { FixturePlace } from './places.ts';
 import { PLACE_CATS, PLACE_CAT_KEYS } from '../src/lib/contract/places.ts';
 import { PINNED_DATE } from './fixtures.ts';
 
@@ -44,10 +45,10 @@ function rng(seed: number) {
 }
 
 /** `n` invented places (default 3,400). */
-export function bigPlaces(n = 3400, seed = 7): Place[] {
+export function bigPlaces(n = 3400, seed = 7): FixturePlace[] {
   const r = rng(seed);
   const total = SPOTS.reduce((s, x) => s + x.w, 0);
-  const out: Place[] = [];
+  const out: FixturePlace[] = [];
   for (let i = 0; i < n; i++) {
     let w = r() * total, s = SPOTS[0];
     for (const x of SPOTS) if ((w -= x.w) < 0) { s = x; break; }
@@ -68,7 +69,7 @@ export function bigPlaces(n = 3400, seed = 7): Place[] {
       lng: same ? out[out.length - 1].lng : +(s.at[0] + (r() - 0.5) * 2 * s.r).toFixed(6),
       addr: r() < 0.04 ? '' : s.addr(i),
       added: NOW_S - (i % 50 === 0 ? Math.floor(r() * 2 * DAY_S) : Math.floor(r() * 900 * DAY_S)),
-      hours, tz: s.tz, web: '', note: r() < 0.03 ? 'メモの例：二階の窓際' : '', by: i % 8 ? 2 : 1
+      hours, tz: s.tz, note: r() < 0.03 ? 'メモの例：二階の窓際' : '', by: i % 8 ? 2 : 1
     });
   }
   return out;

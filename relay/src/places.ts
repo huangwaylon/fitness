@@ -344,9 +344,9 @@ export function addDetCols(sql: Sql): void {
   for (const [c, t] of [['det', 'TEXT'], ['pics', 'TEXT'], ['det_at', 'INTEGER']] as const) if (!have.has(c)) sql.exec(`ALTER TABLE places ADD COLUMN ${c} ${t}`);
 }
 
-/** MIGRATIONS step 12: OpenStreetMap's columns dropped (no build reads them: the payload's hours and web are null and
- *  ''), so the dump no longer carries them: the table copied once into the new shape (one pass of its rows, not one
- *  per column as DROP COLUMN would), its indexes made again. */
+/** MIGRATIONS step 12: OpenStreetMap's columns dropped (no build reads them; the payload sends no hours or web), so
+ *  the dump no longer carries them: the table copied once into the new shape (one pass of its rows, not one per column
+ *  as DROP COLUMN would), its indexes made again. */
 export function dropOsmCols(sql: Sql): void {
   const have = new Set(sql.exec<{ name: string }>('PRAGMA table_info(places)').toArray().map((r) => r.name));
   if (!OSM_COLS.some((c) => have.has(c))) return;
@@ -501,8 +501,7 @@ export class PlacesCore {
       const p: Place = {
         id: r.id as string, name: r.name as string, lat: r.lat as number, lng: r.lng as number, addr: r.short as string || (r.addr as string),
         cat, sub: isPlaceSub(cat, r.sub) ? (r.sub as string) : '', added: r.added as number,
-        // (no hours, no website: the details' now; older builds still read the keys)
-        hours: null, tz: r.tz as string, web: '',
+        tz: r.tz as string,
         note: r.note as string, by: pix.get(r.adder as string) ?? -1,
         det: typeof r.det === 'string' ? placeDetOf(JSON.parse(r.det)) : null
       };

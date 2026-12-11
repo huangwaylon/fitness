@@ -9,10 +9,9 @@ import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
-import { routePlaces } from './places.ts';
+import { routePlaces, type FixturePlace } from './places.ts';
 import { KEY_OF } from './relay.ts';
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
-import type { Place } from '../src/lib/contract/places.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const TRACK = toTrack(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking', 'tiny.gpx'), 'utf8'));
@@ -20,8 +19,8 @@ const sheet = (p: Page) => p.locator('dialog[open] [data-hiking]');
 const howOf = (project: string) => (project.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 
 const NOW_S = Date.parse(`${PINNED_DATE}:00+09:00`) / 1000;
-const near = (id: string, name: string, lat: number, lng: number, o: Partial<Place> = {}): Place => ({
-  id, name, lat, lng, addr: '神奈川県足柄下郡箱根町1', cat: '温泉', sub: '温泉', added: NOW_S - 9 * 86_400, hours: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, o: 600, c: 1200 })), tz: 'Asia/Tokyo', web: '', note: '', by: 0, ...o
+const near = (id: string, name: string, lat: number, lng: number, o: Partial<FixturePlace> = {}): FixturePlace => ({
+  id, name, lat, lng, addr: '神奈川県足柄下郡箱根町1', cat: '温泉', sub: '温泉', added: NOW_S - 9 * 86_400, hours: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, o: 600, c: 1200 })), tz: 'Asia/Tokyo', note: '', by: 0, ...o
 });
 // the track runs 35.000–35.010 N about 139.000 E
 const PLACES = [

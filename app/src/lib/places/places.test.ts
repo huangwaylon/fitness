@@ -28,8 +28,10 @@ const at = (iso: string) => Date.parse(`${iso}+09:00`);
 const week = (o: number, c: number, days = [0, 1, 2, 3, 4, 5, 6]): Period[] => days.map((d) => ({ d, o, c }));
 
 let seq = 0;
-const place = (o: Partial<Place> & { name: string }): Place => ({
-  id: String(++seq), lat: 35.66, lng: 139.70, addr: '東京都渋谷区神南1-2-3', cat: 'その他', sub: '', added: NOW / 1000 - 30 * 86_400, hours: null, tz: 'Asia/Tokyo', web: '', note: '', ...o
+/** A test's row; `hours` (some tests') the details' it is given (det tables built from it: the payload carries none). */
+type Row = Place & { hours?: Period[] | null };
+const place = (o: Partial<Row> & { name: string }): Row => ({
+  id: String(++seq), lat: 35.66, lng: 139.70, addr: '東京都渋谷区神南1-2-3', cat: 'その他', sub: '', added: NOW / 1000 - 30 * 86_400, tz: 'Asia/Tokyo', note: '', ...o
 });
 
 describe('the key', () => {
@@ -205,7 +207,7 @@ describe('the search', () => {
     place({ name: '高尾山', cat: '自然・登山', sub: '山', addr: '東京都八王子市高尾町', lat: 35.625, lng: 139.243 })
   ];
   // (the hours are the details' only: the relay's payload has none since 2026-11-24)
-  const ix = buildIndex(rows, detTables(Object.fromEntries(rows.map((p) => [p.id, { at: NOW / 1000, hours: p.hours }]))).facets);
+  const ix = buildIndex(rows, detTables(Object.fromEntries(rows.map((p) => [p.id, { at: NOW / 1000, hours: p.hours ?? null }]))).facets);
   const ctx: Ctx = { now: NOW, me: null, view: [139.70, 35.66], sort: 'near' };
   const names = (chips: Chip[], text = '', c: Partial<Ctx> = {}) => search(ix, chips, text, { ...ctx, ...c }).list.map((i) => ix.entries[i].p.name);
 
@@ -369,8 +371,7 @@ describe('the search, v2: facets, descriptions, the new chips, ignored words, re
   const rows = [
     place({ id: '1', name: '麺処いちばん', cat: '麺', sub: 'ラーメン', lat: 35.661, lng: 139.700, by: 0, note: '', added: at - 90 * 86_400 }),
     place({ id: '2', name: 'Café Lumière', cat: 'カフェ', sub: '', addr: 'Rue de Rivoli, 75001 Paris, France', lat: 48.86, lng: 2.34, tz: 'Europe/Paris', by: 1, added: at - 90 * 86_400 }),
-    // (hours on the row, as an older relay sent: ignored, the facets have none)
-    place({ id: '3', name: 'Phở Hà Nội', cat: 'その他', sub: '', addr: '12 Hàng Bông, Hà Nội, ベトナム', lat: 21.03, lng: 105.85, tz: 'Asia/Ho_Chi_Minh', by: 1, added: at - 90 * 86_400, hours: week(0, 1440) }),
+    place({ id: '3', name: 'Phở Hà Nội', cat: 'その他', sub: '', addr: '12 Hàng Bông, Hà Nội, ベトナム', lat: 21.03, lng: 105.85, tz: 'Asia/Ho_Chi_Minh', by: 1, added: at - 90 * 86_400 }),
     place({ id: '4', name: '喫茶みどり', cat: 'カフェ', sub: '喫茶店', lat: 35.662, lng: 139.701, note: '窓際の席', by: 0, added: at - 3600 }),
     place({ id: '5', name: '純喫茶あお', cat: 'カフェ', sub: '喫茶店', lat: 35.6625, lng: 139.7012, by: 1, added: at - 90 * 86_400 })
   ];
@@ -510,7 +511,7 @@ describe('a fresh phone’s first view', () => {
 
 describe('fix round 1: whole words, kinds, typing = the whole line, glue, night hours, fallbacks, kana, areas, counts', () => {
   const t0 = NOW / 1000, old = t0 - 90 * 86_400;
-  const P = (id: string, name: string, cat: PlaceCat, sub: string, kind: string, o: Partial<Place> = {}) => ({ row: place({ id, name, cat, sub, added: old, lat: 35.661, lng: 139.700, ...o }), kind });
+  const P = (id: string, name: string, cat: PlaceCat, sub: string, kind: string, o: Partial<Row> = {}) => ({ row: place({ id, name, cat, sub, added: old, lat: 35.661, lng: 139.700, ...o }), kind });
   const list = [
     P('a1', 'テストビル', 'その他', '', 'ビル'),
     P('a2', 'ベイクハウス', '甘いもの', 'パン', 'ベーカリー'),
@@ -531,7 +532,7 @@ describe('fix round 1: whole words, kinds, typing = the whole line, glue, night 
     P('b8', '湯けむり', '温泉', '温泉', '温泉', { addr: '静岡県熱海市1-1', lat: 35.096, lng: 139.07 }),
     P('b9', 'ナイトカフェ', 'カフェ', '', 'カフェ・喫茶', { hours: [{ d: 6, o: 1080, c: 1560 }] }) // Sat 18:00 – Sun 2:00
   ];
-  const vend = Object.fromEntries(list.map(({ row, kind }) => [row.id, { at: t0, hours: row.hours, kind, r: 4.3, rn: 200 }]));
+  const vend = Object.fromEntries(list.map(({ row, kind }) => [row.id, { at: t0, hours: row.hours ?? null, kind, r: 4.3, rn: 200 }]));
   const descs = detTables({ ...vend, b7: { at: t0, hours: null, desc: 'かつては宿場町でした' }, a2: { at: t0, hours: null, desc: '子連れ歓迎のパン屋' } }).descs;
   const rows = list.map((x) => x.row);
   const ix = buildIndex(rows, detTables(vend).facets, descs, ['うめ', 'Waylon Huang']);
@@ -650,7 +651,7 @@ describe('fix round 1: whole words, kinds, typing = the whole line, glue, night 
 
 describe('fix round 2: run-on kana, meals, a cuisine through a vague kind, a city over its prefecture, 夜景, one area spelling', () => {
   const t0 = NOW / 1000, old = t0 - 90 * 86_400;
-  const P = (id: string, name: string, cat: PlaceCat, sub: string, kind: string, o: Partial<Place> = {}) => ({ row: place({ id, name, cat, sub, added: old, lat: 35.661, lng: 139.700, ...o }), kind });
+  const P = (id: string, name: string, cat: PlaceCat, sub: string, kind: string, o: Partial<Row> = {}) => ({ row: place({ id, name, cat, sub, added: old, lat: 35.661, lng: 139.700, ...o }), kind });
   const kyoto = (i: number, kind: string) => P(`k${i}`, `京の店${i}`, 'カフェ', '', kind, { addr: `京都府京都市中京区三条${i}`, lat: 35.01 + i / 1000, lng: 135.76 });
   const list = [
     P('c1', 'ふるぎのまち', '買い物', '服', '古着屋', { addr: '東京都世田谷区北沢2-1', lat: 35.661, lng: 139.668 }),
@@ -666,7 +667,7 @@ describe('fix round 2: run-on kana, meals, a cuisine through a vague kind, a cit
     ...Array.from({ length: 10 }, (_, i) => kyoto(i, 'カフェ・喫茶')),
     P('k99', '舟屋カフェ', 'カフェ', '', 'カフェ・喫茶', { addr: '京都府与謝郡伊根町平田1', lat: 35.68, lng: 135.29 })
   ];
-  const vend = Object.fromEntries(list.map(({ row, kind }) => [row.id, { at: t0, hours: row.hours, kind, r: 4.3, rn: 200 }]));
+  const vend = Object.fromEntries(list.map(({ row, kind }) => [row.id, { at: t0, hours: row.hours ?? null, kind, r: 4.3, rn: 200 }]));
   const rows = list.map((x) => x.row);
   const ix = buildIndex(rows, detTables(vend).facets,
     detTables({ ...vend, d1: { at: t0, hours: null, desc: '夜景が見える屋上のバー' } }).descs);

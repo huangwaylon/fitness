@@ -12,10 +12,13 @@ const NOW_S = Date.parse(`${PINNED_DATE}:00+09:00`) / 1000;
 const DAY_S = 86_400;
 const week = (o: number, c: number, days = [0, 1, 2, 3, 4, 5, 6]): Period[] => days.map((d) => ({ d, o, c }));
 
+/** A spec's place: `hours` the hours its det gets from routePlaces when the fixture has none (the payload carries none). */
+export type FixturePlace = Place & { hours?: Period[] | null };
+
 /** Invented places about an invented spot in Tokyo (the names made up, the addresses a ward and a made-up block). */
-export function fixturePlaces(): Place[] {
-  const at = (id: string, name: string, cat: PlaceCat, sub: string, dLat: number, dLng: number, o: Partial<Place> = {}): Place => ({
-    id, name, cat, sub, lat: 35.66 + dLat, lng: 139.7 + dLng, addr: '東京都渋谷区神南1-1-1', added: NOW_S - 40 * DAY_S, hours: null, tz: 'Asia/Tokyo', web: '', note: '', by: 0, ...o
+export function fixturePlaces(): FixturePlace[] {
+  const at = (id: string, name: string, cat: PlaceCat, sub: string, dLat: number, dLng: number, o: Partial<FixturePlace> = {}): FixturePlace => ({
+    id, name, cat, sub, lat: 35.66 + dLat, lng: 139.7 + dLng, addr: '東京都渋谷区神南1-1-1', added: NOW_S - 40 * DAY_S, tz: 'Asia/Tokyo', note: '', by: 0, ...o
   });
   return [
     at('101', 'テスト麺屋 いちばん', '麺', 'ラーメン', 0.001, 0.001, { hours: week(660, 1290), note: '味玉を追加する' }),
@@ -51,17 +54,17 @@ export const CARD_DET: PlaceDet = {
   desc: '浅草の静かな寺。春には桜が見事で、参道には小さな茶屋が並ぶ。', r: 4.3, rn: 512, kind: '寺院', pn: 2
 };
 /** fixturePlaces with まぼろし寺's det `det` (CARD_DET; null: none). */
-export const withCard = (det: PlaceDet | null = CARD_DET): Place[] => fixturePlaces().map((p) => (p.id === '107' ? { ...p, det } : p));
+export const withCard = (det: PlaceDet | null = CARD_DET): FixturePlace[] => fixturePlaces().map((p) => (p.id === '107' ? { ...p, det } : p));
 
 /** `n` invented places spread over Tokyo (the perf check's). */
-export function manyPlaces(n: number): Place[] {
+export function manyPlaces(n: number): FixturePlace[] {
   const cats: [PlaceCat, string][] = [['麺', 'ラーメン'], ['カフェ', 'カフェ'], ['甘いもの', 'パン'], ['見どころ', '寺社'], ['居酒屋・バー', '居酒屋'], ['肉', '焼肉']];
   return Array.from({ length: n }, (_, i) => {
     const [cat, sub] = cats[i % cats.length];
     return {
       id: String(10_000 + i), name: `テスト${i}番 ${sub}`, cat, sub, lat: 35.5 + ((i * 37) % 400) / 1000, lng: 139.4 + ((i * 53) % 600) / 1000,
       addr: `東京都${['渋谷区', '新宿区', '港区', '目黒区'][i % 4]}テスト${i % 9}-1`, added: NOW_S - (i % 400) * DAY_S, hours: i % 3 ? week(600, 1260) : null,
-      tz: 'Asia/Tokyo', web: '', note: i % 5 ? '' : 'メモ', by: 0
+      tz: 'Asia/Tokyo', note: i % 5 ? '' : 'メモ', by: 0
     };
   });
 }
@@ -72,7 +75,7 @@ export interface PlacesRoute {
   /** The relay out of reach (true) or back. */
   down(on: boolean): void;
   /** Rows the next `?since=` delta brings. */
-  add(rows: Place[]): void;
+  add(rows: FixturePlace[]): void;
   /** POST /places/sync's count (older builds asked it; this one never does). */
   syncs: number;
   /** GET /places/pics's ids, in order. */
@@ -86,17 +89,17 @@ export const picToken = (id: string, i: number): string => `e2e${id}x${i}`.padEn
 const PIC_IMG = readFileSync(new URL('./fixtures/places/card-sheet.webp', import.meta.url));
 
 /** GET /places (and POST /places/sync, counted) on `page`, each row's `det` its own (null: none) or FIXTURE_FACETS' (its hours the
- *  row's when the fixture has none; the payload's own `hours` null, `web` '', as the relay's): `syncedAt` the list's
+ *  row's `hours` when the fixture has none; the payload carries no hours or website, as the relay's): `syncedAt` the list's
  *  last pull (default 90 min before the pinned clock). GET /places/pics a row's `pn` tokens (picToken), their images
  *  a fixture webp (`pics: 'abort'`: refused, as offline); `holdPics` holds /places/pics's answer till it settles,
  *  `picsFail(n)` fails its n-th ask as offline would, `holdImg(i)` holds the i-th photo's image (`imgs` the asked). */
-export async function routePlaces(page: Page, rows: Place[] = fixturePlaces(), o: { syncedAt?: number; down?: boolean; pics?: 'abort'; holdPics?: Promise<void>; picsFail?: (n: number) => boolean; holdImg?: (i: number) => Promise<void> | undefined } = {}): Promise<PlacesRoute> {
+export async function routePlaces(page: Page, rows: FixturePlace[] = fixturePlaces(), o: { syncedAt?: number; down?: boolean; pics?: 'abort'; holdPics?: Promise<void>; picsFail?: (n: number) => boolean; holdImg?: (i: number) => Promise<void> | undefined } = {}): Promise<PlacesRoute> {
   const calls: PlacesRoute['calls'] = [];
-  let down = !!o.down, ver = 5, more: Place[] = [];
+  let down = !!o.down, ver = 5, more: FixturePlace[] = [];
   let syncedAt = o.syncedAt ?? NOW_S * 1000 - 90 * 60_000;
   const out = { syncs: 0, pics: [] as string[], imgs: [] as number[] } as PlacesRoute;
-  const detOf = (p: Place): PlaceDet | null => (p.det !== undefined ? p.det : { ...(FIXTURE_FACETS[p.id] ?? { at: 0 }), hours: FIXTURE_FACETS[p.id]?.hours ?? p.hours });
-  const bare = (rs: Place[]) => rs.map((p) => ({ ...p, hours: null, web: '', det: detOf(p) }));
+  const detOf = (p: FixturePlace): PlaceDet | null => (p.det !== undefined ? p.det : { ...(FIXTURE_FACETS[p.id] ?? { at: 0 }), hours: FIXTURE_FACETS[p.id]?.hours ?? p.hours ?? null });
+  const bare = (rs: FixturePlace[]): Place[] => rs.map(({ hours: _h, ...p }, i) => ({ ...p, det: detOf(rs[i]) }));
   await page.route('https://lh3.googleusercontent.com/grass-cs/**', async (r) => {
     const i = Number(/x(\d+)Q*=/.exec(r.request().url())?.[1]);
     out.imgs.push(i);
@@ -130,7 +133,7 @@ export async function routePlaces(page: Page, rows: Place[] = fixturePlaces(), o
     if (since && more.length) ((ver += 1), (rows = [...rows, ...more]), (more = []));
     return route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) });
   });
-  return Object.assign(out, { calls, down: (on: boolean) => (down = on), add: (r: Place[]) => (more = r) });
+  return Object.assign(out, { calls, down: (on: boolean) => (down = on), add: (r: FixturePlace[]) => (more = r) });
 }
 
 /** A real finger in Chromium (CDP Input.dispatchTouchEvent: the browser's own touch, pointer and scroll handling, not

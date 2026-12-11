@@ -28,7 +28,7 @@ vi.mock('./cache.ts', () => ({
   writeCache: (c: { who: string; rows: Place[] }) => (h.writes.push({ who: c.who, notes: c.rows.some((r) => r.note) }), Promise.resolve())
 }));
 
-const row = (id: string, note?: string): Place => ({ id, name: `p${id}`, lat: 35, lng: 139, addr: '', cat: 'その他', sub: '', added: 1, hours: null, tz: 'Asia/Tokyo', web: '', ...(note !== undefined ? { note, by: 0 } : {}) });
+const row = (id: string, note?: string): Place => ({ id, name: `p${id}`, lat: 35, lng: 139, addr: '', cat: 'その他', sub: '', added: 1, tz: 'Asia/Tokyo', ...(note !== undefined ? { note, by: 0 } : {}) });
 const full = (rows: Place[], ver: number, member = true) => placesPayload(rows, { ver, full: true, syncedAt: 1000 * ver, ...(member ? { people: ['A'] } : {}) });
 const delta = (rows: Place[], ver: number, syncedAt = 1000 * ver) => placesPayload(rows, { ver, full: false, syncedAt, gone: [] });
 const answer = (b: unknown) => h.answers.push(() => Promise.resolve(b));

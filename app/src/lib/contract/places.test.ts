@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { applyPlaces, isPlaceSub, picsOf, picTokenOf, picUrl, placesPayload, placesPayloadOf, placeUrl, PLACE_CAT_KEYS, type Place } from './places.ts';
 
 const row = (id: string, added: number, o: Partial<Place> = {}): Place => ({
-  id, name: `場所${id}`, lat: 35.1, lng: 139.2, addr: '東京都', cat: '麺', sub: 'ラーメン', added, hours: null, tz: 'Asia/Tokyo', web: '', note: 'n', by: 0, ...o
+  id, name: `場所${id}`, lat: 35.1, lng: 139.2, addr: '東京都', cat: '麺', sub: 'ラーメン', added, tz: 'Asia/Tokyo', note: 'n', by: 0, ...o
 });
 
 describe('the payload', () => {
   it('round-trips a member’s payload; the guest’s has no note, by or people', () => {
     const det = { at: 5, hours: [{ d: 1, o: 600, c: 1320 }], web: 'https://a.example/', r: 4.1, rn: 9, kind: 'カフェ', pn: 2 };
-    const rows = [row('1', 10, { det: null }), row('2', 20, { hours: [{ d: 1, o: 600, c: 1320 }], det })];
+    const rows = [row('1', 10, { det: null }), row('2', 20, { det })];
     const m = placesPayload(rows, { ver: 3, full: true, syncedAt: 5, people: ['A'] });
     expect(placesPayloadOf(JSON.parse(JSON.stringify(m)))).not.toBeNull();
     expect(applyPlaces([], m)).toEqual([...rows].reverse()); // (newest added first)
@@ -20,11 +20,11 @@ describe('the payload', () => {
     expect(g.people).toBeUndefined();
     expect(applyPlaces([], g)[0]).not.toHaveProperty('note');
   });
-  it('refuses a column of the wrong length, an unknown category or a bad period', () => {
+  it('refuses a column of the wrong length or type, or an unknown category', () => {
     const p = placesPayload([row('1', 1)], { ver: 1, full: true, syncedAt: null });
     expect(placesPayloadOf({ ...p, n: 2 })).toBeNull();
     expect(placesPayloadOf({ ...p, cols: { ...p.cols, cat: ['nope'] } })).toBeNull();
-    expect(placesPayloadOf({ ...p, cols: { ...p.cols, hours: [[{ d: 7, o: 0, c: 10 }]] } })).toBeNull();
+    expect(placesPayloadOf({ ...p, cols: { ...p.cols, tz: [9] } })).toBeNull();
     expect(placesPayloadOf({ ...p, v: 2 })).toBeNull();
     expect(placesPayloadOf({ ...p, cols: { ...p.cols, det: [] } })).toBeNull();
   });
@@ -34,9 +34,10 @@ describe('the payload', () => {
     expect(applyPlaces([], odd).map((r) => r.det)).toEqual([{ at: 1, hours: null }, null]);
     const { det: _d, ...cols } = p.cols;
     expect(applyPlaces([], placesPayloadOf({ ...p, cols })!)[0]).not.toHaveProperty('det');
-    // a relay without the retired `hours` and `web` columns: read as null and '' (R9c CT-L6)
-    const { hours: _h, web: _w, ...rest } = p.cols;
-    expect(applyPlaces([], placesPayloadOf({ ...p, cols: rest })!)[0]).toMatchObject({ hours: null, web: '' });
+    // an older relay's always-null `hours` and always-'' `web` columns: ignored, never on a row
+    const older = { ...p, cols: { ...p.cols, hours: [null, null], web: ['', ''] } };
+    expect(applyPlaces([], placesPayloadOf(JSON.parse(JSON.stringify(older)))!)[0]).not.toHaveProperty('hours');
+    expect(Object.keys(p.cols)).not.toContain('web');
   });
   it('photo tokens: a link’s base read, a sized URL made, a /places/pics answer checked', () => {
     const t = 'A'.repeat(40);

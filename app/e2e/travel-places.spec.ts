@@ -9,11 +9,10 @@ import { join } from 'node:path';
 import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
-import { routePlaces } from './places.ts';
+import { routePlaces, type FixturePlace } from './places.ts';
 import { KEY_OF } from './relay.ts';
 import { shot } from './shots.ts';
 import { fixtureTiles, mapReady, mapSettled, mapsDrawn, mapState, openTrip } from './trips.ts';
-import type { Place } from '../src/lib/contract/places.ts';
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
@@ -22,9 +21,9 @@ const map = (p: Page) => p.locator('dialog[open] [data-travel-map]');
 const pane = map;
 
 const NOW_S = Date.parse(`${PINNED_DATE}:00+09:00`) / 1000;
-const place = (id: string, name: string, lat: number, lng: number, o: Partial<Place> = {}): Place => ({
+const place = (id: string, name: string, lat: number, lng: number, o: Partial<FixturePlace> = {}): FixturePlace => ({
   id, name, lat, lng, addr: '沖縄県国頭郡本部町1', cat: 'カフェ', sub: '喫茶店', added: NOW_S - 9 * 86_400, hours: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, o: 600, c: 1200 })),
-  tz: 'Asia/Tokyo', web: '', note: '', by: 0, ...o
+  tz: 'Asia/Tokyo', note: '', by: 0, ...o
 });
 // day 2 (Tsuha → Sesoko → 水納島 → Ufuya → the south): 'a' 0.7 km off its path, 'b' 75 m (so 'b' first); day 3 (the
 // south's capes): 'k' by 喜屋武岬; 'far' near none

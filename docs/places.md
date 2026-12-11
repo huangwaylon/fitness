@@ -11,9 +11,10 @@ The menu's 地図 (`places` in `ui-state/menuGrid.ts`): a full sheet in its own 
 most once a minute and on reconnect. A coral dot when synced over 24 h ago. Logs never name a place.
 
 ## Details
-On the relay (runbook §9): `det` in `GET /places`, up to 10 photo tokens (`PICS_MAX`) from `GET /places/pics?id=`
-(also counts openings, `place_opens`). Refreshed daily by `places-details.yml` (`app/scripts/places-details.ts`; new
-first, then oldest, `lib/places/refresh.ts`); a run skips when the last 20 h already did a run's worth (`dueToday`).
+On the relay (runbook §9): `det` in `GET /places` (the only hours and website), up to 10 photo tokens (`PICS_MAX`)
+from `GET /places/pics?id=` (also counts openings, `place_opens`). Refreshed daily by `places-details.yml`
+(`app/scripts/places-details.ts`; new first, then oldest, `lib/places/refresh.ts`); a run skips when the last 20 h
+already did a run's worth (`dueToday`).
 
 ## Screen
 The map under a drag-up sheet (`components/map/sheet.svelte.ts`): field, chips, then virtualised rows (NEW for 3 days,
