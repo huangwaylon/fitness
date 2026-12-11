@@ -249,6 +249,8 @@
   .how { font: 400 var(--fs-s)/1.4 var(--font-body); color: var(--text-soft); }
   .how.nw { font-weight: 700; color: var(--c-ink); }
   .sub { margin: -4px 0 4px; display: grid; grid-template-columns: 50px minmax(0, 1fr); column-gap: 10px; align-items: baseline; font: 400 var(--fs-s)/1.45 var(--font-body); color: var(--text-soft); }
+  /* (a day's last line a sub-line: the card's edge as far below it as below a row) */
+  .ledger > li:last-child > .sub:last-child { margin-bottom: 8px; }
   .past .nm, .past .t { color: var(--text-soft); font-weight: 400; }
   /* the line we're heading to: one yuzu band, edge to edge of the card */
   .lit { margin: 0 -10px; padding: 0 10px; background: color-mix(in srgb, var(--c-yuzu) 42%, var(--card)); }

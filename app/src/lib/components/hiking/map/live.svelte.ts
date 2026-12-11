@@ -24,8 +24,8 @@ import type { Fix, Heading, Highlight, Loc } from './engine.ts';
 type Geo = ConstructorParameters<typeof LocWatch>[1];
 
 /** In hike mode, on screen: a fix this old (ms; MATCH.gapMs's minute) is no longer where the hiker is (under trees, in a
- *  gorge, iOS pausing delivery): the dot greyed, the ETA counting on, the top slot saying so (R9c M17: it froze looking
- *  current), looked at every LOST_TICK_MS. */
+ *  gorge, iOS pausing delivery): the dot greyed, the ETA counting on, the top slot saying so, looked at every
+ *  LOST_TICK_MS. */
 const LOST_MS = 60_000, LOST_TICK_MS = 15_000;
 export type Slot = 'off' | 'toRoute' | 'lost' | 'fork' | 'back' | 'loc' | 'again' | 'compass' | 'calib' | 'notify';
 

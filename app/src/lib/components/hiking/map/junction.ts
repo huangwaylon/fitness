@@ -72,10 +72,8 @@ export function junctionAt(net: NetFile, fi: number, pi: number, d: number, rev 
 
 /**
  * The next fork on the way walked from distance d along the route (`dir` -1: walking it backward), within 150 m, or
- * null. One just passed (up to 15 m: a fix's jitter at the fork) is kept only while no fork is within 30 m ahead: two
- * forks 9-14 m apart (美ヶ原, 富士山 吉田) showed the first's way till the hiker was past the second (R9c M19). A pass
- * with no card (walked backward, its way in not told) gives way to the next. Before 12-10 a fork needed an OSM footpath
- * off it, which hid the summit spurs the build keeps on purpose (赤城 黒檜山 / 駒ヶ岳, 富士山's 上り / 下り: R9c M18).
+ * null. One just passed (up to 15 m: a fix's jitter at the fork) is kept only while no fork is within 30 m ahead (forks
+ * 9-14 m apart: 美ヶ原, 富士山 吉田); a pass with no card (walked backward, its way in not told) gives way to the next.
  */
 export function nextJunction(net: NetFile, d: number, dir: 1 | -1 = 1): Junction | null {
   const ahead: { fi: number; pi: number; to: number }[] = [], passed: typeof ahead = [];
@@ -94,7 +92,6 @@ export function nextJunction(net: NetFile, d: number, dir: 1 | -1 = 1): Junction
   }
   return null;
 }
-
 
 /** A line's first `len` metres from its end nearer `p` (the fork's other ways, greyed). */
 export function headOf(c: LL[], p: LL, len = 80): LL[] {

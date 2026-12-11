@@ -143,8 +143,7 @@
           <div class="top"><NavBar pad title={t('travel.title')} closes={t('travel.title')} onclose={close} trailing={tools} /></div>
           <TripList trips={TRIP_META} {now} onopen={show} />
         {:else if trip}
-          <!-- (the trip and its id held: a popped trip's view fading out still reads them; the root `trip` is null by then,
-               and a late scroll's track() read its days: R9c M14, the 12-09 js.error) -->
+          <!-- (the trip and its id held: a popped trip's view fading out still reads them, the root `trip` null by then) -->
           {@const shown = trip}
           {@const id = shown.id}
           <TripView bind:this={view} trip={shown} {now} note={packing.note(id)} {parts} places={placesOf} onback={back} onclose={close} depth={Math.min(levels.depth, 1)} backTo={t('travel.title')} ontrail={openTrail}
@@ -165,7 +164,7 @@
     {/key}
     {#if trailSlug && sel}
       <!-- (its own chunk through Lazy, as every lazy part: a chunk a deploy removed reloads into the newer build, and
-           もう一度 after a weak signal's failure isn't the same failed import again: R9c UI-L4) -->
+           もう一度 after a weak signal's failure isn't the same failed import again) -->
       <div class="trail" in:levelMotion={levels} out:levelMotion={levels}>
         <Lazy load={() => import('../hiking/TrailLevel.svelte')}>
           {#snippet bar()}<div class="top"><NavBar pad depth={1} backTo={tripTitle(sel)} onback={() => levels.back()} onclose={close} /></div>{/snippet}
