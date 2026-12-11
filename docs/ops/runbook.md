@@ -25,7 +25,7 @@ dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron
 | kalori-scrape.yml [Chain menus] | `41 17 * * 2` | Wed 02:41; its-bot if missed | §13 | status.json |
 | kalori-watch.yml | `29 */6 * * *` | schedule only | §13: late, stuck, the deploy | → `kalori-alert` |
 | Deploy UI [Site deploy], e2e logic full [After-deploy checks], Relay checks [Relay deploy], ITS booker checks, Gym bot checks | — | a push | testing.md, §8; its-bot and gym-bot deploy themselves from main once green (its.yml, gym.yml `deploy`) | the red run, mailed |
-| automerge.yml | — | a Dependabot PR's check ends | merges it all-green (majors too), retried if main moved, dispatches relay.yml / pages.yml; no PR waits on a person | red: failed jobs re-run once, then left open (a peer-range clash clears as the lagging bump rebases); a failed merge comments. A workflows bump needs the App's token (`GH_APP_ID`, `GH_APP_KEY`: Workflows + Pull requests write) |
+| automerge.yml | — | a Dependabot PR's check ends | merges it all-green (majors too; retried if main moved), dispatches relay.yml / pages.yml | red: failed jobs re-run once, then the PR stays open; a failed merge comments. A workflows bump needs the App's token (`GH_APP_ID`, `GH_APP_KEY`) |
 | restore drill | — | by hand, monthly | §6 | — |
 
 ## 1. Deploy the UI
@@ -95,14 +95,17 @@ syncs before anyone edits on one left offline (the dump keeps no replaced op's i
 as new).
 **A bot:** from its decrypted file (`rm` it after), its README's "Operations".
 
-**The restore drill** (monthly, this Mac, ~3 min; the decrypted record never leaves it): in `mkdir -m 700
-/tmp/restore-drill` put throwaway `KEY_A=`/`KEY_B=`/`KEY_C=` in `keys` and the newest record, `its-`, `gym-` files;
-from `relay/` run `npx wrangler dev --local --persist-to /tmp/restore-drill/state --port 8790 --ip 127.0.0.1
---env-file /tmp/restore-drill/keys`; with `env -u KEY_A -u KEY_B -u KEY_C RELAY_ORIGIN=http://127.0.0.1:8790
-KEYS_FILE=/tmp/restore-drill/keys` `load` it, then compare `counts` (`events` ~1 % fewer), `wallet`, `shopcheck`,
-`decorcheck` and `fincheck` (slots and digest) with live. Bots: `wrangler dev --local --var MODE:off` in
-`its/worker/` (8799) and `gym/` (8798) with `KEY_A`, `ITS_RUNNER_TOKEN`, `GYM_TOKEN`; restore, read back equal. Then
-stop all, `rm -rf /tmp/restore-drill`.
+**The restore drill** (monthly, this Mac, ~3 min; the decrypted record never leaves it):
+1. `mkdir -m 700 /tmp/restore-drill`; put throwaway `KEY_A=` / `KEY_B=` / `KEY_C=` lines in its `keys`, and the newest
+   record, `its-` and `gym-` files.
+2. From `relay/`: `npx wrangler dev --local --persist-to /tmp/restore-drill/state --port 8790 --ip 127.0.0.1
+   --env-file /tmp/restore-drill/keys`.
+3. With `env -u KEY_A -u KEY_B -u KEY_C RELAY_ORIGIN=http://127.0.0.1:8790 KEYS_FILE=/tmp/restore-drill/keys`, `load`
+   the record, then compare `counts` (`events` ~1 % fewer), `wallet`, `shopcheck`, `decorcheck` and `fincheck` (slots
+   and digest) with live.
+4. Bots: `wrangler dev --local --var MODE:off` in `its/worker/` (8799) and `gym/` (8798) with `KEY_A`,
+   `ITS_RUNNER_TOKEN`, `GYM_TOKEN`; restore, read back equal.
+5. Stop all; `rm -rf /tmp/restore-drill`.
 
 **The secrets bundle:** `~/.config/island-fund/secrets-bundle.age` (600) holds every Worker and Actions secret this Mac
 has, encrypted to `archive-age.pub`; remake after a rotation (`sh relay/scripts/secrets-bundle.sh`). Not in it
