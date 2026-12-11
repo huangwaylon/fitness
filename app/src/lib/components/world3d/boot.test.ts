@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cleanData } from '#lib/contract/log.ts';
-import { bootReport, createBootClock, lateCards, lateModels, modelFetches, resumeOf, shellFrom, swFetches, swState, watchBoot } from './boot.ts';
+import { aliveWatch, bootReport, createBootClock, lateCards, lateModels, modelFetches, resumeOf, shellFrom, swFetches, swState, watchBoot } from './boot.ts';
 
 describe('the launch clock (perf.boot)', () => {
   it('times the first frame, the models in, the island whole and the frames meanwhile', () => {
@@ -192,5 +192,40 @@ describe('where the launch\'s page came from (perf.boot shell)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('the alive stamp (perf.boot crashed)', () => {
+  const env = () => {
+    const m = new Map<string, string>(), on: Record<string, () => void> = {};
+    const kv = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+    const doc = { hidden: false, addEventListener: (t: string, f: () => void) => void (on[t] = f) };
+    return { m, on, kv, doc, win: { addEventListener: (t: string, f: () => void) => void (on[t] = f) } };
+  };
+  it('a stamp left by a page that died showing the island is a crash; a hide or pagehide clears it, a return sets it again', () => {
+    const e = env();
+    const a = aliveWatch(e.kv, e.doc as never, e.win as never);
+    expect(a.crashed).toBe(false);
+    expect(e.m.size).toBe(0);
+    a.shown();
+    expect(e.m.get('island.alive')).toBe('1');
+    // the page dies here: the next launch reads it
+    expect(aliveWatch(e.kv, env().doc as never, env().win as never).crashed).toBe(true);
+    const b = env(), w = aliveWatch(b.kv, b.doc as never, b.win as never);
+    w.shown();
+    b.doc.hidden = true;
+    b.on.visibilitychange();
+    expect(b.m.size).toBe(0);
+    b.doc.hidden = false;
+    b.on.visibilitychange();
+    expect(b.m.get('island.alive')).toBe('1');
+    b.on.pagehide();
+    expect(aliveWatch(b.kv, b.doc as never, b.win as never).crashed).toBe(false);
+  });
+  it('before the island is shown a return sets nothing (a launch that never showed it is no crash)', () => {
+    const e = env();
+    aliveWatch(e.kv, e.doc as never, e.win as never);
+    e.on.visibilitychange();
+    expect(e.m.size).toBe(0);
   });
 });

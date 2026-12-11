@@ -6,7 +6,7 @@
 import { launchSw } from '#lib/ui-state/launchSw.ts';
 import { log, pageHid } from '#lib/sync/log.ts';
 import { bootFields } from '#lib/contract/log.ts';
-import { DEVICE, localKV, readJson } from '#lib/sync/storage.ts';
+import { DEVICE, localKV, readJson, type KV } from '#lib/sync/storage.ts';
 
 /** After `shown`, the frames are watched this much longer (the follow-up frames: the shadows, the flourishes' warm-up). */
 const SETTLE_MS = 1000;
@@ -72,6 +72,8 @@ export interface BootReport {
   /** The page was hidden before the island's mount (sync/log.ts pageHid: a deploy's reload out of sight, its marks
    *  counting time away, not a launch in front of the player: the logs report leaves it out). */
   hid?: boolean;
+  /** The page before this one died while showing the island (its alive stamp never cleared by a hide: aliveWatch). */
+  crashed?: boolean;
   /** The service worker's cache entries in all as storage.use last counted them (a day old at most; persist.ts). */
   ents?: number;
   /** A deploy's new worker beside the launch (`inst`, `wait` at the start, `found` during it, at `swiMs`), and the last
@@ -262,6 +264,29 @@ function cacheEnts(): Pick<BootReport, 'ents'> {
   return ents ? { ents } : {};
 }
 
+/** The island's alive stamp (DEVICE.alive): set while it is shown and the page in front, cleared at a hide or pagehide,
+ *  so one still set at a launch says the page before died in front (a WebContent crash, a jetsam: review T2-01).
+ *  `crashed` is read once, before anything sets it; `shown()` marks the island up (the launch's first `shown`). */
+export function aliveWatch(kv: KV | null, doc: Pick<Document, 'hidden' | 'addEventListener'>, win: Pick<Window, 'addEventListener'>): { crashed: boolean; shown(): void } {
+  // (storage refused: no stamp, nothing reported)
+  const put = (on: boolean) => {
+    try {
+      if (on) kv?.setItem(DEVICE.alive, '1');
+      else kv?.removeItem(DEVICE.alive);
+    } catch {}
+  };
+  let crashed = false;
+  try {
+    crashed = kv?.getItem(DEVICE.alive) === '1';
+  } catch {}
+  let up = false;
+  put(false);
+  doc.addEventListener('visibilitychange', () => put(up && !doc.hidden));
+  win.addEventListener('pagehide', () => put(false));
+  return { crashed, shown: () => ((up = true), put(!doc.hidden)) };
+}
+const alive = typeof document !== 'undefined' && typeof window !== 'undefined' ? aliveWatch(localKV(), document, window) : null;
+
 /** When the page first stood in front (performance.now(): at this module's load if it was visible then, else at the
  *  first show), or null while it hasn't: a page loaded out of sight (a deploy taken at a hide) counts its resume from
  *  it (perf.resume). */
@@ -328,8 +353,9 @@ export function watchBoot(extra: (m: Clocked) => Pick<BootReport, 'progs' | 'pro
       log('perf.back', { first: first - mount, loaded: loaded - mount, shown: shown - mount, long, appear, steps, progs: extra(clock.marks()).progs });
       return;
     }
+    alive?.shown();
     const { n, net } = modelFetches(performance.getEntriesByType?.('resource') ?? []);
-    const shell = shellFrom(), base = { ...clock.marks(), ...extra(clock.marks()), sw, warm: n > 0 && net === 0, net, ...shell, ...(hid ? { hid } : {}), ...cacheEnts(),
+    const shell = shellFrom(), base = { ...clock.marks(), ...extra(clock.marks()), sw, warm: n > 0 && net === 0, net, ...shell, ...(hid ? { hid } : {}), ...(alive?.crashed ? { crashed: true } : {}), ...cacheEnts(),
       ...launchSw(clock.marks().mount) };
     // (since the worker's fetch event: on WebKit before the page's clock)
     void swFetches(performance.timeOrigin - Math.max(0, shell.pre ?? 0)).then((swn) => {

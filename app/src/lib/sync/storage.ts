@@ -219,6 +219,9 @@ export const DEVICE = {
   storageDay: 'island.storageDay',
   /** localStorage: the service worker's cache entries in all, as storage.use last counted them (perf.boot `ents`). */
   cacheEnts: 'island.cacheEnts',
+  /** localStorage: `1` while the island is shown and the page in front (world3d/boot.ts aliveWatch): found at the next
+   *  launch, the page before died in front (perf.boot `crashed`). */
+  alive: 'island.alive',
   /** localStorage: `{[feature]: {[Tokyo day]: n}}`: this phone's openings of each feature, the last 14 days
    *  (ui-state/featureUse.ts): its most used made ready after a launch. Never synced or sent. */
   featureUse: 'island.featureUse',
