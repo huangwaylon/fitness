@@ -2,9 +2,9 @@
 // lookup (asks in one task sharing a read), an area's record, and an area deleted whole, its files with it, another's kept.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { allAreas, areaRec, configureOffline, deleteAreaFiles, dropFiles, offlineReady, putArea, putFile, savedFile, type AreaRec } from './store.ts';
+import { allAreas, areaRec, configureOffline, deleteArea, dropFiles, offlineReady, putArea, putFile, savedFile, type AreaRec } from './store.ts';
 
-const rec = (id: string, o: Partial<AreaRec> = {}): AreaRec => ({ id, source: 'gsi', tileVersion: null, tiles: 2, stored: 0, empty: [], bytes: 0, done: false, at: 1, name: null, have: {}, ...o });
+const rec = (id: string, o: Partial<AreaRec> = {}): AreaRec => ({ id, source: 'gsi', tileVersion: null, tiles: 2, stored: 0, empty: [], bytes: 0, done: false, at: 1, name: { ja: id, en: id }, have: {}, ...o });
 const T1 = 'https://cyberjapandata.gsi.go.jp/xyz/std/12/3638/1612.png', T2 = 'https://cyberjapandata.gsi.go.jp/xyz/std/12/3638/1613.png';
 
 beforeEach(() => {
@@ -35,7 +35,7 @@ describe('the saved areas in IndexedDB', () => {
     await putArea(rec('trail-a', { stored: 2 }));
     await putArea(rec('trail-ab', { stored: 1 }));
     expect((await allAreas()).map((r) => r.id).sort()).toEqual(['trail-a', 'trail-ab']);
-    expect(await deleteAreaFiles('trail-a')).toBe(true);
+    expect(await deleteArea('trail-a')).toBe(true);
     expect(await areaRec('trail-a')).toBeNull();
     expect(await (await savedFile(T1))!.text()).toBe('b');
     expect(await savedFile(T2)).toBeUndefined();
@@ -44,7 +44,7 @@ describe('the saved areas in IndexedDB', () => {
 
   it('no database (private mode): no areas, every lookup a miss, a write refused', async () => {
     configureOffline(null);
-    expect([await offlineReady(), await allAreas(), await areaRec('x'), await savedFile(T1), await deleteAreaFiles('x')]).toEqual([false, [], null, undefined, false]);
+    expect([await offlineReady(), await allAreas(), await areaRec('x'), await savedFile(T1), await deleteArea('x')]).toEqual([false, [], null, undefined, false]);
     await expect(putFile('x', T1, new Blob(['a']), 'image/png', null)).rejects.toThrow();
     await expect(putArea(rec('x'))).rejects.toThrow();
   });

@@ -9,17 +9,19 @@ const fake = vi.hoisted(() => ({
   disk: new Set<string>(),
   deleted: [] as string[]
 }));
-const rec = (id: string) => ({ id, source: 'ofm', bytes: 5, done: false, at: 0, tileVersion: null, name: null, tiles: 1, stored: 0, empty: [], have: {} });
+const rec = (id: string) => ({ id, source: 'ofm', bytes: 5, done: false, at: 0, tileVersion: null, name: { ja: id, en: id }, tiles: 1, stored: 0, empty: [], have: {} });
 vi.mock('./save.ts', () => ({
   saveArea: async (plan: { id: string }, _d: unknown, _p: unknown, signal: AbortSignal) => {
     saved.push(plan.id);
     if (fake.run) return fake.run(signal);
     return { bytes: 1, done: true, at: 0, tileVersion: null };
-  },
-  readManifest: async (id: string) => (fake.disk.has(id) ? rec(id) : null),
+  }
+}));
+vi.mock('./store.ts', () => ({
+  allAreas: async () => [...fake.disk].map(rec),
+  areaRec: async (id: string) => (fake.disk.has(id) ? rec(id) : null),
   deleteArea: async (id: string) => (fake.deleted.push(id), fake.disk.delete(id))
 }));
-vi.mock('./store.ts', () => ({ allAreas: async () => [...fake.disk].map(rec) }));
 import { areas, saveReport, saveWhy } from './areas.svelte.ts';
 import { configureStorage, DEVICE } from '#lib/sync/storage.ts';
 import { cleanData } from '#lib/contract/log.ts';

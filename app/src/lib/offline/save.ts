@@ -8,13 +8,9 @@
 // (index.ts). Pure but for the injected fetch and the store (save.test.ts runs it on fake-indexeddb).
 import { OPENFREEMAP, SAVE_HEADER, tileKey } from '../../service-worker/caches.ts';
 import type { Plan, Source } from './plan.ts';
-import { areaRec, deleteAreaFiles, dropFiles, putArea, putFile, type AreaRec } from './store.ts';
+import { areaRec, deleteArea, dropFiles, putArea, putFile, type AreaRec } from './store.ts';
 import type { L } from '#lib/contract/pack.ts';
 import { quiet } from '#lib/quiet.ts';
-
-/** An area's record (store.ts), mirrored in localStorage (areas.svelte.ts: an area the browser evicted is still
- *  listed, 「消えました」). */
-export type Manifest = AreaRec;
 
 const TILE_URL: Record<Source, string> = {
   ofm: '', // the TileJSON's (its week's build)
@@ -46,15 +42,13 @@ export interface SaveDeps {
   /** A plan's file (a path under static/) as the URL the page fetches it at (the app's: staticUrl, absolute). */
   fileUrl?: (path: string) => string;
   /** The area's name, kept on its record. */
-  name?: L;
+  name: L;
 }
 export interface Progress {
   done: number;
   total: number;
   bytes: number;
 }
-
-export const readManifest = (id: string): Promise<Manifest | null> => areaRec(id);
 
 /** The TileJSON's tile template and its build (through the worker, which keeps a copy: tileJsonFetch). */
 async function tileJson(d: SaveDeps, signal: AbortSignal): Promise<{ tpl: string; build: string; body: Blob }> {
@@ -76,7 +70,7 @@ async function tileJson(d: SaveDeps, signal: AbortSignal): Promise<{ tpl: string
  * record (done or not); rejects if the TileJSON can't be had, the store refuses a write (full), or the signal aborts:
  * then every loop of it stops at once (R9c TR-L3: one that threw left the others downloading into the next save).
  */
-export async function saveArea(plan: Plan, d: SaveDeps, onProgress: (p: Progress) => void = () => {}, signal?: AbortSignal): Promise<Manifest> {
+export async function saveArea(plan: Plan, d: SaveDeps, onProgress: (p: Progress) => void = () => {}, signal?: AbortSignal): Promise<AreaRec> {
   const stop = new AbortController();
   const sig = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
   const nap = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -95,11 +89,11 @@ export async function saveArea(plan: Plan, d: SaveDeps, onProgress: (p: Progress
   if (plan.source === 'ofm') ({ tpl, build, body: meta } = await tileJson(d, sig));
   let old = await areaRec(plan.id);
   if (old && old.source !== plan.source) {
-    await deleteAreaFiles(plan.id);
+    await deleteArea(plan.id);
     old = null;
   }
   const prev = old && old.tileVersion === build ? old : null;
-  const m: Manifest = { id: plan.id, source: plan.source, tileVersion: build, tiles: plan.tiles.length, stored: 0, empty: prev?.empty ?? [], bytes: 0, done: false, at: now(), name: d.name ?? old?.name ?? null, have: {} };
+  const m: AreaRec = { id: plan.id, source: plan.source, tileVersion: build, tiles: plan.tiles.length, stored: 0, empty: prev?.empty ?? [], bytes: 0, done: false, at: now(), name: d.name, have: {} };
 
   // what's in already (a resume): this build's tiles of the plan counted and skipped; another build's kept serving till
   // replaced (listed as they are, so a stop now still knows them); one the plan no longer has dropped
@@ -230,6 +224,3 @@ export async function saveArea(plan: Plan, d: SaveDeps, onProgress: (p: Progress
   }
   return { ...m, empty: [...empty] };
 }
-
-/** The area gone (its record and files). */
-export const deleteArea = (id: string): Promise<boolean> => deleteAreaFiles(id);

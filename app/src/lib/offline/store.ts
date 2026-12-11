@@ -1,8 +1,7 @@
 // The map areas saved on this phone, in IndexedDB (docs/backend.md "Service worker" › Offline; the panel's L3, 12-10):
 // the page writes them (save.ts), the worker answers a tile or a plan's file from them first (service-worker/index.ts
-// serveTile: savedFile). Till 12-10 an area was a Cache API cache, one entry a tile (an OpenFreeMap trip up to 3,000):
-// a cold worker's first Cache Storage call costs by the origin's total entries, and each tile asked every area's cache
-// in turn. Here one database of its own (never blobCache's 'island-files': its upgrade drops a store it doesn't list):
+// serveTile: savedFile); IndexedDB, not the Cache API, whose cold first call costs by the origin's total entries (an
+// OpenFreeMap trip is up to 3,000 tiles). One database of its own (never blobCache's 'island-files': its upgrade drops a store it doesn't list):
 //   files  {a, u, b, t, v, n}: area id, the tile's key (caches.ts tileKey) or the file's URL, the body (an ArrayBuffer:
 //          WebKit refuses a Blob in a private or ephemeral session's IndexedDB, a buffer it keeps), its type, the
 //          OpenFreeMap build it is (null: an unversioned source), its bytes; keyed [a, u], indexed by u (any area's copy
@@ -30,8 +29,8 @@ export interface AreaRec {
   done: boolean;
   /** When it was (last) saved, ms. */
   at: number;
-  /** Its name as the save button had it (null: an area moved from its old cache, named by its id). */
-  name: L | null;
+  /** Its name as the save button had it. */
+  name: L;
   /** Each stored key (a tile's or a file's): the build it is (null: unversioned, or a file) and its bytes. */
   have: Record<string, { v: string | null; n: number }>;
 }
@@ -139,7 +138,7 @@ export async function allAreas(): Promise<AreaRec[]> {
 }
 
 /** An area gone: its record and every file of it, in one transaction. */
-export async function deleteAreaFiles(id: string): Promise<boolean> {
+export async function deleteArea(id: string): Promise<boolean> {
   const d = await open();
   if (!d) return false;
   try {

@@ -7,8 +7,8 @@
 import type { L } from '#lib/contract/pack.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { overCaps, TOTAL_CAP_BYTES, type Plan, type Source } from './plan.ts';
-import { deleteArea, readManifest, saveArea, type Manifest } from './save.ts';
-import { allAreas } from './store.ts';
+import { saveArea } from './save.ts';
+import { allAreas, areaRec, deleteArea, type AreaRec } from './store.ts';
 import { quiet } from '#lib/quiet.ts';
 import { log } from '#lib/sync/log.ts';
 import { staticUrl } from '#lib/staticUrl.ts';
@@ -41,7 +41,7 @@ export function saveWhy(e: unknown, aborted: boolean): SaveWhy {
   return name === 'QuotaExceededError' ? 'quota' : msg.startsWith('tilejson') ? 'tilejson' : name === 'TypeError' ? 'net' : 'other';
 }
 /** The log's offline.save (counts only: never the area, its id or a place). */
-export function saveReport(plan: Pick<Plan, 'source' | 'tiles'>, m: Pick<Manifest, 'stored' | 'empty' | 'bytes' | 'done'> | null, why: SaveWhy | undefined, ms: number) {
+export function saveReport(plan: Pick<Plan, 'source' | 'tiles'>, m: Pick<AreaRec, 'stored' | 'empty' | 'bytes' | 'done'> | null, why: SaveWhy | undefined, ms: number) {
   const stored = m?.stored ?? 0, empty = m?.empty?.length ?? 0;
   return {
     src: plan.source, ok: !!m?.done, tiles: plan.tiles.length, stored, empty, failed: Math.max(0, plan.tiles.length - stored - empty),
@@ -49,8 +49,8 @@ export function saveReport(plan: Pick<Plan, 'source' | 'tiles'>, m: Pick<Manifes
   };
 }
 
-/** An area's entry from its record (its name the mirror's, else the record's, else its id). */
-const entryOf = (r: Manifest, name?: L): Entry => ({ name: name ?? r.name ?? { ja: r.id, en: r.id }, source: r.source, bytes: r.bytes, at: r.at, done: r.done, tileVersion: r.tileVersion });
+/** An area's entry from its record (its name the mirror's, else the record's). */
+const entryOf = (r: AreaRec, name?: L): Entry => ({ name: name ?? r.name, source: r.source, bytes: r.bytes, at: r.at, done: r.done, tileVersion: r.tileVersion });
 
 /** An OpenFreeMap area older than this offers 更新 (the week's builds move on; its tiles are kept as they were). */
 const STALE_MS = 30 * 24 * 3600_000;
@@ -102,7 +102,7 @@ class Areas {
     const deleting = readJson<string[]>(localKV(), DEVICE.offlineDeleting) ?? [];
     for (const id of deleting) await deleteArea(id).catch(() => false);
     if (deleting.length) writeJson(localKV(), DEVICE.offlineDeleting, []);
-    const recs = (await quiet(allAreas(), 'offline.manifest', [] as Manifest[])).filter((r) => !deleting.includes(r.id));
+    const recs = (await quiet(allAreas(), 'offline.manifest', [] as AreaRec[])).filter((r) => !deleting.includes(r.id));
     for (const r of recs) if (this.job?.id !== r.id) this.list[r.id] = entryOf(r, this.list[r.id]?.name);
     const gone: Record<string, true> = {};
     for (const id of Object.keys(this.list)) if (this.job?.id !== id && !recs.some((r) => r.id === id)) gone[id] = true;
@@ -138,12 +138,12 @@ class Areas {
     let ended!: () => void;
     this.running = new Promise<void>((r) => (ended = r));
     this.job = { id: plan.id, done: 0, total: plan.tiles.length, bytes: 0 };
-    const entry = (m: Pick<Manifest, 'bytes' | 'done' | 'at' | 'tileVersion'>): Entry => ({ name, source: plan.source, bytes: m.bytes, at: m.at, done: m.done, tileVersion: m.tileVersion });
+    const entry = (m: Pick<AreaRec, 'bytes' | 'done' | 'at' | 'tileVersion'>): Entry => ({ name, source: plan.source, bytes: m.bytes, at: m.at, done: m.done, tileVersion: m.tileVersion });
     this.list[plan.id] = entry({ bytes: this.list[plan.id]?.bytes ?? 0, done: false, at: Date.now(), tileVersion: this.list[plan.id]?.tileVersion ?? null });
     delete this.gone[plan.id];
     this.keep();
     const t0 = Date.now();
-    let m: Manifest | null = null, why: SaveWhy | undefined;
+    let m: AreaRec | null = null, why: SaveWhy | undefined;
     try {
       const fileUrl = (path: string) => new URL(staticUrl(path), location.href).href;
       m = await saveArea(plan, { fetch: (...a) => fetch(...a), controlled: !!navigator.serviceWorker?.controller, fileUrl, name }, (p) => {
@@ -154,7 +154,7 @@ class Areas {
     } catch (e) {
       // stopped or the TileJSON not had: what's stored stays, 一部のみ
       why = saveWhy(e, !!this.abort?.signal.aborted);
-      m = this.removing === plan.id ? null : await quiet(readManifest(plan.id), 'offline.manifest', null);
+      m = this.removing === plan.id ? null : await quiet(areaRec(plan.id), 'offline.manifest', null);
       if (m) this.list[plan.id] = entry(m);
       else delete this.list[plan.id];
     } finally {

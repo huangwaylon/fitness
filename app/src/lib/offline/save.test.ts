@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { SAVE_HEADER } from '../../service-worker/caches.ts';
 import type { Plan } from './plan.ts';
-import { deleteArea, readManifest, saveArea, TILEJSON_URL, type SaveDeps } from './save.ts';
-import { configureOffline, savedFile } from './store.ts';
+import { saveArea, TILEJSON_URL, type SaveDeps } from './save.ts';
+import { areaRec, configureOffline, deleteArea, savedFile } from './store.ts';
 
 let idb: IDBFactory;
 beforeEach(() => {
@@ -52,7 +52,7 @@ function host(o: { build?: string; fail?: (url: string, nth: number) => boolean;
   }) as typeof fetch;
   return { f, asked, peak: () => peak, tiles: () => asked.filter((a) => a.url !== TILEJSON_URL) };
 }
-const deps = (h: ReturnType<typeof host>, controlled = true): SaveDeps => ({ fetch: h.f, controlled, sleep: async () => {}, now: () => 1_000 });
+const deps = (h: ReturnType<typeof host>, controlled = true): SaveDeps => ({ fetch: h.f, controlled, sleep: async () => {}, now: () => 1_000, name: { ja: 'x', en: 'x' } });
 
 /** A fresh store, as another phone's. */
 const fresh = () => configureOffline((idb = new IDBFactory()));
@@ -71,7 +71,7 @@ describe('saving an area', () => {
     expect(h.tiles()[0].url).toBe('https://tiles.openfreemap.org/planet/20261101_080013_pt/14/0/7.pbf');
     expect(h.tiles()[0].headers[SAVE_HEADER]).toBe('1');
     expect(seen.at(-1)).toBe(30);
-    expect(await readManifest('t-ofm')).toEqual(m);
+    expect(await areaRec('t-ofm')).toEqual(m);
     expect((await savedFile('https://tiles.openfreemap.org/planet/_/14/0/7.pbf'))?.headers.get('x-island-bytes')).toBe('100');
   });
 
@@ -90,7 +90,7 @@ describe('saving an area', () => {
     const ctl = new AbortController();
     let n = 0;
     await expect(saveArea(plan('gsi', 10), deps(host()), () => ++n === 5 && ctl.abort(), ctl.signal)).rejects.toThrow();
-    const part = await readManifest('t-gsi');
+    const part = await areaRec('t-gsi');
     expect(part?.done).toBe(false);
     expect(part!.stored).toBeGreaterThan(0);
     const h2 = host();
@@ -138,7 +138,7 @@ describe('saving an area', () => {
     await saveArea(plan('usgs', 2), deps(host()));
     await deleteArea('t-usgs');
     expect((await filesOf('t-usgs')).size).toBe(0);
-    expect(await readManifest('t-usgs')).toBeNull();
+    expect(await areaRec('t-usgs')).toBeNull();
   });
 
   it('更新 cut short keeps the old tiles serving (never a hole); its resume asks only the old build’s again, then done', async () => {
@@ -150,7 +150,7 @@ describe('saving an area', () => {
     expect(builds).toHaveLength(8);
     expect(builds.filter((b) => b === 'new_pt').length).toBeGreaterThan(0);
     expect(builds.filter((b) => b === 'new_pt').length).toBeLessThan(8);
-    const part = (await readManifest('t-ofm'))!;
+    const part = (await areaRec('t-ofm'))!;
     expect(part).toMatchObject({ tileVersion: 'new_pt', done: false });
     const h = host({ build: 'new_pt' });
     expect(await saveArea(plan('ofm', 8), deps(h))).toMatchObject({ tileVersion: 'new_pt', stored: 8, bytes: 800, done: true });
