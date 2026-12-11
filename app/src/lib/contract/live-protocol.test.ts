@@ -381,6 +381,18 @@ describe('live protocol: a phrase (v2 `say`, presence only)', () => {
   });
 });
 
+describe('live protocol: a snowball thrown (`snow`, presence only)', () => {
+  it('at a person or the visitor, when it left the hand; never kept, claimed or acked', () => {
+    expect(parseClient(j({ kind: 'snow', to: 'B', s: 12, x: 1 }))).toEqual({ v: 3, kind: 'snow', to: 'B', s: 12 });
+    expect(parseServer(j({ kind: 'snow', to: 'vis', s: 12, who: 'G', t: 9 }))).toEqual({ v: 3, kind: 'snow', to: 'vis', s: 12, who: 'G', t: 9 });
+    for (const to of ['kk', 'visitor', undefined, 3]) expect(parseClient(j({ kind: 'snow', to, s: 12 }))).toBeNull();
+    for (const s of [undefined, -1, '12', Infinity]) expect(parseClient(j({ kind: 'snow', to: 'A', s }))).toBeNull();
+    expect(isStored({ kind: 'snow', to: 'A', s: 1 })).toBe(false);
+    expect(isAcked({ kind: 'snow', to: 'A', s: 1 })).toBe(false);
+    expect(claimOf({ kind: 'snow', to: 'A', s: 1 })).toBeNull();
+  });
+});
+
 describe('live protocol: a high-five (v2, the relay only)', () => {
   it('a highfive at a time, numbered and sent with the partner away, never kept in the day; got answers one heard', () => {
     expect(parseClient(j({ kind: 'highfive', at: 1_793_000_000_000, c: 4, x: 1 }))).toEqual({ v: 3, c: 4, kind: 'highfive', at: 1_793_000_000_000 });

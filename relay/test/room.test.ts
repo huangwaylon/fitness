@@ -559,6 +559,24 @@ describe('the island room', () => {
     expect(join(KEY_B, 0).kinds()).not.toContain('say');
   });
 
+  it('a snowball (`snow`) goes live to the others, one a person each 700 ms, never at oneself, and is never kept', () => {
+    const a = join(KEY_A);
+    const b = join(KEY_B);
+    b.sent = [];
+    say(a, { kind: 'snow', to: 'B', s: 1000, extra: 1 });
+    expect(b.sent).toEqual([{ v: 3, kind: 'snow', to: 'B', s: 1000, who: 'A', t: expect.any(Number) }]);
+    now += 300;
+    say(a, { kind: 'snow', to: 'vis', s: 1300 }); // too soon
+    now += 500;
+    say(a, { kind: 'snow', to: 'A', s: 1800 }); // at myself
+    say(a, { kind: 'snow', to: 'kk', s: 1800 }); // nobody: refused
+    say(a, { kind: 'snow', to: 'vis', s: 1800 });
+    expect(b.sent.map((m) => (m as { to: string }).to)).toEqual(['B', 'vis']);
+    expect(saved).toEqual([]);
+    expect(a.closed).toBeNull();
+    expect(join(KEY_B, 0).kinds()).not.toContain('snow');
+  });
+
   it('relays walks only to points within the world plan', () => {
     const a = join(KEY_A);
     const b = join(KEY_B);

@@ -18,7 +18,7 @@ export const LIVE_V = 3;
  *  file's code (compat.test.ts holds each revision's fingerprint and its note), said in the hello (`pr`) and passed on to
  *  the others (`ver`), so a page on an older revision can tell its person to update. A page reads what it can of a newer
  *  revision's messages (intentOf `lax`): an unknown place is "inside somewhere", a point past its extent clamped. */
-export const LIVE_REV = 5;
+export const LIVE_REV = 6;
 /** @public (relay/) The versions the relay speaks: v3 only (the rolling-log world with the guest, `G`:
  *  docs/backend.md#the-guest). v1 and v2 went on 2026-11-05, once every phone's hello said v3 (the log's `ws.hello` then; the phone's `ws.close` `v` since 2026-11-13). */
 export const LIVE_VS = [3] as const;
@@ -122,6 +122,11 @@ export type Intent =
    *  (additive): where the speaker is, a home's room (`t` the tent, `u` うめ's, `v` the guest's), the museum (`m`; none: the island), so
    *  it shows only to phones in the same place (one place at a time; an older phone, which sends none, is on the island). */
   | { kind: 'say'; text: string; sc?: SayScope }
+  /** A snowball thrown (docs/design.md "Snowballs", world/snowThrow.ts): at `to`'s villager (a person, or `vis` the
+   *  visitor), `s` when it left the hand (the relay's clock). Presence only, like a phrase: never kept, replayed or in
+   *  the sheet; one a person each SNOW_GAP_MS (the room drops the rest). Each phone flies it between the two as it has
+   *  them, so a hit is a hit on every phone. */
+  | { kind: 'snow'; to: Who | 'vis'; s: number }
   /** A high-five to the partner (docs/design.md "Villager taps"): `at` when it was tapped, the relay's clock (its
    *  identity on both phones: a second hearing of it is the same one). Numbered (acked, sent again after a reconnect);
    *  relayed live, and while the partner is away the room holds the last one for them (HIGHFIVE_HOLD_MS), handing it
@@ -684,6 +689,8 @@ function intentOf(o: Obj, lax = false): Intent | null {
       const x = o.x.map(cleanViewText);
       return x.every((t): t is string => t !== null) ? { kind: 'sgv', g: o.g, i: o.i as number, p: o.p, s: o.s, x } : null;
     }
+    case 'snow':
+      return (o.to === 'vis' || isWho(o.to)) && isTime(o.s) ? { kind: 'snow', to: o.to, s: o.s } : null;
     case 'say': {
       const text = cleanSay(o.text);
       if (o.sc !== undefined && !SAY_SCOPES.includes(o.sc as SayScope)) return null;
@@ -801,6 +808,9 @@ export const dayStart = (d: number): number => d * DAY_MS - ZONE_OFFSET_MS;
 
 /** At most one wasp nest per tree per hour (NH), on both phones: the relay refuses a second within the hour. */
 export const NEST_GAP_MS = 3600_000;
+
+/** A person's snowballs (`snow`) at most one each this long (ms): the room drops one sooner. @public (relay/) */
+export const SNOW_GAP_MS = 700;
 
 /** A high-five the room holds for a partner who is away is theirs this long (ms); older, it's let go. @public (relay/) */
 export const HIGHFIVE_HOLD_MS = 24 * 3600_000;

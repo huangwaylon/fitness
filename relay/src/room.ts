@@ -1,6 +1,6 @@
 // The island room's logic, free of the Workers runtime so it is unit-testable: sockets, their attachments, the clock
 // and storage come in through RoomIO. The Durable Object (roomObject.ts) is a thin adapter over this.
-import { CLOSE, HB_PING, HB_PONG, HIGHFIVE_HOLD_MS, LIVE_V, LIVE_VS, MAX_BYTES, NEST_GAP_MS, REPLAY_BYTES, claimOf, musicAt, pickMaySend, musicBeats, musicLive, isStored, scopeMaySend, otherVersion, parseClient, tokyoDayNum, type ClientMsg, type Gone, type LiveV, type MusicRec, type MusicSrc, type Notice, type PageVer, type RecordMark, type Relayed, type ServerMsg, type SgAt, type SgIntent, type SgView, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
+import { CLOSE, HB_PING, HB_PONG, HIGHFIVE_HOLD_MS, LIVE_V, LIVE_VS, MAX_BYTES, NEST_GAP_MS, REPLAY_BYTES, SNOW_GAP_MS, claimOf, musicAt, pickMaySend, musicBeats, musicLive, isStored, scopeMaySend, otherVersion, parseClient, tokyoDayNum, type ClientMsg, type Gone, type LiveV, type MusicRec, type MusicSrc, type Notice, type PageVer, type RecordMark, type Relayed, type ServerMsg, type SgAt, type SgIntent, type SgView, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import type { RelayEvent } from './log.ts';
 import { AHEAD_MS } from '../../app/src/lib/contract/ops.ts';
@@ -217,6 +217,8 @@ export class RoomCore<S extends Sock> {
   private games = new Map<string, SgGame>();
   /** When each person's last phrase went out (presence only: not kept). */
   private said = new Map<Who, number>();
+  /** Each person's last snowball relayed (SNOW_GAP_MS). */
+  private thrown = new Map<Who, number>();
 
   /** When each person's last socket closed (the room's clock), until they're back: the welcome's `gone`, for one gone
    *  quiet inside a room to come out of it on every phone at the same time (app store/where.svelte.ts). */
@@ -414,6 +416,11 @@ export class RoomCore<S extends Sock> {
       // presence only, gently limited (the room's bucket is for bursts of world taps)
       if (now - (this.said.get(who) ?? -Infinity) < SAY_GAP_MS) return;
       this.said.set(who, now);
+    }
+    if (intent.kind === 'snow') {
+      // presence only, one a person each SNOW_GAP_MS, never at oneself
+      if (intent.to === who || now - (this.thrown.get(who) ?? -Infinity) < SNOW_GAP_MS) return;
+      this.thrown.set(who, now);
     }
     const out: Relayed = { ...intent, v: LIVE_V, who, t: this.stamp() };
     if (out.kind === 'music') {

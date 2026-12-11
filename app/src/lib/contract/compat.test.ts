@@ -43,6 +43,10 @@ const REVS: Record<number, { fp: string; note: string }> = {
   5: {
     fp: '7ac5e85ce61c',
     note: 'snowballs (2026-12-11, docs/design.md "Snowballs"): `roll` {id, at, s, end}, kept by the room per ball (the last), and a walk\'s `b` (the ball it pushes). An older page drops a `roll` (an unknown kind, live and in the replay) and reads a walk without its `b` (lax: its villager walks as ever, the ball stays put there); it shows no snowballs; no COMPAT'
+  },
+  6: {
+    fp: 'c9877d5afbfd',
+    note: 'the snowball throw (2026-12-11, docs/design.md "Snowballs"): `snow` {to, s}, presence only (never kept, acked or replayed), one a person each SNOW_GAP_MS. An older page drops it (an unknown kind): the throw isn\'t seen there, nothing else changes; no COMPAT'
   }
 };
 
