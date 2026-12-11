@@ -68,11 +68,11 @@ function prune(): void {
 }
 
 /** A photo made here, kept till the relay has it, drawn from its bytes meanwhile. */
-export async function keepPhoto(img: string, b: Blob): Promise<void> {
+export async function keepPhoto(img: string, b: Blob): Promise<boolean> {
   const url = ownPicUrl(img);
-  if (!url) return;
+  if (!url) return false;
   primeCell(url, b);
-  await queue.keep(img, b);
+  return queue.keep(img, b);
 }
 
 /** The photos waiting, each to `POST /img` (taken: into the cache). */

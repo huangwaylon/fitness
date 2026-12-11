@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { picQueue } from './picQueue.ts';
 import { configureStorage, LIVE, type KV } from './storage.ts';
 import { configureTransport } from './transport.ts';
+import { count } from './log.ts';
+
+vi.mock('./log.ts', async (orig) => ({ ...(await orig<typeof import('./log.ts')>()), count: vi.fn() }));
 
 const RELAY = 'https://relay.example';
 const ID = (n: number) => n.toString(16).padStart(32, '0');
@@ -71,6 +74,19 @@ describe('picQueue', () => {
     await Promise.all([q.drain(), q.drain()]);
     expect(mem.ids('c')).toEqual([]);
     expect(posted.filter((x) => x === ID(6))).toHaveLength(1);
+  });
+
+  it('kept or not, said: true once stored; storage refusing it (full, private mode) or no store at all: false, counted', async () => {
+    const q = picQueue({ cache: 'c', route: '/himg', fail: 'x', answerMs: 1000 });
+    const b = new Blob(['a'], { type: 'image/webp' });
+    expect(await q.keep(ID(1), b)).toBe(true);
+    vi.stubGlobal('caches', { open: async () => ({ ...(await mem.open('c')), put: async () => { throw new DOMException('full', 'QuotaExceededError'); } }) });
+    expect(await q.keep(ID(2), b)).toBe(false);
+    expect(count).toHaveBeenCalledWith('swallow:pic.keep');
+    vi.stubGlobal('caches', { open: async () => { throw new Error('no'); } });
+    expect(await q.keep(ID(3), b)).toBe(false);
+    expect(count).toHaveBeenCalledWith('swallow:pic.open');
+    expect(mem.ids('c')).toEqual([ID(1)]);
   });
 
   it('unpaired: nothing sent', async () => {

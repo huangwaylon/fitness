@@ -14,8 +14,9 @@ const REFUSED = new Set([400, 413, 415]);
 export interface PicQueue {
   /** A picture's relay URL ('' in a build with no relay). */
   url(id: string): string;
-  /** A picture kept till the relay has it. */
-  keep(id: string, b: Blob): Promise<void>;
+  /** A picture kept till the relay has it: false when it couldn't be (no store, storage full or refused: counted), so
+   *  the caller sends nothing that names it. */
+  keep(id: string, b: Blob): Promise<boolean>;
   /** The pictures still waiting, by id. */
   waiting(): Promise<[string, Blob][]>;
   /** Each waiting picture sent (above). */
@@ -51,8 +52,13 @@ export function picQueue(o: { cache: string; route: '/img' | '/himg'; fail: stri
   return {
     url,
     async keep(id, b) {
-      const u = url(id), c = u ? await open() : null;
-      await c?.put(u, new Response(b, { headers: { 'content-type': b.type } })).catch(() => {});
+      const u = url(id);
+      if (!u) return false;
+      const c = await open();
+      if (!c) return (count('swallow:pic.open'), false);
+      const ok = await c.put(u, new Response(b, { headers: { 'content-type': b.type } })).then(() => true, () => false);
+      if (!ok) count('swallow:pic.keep');
+      return ok;
     },
     async waiting() {
       const c = await open(), out: [string, Blob][] = [];
