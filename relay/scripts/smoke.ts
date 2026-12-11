@@ -256,9 +256,14 @@ if (KEY_C) {
   check((await g.next((m) => m.kind === 'ack')).ok === true, "a world op from the guest is taken (it plays the island as a member: 527ee9c6)");
   const api = (key: string, action: string, extra: object = {}) =>
     fetch(new URL('/api', http), { method: 'POST', headers: { Origin: ORIGIN }, body: JSON.stringify({ key, action, ...extra }) }).then((r) => r.json() as Promise<Record<string, unknown>>);
-  const snap = await api(KEY_C, 'snapshot');
+  // (over this run's rows, `since` its start, as the paged check below: the whole record, unpaged, read ~11k rows a
+  // smoke, the account's top reader on a busy deploy day. A weigh-in of A's this run, so a からだ row is there to hide)
+  const w = await api(KEY_A, 'ingest', { dates: 'Nov 1, 2026', weight: (60 + (Date.now() % 100) / 10).toFixed(1) });
+  check(w.ok === true && w.metrics === 1, `a member's weigh-in is taken (${JSON.stringify(w)})`);
+  const mine = JSON.stringify(await api(KEY_A, 'snapshot', { since: RUN_SINCE }));
+  const snap = await api(KEY_C, 'snapshot', { since: RUN_SINCE });
   const text = JSON.stringify(snap);
-  check(snap.ok === true && snap.me === 'G' && !/"(weight|body_fat_pct|bmi|lean_kg)"|goalWeight|goalBodyFat/.test(text), "the guest's snapshot has no からだ row and no からだ goal");
+  check(/"weight"/.test(mine) && snap.ok === true && snap.me === 'G' && !/"(weight|body_fat_pct|bmi|lean_kg)"|goalWeight|goalBodyFat/.test(text), "the guest's snapshot has no からだ row (a member's has this run's) and no からだ goal");
   check((await api(KEY_C, 'ingest', { dates: 'Nov 1, 2026', steps: '1' })).error === 'forbidden', "the guest's ingest is forbidden");
   for (const c of [ga, gb, g]) c.ws.close(1000);
 }
