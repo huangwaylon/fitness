@@ -582,51 +582,14 @@ export class PlacesCore {
   }
 
   /** A categorised place's category again from its keywords and kind (placeCat; none: the guess kept; a kind of the
-   *  same category keeps the finer sub there is); true: changed (`dry`: would). */
-  private recat(id: string, ver: number, dry = false): boolean {
+   *  same category keeps the finer sub there is); true: changed. */
+  private recat(id: string, ver: number): boolean {
     const p = this.io.sql.exec<{ name: string; note: string; det: string | null; category: string | null; sub: string | null }>(
       'SELECT name, note, det, category, sub FROM places WHERE id = ? AND category IS NOT NULL', id).toArray()[0];
     const c = p && placeCat(p.name, p.note, kindOf(p.det));
     if (!c || c.cat === p.category && (c.sub === (p.sub ?? '') || (c.src === 'kind' && p.sub))) return false;
-    if (!dry) this.io.sql.exec('UPDATE places SET category = ?, sub = ?, cat_src = ?, ver = ? WHERE id = ?', c.cat, c.sub, c.src, ver, id);
+    this.io.sql.exec('UPDATE places SET category = ?, sub = ?, cat_src = ?, ver = ? WHERE id = ?', c.cat, c.sub, c.src, ver, id);
     return true;
-  }
-
-  /** Admin `places_recat_kind`: every categorised live place again by placeCat (Google's kind since 11-24); idempotent.
-   *  Counts answered (`dry`: nothing written). */
-  recatAll(dry: boolean): { ok: true; n: number; changed: number } {
-    return this.io.tx(() => {
-      const s = this.state(), ver = s.ver + 1;
-      const ids = this.io.sql.exec<{ id: string }>('SELECT id FROM places WHERE deleted_at IS NULL AND category IS NOT NULL').toArray();
-      let changed = 0;
-      for (const { id } of ids) if (this.recat(id, ver, dry)) changed++;
-      if (changed && !dry) {
-        this.setState({ ...s, ver });
-        this.cache = null;
-      }
-      return { ok: true as const, n: ids.length, changed };
-    });
-  }
-
-  /** Admin `places_retz`: every place's zone again from its coordinates (src/tz.ts); only the ones that differ written,
-   *  a new version for them (the phones' delta); idempotent. Counts answered (`dry`: nothing written). */
-  retz(dry: boolean): { ok: true; n: number; changed: number } {
-    return this.io.tx(() => {
-      const s = this.state(), ver = s.ver + 1;
-      const rows = this.io.sql.exec<{ id: string; lat: number; lng: number; tz: string }>('SELECT id, lat, lng, tz FROM places').toArray();
-      let changed = 0;
-      for (const r of rows) {
-        const tz = tzOf(r.lat, r.lng);
-        if (tz === r.tz) continue;
-        changed++;
-        if (!dry) this.io.sql.exec('UPDATE places SET tz = ?, ver = ? WHERE id = ?', tz, ver, r.id);
-      }
-      if (changed && !dry) {
-        this.setState({ ...s, ver });
-        this.cache = null;
-      }
-      return { ok: true as const, n: rows.length, changed };
-    });
   }
 
   /** `GET /places/pics?id=`: a live place's photo tokens ([] none); its card's openings counted (place_opens). */

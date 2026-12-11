@@ -648,10 +648,6 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     places_ids: { gate: 'read', quiet: true, run: () => ({ ok: true, ids: this.core.places.ids() }) },
     // the daily scrape's details (record.ts places-details; the seed's): counts answered
     places_details: { gate: 'write', run: (o) => this.core.places.setDetails(o) },
-    // one-offs, idempotent (`dry`: counted only): the zones again from the coordinates (src/tz.ts), the categories again
-    // with Google's kind (placeCat)
-    places_retz: { gate: 'write', run: (o) => this.core.places.retz(o.dry === true) },
-    places_recat_kind: { gate: 'write', run: (o) => this.core.places.recatAll(o.dry === true) },
     // the values an ingest held back (a past day's 0: store.ts metrics_held), and one made a row of the history
     held: { gate: 'read', quiet: true, run: (o) => ({ ok: true, rows: this.core.heldRows(typeof o.person === 'string' ? o.person : undefined) }) },
     promote: { gate: 'essential', run: (o) => this.core.promoteHeld(o) },

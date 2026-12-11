@@ -351,7 +351,7 @@ describe('the details scrape’s ids (admin places_ids)', () => {
   });
 });
 
-describe('Google’s kind in the categories, the zones again (admin places_recat_kind, places_retz)', () => {
+describe('Google’s kind in the categories', () => {
   it('placeCat: a strong kind beats the keywords (a hot-spring hotel and a same-category keyword kept), the others only fill in', () => {
     expect(placeCat('山の上ベーカリー', '', 'ラーメン屋')).toEqual({ cat: '麺', sub: 'ラーメン', src: 'kind' });
     expect(placeCat('ゆもと温泉', '', '旅館')).toEqual({ cat: '温泉', sub: '温泉', src: 'rule' });
@@ -363,33 +363,14 @@ describe('Google’s kind in the categories, the zones again (admin places_recat
     expect(placeCat('たなか', '', '駅')).toBeNull();
     expect(placeCat('たなか', '', undefined)).toBeNull();
   });
-  it('recategorises a guess when its details land and in the one-off (idempotent, dry counts); rules stay unless strong', () => {
+  it('recategorises a guess when its details land', () => {
     core.apply(fixtureItems(), true);
-    const [[a], [b]] = core.ids();
-    core.setCats([{ id: a, cat: '和食・寿司', sub: '', src: 'ai' }, { id: b, cat: '見どころ', sub: '', src: 'ai' }]);
+    const [[a]] = core.ids();
+    core.setCats([{ id: a, cat: '和食・寿司', sub: '', src: 'ai' }]);
     const v0 = payload().ver;
     core.setDetails({ rows: [[a, { at: 1, hours: null, kind: 'ラーメン屋' }, []]] });
     const d = payload(v0);
     expect(applyPlaces([], d).find((p) => p.id === a)).toMatchObject({ cat: '麺', sub: 'ラーメン' });
-    // b's kind landed before the rule (an old row): the one-off finds it
-    db.sql.exec('UPDATE places SET det = ? WHERE id = ?', JSON.stringify({ at: 1, hours: null, kind: 'ホテル' }), b);
-    expect(core.recatAll(true)).toMatchObject({ changed: 1 });
-    expect(core.recatAll(false)).toMatchObject({ changed: 1 });
-    expect(applyPlaces([], payload()).find((p) => p.id === b)).toMatchObject({ cat: '泊まる' });
-    expect(core.recatAll(false)).toMatchObject({ changed: 0 });
-  });
-  it('places_retz writes only the zones that differ, a new version for them; again: nothing', () => {
-    core.apply(fixtureItems(), true);
-    const [[a]] = core.ids();
-    const tz = applyPlaces([], payload()).find((p) => p.id === a)!.tz;
-    db.sql.exec("UPDATE places SET tz = 'Etc/GMT+7' WHERE id = ?", a);
-    const v0 = payload().ver;
-    expect(core.retz(true)).toMatchObject({ changed: 1 });
-    expect(payload().ver).toBe(v0);
-    expect(core.retz(false)).toMatchObject({ changed: 1 });
-    const d = payload(v0);
-    expect(applyPlaces([], d).map((p) => [p.id, p.tz])).toEqual([[a, tz]]);
-    expect(core.retz(false)).toMatchObject({ changed: 0 });
   });
 });
 
