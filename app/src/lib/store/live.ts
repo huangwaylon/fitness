@@ -2,13 +2,13 @@
 // queue, fetch rows `since` the last seen server time), with undo windows.
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { movesWallet, type EventRow, type EventType } from '#lib/contract/api.ts';
+import type { EventRow, EventType } from '#lib/contract/api.ts';
 import { isFinType } from '#lib/contract/finSlot.ts';
 import { t } from '#lib/i18n/index.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { getKey, getStoredMe, onStorageProblem, type StorageProblem } from '#lib/sync/storage.ts';
 import { ackedEvents, enqueue, enqueueAll, flush, holdEvent, keepAcked, nextRetryAt, queued, releaseHeld, replaceHeld, retryNow, unpark, unqueue, type FlushResult, type QueuedEvent } from '#lib/sync/queue.ts';
-import { addOwnRows, addWallets, addLedgers, addField, dropWallets, loadCache, refreshSnapshot, type SnapshotCache } from '#lib/sync/cache.ts';
+import { addOwnRows, addLedgers, addField, loadCache, refreshSnapshot, type SnapshotCache } from '#lib/sync/cache.ts';
 import { keyFromHash } from '#lib/sync/pairing.ts';
 import { LIVE_URL, liveRelay, type Live, type SheetChange } from '#lib/sync/live.ts';
 import type { RecordMark } from '#lib/contract/live-protocol.ts';
@@ -418,7 +418,7 @@ export class LiveBackend implements Backend {
 
   /** The flush under way (its outcome shown too: #flushed), and the one trailing flush asked for meanwhile (whatever
    *  came since goes in it; every caller meanwhile waits for it), with whether any of them reconciles. Overlapping
-   *  callers each ran #flushed on the one shared result: its toasts, wallets and rows twice. */
+   *  callers each ran #flushed on the one shared result: its toasts, ledgers and rows twice. */
   #flushing: Promise<void> | null = null;
   #trailing: Promise<void> | null = null;
   #trailReconcile = false;
@@ -450,18 +450,12 @@ export class LiveBackend implements Backend {
     await this.#flushed(await flush(Date.now, { paced: true }), reconcile);
   }
 
-  /** A flush's outcome on screen: the acks, the wallets, a refusal's toast, the retry. */
+  /** A flush's outcome on screen: the acks, the ledgers, a refusal's toast, the retry. */
   async #flushed(r: FlushResult, reconcile: boolean): Promise<void> {
     // Only events the server acked stay on screen until the snapshot has them (flush keeps them: ackedEvents()). An
     // event that left the queue because it was undone mid-flush must not come back.
-    // the かいがら wallets the acks carried, at once (a refused buy's too: the number snaps back to the record's); none
-    // for an acked event that may move one: an older relay's ack, so the phone folds the rows again
-    const withWallets = r.wallets ? addWallets(r.wallets) : r.acked.some((ev) => movesWallet(ev.type)) ? dropWallets() : null;
-    if (withWallets && withWallets !== this.#cache) {
-      this.#cache = withWallets;
-      this.#host.changed();
-    }
-    // (and the stored ledgers' parts they moved: the pocket, the pieces, the ずかん's totals as the record keeps them)
+    // the stored ledgers' parts the acks moved, at once: the かいがら (a refused buy's too: the number snaps back to the
+    // record's), the pocket, the pieces, the ずかん's totals as the record keeps them
     const withLedgers = r.ledgers ? addLedgers(r.ledgers) : null;
     if (withLedgers && withLedgers !== this.#cache) {
       this.#cache = withLedgers;

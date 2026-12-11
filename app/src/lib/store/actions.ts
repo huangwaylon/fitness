@@ -326,7 +326,7 @@ export function sell(picks: ReadonlyMap<string, number>, opts: { group?: boolean
  * 英語すごろく's かいがら for a game that ended (docs/backend.md#events `sg_reward`): `v` (at most SG_REWARD_MAX: more
  * pays that) for each of `to`, once a game (`gameId`, /^[a-z0-9:.-]{6,40}$/), dated today; the row checked by the
  * record's own reading (contract/shop.ts rewardOf), never sent when it would refuse it. Whether it was queued: false for a bad shape, or
- * when it would pay none of `to` (each one's game paid already, by this phone's wallets: another phone's send). Its
+ * when it would pay none of `to` (each one's game paid already, by this phone's ledgers: another phone's send). Its
  * かいがら show at once (model/shop.ts); the record keeps it while it pays one of them.
  */
 export function rewardGame(gameId: string, v: number, to: readonly Who[]): boolean {

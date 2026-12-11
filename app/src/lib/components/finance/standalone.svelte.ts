@@ -24,7 +24,7 @@ import { online } from '#lib/ui-state/online.svelte.ts';
 /** A background read's floor (a phone shown again, back online). */
 const READ_FLOOR_MS = 30_000;
 /** What this app sends of the queue it shares with the island's page (a tab of it open beside): お金's own ops only, the
- *  island's left to it (its flush shows their acks: wallets, rows). */
+ *  island's left to it (its flush shows their acks: ledgers, rows). */
 const isFin: FlushOnly = isFinOp;
 
 class StandaloneMoney implements MoneySource {

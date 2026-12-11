@@ -13,7 +13,7 @@ export interface ComposedModel {
   me: Who;
   now: number;
   /** What `state` was reduced from: an unchanged input reuses it (the minute tick only moves `now`). */
-  readonly from?: { rows: SnapshotCache['rows']; demo: SnapshotCache['demo']; extra: string; unsent: string; rev: string | null; wallets: SnapshotCache['wallets']; ledgers: SnapshotCache['ledgers']; field: SnapshotCache['field'] };
+  readonly from?: { rows: SnapshotCache['rows']; demo: SnapshotCache['demo']; extra: string; unsent: string; rev: string | null; ledgers: SnapshotCache['ledgers']; field: SnapshotCache['field'] };
 }
 
 /**
@@ -34,7 +34,7 @@ export function composeModel(cache: SnapshotCache, queue: readonly QueuedEvent[]
   const lastAt = cache.since ? Date.parse(cache.since) : 0;
   let floor = Math.max(Number.isNaN(lastAt) ? 0 : lastAt, newestEventAt(cache.rows));
   const rowsOf: { ev: QueuedEvent; at: number }[] = [];
-  // (the ones the record hasn't acknowledged: its wallets don't hold them yet, model/shop.ts)
+  // (the ones the record hasn't acknowledged: its ledgers don't hold them yet, model/shop.ts)
   const unsent = new Set<string>();
   for (const ev of queue) {
     if (known.has(ev.id) || seen.has(ev.id)) continue; // acked but the ack was lost: the server row wins
@@ -50,9 +50,9 @@ export function composeModel(cache: SnapshotCache, queue: readonly QueuedEvent[]
   // (the queued rows' identity, never their text: each row's id, stamp, sender and data object (a held one's data
   // replaced is a new object: queue.ts replaceHeld); stringifying every queued event at each recompute was the cost)
   const extraKey = rowsOf.map(({ ev, at }) => `${ev.id}|${at}|${ev.person ?? ''}|${tagOf(ev.data)}`).join();
-  const from = { rows: cache.rows, demo: cache.demo, extra: extraKey, unsent: [...unsent].join(), rev, wallets: cache.wallets, ledgers: cache.ledgers, field: cache.field };
+  const from = { rows: cache.rows, demo: cache.demo, extra: extraKey, unsent: [...unsent].join(), rev, ledgers: cache.ledgers, field: cache.field };
   const p = prev?.from;
-  if (prev && p && p.rows === from.rows && p.demo === from.demo && p.extra === from.extra && p.unsent === from.unsent && p.rev === from.rev && p.wallets === from.wallets && p.ledgers === from.ledgers && p.field === from.field && prev.me === cache.me) {
+  if (prev && p && p.rows === from.rows && p.demo === from.demo && p.extra === from.extra && p.unsent === from.unsent && p.rev === from.rev && p.ledgers === from.ledgers && p.field === from.field && prev.me === cache.me) {
     return { state: prev.state, me: cache.me, now, from };
   }
   // The cached rows' state is reduced once per row set; the queued rows are folded over a copy of it (a tap
@@ -61,9 +61,9 @@ export function composeModel(cache: SnapshotCache, queue: readonly QueuedEvent[]
   // Only the demo's shared event list names another sender; live events are always mine.
   const extra = rowsOf.map(({ ev, at }): EventRow => [new Date(at).toISOString(), (cache.demo && ev.person) || cache.me, ev.id, ev.type, JSON.stringify(ev.data)]);
   const folded = extra.length ? (foldEvents(base, extra, rev, unsent) ?? reduce({ ...cache.rows, events: [...cache.rows.events, ...extra] }, rev, new Set(extra.map((e) => e[2])), unsent)) : base;
-  // (the relay's かいがら wallets, stored ledgers and field beside the rows: a copy, never the reduced State itself; the same
-  // copy while none changes, as bells.ts caches per State)
-  const state = cache.wallets || cache.ledgers ? withRelay(folded, cache.wallets, cache.ledgers, cache.field) : folded;
+  // (the relay's stored ledgers and field beside the rows: a copy, never the reduced State itself; the same copy while
+  // neither changes, as bells.ts caches per State)
+  const state = cache.ledgers ? withRelay(folded, cache.ledgers, cache.field) : folded;
   return { state, me: cache.me, now, from };
 }
 
@@ -76,13 +76,13 @@ function tagOf(o: object): number {
   return n;
 }
 
-type Relay = Pick<SnapshotCache, 'wallets' | 'ledgers' | 'field'>;
-let walleted: { of: State; state: State } & Relay | null = null;
-function withRelay(of: State, wallets: Relay['wallets'], ledgers: Relay['ledgers'], field: Relay['field']): State {
-  if (walleted?.of !== of || walleted.wallets !== wallets || walleted.ledgers !== ledgers || walleted.field !== field) {
-    walleted = { of, wallets, ledgers, field, state: { ...of, ...(wallets ? { wallets } : {}), ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}) } };
+type Relay = Pick<SnapshotCache, 'ledgers' | 'field'>;
+let withLedgers: { of: State; state: State } & Relay | null = null;
+function withRelay(of: State, ledgers: Relay['ledgers'], field: Relay['field']): State {
+  if (withLedgers?.of !== of || withLedgers.ledgers !== ledgers || withLedgers.field !== field) {
+    withLedgers = { of, ledgers, field, state: { ...of, ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}) } };
   }
-  return walleted.state;
+  return withLedgers.state;
 }
 
 /** The last row set reduced, and its State (never mutated: bells.ts caches per State). */

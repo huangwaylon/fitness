@@ -30,7 +30,7 @@ import type { TallyRow } from './tally.ts';
 import { appendedTo, rowAt } from './snapshot.ts';
 import {
   BODY_BOUNDS, DATE_RE, eventSubject, EVENT_TYPES, GOAL_FROM_KEY, isFind, isId, isLocalDate, isPersonId, isWho, isActivityMetric, isBodyMetric, isSeasonLook, isWeatherMode, roundKg, WEIGHT_KG,
-  type ActivityMetric, type BodyMetric, type EventRow, type EventType, type FindKind, type MetricRow, type SeasonLook, type SnapshotRows, type Wallets, type WeatherMode
+  type ActivityMetric, type BodyMetric, type EventRow, type EventType, type FindKind, type MetricRow, type SeasonLook, type SnapshotRows, type WeatherMode
 } from '#lib/contract/api.ts';
 
 // ---------- time ----------
@@ -210,9 +210,6 @@ export interface State {
   rev: string | null;
   /** Server `at`s of the accepted-for-indexing rows (the raw ones aside), ascending, per tab (`rowsUpTo`). */
   ats: number[][];
-  /** The relay's かいがら wallets as last heard (docs/backend.md#the-wallet: sync/cache.ts), or none (an older relay:
-   *  the phones fold the rows instead, model/shop.ts). Set by view.ts composeModel, never by a reduce. */
-  wallets?: Wallets;
   /** The relay's stored ledgers as last heard (docs/backend.md#the-ledger: sync/cache.ts), or none (an older relay:
    *  the phones fold the rows, model/shop.ts, model/tally.ts). Set by view.ts composeModel, never by a reduce. */
   ledgers?: Ledgers;

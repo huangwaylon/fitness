@@ -3,14 +3,14 @@
 // another epoch: the record rebuilt, docs/backend.md#revision) drops it and fetches everything. When IndexedDB is unavailable the cache lives in memory for the
 // session (reported).
 import type { Who } from '#lib/types.ts';
-import { DATE_RE, isWho, SNAPSHOT_PAGE, type EventRow, type SnapshotReply, type SnapshotRows, type Wallets } from '#lib/contract/api.ts';
+import { DATE_RE, isWho, SNAPSHOT_PAGE, type EventRow, type SnapshotReply, type SnapshotRows } from '#lib/contract/api.ts';
 import { emptyRows, maxAt, mergeRows } from '#lib/model/snapshot.ts';
 import { compactRows } from '#lib/model/compact.ts';
 import { finalMs, lastLockAt } from '#lib/model/state.ts';
 import { weekKeyOf } from '#lib/time/dates.ts';
 import { getKey, getStoredMe, reportStorageProblem, storeMe } from './storage.ts';
 import { post, type ApiResult } from './transport.ts';
-import { ledgersAt, newestLedgers, newestWallets } from './wallets.ts';
+import { ledgersAt, newestLedgers } from './ledgers.ts';
 import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
 import { caught } from '#lib/quiet.ts';
 import type { EarlyRead } from './cacheEarly.ts';
@@ -37,10 +37,7 @@ export interface SnapshotCache {
   fetchedAt: number;
   /** Demo only (never persisted): queued events may name their sender (`person`). */
   demo?: true;
-  /** The relay's かいがら wallets (docs/backend.md#the-wallet), each person's highest `seq` heard (a snapshot's, an
-   *  ack's: addWallets); none from an older relay (a rollback: model/shop.ts folds the rows then). */
-  wallets?: Wallets;
-  /** The relay's stored ledgers (docs/backend.md#the-ledger), each part's highest `seq` heard (a snapshot's, an ack's:
+  /** The relay's stored ledgers (docs/backend.md#the-ledger: `hp` the かいがら), each part's highest `seq` heard (a snapshot's, an ack's:
    *  addLedgers); none from an older relay (model/shop.ts and model/tally.ts fold the rows then). */
   ledgers?: Ledgers;
   /** The relay's stored field (docs/backend.md#the-ledger), its highest `seq` heard (a snapshot's, an ack's:
@@ -328,15 +325,7 @@ export function clearCache(): Promise<void> {
   return p;
 }
 
-type Reply = { me: Who; now: string; rev: string; rows: Partial<SnapshotRows>; wallets?: Wallets; ledgers?: Ledgers; field?: FieldWire };
-
-/** The wallets after a snapshot reply: its own on a whole fetch (an epoch's), else the newest of both; none when it
- *  brought rows (or everything) without any, as only an older relay answers so (a rollback: the phone folds again). */
-function walletsAfter(same: SnapshotCache | null, reply: Reply): Wallets | undefined {
-  if (reply.wallets) return same ? newestWallets(same.wallets, reply.wallets) : reply.wallets;
-  const brought = (reply.rows.metrics?.length ?? 0) + (reply.rows.events?.length ?? 0) > 0;
-  return !same || brought ? undefined : same.wallets;
-}
+type Reply = { me: Who; now: string; rev: string; rows: Partial<SnapshotRows>; ledgers?: Ledgers; field?: FieldWire };
 
 /** The stored ledgers after a snapshot reply: its own on a whole fetch, else each part's newest; none when the reply
  *  has none (an older relay's, a rollback: every relay since has them on each snapshot, if empty). */
@@ -381,27 +370,6 @@ export function addLedgers(l: Ledgers): SnapshotCache | null {
   return next;
 }
 
-/** The wallets an op's ack carried (store/live.ts) into the cache at once: each person's newest. Returns the cache,
- *  or null when there is none. */
-export function addWallets(w: Wallets): SnapshotCache | null {
-  const c = mem;
-  if (!c) return null;
-  const wallets = newestWallets(c.wallets, w);
-  if (wallets === c.wallets) return c;
-  const next = { ...c, wallets };
-  void saveCache(next);
-  return next;
-}
-
-/** The wallets let go: an ack of an event that may move one came without any, as only an older relay (a rollback)
- *  answers so; the phone folds the rows again (model/shop.ts). Returns the cache, or null when there is none. */
-export function dropWallets(): SnapshotCache | null {
-  const c = mem;
-  if (!c?.wallets) return c ?? null;
-  const { wallets: _w, ...next } = c;
-  void saveCache(next);
-  return next;
-}
 
 /**
  * My events the record just stored, as the rows it holds (its `at`), into the cache at once: no re-read after an ack.
@@ -442,9 +410,8 @@ export function applySnapshot(prev: SnapshotCache | null, reply: Reply, clientNo
   // `since` from the rows before compaction: the newest of what was seen and what this reply adds.
   // (and the ledgers' parts and the field the reply brought: a change of one alone, no row with it, is seen once)
   const since = laterAt(same ? laterAt(same.since, maxAt({ metrics: reply.rows.metrics ?? [], events: reply.rows.events ?? [] })) : maxAt(merged), laterAt(ledgersAt(reply.ledgers), reply.field?.at ?? null));
-  const wallets = walletsAfter(same, reply);
   return {
-    v: 1, me: reply.me, rows, since, rev: reply.rev, ...(compactedAt === undefined ? {} : { compactedAt }), rowsAt, ...(wallets ? { wallets } : {}), ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}),
+    v: 1, me: reply.me, rows, since, rev: reply.rev, ...(compactedAt === undefined ? {} : { compactedAt }), rowsAt, ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}),
     skewMs: Number.isNaN(serverNow) ? (prev?.skewMs ?? 0) : serverNow - clientNow,
     fetchedAt: clientNow
   };
@@ -508,7 +475,7 @@ async function fetchPages(since: string | null, fseq = 0, rev?: string): Promise
   let from = since;
   for (let attempt = 0; attempt < 2; attempt++, from = null) {
     const metrics: SnapshotRows['metrics'] = [], events: SnapshotRows['events'] = [];
-    let after: string | undefined, first: SnapshotOk | null = null, wallets: Wallets | undefined, ledgers: Ledgers | undefined, field: FieldWire | undefined;
+    let after: string | undefined, first: SnapshotOk | null = null, ledgers: Ledgers | undefined, field: FieldWire | undefined;
     const seen = new Set<string>();
     let n = 0;
     for (; n < RUNAWAY_PAGES; n++) {
@@ -525,12 +492,10 @@ async function fetchPages(since: string | null, fseq = 0, rev?: string): Promise
       if (!Array.isArray(r.rows?.metrics) || !Array.isArray(r.rows.events)) throw new Error('a malformed snapshot page');
       metrics.push(...r.rows.metrics);
       events.push(...r.rows.events);
-      // (each page with rows says the wallets: the newest of them)
-      wallets = newestWallets(wallets, r.wallets);
       // (the ledgers on the last page, read with its rows)
       ledgers = newestLedgers(ledgers, r.ledgers);
       field = newerField(field, r.field);
-      if (!after) return { ...r, rows: { metrics, events }, ...(wallets ? { wallets } : {}), ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}), whole: !from };
+      if (!after) return { ...r, rows: { metrics, events }, ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}), whole: !from };
     }
     if (n === RUNAWAY_PAGES) return { ok: false, error: 'unavailable', detail: 'too many snapshot pages' };
   }

@@ -173,13 +173,9 @@ export type Fail = { ok: false; error: ApiError; detail?: string };
  * `rev` is the data revision (docs/backend.md#revision): when it differs from the one the client cached with, it
  * is another epoch (the record was rebuilt, or another backend answered), so drop the cache and fetch everything (no `since`).
  */
-export type SnapshotReply = { ok: true; me: Who; now: string; rev: string; rows: SnapshotRows; next?: string; wallets?: Wallets; ledgers?: Ledgers; field?: FieldWire } | Fail;
+export type SnapshotReply = { ok: true; me: Who; now: string; rev: string; rows: SnapshotRows; next?: string; ledgers?: Ledgers; field?: FieldWire } | Fail;
 
-/** The かいがら wallets a reply carries (docs/backend.md#the-wallet): per person, the relay's stored balance `h` and its
- *  changes `seq` (a phone keeps each one's highest). A member's reply any of the three, the guest's only its own; a
- *  snapshot's on a first fetch and with rows, an op's ack those it may have moved. @public (relay/src/store.ts) */
-export type Wallets = Partial<Record<Who, { h: number; seq: number }>>;
-/** Whether a phone's event may move a wallet, so its ack carries `wallets`: a tally, a give-back, the field's, the
+/** Whether a phone's event may move a person's かいがら, so its ack carries their ledger part `hp`: a tally, a give-back, the field's, the
  *  shop's and 英語すごろく's reward (contract/shop.ts). @public (relay/src/store.ts) */
 export const movesWallet = (type: string): boolean => (['tally', 'tally_back', 'farm', 'sell', 'buy', 'buy_starts', 'sg_reward'] as readonly string[]).includes(type);
 

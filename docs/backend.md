@@ -139,8 +139,7 @@ second tab's snapshot-cache save (meta read in the write's transaction) makes th
 - **Health rows** are kept forever (`keepMetrics` refuses any statement that would drop one).
 - <a id="the-ledger"></a><a id="the-wallet"></a>**The stored ledger** (`relay/src/ledger.ts`, `contract/ledger.ts`):
   rows per person and part (`hp` かいがら + pocket, `w` pieces, `g` games, `z` ずかん; `F|field` plots) with `seq`,
-  stepped by each op in its transaction, never below 0 (`hp`'s `h` is the phones' かいがら: the old `wallets` reply
-  field went 2026-12-11); `ledger_log` 60 days; `ledgercheck` at 03:00. `F|field` folds
+  stepped by each op in its transaction, never below 0 (`hp`'s `h` is the phones' かいがら); `ledger_log` 60 days; `ledgercheck` at 03:00. `F|field` folds
   the `farm` rows (meta `farm|t6h` names the rules), sent when changed or `seq` ≠ the phone's `fseq`, and with every
   `farm` ack. A refused `farm` says its first op's reason; dropped ops log `farm.refused`.
 - **Snapshot size:** a year of three is ~50–100k rows (3–6 MB): paged, a page one merged read of both tables
