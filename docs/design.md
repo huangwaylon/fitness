@@ -470,7 +470,7 @@ Two zones by where a string shows (`i18n/linebreaks.test.ts` WORLD):
 - **Dots:** 「・」 inside a phrase, 「 · 」 between items. **Register:** English Study and すごろく casual.
 - **One spelling a term:** 設定 · 記録 · 目標 · 歩数 · 体重 · 完了 · 削除 · 取り消す · 保存 · 編集 · 決定 · キャンセル ·
   閉じる · 戻る · 元に戻す · もう一度 · 今日 · 変更 · 並び順 · 同期 · オフライン · 住民 · ゲスト · 姿 · 模様替え · 片付ける ·
-  季節 · 天気 · 図鑑 · 捕まえた · 作る · 資料 · 詳しく · 並べ替え · すべて · 準備 (結婚式's tasks; やること is only the
+  季節 · 天気 · カテゴリー · 図鑑 · 捕まえた · 作る · 資料 · 詳しく · 並べ替え · すべて · 準備 (結婚式's tasks; やること is only the
   shared list); a day `11/4（水）` (when.ts), alone `11月4日（水）`. Game words (ベル, かいがら, がんばり, ふたりで全部,
   いつもの, ごはん, ごほうび) and NH's names stay.
 

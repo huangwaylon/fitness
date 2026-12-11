@@ -130,6 +130,9 @@ describe('ja copy: one spelling per term, every sheet', () => {
     const share = sheets.filter(([k]) => k.startsWith('share.')).map(([, v]) => v).join(' ');
     for (const term of ['共有', '作成', '有効期限', '無効にする', 'コピー', '閲覧']) expect(share).toContain(term);
   });
+  it('カテゴリー (never カテゴリ)', () => {
+    expect(bad(/カテゴリ(?!ー)/)).toEqual([]);
+  });
   it('food data\'s sources are 資料, counted 件', () => {
     expect(bad(/件のデータ|\d*つの資料|\}つの資料/)).toEqual([]);
   });
