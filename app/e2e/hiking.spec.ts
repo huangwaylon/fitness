@@ -11,7 +11,7 @@
 // the track: 2026-11-07); the cone and the N disc (the compass never turns the map); the reference layer and its credit.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PINNED_DATE, expect, test, type Browser, type Locator, type Page, type Route } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type Browser, type How, type Locator, type Page, type Route } from './fixtures.ts';
 import { BASE, islandUp, loaded3d } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { drawn } from './trips.ts';
@@ -301,7 +301,7 @@ test("a trail walked on YAMAP: its Commons photo on the card, the record's rows 
 });
 
 test("Akigawa's YAMAP plan, tapped from the list: its Commons photo, the plan's figures, a coming hike's timeline (the hour's rest), its private values locked, the plan's credits", async ({ page }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await openTrails(page);
   const card = sheet(page).locator('[data-trail="akigawa-shiroyama"]');
   await expect(card.locator('img')).toHaveAttribute('src', /hiking\/bands\/akigawa-shiroyama\.webp$/);
@@ -333,7 +333,7 @@ test("Akigawa's YAMAP plan, tapped from the list: its Commons photo, the plan's 
 });
 
 test("Ōno's YAMAP plan, tapped from the list: its Commons photo, the plan's figures, the timeline (the summit's hour), its private values locked, the plan's credits", async ({ page }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await openTrails(page);
   const card = sheet(page).locator('[data-trail="ono-yama"]');
   await expect(card.locator('img')).toHaveAttribute('src', /hiking\/bands\/ono-yama\.webp$/);
@@ -662,8 +662,6 @@ test('drawn: the trails map opens on Japan, its labels follow 設定’s English
 // ── the in-hike map (docs/hiking.md "In-hike map") ──
 
 const NET = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking', 'tiny-net.json'), 'utf8')) as { trk: string };
-type Tap = 'tap' | 'click';
-const howOf = (name: string): Tap => (name.startsWith('webkit') ? 'tap' : 'click');
 
 /** The phone's compass, faked: requestPermission answers granted (counted), `__heading(h, acc)` sends a reading as iOS
  *  does (webkitCompassHeading, magnetic); the wake lock a stand-in whose `__wl` the test can let go; watchPosition's
@@ -709,7 +707,7 @@ const skew = (page: Page, ms: number) => page.evaluate((m) => (window as unknown
 
 /** 歩きはじめる: a row under the chart, below the peek's fold (tracking is occasional): the sheet opened to it, then
  *  tapped (the sheet folds back to the peek, the strip). */
-async function startHike(view: ReturnType<typeof sheet>, how: Tap) {
+async function startHike(view: ReturnType<typeof sheet>, how: How) {
   const start = view.locator('[data-hike-start]');
   await expect(view).toHaveAttribute('data-sheet', 'peek');
   await expect(start).not.toBeInViewport();
@@ -1128,7 +1126,7 @@ test('drawn: the N disc only after a two-finger turn, back to north on a tap; th
 
 /** A paired phone on `island` (the live app over the test's own relay: e2e/liveRoom.ts) at Ōno's trail, every track the
  *  fixture's, the location granted (none set yet). */
-async function startPhone(browser: Browser, island: ReturnType<typeof newIsland>, who: 'A' | 'B' | 'G', how: Tap) {
+async function startPhone(browser: Browser, island: ReturnType<typeof newIsland>, who: 'A' | 'B' | 'G', how: How) {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: how === 'tap' });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.pair(context, who);

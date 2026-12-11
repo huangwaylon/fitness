@@ -7,14 +7,13 @@
 // forgotten, the map draws from the saved area alone.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PINNED_DATE, expect, test, type Page, type Route } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type How, type Page, type Route } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { drawn, gotoTrips, mapReady, mapState, pickTrip, tripsSheet } from './trips.ts';
 import { savedArea, storeKeys } from './swFiles.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const howOf = (project: string) => (project.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 const row = (p: Page, id: string) => tripsSheet(p).locator(`[data-offline-row="trip-${id}"]`);
 const act = (p: Page, id: string, a: string) => row(p, id).locator(`[data-offline-act="${a}"]`);
 const AREA = 'trip-okinawa';
@@ -31,7 +30,7 @@ async function holdTiles(page: Page) {
   await page.route('https://tiles.openfreemap.org/planet/**/*.pbf', (r) => (open ? r.fallback() : void held.push(r)));
   return { go: () => ((open = true), Promise.all(held.splice(0).map((r) => r.fallback()))) };
 }
-async function settings(page: Page, how: 'tap' | 'click') {
+async function settings(page: Page, how: How) {
   await gotoTrips(page);
   await gear(page)[how]();
   await expect(row(page, 'okinawa')).toBeVisible();

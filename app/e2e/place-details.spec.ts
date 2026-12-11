@@ -2,7 +2,7 @@
 // review 2's track E: the card's text and details at once, the band when the links land, a photo that fails, the card
 // with its band under the overlap guard at both iPhone heights. Invented places only (e2e/places.ts), every request
 // route-fulfilled, the network held by gates, never a wall-clock wait.
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { expect, howOf, test, type BrowserContext, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -11,8 +11,6 @@ import type { Place } from '../src/lib/contract/places.ts';
 import { IPHONE, SAFARI_BAR, insets, noOverlaps, settle } from './overlap.ts';
 import { shot } from './shots.ts';
 
-type Tap = 'tap' | 'click';
-const howOf = (project: string): Tap => (project.startsWith('webkit') ? 'tap' : 'click');
 const view = (p: Page) => p.locator('dialog[open] [data-places]');
 const card = (p: Page) => view(p).locator('[data-place-card]');
 
@@ -30,7 +28,7 @@ async function phone(page: Page, context: BrowserContext, ins = IPHONE, rows: Pl
   return routePlaces(page, rows, o);
 }
 /** The places page, まぼろし寺's card (id 107: places.ts CARD_DET, two photos). */
-async function openTera(page: Page, how: Tap, name = 'まぼろし寺') {
+async function openTera(page: Page, how: How, name = 'まぼろし寺') {
   await page.goto('');
   await islandUp(page);
   await fromMenu(page, 'places', how);
@@ -78,7 +76,7 @@ for (const [h, ins] of [[852, IPHONE], [659, SAFARI_BAR]] as const) {
       await expect(c.locator('[data-place-photos] [data-photo-img]')).toHaveCount(2);
     });
 
-    const full = async (page: Page, context: BrowserContext, how: Tap) => {
+    const full = async (page: Page, context: BrowserContext, how: How) => {
       await phone(page, context, ins);
       await openTera(page, how);
       await expect(card(page).locator('[data-place-photos] [data-photo-img]')).toHaveCount(2);

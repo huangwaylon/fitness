@@ -4,7 +4,7 @@
 // folds again on a second tap, a tap elsewhere, Esc, or a pick; ベル opens the panel (ごほうび), each other tile (and ⚙)
 // its own sheet. ボット's 「!」 is bots.spec's
 // (a member's phone with its Workers mocked; demo mode has no ボット); WebKit taps, Chromium clicks.
-import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu, hudBells, hudMenu, unfoldMenu } from './hud.ts';
 import { lowContrast } from './contrast.ts';
@@ -16,7 +16,6 @@ const tiles = (page: Page) => page.locator('[data-menu-tile]');
 const settings = (page: Page) => page.locator('[data-hud-settings]');
 const shares = (page: Page) => page.locator('[data-hud-shares]');
 const calendar = (page: Page) => page.locator('[data-hud-calendar]');
-const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 
 async function open(page: Page, q = '') {
   await page.goto(`?demo&date=${PINNED_DATE}${q}`);

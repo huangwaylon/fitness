@@ -7,7 +7,7 @@
 // plain page); a link not YAMAP's and a private activity's lines. Day and night shots at 393×659 (SHOTS=<dir>).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Browser, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Browser, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { newIsland } from './liveRoom.ts';
 import { fromMenu } from './hud.ts';
@@ -16,9 +16,7 @@ import { RELAY_ORIGIN } from './relay.ts';
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 
 type Island = ReturnType<typeof newIsland>;
-type How = 'tap' | 'click';
 const VIEW = { width: 393, height: 659 };
-const howOf = (name: string): How => (name.startsWith('webkit') ? 'tap' : 'click');
 const GPX = join(import.meta.dirname, 'fixtures', 'hiking', 'tiny.gpx');
 const TRACK = toTrack(readFileSync(GPX, 'utf8'));
 /** An invented activity as the relay answers it (contract/yamap.ts HikeImportReply). */

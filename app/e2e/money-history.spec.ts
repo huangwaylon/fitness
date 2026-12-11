@@ -5,7 +5,7 @@
 // the guest shown none of it. On a record of its own (e2e/record.ts: the relay's real code); the words, the grouping,
 // the paging: components/finance/history.test.ts. WebKit taps on the phone, Chromium clicks.
 import { readFileSync } from 'node:fs';
-import { expect, test, type Browser, type Locator, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Browser, type How, type Locator, type Page } from './fixtures.ts';
 import { newRecord } from './record.ts';
 import { RELAY_ORIGIN, fulfillJson } from './relay.ts';
 import { DESK, openDesk, row, seeded, shot, table, UNDO } from './moneyDesk.ts';
@@ -177,9 +177,9 @@ test.describe('the desk: 変更履歴', () => {
 
 test.describe('the phone: 変更履歴', () => {
   test.use({ viewport: { width: 393, height: 852 } });
-  let how: 'tap' | 'click' = 'click';
+  let how: How = 'click';
   const press = (l: Locator) => l[how]();
-  test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
+  test.beforeEach(({}, info) => void (how = howOf(info.project.name)));
   async function phone(browser: Browser, record: ReturnType<typeof newRecord>) {
     const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
     await record.pair(ctx, 'A');

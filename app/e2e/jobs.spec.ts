@@ -9,7 +9,7 @@
 // detail (8 weeks, the last change, its links); offline, the last copy under the note;
 // the guest reads it with its own key. The overlap guard on each state, at 393×852 (the Home Screen app's insets) and
 // 393×659 (Safari's), WebKit tapping.
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { expect, howOf, test, type BrowserContext, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -18,8 +18,6 @@ import { IPHONE, SAFARI_BAR, insets, noOverlaps, settle } from './overlap.ts';
 import { shot } from './shots.ts';
 import { STATUS as GYM_STATUS, statusPayload } from './gymbot.ts';
 
-type Tap = 'tap' | 'click';
-const howOf = (project: string): Tap => (project.startsWith('webkit') ? 'tap' : 'click');
 const MIN = 60_000, H = 60 * MIN, D = 24 * H;
 const KALORI = 'https://raw.githubusercontent.com/huangwaylon/fitness/kalori-status/status.json';
 const PR = 'https://github.com/huangwaylon/fitness/pull/901';
@@ -138,7 +136,7 @@ const page_ = (p: Page) => sheet(p).locator('[data-jobs-page]');
 const row = (p: Page, id: string) => page_(p).locator(`[data-jobs-row="${id}"]`);
 const group = (p: Page, id: string) => page_(p).locator(`[data-jobs-group="${id}"]`);
 /** A folded section unfolded by a tap. */
-async function unfold(p: Page, id: string, how: Tap) {
+async function unfold(p: Page, id: string, how: How) {
   const b = group(p, id).locator('[data-jobs-fold]');
   await expect(b).toHaveAttribute('aria-expanded', 'false');
   await b[how]();
@@ -161,7 +159,7 @@ async function englishFits(page: Page) {
   expect(r).toEqual({ ja: [], cut: [] });
 }
 
-async function openJobs(page: Page, how: Tap) {
+async function openJobs(page: Page, how: How) {
   await fromMenu(page, 'bots', how);
   await tab(page)[how]();
   await expect(sheet(page)).toHaveAttribute('data-tab', 'jobs');

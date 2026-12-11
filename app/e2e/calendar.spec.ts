@@ -8,7 +8,7 @@
 // before ‹ ✕; a link turned off made again for calShareDays' days; a 7th month's hint; まとめて追加; 削除 asks, then the
 // link is gone; offline says so; the 共有 page lists the link as カレンダー; nothing wider than the screen at 375 and 393.
 // WebKit taps. Shots at 393×659 and 375×667 (SHOTS=<dir>).
-import { expect, test, type Browser, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Browser, type How, type Page } from './fixtures.ts';
 import { newRecord, phone as recPhone } from './record.ts';
 import { RELAY_ORIGIN } from './relay.ts';
 import { fromMenu } from './hud.ts';
@@ -18,7 +18,6 @@ import { calShareDays } from '../src/lib/contract/calendar.ts';
 
 type Rec = ReturnType<typeof newRecord>;
 const VIEW = { width: 393, height: 659 };
-const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 
 /** `who`'s phone on `rec` at the island, share and clipboard stubbed (sendStubs.ts). */
 const phone = (browser: Browser, rec: Rec, who: 'A' | 'B' | 'G', touch: boolean, viewport = VIEW): Promise<Page> =>
@@ -38,7 +37,7 @@ async function made(page: Page, names = ['うめ', 'ウェイ', 'たろう']) {
   expect(r.ok, JSON.stringify(r)).toBe(true);
   return r.cal as { id: string; upd: string; members: { id: string; name: string }[] };
 }
-async function openCal(page: Page, how: 'tap' | 'click', id?: string) {
+async function openCal(page: Page, how: How, id?: string) {
   await fromMenu(page, 'calendar', how);
   await expect(sheet(page)).toHaveAttribute('data-level', 'list');
   if (id) {
@@ -231,7 +230,7 @@ async function noSideScroll(page: Page) {
   })).toEqual([]);
 }
 /** 編集 of `id` open on its calendar's page. */
-async function edit(page: Page, how: 'tap' | 'click', id: string) {
+async function edit(page: Page, how: How, id: string) {
   await openCal(page, how, id);
   await page.locator('dialog[open] [data-calendar] [data-cal-more]')[how]();
   await page.locator('dialog[open] [data-cal-act-edit]')[how]();

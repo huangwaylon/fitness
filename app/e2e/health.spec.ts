@@ -3,7 +3,7 @@
 // at a time: whose data in the title bar left of けんこう, the かつどう / からだ switch with the period beside it), each
 // goal at its card's upper right (setting them: demo.spec; with no data yet: health-goals.spec), 体's
 // pace card (its rules: model/pace.test.ts); on `?demo` and a longer `?demo&weeks=60`, at 390 and 320.
-import { expect, test, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Page } from './fixtures.ts';
 
 const sheet = (page: Page) => page.locator('dialog[open]');
 
@@ -192,7 +192,7 @@ test('体重: one stat line, the latest (its day, unless the period’s last) an
 });
 
 test('体重のペース: 体’s first card as of today, no goal chip (体重’s sets it), 推移 ⓘ unfolds how; 体重 draws its line and, today, the projection; never the guest’s', async ({ page }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await openHealth(page);
   await sheet(page).locator('[data-group=body]')[how]();
   const card = sheet(page).locator('.health section.card').first();
@@ -254,7 +254,7 @@ test('体重のペース: 体’s first card as of today, no goal chip (体重�
 });
 
 test('〰 傾向線 on 体重’s card: on by default, every からだ card’s trend line; a tap shows the thin lines instead (no trend, no projection), kept across a reload', async ({ page }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await openHealth(page);
   await sheet(page).locator('[data-group=body]')[how]();
   await pickPeriod(page, 'month');

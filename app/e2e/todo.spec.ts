@@ -5,7 +5,7 @@
 // it back), 完了した項目を削除 takes the done ones, the partner sees both go. The guest adds, ticks and edits as a member
 // does. Offline: items added with the relay out of reach reach the partner once it's back. A migrated list (an item
 // with a note) reads as its title over its first lines. Day and night shots at 393×659 (SHOTS=<dir>).
-import { expect, test, type Browser, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Browser, type How, type Page } from './fixtures.ts';
 import { newIsland } from './liveRoom.ts';
 import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
@@ -13,9 +13,7 @@ import { rowsLaidOut } from './rows.ts';
 import { phone as pairedPhone } from './record.ts';
 
 type Island = ReturnType<typeof newIsland>;
-type How = 'tap' | 'click';
 const VIEW = { width: 393, height: 659 };
-const howOf = (name: string): How => (name.startsWith('webkit') ? 'tap' : 'click');
 
 async function phone(browser: Browser, island: Island, who: 'A' | 'B' | 'G', how: How) {
   const page = await pairedPhone(browser, island, who, { viewport: VIEW, touch: how === 'tap' });

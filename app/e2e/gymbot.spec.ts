@@ -10,7 +10,7 @@
 // nothing (⋯'s rows, 選択 and the day's editor aria-disabled, bots.viewOnly). Phones paired with a record of
 // their own (e2e/record.ts); the payloads' rules (tones, cells, lines, a garbled answer) are status.test.ts's and
 // config.test.ts's.
-import { expect, test, type BrowserContext, type Page, type Route } from './fixtures.ts';
+import { expect, howOf, test, type BrowserContext, type Page, type Route } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
@@ -246,7 +246,7 @@ test('the phone’s key reads 現在の設定; a failed read has its own もう�
 });
 
 test('offline after a first load: the last status and settings, one quiet note (no error rows), the dot dimmed; back online it reads again; after a reload too', async ({ page, context }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   const { calls, sheet } = await phone(page, context, 'A');
   const gym = sheet.locator('[data-gym-page]');
   const note = gym.locator('[data-gym-error]');

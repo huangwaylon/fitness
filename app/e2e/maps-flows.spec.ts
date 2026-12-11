@@ -2,7 +2,7 @@
 // 保存した場所 drawn on a realistic-size invented list (e2e/placesBig.ts: 3,400 places, abroad, overnight and unknown
 // hours, long names, emoji), the relay slow or out of reach; taps in WebKit at 393×852 and 393×659, clicks in Chromium.
 // No network: the relay and the tiles route-fulfilled (e2e/places.ts, e2e/trips.ts fixtureTiles: the tiles round Motobu).
-import { PINNED_DATE, expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type BrowserContext, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -17,8 +17,6 @@ import { KEY_OF } from './relay.ts';
 import { openTrip } from './trips.ts';
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 
-type Tap = 'tap' | 'click';
-const howOf = (project: string): Tap => (project.startsWith('webkit') ? 'tap' : 'click');
 const view = (p: Page) => p.locator('dialog[open] [data-places]');
 const rows = (p: Page) => view(p).locator('[data-place-row]');
 const field = (p: Page) => view(p).locator('[data-places-q]');

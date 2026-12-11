@@ -3,7 +3,7 @@
 // the stood-in embed's commands (e2e/youtube.ts).
 // The sheet needs the island's HUD, not the island: open() waits for the menu, never islandUp (under a loaded runner
 // the island's first step came after the test's 30 s, and nothing here taps the island).
-import { expect, PINNED_DATE, type Page } from './fixtures.ts';
+import { expect, PINNED_DATE, type How, type Page } from './fixtures.ts';
 import { fromMenu, hudMenu } from './hud.ts';
 import { ytCommands } from './youtube.ts';
 import { waitress } from '../src/lib/english/clips/waitress.ts';
@@ -52,7 +52,7 @@ export async function open(page: Page, q = '') {
   await toSheet(page);
 }
 /** English Study from the HUD menu, on its home (the page loaded: a goto or a reload). */
-export async function toSheet(page: Page, how: 'click' | 'tap' = 'click') {
+export async function toSheet(page: Page, how: How = 'click') {
   await expect(hudMenu(page)).toBeVisible({ timeout: 30_000 });
   await fromMenu(page, 'english', how);
   await expect(sheet(page).locator('[data-en-home]')).toBeVisible();

@@ -28,6 +28,10 @@ import { GYM_ORIGIN, ITS_ORIGIN, RELAY_ORIGIN } from '../src/lib/config/origins.
 
 export * from '@playwright/test';
 
+/** How a spec presses a control: a touch tap in WebKit (an iPhone 15, hasTouch), a click in Chromium. */
+export type How = 'tap' | 'click';
+export const howOf = (project: string): How => (project.startsWith('webkit') ? 'tap' : 'click');
+
 /** Every test's scene clock unless its URL has a `?date=` (Tokyo time): a Wednesday, clear all day, no event. */
 export const PINNED_DATE = '2026-11-04T12:00';
 

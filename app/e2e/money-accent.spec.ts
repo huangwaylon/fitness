@@ -3,16 +3,16 @@
 // nothing of the island's), kept on this phone (localStorage island.money.accent) across a reload and shared with the
 // island's sheet in the same browser. The desk (お金の管理, ≥ 900 px) in the same palette and accent, with the same
 // swatches in its 設定. Contrast is vitest's (components/finance/fin.test.ts). WebKit taps, Chromium clicks.
-import { expect, test, type Locator, type Page } from './fixtures.ts';
+import { expect, howOf, test, type How, type Locator, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { DESK, openDesk } from './moneyDesk.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const DATE = '2026-11-20T12:00';
-let how: 'tap' | 'click' = 'click';
+let how: How = 'click';
 const press = (l: Locator) => l[how]();
-test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
+test.beforeEach(({}, info) => void (how = howOf(info.project.name)));
 
 const bg = (l: Locator) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
 const swatch = (page: Page, name: string) => page.locator(`label.swatch:has([data-fin-accent-option="${name}"])`);

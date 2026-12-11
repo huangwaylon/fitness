@@ -6,7 +6,7 @@
 // この地点の周辺; the card's hours line and week view, the note and its hint, 経路, コピー; offline
 // from the copy and on a first run; the guest's view (no notes); the location refused; empty; ?since=. Taps in WebKit,
 // clicks in Chromium. The perf check: places-perf.spec.ts.
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { expect, howOf, test, type BrowserContext, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -17,8 +17,6 @@ import { KEY_OF } from './relay.ts';
 import { aboveKeyboard, fakeKeyboard, keyboard, KEYBOARD_PX } from './keyboard.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-type Tap = 'tap' | 'click';
-const howOf = (project: string): Tap => (project.startsWith('webkit') ? 'tap' : 'click');
 const view = (p: Page) => p.locator('dialog[open] [data-places]');
 const rows = (p: Page) => view(p).locator('[data-place-row]');
 const field = (p: Page) => view(p).locator('[data-places-q]');
@@ -35,7 +33,7 @@ async function phone(page: Page, context: BrowserContext, who: 'A' | 'G' = 'A', 
   await islandUp(page);
   return { rec, relay };
 }
-async function openPlaces(page: Page, how: Tap) {
+async function openPlaces(page: Page, how: How) {
   await fromMenu(page, 'places', how);
   await expect(view(page)).toBeVisible();
 }

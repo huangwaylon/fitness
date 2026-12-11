@@ -6,7 +6,7 @@
 // Okinawa (a past trip on the pinned day: it opens on day 1); the drawn test (@render) on the fixture tiles.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type How, type Page } from './fixtures.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { routePlaces, type FixturePlace } from './places.ts';
@@ -16,7 +16,6 @@ import { fixtureTiles, mapReady, mapSettled, mapsDrawn, mapState, openTrip } fro
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const howOf = (project: string) => (project.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 const map = (p: Page) => p.locator('dialog[open] [data-travel-map]');
 const pane = map;
 
@@ -43,7 +42,7 @@ async function phone(page: Page, rows = PLACES) {
   return relay;
 }
 /** The layers panel open (MapLayers), its 保存した場所 row. */
-async function placesRow(page: Page, how: 'tap' | 'click') {
+async function placesRow(page: Page, how: How) {
   const row = pane(page).locator('[data-map-layer="places"]');
   if (!(await row.count())) await pane(page).locator('[data-map-layers]')[how]();
   return row;
@@ -93,7 +92,7 @@ test('the places near the shown day, nearest first, the far one out; the day chi
 // One switch for every map on this phone (DECISIONS 9: DEVICE.mapPlaces): off is the trip map's too; turned on here,
 // the trail's is on; off there, off here.
 /** Every sheet closed by its ✕ (Esc on a level is ‹: the trip's page is left as it was) */
-async function closeAll(page: Page, how: 'tap' | 'click') {
+async function closeAll(page: Page, how: How) {
   for (let k = 0; k < 4 && (await page.locator('dialog[open]').count()); k++) await page.locator('dialog[open] [data-nav-close]:visible').last()[how]();
 }
 

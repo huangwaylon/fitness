@@ -7,7 +7,7 @@
 // nothing (WebGL draw calls counted: no frame loop while the map is still). WebKit with taps and Chromium.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PINNED_DATE, expect, test, type Page, type Route } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type Page, type Route } from './fixtures.ts';
 import { close } from './nav.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
@@ -19,7 +19,6 @@ import { countDraws, still } from './slownet.ts';
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 type St = Record<string, unknown>;
 const st = (page: Page, hook: string) => page.evaluate((h) => (window as unknown as Record<string, { state(): St } | undefined>)[h]?.state() ?? {}, hook);
 /** A hook's state, polled till `f` holds (a drawn map's worker and first frame: up to 30 s on CI's software GL). */

@@ -2,7 +2,7 @@
 // 'prompt' after an earlier launch had a fix says once, after that fix, where to make the answer stick; never again on
 // this phone, and never when the permission reads 'granted'. Hermetic: the Permissions API and the watch faked (each
 // launch's answer from sessionStorage `e2e.perm`), the relay route-fulfilled, no map drawn.
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { expect, howOf, test, type BrowserContext, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -28,7 +28,7 @@ async function phone(page: Page, context: BrowserContext) {
 }
 
 /** A launch: the app opened, 保存した場所, 近くの (the watch started: its fix comes), the permission reading `perm`. */
-async function launch(page: Page, how: 'tap' | 'click', perm: PermissionState) {
+async function launch(page: Page, how: How, perm: PermissionState) {
   await page.goto('');
   await page.evaluate((p) => sessionStorage.setItem('e2e.perm', p), perm);
   await page.reload();
@@ -42,7 +42,7 @@ async function launch(page: Page, how: 'tap' | 'click', perm: PermissionState) {
 }
 
 test('asked again at a later launch: the hint once, after the fix; then never again', async ({ page, context }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await phone(page, context);
   // the first launch: the first prompt, a fix: remembered, nothing said
   await launch(page, how, 'prompt');

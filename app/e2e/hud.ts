@@ -3,7 +3,7 @@
 // やること, 英語, ベル (→ the panel, ごほうび), 旅行, 地図, 登山, 結婚式, ボット (a phone with a bot), a member's お金, and
 // 設定 (the card's header ⚙, data-hud-settings); each opens its own sheet.
 // Shared by the specs that reach any of them.
-import { expect, type Page } from './fixtures.ts';
+import { expect, type How, type Page } from './fixtures.ts';
 
 /** The menu's leaf (aria-expanded). */
 export const hudMenu = (page: Page) => page.locator('[data-hud-menu]');
@@ -18,7 +18,7 @@ const SHEET = {
 
 /** Unfold the menu (if folded) and wait for its card to be shown (HudMenu shows it at once; the poll guards a fold
  *  still fading out). */
-export async function unfoldMenu(page: Page, how: 'click' | 'tap' = 'click') {
+export async function unfoldMenu(page: Page, how: How = 'click') {
   const menu = hudMenu(page);
   await expect(menu).toBeVisible();
   if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu[how]();
@@ -29,7 +29,7 @@ export async function unfoldMenu(page: Page, how: 'click' | 'tap' = 'click') {
 
 /** Unfold the menu (if folded) and tap one of its tiles (設定: the header's ⚙); its sheet (the panel, for ベル) is open when this returns.
  *  ずかん: 設定's last row (設定 closes, the ずかん's sheet in its place). */
-export async function fromMenu(page: Page, which: keyof typeof SHEET, how: 'click' | 'tap' = 'click') {
+export async function fromMenu(page: Page, which: keyof typeof SHEET, how: How = 'click') {
   if (which === 'zukan') {
     await fromMenu(page, 'settings', how);
     const row = page.locator('dialog[open] [data-settings-zukan]');
@@ -51,7 +51,7 @@ export async function fromMenu(page: Page, which: keyof typeof SHEET, how: 'clic
 }
 
 /** けんこう and ごはん's sheet, from the HUD's dumbbell, on that tab (it opens on the one shown last). */
-export async function openKenkou(page: Page, tab: 'health' | 'food' = 'health', how: 'click' | 'tap' = 'click') {
+export async function openKenkou(page: Page, tab: 'health' | 'food' = 'health', how: How = 'click') {
   await page.getByRole('button', { name: 'けんこう', exact: true })[how]();
   const t = page.locator(`dialog[open] [data-kenkou-tab=${tab}]`);
   await t[how]();
@@ -59,14 +59,14 @@ export async function openKenkou(page: Page, tab: 'health' | 'food' = 'health', 
 }
 
 /** ごはん's sheet, on a page already loaded (no second boot): its summary shown. */
-export async function openFoodSheet(page: Page, how: 'click' | 'tap' = 'click') {
+export async function openFoodSheet(page: Page, how: How = 'click') {
   await openKenkou(page, 'food', how);
   await expect(page.locator('dialog[open] [data-food-sheet] [data-food-summary]')).toBeVisible();
 }
 
 /** The demo booted as `as` at `date` (null: the page's own clock, e.g. `page.clock.install`), no critter or visitor
  *  about, then ごはん's sheet. */
-export async function openFood(page: Page, { as, date = '2026-11-04T12:30', how = 'click' }: { as?: 'A' | 'B' | 'G'; date?: string | null; how?: 'click' | 'tap' } = {}) {
+export async function openFood(page: Page, { as, date = '2026-11-04T12:30', how = 'click' }: { as?: 'A' | 'B' | 'G'; date?: string | null; how?: How } = {}) {
   await page.goto(`?demo${date ? `&date=${date}` : ''}&critter=none&visitor=none${as ? `&as=${as}` : ''}`);
   await expect(page.getByRole('button', { name: 'けんこう', exact: true })).toBeVisible({ timeout: 15_000 });
   await openFoodSheet(page, how);

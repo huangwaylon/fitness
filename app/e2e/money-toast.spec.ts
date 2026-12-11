@@ -4,14 +4,14 @@
 // /money no chunk of the island's figures is ever fetched. The status bar's band: solid お金's ground, fixed at the top
 // over the rows, as tall as the safe area (an iPhone's, 47 px, emulated: a desktop browser has none), the page's ground
 // the same. WebKit taps, Chromium clicks.
-import { expect, test, type Locator, type Page } from './fixtures.ts';
+import { expect, howOf, test, type How, type Locator, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 
 const DATE = '2026-11-20T12:00';
-let how: 'tap' | 'click' = 'click';
+let how: How = 'click';
 const press = (l: Locator) => l[how]();
-test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
+test.beforeEach(({}, info) => void (how = howOf(info.project.name)));
 const GROUND = 'rgb(247, 245, 242)';
 /** An iPhone 15's safe areas, portrait (tokens.css --safe-*: env() is 0 off a phone). */
 const SAFE = { top: 47, bottom: 34 };

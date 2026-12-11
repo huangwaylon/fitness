@@ -2,7 +2,7 @@
 // shows the lasting banner on the island and over English Study's ホーム, 参加 goes straight into the game's screen;
 // ✕ hides it for good (a reload too) and すごろく's tab still offers the game. On that tab, its card is the one 参加. Two phones: two tabs on the demo's local
 // relay. WebKit with taps.
-import { expect, test, type Page } from './fixtures.ts';
+import { expect, test, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 
@@ -12,7 +12,7 @@ const banner = (p: Page) => p.locator('[data-sg-invite]');
 const sheet = (p: Page) => p.locator('[data-sugoroku]');
 
 /** Two phones on the island, A's (the page) and B's; A starts an online game for the two of them. */
-async function started(page: Page, how: 'click' | 'tap'): Promise<Page> {
+async function started(page: Page, how: How): Promise<Page> {
   const b = await page.context().newPage();
   // (the game's id pinned: test mode's ?sgId=)
   await page.goto('?demo&sgId=e2einvite1');

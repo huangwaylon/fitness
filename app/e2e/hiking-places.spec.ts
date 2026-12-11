@@ -5,7 +5,7 @@
 // on empty map, Esc and the sheet raised. Every trail's track is the invented fixture (tiny.gpx).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type How, type Page } from './fixtures.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
@@ -16,7 +16,6 @@ import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 test.use({ viewport: { width: 393, height: 852 } });
 const TRACK = toTrack(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking', 'tiny.gpx'), 'utf8'));
 const sheet = (p: Page) => p.locator('dialog[open] [data-hiking]');
-const howOf = (project: string) => (project.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 
 const NOW_S = Date.parse(`${PINNED_DATE}:00+09:00`) / 1000;
 const near = (id: string, name: string, lat: number, lng: number, o: Partial<FixturePlace> = {}): FixturePlace => ({
@@ -44,7 +43,7 @@ async function openKinpu(page: Page, render: 'none' | 'map' = 'none') {
 }
 
 /** The layers panel open (MapLayers), its 保存した場所 row. */
-async function placesRow(view: ReturnType<Page['locator']>, how: 'tap' | 'click') {
+async function placesRow(view: ReturnType<Page['locator']>, how: How) {
   const row = view.locator('[data-map-layer="places"]');
   if (!(await row.count())) await view.locator('[data-map-layers]')[how]();
   return row;

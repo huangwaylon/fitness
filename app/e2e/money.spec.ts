@@ -7,14 +7,14 @@
 // summary; 設定's sections; the discard question, one ✕ and the focus coming back; the tap targets; ✕ back to the
 // island; the guest has no tile. What the screens compute is vitest's (components/finance/view.test.ts, source.test.ts,
 // lib/finance/*.test.ts); the /money app's own paths are money-app.spec. WebKit taps, Chromium clicks.
-import { expect, test, type Locator, type Page } from './fixtures.ts';
+import { expect, howOf, test, type How, type Locator, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu, unfoldMenu } from './hud.ts';
 import { editSaysSave, formOpensAtItsTop } from './moneyForm.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const DATE = '2026-11-20T12:00';
-let how: 'tap' | 'click' = 'click';
+let how: How = 'click';
 const press = (l: Locator) => l[how]();
 const net = async (page: Page) => Number(await page.locator('[data-fin-balance]').getAttribute('data-fin-balance'));
 const Y = '[¥￥]'; // (the yen sign: formatYen's half-width ¥; the band's own glyph aside)
@@ -60,7 +60,7 @@ async function swipeOpen(page: Page, id: string) {
   await expect(row).toHaveAttribute('data-swiped', '');
 }
 
-test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
+test.beforeEach(({}, info) => void (how = howOf(info.project.name)));
 
 test('an add: a refused amount said at its field first; then it moves the balance by the other’s share and lists under 今日', async ({ page }) => {
   await openMoney(page);

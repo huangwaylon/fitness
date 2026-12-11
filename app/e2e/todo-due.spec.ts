@@ -9,7 +9,7 @@
 // やることを開く); the guest ticks from it. This phone's opt-in (Notification, PushManager and the service worker
 // stubbed, the relay's /api/push routes mocked): asked in the tap, handed over, and a chosen person with no phone on
 // named. Shots at 393×852, day and night (SHOTS=<dir>).
-import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Browser, type BrowserContext, type How, type Page } from './fixtures.ts';
 import { animsDone } from './nav.ts';
 import { islandUp } from './island.ts';
 import { newIsland } from './liveRoom.ts';
@@ -18,9 +18,7 @@ import { RELAY_ORIGIN, fulfillJson } from './relay.ts';
 import { shot } from './shots.ts';
 
 type Island = ReturnType<typeof newIsland>;
-type How = 'tap' | 'click';
 const VIEW = { width: 393, height: 852 };
-const howOf = (name: string): How => (name.startsWith('webkit') ? 'tap' : 'click');
 const VAPID = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 
 /** The browser of a Home Screen app that can subscribe (Playwright has no push service), counting what it's asked. */

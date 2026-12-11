@@ -4,7 +4,7 @@
 // relay places (e2e/places.ts), Kinpu's invented track. Taps in WebKit, clicks in Chromium. (Track A's repro, kept.)
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type Page } from './fixtures.ts';
 import { fixtureTiles, gotoTrip, mapReady, mapSettled, mapState, mapsDrawn } from './trips.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
@@ -14,7 +14,6 @@ import { KEY_OF } from './relay.ts';
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const howOf = (project: string) => (project.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 
 /** The open sheet's map loses its context (or gets it back): resolved on the canvas's own event. */
 const ctx = (page: Page, how: 'lose' | 'restore') => page.evaluate((how) => new Promise<void>((res) => {

@@ -6,7 +6,7 @@
 // request; the owner's list shows the visit; 無効にする → the read is gone; 期限を変更 brings it back; an ended share 削除
 // (取り消す), the ended ones all deleted after a confirm, a calendar's link without its calendar.
 // The guest's share disc as a member's (2026-11-24). Day and night shots at 393×659 (SHOTS=<dir>).
-import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Browser, type BrowserContext, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { openTrips, tripsSheet } from './trips.ts';
 import { newRecord } from './record.ts';
@@ -20,7 +20,6 @@ type Rec = ReturnType<typeof newRecord>;
 const VIEW = { width: 393, height: 659 };
 
 /** WebKit taps (the phones' input), Chromium clicks. */
-const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 
 /** A member's (or the guest's) phone on `rec`, the trips list open; navigator.share and the clipboard stubbed (what they were
  *  given in window.__shared / __copied). */

@@ -7,7 +7,7 @@
 // minutes; 設定 → 言語, お金's own (the island's apart, both ways). The store's rules behind these (the
 // pairing's replies, paging, epochs, この端末を外す in the home-screen app): components/finance/standalone.svelte.test.ts.
 // WebKit taps, Chromium clicks.
-import { expect, test, type Browser, type Locator, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Browser, type How, type Locator, type Page } from './fixtures.ts';
 import { newRecord } from './record.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
@@ -17,9 +17,9 @@ import { editSaysSave, formOpensAtItsTop } from './moneyForm.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const DATE = '2026-11-20T12:00';
-let how: 'tap' | 'click' = 'click';
+let how: How = 'click';
 const press = (l: Locator) => l[how]();
-test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
+test.beforeEach(({}, info) => void (how = howOf(info.project.name)));
 /** A phone on `record` as `who` (key: false: not paired yet), its page. */
 async function phone(browser: Browser, record: ReturnType<typeof newRecord>, who: 'A' | 'B' | 'G', opts: { key?: boolean; width?: number } = {}) {
   const ctx = await browser.newContext({ viewport: { width: opts.width ?? 393, height: 852 }, hasTouch: true });

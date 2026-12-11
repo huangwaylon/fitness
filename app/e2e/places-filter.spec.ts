@@ -4,7 +4,7 @@
 // (rn ≥ 5), kind and facet hours, the why-matched line, an empty search's relaxations, 入力の例, the ignored word;
 // the overlap guard at the peek, the full sheet and the filter sheet; pictures day and night (SHOTS). Invented places
 // and facets only (e2e/places.ts); taps in WebKit, clicks in Chromium.
-import { PINNED_DATE, expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type BrowserContext, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -13,8 +13,6 @@ import { fixturePlaces, routePlaces } from './places.ts';
 import { IPHONE, insets, noOverlaps, settle } from './overlap.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-type Tap = 'tap' | 'click';
-const howOf = (project: string): Tap => (project.startsWith('webkit') ? 'tap' : 'click');
 const view = (p: Page) => p.locator('dialog[open] [data-places]');
 const rows = (p: Page) => view(p).locator('[data-place-row]');
 const field = (p: Page) => view(p).locator('[data-places-q]');
@@ -32,7 +30,7 @@ async function phone(page: Page, context: BrowserContext, o: { who?: 'A' | 'G'; 
   await page.goto(o.date ? `?date=${o.date}` : '');
   await islandUp(page);
 }
-async function openPlaces(page: Page, how: Tap) {
+async function openPlaces(page: Page, how: How) {
   await fromMenu(page, 'places', how);
   await expect(view(page)).toBeVisible();
   await expect(rows(page).first()).toBeVisible();
