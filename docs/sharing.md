@@ -64,23 +64,28 @@ fold. ⋯: 共有… · コピー (the link) · 期限を変更 · 名前を変�
 
 ## The viewer
 `https://umeway.github.io/#<token>`: `app/src/pub/`, its own build (`app/vite.pub.config.ts`, `npm run build:pub` →
-`app/build-pub/`, base `/`; no SvelteKit or service worker; `src/pub/shims.ts`, `soundOff.ts` stand in for the app's;
-a module reaching `static/` beyond `travel`, `hiking` (the umeway checkout) fails the build). One read (`shareRead.ts`:
-`POST /share {t}` once the page is visible, the token in memory only), drawn by kind: **trips** the app's trips pages
-read-only (`src/pub/trips/`), **trails** トレイル's screens read-only (`components/hiking/Trails.svelte` on
-`shareSource.ts`), **calendar** the board ([calendar](calendar.md#the-viewer)); each kind's pages a chunk loaded with
-its reply (first load ~50 KB gz). Fonts `styles/fonts-viewer.css`: no 700 kanji face (a bold title's kanji take the
-system's bold; ~180 KB of fonts a cold load, not ~620). A card per state: expired with its date, unusable (no token,
-off and unknown alike), busy, offline (もう一度). JA/EN: a small 日本 | EN where the app has ✕ (the trips list,
-トレイル's list and 地図; not a trip's or trail's page, nor a message), the browser's language first, kept this
-session. A trail's map has no location or compass discs (no hike mode). A level (a trip, a trail) is a history entry
-(`history.state {lvl}` on the same URL, the `#token` never rewritten): the system's back is ‹, to the list; forward
-reopens it; a reload starts on the list; another link (hashchange) starts over. A trip's pages are the app's
-(`travel/TripView.svelte`: its tab bar, 地図 on the day being read, 持ち物 with no NH art but the bag); its map for
-reference (no locate button), the map and the campsites their own chunks. CSP `<meta>`, `no-referrer`, `noindex`.
-Tests: `src/pub/*.test.ts`, `npm run e2e:pub`. **The site:** umeway's `publish.yml` ([template](ops/umeway-publish.yml),
-[README](ops/umeway-README.md)): nightly and by hand, no secrets, builds the fitness commit live on
-island-fund.pages.dev (`robots.txt`: `Disallow: /`).
+`app/build-pub/`, base `/`). No SvelteKit or service worker; `src/pub/shims.ts` and `soundOff.ts` stand in for the
+app's. A module reaching `static/` beyond `travel` and `hiking` (the umeway checkout) fails the build.
+- **One read** (`shareRead.ts`): `POST /share {t}` once the page is visible; the token stays in memory only.
+- **Drawn by kind**, each kind's pages a chunk loaded with its reply (first load ~50 KB gz): **trips** the app's trips
+  pages read-only (`src/pub/trips/`); **trails** トレイル's screens read-only (`components/hiking/Trails.svelte` on
+  `shareSource.ts`); **calendar** the board ([calendar](calendar.md#the-viewer)).
+- **A trip** is the app's `travel/TripView.svelte` (its tab bar, 地図 on the day being read, 持ち物 with no NH art but
+  the bag); its map is for reference (no locate button); the map and the campsites are their own chunks. A trail's
+  map has no location or compass discs (no hike mode).
+- **Fonts** `styles/fonts-viewer.css`: no 700 kanji face (a bold title's kanji take the system's bold): ~180 KB of fonts
+  a cold load, not ~620.
+- **States:** a card each for expired (with its date), unusable (no token, off and unknown alike), busy, offline
+  (もう一度).
+- **JA/EN:** a small 日本 | EN where the app has ✕ (the trips list, トレイル's list and 地図; not a trip's or trail's page,
+  nor a message); the browser's language first, kept for the session.
+- **Levels** (a trip, a trail) are history entries (`history.state {lvl}` on the same URL; the `#token` is never
+  rewritten): the system's back is ‹, to the list; forward reopens it; a reload starts on the list; another link
+  (hashchange) starts over.
+- CSP `<meta>`, `no-referrer`, `noindex`. Tests: `src/pub/*.test.ts`, `npm run e2e:pub`.
+
+**The site:** umeway's `publish.yml` ([template](ops/umeway-publish.yml), [README](ops/umeway-README.md)), nightly and by
+hand, no secrets, builds the fitness commit live on island-fund.pages.dev (`robots.txt`: `Disallow: /`).
 
 ## Guardrails
 All cheap in Durable Object writes (`relay/src/share.ts`, `relay/src/gate.ts`):

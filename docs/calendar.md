@@ -1,7 +1,7 @@
 # 予定調整カレンダー
 
-Chosen months (≤ 6) and names we set (≤ 30); friends open the link and mark days ○ · △ · ✕ as one of them
-(pick only; the link is the capability). Record and `POST /share/mark`: [sharing](sharing.md); the
+A scheduling calendar we share with friends: chosen months (≤ 6) and names we set (≤ 30). Friends open the link and
+mark days ○ · △ · ✕ as one of the names (pick only; the link is the capability). Record and `POST /share/mark`: [sharing](sharing.md); the
 model `contract/calendar.ts` (rows packed a char a day; ≤ 62 cells a write, last writer wins).
 
 ## The board

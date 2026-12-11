@@ -1,7 +1,7 @@
 # ボット: the bots
 
-The ボット sheet ([Unified kit](design.md#unified-kit)); each bot's own doc: [gym/README.md](../gym/README.md),
-[its/README.md](../its/README.md), [food-data "Kalori"](food-data.md#kalori).
+The app's ボット sheet: the bots' status and settings, and the Jobs page for every scheduled job. Each bot's own doc:
+[gym/README.md](../gym/README.md), [its/README.md](../its/README.md), [food-data "Kalori"](food-data.md#kalori).
 
 **ボット** (`bots/BotsSheet.svelte`; read-only for the guest: `bots.viewOnly`): tabs **ジム** · **保養所** · **Jobs**
 (`bots/registry.ts`), the last reopening. A driver per bot (`lib/bots/types.ts`, `lib/<bot>/bot.ts`) words the status:

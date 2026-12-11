@@ -1,8 +1,8 @@
 # Runbook
 
-The relay (`relay/`, a Worker on the Free plan: deploy §8, the record §9, the log §11) and the app (a static PWA on
-Cloudflare Pages, https://island-fund.pages.dev/). How it works: [backend.md](../backend.md). Code cites these
-sections by number: renumber them together.
+How to operate the relay (`relay/`, a Worker on the Free plan: deploy §8, the record §9, the log §11) and the app (a
+static PWA on Cloudflare Pages, https://island-fund.pages.dev/): scheduled work, deploys, keys, backups, recovery. How
+it works: [backend.md](../backend.md). Code cites these sections by number: renumber them together.
 
 ## 0. Scheduled work
 Alerts: one issue per area, `Ops: <area>: <why>` (`.github/scripts/ops-issue.sh`), closed when healthy. its-bot

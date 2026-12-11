@@ -62,15 +62,14 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
   solids never share ground, nothing on stairs or a deck. The default has none (layout.test.ts).
 - **Diff** (`layout/diff.ts` `diffLayouts`): chunks, objects, homes.
 - **The day's spots** (`spots.ts` `daySpots`): up to 15 weed and 8 dig spots on open grass (`layout/clear.ts`), seeded
-  by date; `beach.ts` buries `DIGS_A_DAY` (4) fossils there; none till outdoor kinds load, then always drawn. Open
-  grass avoids what tap areas cover (`clear.ts tapCovered`): a block's columns behind it as far as its height reaches,
-  less a tier's rise (`hides.ts blockRows`: the climbing wall's 90u five rows, three a tier up).
+  by date; `beach.ts` buries `DIGS_A_DAY` (4) fossils there; none till outdoor kinds load. Open grass avoids what tap
+  areas cover, including the tiles behind a tall block (`clear.ts tapCovered`, `hides.ts blockRows`).
 
 ## The 3D ground
-- **Geometry** `layout/mesh.ts`; **distance fields** `layout/fields.ts`; **bands** `layout/bands.ts`; built in a
-  worker, cached across launches (`fieldsPrime.ts`, `fieldsCache.ts`, keyed by tiles, pieces, homes, worker hash); a
-  change in session builds the new bands there, the scene keeping its drawn layout (Island3D `sceneLayout`) till they
-  swap in. Data is tiles; only the drawn coast, beach, water and path edges are round.
+- **Geometry** `layout/mesh.ts`; **distance fields** `layout/fields.ts`; **bands** `layout/bands.ts`. Built in a worker
+  and cached across launches (`fieldsPrime.ts`, `fieldsCache.ts`). A change in session builds new bands there while
+  the scene keeps its drawn layout (Island3D `sceneLayout`) till they swap in. Data is tiles; only the drawn coast,
+  beach, water and path edges are round.
 - **The river's turns** (`layout/river.ts`): drawn as straights and arcs; gameplay goes by tiles.
 - **Baked on the GPU** (`world3d/terrain.ts`): bands of 8 rows, 4 draws, culled; ≤ `BAND_BUDGET` baked
   ([perf](ops/perf.md)); the season rebakes.
