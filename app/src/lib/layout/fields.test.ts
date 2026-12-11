@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import RECORD from './record-2026-11-03.json' with { type: 'json' };
 import { layoutOpOf, type LayoutEntry } from '#lib/contract/layout.ts';
-import { Ch, FAR, adoptFields, computeFields, fieldsOf, hasFields, rasterRows, type RawFields } from './fields.ts';
+import { Ch, FAR, adoptFields, computeFields, fieldsOf, hasFields, keyOf, rasterRows, type RawFields } from './fields.ts';
 import { CHUNKS_X, GRID, SEA, codeOf, idx } from './grid.ts';
 import { resizedCodes, withTiles } from './resize.ts';
 import { Layout, defaultLayout, layoutOf } from './model.ts';
@@ -81,6 +81,21 @@ describe('the fields as deep as the island (fields.ts rasterRows: the grid has 1
     const rows = (x: Layout) => Array.from({ length: CHUNK_COUNT / CHUNKS_X }, (_, r) => r).filter((r) => openSeaRow(x.codes, r)).length;
     expect(rows(defaultLayout())).toBe(12);
     expect(rows(l)).toBe(0);
+  });
+});
+
+describe('the fields\' key (fields.ts keyOf)', () => {
+  it('the same string as the char-at-a-time key it replaced: the default island, the user\'s with its bridges, one tile turned', () => {
+    const old = (l: Layout) => {
+      let k = '';
+      for (let i = 0; i < l.codes.length; i++) k += String.fromCharCode(l.codes[i]);
+      for (const o of l.objects.values()) if (o.k === 'bridge') k += `|${o.x},${o.z},${o.f}`;
+      return k;
+    };
+    const user = record();
+    expect([...user.objects.values()].some((o) => o.k === 'bridge')).toBe(true);
+    for (const l of [defaultLayout(), user, altered(user, 3)]) expect(keyOf(l)).toBe(old(l));
+    expect(keyOf(altered(user, 3))).not.toBe(keyOf(user));
   });
 });
 
