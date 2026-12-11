@@ -67,7 +67,9 @@ export class StoreDump {
       .sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : x.i - y.i));
     return this.b.io.tx(() => {
       const out: ImportResult = { metrics: 0, events: 0, uploads: 0, skipped: 0, ...(rows.held ? { held: 0 } : {}) };
-      const arrived = this.b.io.now();
+      // (a late row's arrival on the record's clock, as the `since` a phone compares it with: the wall's may lag it,
+      // a clock stepped back, past LATE_MARGIN_MS)
+      const arrived = Math.max(this.b.io.now(), this.b.lastAt);
       // (a load into an empty record: its wallets seeded from the loaded rows, shopForget)
       const empty = this.b.io.sql.exec('SELECT 1 AS x FROM events LIMIT 1').toArray().length === 0;
       this.refused = { prefKey: 0, profileLocked: 0 };

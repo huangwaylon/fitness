@@ -631,6 +631,16 @@ describe('import (rows that already have their `at`)', () => {
     expect(a('snapshot', { since: new Date(now + LATE_MARGIN_MS + 1).toISOString() }).rows.events).toEqual([]);
   });
 
+  it('a row that arrives out of order reaches a phone whose `since` runs ahead of the wall clock (the record\'s clock ahead: a clock stepped back)', () => {
+    now = Date.parse('2026-11-01T03:00:00.000Z');
+    // (the record's clock a minute ahead of the wall's: its last `at`)
+    store.dumper.import({ events: [['2026-11-01T03:01:00.000Z', 'B', 'f2', 'find', '{"kind":"fish","id":"dab"}']] });
+    const since = '2026-11-01T03:01:00.000Z'; // the phone has f2
+    now += 2000;
+    store.dumper.import({ events: [['2026-11-01T02:00:00.000Z', 'A', 'f1', 'find', '{"kind":"bug","id":"moth"}']] });
+    expect(a('snapshot', { since }).rows.events.map((r: unknown[]) => r[2])).toEqual(['f1']);
+  });
+
   it('survives a restart: the clock and the revision are in the record', () => {
     store.dumper.import(rows);
     store.bumpRev();
