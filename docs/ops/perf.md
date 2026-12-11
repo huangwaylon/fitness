@@ -71,11 +71,7 @@ stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CPU p95 2 ms).
 | # | Change | Why | Where |
 |---|---|---|---|
 | P1 | Before the island's mount (phones 12-08..11: mount p50 705, chunkEnd 592, fieldsMs 375 with `fields: main` on every launch) | the launch's biggest share now | layout/fieldsPrime.ts, the entry's chunks |
-| C3 | One packed startup file (default layout's models) | one request, not ~70 | scripts/world3d-models.ts |
-| W2 | Pack the tent's tray icons | faster cold worker | scripts/room-packs.ts |
-| R5 | Instance repeats in a full room | fewer calls | tent/engine.ts |
 | B5 | `content-visibility: auto` on long sheet bodies | layout and paint | food, travel, hiking |
-| A1 | Check a sheet's first sound tap in `perf.sheet` | maybe a faster first tap | sound/engine.ts |
 
 Done: L1, the late wave (phones 12-08..11: shown − loaded p50 83 / p95 195 ms, the last model 6 ms after `loaded`). G1: mirror() keeps its sets frame to frame (e305d2436), roundedIn allocates nothing.
 
@@ -84,4 +80,10 @@ Not pursued, by the phones' perf.boot/perf.back (12-08..11, 122 launches, 13 ret
 ⇄ room (a return's `shown` p50 209 / p95 391 ms, ~4 a day; the context's lifetime across three engines and WebKit's
 lost-context quirks for ~150 ms of it); B2, `createImageBitmap` for WebP textures (`txWebp` 0 on every launch: the
 KTX2 path carries them); B3a, the back pass's flip as a uniform (three keys a program by its side, so it takes a
-renderer patch, for 7 programs the launch links ahead: progCache's `prog` p50 0 / p95 173 ms).
+renderer patch, for 7 programs the launch links ahead: progCache's `prog` p50 0 / p95 173 ms). R5, instancing a full room's
+repeats (the Simulator, 120 pieces each its own, 12-12: 230 calls, ~2 ms of GPU, a walk's frame p95 6 ms: far inside 33);
+A1, timing a sheet's first sound tap (sounds are off by default and the one AudioContext is made at the first tap after
+one is turned on, a page's, not a sheet's: it would take a new log field). C3 and W2, packing the launch's models and
+the tent's tray icons for a cold worker: every /room/ file is in IndexedDB since 11-23 (service-worker/blobCache.ts), no
+Cache API entry to count (the phones' `ents` p50 1,111), and a launch's ~70 models are one transaction; a pack would be
+fetched whole again for any one model's change (Pages ignores Range).
