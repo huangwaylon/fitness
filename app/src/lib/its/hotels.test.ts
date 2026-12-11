@@ -102,15 +102,13 @@ describe('the stays: what can take each', () => {
       { why: 'season', names: ['夏', '冬', '冬と夏'], lines: ['夏季は9/30まで', '冬季は12/19〜3/31', '冬季は12/19から'] },
       { why: 'gone', names: ['契約なし'], lines: [] }
     ]);
-    expect(dr[1].aria).toBe('11/20（金）、あと7日、4日前までの施設のみ。7件中2件を探しています。受付終了で1件、季節外で3件、掲載終了で1件除外。');
-    expect(dr[2].aria).toBe('11/30（月）、あと17日。7件中3件を探しています。季節外で3件、掲載終了で1件除外。');
     expect(dr.map((r) => r.noSeason)).toEqual([false, false, false, false, false, false, true, true]);
     // only the searched, in the list's order
     const off = setSearch(every(['2026-12-19']), ['四日'], false);
     expect(dateRows(off, NOW, hotelRows(off, ['新顔'], null, roster))[0]).toMatchObject({ able: ['十日', '冬', '冬と夏', '新顔'] });
     // and none searched: an empty bar
     const none = every(['2026-12-19'], { search: [] });
-    expect(dateRows(none, NOW, hotelRows(none, [], null, roster))[0]).toMatchObject({ able: [], parts: [], aria: '12/19（土）、あと36日。0件中0件を探しています。' });
+    expect(dateRows(none, NOW, hotelRows(none, [], null, roster))[0]).toMatchObject({ able: [], parts: [] });
   });
 
   it('施設 in three parts: 探す (by region, 「12/19のみ」), 日程に合わない (the reason across the nights), 除外; the summary agrees with the bars', () => {

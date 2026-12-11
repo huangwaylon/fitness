@@ -74,13 +74,12 @@ interface NightPart { why: Why; names: string[]; lines: string[] }
  *  every cutoff (under D4), or none; 予約済み once one is 予約確定 (「探していません」 only when `stops`: the runner
  *  reporting is one that stops looking for it, stopsAtBooked). A stay already past in Tokyo isn't listed (保存 drops it:
  *  toInput). `parts`: the facilities searched (探す on) by why (nightOf), the empty ones left out, none for a booked
- *  night; `nights`: each one's, by key (hotelParts reads them); `able`: the ones searched for it; `aria`: the row's
- *  name (「11月12日（木）、あと8日。30件中10件を探しています。受付終了で20件除外。」); `noSeason`: a seasonal facility
- *  counted in, its fiscal year unknown. */
+ *  night; `nights`: each one's, by key (hotelParts reads them); `able`: the ones searched for it;
+ *  `noSeason`: a seasonal facility counted in, its fiscal year unknown. */
 type DateNote = 'auto' | 'd4' | 'late' | 'booked' | null;
 export interface DateRow {
   date: string; label: string; days: number; note: DateNote; text: string; able: string[]; parts: NightPart[];
-  nights: ReadonlyMap<string, Night>; aria: string; noSeason: boolean;
+  nights: ReadonlyMap<string, Night>; noSeason: boolean;
 }
 export function dateRows(d: Draft, now: number, hotels: readonly HotelRow[] = [], bookings: readonly BookingEntry[] = [], stops = true, seasons: Seasons = SEASONS): DateRow[] {
   const booked = new Set(bookings.filter((b) => b.kind === 'confirmed').map((b) => b.date));
@@ -90,9 +89,8 @@ export function dateRows(d: Draft, now: number, hotels: readonly HotelRow[] = []
     const left = days === 0 ? t('its.date.tonight') : t('its.date.left', { n: days });
     const said = note === 'booked' && !stops ? 'bookedOnly' : note;
     const label = shortDay(date);
-    const head = [label, left, ...(said ? [t(`its.date.note.${said}`)] : [])].join('、');
     const base = { date, label, days, note, text: said ? `${left} · ${t(`its.date.note.${said}`)}` : left };
-    if (note === 'booked') return { ...base, able: [], parts: [], nights: new Map(), aria: `${head}。`, noSeason: false };
+    if (note === 'booked') return { ...base, able: [], parts: [], nights: new Map(), noSeason: false };
     const by = new Map<Why, NightPart>();
     const nights = new Map<string, Night>();
     for (const h of searched) {
@@ -106,10 +104,8 @@ export function dateRows(d: Draft, now: number, hotels: readonly HotelRow[] = []
     }
     const parts = WHYS.flatMap((w) => by.get(w) ?? []);
     const able = by.get('check')?.names ?? [];
-    const out = parts.filter((p) => p.why !== 'check').map((p) => t('its.night.ariaItem', { why: t(`its.why.${p.why}`), n: p.names.length }));
-    const aria = [`${head}。`, t('its.night.aria', { total: searched.length, n: able.length }), out.length ? t('its.night.ariaOut', { list: out.join(t('its.night.ariaSep')) }) : ''].join('');
     const noSeason = !seasons[fiscalYear(date)] && searched.some((h) => ['summer', 'winter', 'both'].includes(h.roster?.kind ?? ''));
-    return { ...base, able, parts, nights, aria, noSeason };
+    return { ...base, able, parts, nights, noSeason };
   });
 }
 

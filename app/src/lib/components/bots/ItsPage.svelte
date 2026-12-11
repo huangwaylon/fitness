@@ -336,9 +336,9 @@
                 {#if d.note === 'booked'}
                   <span class="txt dtxt"><b>{d.label}</b><small class="booked">{d.text}</small></span>
                 {:else}
-                  <button type="button" class="night" aria-expanded={open} aria-label={d.aria} data-its-night data-sfx="tick" onclick={() => (openDate = open ? null : d.date)}>
+                  <button type="button" class="night" aria-expanded={open} data-its-night data-sfx="tick" onclick={() => (openDate = open ? null : d.date)}>
                     <span class="txt"><b>{d.label}</b><small class:late={d.note === 'late'}>{d.text}</small></span>
-                    <span class="nn" aria-hidden="true">{t('its.night.count', { n: d.able.length, total: searched })}</span>
+                    <span class="nn">{t('its.night.count', { n: d.able.length, total: searched })}</span>
                     <span class="chev" aria-hidden="true"></span>
                   </button>
                 {/if}
