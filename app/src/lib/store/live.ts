@@ -516,13 +516,14 @@ export class LiveBackend implements Backend {
     if (r.remaining > 0) this.#scheduleRetry();
   }
 
-  /** The page is being hidden: the held tally and island rows go (queue.ts releaseHeld), and what waits for the pace's
-   *  trailing flush (a look changed just before the phone locked), keepalive. */
+  /** The page is being hidden: the held tally and island rows go (queue.ts releaseHeld), what waits for the pace's
+   *  trailing flush (a look changed just before the phone locked) and what a flush under way carries, keepalive. */
   #hidden(): void {
     const paced = this.#paceTimer !== null;
     if (paced) clearTimeout(this.#paceTimer!);
     this.#paceTimer = null;
-    if (!releaseHeld() && !paced) return;
+    // (a send in flight goes again too: iOS may cut it as the page sleeps, the record acks a repeat as a duplicate)
+    if (!releaseHeld() && !paced && !this.#flushing) return;
     // (its outcome as a flush's: a refusal at hide toasts too, 2026-11-21)
     void flush(Date.now, { keepalive: true }).then((r) => this.#flushed(r, false));
   }

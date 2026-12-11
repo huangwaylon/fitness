@@ -54,6 +54,8 @@ let snaps = 0, failing = 0;
 let keepalive: boolean[] = [];
 /** The record refuses every event. */
 let refuse = false;
+/** A request for events (not a keepalive) held till this settles: one in flight. */
+let stall: Promise<void> | null = null;
 /** The page's and the document's listeners. */
 let on: Record<string, () => void> = {};
 const doc = { visibilityState: 'visible', addEventListener: (t: string, f: () => void) => void (on[`doc:${t}`] = f) };
@@ -63,6 +65,7 @@ beforeEach(() => {
   on = {};
   keepalive = [];
   refuse = false;
+  stall = null;
   toasts.dismiss();
   vi.stubGlobal('addEventListener', (t: string, f: () => void) => void (on[t] = f));
   vi.stubGlobal('document', doc);
@@ -82,6 +85,7 @@ beforeEach(() => {
       if (b.action === 'events') {
         sends++;
         keepalive.push(!!init?.keepalive);
+        if (stall && !init?.keepalive) await stall;
         if (refuse) return new Response(JSON.stringify({ ok: true, results: b.events.map((e: { id: string }) => ({ id: e.id, ok: false, error: 'bad_request' })) }));
         // (each with its row's `at`: no re-read after the ack, whose own retryNow would hide the test's)
         return new Response(JSON.stringify({ ok: true, results: b.events.map((e: { id: string }) => ({ id: e.id, ok: true, at: '2026-11-05T03:00:01.000Z' })) }));
@@ -194,6 +198,26 @@ describe('the write queue when the app comes back', () => {
     on.pagehide();
     await settle();
     expect(sends).toBe(1);
+  });
+
+  it('hidden while a send is in flight (iOS may cut it as the page sleeps): what it carries goes again, keepalive; acked once', async () => {
+    const b = new LiveBackend(host());
+    const opening = b.refresh({});
+    await vi.advanceTimersByTimeAsync(2100);
+    await opening;
+    let go = () => {};
+    stall = new Promise<void>((ok) => (go = ok));
+    b.sendMany([{ type: 'pref', data: { key: 'moveGoal', value: 450 } }]);
+    await settle();
+    expect(keepalive).toEqual([false]);
+    doc.visibilityState = 'hidden';
+    on['doc:visibilitychange']();
+    await settle();
+    expect(keepalive).toEqual([false, true]);
+    expect(queued()).toEqual([]);
+    go();
+    await settle();
+    expect(queued()).toEqual([]);
   });
 
   it('hidden: a row the record refuses says so, as any flush does (2026-11-21: never read, no toast)', async () => {
