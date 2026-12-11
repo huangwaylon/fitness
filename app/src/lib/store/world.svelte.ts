@@ -19,6 +19,7 @@ import type { Live } from '#lib/sync/live.ts';
 import { DEMO, LIVE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { dayKey, now } from '#lib/time/clock.ts';
 import { caught } from '#lib/quiet.ts';
+import { where } from './where.svelte.ts';
 
 /** A partner's change this recent is played as it happens (their villager walks over and does it); older (a
  *  replay when this phone opens) it only changes the island. */
@@ -324,6 +325,9 @@ class SharedWorld {
   /** My own wishes heard back from the relay this session, by morning (see #heard). */
   #ownWishes: Record<string, number> = {};
   #heard(m: Relayed): void {
+    // where the others are inside: heard here, from the boot (the room says it right after the welcome, before the
+    // island's screen listens: sync probe 5.9)
+    if (m.kind === 'tent') return void (m.who !== this.#me && where.heard(m));
     if (m.kind === 'fish' || m.kind === 'music' || m.kind === 'snow') {
       if (m.kind === 'fish' && m.who !== this.#me) {
         if (m.ph === 'off' || m.ph === 'reel') this.#lines.delete(m.who);

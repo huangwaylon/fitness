@@ -6,6 +6,7 @@ import type { Intent, Relayed } from '#lib/contract/live-protocol.ts';
 import type { Live, LiveStatus } from '#lib/sync/live.ts';
 import { caught, lying, takenIds } from '#lib/sync/world-day.ts';
 import { world } from './world.svelte.ts';
+import { where } from './where.svelte.ts';
 import { hybridFor } from '#lib/world/care.ts';
 
 class Mem implements KV {
@@ -291,5 +292,18 @@ describe('a claim the room refused (its winner never heard here)', () => {
     world.reset();
     world.attach(fakeRelay().live, 'A');
     expect(world.day.shakes).toEqual([]);
+  });
+});
+
+describe('where the others are, heard from the boot', () => {
+  it('a tent the room says right after the welcome, before the island listens: inside (sync 5.9)', () => {
+    where.reset();
+    const r = fakeRelay();
+    world.attach(r.live, 'A');
+    r.hear({ kind: 'tent', in: true, who: 'B', t: T0 } as Intent & { who: 'B'; t: number });
+    expect([where.inTent.B, where.home.B]).toEqual([true, 'A']);
+    // mine is this screen's own
+    r.hear({ kind: 'tent', in: true, who: 'A', t: T0 } as Intent & { who: 'A'; t: number });
+    expect(where.inTent.A).toBe(false);
   });
 });

@@ -7,6 +7,7 @@
 import { PINNED_DATE, expect, test, type Browser, type BrowserContext, type Page } from './fixtures.ts';
 import { DEMO_CTX, newIsland } from './liveRoom.ts';
 import { openRoom, roomUp } from './rooms.ts';
+import { islandUp, villager } from './island.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 
@@ -70,6 +71,34 @@ const phoneCtx = async (browser: Browser, island: ReturnType<typeof newIsland>, 
 
 test.afterEach(async () => {
   for (const c of made.splice(0)) await c.close();
+});
+
+test('a paired phone opening later on the island, the partner in the tent: nowhere on its island, and past CONFIRM_MS (sync probe 5.9)', async ({ browser }) => {
+  const island = newIsland();
+  const paired = async (who: 'A' | 'B', path: string) => {
+    const c = await browser.newContext({ viewport: { width: 393, height: 852 } });
+    await c.addInitScript(() => (localStorage.setItem('e2e.render', 'none'), localStorage.setItem('e2e', '1')));
+    await island.pair(c, who);
+    made.push(c);
+    const page = await c.newPage();
+    await page.goto(path);
+    return page;
+  };
+  const a = await paired('A', 'tent/');
+  await roomUp(a, 'tent');
+  await expect.poll(() => island.sockets('A'), { timeout: 15_000 }).toBe(1);
+  // (the room says A's `tent` right after B's welcome, before B's island listens: store/world.svelte.ts hears it)
+  const b = await paired('B', '');
+  await islandUp(b);
+  await expect.poll(async () => (await villager(b, 'partner'))?.inside ?? null, { timeout: 5000 }).toBe(true);
+  // and kept (no word lost: where.svelte.ts CONFIRM_MS 6 s would have put A back on the island)
+  const t0 = await b.evaluate(() => Date.now());
+  const seen: (boolean | null)[] = [];
+  await expect.poll(async () => {
+    seen.push((await villager(b, 'partner'))?.inside ?? null);
+    return (await b.evaluate(() => Date.now())) - t0;
+  }, { timeout: 12_000, intervals: [500] }).toBeGreaterThan(7000);
+  expect(seen.every((x) => x === true)).toBe(true);
 });
 
 test('my phone offline in the tent past the partner’s gone time: they’re still shown, and when I’m back', async ({ browser }) => {
