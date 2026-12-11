@@ -138,7 +138,7 @@ test('kicked into the corner by the home (tile 10,34), a kick from where I stand
   expect(inside.x).toBeGreaterThan(222);
   expect(inside.z).toBeGreaterThan(940);
   await shot(page, 'snowball-corner');
-  // out: kicked again from behind it, straight at the corner, it takes the nearest open way out
+  // out: kicked again from behind it, straight at the corner, it takes the turn that rolls it farthest
   const out = await kickFrom(inside);
   expect(out.gone).toBe(false);
   expect(Math.hypot(out.x - inside.x, out.z - inside.z)).toBeGreaterThan(15);

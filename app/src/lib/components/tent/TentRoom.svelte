@@ -94,6 +94,7 @@
   //      home's say which, `sc`, so they show only in there), the others: each here only while they're in this home
   //      (store/where.svelte.ts), theirs to move, walking, sitting or using a piece; the finger ----
   const demo = !!week.demo;
+  // svelte-ignore state_referenced_locally
   const rs = createRoomScreen({
     view: () => view, demo, eng: () => eng, sc: homeSc, place: home, face: faceOf, sayWhere: () => sayWhere(), fpv: () => fpv, tap: (x, y) => tap(x, y),
     door: (w, side) => [side(w, 9), 16],

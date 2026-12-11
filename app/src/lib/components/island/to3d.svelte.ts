@@ -18,6 +18,9 @@ export type Fx3 =
   | 'dust' | 'sand' | 'snow' | 'splash' | 'ripple' | 'sparkle' | 'sparks' | 'bang' | 'leaves' | 'drops' | 'hearts'
   | 'ring' | 'notes' | 'zzz' | 'confetti' | 'swing' | 'bubbles' | 'flame' | 'zap' | 'glint' | 'puff' | 'mark'
   | 'art' | 'burst' | 'aura' | 'candle' | 'smoke';
+/** A ring's tint on snowy ground (the tap ring's cream, the partner's pale blue and white vanish on it): snow's shadow
+ *  blue, mine and the partner's. */
+export const SNOW_RING = '#7fa8d6', SNOW_RING_PARTNER = '#a9c4e3';
 /** `held`: a held one (a rearing bug's 「！」) stays while it says so; `follow`: where it is each frame (world x, z,
  *  lift: the high five's star in flight); `art`: `v` its art key (an official picture: Island3D draws it) (effects.ts
  *  FxOpts). */

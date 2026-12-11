@@ -17,7 +17,7 @@ import type { ActorId } from '../motion/reactions.ts';
 import { turnTo } from './avatar.ts';
 import { actorOf, whoOf, type VillagerActor } from '#lib/ui-state/cast.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
-import { fx3d } from './to3d.svelte.ts';
+import { SNOW_RING, fx3d } from './to3d.svelte.ts';
 import { popAt } from './farmUi.svelte.ts';
 import { cue } from '#lib/sound/cues.ts';
 import { t } from '#lib/i18n/index.ts';
@@ -159,7 +159,7 @@ export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () 
       const to = heldOn(x, y);
       if (!to) return null;
       return {
-        charge: () => ((tx, tz) => fx3d('ring', tx, tz, 0, { size: 2.2, v: '#ffffff' }))(...livePos(to.id)),
+        charge: () => ((tx, tz) => fx3d('ring', tx, tz, 0, { size: 2.2, v: SNOW_RING }))(...livePos(to.id)),
         fire: () => void throwAt(to)
       };
     };

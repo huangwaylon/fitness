@@ -126,8 +126,9 @@ const settledAs = (x: Page, y: Page) =>
     return a.day === b.day && who.every((k) => !a.villagers[k].walking && !b.villagers[k].walking &&
       Math.hypot(a.villagers[k].x - b.villagers[k].x, a.villagers[k].z - b.villagers[k].z) <= 1 && a.villagers[k].asleep === b.villagers[k].asleep);
   }, { timeout: 10_000 }).toBe(true).catch(() => undefined); // (`same` then says what differs)
-/** A tap-walk's ring (mine) since page time `since`, if the tap took (a short wait: it comes at once or not at all). */
-const ringed = (p: Page, since: number) => expect.poll(() => fxSince(p, 'ring', since, null), { timeout: 300 }).toBeGreaterThan(0).then(() => true, () => false);
+/** A tap-walk's ring (mine: cream, or to3d.svelte.ts SNOW_RING on a relay's winter day) since page time `since`, if the
+ *  tap took (a short wait: it comes at once or not at all). */
+const ringed = (p: Page, since: number) => expect.poll(async () => (await fxSince(p, 'ring', since, null)) + (await fxSince(p, 'ring', since, '#7fa8d6')), { timeout: 300 }).toBeGreaterThan(0).then(() => true, () => false);
 
 test.skip(!!RELAY && !existsSync(KEYS_FILE), 'RELAY_E2E needs relay/.smoke-keys');
 // against the real relay: its socket is the network (e2e/fixtures.ts), and its day is today's (no pinned clock)

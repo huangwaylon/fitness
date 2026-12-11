@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.stubGlobal('window', win);
   vi.stubGlobal('Element', class {});
   log = [];
-  const hold = (x: number): Hold | null => (x < 100 ? { charge: () => void log.push('charge'), fire: () => void log.push('fire'), off: () => void log.push('off') } : null);
+  const hold = (x: number): Hold | null => (x < 100 ? { charge: () => void log.push('charge'), fire: () => void log.push('fire') } : null);
   off = attachGestures(el as HTMLElement, cam, { enabled: () => true, top: () => 0, hold });
 });
 afterEach(() => {
@@ -64,12 +64,12 @@ describe('a still hold (the snowball throw)', () => {
     expect(click()).toBe(true);
   });
 
-  it('a scroll past the slop clears it (its ring taken back once shown)', () => {
+  it('a scroll past the slop clears it', () => {
     down(50, 50);
     wait(200);
     move(50, 59);
     wait(1000);
-    expect(log).toEqual(['charge', 'off']);
+    expect(log).toEqual(['charge']);
     move(50, 80);
     expect(log.at(-1)).toBe('pan');
   });
@@ -87,7 +87,7 @@ describe('a still hold (the snowball throw)', () => {
     wait(300);
     up(50, 50);
     wait(1000);
-    expect(log).toEqual(['charge', 'off']);
+    expect(log).toEqual(['charge']);
     expect(click()).toBe(true);
   });
 

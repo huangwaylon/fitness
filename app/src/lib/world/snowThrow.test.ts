@@ -61,7 +61,7 @@ describe('throwArc', () => {
     expect(throwArc(from, at(1400), flat, [house]).ok).toBe(true);
     // both inside one building's box (its roof just past the ends' clear units): no arc under LIFT_MAX
     const hall: Block = { x0: -40, x1: 640, z0: -40, z1: 40, top: 117 };
-    expect(throwArc(from, at(600), flat, [hall])).toMatchObject({ ok: false, why: 'blocked' });
+    expect(throwArc(from, at(600), flat, [hall])).toMatchObject({ ok: false });
   });
 
   it('follows the ground up a cliff tier', () => {

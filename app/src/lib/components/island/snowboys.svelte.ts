@@ -1,7 +1,7 @@
 // Snowboys on the island (docs/design.md "Snowballs", contract/snow.ts): the day's two snowballs stacked (world/snowball.ts
 // stackedOf), drawn as NH's: the body ball (critters/dung-beetle-ball) and the face (deco/snow-head) scaled to their sizes
 // the day it's built, NH's melting snowboy (deco/snowboy-1..3) at its body's size the three days after, gone on the
-// fourth; each on a blob of shadow (white on white reads by it). A tap: his line (a perfect one's 「ぼく、かんぺき！」, a
+// fourth; each on a blob of shadow (white on white reads by it). A tap: his line (a perfect one's 「ぼく、 かんぺき！」, a
 // sparkle round him), and the three days after a perfect one, a large snowflake a day each (the day's claim, `sf:<me>:t`,
 // the goal fruit's way into the pocket). snowballs.svelte.ts runs it (the builder's reward is there, at the stack).
 import { week } from '#lib/store/week.svelte.ts';
@@ -29,6 +29,8 @@ const HEAD_KEY = 'deco/snow-head', HEAD_U = 29.8, MELT_U = 29.8;
 const MELT_H = [0, 1.11, 0.87, 0.55];
 /** The face sits this share of its radius into the body's top. */
 const SINK = 0.15;
+/** The snowflake's word this far under his foot on screen (px: FarmPop's tag stands over its point, ~28 px and 6 off). */
+const FLAKE_DY = 38;
 /** His balloon's colour (the old fixed snowboy's). */
 const VOICE = '#DDEBFA';
 
@@ -112,12 +114,12 @@ export function useSnowboys(w: World, o: { enabled: () => boolean; say?: Say; to
   const said = new Map<string, { line: string | null; talks: number; flakes: number }>();
   const heard = (d: string) => said.get(d) ?? (said.set(d, { line: null, talks: 0, flakes: 0 }), said.get(d)!);
   const speaker = (r: SnowboyRow): SaySpeaker => boxSpeaker(() => boxOf(r), () => list.some((x) => x.d === r.d));
-  /** A large snowflake into my pocket: a sparkle and its word over him. */
+  /** A large snowflake into my pocket: a sparkle over him, its word just under his feet (his balloon is over him). */
   function flake(x: number, z: number, h: number) {
     fx3d('sparkle', x, z, h, { size: 1.6 });
     cue('fruit-pick');
-    const p = w.screenAt(x, z, h + 20);
-    popAt(t('world.snow.flake'), p.sx, p.sy);
+    const p = w.screenAt(x, z, 0);
+    popAt(t('world.snow.flake'), p.sx, p.sy + FLAKE_DY);
   }
 
   /** The builder's moment (snowballs.svelte.ts, at my stack): a perfect one's sparkle and line; `gift` a snowflake. */

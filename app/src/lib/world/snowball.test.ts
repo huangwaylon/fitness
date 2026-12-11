@@ -98,7 +98,7 @@ describe('in the way: slides, turned kicks, bounces', () => {
     expect(rollAlong(g, ball(200, 860), [[260, 960]]).end).toBe('broke');
     expect(rollAlong(g, ball(200, 760), [[260, 650]]).end).toBe('broke');
   });
-  it('a kick into a corner goes the nearest open way instead (at least 15 u); into a wall it bounces back a third of the rest', () => {
+  it('a kick into a corner takes the turn that rolls farthest instead (at least 15 u); into a wall it bounces back a third of the rest', () => {
     // from outside the fence's corner, straight at it: it rolls out along the fence
     const k = kickPlan(fence, [370, 270], ball(385, 285), 1);
     expect(kickPlan(fence, [370, 270], ball(385, 285), 1)).toEqual(k);

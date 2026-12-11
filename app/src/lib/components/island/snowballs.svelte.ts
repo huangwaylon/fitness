@@ -28,7 +28,7 @@ import { actors, livePos, walkGen } from '../motion/director.svelte.ts';
 import { cameOutAt, partnerTurnTo, pushWalk, turnTo } from './avatar.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
 import { SHOWN, bareRect, hitRect, hitSources, pick, propBox, type Seen } from './hitbox.ts';
-import { echo3d, fx3d } from './to3d.svelte.ts';
+import { SNOW_RING, echo3d, fx3d } from './to3d.svelte.ts';
 import { site } from './site.svelte.ts';
 import { cue } from '#lib/sound/cues.ts';
 import { popAt } from './farmUi.svelte.ts';
@@ -193,7 +193,7 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
       } else ring(at[0], at[1], s);
       echo3d(`snowball-${id}`, 0.5);
     }
-    const ring = (x: number, z: number, s: number) => void fx3d('ring', x, z, 0, { size: (ballR(s) + 8) / 17, v: '#ffffff' });
+    const ring = (x: number, z: number, s: number) => void fx3d('ring', x, z, 0, { size: (ballR(s) + 8) / 17, v: SNOW_RING });
     const pop = (at: Pt, text: string) => {
       const p = w.screenAt(at[0], at[1], 30);
       popAt(text, p.sx, p.sy);
@@ -229,16 +229,16 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
       })
     );
 
-    // A broken ball is back once someone comes out of a building (NH): mine says so (a roll at its new spot).
+    // A broken ball is back once someone comes out of a building (NH): mine says so (a roll at its new spot), once a
+    // break (by its roll's time: the same ball broken again later is back again).
     const backed = new Set<string>();
     $effect(() => {
       const list = base;
       if (!winter || Date.now() - cameOutAt() > EXIT_MS) return;
       for (const b of list) {
-        if (b.back === undefined || backed.has(b.id)) continue;
-        backed.add(b.id);
         const r = shared.day.balls[b.id];
-        if (!r) continue;
+        if (b.back === undefined || !r || backed.has(`${b.id}|${r.t}`)) continue;
+        backed.add(`${b.id}|${r.t}`);
         const [x, z] = respawn(b, r.at);
         shared.share({ kind: 'roll', id: b.id, at: [x, z], s: wireS(SPAWN_S), end: 'ok' });
       }

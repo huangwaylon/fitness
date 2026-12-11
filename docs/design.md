@@ -331,8 +331,8 @@ yesterday by anyone is 1 in 4 a hybrid today (`hybridFor`, seeded, the same on e
 ### Snowballs
 `world/snowball.ts`, `island/snowballs.svelte.ts`: winter only, two shared balls a day on snowy grass. A tap kicks a
 small one (< 0.45) in place; touching one, a tap beyond pushes it along the walk (a push that can't move walks), growing
-on snow, shrinking off it; it slides along what's in its way (stops in a corner: a kick there turns to the nearest open
-way, a short kick bounces back), breaks in water or off a drop, back in 10 min or after a building. Pushed into the
+on snow, shrinking off it; it slides along what's in its way (stops in a corner: a kick there takes the turn that rolls farthest,
+a short kick bounces back), breaks in water or off a drop, back in 10 min or after a building. Pushed into the
 other they stack (`island/snowboys.svelte.ts`): the record's `snowboy`, the larger the body; perfect = both ≥ 85, head
 80–95 %. He melts in 4 days. A perfect one (or your first) gives a large snowflake (125 かいがら), and talking to him
 the 3 days after, one a day each (`sf:<who>:b|t`). The live `roll` and the island row's `snow` share the balls. **Throw**

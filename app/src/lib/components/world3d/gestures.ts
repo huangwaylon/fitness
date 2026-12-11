@@ -15,8 +15,8 @@ import { ISLAND_SLOP, TAP_MS } from '#lib/touch.ts';
  *  quick tap never flashes it). */
 export const HOLD_MS = 420, CHARGE_MS = 150;
 /** What a still hold where a touch landed does (docs/design.md "Snowballs"): `charge` at CHARGE_MS (the wind-up's
- *  ring), `fire` at HOLD_MS, `off` when it's cleared after its charge (a scroll, a lift: the ring goes). */
-export interface Hold { charge?(): void; fire(): void; off?(): void }
+ *  ring), `fire` at HOLD_MS. */
+export interface Hold { charge?(): void; fire(): void }
 
 export interface Cam {
   pan(dy: number, dx?: number): void;
@@ -35,14 +35,11 @@ const PINCH_JOIN_MS = 220;
 export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => boolean; top: () => number; left?: () => number; hold?: (x: number, y: number) => Hold | null }): () => void {
   const pts = new Map<number, { x: number; y: number }>();
   let mode: 'none' | 'tap' | 'pan' | 'pinch' | 'held' = 'none';
-  /** The hold under way: what it does, its timers, whether its charge showed. */
-  let held: { h: Hold; timers: ReturnType<typeof setTimeout>[]; charged: boolean } | null = null;
+  /** The hold under way: its timers. */
+  let held: ReturnType<typeof setTimeout>[] | null = null;
   function unhold() {
-    if (!held) return;
-    const h = held;
+    held?.forEach(clearTimeout);
     held = null;
-    h.timers.forEach(clearTimeout);
-    if (h.charged) h.h.off?.();
   }
   let t0 = 0, start = { x: 0, y: 0 }, startZ = 0, startK = 1, startX: number | undefined, pinchD = 0;
   /** The scene's corner on screen, read once a pinch starts: a read on each move forced a style and layout pass
@@ -75,9 +72,9 @@ export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => bo
       unhold();
       const h = stopper ? null : (o.hold?.(e.clientX, e.clientY) ?? null);
       if (h) {
-        const me: NonNullable<typeof held> = (held = { h, charged: false, timers: [] });
-        me.timers.push(
-          setTimeout(() => held === me && mode === 'tap' && ((me.charged = true), h.charge?.()), CHARGE_MS),
+        const me: NonNullable<typeof held> = (held = []);
+        me.push(
+          setTimeout(() => held === me && mode === 'tap' && h.charge?.(), CHARGE_MS),
           setTimeout(() => {
             if (held !== me || mode !== 'tap') return;
             held = null;

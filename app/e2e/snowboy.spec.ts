@@ -1,6 +1,6 @@
 // Snowboys (docs/design.md "Snowballs"): a push of one snowball into the other stacks them, the smaller on top, where the
 // larger stood; both balls are his for the day. Two large balls, the head a little smaller: perfect (a sparkle, his
-// 「ぼく、かんぺき！」) and a large snowflake into my pocket. The days after a perfect one, talking to him gives one more a
+// 「ぼく、 かんぺき！」) and a large snowflake into my pocket. The days after a perfect one, talking to him gives one more a
 // day; he melts a stage a day and is gone on the fourth. Pinned to a winter day (seeded spawns), the demo's.
 import { expect, test, type Page } from './fixtures.ts';
 import { camTo, islandUp, loaded3d, quiet, tapAt, tapWorld, w3 } from './island.ts';

@@ -18,10 +18,10 @@ export const HAND_Y = 46, CHEST_Y = 50;
  *  museum's roof above the line, off the top of the screen: past it, no arc clears). */
 const CLEAR = 6, END = 10, LIFT_MIN = 12, LOB = 0.18, LOB_MAX = 200, LIFT_MAX = 400;
 
-export type Arc = { ok: true; plan: number; lift: number; ms: number } | { ok: false; why: 'blocked'; plan: number };
+export type Arc = { ok: true; plan: number; lift: number; ms: number } | { ok: false; plan: number };
 
 /** The throw from `a` (my hand) to `b` (their chest): its rise at the middle (u, over the straight line) and its flight
- *  (ms: 500–1200 by the distance), or why not. `ground`: the land's height (the water's surface over water). */
+ *  (ms: 500–1200 by the distance), or not ok: no arc clears. `ground`: the land's height (the water's surface over water). */
 export function throwArc(a: P3, b: P3, ground: (x: number, z: number) => number, blocks: readonly Block[]): Arc {
   const plan = Math.hypot(b[0] - a[0], b[2] - a[2]);
   let lift = lobLift(plan);
@@ -41,7 +41,7 @@ export function throwArc(a: P3, b: P3, ground: (x: number, z: number) => number,
     const need = (top + CLEAR - (a[1] + (b[1] - a[1]) * k)) / (4 * k * (1 - k));
     if (need > lift) lift = need;
   }
-  if (lift > LIFT_MAX) return { ok: false, why: 'blocked', plan };
+  if (lift > LIFT_MAX) return { ok: false, plan };
   return { ok: true, plan, lift, ms: flightMs(plan) };
 }
 

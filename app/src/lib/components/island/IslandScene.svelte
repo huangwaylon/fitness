@@ -102,7 +102,7 @@
   import type { ActorId } from '../motion/reactions.ts';
   import { dayKey, jst, minuteNow } from '#lib/time/clock.ts';
   import { emptySpots, piecesOn, swapsOn } from '#lib/world/fixedDecor.ts';
-  import { echo3d, fx3d } from './to3d.svelte.ts';
+  import { SNOW_RING, SNOW_RING_PARTNER, echo3d, fx3d } from './to3d.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
 
   interface Props {
@@ -538,8 +538,12 @@
   }
 
   // ---- tap-to-walk (spec §4): a tap on the ground sends my villager there; a cream ring marks the spot ----
-  /** The cream ring where a tap sent a villager (`partner`: theirs, from their phone): the 3D island's (to3d.svelte.ts fx3d). */
-  const ring = (x: number, z: number, partner = false) => void fx3d('ring', x, z, 0, { v: partner ? '#ddefff' : undefined });
+  /** The cream ring where a tap sent a villager (`partner`: theirs, from their phone, pale blue; both snow's blue on snowy
+   *  ground): the 3D island's (to3d.svelte.ts fx3d). */
+  const ring = (x: number, z: number, partner = false) => {
+    const snow = season === 'winter' && surfaceAt(x, z) === 'grass';
+    fx3d('ring', x, z, 0, { v: snow ? (partner ? SNOW_RING_PARTNER : SNOW_RING) : partner ? '#ddefff' : undefined });
+  };
   /** SceneTaps' last step: the tap landed on the ground at (x, z) and nothing else took it. A tap at a building's foot
    *  knocks at its door (walk there, then its line). */
   function walkThere(x: number, z: number, hit: SceneHit): boolean {
