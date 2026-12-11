@@ -35,7 +35,6 @@ describe('お金’s palette', () => {
     }
     for (const ink of ['--ink', '--ink-2']) at(4.5, tok(ink), tok('--sunken'), `${ink} on --sunken`);
     at(4.5, tok('--danger-text'), tok('--danger'), 'white on danger');
-    at(4.5, tok('--danger-text'), tok('--danger-hover'), 'white on danger, pressed');
   });
 
   it('holds 3:1 for a control’s edge, the empty state’s glyph and the danger line', () => {

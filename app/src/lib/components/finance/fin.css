@@ -17,9 +17,7 @@
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.25rem;
-  --space-6: 1.5rem;
   --space-7: 2rem;
-  --space-8: 3rem;
   --f-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Hiragino Sans",
     "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic Medium", "Yu Gothic", YuGothic, "Yu Gothic UI", Meiryo,
     sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
@@ -94,7 +92,6 @@
 .fin .eyebrow { margin: 0; color: var(--ink-3); font-size: var(--fs-label); font-weight: 500; line-height: var(--lh-tight); }
 .fin .stack { display: flex; flex-direction: column; gap: 14px; }
 .fin .frow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; }
-.fin .push-end { margin-right: auto; }
 
 /* ---- buttons ---- */
 .fin .fbtn {
@@ -108,8 +105,6 @@
 .fin .fbtn--primary { background-color: var(--accent); color: var(--accent-text); }
 .fin .fbtn--primary:active:not([disabled]) { background-color: var(--accent-hover); transform: scale(0.98); }
 .fin .fbtn--ghost { border-color: var(--line-input); color: var(--ink-2); }
-.fin .fbtn--danger { background-color: var(--danger); color: var(--danger-text); }
-.fin .fbtn--danger:active:not([disabled]) { background-color: var(--danger-hover); transform: scale(0.98); }
 .fin .fbtn--icon { width: var(--tap-target); min-width: var(--tap-target); padding: 0; color: var(--ink-2); }
 .fin .fbtn--ghost:active:not([disabled]),
 .fin .fbtn--icon:active:not([disabled]) { background-color: var(--sunken); color: var(--ink); }
@@ -119,7 +114,6 @@
 .fin .fchip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) {
   .fin .fbtn--primary:hover:not([disabled]) { background-color: var(--accent-hover); }
-  .fin .fbtn--danger:hover:not([disabled]) { background-color: var(--danger-hover); }
   .fin .fbtn--ghost:hover:not([disabled], [aria-pressed='true'], :has(input:checked)),
   .fin .fbtn--icon:hover:not([disabled]) { background-color: var(--sunken); color: var(--ink); }
 }
@@ -149,20 +143,14 @@
 .fin .field__hint { margin: 0; color: var(--ink-3); font-size: var(--fs-caption); font-weight: 400; line-height: var(--lh-prose); }
 .fin .field__label .field__hint { line-height: var(--lh-tight); }
 .fin .field__error { margin: 0; color: var(--danger); font-size: var(--fs-caption); line-height: var(--lh-prose); }
-.fin .finput,
-.fin .fselect {
+.fin .finput {
   width: 100%; min-height: var(--tap-target); padding: var(--space-2) var(--space-3); border: 1px solid var(--line-input);
   border-radius: var(--radius-sm); background-color: var(--f-surface); color: var(--ink); line-height: var(--lh-tight);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
-.fin .finput:focus,
-.fin .fselect:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); outline: none; }
+.fin .finput:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); outline: none; }
 .fin .finput[aria-invalid='true'] { border-color: var(--danger); }
 .fin .finput[aria-invalid='true']:focus { box-shadow: 0 0 0 3px var(--danger-ring); }
-.fin .fselect { padding-right: var(--space-2); }
-/* (WebKit sizes a native menulist by its font, ignoring min-height: the button form keeps the native chevron and picker
-   and takes the tap target's height) */
-.fin .fselect { -webkit-appearance: menulist-button; appearance: menulist-button; height: var(--tap-target); }
 .fin .finput[type='date'] { -webkit-appearance: none; appearance: none; min-width: 0; display: block; }
 .fin .finput[type='date']::-webkit-date-and-time-value { margin: 0; min-height: 1.5em; text-align: left; }
 
