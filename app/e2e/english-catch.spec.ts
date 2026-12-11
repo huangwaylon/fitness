@@ -6,9 +6,9 @@
 // 2026-11-04.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './fixtures.ts';
-import { fakeYoutube } from './youtube.ts';
+import { fakeYoutube, ytCommands } from './youtube.ts';
 import { from, lesson, open, sheet, start } from './english.ts';
-import { ytCommands } from './youtube.ts';
+import { shot } from './shots.ts';
 import { waitress } from '../src/lib/english/clips/waitress.ts';
 import { catchLinesOf } from '../src/lib/english/catch-build.ts';
 import { captionWords } from '../src/lib/english/json3.ts';
@@ -20,7 +20,6 @@ test.use({ viewport: { width: 393, height: 852 } });
 let lines: ReturnType<typeof catchLinesOf> | null = null;
 const linesOf = () => (lines ??= catchLinesOf(waitress, captionWords(JSON.parse(readFileSync(new URL(`../../english-captions/${waitress.video}.en.json3`, import.meta.url), 'utf8')))));
 const shelf = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('island.english.caught') ?? '{}').A);
-const shot = (p: Page, name: string) => (process.env.CATCH_SHOTS ? p.screenshot({ path: `${process.env.CATCH_SHOTS}/${name}.png` }) : null);
 
 test('聞き取りチャレンジ at まとめ: no text first, a tile out of order hops back and the next is placed (0.75×), then the words lit at full speed; on the shelf as caught', async ({ page }) => {
   const LINES = linesOf(), LINE = LINES[0];

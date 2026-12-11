@@ -5,7 +5,7 @@
 import { expect, test, type Page } from './fixtures.ts';
 import { camTo, campDoor, feetOf, float, fxSince, geo, lawnTap, openNear, pageNow, quiet, watchComings } from './island.ts';
 import { tapTent } from './rooms.ts';
-import { mkdirSync } from 'node:fs';
+import { shot } from './shots.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -15,13 +15,6 @@ type W = {
 };
 const call = <T,>(page: Page, fn: (w: W, a: number[]) => T, args: number[] = []) =>
   page.evaluate(([f, a]) => new Function('w', 'a', `return (${f})(w, a)`)((window as unknown as { __world: W }).__world, a), [fn.toString(), args] as const) as Promise<T>;
-const SHOTS = process.env.SHOTS_DIR;
-const shot = async (page: Page, name: string) => {
-  if (!SHOTS) return;
-  mkdirSync(SHOTS, { recursive: true });
-  await page.screenshot({ path: `${SHOTS}/${name}.png` });
-};
-
 async function open(page: Page, q = '&date=2026-07-01T10:00', cam?: number) {
   await page.goto(`?demo&season=summer${q}`);
   await page.waitForFunction(() => (window as unknown as { __world?: unknown }).__world);

@@ -4,7 +4,7 @@
 // winter day (seeded spawns), the demo's two tabs as the two phones.
 import { expect, test, type Page } from './fixtures.ts';
 import { camTo, islandUp, loaded3d, quiet, settled, tapAt, tapWorld, w3 } from './island.ts';
-import { mkdirSync } from 'node:fs';
+import { shot } from './shots.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -20,13 +20,6 @@ const still = async (page: Page, id: string) => {
 const hook = <T,>(page: Page, fn: (w: W, a: unknown) => T, a?: unknown) =>
   page.evaluate(([f, a]) => new Function('w', 'a', `return (${f})(w, a)`)((window as unknown as { __world: W }).__world, a), [fn.toString(), a] as const) as Promise<T>;
 const r = (s: number) => 4 + 14 * s;
-const SHOTS = process.env.SHOTS_DIR;
-const shot = async (page: Page, name: string) => {
-  if (!SHOTS) return;
-  mkdirSync(SHOTS, { recursive: true });
-  await page.screenshot({ path: `${SHOTS}/${name}.png` });
-};
-
 /** The ways from ball `b` (`len` u) over snowy grass all along, a lane `lane` u either side too (a roll there grows),
  *  free ground at its end (world.free: walkable, clear of the scenery's taps), each its unit heading, the best first. */
 async function snowyWays(page: Page, b: Ball, len: number, lane: number): Promise<[number, number][]> {

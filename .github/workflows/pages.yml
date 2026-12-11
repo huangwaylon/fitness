@@ -150,7 +150,7 @@ jobs:
           include-hidden-files: true
           compression-level: 0
           retention-days: 1
-      # (sel/: specs.txt, x3.txt (the changed specs: E2E_X3), quarantine.txt; shards/: the plan)
+      # (sel/: x3.txt (the changed specs: E2E_X3), wk2.txt (the WebKit lane's), quarantine.txt; shards/: the plan)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: gate-plan

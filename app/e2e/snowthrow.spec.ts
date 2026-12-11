@@ -5,7 +5,6 @@
 // Pinned to a winter day (seeded), the demo's two tabs as the two phones.
 import { expect, test, type Page } from './fixtures.ts';
 import { camTo, islandUp, loaded3d, pointOn, quiet, settled, tapOn, tapWorld, villager, w3, watchComings } from './island.ts';
-import { mkdirSync } from 'node:fs';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -15,7 +14,7 @@ type W = { put(x: number, z: number, id?: string): void; mine(): [number, number
 const throws = (page: Page): Promise<Row[]> => w3(page, (w) => (w as unknown as { throws(): Row[] }).throws());
 const hook = <T,>(page: Page, fn: (w: W, a: unknown) => T, a?: unknown) =>
   page.evaluate(([f, a]) => new Function('w', 'a', `return (${f})(w, a)`)((window as unknown as { __world: W }).__world, a), [fn.toString(), a] as const) as Promise<T>;
-const SHOTS = process.env.SHOTS_DIR;
+const SHOTS = process.env.SHOTS;
 
 async function open(page: Page, q = '') {
   await page.goto(`?demo&date=${DATE}${q}`);
@@ -180,7 +179,7 @@ test('out of winter: a hold on the partner throws nothing', async ({ page }) => 
   expect(await throws(page)).toEqual([]);
 });
 
-test('the ball in flight is drawn whole from the hand (no critter fade-in) over its shadow; screenshots with SHOTS_DIR', async ({ page }) => {
+test('the ball in flight is drawn whole from the hand (no critter fade-in) over its shadow; screenshots with SHOTS', async ({ page }) => {
   // (the clock paused through the flight: the ball stays in the air while it's read)
   await page.clock.install({ time: new Date(`${DATE}:00+09:00`) });
   await page.clock.resume();
@@ -188,7 +187,6 @@ test('the ball in flight is drawn whole from the hand (no critter fade-in) over 
   await pair(page, 130, true);
   const p = await partnerPt(page);
   await page.clock.pauseAt(new Date(`${DATE}:00+09:00`).getTime() + 3_600_000);
-  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   void hold(page, p.x, p.y, 600);
   for (const [i, ms] of [[0, 600], [1, 120], [2, 120]] as const) {
     await page.clock.runFor(ms);

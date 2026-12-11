@@ -4,7 +4,7 @@
 // day; he melts a stage a day and is gone on the fourth. Pinned to a winter day (seeded spawns), the demo's.
 import { expect, test, type Page } from './fixtures.ts';
 import { camTo, islandUp, loaded3d, quiet, tapAt, tapWorld, w3 } from './island.ts';
-import { mkdirSync } from 'node:fs';
+import { shot } from './shots.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -16,12 +16,6 @@ const boys = (page: Page) => w3(page, (w) => w.snowboys());
 const hook = <T,>(page: Page, fn: (w: W, a: unknown) => T, a?: unknown) =>
   page.evaluate(([f, a]) => new Function('w', 'a', `return (${f})(w, a)`)((window as unknown as { __world: W }).__world, a), [fn.toString(), a] as const) as Promise<T>;
 const r = (s: number) => 4 + 14 * s;
-const SHOTS = process.env.SHOTS_DIR;
-const shot = async (page: Page, name: string) => {
-  if (!SHOTS) return;
-  mkdirSync(SHOTS, { recursive: true });
-  await page.screenshot({ path: `${SHOTS}/${name}.png` });
-};
 type Seed = [type: string, data: object, who: 'A' | 'B' | 'G'];
 /** The demo's record on `day` (its events reset each day). */
 const seed = (page: Page, day: string, events: Seed[]) =>
