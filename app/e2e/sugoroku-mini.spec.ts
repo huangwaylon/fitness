@@ -319,11 +319,11 @@ test.describe('みんなで！ passed round', () => {
     for (const w of ['A', 'B']) await expect(sheet(page).locator(`[data-sg-mini-seat="${w}"]`)).toContainText('2回返事した');
   });
 
-  // (each game left alone at むずかしい, every clock 3 s: it ends on its own clock or its steps' timers, the covers'
-  // 見る tapped as they come; the results shown)
+  // (each game left alone at むずかしい, every clock 1.5 s (伝えて当てて's rounds 1 s): it ends on its own clock or its
+  // steps' timers, the covers' 見る tapped as they come; the results shown)
   for (const id of ['market', 'spell', 'together', 'sort', 'chain', 'numbers', 'shopping', 'reply']) {
     test(`${id} at むずかしい ends on its own, untouched`, async ({ page }) => {
-      await page.goto(`sugoroku?m=local&demo&sgNew=A3B3&sgFast&sgSeed=e2e-end-${id}&sgMini=${id}&sgMiniMs=3000`);
+      await page.goto(`sugoroku?m=local&demo&sgNew=A3B3&sgFast&sgSeed=e2e-end-${id}&sgMini=${id}&sgMiniMs=1500&sgRoundMs=1000`);
       await expect(sheet(page)).toHaveAttribute('data-level', 'play');
       await landAndPick(page, id);
       const s = sheet(page), res = s.locator('[data-sg-mini-result]'), t0 = Date.now();
