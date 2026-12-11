@@ -67,6 +67,14 @@ describe('mergeIslandDay (contract/island.ts: the row kept when a sent day repla
     expect(mergeIslandDay(held, { ...sent, at: [30, 40] }).at).toEqual([30, 40]);
     expect('at' in mergeIslandDay(day({}), day({}))).toBe(false);
   });
+  it('the snowballs: each ball\'s latest roll of either row (a snow day backed up, docs/design.md "Snowballs")', () => {
+    const held = day({ snow: [['sb1', 100, 200, 30, 5], ['sb2', 300, 400, -1, 9]] });
+    const sent = day({ snow: [['sb1', 120, 210, 40, 7]] });
+    expect(mergeIslandDay(held, sent).snow).toEqual([['sb1', 120, 210, 40, 7], ['sb2', 300, 400, -1, 9]]);
+    expect('snow' in mergeIslandDay(day({}), day({}))).toBe(false);
+    expect(isIslandDay({ ...ok, snow: [['sb1', 100, 200, -1, 5]] })).toBe(true);
+    for (const snow of [[['sb3', 1, 2, 3, 4]], [['sb1', 1, 2, 101, 4]], [['sb1', 1, 2, 3]], Array.from({ length: 5 }, () => ['sb1', 1, 2, 3, 4])]) expect(isIslandDay({ ...ok, snow }), JSON.stringify(snow)).toBe(false);
+  });
   it('within ISLAND_MAX: the newest mornings and the latest watered kept', () => {
     const many = (n: number, p: string) => Array.from({ length: n }, (_, i) => `${p}${i}`);
     const wishes = Object.fromEntries(Array.from({ length: ISLAND_MAX.wishes + 2 }, (_, i) => [`2026-10-${String(i + 1).padStart(2, '0')}`, 1]));

@@ -8,7 +8,7 @@ import { isWho, type EventType, type Who } from './api.ts';
 import { isRec, oneOf } from './guards.ts';
 import { isInt } from './ops.ts';
 import { DAY_MS, ZONE_OFFSET_MS } from './tokyo.ts';
-import { WORLD_ID, WORLD_WHAT } from './island.ts';
+import { BALL_ID, WORLD_ID, WORLD_WHAT } from './island.ts';
 import { decorOpOf, type DecorOp } from './decor.ts';
 import { tentOpOf, type TentOp } from './tent.ts';
 import { OBJ_ID, TOKEN, WORLD_X, WORLD_Z, layoutOpOf, scopeMayWrite, type LayoutOp } from './layout.ts';
@@ -18,7 +18,7 @@ export const LIVE_V = 3;
  *  file's code (compat.test.ts holds each revision's fingerprint and its note), said in the hello (`pr`) and passed on to
  *  the others (`ver`), so a page on an older revision can tell its person to update. A page reads what it can of a newer
  *  revision's messages (intentOf `lax`): an unknown place is "inside somewhere", a point past its extent clamped. */
-export const LIVE_REV = 4;
+export const LIVE_REV = 5;
 /** @public (relay/) The versions the relay speaks: v3 only (the rolling-log world with the guest, `G`:
  *  docs/backend.md#the-guest). v1 and v2 went on 2026-11-05, once every phone's hello said v3 (the log's `ws.hello` then; the phone's `ws.close` `v` since 2026-11-13). */
 export const LIVE_VS = [3] as const;
@@ -63,6 +63,11 @@ export type FishPhase = (typeof FISH_PHASES)[number];
 export const DROPS = ['none', 'branch', 'nest', 'bagworm', 'spider', 'coconut'] as const;
 export type Drop = (typeof DROPS)[number];
 
+/** How a snowball's kick or push ended (a `roll`): rolling on, stopped by something in its way, broken (water, a
+ *  drop, melted away), or stacked on the other ball (a snowboy). */
+export const ROLL_ENDS = ['ok', 'stop', 'broke', 'stacked'] as const;
+export type RollEnd = (typeof ROLL_ENDS)[number];
+
 /** Which way a villager faces at a walk's end: as drawn (toward the camera), toward the island's middle, left, right. */
 const FACES = ['home', 'in', 'l', 'r'] as const;
 export type Face = (typeof FACES)[number];
@@ -81,8 +86,9 @@ export type Intent =
   /** A villager's walk: to `to`; with `from`, `via` (the waypoints between, ≤ VIA_MAX), `s` (when it set off, the
    *  relay's clock) and `ms` (how long it takes; 0: put there), the partner's phone plays the very same walk at the same
    *  time (docs/backend.md#shared-world "Villagers"), facing `f` at the end; its end (`s` + `ms`) is when it sits, on a
-   *  seat there (of two on one, the earlier keeps it: island/sitting.ts yieldsSeat). */
-  | { kind: 'walk'; to: Target; at?: number; from?: Pt; via?: Pt[]; s?: number; ms?: number; f?: Face }
+   *  seat there (of two on one, the earlier keeps it: island/sitting.ts yieldsSeat). `b` (2026-12-11): the walk pushes
+   *  that snowball (BALL_ID) ahead of it (world/snowball.ts: the partner's phone rolls it along the same walk). */
+  | { kind: 'walk'; to: Target; at?: number; from?: Pt; via?: Pt[]; s?: number; ms?: number; f?: Face; b?: string }
   | { kind: 'act'; act: Act; id?: string; at?: number; pt?: Pt }
   | { kind: 'catch'; what: string; id?: string; at?: Pt; how?: How }
   | { kind: 'pick'; id: string; what: string; at?: Pt }
@@ -91,6 +97,10 @@ export type Intent =
    *  day row, so a shake heard twice (the relay, the row) is one. */
   | { kind: 'shake'; tree: string; drop: Drop; at?: number }
   | { kind: 'world'; op: WorldOp; id: string }
+  /** A snowball's state at the end of a kick or a push (docs/design.md "Snowballs", world/snowball.ts): ball `id`
+   *  (BALL_ID) rests at `at`, its size `s` (0–100, a hundredth of SNOW_S's range), or broke there (`end`); `stop` it
+   *  hit something. Kept by the room for the day, the last of each ball only (relay/src/room.ts keep). */
+  | { kind: 'roll'; id: string; at: Pt; s: number; end: RollEnd }
   /** I just wrote rows to the sheet (an event was acked): the partner refetches the snapshot now. */
   | { kind: 'saved' }
   /** An island decoration set (placed or moved: its whole state) or removed (`rm`), contract/decor.ts's op; `at` the
@@ -474,6 +484,7 @@ export const isWorldPt = (x: unknown): x is readonly [number, number] =>
   Array.isArray(x) && x.length === 2 && isInt(x[0], ...WORLD_X) && isInt(x[1], ...WORLD_Z);
 /** A walk's target: a node id, or a world point. */
 const isTarget = (x: unknown): x is Target => isId(x) || isWorldPt(x);
+const isBall = (x: unknown): x is string => typeof x === 'string' && BALL_ID.test(x);
 const isWalkMs = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= WALK_MS_MAX;
 const isVia = (x: unknown): x is Pt[] => Array.isArray(x) && x.length <= VIA_MAX && x.every(isWorldPt);
 const opt = <T>(o: Obj, k: string, ok: (x: unknown) => x is T): boolean => o[k] === undefined || ok(o[k]);
@@ -532,16 +543,20 @@ function laxOf(o: Obj, x: readonly [number, number], z: readonly [number, number
 function intentOf(o: Obj, lax = false): Intent | null {
   switch (o.kind) {
     case 'walk': {
-      if (lax) o = laxOf(o, WORLD_X, WORLD_Z, ['from', ...(Array.isArray(o.to) ? ['to'] : [])], { at: isTime, s: isTime, f: oneOf(FACES) });
+      if (lax) o = laxOf(o, WORLD_X, WORLD_Z, ['from', ...(Array.isArray(o.to) ? ['to'] : [])], { at: isTime, s: isTime, f: oneOf(FACES), b: isBall });
       if (!isTarget(o.to) || !opt(o, 'at', isTime)) return null;
       // the very walk: where from, the way, when and how long
-      if ((o.from !== undefined && !isWorldPt(o.from)) || !opt(o, 's', isTime) || !opt(o, 'ms', isWalkMs) || !opt(o, 'via', isVia) || !opt(o, 'f', oneOf(FACES))) return null;
+      if ((o.from !== undefined && !isWorldPt(o.from)) || !opt(o, 's', isTime) || !opt(o, 'ms', isWalkMs) || !opt(o, 'via', isVia) || !opt(o, 'f', oneOf(FACES)) || !opt(o, 'b', isBall)) return null;
       return {
         kind: 'walk', to: o.to, ...(o.at !== undefined ? { at: o.at as number } : {}), ...(o.from !== undefined ? { from: o.from as Pt } : {}),
         ...(o.via !== undefined ? { via: o.via as Pt[] } : {}), ...(o.s !== undefined ? { s: o.s as number } : {}), ...(o.ms !== undefined ? { ms: o.ms as number } : {}),
-        ...(o.f !== undefined ? { f: o.f as Face } : {})
+        ...(o.f !== undefined ? { f: o.f as Face } : {}), ...(o.b !== undefined ? { b: o.b as string } : {})
       };
     }
+    case 'roll':
+      if (lax) o = laxOf(o, WORLD_X, WORLD_Z, ['at'], {});
+      if (!isBall(o.id) || !isWorldPt(o.at) || !isInt(o.s, 0, 100) || !oneOf(ROLL_ENDS)(o.end)) return null;
+      return { kind: 'roll', id: o.id, at: o.at, s: o.s as number, end: o.end };
     case 'act':
       if (!oneOf(ACTS)(o.act) || !opt(o, 'id', isId) || !opt(o, 'at', isTime) || !opt(o, 'pt', isWorldPt)) return null;
       return { kind: 'act', act: o.act, ...(o.id !== undefined ? { id: o.id as string } : {}), ...(o.at !== undefined ? { at: o.at as number } : {}), ...(o.pt !== undefined ? { pt: o.pt as Pt } : {}) };
@@ -801,9 +816,9 @@ export const isAcked = (i: Intent): boolean => isStored(i) || i.kind === 'highfi
 export const isLayoutIntent = (i: Intent): boolean => i.kind === 'decor' && (i.sc === 'o' || i.sc === 'c' || i.sc === 'r' || i.sc === 'h');
 
 /** Whether the room keeps an intent in the day's world (replayed to a phone that opens later): the shared world's
- *  changes (not the layout's) and each person's last walk (where their villager stands). */
+ *  changes (not the layout's), each person's last walk (where their villager stands) and each snowball's last roll. */
 export const isStored = (i: Intent): boolean =>
-  i.kind === 'world' || (i.kind === 'decor' && !isLayoutIntent(i)) || i.kind === 'pick' || i.kind === 'put' || i.kind === 'shake' || i.kind === 'walk' || (i.kind === 'catch' && i.id !== undefined) || i.kind === 'sg';
+  i.kind === 'world' || (i.kind === 'decor' && !isLayoutIntent(i)) || i.kind === 'pick' || i.kind === 'put' || i.kind === 'shake' || i.kind === 'walk' || i.kind === 'roll' || (i.kind === 'catch' && i.id !== undefined) || i.kind === 'sg';
 
 /** What an intent claims for the day, if anything: a critter (by its shared id), a thing on the ground, a thing put
  *  down. The first claim the relay hears wins; a later one of the same key is dropped (never relayed, never kept). */

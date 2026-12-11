@@ -941,6 +941,32 @@ describe('the shared world (docs/backend.md#shared-world)', () => {
     expect(b3.sent.filter((m) => m.kind === 'walk' && (m as { who: string }).who === 'A').map((m) => (m as { to: unknown }).to)).toEqual([[140, 540]]);
   });
 
+  it('a snowball\'s roll: relayed, acked, the last of each ball kept for the day (anyone\'s), gone with the day', () => {
+    const a = join(KEY_A);
+    const b = join(KEY_B);
+    const g = join(KEY_C);
+    say(a, { kind: 'roll', id: 'sb1', at: [100, 500], s: 20, end: 'ok', c: 1 });
+    expect(b.sent.at(-1)).toMatchObject({ kind: 'roll', id: 'sb1', at: [100, 500], s: 20, end: 'ok', who: 'A' });
+    expect(a.sent.at(-1)).toMatchObject({ kind: 'ack', c: 1, ok: true });
+    now += 100;
+    say(g, { kind: 'roll', id: 'sb2', at: [200, 600], s: 0, end: 'broke', c: 1 });
+    now += 100;
+    say(b, { kind: 'roll', id: 'sb1', at: [140, 520], s: 35, end: 'stop', c: 1 });
+    // a resend of a kept one is acked again, not relayed twice
+    const heard = b.sent.length;
+    say(g, { kind: 'roll', id: 'sb2', at: [200, 600], s: 0, end: 'broke', c: 1 });
+    expect(g.sent.at(-1)).toMatchObject({ kind: 'ack', c: 1, ok: true });
+    expect(b.sent.length).toBe(heard);
+    const rolls = (saved.at(-1) as { kind: string; id?: string; who: string }[]).filter((e) => e.kind === 'roll');
+    expect(rolls.map((e) => [e.id, e.who])).toEqual([['sb2', 'G'], ['sb1', 'B']]);
+    const a2 = join(KEY_A, 0);
+    expect(a2.sent.filter((m) => m.kind === 'roll').map((m) => (m as { id: string; at: unknown }).at)).toEqual([[200, 600], [140, 520]]);
+    // a new Tokyo day starts with no balls rolled (the walks carried in, never a roll)
+    now = Date.UTC(2026, 10, 1, 15);
+    const b2 = join(KEY_B, now - 1);
+    expect(b2.kinds().filter((k) => k === 'roll')).toEqual([]);
+  });
+
   it('a walk outlasts a busy day: past RING_MAX the oldest other change goes, never a walk', () => {
     const a = join(KEY_A);
     say(a, { kind: 'walk', to: [100, 500] });

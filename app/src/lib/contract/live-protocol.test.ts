@@ -396,6 +396,25 @@ describe('live protocol: a high-five (v2, the relay only)', () => {
   });
 });
 
+describe('live protocol: snowballs (roll, a walk\'s b)', () => {
+  it('a roll is a ball, where it rests, its size and how it ended; the room keeps it', () => {
+    const r = { kind: 'roll', id: 'sb1', at: [250, 340], s: 42, end: 'ok' };
+    expect(parseClient(j({ ...r, c: 3, extra: 1 }))).toEqual({ v: 3, c: 3, ...r });
+    expect(parseServer(j({ ...r, who: 'G', t: 9 }))).toEqual({ v: 3, ...r, who: 'G', t: 9 });
+    expect(isStored(r as never)).toBe(true);
+    expect(isAcked(r as never)).toBe(true);
+    expect(claimOf(r as never)).toBeNull();
+    for (const bad of [{ id: 'sb3' }, { id: 'x' }, { s: 101 }, { s: 1.5 }, { end: 'gone' }, { at: [1.5, 2] }, { at: undefined }]) expect(parseClient(j({ ...r, ...bad })), JSON.stringify(bad)).toBeNull();
+    // a page reads a newer one's point past the extent at its edge
+    expect(parseServer(j({ ...r, at: [WORLD_X[1] + 50, 0], who: 'A', t: 9 }))).toMatchObject({ at: [WORLD_X[1], 0] });
+  });
+  it('a walk may name the ball it pushes; a bad one refuses it at the relay, a page reads the walk without it', () => {
+    expect(parseClient(j({ kind: 'walk', to: [1, 2], b: 'sb2' }))).toEqual({ v: 3, kind: 'walk', to: [1, 2], b: 'sb2' });
+    expect(parseClient(j({ kind: 'walk', to: [1, 2], b: 'sb9' }))).toBeNull();
+    expect(parseServer(j({ kind: 'walk', to: [1, 2], b: 'sb9', who: 'B', t: 4 }))).toEqual({ v: 3, kind: 'walk', to: [1, 2], who: 'B', t: 4 });
+  });
+});
+
 describe('live protocol: a music stage (`music`, docs/sound-sync.md)', () => {
   const at = 1_793_000_000_000;
   it('a start (song, length, a room stereo its piece) or a stop, acked, never kept in the ring, the guest may send it', () => {

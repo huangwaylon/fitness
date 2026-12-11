@@ -39,6 +39,10 @@ const REVS: Record<number, { fp: string; note: string }> = {
   4: {
     fp: 'aa9dcf98297e',
     note: 'no wire change (2026-12-10, R9c CT-L3): the contract\'s one helper each (ops.ts isInt for `within`, api.ts isWho and Who, guards.ts oneOf, tokyo.ts ZONE_OFFSET_MS and DAY_MS, island.ts\'s ids), cleanSay and cleanViewText one liveText. Every message reads as before; no COMPAT'
+  },
+  5: {
+    fp: '7ac5e85ce61c',
+    note: 'snowballs (2026-12-11, docs/design.md "Snowballs"): `roll` {id, at, s, end}, kept by the room per ball (the last), and a walk\'s `b` (the ball it pushes). An older page drops a `roll` (an unknown kind, live and in the replay) and reads a walk without its `b` (lax: its villager walks as ever, the ball stays put there); it shows no snowballs; no COMPAT'
   }
 };
 

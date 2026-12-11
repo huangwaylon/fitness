@@ -4,14 +4,24 @@
 // the same day, so they show the same island: what is caught or picked up is gone on both, a tree's drops lie on both,
 // each villager stands where its person sent it. Pure: no clock, no storage (store/world.svelte.ts keeps it).
 import type { Who } from '#lib/types.ts';
-import { claimOf, tokyoDayNum, type Drop, type How, type Intent, type Pt, type Target } from '../contract/live-protocol.ts';
+import { claimOf, tokyoDayNum, type Drop, type How, type Intent, type Pt, type RollEnd, type Target } from '../contract/live-protocol.ts';
 import { ISLAND_MAX } from '#lib/contract/island.ts';
 import { fnv1a } from '#lib/random.ts';
 
 type Walk = Extract<Intent, { kind: 'walk' }>;
 
 /** One change to the day: an intent with who made it and when (the relay's clock; my own: my serverNow() at sending). */
-export type DayEvent = Extract<Intent, { kind: 'catch' | 'pick' | 'put' | 'shake' | 'world' | 'walk' | 'act' }> & { who: Who; t: number };
+export type DayEvent = Extract<Intent, { kind: 'catch' | 'pick' | 'put' | 'shake' | 'world' | 'walk' | 'act' | 'roll' }> & { who: Who; t: number };
+
+/** A snowball's last roll (the live `roll`: world/snowball.ts): where it rests, its size (0–100), how it ended, who
+ *  rolled it and when. */
+export interface BallRoll {
+  at: Pt;
+  s: number;
+  end: RollEnd;
+  who: Who;
+  t: number;
+}
 
 /** A claimed critter or thing: who got it, when, what it was (and for a critter how and where). */
 export interface Claim {
@@ -60,9 +70,11 @@ export interface WorldDay {
   woke: Record<string, Who>;
   /** Each person's last walk: where their villager is going (or stands), the very walk when it came with it. */
   walks: Partial<Record<Who, { to: Target; t: number } & Partial<Omit<Walk, 'kind' | 'to' | 'at'>>>>;
+  /** Each snowball's last roll, by its id (the last wins, whoever rolled it). */
+  balls: Record<string, BallRoll>;
 }
 
-export const emptyDay = (day: number): WorldDay => ({ day, claims: {}, puts: {}, shakes: [], watered: {}, wishes: {}, wished: [], walks: {}, woke: {} });
+export const emptyDay = (day: number): WorldDay => ({ day, claims: {}, puts: {}, shakes: [], watered: {}, wishes: {}, wished: [], walks: {}, woke: {}, balls: {} });
 
 /** What folding one event did: `fresh` it changed the day (not a repeat); `beat` an earlier claim of the same thing
  *  by the other person that this one overrides (the relay heard theirs first: I lost the race), or null. */
@@ -152,6 +164,13 @@ export function apply(d: WorldDay, e: DayEvent, me: Who | null, row = false): Ap
       d.walks[e.who] = w;
       return { fresh: true, beat: null };
     }
+    case 'roll': {
+      // the last wins (a tie by who); the same roll again (a replay of mine, stamped by the relay) changes nothing
+      const was = d.balls[e.id];
+      if (was && (was.t > e.t || (was.t === e.t && was.who >= e.who) || (was.who === e.who && was.end === e.end && was.s === e.s && was.at[0] === e.at[0] && was.at[1] === e.at[1]))) return SAME;
+      d.balls[e.id] = { at: e.at, s: e.s, end: e.end, who: e.who, t: e.t };
+      return { fresh: true, beat: null };
+    }
     default:
       // an act only plays (the partner's villager walks there with the tool): nothing to keep
       return { fresh: true, beat: null };
@@ -171,7 +190,8 @@ export function canonical(d: WorldDay): string {
     watered: sorted(d.watered),
     wishes: sorted(d.wishes).map(([k, w]) => [k, w.A ?? 0, w.B ?? 0]),
     walks: (['A', 'B'] as const).map((w) => d.walks[w]?.to ?? null),
-    woke: sorted(d.woke)
+    woke: sorted(d.woke),
+    balls: sorted(d.balls).map(([k, b]) => [k, b.at[0], b.at[1], b.s, b.end])
   });
 }
 /** A short hash of a string (FNV-1a, 32 bits, hex): the two-phone checks compare these. */
@@ -221,6 +241,8 @@ export interface DayRow {
   wishes: Record<string, number>;
   /** Where their villager stands, if they sent it somewhere. */
   at?: Pt;
+  /** The snowballs they rolled last: [ball, x, z, size or −1 broken there, when] (contract/island.ts). */
+  snow?: [string, number, number, number, number][];
 }
 
 /** A row's id at most this long (contract/island.ts): a catch's claim longer than that stays off the row. */
@@ -238,6 +260,8 @@ export function rowOf(d: WorldDay, who: Who): DayRow {
   };
   const walk = d.walks[who];
   if (walk && Array.isArray(walk.to)) row.at = walk.to as Pt;
+  const snow = Object.entries(d.balls).filter(([, b]) => b.who === who).map(([id, b]) => [id, b.at[0], b.at[1], b.end === 'broke' ? -1 : b.s, Math.round(b.t)] as [string, number, number, number, number]);
+  if (snow.length) row.snow = snow.slice(-ISLAND_MAX.snow);
   return row;
 }
 
@@ -256,4 +280,6 @@ export function applyRow(d: WorldDay, row: DayRow, who: Who, t: number, me: Who 
     w[who] = Math.max(w[who] ?? 0, n);
   }
   if (row.at && !d.walks[who]) d.walks[who] = { to: row.at, t };
+  // a roll the relay didn't bring (its own time: the last wins across both people's rows and the relay's)
+  for (const [id, x, z, s, ts] of row.snow ?? []) apply(d, { kind: 'roll', id, at: [x, z], s: Math.max(0, s), end: s < 0 ? 'broke' : 'ok', who, t: ts }, me);
 }

@@ -859,13 +859,14 @@ export class RoomCore<S extends Sock> {
     return true;
   }
 
-  /** Keep a change the world took (admit) in the day's world. A walk replaces its person's last one; past RING_MAX the
+  /** Keep a change the world took (admit) in the day's world. A walk replaces its person's last one, a snowball's roll
+   *  that ball's last (whoever rolled it: the last wins, 2026-12-11); past RING_MAX the
    *  oldest earlier change that claims nothing and isn't a walk goes (else the oldest that isn't a walk: its claim
    *  stays in the day's claims, saveDay); never `e` itself (a ring full of claims dropped a watering as it was kept:
    *  relayed live, never replayed, 2026-11-20). */
   private keep(e: Kept): void {
     const ring = this.fresh();
-    const rest = e.kind === 'walk' ? ring.filter((x) => !(x.kind === 'walk' && x.who === e.who)) : [...ring];
+    const rest = e.kind === 'walk' ? ring.filter((x) => !(x.kind === 'walk' && x.who === e.who)) : e.kind === 'roll' ? ring.filter((x) => !(x.kind === 'roll' && x.id === e.id)) : [...ring];
     while (rest.length >= RING_MAX) {
       const i = rest.findIndex((x) => x.kind !== 'walk' && !claimOf(x));
       rest.splice(i >= 0 ? i : Math.max(0, rest.findIndex((x) => x.kind !== 'walk')), 1);

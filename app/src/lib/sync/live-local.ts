@@ -82,7 +82,7 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
     const c = claim(m);
     if (c && l.log.some((x) => claim(x) === c)) return false;
     if (m.kind === 'shake' && m.drop === 'nest' && l.log.some((x) => x.kind === 'shake' && x.drop === 'nest' && x.tree === m.tree && m.t - x.t < NEST_GAP_MS)) return false;
-    const log = m.kind === 'walk' ? l.log.filter((x) => !(x.kind === 'walk' && x.who === m.who)) : l.log;
+    const log = m.kind === 'walk' ? l.log.filter((x) => !(x.kind === 'walk' && x.who === m.who)) : m.kind === 'roll' ? l.log.filter((x) => !(x.kind === 'roll' && x.id === m.id)) : l.log;
     writeJson(localKV(), DEMO.relay, { day: l.day, log: [...log, m].slice(-MAX) });
     return true;
   };
@@ -139,8 +139,9 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
   const relog = (m: Relayed) => {
     const l = read();
     if (l.day !== tokyoDayNum(m.t) || l.log.some((x) => x.who === m.who && x.t === m.t && x.kind === m.kind)) return;
-    const log = m.kind === 'walk' ? l.log.filter((x) => !(x.kind === 'walk' && x.who === m.who && x.t < m.t)) : l.log;
+    const log = m.kind === 'walk' ? l.log.filter((x) => !(x.kind === 'walk' && x.who === m.who && x.t < m.t)) : m.kind === 'roll' ? l.log.filter((x) => !(x.kind === 'roll' && x.id === m.id && x.t < m.t)) : l.log;
     if (m.kind === 'walk' && log.some((x) => x.kind === 'walk' && x.who === m.who)) return; // a newer walk is there
+    if (m.kind === 'roll' && log.some((x) => x.kind === 'roll' && x.id === m.id)) return; // a newer roll of it is there
     writeJson(localKV(), DEMO.relay, { day: l.day, log: [...log, m].sort((x, y) => x.t - y.t).slice(-MAX) });
   };
   /** When each other tab left (its bye, or its last hello when it went quiet; at the start, the tabs' own record of

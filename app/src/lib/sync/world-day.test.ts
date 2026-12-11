@@ -312,6 +312,29 @@ describe('the shared day: two phones on the relay', () => {
     expect(caught(b, 'fresh:99')).toMatchObject({ who: 'A', what: 'koi', how: 'net' });
   });
 
+  it('a snowball\'s last roll wins on both phones (whoever rolled it), the day row backs it up', () => {
+    const { A, B, tick } = island();
+    A.open();
+    B.open();
+    A.act({ kind: 'roll', id: 'sb1', at: [100, 500], s: 20, end: 'ok' });
+    tick();
+    B.act({ kind: 'roll', id: 'sb1', at: [130, 520], s: 30, end: 'stop' });
+    B.act({ kind: 'roll', id: 'sb2', at: [300, 700], s: 10, end: 'broke' });
+    A.drain();
+    B.drain();
+    expect(canonical(A.day)).toBe(canonical(B.day));
+    expect(A.day.balls.sb1).toMatchObject({ at: [130, 520], s: 30, end: 'stop', who: 'B' });
+    // my own roll heard back (the replay of a phone that lost its record) is no news
+    expect(apply(A.day, { kind: 'roll', id: 'sb1', at: [130, 520], s: 30, end: 'stop', who: 'B', t: T0 + 50 }, 'A').fresh).toBe(false);
+    // the row: each ball the person rolled last, a broken one as −1; folded back on a phone that has nothing
+    const row = rowOf(B.day, 'B');
+    expect(row.snow).toEqual([['sb1', 130, 520, 30, T0 + 1], ['sb2', 300, 700, -1, T0 + 1]]);
+    expect(rowOf(A.day, 'A').snow).toBeUndefined();
+    const fresh = emptyDay(DAY);
+    applyRow(fresh, row, 'B', T0 + 9, 'A');
+    expect(fresh.balls).toEqual({ sb1: { at: [130, 520], s: 30, end: 'ok', who: 'B', t: T0 + 1 }, sb2: { at: [300, 700], s: 0, end: 'broke', who: 'B', t: T0 + 1 } });
+  });
+
   it('ignores another day’s changes, and repeats', () => {
     const d = emptyDay(DAY);
     expect(apply(d, { kind: 'pick', id: 'w1', what: 'weed', who: 'A', t: dayStart(DAY) - 1 }, 'B').fresh).toBe(false);

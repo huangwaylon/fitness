@@ -35,7 +35,7 @@ interface WorldNews {
 }
 
 type Shared = Extract<Intent, { kind: DayEvent['kind'] }>;
-const KINDS = new Set<string>(['catch', 'pick', 'put', 'shake', 'world', 'walk', 'act']);
+const KINDS = new Set<string>(['catch', 'pick', 'put', 'shake', 'world', 'walk', 'act', 'roll']);
 const isDayEvent = (m: Relayed): m is Relayed & DayEvent => KINDS.has(m.kind);
 
 /** A sheet's island row (model/state.ts islandDays). */
@@ -501,7 +501,8 @@ function rowLacks(rec: DayRow | undefined, mine: DayRow): boolean {
     mine.puts.some((p) => !puts.has(p[0])) ||
     mine.shakes.some((s) => !shakes.has(`${s[0]}|${s[2]}`)) ||
     mine.watered.some((x) => !watered.has(x)) ||
-    Object.entries(mine.wishes).some(([day, n]) => (rec?.wishes[day] ?? 0) < n)
+    Object.entries(mine.wishes).some(([day, n]) => (rec?.wishes[day] ?? 0) < n) ||
+    (mine.snow ?? []).some((b) => !rec?.snow?.some((r) => r[0] === b[0] && r[4] >= b[4]))
   );
 }
 

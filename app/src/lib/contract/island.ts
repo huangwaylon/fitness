@@ -10,6 +10,8 @@ import type { LocalDate } from '../types.ts';
 import { isInt } from './ops.ts';
 import { nextDay, prevDay } from './tokyo.ts';
 import { WORLD_X, WORLD_Z } from './layout.ts';
+/** The snowballs' ids (two a day: world/snowball.ts), the live protocol's too. */
+export const BALL_ID = /^sb[12]$/;
 
 export interface IslandDayData {
   date: LocalDate;
@@ -26,10 +28,13 @@ export interface IslandDayData {
   wishes: Record<string, number>;
   /** Where their villager stands, if they sent it somewhere. */
   at?: [number, number];
+  /** (2026-12-11) The snowballs they last rolled (world/snowball.ts, the live `roll`): [ball id, x, z, size 0–100 or −1
+   *  broken there, when (ms)]. */
+  snow?: [string, number, number, number, number][];
 }
 
 /** Caps that keep a row well under the event data limit (20,000 characters): a busy day is a few dozen of each. */
-export const ISLAND_MAX = { taken: 400, puts: 60, shakes: 120, watered: 160, wishes: 4 } as const;
+export const ISLAND_MAX = { taken: 400, puts: 60, shakes: 120, watered: 160, wishes: 4, snow: 4 } as const;
 
 /** A world thing's id (a node, a find, a flower: the live protocol's too). */
 export const WORLD_ID = /^[\w:.-]{1,32}$/;
@@ -55,17 +60,21 @@ export function mergeIslandDay(held: IslandDayData, sent: IslandDayData): Island
   const mornings = Object.keys(wishes).sort().slice(-ISLAND_MAX.wishes);
   const watered = [...held.watered.filter((id) => !sent.watered.includes(id)), ...sent.watered].slice(-ISLAND_MAX.watered);
   const at = sent.at ?? held.at;
-  return { ...sent, watered, wishes: Object.fromEntries(mornings.map((k) => [k, wishes[k]])), ...(at ? { at } : {}) };
+  // each ball's latest roll of either row
+  const balls = new Map<string, NonNullable<IslandDayData['snow']>[number]>();
+  for (const b of [...(held.snow ?? []), ...(sent.snow ?? [])]) if (!balls.has(b[0]) || balls.get(b[0])![4] <= b[4]) balls.set(b[0], b);
+  const snow = [...balls.values()].slice(-ISLAND_MAX.snow);
+  return { ...sent, watered, wishes: Object.fromEntries(mornings.map((k) => [k, wishes[k]])), ...(at ? { at } : {}), ...(snow.length ? { snow } : {}) };
 }
 
 /**
- * An `island`'s data: `{date, taken, puts, shakes, watered, wishes, at?}` and nothing else, a real date (when `today`,
+ * An `island`'s data: `{date, taken, puts, shakes, watered, wishes, at?, snow?}` and nothing else, a real date (when `today`,
  * the server's Tokyo date, is given: yesterday, today or tomorrow, the days the record keeps, relay/src/store.ts
  * islandPrune), within ISLAND_MAX, each entry well-formed.
  */
 export function isIslandDay(d: Record<string, unknown>, today?: LocalDate): d is Record<string, unknown> & IslandDayData {
   const keys = Object.keys(d);
-  if (keys.some((k) => !['date', 'taken', 'puts', 'shakes', 'watered', 'wishes', 'at'].includes(k))) return false;
+  if (keys.some((k) => !['date', 'taken', 'puts', 'shakes', 'watered', 'wishes', 'at', 'snow'].includes(k))) return false;
   if (!isLocalDate(d.date) || (today && (d.date > nextDay(today) || d.date < prevDay(today)))) return false;
   if (!list(d.taken, ISLAND_MAX.taken, (v) => typeof v === 'string' && WORLD_ID.test(v))) return false;
   if (!list(d.puts, ISLAND_MAX.puts, (v) => Array.isArray(v) && v.length === 4 && typeof v[0] === 'string' && WORLD_ID.test(v[0]) && typeof v[1] === 'string' && WORLD_WHAT.test(v[1]) && isPt([v[2], v[3]]))) return false;
@@ -73,5 +82,6 @@ export function isIslandDay(d: Record<string, unknown>, today?: LocalDate): d is
   if (!list(d.watered, ISLAND_MAX.watered, (v) => typeof v === 'string' && WORLD_ID.test(v))) return false;
   if (!isRec(d.wishes) || Object.keys(d.wishes).length > ISLAND_MAX.wishes) return false;
   for (const [k, n] of Object.entries(d.wishes)) if (!isLocalDate(k) || !isInt(n, 1, 99)) return false;
+  if (d.snow !== undefined && !list(d.snow, ISLAND_MAX.snow, (v) => Array.isArray(v) && v.length === 5 && typeof v[0] === 'string' && BALL_ID.test(v[0]) && isPt([v[1], v[2]]) && isInt(v[3], -1, 100) && isInt(v[4], 0, 1e14))) return false;
   return d.at === undefined || isPt(d.at);
 }
