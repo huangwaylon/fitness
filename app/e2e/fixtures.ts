@@ -37,6 +37,20 @@ export const press = (l: Locator, project: string) => l[howOf(project)]();
 /** Every test's scene clock unless its URL has a `?date=` (Tokyo time): a Wednesday, clear all day, no event. */
 export const PINNED_DATE = '2026-11-04T12:00';
 
+/** An event of the demo's record as the writes keep it (a find, a catch, a buy…): its type, data and who, at `at` ms
+ *  (else 09:00 on the seeded day, a ms apart). */
+export type DemoSeed = readonly [type: string, data: object, who: 'A' | 'B' | 'G', at?: number];
+/** The demo's record of `day` seeded before the page loads, once (a reload keeps what the page wrote since);
+ *  `emptyRoom`: the tent's room emptied at every load. */
+export const seedDemo = (page: Page, day: string, events: readonly DemoSeed[], { emptyRoom = false } = {}) =>
+  page.addInitScript(([day, list, emptyRoom]) => {
+    if (emptyRoom) localStorage.removeItem('island-demo.tent');
+    if (localStorage.getItem('island-demo.events')) return;
+    const at = Date.parse(`${day}T09:00:00+09:00`);
+    const rows = list.map(([type, data, person, t], i) => ({ id: `seed-${i}`, type, data, queuedAt: t ?? at + i, tries: 0, nextAt: 0, ackedAt: t ?? at + i, person }));
+    localStorage.setItem('island-demo.events', JSON.stringify({ day, events: rows }));
+  }, [day, events, emptyRoom] as const);
+
 /** The clock of the tests' own stand-in relay (liveRoom.ts, record.ts) and of the phones on it: from PINNED_DATE
  *  (Tokyo) on as the time goes. A phone and its relay agree on the time (its day, its tickets, the room's replay of the
  *  day), so a phone on it (`device(context)`) has its device clock there too (Date shifted, the scene clock on it with

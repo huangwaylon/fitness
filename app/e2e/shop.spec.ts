@@ -4,21 +4,14 @@
 // piece in my もようがえ; the guest's pocket and かいがら its own; overselling and overspending refused. On `?demo` (no
 // backend): the demo's events in localStorage, as a catch writes them. In by its door and back out: positions.spec
 // (both islands).
-import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, seedDemo, test, type DemoSeed, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const DATE = PINNED_DATE;
 const Q = `?demo&date=${DATE}`;
-type Seed = [type: string, data: object, who: 'A' | 'B' | 'G'];
 /** The demo's events (as a catch, a sell or a buy writes them). */
-const seed = (page: Page, events: Seed[]) =>
-  page.addInitScript((list) => {
-    if (localStorage.getItem('island-demo.events')) return;
-    const at = Date.parse('2026-11-04T09:00:00+09:00');
-    const rows = list.map(([type, data, person], i) => ({ id: `seed-${i}`, type, data, queuedAt: at + i, tries: 0, nextAt: 0, ackedAt: at + i, person }));
-    localStorage.setItem('island-demo.events', JSON.stringify({ day: '2026-11-04', events: rows }));
-  }, events);
+const seed = (page: Page, events: DemoSeed[]) => seedDemo(page, '2026-11-04', events);
 const shells = async (page: Page) => Number(await page.locator('[data-shop]').getAttribute('data-shells'));
 const stock = (page: Page) => page.locator('[data-shop-stock] [data-shop-item]');
 /** The first piece of the day's stock whose price is `ok`: its code and price. */
@@ -28,7 +21,7 @@ const pieceOf = async (page: Page, ok: (price: number) => boolean): Promise<[str
   return all.find(([, p]) => ok(p))!;
 };
 const SHOTS = process.env.SHOTS;
-const tally = (counts: Record<string, number>, who: 'A' | 'B' | 'G' = 'A'): Seed => ['tally', { date: '2026-11-04', counts }, who];
+const tally = (counts: Record<string, number>, who: 'A' | 'B' | 'G' = 'A'): DemoSeed => ['tally', { date: '2026-11-04', counts }, who];
 /** The counter's list over the room (as a tap on the twins: the 3D tests tap them), on うる or かう. */
 const openList = async (page: Page, tab: 'sell' | 'buy') => {
   await page.waitForFunction(() => !!(window as unknown as { __shop?: object }).__shop);
@@ -241,7 +234,7 @@ test('an empty pocket: うる says it’s empty, no 売る bar; かう has the d
 const banner = (page: Page) => page.locator('.banner[role="status"]');
 const confirmSheet = (page: Page) => page.locator('[data-shop-confirm]');
 /** `v` かいがら of mine (sea bass caught and sold), for 全部買う. */
-const funds = (v: number, who: 'A' | 'G' = 'A'): Seed[] => [tally({ 'fish:sea-bass': 999 }, who), ['sell', { species: 'fish:sea-bass', n: 999, v }, who]];
+const funds = (v: number, who: 'A' | 'G' = 'A'): DemoSeed[] => [tally({ 'fish:sea-bass': 999 }, who), ['sell', { species: 'fish:sea-bass', n: 999, v }, who]];
 
 test('全部売る: the line says what all of it comes to; its confirm counts, totals and keeps the starts; キャンセル sells nothing; then all of it at once, one 取り消す', async ({ page }) => {
   await seed(page, [tally({ 'fish:whale-shark': 2, 'goods:wood': 30, 'bug:tarantula': 1, 'fish:koi': 1 }),

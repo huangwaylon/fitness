@@ -3,7 +3,7 @@
 // room chip (its plaque's name, what's on show in the room of what it holds, the last day's new finds; hidden at the
 // eyes); the NEW tags and the hall plaques' dots; an exhibit's card docked clear of it, and any tap off it only closing
 // it; a doorway's dip closing every balloon.
-import { expect, test, type Page } from './fixtures.ts';
+import { expect, seedDemo, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 // (an afternoon: three or four in the museum)
@@ -17,12 +17,7 @@ const open = async (page: Page, url = MUSEUM) => {
 const putAt = (page: Page, name: string) => page.evaluate(`window.__museum.spot(${JSON.stringify(name)}).then(([x, z]) => window.__museum.put(x, z))`);
 const still = (page: Page) => expect.poll(() => mu<boolean>(page, 'still()'), { timeout: 15_000 }).toBe(true);
 const seed = (page: Page, finds: [kind: 'fish' | 'bug' | 'sea' | 'fossil' | 'item', id: string, who: 'A' | 'B' | 'G'][]) =>
-  page.addInitScript((list) => {
-    if (localStorage.getItem('island-demo.events')) return;
-    const at = Date.parse('2026-11-04T09:00:00+09:00');
-    const events = list.map(([kind, id, person], i) => ({ id: `seed-${i}`, type: 'find', data: { kind, id }, queuedAt: at + i, tries: 0, nextAt: 0, ackedAt: at + i, person }));
-    localStorage.setItem('island-demo.events', JSON.stringify({ day: '2026-11-04', events }));
-  }, finds);
+  seedDemo(page, '2026-11-04', finds.map(([kind, id, who]) => ['find', { kind, id }, who]));
 const ROOMS = ['hall', 'bug', 'fish', 'F1', 'F2', 'F3', 'G1', 'G2'];
 
 /** A room with a visitor standing still in it (my villager put at its way in), and that visitor. */

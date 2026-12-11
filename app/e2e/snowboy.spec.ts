@@ -3,7 +3,7 @@
 // 「ぼく、 かんぺき！」) and a large snowflake into my pocket. The days after a perfect one, talking to him gives one more a
 // day; he melts a stage a day and is gone on the fourth. A perfect one gives his builder NH's next Frozen piece in
 // もようがえ (tent/frozen.ts). Pinned to a winter day (seeded spawns), the demo's.
-import { expect, test, type Page } from './fixtures.ts';
+import { expect, seedDemo, test, type DemoSeed, type Page } from './fixtures.ts';
 import { camTo, islandUp, loaded3d, quiet, tapAt, tapWorld, w3 } from './island.ts';
 import { shot } from './shots.ts';
 import { openRoom, tentStill } from './rooms.ts';
@@ -18,15 +18,8 @@ const boys = (page: Page) => w3(page, (w) => w.snowboys());
 const hook = <T,>(page: Page, fn: (w: W, a: unknown) => T, a?: unknown) =>
   page.evaluate(([f, a]) => new Function('w', 'a', `return (${f})(w, a)`)((window as unknown as { __world: W }).__world, a), [fn.toString(), a] as const) as Promise<T>;
 const r = (s: number) => 4 + 14 * s;
-type Seed = [type: string, data: object, who: 'A' | 'B' | 'G'];
 /** The demo's record on `day` (its events reset each day). */
-const seed = (page: Page, day: string, events: Seed[]) =>
-  page.addInitScript(([day, list]) => {
-    if (localStorage.getItem('island-demo.events')) return;
-    const at = Date.parse(`${day}T09:00:00+09:00`);
-    const rows = list.map(([type, data, person], i) => ({ id: `seed-${i}`, type, data, queuedAt: at + i, tries: 0, nextAt: 0, ackedAt: at + i, person }));
-    localStorage.setItem('island-demo.events', JSON.stringify({ day, events: rows }));
-  }, [day, events] as const);
+const seed = (page: Page, day: string, events: DemoSeed[]) => seedDemo(page, day, events);
 const sent = (page: Page, type: string) => page.evaluate((type) => (JSON.parse(localStorage.getItem('island-demo.events') ?? '{"events":[]}').events as { id: string; type: string; data: Record<string, unknown> }[])
   .filter((e) => e.type === type && !e.id.startsWith('seed-')).map((e) => e.data), type);
 const PERFECT = (d: string, at: [number, number]) => ({ id: `sb-${d}`, d, at, b: 100, h: 90, perfect: true });

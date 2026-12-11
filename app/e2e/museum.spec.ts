@@ -1,7 +1,7 @@
 // The museum (docs/design.md "The museum"): its inside (the hall and its wings) with every fish, bug, sea creature and
 // fossil anyone has found and every genuine artwork a present has held on show, an exhibit's card. In by its door and
 // back out: positions.spec (both islands), leaks.spec.
-import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, seedDemo, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 import { balloonState, expectWhole } from './balloon.ts';
 
@@ -47,12 +47,7 @@ const open = async (page: Page, url = MUSEUM) => {
 /** The demo's finds: these fish, bugs, sea creatures, fossils and artworks (a present's `item`) found by these people
  *  (as a catch, a dig or a present writes them). */
 const seed = (page: Page, finds: [kind: 'fish' | 'bug' | 'sea' | 'fossil' | 'item', id: string, who: 'A' | 'B' | 'G'][]) =>
-  page.addInitScript((list) => {
-    if (localStorage.getItem('island-demo.events')) return;
-    const at = Date.parse('2026-11-04T09:00:00+09:00');
-    const events = list.map(([kind, id, person], i) => ({ id: `seed-${i}`, type: 'find', data: { kind, id }, queuedAt: at + i, tries: 0, nextAt: 0, ackedAt: at + i, person }));
-    localStorage.setItem('island-demo.events', JSON.stringify({ day: '2026-11-04', events }));
-  }, finds);
+  seedDemo(page, '2026-11-04', finds.map(([kind, id, who]) => ['find', { kind, id }, who]));
 
 test('a tap on the floor walks there, through the hall into a wing', async ({ page }) => {
   await open(page);

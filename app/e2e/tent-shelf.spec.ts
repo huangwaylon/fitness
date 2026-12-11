@@ -2,7 +2,7 @@
 // 絞り込み, ★ お気に入り (the record's `pref tentFavs`), NEW on what just came, a piece placed from a filtered view, the tab
 // and the sort kept on the phone, the filters while the page is; with taps, in WebKit and Chromium at 393 × 659. And a
 // thousand owned pieces (frame timings: tent-shelf-perf.spec.ts, on demand). Shots: SHOTS=dir.
-import { expect, test, type Page } from './fixtures.ts';
+import { expect, seedDemo, test, type DemoSeed, type Page } from './fixtures.ts';
 import { openRoom, roomUp, tentStill } from './rooms.ts';
 import base from '../src/lib/components/tent/items.json' with { type: 'json' };
 import more from '../src/lib/components/tent/more.json' with { type: 'json' };
@@ -13,18 +13,11 @@ const SHOTS = process.env.SHOTS;
 
 test.use({ viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
 
-type Seed = [type: string, data: object, who: 'A' | 'B' | 'G', at: number];
 /** The demo's events (finds as a balloon writes them), the room empty; `at` ms each. */
-const seed = (page: Page, events: Seed[]) =>
-  page.addInitScript(([day, list]) => {
-    localStorage.removeItem('island-demo.tent');
-    if (localStorage.getItem('island-demo.events')) return;
-    const rows = list.map(([type, data, person, at], i) => ({ id: `seed-${i}`, type, data, queuedAt: at, tries: 0, nextAt: 0, ackedAt: at, person }));
-    localStorage.setItem('island-demo.events', JSON.stringify({ day, events: rows }));
-  }, [DAY, events] as const);
+const seed = (page: Page, events: DemoSeed[]) => seedDemo(page, DAY, events, { emptyRoom: true });
 const at = (daysAgo: number, i = 0) => Date.parse(`${DAY}T09:00:00+09:00`) - daysAgo * 86_400_000 + i * 1000;
 /** A find of a catalogue piece `code` (its ずかん id), `daysAgo`. */
-const find = (code: string, daysAgo: number, i = 0): Seed => ['find', { kind: 'item', id: ITEMS[code].cat }, 'A', at(daysAgo, i)];
+const find = (code: string, daysAgo: number, i = 0): DemoSeed => ['find', { kind: 'item', id: ITEMS[code].cat }, 'A', at(daysAgo, i)];
 
 async function openTray(page: Page) {
   await page.goto(`tent?demo&date=${DAY}T12:00`);
@@ -122,10 +115,10 @@ test('kinds, search, sort, ★, NEW, a filtered pick placed, the tray remembered
 
 
 /** ~1,000 owned pieces: every find with a model and every critter's tank, found over the last 20-30 days. */
-function manyFinds(): Seed[] {
+function manyFinds(): DemoSeed[] {
   const mine = Object.keys(ITEMS).filter((c) => ITEMS[c].cat && !ITEMS[c].starter);
   const tanks = Object.keys(ITEMS).filter((c) => ITEMS[c].cr);
-  return [...mine.map((c, i) => find(c, 20 - (i % 20), i)), ...tanks.map((c, i): Seed => {
+  return [...mine.map((c, i) => find(c, 20 - (i % 20), i)), ...tanks.map((c, i): DemoSeed => {
     const [kind, id] = ITEMS[c].cr!.split(':');
     return ['find', { kind, id }, 'A', at(30, i)];
   })];

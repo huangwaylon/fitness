@@ -2,7 +2,7 @@
 // rugs and 306 wallpapers from もようがえ, their pictures and models cut from packs fetched whole (never a Range); a
 // ceiling piece (a find) on 天井, hung over the floor's pieces on a layer of its own; a critter's tank from the ずかん's
 // catch on 生き物; and a piece NH never sells (a gyroid) bought at its made-up price (scripts/shop-prices.ts MADE_UP).
-import { expect, test, type Page } from './fixtures.ts';
+import { expect, seedDemo, test, type DemoSeed, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 import { stockOf, buyPrice } from '../src/lib/contract/stock.ts';
 import base from '../src/lib/components/tent/items.json' with { type: 'json' };
@@ -20,16 +20,8 @@ test.use({ viewport: { width: 393, height: 852 } });
 type Piece = { id: string; item: string; x: number; z: number; f: number };
 type T = { pieces(): Piece[]; surfaces(): { wall: string | null; floor: string | null }; loading(): number; still(): boolean; edit(): { why: string | null } | null };
 const te = <R,>(page: Page, fn: (t: T) => R) => page.evaluate(`(${fn.toString()})(window.__tent)`) as Promise<R>;
-type Seed = [type: string, data: object, who: 'A' | 'B' | 'G'];
 /** The demo's events (as a find, a catch or a buy writes them), the room empty. */
-const seed = (page: Page, day: string, events: Seed[]) =>
-  page.addInitScript(([day, list]) => {
-    localStorage.removeItem('island-demo.tent');
-    if (localStorage.getItem('island-demo.events')) return;
-    const at = Date.parse(`${day}T09:00:00+09:00`);
-    const rows = list.map(([type, data, person], i) => ({ id: `seed-${i}`, type, data, queuedAt: at + i, tries: 0, nextAt: 0, ackedAt: at + i, person }));
-    localStorage.setItem('island-demo.events', JSON.stringify({ day, events: rows }));
-  }, [day, events] as const);
+const seed = (page: Page, day: string, events: DemoSeed[]) => seedDemo(page, day, events, { emptyRoom: true });
 /** The room open, its editing tray up and settled. */
 async function openTent(page: Page, day = '2026-11-04') {
   await page.goto(`tent?demo&date=${day}T12:00`);
