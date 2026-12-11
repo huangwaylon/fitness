@@ -109,7 +109,7 @@
   .cell.none { box-shadow: none; background: color-mix(in srgb, var(--edge) 35%, var(--ctl-off)); }
   /* 前回 ringed; a picked cell outlined */
   .strip .cell.last, .strip .cell.on { outline: 2px solid var(--text); outline-offset: 1px; }
-  .ticks { position: relative; height: 1.3em; font: 700 11px/1.3 var(--font-num); color: var(--text-soft); }
+  .ticks { position: relative; height: 1.3em; font: 700 var(--fs-xs)/1.3 var(--font-num); color: var(--text-soft); }
   .ticks span { position: absolute; translate: -50% 0; white-space: nowrap; }
   .ticks span.last { color: var(--text); }
   /* one row: the line (the counts and 成果, or the picked cell's), 次回 at its end as メニュー's info sits on its row */

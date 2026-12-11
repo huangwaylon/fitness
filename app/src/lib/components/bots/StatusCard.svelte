@@ -43,8 +43,8 @@
   .status.warn { background: var(--warn-soft); }
   .status.bad { background: color-mix(in srgb, var(--c-coral) 24%, var(--card)); }
   .top { display: flex; align-items: center; gap: 8px; min-height: 24px; }
-  .word { font: 700 15px/1.3 var(--font-ui); }
-  .asof { font: 700 13px/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .word { font: 700 var(--fs-body)/1.3 var(--font-ui); }
+  .asof { font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .asof.busy { padding: 0 7px; border-radius: var(--r-pill); background: var(--ctl-off); }
   .act { margin: 0; font: 700 var(--fs-body)/var(--lh) var(--font-ui); color: var(--text); text-wrap: pretty; }
   .say { margin: 0; font-size: var(--fs-s); line-height: var(--lh); font-weight: 700; color: var(--text-soft); text-wrap: pretty; }

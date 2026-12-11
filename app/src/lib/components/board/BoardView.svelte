@@ -297,7 +297,7 @@
   .edge { position: absolute; left: 0; top: 0; width: 0; height: calc(var(--safe-top) + 8px); pointer-events: none; }
   .notes { position: fixed; z-index: 1; }
   .note { position: absolute; padding: 0; border: 0; background: none; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
-  .note:focus-visible { outline: 3px solid #F08A3C; }
+  .note:focus-visible { outline: 3px solid var(--focus); }
   /* at the visible part's foot: just above the keyboard (which covers the home indicator: no safe area then) */
   .bar {
     position: relative; flex: none; margin-top: auto; z-index: 2; padding: 10px var(--side) var(--pad-foot); box-sizing: border-box;

@@ -96,7 +96,7 @@
   /* がんばり on a row (1.5×): the tree popup's yuzu chip */
   .chip {
     flex: none; padding: 2px 6px 3px; border-radius: var(--r-pill); background: var(--c-yuzu); color: var(--c-ink);
-    font: 700 11px/1.1 var(--font-ui); box-shadow: 0 1px 0 var(--c-yuzu-lip);
+    font: 700 var(--fs-xs)/1.1 var(--font-ui); box-shadow: 0 1px 0 var(--c-yuzu-lip);
   }
   .b.zero { color: var(--text-soft); font-weight: 500; }
 </style>

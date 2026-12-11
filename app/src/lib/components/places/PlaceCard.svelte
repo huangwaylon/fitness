@@ -131,7 +131,7 @@
     margin: 0 -12px; padding: 0 6px 2px 14px; background: var(--surface); box-shadow: 0 1px 0 transparent; transition: box-shadow 0.15s;
   }
   .head[data-scrolled] { box-shadow: 0 1px 0 var(--stitch); }
-  .name { margin: 0; font: 700 15px/1.3 var(--font-ui); color: var(--text); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .name { margin: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); color: var(--text); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .body { display: flex; flex-direction: column; gap: 6px; padding: 0 2px; }
   .sub { margin: 0; display: flex; align-items: center; gap: 8px; min-width: 0; font: 600 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .st { min-width: 0; display: flex; white-space: nowrap; }

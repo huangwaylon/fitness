@@ -21,6 +21,7 @@
   import { bare } from '#lib/world/critterBits.ts';
   import { entries, groups, isPresentKind, type Entry, type ZukanKind } from './zukan.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';
+  import LoadError from '#lib/components/ui/LoadError.svelte';
 
   interface Props {
     kind: ZukanKind;
@@ -52,11 +53,16 @@
 
   /** The catalogue's names (their own chunk, the language on screen); the other kinds' come with catch.ts. */
   let namesIn = $state<string | null>(null);
+  /** The names' chunk failed (offline before it was kept): LoadError and もう一度, never nameless tiles alone. */
+  let namesFailed = $state(false);
+  let namesTry = $state(0);
   $effect(() => {
     const locale = i18n.locale;
+    void namesTry;
     if (!isPresentKind(kind)) return;
     let live = true;
-    void loadCatalogNames(locale).then(() => live && (namesIn = locale), () => {});
+    namesFailed = false;
+    void loadCatalogNames(locale).then(() => live && (namesIn = locale), () => live && (namesFailed = true));
     return () => void (live = false);
   });
   const named = $derived(!isPresentKind(kind) || namesIn === i18n.locale);
@@ -133,6 +139,7 @@
   </div>
 
   <div class="zscroll sheet-scroll" data-zukan-grid>
+    {#if namesFailed && !named}<LoadError data-zukan-names-failed onretry={() => namesTry++} />{/if}
     {#each runs as run, i (i)}
       {@const built = run.entries.slice(0, Math.max(0, slice.limit - starts[i]))}
       {#if built.length}
@@ -179,7 +186,7 @@
   .zhead { display: grid; gap: 8px; padding: 10px 14px; }
   .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .top b { font-size: var(--fs-body); white-space: nowrap; }
-  .all { color: var(--leaf-text, #2E8A3E); }
+  .all { color: var(--leaf-text); }
   .hint { margin: 0; color: var(--text-soft); font-weight: 700; font-size: var(--fs-s); line-height: 1.5; }
   .zdetail { display: flex; gap: 10px; align-items: center; padding-top: 8px; border-top: 1.5px dashed var(--stitch); }
   .big { flex: none; line-height: 0; }
@@ -209,6 +216,7 @@
   .zscroll {
     margin: 0 -8px; padding: 10px 8px var(--body-pad); display: flex; flex-direction: column; gap: 12px;
   }
+  .zscroll > :global(.load-error) { flex: none; }
   .set { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 6px 4px -2px; font-size: var(--fs-body); }
   .set b { font-size: var(--fs-s); }
   .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; }
@@ -218,7 +226,7 @@
   }
   button.tile { cursor: pointer; box-shadow: var(--sh-ctl); }
   .tile.on { background: var(--ctl-sel); color: var(--c-ink); }
-  .tile .nm { font-size: .6875rem; font-weight: 700; line-height: 1.25; text-align: center; overflow-wrap: anywhere; word-break: keep-all; }
+  .tile .nm { font-size: var(--fs-xs); font-weight: 700; line-height: 1.25; text-align: center; overflow-wrap: anywhere; word-break: keep-all; }
   /* the count, NH's 「×12」, in the tile's corner */
   .tile .n { position: absolute; top: 4px; right: 6px; font-size: var(--fs-xs); line-height: 1; color: var(--text-soft); }
   .unknown { opacity: .9; }

@@ -139,7 +139,7 @@
   .date { position: relative; }
   .date.on { background: var(--ctl-sel); color: var(--c-ink); }
   /* the native picker's input over the chip's whole 44px hit, unseen (a direct tap opens WebKit's picker) */
-  .date input { position: absolute; inset: -6px -3px; width: calc(100% + 6px); height: calc(100% + 12px); margin: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+  .date input { position: absolute; inset: -6px -3px; width: calc(100% + 6px); height: calc(100% + 12px); margin: 0; padding: 0; border: 0; opacity: 0; font-size: var(--fs-input); cursor: pointer; }
   .time { justify-self: start; min-width: 8em; font-family: var(--font-num); }
   .hint { margin: 0 4px; font-size: var(--fs-s); font-weight: 700; line-height: 1.4; color: var(--text-soft); }
   .who { display: flex; flex-wrap: wrap; gap: 8px; }

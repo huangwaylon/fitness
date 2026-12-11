@@ -42,7 +42,7 @@
   }
   .hd { display: flex; align-items: center; gap: 10px; }
   .tt { flex: 1; min-width: 0; display: grid; }
-  .nm { font: 700 15px/1.3 var(--font-ui); color: var(--c-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nm { font: 700 var(--fs-body)/1.3 var(--font-ui); color: var(--c-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ct { font: 600 var(--fs-s)/1.3 var(--font-ui); color: var(--c-ink-soft); }
   .ft { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: -4px; padding-left: 34px; }
   .ft .btn { width: auto; margin: 0 0 4px; flex: none; text-decoration: none; }

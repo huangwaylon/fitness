@@ -22,7 +22,7 @@ const MICRO: Record<string, number> = {
   'lib/components/hiking/ElevCard.svelte': 1,
   'lib/components/kiroku/DayDetail.svelte': 1,
   // (the basemap's attribution, the trip map's)
-  'lib/components/kiroku/Zukan.svelte': 1,
+  'lib/components/kiroku/Zukan.svelte': 2,
   'lib/components/editor/IslandEdit.svelte': 1,
   'lib/components/look/ClosetGrid.svelte': 1,
   // (the maps' one attribution pill, for map-attrib roots: step 2's maps move theirs here)

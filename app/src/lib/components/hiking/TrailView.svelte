@@ -269,7 +269,7 @@
 
   <!-- the line key (the route, OSM's other trails while they draw); MapLibre's attribution under it names OSM then -->
   {#if legend}
-    <div class="legend" style:bottom="{peekH + REACH + 22}px" inert={full} data-legend>
+    <div class="legend" style:--net={C.net} style:bottom="{peekH + REACH + 22}px" inert={full} data-legend>
       <span class="key"><span class="k route" aria-hidden="true"></span>{pick(S.thisRoute, L)}</span><span class="key"><span class="k ref" aria-hidden="true"></span>{pick(S.refRoutes, L)}</span>
     </div>
   {/if}
@@ -411,8 +411,8 @@
   }
   .legend .key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .legend .k { display: inline-block; width: 18px; height: 0; }
-  .legend .k.route { border-top: 5px solid #AD3F2B; border-radius: 2px; }
-  .legend .k.ref { border-top: 3px solid #3E5C9A; border-radius: 2px; }
+  .legend .k.route { border-top: 5px solid var(--c-coral-text); border-radius: 2px; }
+  .legend .k.ref { border-top: 3px solid var(--net); border-radius: 2px; }
 
   /* (the sheet, its grip: map/MapSheet.svelte; the peek drags and toggles as the grip does) */
   .peek { -webkit-user-select: none; user-select: none; }

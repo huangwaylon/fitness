@@ -556,7 +556,7 @@
   .pick:active { transform: scale(1.04, .96); }
   .cn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .star { color: var(--c-yuzu-lip); margin-right: 1px; }
-  .ed { position: absolute; top: 2px; right: calc(50% - 36px); width: 14px; height: 14px; border-radius: 50%; background: #ff8f7a; box-shadow: 0 0 0 2px var(--surface); }
+  .ed { position: absolute; top: 2px; right: calc(50% - 36px); width: 14px; height: 14px; border-radius: 50%; background: var(--c-coral); box-shadow: 0 0 0 2px var(--surface); }
   .add .plus {
     width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; font-size: 26px;
     background: var(--ctl); box-shadow: var(--sh-ctl);

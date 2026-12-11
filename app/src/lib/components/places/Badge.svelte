@@ -14,7 +14,7 @@
   .bd {
     --s: 22px;
     flex: none; position: relative; display: grid; place-items: center; width: var(--s); height: var(--s); box-sizing: border-box;
-    background: var(--f); color: var(--g); border-radius: 50%; box-shadow: 0 0 0 2px #FFF9E3, 0 0 0 3px rgba(147, 112, 71, .55);
+    background: var(--f); color: var(--g); border-radius: 50%; box-shadow: 0 0 0 2px var(--c-cream), 0 0 0 3px color-mix(in srgb, var(--c-edge) 55%, transparent);
     font: 700 calc(var(--s) * .52)/1 var(--font-ui);
   }
   .square { border-radius: 30%; width: calc(var(--s) * .9); height: calc(var(--s) * .9); }

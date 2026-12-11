@@ -282,7 +282,7 @@
   .date { position: relative; }
   .date.on { background: var(--ctl-sel); color: var(--c-ink); }
   /* the native picker's input over the chip's whole 44px hit, unseen (a direct tap opens WebKit's picker) */
-  .date input { position: absolute; inset: -6px -3px; width: calc(100% + 6px); height: calc(100% + 12px); margin: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+  .date input { position: absolute; inset: -6px -3px; width: calc(100% + 6px); height: calc(100% + 12px); margin: 0; padding: 0; border: 0; opacity: 0; font-size: var(--fs-input); cursor: pointer; }
   /* a row's date: the tag in a 44px-tall hit at the row's end; today in leaf text, overdue in coral text, done soft */
   .due { appearance: none; border: 0; background: none; margin: 0; padding: 0 10px 0 4px; min-height: var(--hit); flex: none; display: flex; align-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .due .tag { color: var(--text); font-family: var(--font-num); font-weight: 600; }

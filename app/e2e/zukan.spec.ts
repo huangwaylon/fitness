@@ -216,6 +216,28 @@ test('the catalogue and the recipes: found entries with their counts, in all and
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/recipes-390.png` });
 });
 
+test('the catalogue names failing to load (offline before their chunk was kept): 読み込めませんでした and もう一度, then the names', async ({ page }) => {
+  const fail = (r: import('@playwright/test').Route) => r.abort();
+  await page.addInitScript(() => {
+    const at = Date.parse('2026-07-04T11:00:00+09:00');
+    const events = [{ id: 'seed-0', type: 'find', data: { kind: 'item', id: 'froggy-chair' }, queuedAt: at, tries: 0, nextAt: 0, ackedAt: at, person: 'A' }];
+    localStorage.setItem('island-demo.events', JSON.stringify({ day: '2026-07-04', events }));
+  });
+  await page.goto('?demo&date=2026-07-04T12:00');
+  await islandUp(page);
+  await fromMenu(page, 'zukan');
+  // (the sheet's own code is in by now: what fails is the names' chunk, the one the catalogue still needs)
+  await page.route('**/_app/immutable/**/*.js', fail);
+  await page.locator('[data-zukan="item"]').click();
+  const failed = page.locator('[data-zukan-names-failed]');
+  await expect(failed).toBeVisible();
+  await expect(page.locator('button.tile[data-entry="froggy-chair"]')).toHaveAttribute('aria-label', '');
+  await page.unroute('**/_app/immutable/**/*.js', fail);
+  await failed.getByRole('button').click();
+  await expect(failed).toHaveCount(0);
+  await expect(page.locator('button.tile[data-entry="froggy-chair"]')).toHaveAttribute('aria-label', 'カエルのチェア');
+});
+
 // 設定's 図鑑 row pushes ずかん's kinds as a level of 設定: ‹ goes back to 設定 (where it was scrolled, the row focused); a kind's ‹
 // back to the rows; ✕ to the island.
 test('ずかん from 設定: ‹ back to 設定 where it was, ✕ to the island', async ({ page }) => {
