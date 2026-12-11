@@ -144,13 +144,18 @@ for (const sw of ['allow', 'block'] as const) {
       });
       // (night: the most art asked; offline before most of it is in)
       await page.goto(`${BASE}/?demo&date=2026-11-04T22:00`);
-      await up(page);
       if (sw === 'allow') {
+        await up(page);
         await page.waitForFunction(() => !!navigator.serviceWorker.controller);
         await context.setOffline(true);
         await page.reload();
         await up(page);
-      } else await context.setOffline(true);
+      } else {
+        // offline once the world runs, before its models and art are in (after `up` they all were on a fast run, and
+        // nothing was left to fail: red at random, review T3-10)
+        await page.waitForFunction(() => !!(window as unknown as { __world?: unknown }).__world);
+        await context.setOffline(true);
+      }
       await expect.poll(() => failed).toBeGreaterThan(0);
       // (the island goes on: its first models in or given up, the step after them idle)
       await page.waitForFunction(() => {
