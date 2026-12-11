@@ -53,11 +53,14 @@ export class Live {
   hiking = $state(false);
   at = $state.raw<Match | null>(null);
   /** Off the route: metres to it (to 10 m) and the line to its nearest point; `approach` while the hike has not reached
-   *  the route yet and began over 1 km from it (the trailhead still ahead: a neutral note, never the alert). */
+   *  the route yet (the trailhead still ahead: a neutral note, never the alert; at once when it began over 1 km off). */
   off = $state.raw<{ n: number; line: [Fix, Fix]; approach: boolean } | null>(null);
   back = $state(false);
   /** In hike mode, on screen, no fix for over LOST_MS: the minutes since the last one (null: fixes coming). */
   lost = $state<number | null>(null);
+  /** Back on screen with the last fix older than LOST_MS (a lock, the app in the background): what was worked out from
+   *  it (the fork card, the off banner, the arrival) not shown till a fresh fix. */
+  held = $state(false);
   now = $state(Date.now());
   wake = $state(false);
   wakeOk = $state(false);
@@ -225,6 +228,7 @@ export class Live {
     this.noteHint = false;
     this.at = null;
     this.off = null;
+    this.held = false;
     this.back = false;
     this.arm();
     this.findJunction();
@@ -251,7 +255,10 @@ export class Live {
     this.watch.visible(on);
     this.compass.visible(on);
     this.wakeLock.visible(on);
-    if (on && !this.shown) this.shownAt = Date.now();
+    if (on && !this.shown) {
+      this.shownAt = Date.now();
+      if (this.hiking && this.watch.at && this.shownAt - this.watch.at > LOST_MS) ((this.held = true), (this.off = null), this.findJunction());
+    }
     this.shown = on;
     this.arm();
   }
@@ -294,10 +301,11 @@ export class Live {
   }
 
   /** The strip's figures (hike mode, once placed): the arrival counted from the start when that's still ahead (the
-   *  car park before a 7:00 start: not from now). */
+   *  car park before a 7:00 start: not from now); none while `held`. */
   strip = $derived.by(() => {
     const p = this.prep();
-    return p && this.at ? strip(p, this.at.d, this.std(), Math.max(this.now, this.startAt() ?? -Infinity), this.eff ?? undefined) : null;
+    const s = p && this.at ? strip(p, this.at.d, this.std(), Math.max(this.now, this.startAt() ?? -Infinity), this.eff ?? undefined) : null;
+    return s && this.held ? { ...s, eta: null } : s;
   });
 
   /** The one top slot's content: off the route wins (an approach is a note), then the fork ahead, then the notes. */
@@ -311,7 +319,7 @@ export class Live {
   /** The fork on the way walked, and its drawing (made again only for another fork). An unsure match (two passes near:
    *  which one is a guess) gives no way: the card says the map's thick line, no names, no branch drawn. */
   private findJunction(): void {
-    const ok = this.hiking && this.at && !this.off && this.net && this.netShown && this.forksOk;
+    const ok = this.hiking && this.at && !this.off && !this.held && this.net && this.netShown && this.forksOk;
     let j = ok ? nextJunction(this.net!, this.at!.d, this.matcher?.dir ?? 1) : null;
     const sure = this.matcher?.sure ?? true;
     const key = j ? `${j.fork}.${j.pass}.${j.rev}` : '';
@@ -357,6 +365,7 @@ export class Live {
     if (denied && !this.hiking) this.cam = 'off';
     if (!w.fix || w.stale) return;
     this.lost = null;
+    this.held = false;
     this.compass.place(w.fix.lat, w.fix.lon);
     const m = this.matcher;
     if (!this.hiking || !this.prep() || !m) return;
@@ -366,15 +375,17 @@ export class Live {
     this.at = at;
     if (at) this.save(at.d, m.dir, t);
     const on = w.fix.acc <= OFF.worstAcc && g.dist <= Math.max(OFF.minM, OFF.accK * w.fix.acc);
-    if (on) this.reached = true;
+    // (the route reached: the count from the walk to it starts again, so 40 m from it is no alert)
+    if (on && !this.reached) ((this.reached = true), this.offr.reset());
     // a start far off (the drive, the station): a neutral note till the route is reached
     if (!this.reached && w.fix.acc <= OFF.worstAcc && g.dist > OFF.farM) this.approach = true;
     if (this.approach && !this.reached) {
       this.off = { n: Math.round(g.dist / 10) * 10, line: [{ lon: w.fix.lon, lat: w.fix.lat }, { lon: g.lon, lat: g.lat }], approach: true };
     } else {
+      // (off before the route was ever reached, 50 m to 1 km from it: the walk to the trailhead, the same neutral note)
       const ev = this.offr.update(g.dist, w.fix.acc, t);
-      this.off = this.offr.off ? { n: Math.max(10, Math.round(g.dist / 10) * 10), line: [{ lon: w.fix.lon, lat: w.fix.lat }, { lon: g.lon, lat: g.lat }], approach: false } : null;
-      if (ev === 'off') count('act:hike.offroute');
+      this.off = this.offr.off ? { n: Math.max(10, Math.round(g.dist / 10) * 10), line: [{ lon: w.fix.lon, lat: w.fix.lat }, { lon: g.lon, lat: g.lat }], approach: !this.reached } : null;
+      if (ev === 'off' && this.reached) count('act:hike.offroute');
       if (ev === 'back') this.flash('back', 4000);
     }
     this.findJunction();

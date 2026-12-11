@@ -35,20 +35,31 @@ export function nearest(pr: Prepared, q: P): Match {
 /** How the matcher looks: back and ahead of the last place (m), after how long a silence or how far a jump it searches
  *  the whole route first; how far a walker goes in a silence (m/s: `pace` a hiker's on a mountain, `fast` the most
  *  anyone walks, plus `spare` m); how far along the route the direction of travel is read over (m), and a step along it
- *  faster than `spike` m/s (a GPS spike, a snap to the next switchback) no say in it; passes within `twinM` of the fix
+ *  faster than `spike` m/s (a GPS spike, a snap to the next switchback) no say in it, and the window's step ahead
+ *  beyond that (plus `slack` m of GPS noise) taken only when the next fix agrees; passes within `twinM` of the fix
  *  (a crossing, an out-and-back's two legs) make a whole-route match unsure till the window has followed `sureM`. */
-const MATCH = { back: 150, ahead: 600, gapMs: 60_000, jumpM: 300, pace: 3 / 3.6, fast: 6 / 3.6, spare: 200, dirM: 30, spike: 12 / 3.6, twinM: 20, sureM: 50 } as const;
+const MATCH = { back: 150, ahead: 600, gapMs: 60_000, jumpM: 300, pace: 3 / 3.6, fast: 6 / 3.6, spare: 200, slack: 30, dirM: 30, spike: 12 / 3.6, twinM: 20, sureM: 50 } as const;
+
+/** How far along the route a step between two fixes `ms` apart may go in the window (faster: a drift or a short cut). */
+const reach = (ms: number) => (MATCH.spike * Math.max(0, ms)) / 1000 + MATCH.slack;
 
 /** Where a hike is when resumed (a relaunch: components/hiking/resume.ts): a distance along the route and a direction, no
- *  position. */
-export interface Resumed { d: number; dir: 1 | -1; t: number }
+ *  position; `open`, kept longer than a walker at the standard pace needed: the pace unknown, so the pass nearest
+ *  ahead of it (never one behind). */
+export interface Resumed { d: number; dir: 1 | -1; t: number; open?: boolean }
 
-/** A resumed place still worth searching from at `now`: only while the time since it is within the remaining route's
- *  standard time (3 h without one); else null (a hike left unended: the next one starts from the first pass along). */
+/** A walker this many times slower than the standard time (rests included) still on the route. */
+const SLOW = 3;
+
+/** A resumed place still worth searching from at `now`: while the time since it is within the remaining route's
+ *  standard time (3 h without one) as it was; within SLOW times that, `open` (slow walkers: an out-and-back's way down
+ *  stays the way down); else null (a hike left unended: the next one starts from the first pass along). */
 export function resumable(pr: Prepared, r: Resumed, std: number | null, now: number, e: number[]): Resumed | null {
   const total = e.at(-1)!;
-  const left = std !== null && total > 0 ? ((total - along(pr, e, r.d)) / total) * std * 60_000 : 3 * 3_600_000;
-  return now - r.t <= left ? r : null;
+  const timed = std !== null && total > 0;
+  const left = timed ? ((total - along(pr, e, r.d)) / total) * std * 60_000 : 3 * 3_600_000;
+  if (now - r.t <= left) return r;
+  return timed && now - r.t <= SLOW * left ? { ...r, open: true } : null;
 }
 
 /** Where along the route each fix is: a moving window around the last place (so an out-and-back's way down never
@@ -69,10 +80,16 @@ export class Matcher {
   private turns = 0;
   /** (an unsure match's place: null when sure) */
   private twin: number | null = null;
+  /** (the window's best for the last fix when it lay ahead beyond `reach`: taken only if the next fix agrees) */
+  private leap: { d: number; t: number } | null = null;
+  /** (the place last returned) */
+  private prev: Match | null = null;
+  /** (resumed `open`: the first whole-route search takes the pass nearest ahead of the kept place) */
+  private open = false;
   constructor(pr: Prepared, resumed?: Resumed | null) {
     this.pr = pr;
     // a resumed place has no position: the next fix searches the whole route from it (NaN: never a "short" jump)
-    if (resumed) ((this.last = { d: resumed.d, t: resumed.t, lon: NaN, lat: NaN }), (this.dir = resumed.dir));
+    if (resumed) ((this.last = { d: resumed.d, t: resumed.t, lon: NaN, lat: NaN }), (this.dir = resumed.dir), (this.open = !!resumed.open));
   }
 
   /** False after a whole-route search from a last place with two passes near the fix (which one is a guess: the card gives no way), till
@@ -95,18 +112,19 @@ export class Matcher {
     const last = this.last;
     let m: Match | null = null;
     const far = !last || q.t - last.t > MATCH.gapMs || !(flatM([last.lon, last.lat], [q.lon, q.lat]) <= MATCH.jumpM);
-    if (!far) m = this.window(q, last!.d);
+    let held = false;
+    if (!far) ({ m, held } = this.window(q, last!));
     // the window lost it (off-route far, or a short cut across): the whole route if it is clearly nearer there (unsure:
     // as soon as another pass is 20 m nearer)
-    const lost = !m || (this.twin === null ? m.dist > 80 && g.dist < m.dist / 2 : m.dist - g.dist > MATCH.twinM);
+    const lost = !held && (!m || (this.twin === null ? m.dist > 80 && g.dist < m.dist / 2 : m.dist - g.dist > MATCH.twinM));
     if (far || lost) {
       m = this.whole(q, last ? { d: last.d, ms: q.t - last.t } : null);
       // a new place: the direction read from it
-      ((this.from = null), (this.step = null), (this.turns = 0));
+      ((this.from = null), (this.step = null), (this.turns = 0), (this.leap = null));
     } else if (this.twin !== null && Math.abs(m!.d - this.twin) >= MATCH.sureM) this.twin = null;
     this.last = { d: m!.d, t: q.t, lon: q.lon, lat: q.lat };
     this.travel(m!.d, q.t);
-    return m!;
+    return (this.prev = m!);
   }
 
   /** The direction of travel: turned by two fixes in a row 30 m along the route the other way; a step faster than
@@ -123,9 +141,11 @@ export class Matcher {
   }
 
   /** (the moving window: a step back costs a little, so a tie near a turnaround goes forward; a step ahead a tenth of
-   *  that, so on legs that overlap (out and back within 300 m of the top) the nearer pass along wins a tie) */
-  private window(q: P, d0: number): Match | null {
-    const pr = this.pr;
+   *  that, so on legs that overlap (out and back within 300 m of the top) the nearer pass along wins a tie. A step ahead
+   *  beyond `reach` (one fix drifting toward the next switchback's leg) is taken only when the next fix agrees (a short
+   *  cut walked): till then `held`, the place stays) */
+  private window(q: P & { t: number }, last: { d: number; t: number }): { m: Match | null; held: boolean } {
+    const pr = this.pr, d0 = last.d;
     let best: Match | null = null, score = Infinity;
     for (let i = 0; i < pr.pts.length - 1; i++) {
       if (pr.d[i + 1] < d0 - MATCH.back || pr.d[i] > d0 + MATCH.ahead) continue;
@@ -133,13 +153,18 @@ export class Matcher {
       const s = c.dist + Math.max(0, d0 - c.d) * 0.2 + Math.max(0, c.d - d0) * 0.02;
       if (s < score) ((score = s), (best = c));
     }
-    return best;
+    const leap = this.leap;
+    this.leap = null;
+    if (!best || !this.prev || best.d - d0 <= reach(q.t - last.t) || (leap && Math.abs(best.d - leap.d) <= reach(q.t - leap.t))) return { m: best, held: false };
+    this.leap = { d: best.d, t: q.t };
+    return { m: this.prev, held: true };
   }
 
   /** The whole route: the candidates within 20 m of the nearest (each pass near the spot: out and back has two); from
    *  a last place `ms` ago, the one nearest where 3 km/h in the direction of travel puts them, each metre beyond what a
-   *  walker could have reached (6 km/h + 200 m, either way) counted twice, and the match unsure when there were two or
-   *  more; never placed: the first along (the hike's start). */
+   *  walker could have reached (6 km/h + 200 m, either way) counted twice (resumed `open`: the one nearest ahead of
+   *  it, within 150 m behind), and the match unsure when there were two or more; never placed: the first along (the
+   *  hike's start). */
   private whole(q: P, from: { d: number; ms: number } | null): Match {
     const pr = this.pr;
     const segs = Array.from({ length: pr.pts.length - 1 }, (_, i) => at(pr, i, onSeg(pr, i, q)));
@@ -155,16 +180,22 @@ export class Matcher {
     this.twin = null;
     if (!from) return passes[0];
     const s = Math.max(0, from.ms) / 1000, reach = s * MATCH.fast + MATCH.spare, aim = from.d + this.dir * s * MATCH.pace;
-    const cost = (p: Match) => Math.abs(p.d - aim) + Math.max(0, Math.abs(p.d - from.d) - reach);
+    const behind = (p: Match) => this.dir * (p.d - from.d) < -MATCH.back;
+    const open = this.open && passes.some((p) => !behind(p));
+    this.open = false;
+    const cost = open ? (p: Match) => (behind(p) ? Infinity : Math.abs(p.d - from.d)) : (p: Match) => Math.abs(p.d - aim) + Math.max(0, Math.abs(p.d - from.d) - reach);
     const m = passes.reduce((a, b) => (cost(b) < cost(a) ? b : a));
     if (passes.length > 1) this.twin = m.d;
     return m;
   }
 }
 
-/** The off-route banner's rules (spec R4): off after ≥ 3 fixes AND ≥ 20 s beyond max(50 m, 2 × accuracy); back under
- *  30 m. A fix worse than 100 m counts neither way. Over `farM` from the route before ever on it: no place on it yet,
- *  and an approach (live.svelte.ts: a neutral note, not the alert). */
+/** The off-route banner's rules (spec R4): off after ≥ 3 fixes AND ≥ 20 s each plainly off (beyond max(50 m, 2 ×
+ *  accuracy) for a fix of 100 m or better, or over 50 m even from the accuracy circle's near edge, whatever the
+ *  accuracy); only a fix plainly on (its whole circle within 50 m, or under 30 m at 100 m or better) restarts the count,
+ *  and one in between neither counts nor restarts (under trees the accuracy flips 10/60 m: a poor fix never wipes the
+ *  good ones' count). Back under 30 m at 100 m or better. Over `farM` from the route before ever on it: no place on it
+ *  yet, and an approach (live.svelte.ts: a neutral note, not the alert). */
 export const OFF = { minM: 50, accK: 2, fixes: 3, ms: 20_000, backM: 30, worstAcc: 100, farM: 1000 } as const;
 
 export class OffRoute {
@@ -174,15 +205,16 @@ export class OffRoute {
 
   /** A fix's distance from the route: 'off' or 'back' when the state flips, else null. */
   update(dist: number, acc: number, t: number): 'off' | 'back' | null {
-    if (acc > OFF.worstAcc) return null;
+    const good = acc <= OFF.worstAcc;
     if (this.off) {
-      if (dist >= OFF.backM) return null;
+      if (!good || dist >= OFF.backM) return null;
       this.off = false;
       this.n = 0;
       this.since = null;
       return 'back';
     }
-    if (dist <= Math.max(OFF.minM, OFF.accK * acc)) return ((this.n = 0), (this.since = null), null);
+    if (dist + acc <= OFF.minM || (good && dist < OFF.backM)) return ((this.n = 0), (this.since = null), null);
+    if (!(dist - acc > OFF.minM || (good && dist > Math.max(OFF.minM, OFF.accK * acc)))) return null;
     this.n++;
     this.since ??= t;
     if (this.n >= OFF.fixes && t - this.since >= OFF.ms) return ((this.off = true), 'off');

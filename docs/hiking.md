@@ -54,11 +54,18 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
 - **Camera:** two-finger rotation, no pitch; location disc off → 追従; the compass turns only the dot's cone.
 - **Compass:** asked on the tap into 追従 or 歩きはじめる, once a session.
 - **Hike mode** (歩きはじめる; offered on a planned hike's day, `list.ts hikeToday`): the strip 歩いた · のこり · のぼり ·
-  到着 (4 km/h, 300 m/h up, 500 m/h down); matching `hike.ts MATCH` (fixes > 100 m ignored); resume within 12 h
-  (`resume.ts`, no coordinates); local notification `hiking/map/notify.ts`; wake lock (画面をつけたままにする).
-- **Off the route** (`OFF`): beyond max(50 m, 2 × accuracy) for 3 fixes and 20 s; clears under 30 m.
+  到着 (4 km/h, 300 m/h up, 500 m/h down); matching `hike.ts MATCH` (fixes > 100 m ignored; a step ahead beyond
+  12 km/h + 30 m since the last fix, a drift to the next switchback's leg, waits for a second fix that agrees); resume
+  within 12 h (`resume.ts`, no coordinates): searched from the kept place within the standard time left, and within 3×
+  it (slow walkers) the pass nearest ahead of it, never one behind; past that, from the first pass. Local notification
+  `hiking/map/notify.ts`; wake lock (画面をつけたままにする).
+- **Off the route** (`OFF`): 3 fixes and 20 s each plainly off: beyond max(50 m, 2 × accuracy) at 100 m or better, or
+  the accuracy circle's near edge over 50 m off at any accuracy; only a fix plainly on (dist + accuracy ≤ 50 m, or under
+  30 m at 100 m or better) restarts the count, one in between neither; clears under 30 m. Before the route is first
+  reached (a start 50 m–1 km off, or over 1 km at once) the neutral ルートまで note instead of the alert.
 - **No fix for a minute** (`live.svelte.ts LOST_MS`, on screen, checked every 15 s; a return from a lock gets its
-  minute): the dot grey, 位置が更新されていません（N分） in the top slot over the fork card, the arrival counted on.
+  minute): the dot grey, 位置が更新されていません（N分） in the top slot over the fork card, the arrival counted on. Back
+  on screen with the last fix over a minute old: no fork card, off banner or arrival (`held`) till a fresh fix.
 - **Junction card** (`junction.ts`): the next fork within 150 m, direction from the track's bearings, never the compass;
   every fork the file has (a footpath off the route, or a summit spur's three route ways); one passed (≤ 15 m) only
   while none is within 30 m ahead.
