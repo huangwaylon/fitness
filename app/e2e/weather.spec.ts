@@ -54,7 +54,7 @@ for (const [w, h] of [[390, 844], [320, 568]] as const)
     });
 
     // (at 320 the snow and the fog only, with their controls clear: the others show as at 390, nothing over a control)
-    test(w === 390 ? 'a downpour, snow, heavy snow, the rainbow, the fog and the aurora' : 'snow and the fog, under every control', async ({ page }) => {
+    test(w === 390 ? 'a downpour, snow, the rainbow, the fog and the aurora' : 'snow and the fog, under every control', async ({ page }) => {
       if (w === 390) {
         await open(page, 'date=2026-06-10T14:00&weather=heavy');
         await expect.poll(() => precip(page)).toMatchObject({ kind: 'rain', sky: 'heavy' });
@@ -62,17 +62,6 @@ for (const [w, h] of [[390, 844], [320, 568]] as const)
       await open(page, 'date=2027-01-12T10:00&weather=snow');
       await expect.poll(() => precip(page)).toMatchObject({ kind: 'snow', sky: 'snow', meshes: ['precip:snow'] });
       await controlsClear(page);
-      if (w === 390) {
-        // heavy snow: the same one mesh, about twice the flakes, a greyer sky and the far haze
-        const snow = (await precip(page))!.drawn;
-        await expect(page.locator('.haze')).toHaveCount(0);
-        await open(page, 'date=2027-01-12T10:00&weather=heavy-snow');
-        await expect.poll(() => precip(page)).toMatchObject({ kind: 'snow', sky: 'heavy-snow', meshes: ['precip:snow'] });
-        expect((await precip(page))!.drawn).toBeGreaterThanOrEqual(1.8 * snow);
-        await expect(page.locator('.overcast[data-sky="heavy-snow"]')).toHaveCount(1);
-        await expect(page.locator('.haze')).toBeVisible();
-        await controlsClear(page);
-      }
       if (w === 390) {
         await open(page, 'date=2026-06-10T16:30&weather=rainbow');
         await expect(page.locator('.rainbow')).toBeVisible();
@@ -87,6 +76,20 @@ for (const [w, h] of [[390, 844], [320, 568]] as const)
         await expect(page.locator('.aurora')).toBeVisible();
       }
     });
+
+    if (w === 390)
+      test('heavy snow: the same one mesh, about twice the flakes, a greyer sky and the far haze', async ({ page }) => {
+        await open(page, 'date=2027-01-12T10:00&weather=snow');
+        await expect.poll(() => precip(page)).toMatchObject({ kind: 'snow', sky: 'snow' });
+        const snow = (await precip(page))!.drawn;
+        await expect(page.locator('.haze')).toHaveCount(0);
+        await open(page, 'date=2027-01-12T10:00&weather=heavy-snow');
+        await expect.poll(() => precip(page)).toMatchObject({ kind: 'snow', sky: 'heavy-snow', meshes: ['precip:snow'] });
+        expect((await precip(page))!.drawn).toBeGreaterThanOrEqual(1.8 * snow);
+        await expect(page.locator('.overcast[data-sky="heavy-snow"]')).toHaveCount(1);
+        await expect(page.locator('.haze')).toBeVisible();
+        await controlsClear(page);
+      });
   });
 
 test.describe('the day itself', () => {
