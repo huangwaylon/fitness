@@ -3,7 +3,7 @@
 // 「ぼく、かんぺき！」) and a large snowflake into my pocket. The days after a perfect one, talking to him gives one more a
 // day; he melts a stage a day and is gone on the fourth. Pinned to a winter day (seeded spawns), the demo's.
 import { expect, test, type Page } from './fixtures.ts';
-import { camTo, islandUp, quiet, tapAt, tapWorld, w3 } from './island.ts';
+import { camTo, islandUp, loaded3d, quiet, tapAt, tapWorld, w3 } from './island.ts';
 import { mkdirSync } from 'node:fs';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -38,6 +38,9 @@ const PERFECT = (d: string, at: [number, number]) => ({ id: `sb-${d}`, d, at, b:
 async function open(page: Page, date = `${DAY}T12:00`) {
   await page.goto(`?demo&date=${date}`);
   await islandUp(page);
+  // (its programs compiled too: under software GL their first uses held the page ~2-5 s just after it came up, a
+  // partner tab's poll spent inside that stall on a loaded machine)
+  await loaded3d(page);
   await quiet(page);
 }
 

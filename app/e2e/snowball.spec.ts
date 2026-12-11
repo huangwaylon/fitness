@@ -3,7 +3,7 @@
 // does; a broken one is gone and back 10 minutes on; VoiceOver's button opens the card running the same kick. Pinned to a
 // winter day (seeded spawns), the demo's two tabs as the two phones.
 import { expect, test, type Page } from './fixtures.ts';
-import { camTo, islandUp, quiet, settled, tapAt, tapWorld, w3 } from './island.ts';
+import { camTo, islandUp, loaded3d, quiet, settled, tapAt, tapWorld, w3 } from './island.ts';
 import { mkdirSync } from 'node:fs';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -59,6 +59,8 @@ const along = (a: Ball, b: Ball, u: [number, number]) => (b.x - a.x) * u[0] + (b
 async function open(page: Page, q = '') {
   await page.goto(`?demo&date=${DATE}${q}`);
   await islandUp(page);
+  // (its programs compiled too: under software GL their first uses held the page 1-5 s just after it came up)
+  await loaded3d(page);
   await quiet(page);
 }
 const tapBall = (page: Page, id: string) =>
@@ -102,7 +104,11 @@ test('the partner\'s tab has the ball where mine leaves it', async ({ page, cont
   await expect.poll(() => hook(page, (w) => (w as unknown as { state(): { villagers: Record<string, { walking: boolean }> } }).state().villagers.A.walking)).toBe(false);
   const { b0: before, b1: mine, u } = await kick(page, 'sb2');
   expect(along(before, mine, u)).toBeGreaterThan(20);
-  await expect.poll(async () => ((x) => [x.x, x.z])(await ball(b, 'sb2')), { timeout: 15_000 }).toEqual([mine.x, mine.z]);
+  // (the partner's tab at rest first: its roll played out, and my villager, put by the ball, drawn there for the first
+  // time: its programs' first compile held that page's main thread 1-5 s under software GL on a loaded machine, a poll's
+  // whole budget, 12-11)
+  await settled(b);
+  await expect.poll(async () => ((x) => [x.x, x.z])(await ball(b, 'sb2'))).toEqual([mine.x, mine.z]);
   await expect.poll(async () => (await hook(b, (w) => w.state().day)) === (await hook(page, (w) => w.state().day))).toBe(true);
 });
 
