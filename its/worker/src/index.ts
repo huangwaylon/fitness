@@ -58,14 +58,14 @@ export default {
 
   /** Every 5 min: the watchdog's backstop (bot.ts watch; it sets the alarm again if it was lost), and the tick's
    *  dispatches (bot.ts dispatchTick, dispatch.ts dispatchDue: the health workflows, places-pull and places-details,
-   *  Kalori's weekly run, the nightly flake hunt), recorded by the object. The object failing, the dispatches go
+   *  Kalori's weekly run, the nightly flake hunt, the WebKit tier), recorded by the object. The object failing, the dispatches go
    *  anyway (unrecorded: the cron stays the heartbeat) with a token of the Worker's own (the App's, minted without the
    *  object's store). A throw is logged; the next tick tries again. */
   async scheduled(c: ScheduledController, env: Env): Promise<void> {
     const sent = bot(env).dispatchTick(c.scheduledTime).catch(async (e: unknown) => {
       const auth = await ghAuth(ghConfigOf(env), GH_NARROW, { now: Date.now() });
       console.error(`its dispatch tick failed err=${errName(e)} fallback=${auth?.by ?? 'none'}`, e);
-      return dispatchDue(auth?.token, c.scheduledTime, { active: false, flakeDone: false });
+      return dispatchDue(auth?.token, c.scheduledTime, { active: false, flakeDone: false, webkitDone: false });
     });
     try {
       await bot(env).watch();

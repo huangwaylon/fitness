@@ -5,12 +5,13 @@
 # times, on one Linux build (the flake hunt's way). No quarantine: e2e/quarantine-webkit.txt is Linux WebKit's (the
 # gate's lane), and every entry passed on macOS (the hunt, 12-10). By hand, runner linux hunts a Linux WebKit failure
 # (10 shards, the quarantine run too). A red run opens or comments on the `flake` label's "webkit tier" issue; green
-# closes it.
+# closes it. its-bot dispatches it at both slots (its/worker/src/dispatch.ts dispatchWebkit: GitHub's schedule dropped
+# the first ones); the schedule is the backstop, skipping itself after a dispatched run in 3 h (`due`).
 name: e2e WebKit
 
 on:
   # every 12 h: 07:00 and 19:00 Tokyo (the Jobs page's cadence, contract/jobs.ts; clear of the hunt's 04:30 on the same
-  # 5 macOS runners, and of the relay's 03:00 batch), and on demand
+  # 5 macOS runners, and of the relay's 03:00 batch; its-bot's dispatch first, this the backstop), and on demand
   schedule:
     - cron: '0 22,10 * * *'
   # (by hand: `specs` to hunt a failure in just those files, `repeat` times each, retries off; `runner` linux for Linux
@@ -32,13 +33,38 @@ on:
 permissions:
   contents: read
 
+# (a late schedule waits for the dispatched run, then skips itself)
 concurrency:
   group: e2e-webkit
   cancel-in-progress: false
 
 jobs:
+  # The schedule's run only: none dispatched (its-bot's or by hand, not cancelled) in the last 3 h, else go=false.
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      go: ${{ steps.due.outputs.go }}
+    steps:
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          go=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/e2e-webkit.yml/runs" -f event=workflow_dispatch -f per_page=5 \
+              -f created=">$(date -u -d '3 hours ago' +%FT%TZ)" --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and (.status == "completed" or .status == "in_progress"))] | length') || n=0
+            [ "$n" = 0 ] || go=false
+          fi
+          echo "dispatched runs in 3 h: ${n:-0}; go=$go"
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
   # The site, once (Linux builds it in ~30 s): the shards test this one build.
   build:
+    needs: due
+    if: needs.due.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -127,9 +153,9 @@ jobs:
   # The run's verdict → the `flake` label's "webkit tier" issue: a red shard (a test failed both tries, not the browser
   # crashing) or one with no verdict; all clean closes it.
   file:
-    needs: e2e
-    # (a hand hunt of a few specs reports in its own summary, never on the issue)
-    if: always() && !inputs.specs
+    needs: [due, e2e]
+    # (a hand hunt of a few specs reports in its own summary, never on the issue; a skipped schedule, nothing)
+    if: always() && !inputs.specs && needs.due.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

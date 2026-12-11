@@ -9,7 +9,7 @@ import {
   type PushEndpointInput, type PushOutcome, type PushReply, type PushSubscribeInput, type RunInput, type RunnerConfig, type RunnerReport,
 } from '../../../app/src/lib/its/contract.ts';
 import { localDateAt } from '../../../app/src/lib/contract/tokyo.ts';
-import { cancelRun, dispatchDue, dispatchRun, flakeSlot, tickDue, unfinishedRun, type Posted } from './dispatch.ts';
+import { cancelRun, dispatchDue, dispatchRun, flakeSlot, tickDue, unfinishedRun, webkitSlot, type Posted } from './dispatch.ts';
 import { errName, GH_NARROW, ghConfigOf, hasGitHub, type Env } from './env.ts';
 import { dropToken, ghAuth, type GhAuth, type TokenStore } from './ghApp.ts';
 import {
@@ -141,15 +141,15 @@ export class ItsBot extends DurableObject<Env> {
   }
 
   /** The cron's dispatches (index.ts scheduled; dispatch.ts dispatchDue): its-health every 15 min while the booker is
-   *  active, the flake hunt unless the record has today's accepted; recorded (noted). Never throws but a save's. */
+   *  active, the flake hunt and the WebKit tier unless the record has their slot's accepted; recorded (noted). Never
+   *  throws but a save's. */
   async dispatchTick(scheduledTime: number): Promise<Posted[]> {
     const now = Date.now();
     const active = bookerActive(this.rec, this.mode, now);
     if (!tickDue(scheduledTime, active)) return [];
     let auth = hasGitHub(this.env) ? await this.gh() : null;
-    const f = this.rec.gh['e2e-flake-hunt'];
-    const slot = flakeSlot(scheduledTime);
-    const o = { active, flakeDone: slot !== null && f?.st === 204 && f.at >= slot };
+    const accepted = (wf: string, slot: number | null) => slot !== null && this.rec.gh[wf]?.st === 204 && this.rec.gh[wf].at >= slot;
+    const o = { active, flakeDone: accepted('e2e-flake-hunt', flakeSlot(scheduledTime)), webkitDone: accepted('e2e-webkit', webkitSlot(scheduledTime)) };
     let sent = await dispatchDue(auth?.token, scheduledTime, o);
     // (the App's token refused and nothing accepted: once more with a new one)
     if ((await this.refused(auth, sent.map((x) => x.st))) && !sent.some((x) => x.st === 204)) {

@@ -1,7 +1,8 @@
 // GitHub workflow_dispatch of the runner's workflow (README "How it works"), for 開始 and the watchdog: a run starts in
 // about a minute instead of at the next scheduled one; the watchdog's look at the workflow's unfinished runs, and its
 // cancel of a hung one. And the health workflows on time (dispatchHealth: docs/ops/observability.md "The alert"),
-// Kalori's weekly refresh (dispatchKalori) and its daily catch-up (catchUpKalori), and the nightly flake hunt (dispatchFlake). Each takes a token (the GitHub
+// Kalori's weekly refresh (dispatchKalori) and its daily catch-up (catchUpKalori), the nightly flake hunt (dispatchFlake)
+// and the WebKit tier twice a day (dispatchWebkit). Each takes a token (the GitHub
 // App's: ghApp.ts ghAuth, the caller's); none, nothing is sent and the schedule starts the run.
 import type { Dispatch } from './rules.ts';
 import { errName } from './env.ts';
@@ -283,7 +284,7 @@ async function post(token: string, url: string, body: unknown): Promise<number> 
   }
 }
 
-/** The status a `sent …` / `refused …` outcome line carries (dispatchKalori, dispatchFlake), else null (nothing sent). */
+/** The status a `sent …` / `refused …` outcome line carries (dispatchKalori, dispatchSlot), else null (nothing sent). */
 const sentStatus = (what: string | null): number | null => {
   const m = /^(?:sent|refused) status=(\d+)(?: |$)/.exec(what ?? '');
   return m ? Number(m[1]) : null;
@@ -314,43 +315,86 @@ export const flakeTodayUrl = (slot: number) =>
 export const flakeUnfinishedUrl = (slot: number) => (status: string) =>
   `${FLAKE_WF}/runs?status=${status}&created=${encodeURIComponent(`>=${new Date(slot - 6 * HOUR_MS).toISOString().slice(0, 19)}Z`)}&per_page=1`;
 
-/** On a due tick (flakeSlot), dispatch the flake hunt on main (its inputs' defaults) unless one ran today (Tokyo) or one
- *  is unfinished (begun in the last 6 h); `done`: the record already has today's dispatch accepted (GitHub not asked). An unknown answer sends
- *  nothing (the next tick asks again). One line each tick: `its flake-dispatch …`. Never throws. */
-export async function dispatchFlake(token: string | undefined, scheduledTime: number, done = false): Promise<string | null> {
-  const slot = flakeSlot(scheduledTime);
+/** A slot's dispatch on main (its inputs' defaults), Kalori's pattern: on a due tick (`slot`), nothing when a run of the
+ *  slot is listed (`ranUrl`: anyone's, the schedule's, a dispatch, by hand) or one is unfinished (`openUrl`); `done`:
+ *  the record already has this slot's dispatch accepted (GitHub not asked). An unknown answer sends nothing (the next
+ *  tick asks again). One line each tick: `its <name> …`. Never throws. */
+async function dispatchSlot(
+  w: { name: string; dispatch: string; slot: (t: number) => number | null; ranUrl: (slot: number) => string; openUrl: (slot: number) => (status: string) => string },
+  token: string | undefined, scheduledTime: number, done: boolean,
+): Promise<string | null> {
+  const slot = w.slot(scheduledTime);
   if (slot === null || done) return null;
   const say = (what: string) => {
-    (what.startsWith('sent') || what.startsWith('skip') ? console.log : console.warn)(`its flake-dispatch ${what}`);
+    (what.startsWith('sent') || what.startsWith('skip') ? console.log : console.warn)(`its ${w.name} ${what}`);
     return what;
   };
   if (!token) return say('no_token');
-  const today = await runCount(token, flakeTodayUrl(slot));
-  if (today === null) return say('unknown asked=today');
-  if (today > 0) return say('skip why=today');
-  const open = await anyUnfinished(token, flakeUnfinishedUrl(slot));
+  const ran = await runCount(token, w.ranUrl(slot));
+  if (ran === null) return say('unknown asked=today');
+  if (ran > 0) return say('skip why=today');
+  const open = await anyUnfinished(token, w.openUrl(slot));
   if (open === 'unknown') return say('unknown asked=unfinished');
   if (open) return say(`skip why=${open}`);
-  const st = await post(token, FLAKE_DISPATCH_URL, { ref: 'main' });
+  const st = await post(token, w.dispatch, { ref: 'main' });
   return say(st === 204 ? 'sent status=204' : `refused status=${st}`);
 }
+
+/** On a due tick (flakeSlot), the flake hunt unless one ran today (Tokyo) or one is unfinished (begun in the last 6 h). */
+export const dispatchFlake = (token: string | undefined, scheduledTime: number, done = false): Promise<string | null> =>
+  dispatchSlot({ name: 'flake-dispatch', dispatch: FLAKE_DISPATCH_URL, slot: flakeSlot, ranUrl: flakeTodayUrl, openUrl: flakeUnfinishedUrl }, token, scheduledTime, done);
+
+// ---- The WebKit tier (e2e-webkit.yml; docs/ops/testing.md "CI") ----
+// At 07:00 and 19:00 Tokyo (22:00 and 10:00 UTC): GitHub's schedule dropped the tier's first slots (12-10), so the
+// cron dispatches it as it does the hunt; each tick tries for 2 h, a run created since the slot or one unfinished (begun
+// in the 3 h before it: its shards end by 60 min) means none is sent. The schedule stays the backstop, skipping itself
+// after a dispatched run (e2e-webkit.yml `due`).
+const WEBKIT_WF = `${REPO_URL}/actions/workflows/e2e-webkit.yml`;
+export const WEBKIT_DISPATCH_URL = `${WEBKIT_WF}/dispatches`;
+const WEBKIT_H = [10, 22], WEBKIT_TRIES_MS = 2 * HOUR_MS;
+
+/** The slot (10:00 or 22:00 UTC) when `scheduledTime` is a tick that may dispatch it; else null. */
+export function webkitSlot(scheduledTime: number): number | null {
+  const d = new Date(scheduledTime);
+  for (const h of WEBKIT_H) {
+    const slot = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h);
+    if (scheduledTime >= slot && scheduledTime < slot + WEBKIT_TRIES_MS) return slot;
+  }
+  return null;
+}
+const since = (t: number) => encodeURIComponent(`>=${new Date(t).toISOString().slice(0, 19)}Z`);
+export const webkitRanUrl = (slot: number) => `${WEBKIT_WF}/runs?created=${since(slot)}&per_page=1`;
+export const webkitUnfinishedUrl = (slot: number) => (status: string) =>
+  `${WEBKIT_WF}/runs?status=${status}&created=${since(slot - 3 * HOUR_MS)}&per_page=1`;
+
+/** On a due tick (webkitSlot), the WebKit tier unless a run was created since the slot or one is unfinished. */
+export const dispatchWebkit = (token: string | undefined, scheduledTime: number, done = false): Promise<string | null> =>
+  dispatchSlot({ name: 'webkit-dispatch', dispatch: WEBKIT_DISPATCH_URL, slot: webkitSlot, ranUrl: webkitRanUrl, openUrl: webkitUnfinishedUrl }, token, scheduledTime, done);
 
 /** A dispatch sent: the workflow (its file's name) and GitHub's status. */
 export interface Posted { wf: string; st: number }
 
-/** Everything a cron tick dispatches (the health workflows, Kalori's weekly run, the flake hunt), at once: each POST's
- *  status. `flakeDone`: today's flake hunt already accepted. Never throws. */
-export async function dispatchDue(token: string | undefined, scheduledTime: number, o: { active: boolean; flakeDone: boolean }): Promise<Posted[]> {
-  const [health, kalori, catchUp, flake] = await Promise.all([
+/** Everything a cron tick dispatches (the health workflows, Kalori's weekly run, the flake hunt, the WebKit tier), at
+ *  once: each POST's status. `flakeDone` / `webkitDone`: this slot's already accepted. Never throws. */
+export async function dispatchDue(token: string | undefined, scheduledTime: number, o: { active: boolean; flakeDone: boolean; webkitDone: boolean }): Promise<Posted[]> {
+  const [health, kalori, catchUp, flake, webkit] = await Promise.all([
     dispatchHealth(token, scheduledTime, o.active),
     dispatchKalori(token, scheduledTime),
     catchUpKalori(token, scheduledTime),
     dispatchFlake(token, scheduledTime, o.flakeDone),
+    dispatchWebkit(token, scheduledTime, o.webkitDone),
   ]);
-  const k = sentStatus(kalori) ?? sentStatus(catchUp), f = sentStatus(flake);
-  return [...health, ...(k === null ? [] : [{ wf: 'kalori-scrape', st: k }]), ...(f === null ? [] : [{ wf: 'e2e-flake-hunt', st: f }])];
+  const k = sentStatus(kalori) ?? sentStatus(catchUp), f = sentStatus(flake), w = sentStatus(webkit);
+  return [
+    ...health,
+    ...(k === null ? [] : [{ wf: 'kalori-scrape', st: k }]),
+    ...(f === null ? [] : [{ wf: 'e2e-flake-hunt', st: f }]),
+    ...(w === null ? [] : [{ wf: 'e2e-webkit', st: w }]),
+  ];
 }
 
-/** A tick that may dispatch anything (dueHealth with `active`, Kalori's weekly or catch-up window, the flake hunt's). */
+/** A tick that may dispatch anything (dueHealth with `active`, Kalori's weekly or catch-up window, the flake hunt's,
+ *  the WebKit tier's). */
 export const tickDue = (scheduledTime: number, active: boolean): boolean =>
-  dueHealth(scheduledTime, active).length > 0 || kaloriSlot(scheduledTime) !== null || kaloriCatchUpSlot(scheduledTime) !== null || flakeSlot(scheduledTime) !== null;
+  dueHealth(scheduledTime, active).length > 0 || kaloriSlot(scheduledTime) !== null || kaloriCatchUpSlot(scheduledTime) !== null ||
+  flakeSlot(scheduledTime) !== null || webkitSlot(scheduledTime) !== null;

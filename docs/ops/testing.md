@@ -31,7 +31,7 @@ when no frame drew (`simTick`; at rest the 12 fps frames step it).
 After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-render` (advisory),
 `coverage` (`contract/`, `sync/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`),
 `timings` (the gate's shard times; `npm run e2e:timings`), `e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its
-own build; the umeway site publishes from the deployed commit nightly). *e2e WebKit* (`e2e-webkit.yml`, 07:00 and 19:00 Tokyo, and on demand):
+own build; the umeway site publishes from the deployed commit nightly). *e2e WebKit* (`e2e-webkit.yml`, 07:00 and 19:00 Tokyo dispatched by its-bot, the schedule the backstop; and on demand):
 every logic test in Safari's WebKit on macOS runners (5 shards × 2 workers, 60 s a test, one Linux build), never gating;
 red → the `Ops: webkit tier` issue; by hand `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts those alone (retries off, no
 issue), `-f runner=linux` in Linux WebKit, the gate lane's, its quarantine run too. *e2e flake hunt* (nightly): WebKit as an iPhone 15, logic

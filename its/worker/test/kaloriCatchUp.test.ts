@@ -83,12 +83,12 @@ describe('catchUpKalori', () => {
       expect(JSON.parse(String(f.mock.calls.at(-1)![1]!.body))).toEqual(big ? { ref: 'main', inputs: { allow_big_diff: 'true' } } : { ref: 'main' });
     }
     stub({ date: status('2026-12-03', { reasons: ['diff_gate'], alert: { since: now - 50 * 3_600_000 } }) });
-    expect((await dispatchDue('tok', now, { active: false, flakeDone: true })).filter((p) => p.wf === 'kalori-scrape')).toEqual([{ wf: 'kalori-scrape', st: 204 }]);
+    expect((await dispatchDue('tok', now, { active: false, flakeDone: true, webkitDone: true })).filter((p) => p.wf === 'kalori-scrape')).toEqual([{ wf: 'kalori-scrape', st: 204 }]);
   });
 
   it('the tick reports the catch-up’s dispatch as kalori-scrape’s', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     stub();
-    expect((await dispatchDue('tok', at('2026-12-09T18:50'), { active: false, flakeDone: true })).filter((p) => p.wf === 'kalori-scrape')).toEqual([{ wf: 'kalori-scrape', st: 204 }]);
+    expect((await dispatchDue('tok', at('2026-12-09T18:50'), { active: false, flakeDone: true, webkitDone: true })).filter((p) => p.wf === 'kalori-scrape')).toEqual([{ wf: 'kalori-scrape', st: 204 }]);
   });
 });

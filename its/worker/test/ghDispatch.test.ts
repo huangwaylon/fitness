@@ -1,12 +1,12 @@
 // Each workflow's last dispatch on the record (src/rules.ts noteDispatch, ghFailing, healthOf; src/bot.ts dispatchTick,
-// run, watch) and the nightly flake hunt (src/dispatch.ts dispatchFlake): written only on a change or hourly, the
-// identity used (the GitHub App's), /health/its's dispatches and `dispatch_failed`, the cron minting its own token when
-// the object fails. Clock pinned, fetch stubbed (the App's mint answered: `ghs_app`).
+// run, watch), the nightly flake hunt and the WebKit tier (src/dispatch.ts dispatchFlake, dispatchWebkit): written
+// only on a change or hourly, the identity used (the GitHub App's), /health/its's dispatches and `dispatch_failed`, the
+// cron minting its own token when the object fails. Clock pinned, fetch stubbed (the App's mint answered: `ghs_app`).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import example from '../../contract-example.json';
 import type { ItsSettingsInput } from '../../../app/src/lib/its/contract.ts';
 import type { ItsBot } from '../src/bot.ts';
-import { FLAKE_DISPATCH_URL, dispatchFlake, flakeSlot, flakeTodayUrl, flakeUnfinishedUrl, healthDispatchUrl, tokyoDayStart } from '../src/dispatch.ts';
+import { FLAKE_DISPATCH_URL, WEBKIT_DISPATCH_URL, dispatchFlake, dispatchWebkit, flakeSlot, flakeTodayUrl, flakeUnfinishedUrl, healthDispatchUrl, tokyoDayStart, webkitRanUrl, webkitSlot, webkitUnfinishedUrl } from '../src/dispatch.ts';
 import { forgetTokens } from '../src/ghApp.ts';
 import { GH_BEAT_MS, ghFailing, noteDispatch, type GhDispatch } from '../src/rules.ts';
 import worker from '../src/index.ts';
@@ -230,6 +230,42 @@ describe('the nightly flake hunt', () => {
     // the next night asks again (a Thursday)
     vi.setSystemTime(NIGHT + 24 * HOUR);
     expect(await bot.dispatchTick(NIGHT + 24 * HOUR)).toEqual([{ wf: 'e2e-flake-hunt', st: 204 }]);
+  });
+});
+
+describe('the WebKit tier', () => {
+  const MORNING = at('2026-11-25T22:00'), EVENING = at('2026-11-25T10:00');   // a Wednesday: no Kalori window
+
+  it('ticks from 22:00 and 10:00 UTC (07:00 and 19:00 Tokyo) for 2 h; asks for the runs since the slot', () => {
+    expect([at('2026-11-25T09:55'), EVENING, at('2026-11-25T11:55'), at('2026-11-25T12:00'), MORNING, at('2026-11-25T23:55'), at('2026-11-26T00:00')].map(webkitSlot))
+      .toEqual([null, EVENING, EVENING, null, MORNING, MORNING, null]);
+    expect(webkitRanUrl(MORNING)).toBe('https://api.github.com/repos/huangwaylon/fitness/actions/workflows/e2e-webkit.yml/runs?created=%3E%3D2026-11-25T22%3A00%3A00Z&per_page=1');
+    expect(webkitUnfinishedUrl(MORNING)('queued')).toBe('https://api.github.com/repos/huangwaylon/fitness/actions/workflows/e2e-webkit.yml/runs?status=queued&created=%3E%3D2026-11-25T19%3A00%3A00Z&per_page=1');
+  });
+
+  it('sent on main when none was created since the slot nor is unfinished; skipped when one was or is', async () => {
+    expect(await dispatchWebkit('tok', MORNING + 5 * MIN)).toBe('sent status=204');
+    const send = gh.mock.calls.find(([u]) => u === WEBKIT_DISPATCH_URL)!;
+    expect(JSON.parse(String(send[1]!.body))).toEqual({ ref: 'main' });
+    gh.mockImplementation(async (url: string) => Response.json({ total_count: url.includes('created=') && !url.includes('status=') ? 1 : 0, workflow_runs: [] }));
+    expect(await dispatchWebkit('tok', MORNING)).toBe('skip why=today');
+    gh.mockImplementation(async (url: string) => Response.json({ total_count: url.includes('status=in_progress') ? 1 : 0, workflow_runs: [] }));
+    expect(await dispatchWebkit('tok', MORNING)).toBe('skip why=in_progress');
+    gh.mockImplementation(async () => new Response('', { status: 500 }));
+    expect(await dispatchWebkit('tok', MORNING)).toBe('unknown asked=today');
+    expect(await dispatchWebkit(undefined, MORNING)).toBe('no_token');
+    expect(await dispatchWebkit('tok', at('2026-11-25T13:00'))).toBeNull();
+  });
+
+  it('by the object: recorded; the slot’s later ticks ask GitHub nothing once it was accepted; the next slot asks again', async () => {
+    vi.setSystemTime(EVENING);
+    expect(await bot.dispatchTick(EVENING)).toEqual([{ wf: 'e2e-webkit', st: 204 }]);
+    gh.mockClear();
+    vi.setSystemTime(EVENING + 5 * MIN);
+    expect(await bot.dispatchTick(EVENING + 5 * MIN)).toEqual([]);
+    expect(gh).not.toHaveBeenCalled();
+    vi.setSystemTime(MORNING);
+    expect(await bot.dispatchTick(MORNING)).toEqual([{ wf: 'e2e-webkit', st: 204 }]);
   });
 });
 
