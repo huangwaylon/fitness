@@ -15,7 +15,7 @@ export type DayEvent = Extract<Intent, { kind: 'catch' | 'pick' | 'put' | 'shake
 
 /** A snowball's last roll (the live `roll`: world/snowball.ts): where it rests, its size (0–100), how it ended, who
  *  rolled it and when. */
-export interface BallRoll {
+interface BallRoll {
   at: Pt;
   s: number;
   end: RollEnd;
