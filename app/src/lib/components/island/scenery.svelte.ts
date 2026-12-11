@@ -3,14 +3,13 @@
 // rocks), the fixed decor (fixedDecor.ts) and the buildings, all drawn by the 3D island (world3d/: IslandScene's
 // scenery3 / pieces3; the campfire's flames its fx3d 'flame'). What's left of them here: each one's tap areas for the 3D
 // pick and the canvas router (a bush, a tree's leaves and trunk, the campfire, a seat, a fixed piece; a building's body:
-// `onbuilding`), the shishi-odoshi's tipping, a fixed piece's speaker (the snowboy's line) and the list for the e2e's
+// `onbuilding`), the shishi-odoshi's tipping and the list for the e2e's
 // hooks (Island3D: scenery's pieces).
 import { treeArt } from '#lib/art.ts';
 import type { Season } from '#lib/ui-state/theme.svelte.ts';
 import type { Foliage } from '#lib/ui-state/season.ts';
 import { BUILDINGS, HEDGE_XS, HEDGE_Z, type BuildingId, type Scenery } from '#lib/world/world.ts';
 import type { Piece } from '#lib/world/fixedDecor.ts';
-import type { SaySpeaker } from '#lib/world/say.ts';
 import { FIRE_AT, hedgePair, sceneryKey, type Tod } from '#lib/world/scene.ts';
 import { sceneSfx } from './sceneTaps.ts';
 import type { World } from './camera.svelte.ts';
@@ -38,9 +37,6 @@ type SceneryNow = {
 const lists = new WeakMap<World, () => SceneryNow>();
 /** The scenery on World `w`'s island now (null while the island isn't up). */
 export const sceneryOf = (w: World): SceneryNow | null => lists.get(w)?.() ?? null;
-const speakers = new WeakMap<World, (id: string) => SaySpeaker | null>();
-/** A fixed decor piece (by id) as a speaker (a balloon stands by its model's box on screen), or null (not out today). */
-export const pieceSpeaker = (w: World, id: string): SaySpeaker | null => speakers.get(w)?.(id) ?? null;
 
 /** Where NH's model stands and how big it is (scripts/models.ts: models.json): its feet (or door) point as shares of
  *  its box, the box in model units (`mu`: the 3D island scales a model to its scenery height by mu[1], objects.ts), and
@@ -155,21 +151,4 @@ export function useScenery(w: World, o: {
   });
 
   lists.set(w, () => ({ scenery, fixtures, buildings, keyOf, buildingLook: (k) => sceneryKey(k, o.season(), o.month()), tipped, lit }));
-  speakers.set(w, (id) => {
-    const on = () => fixtures.find((f) => f.id === id);
-    if (!on()) return null;
-    return {
-      get isConnected() {
-        return !!on();
-      },
-      // (its model's box stood on its foot: across as the camera scales it there, up as the 3D camera sees its height)
-      getBoundingClientRect() {
-        const f = on();
-        if (!f) return new DOMRect();
-        const { box } = modelBox(f.key, f.h), [cx] = w.clientAt(f.x, f.z), k = w.scaleAt(f.x, f.z) * w.view.s;
-        const top = w.clientAt(f.x, f.z, box.t)[1], bottom = w.clientAt(f.x, f.z, Math.max(0, box.b))[1];
-        return new DOMRect(cx + box.l * k, top, (box.r - box.l) * k, Math.max(1, bottom - top));
-      }
-    };
-  });
 }

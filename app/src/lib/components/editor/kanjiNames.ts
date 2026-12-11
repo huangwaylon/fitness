@@ -10,7 +10,7 @@ const ROWS = [
   // the island's own (layout/catalog.ts)
   'log-stool|丸太のイス;log-bench|丸太のベンチ;shishiodoshi|鹿威し;firewood|薪;stone-lantern|石灯籠;brick-well|レンガの井戸;tanuki|タヌキの置物;signpost|道標',
   'wheelbarrow|一輪車;angled-signpost|斜めの道標;destinations-signpost|世界の道標;pullup|懸垂スタンド;digital-scale|体重計;small-campfire|焚き火',
-  'leaf-campfire|落ち葉の焚き火;clothesline-pole|物干しざお;sandcastle|砂のお城（夏）;snowboy|雪だるま（冬）',
+  'leaf-campfire|落ち葉の焚き火;clothesline-pole|物干しざお;sandcastle|砂のお城（夏）;snowboy|雪玉の場所（冬）',
   // the outdoor catalogue's (layout/outdoor.json: nh-<code>)
   'nh-f13313|アール型の街灯;nh-f13312|丸い街灯;nh-f12693|旗付きの街灯;nh-f6831|お花見の提灯;nh-f3984|貝殻のランプ;nh-f7148|浮き輪;nh-f14882|遺跡の腰掛け',
   'nh-f13746|積まれた袋;nh-f3398|石のスツール;nh-f14193|ツルの腰掛け;nh-f10742|竹のスツール;nh-f3503|氷のイス;nh-f3979|貝殻のスツール;nh-f13512|レトロな停留所',

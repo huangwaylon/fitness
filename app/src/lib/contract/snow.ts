@@ -22,9 +22,11 @@ export interface SnowboyOp {
 
 /** The days a snowboy stands (its day's stage 0 to SNOWBOY_DAYS − 1, melting). */
 const SNOWBOY_DAYS = 4;
+/** The large snowflake's goods id (contract/pocket.ts GOODS). */
+export const SNOWFLAKE = 'large-snowflake';
 
 /** A day's snowboy id (its slot). */
-const snowboyId = (d: LocalDate): string => `sb-${d}`;
+export const snowboyId = (d: LocalDate): string => `sb-${d}`;
 
 /** NH's perfect snowboy (spec, the fan rule): both balls at least 85 and the head 80–95 % of the body. */
 export const snowboyPerfect = (b: number, h: number): boolean => b >= 85 && h >= 85 && h <= b * 0.95 && h >= b * 0.8;
@@ -48,3 +50,11 @@ export function snowboyStage(built: LocalDate, date: LocalDate): number | null {
   const n = dayNum(date) - dayNum(built);
   return n >= 0 && n < SNOWBOY_DAYS ? n : null;
 }
+
+/** Whether my stack gives me a large snowflake (NH: a perfect snowboy, and the first always): perfect, or no snowboy of
+ *  mine on the record before (`mine`: how many). The day's claim (`sf:<me>:b`) keeps it once. */
+export const buildGift = (perfect: boolean, mine: number): boolean => perfect || mine === 0;
+
+/** Whether talking to him today may give a large snowflake (NH: a perfect one's, each of the three days after): the
+ *  day's claim (`sf:<me>:t`) keeps it once a day a person. */
+export const talkGift = (perfect: boolean, stage: number): boolean => perfect && stage >= 1 && stage < SNOWBOY_DAYS;

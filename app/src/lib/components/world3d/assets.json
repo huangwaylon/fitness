@@ -1,6 +1,6 @@
 {
   "_": "scripts/world3d-models.ts (scripts/world3d-assets.ts): the island's NH models (docs/world3d-assets.md). models: under static/room/world3d/<name>.glb, bounds in model units, triangles, KB, content hash, lit (an emissive). keys: an art key → its model (m), kind, scale (u per model unit), anchor (feet: the origin on the ground; centre: the bounds' centre), footprint (tiles, unturned), hit radius (u), shadow, lit, yaw (degrees), winter (the key of its winter look), lazy (loaded with its group), standIn (no NH model of its own)",
-  "budgetKb": {"bug":40,"fish":40,"shadow":4,"sea":40,"find":30,"fruit":30,"flower":24,"bush":90,"tree":160,"deco":120,"decor":120,"event":160,"scenery":200,"fx":30,"tool":40,"accessory":40},
+  "budgetKb": {"bug":40,"fish":40,"shadow":4,"sea":40,"find":30,"fruit":30,"flower":24,"bush":90,"tree":160,"deco":129.7,"decor":120,"event":160,"scenery":200,"fx":30,"tool":40,"accessory":40},
   "kb": {"accessory":52.6,"bug":1106.3,"bush":242.9,"deco":862.8,"decor":1160.1,"event":115.2,"find":406.8,"fish":891.5,"flower":551.5,"fruit":47.9,"fx":45.8,"scenery":68.2,"sea":495,"shadow":22.4,"tool":18.3,"tree":325.1},
   "models": {
     "accessories/birthday-hat-blue": {"min":[-5.28,0,-5.14],"max":[5.28,5.18,5.14],"tris":1172,"kb":20.6,"v":"1f242d20"},
@@ -262,6 +262,7 @@
     "deco/pond-stone-sakura": {"min":[-8.94,0,-4.42],"max":[9.1,5.94,4.49],"tris":691,"kb":19.4,"v":"82d9b4e9"},
     "deco/sandcastle": {"min":[-4.33,0,-4.21],"max":[4.33,10.6,4.57],"tris":1197,"kb":15.2,"v":"8af62ecf"},
     "deco/shishiodoshi-tip": {"min":[-4.86,0,-4.77],"max":[4.9,9.99,4.78],"tris":1192,"kb":17.7,"v":"46f4900d"},
+    "deco/snow-head": {"min":[-4.96,-4.99,-4.96],"max":[4.96,4.99,5.9],"tris":942,"kb":9.7,"v":"0b874785"},
     "deco/snowboy-0": {"min":[-4.96,-4.99,-4.96],"max":[4.96,12.25,4.96],"tris":1710,"kb":16.3,"v":"8ce7354f"},
     "deco/snowboy-1": {"min":[-4.97,-0.04,-4.96],"max":[5.05,11,4.96],"tris":1998,"kb":18.4,"v":"b8ed9fe3"},
     "deco/snowboy-2": {"min":[-7.03,-0.07,-6.6],"max":[6.75,8.6,6.66],"tris":2018,"kb":18.6,"v":"0226ab4e"},
@@ -776,6 +777,7 @@
     "deco/sandcastle": {"m":"deco/sandcastle","cat":"deco","s":3,"anchor":"feet","foot":[1,1],"hit":13,"shadow":true},
     "deco/shishiodoshi": {"m":"shishiodoshi","cat":"deco","s":3,"anchor":"feet","foot":[1,1],"hit":15,"shadow":true},
     "deco/shishiodoshi-tip": {"m":"deco/shishiodoshi-tip","cat":"deco","s":3,"anchor":"feet","foot":[1,1],"hit":15,"shadow":true},
+    "deco/snow-head": {"m":"deco/snow-head","cat":"deco","s":3,"anchor":"centre","foot":[1,1],"hit":16,"shadow":true},
     "deco/snowboy-0": {"m":"deco/snowboy-0","cat":"deco","s":3,"anchor":"feet","foot":[1,1],"hit":15,"shadow":true},
     "deco/snowboy-1": {"m":"deco/snowboy-1","cat":"deco","s":3,"anchor":"feet","foot":[1,1],"hit":15,"shadow":true},
     "deco/snowboy-2": {"m":"deco/snowboy-2","cat":"deco","s":3,"anchor":"feet","foot":[2,2],"hit":21,"shadow":true},

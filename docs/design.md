@@ -332,8 +332,10 @@ yesterday by anyone is 1 in 4 a hybrid today (`hybridFor`, seeded, the same on e
 `world/snowball.ts`, `island/snowballs.svelte.ts`: winter only, two shared balls a day, seeded on snowy grass. A tap
 kicks a small one in place; touching one, a tap on the ground beyond pushes it along the walk (slower), growing on
 snow, shrinking off it; it stops at what's in its way, breaks in water or off a drop, back in 10 min or after a
-building. The live `roll` (a push's end, the last per ball) and the island row's `snow` share it. VoiceOver: a
-labelled button per ball opens a card running the same push.
+building. Pushed into the other, they stack (`island/snowboys.svelte.ts`): the record's `snowboy`, the larger the body;
+perfect = both ≥ 85, head 80–95 %. He melts over 4 days. A perfect one (or your first) gives a large snowflake (125
+かいがら), and talking to him the 3 days after, one a day each (`sf:<who>:b|t`). The live `roll` and the island row's
+`snow` share the balls. VoiceOver: a button per ball opens a card running the same push.
 
 ### Pond
 `world/pondFish.ts`: fresh-water fish by where you cast; rare river fish (weight ≤ 0.4) stray into the pond at half

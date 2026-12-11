@@ -17,7 +17,7 @@
   import { islandDay, relayOffset } from './ambientClock.ts';
   import { islandIn, releaseWorker } from '#lib/ui-state/swLate.ts';
   import { showAt } from '#lib/world/fireworks.ts';
-  import { hook, hookFlag, hooksOn, islandSeed } from '#lib/world/devHooks.ts';
+  import { hook, hookFlag, hooksOn } from '#lib/world/devHooks.ts';
   import type { PersonId, WeekView, Who } from '#lib/types.ts';
   import { villagerOf } from '#lib/ui-state/viewer.ts';
   import { actorOf, castMe, guestPhone, keepSeen, setCast, setPresence, setPresenceClock, whoOf, type VillagerActor } from '#lib/ui-state/cast.ts';
@@ -1085,8 +1085,8 @@
   });
   // (by the hour, a number: the minute's clock would make a new list each minute, every tap area rebuilt at idle)
   const hour = $derived(jst(clock).hour);
-  const pieces3 = $derived((void site.rev, piecesOn(today, hour, islandSeed(), ARCH)));
-  // (the seasonal spots empty today block no walk: the beach chair out of summer, the sandcastle after the tide, the snowboy melted)
+  const pieces3 = $derived((void site.rev, piecesOn(today, hour, ARCH)));
+  // (the seasonal spots empty today block no walk: the beach chair out of summer, the sandcastle after the tide, the snowboy's spot always)
   $effect(() => site.bare(emptySpots(pieces3)));
   /** The seat whose spot is `name` if it's there today (sitting.ts seatOpen: a decor spot's piece of the day its own),
    *  else null. */

@@ -218,7 +218,7 @@ export interface DecorSlot {
 }
 export let DECOR_SLOTS: readonly DecorSlot[] = [
   // まえ: the one bench at the left grass edge, facing the sea; summer's beach chair and sandcastle on the east beach
-  // (clear of the finds and Gulliver); a snowboy on the lawn after a snow day
+  // (clear of the finds and Gulliver); the snowboy's spot on the lawn, where winter's first snowball lies
   { id: 'bench-mae', x: 40, z: 130, foot: [52, 14], key: 'deco/park-bench' },
   { id: 'beach-chair', x: 340, z: 76, foot: [56, 22] },
   { id: 'sandcastle', x: 330, z: -6, foot: [26, 18] },

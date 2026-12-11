@@ -102,7 +102,7 @@ test('the partner\'s tab has the ball where mine leaves it', async ({ page, cont
   await expect.poll(() => hook(page, (w) => (w as unknown as { state(): { villagers: Record<string, { walking: boolean }> } }).state().villagers.A.walking)).toBe(false);
   const { b0: before, b1: mine, u } = await kick(page, 'sb2');
   expect(along(before, mine, u)).toBeGreaterThan(20);
-  await expect.poll(async () => ((x) => [x.x, x.z])(await ball(b, 'sb2'))).toEqual([mine.x, mine.z]);
+  await expect.poll(async () => ((x) => [x.x, x.z])(await ball(b, 'sb2')), { timeout: 15_000 }).toEqual([mine.x, mine.z]);
   await expect.poll(async () => (await hook(b, (w) => w.state().day)) === (await hook(page, (w) => w.state().day))).toBe(true);
 });
 

@@ -87,6 +87,9 @@ export type W3 = {
   /** Winter's snowballs (snowballs.svelte.ts): where each is now, its size (0–1), gone (broken, not back yet), rolling,
    *  shown, its foot and its box. */
   snowballs(): { id: string; x: number; z: number; s: number; gone: boolean; rolling: boolean; shown: boolean; foot: [number, number] }[];
+  /** The snowboys standing (snowboys.svelte.ts): his day, where, his sizes (0–100), perfect, his melting stage, shown;
+   *  `said`: his last line's key, the talks and the snowflakes he gave on this phone. */
+  snowboys(): { d: string; at: [number, number]; b: number; h: number; perfect: boolean; stage: number; shown: boolean; said: { line: string | null; talks: number; flakes: number } }[];
   /** The day's dig spots and weeds wherever they are, shown or not (world x, z). */
   spots(): { digs: [number, number][]; weeds: [number, number][] };
   /** The 3D island's effects as they fired, oldest first, the last 200 (a tap's `ring`: mine v null, a partner's

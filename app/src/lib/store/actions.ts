@@ -16,6 +16,7 @@ import { GOALS, isGoalValue, type GoalId } from '#lib/contract/goals.ts';
 import { newOpId } from '#lib/contract/ops.ts';
 import type { RoomSaveOp } from '#lib/contract/roomSave.ts';
 import type { CheckKind } from '#lib/contract/checks.ts';
+import type { SnowboyOp } from '#lib/contract/snow.ts';
 import { sellPrice, SG_REWARD_MAX, shopRowOf } from '#lib/contract/shop.ts';
 import { isGoods } from '#lib/contract/pocket.ts';
 import { shopView } from '#lib/model/shop.ts';
@@ -273,6 +274,11 @@ export function recordFind(kind: FindKind, id: string, claim?: string): boolean 
 /** My daily check on `date` (the tree popup: contract/checks.ts): true done, null not. */
 export function setCheck(date: LocalDate, k: CheckKind, v: true | null): boolean {
   return week.send('check', { d: date, k, v }).ok;
+}
+
+/** The day's snowboy built (contract/snow.ts: one a day, the latest kept), on the record for its four days. */
+export function sendSnowboy(op: SnowboyOp): boolean {
+  return week.send('snowboy', { ...op }).ok;
 }
 
 /** Record a pick-up the ずかん has no page for (contract/pocket.ts GOODS and GOAL_GOODS: wood, a branch, fruit, a weed…): one more in

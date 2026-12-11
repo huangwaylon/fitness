@@ -74,7 +74,7 @@ The only copy: `-- --unpack` → `app/.cache/player/`; `player3d/parts.test.ts` 
 Written by `npm run world3d:models` from assets.json.
 
 <!-- assets:start -->
-598 keys, 483 models, 6.26 MB in all.
+599 keys, 484 models, 6.27 MB in all.
 Per kind and key (KB, loading, stand-ins): `assets.json` (`kb`, `keys`); the art with no model of its own and why (8 entries):
 `NO_MODEL` in `scripts/world3d-assets.ts`.
 <!-- assets:end -->

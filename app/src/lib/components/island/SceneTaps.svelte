@@ -44,6 +44,7 @@
   import type { Care } from './care.svelte.ts';
   import type { Snow } from './snowballs.svelte.ts';
   import { mdOf, snowGround } from '#lib/ui-state/season.ts';
+  import { snowboyStage } from '#lib/contract/snow.ts';
   import { islandDay } from './ambientClock.ts';
   import type { Choice } from '#lib/world/pager.ts';
   import { water } from '#lib/world/sceneDay.ts';
@@ -60,7 +61,6 @@
   import { t } from '#lib/i18n/index.ts';
   import { onMount, tick, untrack } from 'svelte';
   import { echo3d, fx3d } from './to3d.svelte.ts';
-  import { pieceSpeaker, sceneryOf } from './scenery.svelte.ts';
   import type { SaySpeaker } from '#lib/world/say.ts';
   import { aboutLine, cropName, openPicker, popAt } from './farmUi.svelte.ts';
   import { farmTap, plantingRun } from '#lib/world/farmTap.ts';
@@ -199,14 +199,15 @@
   // the 3D island, so they load beside it)
   const crittersM = lazyModule(() => import('./critters.svelte.ts')), findsM = lazyModule(() => import('./finds.svelte.ts')), careM = lazyModule(() => import('./care.svelte.ts'));
   const CrittersM = $derived(crittersM.get(true)), FindsM = $derived(findsM.get(true)), CareM = $derived(careM.get(true));
-  // the snowballs (docs/design.md "Snowballs"): their chunk in winter only
+  // the snowballs (docs/design.md "Snowballs"): their chunk in winter only, or while a snowboy stands (his melting days)
   const snowM = lazyModule(() => import('./snowballs.svelte.ts'));
-  const SnowM = $derived(snowM.get(snowGround(mdOf(islandDay()))));
+  const snowboyUp = $derived((week.model?.state.snowboys ?? []).some((r) => snowboyStage(r.d, islandDay()) !== null));
+  const SnowM = $derived(snowM.get(snowGround(mdOf(islandDay())) || snowboyUp));
   let snow = $state<Snow>();
   $effect(() => {
     const m = SnowM;
     if (!m) return;
-    const s = untrack(() => m.useSnowballs(w, { enabled }));
+    const s = untrack(() => m.useSnowballs(w, { enabled, say }));
     snow = s;
     return () => (s.stop(), (snow = undefined));
   });
@@ -537,7 +538,6 @@
     sceneSfx('campfire');
   }
 
-  let snowLine = 0;
   /** The pump (NH's water pump): its gush waters every wild flower within PUMP_U (each as a tap's watering does: on
    *  both phones, the shared day's `watered`), a sprinkle over the nearest two. */
   const PUMP_U = 70;
@@ -553,7 +553,6 @@
   }
   /** The fixed decor (fixedDecor.ts) tapped: it answers where it stands (nobody walks), my villager turns to it. */
   function fixture(id: string) {
-    const look = sceneryOf(w)?.fixtures.find((f) => f.id === id)?.key ?? '';
     const slot = DECOR_SLOTS.find((d) => d.id === id);
     const [x, z] = slot ? [slot.x, slot.z] : ARCH;
     turnTo(x);
@@ -568,15 +567,9 @@
     }
     if (id === 'pullup') return sceneSfx('bar');
     if (id === 'pump') return pump(x, z);
-    if (/snowboy/.test(look)) {
-      // the snowboy's line, in its voice (melting: a little smaller)
-      const melt = Number(look.slice(-1)) >= 2;
-      const from = pieceSpeaker(w, id);
-      if (from) say?.(t('world.snowboy'), t(melt ? 'world.snowboy.melt' : `world.snowboy.${snowLine++ % 3}`), from, { colour: '#DDEBFA' });
-    }
-    if (id === 'sandcastle' || /snowboy/.test(look)) {
-      spawn({ kind: id === 'sandcastle' ? 'sand' : 'grass', x, y: z, v: id === 'sandcastle' ? undefined : 'snow' });
-      return sceneSfx(id === 'sandcastle' ? 'sand' : 'snow');
+    if (id === 'sandcastle') {
+      spawn({ kind: 'sand', x, y: z });
+      return sceneSfx('sand');
     }
     sceneSfx('decor');
   }

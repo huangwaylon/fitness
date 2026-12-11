@@ -1,12 +1,10 @@
 // The fixed decor through the year (docs/design.md "Decor"): what stands in each of world.ts DECOR_SLOTS today, and
 // which scenery takes a seasonal look in its place (a lantern a seasonal lamp, the stairs' lanterns the kadomatsu,
 // the flat rock a pond stone). A seasonal piece only ever takes a spot of its own or swaps with what stands there: the
-// island never gains a spot. Pure: the date (Tokyo), the hour and the island's seed, so both phones show the same.
+// island never gains a spot. Pure: the date (Tokyo) and the hour, so both phones show the same.
 import { DECOR_SLOTS, DECOR_U, type DecorSlot } from './world.ts';
-import { dayWeather } from './weather.ts';
 import { eventAt, eggTime } from './events.ts';
-import { addDays } from '#lib/time/dates.ts';
-import { mdOf, snowGround } from '#lib/ui-state/season.ts';
+import { mdOf } from '#lib/ui-state/season.ts';
 import PLACES from './models.json';
 
 const MU = PLACES as unknown as Record<string, { mu: [number, number] }>;
@@ -39,32 +37,21 @@ const on = (md: number, w: keyof typeof WINDOWS) => within(md, WINDOWS[w][0], WI
 /** Where the light hangs on the seasonal lamps (a share of their height). */
 export const LAMP_GLOW: Record<string, number> = { 'deco/bamboo-shoot-lamp': 0.5, 'deco/mushroom-lamp': 0.86, 'deco/nut-lamp': 0.62 };
 
-/** The keys built at run time: the snowboy's stages, the shishi-odoshi tipped (island/scenery.svelte.ts: `<key>-tip`). */
-export const FIXED_ART: readonly string[] = [0, 1, 2, 3].map((n) => `deco/snowboy-${n}`).concat('deco/shishiodoshi-tip');
+/** The keys built at run time: a built snowboy's melting stages and his head (island/snowboys.svelte.ts), the
+ *  shishi-odoshi tipped (island/scenery.svelte.ts: `<key>-tip`). */
+export const FIXED_ART: readonly string[] = [1, 2, 3].map((n) => `deco/snowboy-${n}`).concat('deco/snow-head', 'deco/shishiodoshi-tip');
 
 /** The sandcastle stands on summer days from 05:00 until the tide takes it at 18:00. */
 export const CASTLE_HOURS = [5, 18] as const;
 
-/** The snowboy's melting stage today (0 built … 3 a puddle), or null: built on a snow day, a stage a day after. */
-export function snowboyStage(date: string, seed?: string): number | null {
-  if (!snowGround(mdOf(date)) && !snowGround(mdOf(addDays(date, -3)))) return null;
-  for (let d = 0; d <= 3; d++) {
-    const p = dayWeather(addDays(date, -d), seed).pattern;
-    if (p === 'snow' || p === 'heavy-snow') return d;
-  }
-  return null;
-}
-
 /** A slot's piece today (or null: empty in this season). */
-function lookOf(slot: DecorSlot, date: string, hour: number, seed?: string): string | null {
+function lookOf(slot: DecorSlot, date: string, hour: number): string | null {
   const md = mdOf(date);
   switch (slot.id) {
     case 'beach-chair': return on(md, 'summer') ? 'deco/beach-chair' : null;
     case 'sandcastle': return on(md, 'summer') && hour >= CASTLE_HOURS[0] && hour < CASTLE_HOURS[1] ? 'deco/sandcastle' : null;
-    case 'snowboy': {
-      const st = snowboyStage(date, seed);
-      return st === null ? null : `deco/snowboy-${st}`;
-    }
+    // (the snowboy's spot is where the day's first snowball lies: the snowboys are built by us, island/snowboys.svelte.ts)
+    case 'snowboy': return null;
     case 'hammock': return on(md, 'illumi') ? 'deco/illumi-tree' : slot.key ?? null;
     case 'bench-pond': return on(md, 'blossom') ? 'deco/picnic-set' : slot.key ?? null;
     default: return slot.key ?? null;
@@ -72,10 +59,10 @@ function lookOf(slot: DecorSlot, date: string, hour: number, seed?: string): str
 }
 
 /** What stands in the decor's spots today (empty spots left out), and Bunny Day's egg arch on the arch's spot. */
-export function piecesOn(date: string, hour: number, seed?: string, arch?: readonly [number, number]): Piece[] {
+export function piecesOn(date: string, hour: number, arch?: readonly [number, number]): Piece[] {
   const out: Piece[] = [];
   for (const s of DECOR_SLOTS) {
-    const key = lookOf(s, date, hour, seed);
+    const key = lookOf(s, date, hour);
     if (key) out.push({ id: s.id, key, x: s.x, z: s.z, h: decorHeight(key), glow: key === 'deco/illumi-tree' ? 0.5 : undefined });
   }
   if (arch && eggTime(eventAt(date, hour))) out.push({ id: 'arch', key: 'deco/egg-arch', x: arch[0], z: arch[1], h: decorHeight('deco/egg-arch'), open: true });

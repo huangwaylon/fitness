@@ -15,12 +15,16 @@ import { minuteNow } from '#lib/time/clock.ts';
 import { islandDay } from './ambientClock.ts';
 import { digSpots } from '#lib/world/beach.ts';
 import { mushroomsOn } from '#lib/world/mushrooms.ts';
-import { snowboyStage } from '#lib/world/fixedDecor.ts';
+import { SNOWFLAKE, buildGift, snowboyId, snowboyStage } from '#lib/contract/snow.ts';
+import { week } from '#lib/store/week.svelte.ts';
+import { recordGoods, sendSnowboy } from '#lib/store/actions.ts';
+import { BALL_KEY as KEY, BALL_U as MODEL_U, useSnowboys } from './snowboys.svelte.ts';
+import type { SaySpeaker } from '#lib/world/say.ts';
 import { mdOf, snowGround } from '#lib/ui-state/season.ts';
 import { DECOR_SLOTS, FLOWERS, GOAL_TREES, surfaceAt, worldGen, type Pt } from '#lib/world/world.ts';
 import { walkNav } from '#lib/world/nav.ts';
 import { blockBox, levelAt, reachable, walkable } from '#lib/layout/nav.ts';
-import { BALL_IDS, KICK_S, KICK_SPEED, SPAWN_S, ballR, ballsNow, kickPlan, kicks, pushPlan, pushes, respawnAt, rollAt, spawnsOn, wireS, type Ball, type Ground, type KeepOff, type Roll } from '#lib/world/snowball.ts';
+import { BALL_IDS, KICK_S, KICK_SPEED, SPAWN_S, ballR, ballsNow, kickPlan, kicks, pushPlan, pushes, respawnAt, rollAt, spawnsOn, stackOf, stackedOf, wireS, type Ball, type Ground, type KeepOff, type Roll } from '#lib/world/snowball.ts';
 import { actors, livePos, walkGen } from '../motion/director.svelte.ts';
 import { cameOutAt, partnerTurnTo, pushWalk, sendTo, turnTo } from './avatar.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
@@ -34,8 +38,6 @@ import { dist } from '#lib/math.ts';
 import type { RollEnd } from '#lib/contract/live-protocol.ts';
 import type { Who } from '#lib/types.ts';
 
-/** The model and its size across at size factor 1 (assets.json: ±4.96 model units × 1.403). */
-const KEY = 'critters/dung-beetle-ball', MODEL_U = 13.9;
 /** The crunch under a rolling ball (ms apart). */
 const CRUNCH_MS = 380;
 /** A broken ball comes back after a building's exit within this long of the island opening (ms). */
@@ -59,7 +61,7 @@ export const snowUi = $state<{ api: Snow | null; open: string | null; rev: numbe
 
 interface Anim { roll: Roll; t0: number; ms: number; mine: boolean; who: Who; gen?: number; cut?: number; walkS?: number; stop: () => void; crunch: ReturnType<typeof setInterval> }
 
-export function useSnowballs(w: World, o: { enabled: () => boolean }): Snow & { stop: () => void } {
+export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name: string, parts: string | string[], from: SaySpeaker, o?: { colour?: string }) => void }): Snow & { stop: () => void } {
   const { enabled } = o;
   let api!: Snow;
   const stop = $effect.root(() => {
@@ -74,17 +76,19 @@ export function useSnowballs(w: World, o: { enabled: () => boolean }): Snow & { 
       const nav = walkNav();
       return (ground = { gen: worldGen(), g: { surface: surfaceAt, walkable: (x, z) => walkable(nav, x, z), level: (x, z) => levelAt(nav, x, z), reach: (x, z) => reachable(nav, x, z) } }).g;
     };
-    /** The snowboy while he stands on his spot (a ball lies in front of him then, never under his tap area). */
-    const snowboy = $derived(snowboyStage(date, seed) !== null);
-    /** The day's finds a ball keeps clear of, the snowboy standing, the goal trees (their crowns and buttons over what's
+    /** The snowboys built before today still standing (a ball lies clear of them; today's never moves today's spawns). */
+    const standingKey = $derived((week.model?.state.snowboys ?? []).filter((r) => r.d < date && snowboyStage(r.d, date) !== null).map((r) => r.at.join(',')).join(';'));
+    const standing = $derived(standingKey ? standingKey.split(';').map((p) => p.split(',').map(Number) as [number, number]) : []);
+    /** Today's snowboy is on the record (the day's balls are his). */
+    const builtToday = $derived((week.model?.state.snowboys ?? []).some((r) => r.d === date));
+    /** The day's finds a ball keeps clear of, the snowboys standing, the goal trees (their crowns and buttons over what's
      *  behind them), the flowers (in front of a small ball) and the named spots (the villagers' homes, the doors, the
      *  seats, centre stage) and the layout's pieces. */
     const keepOff = $derived.by<KeepOff[]>(() => {
       void site.rev;
-      const slot = DECOR_SLOTS.find((s) => s.id === 'snowboy');
       return [
         ...digSpots(date, new Set(), seed).map((d) => [d.x, d.y] as const), ...mushroomsOn(date, seed).map((m) => [m.x, m.y] as const),
-        ...(slot && snowboy ? [[slot.x, slot.z, 50] as const] : []), ...Object.values(GOAL_TREES).map((p) => [p[0], p[1] + 30, 110] as const),
+        ...standing.map((p) => [p[0], p[1], 60] as const), ...Object.values(GOAL_TREES).map((p) => [p[0], p[1] + 30, 110] as const),
         ...FLOWERS.map((f) => [f.x, f.z, 50] as const), ...Object.values(walkNav().named).map((p) => [p[0], p[1], 40] as const),
         // (and every piece of the layout, a little behind it most: its tap area stands up over what's behind it)
         ...[...(site.layout?.objects.values() ?? [])].flatMap((ob) => ((b) => (b ? [[(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2 + 15, Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2 + 30] as const] : []))(blockBox(site.layout!, ob)))
@@ -94,13 +98,18 @@ export function useSnowballs(w: World, o: { enabled: () => boolean }): Snow & { 
       void site.rev;
       if (!winter) return [];
       const slot = DECOR_SLOTS.find((s) => s.id === 'snowboy');
-      return spawnsOn(date, seed, g(), slot ? [slot.x, slot.z - (snowboy ? 60 : 0)] : [300, 300], keepOff);
+      return spawnsOn(date, seed, g(), slot ? [slot.x, slot.z] : [300, 300], keepOff);
     });
     const respawn = (b: Ball, at: Pt): Pt => respawnAt(date, seed, g(), b, at, spawns.filter((x) => x.id !== b.id).map((x) => [x.x, x.z] as Pt), keepOff);
-    const base = $derived.by(() => {
+    /** Each ball where it is, a stacked one where it touched the other; the day's stack (the snowboy) of them. */
+    const pre = $derived.by(() => {
       minuteNow();
       return ballsNow(spawns, shared.day.balls, shared.now(), respawn);
     });
+    const stack = $derived(winter ? stackedOf(pre, shared.day.balls) : null);
+    /** The balls on the island: none once they're the day's snowboy (stacked, or his row on the record). */
+    const base = $derived(stack || builtToday ? [] : pre);
+    const boys = useSnowboys(w, { enabled, say: o.say, today: () => stack });
 
     const anims = new Map<string, Anim>();
     let animRev = $state(0);
@@ -156,8 +165,10 @@ export function useSnowballs(w: World, o: { enabled: () => boolean }): Snow & { 
       const how: RollEnd = done ? a.roll.end : 'ok';
       const at: Pt = [Math.round(v.x), Math.round(v.z)];
       if (a.mine) {
+        const other = otherOf(id);
         shared.share({ kind: 'roll', id, at, s: wireS(v.s), end: how });
-        landed(id, at, v.s, how, true);
+        if (how === 'stacked' && other) build(stackOf({ id, x: at[0], z: at[1], s: v.s }, other));
+        else landed(id, at, v.s, how, true);
       } else {
         const r = shared.day.balls[id];
         if (r && r.t >= a.t0 - 1000 && dist(at, r.at) > 2) glide(id, at, v.s, r.at, r.s / 100, r.end, r.who);
@@ -165,9 +176,22 @@ export function useSnowballs(w: World, o: { enabled: () => boolean }): Snow & { 
       }
     }
 
-    /** Where a roll ended: a broken ball's puff (and on my phone its line), a ring of its size. */
+    /** My stack: the day's snowboy on the record; a perfect one (or my first) a large snowflake for me (the day's claim,
+     *  `sf:<me>:b`, the goal fruit's way into the pocket). */
+    function build(s: ReturnType<typeof stackOf>) {
+      const me = shared.me;
+      const mine = (week.model?.state.snowboys ?? []).filter((r) => r.who === me).length;
+      sendSnowboy({ id: snowboyId(date), d: date, ...s });
+      const gift = buildGift(s.perfect, mine) && !!me && shared.share({ kind: 'pick', id: `sf:${me}:b`, what: SNOWFLAKE, at: s.at }).fresh;
+      if (gift) recordGoods(SNOWFLAKE, `pick:sf:${me}:b`);
+      cue('footstep-snow', { gain: 2 });
+      boys.built(s, gift);
+    }
+
+    /** Where a roll ended: a broken ball's puff (and on my phone its line), a stacked one's snow, a ring of its size. */
     function landed(id: string, at: Pt, s: number, how: RollEnd, mine: boolean) {
-      if (how === 'broke') {
+      if (how === 'stacked') fx3d('snow', at[0], at[1], 0, { size: 2 });
+      else if (how === 'broke') {
         fx3d('puff', at[0], at[1]);
         fx3d('snow', at[0], at[1], 0, { size: 1.6 });
         cue('footstep-snow', { gain: 2, ...(mine ? {} : { at }) });
@@ -231,7 +255,7 @@ export function useSnowballs(w: World, o: { enabled: () => boolean }): Snow & { 
       return [Math.round(x), Math.round(z)];
     };
     const present = () => base.filter((b) => b.back === undefined && !anims.has(b.id));
-    const otherOf = (id: string) => base.find((x) => x.id !== id && x.back === undefined) ?? null;
+    const otherOf = (id: string) => pre.find((x) => x.id !== id && x.back === undefined) ?? null;
 
     function kick(b: Ball) {
       const from = me(), k = kickPlan(g(), from, b, actors.mine.face === 'l' ? -1 : 1, otherOf(b.id));
@@ -302,10 +326,10 @@ export function useSnowballs(w: World, o: { enabled: () => boolean }): Snow & { 
       return () => void hitSources.delete(list);
     });
     const hit = (px: number, py: number, seen: Seen, bare = false) => (enabled() && winter ? pick(targets().filter((x) => seen(x.x, x.z) && !anims.has(x.id)), px, py, bare) : null);
-    const claims = (px: number, py: number, seen: Seen = SHOWN, bare = false): string | null => hit(px, py, seen, bare)?.id ?? null;
+    const claims = (px: number, py: number, seen: Seen = SHOWN, bare = false): string | null => hit(px, py, seen, bare)?.id ?? boys.claims(px, py, seen, bare);
     function tap(px: number, py: number, seen: Seen = SHOWN, bare = false): boolean {
       const best = hit(px, py, seen, bare), b = best && present().find((x) => x.id === best.id);
-      if (!b) return false;
+      if (!b) return boys.tap(px, py, seen, bare);
       tapBall(b);
       return true;
     }
@@ -318,7 +342,7 @@ export function useSnowballs(w: World, o: { enabled: () => boolean }): Snow & { 
         const id3 = `snowball-${b.id}`, v = () => now(b.id);
         // (a ball back while the island is open: a puff where it comes)
         if (wasGone[b.id] && b.back === undefined && enabled()) fx3d('puff', b.x, b.z);
-        return thing(w, { x: b.x, z: b.z, h: 40, live: () => ((p) => [p.x, p.z, ballR(p.s)] as const)(v()), m3: { key: KEY, id: id3, get size() { return (ballR(v().s) * 2) / MODEL_U; }, get yaw() { return view[b.id]?.yaw ?? 0; }, get pitch() { return view[b.id]?.pitch ?? 0; } } })();
+        return thing(w, { x: b.x, z: b.z, h: 40, live: () => ((p) => [p.x, p.z, ballR(p.s)] as const)(v()), m3: { key: KEY, id: id3, get size() { return (ballR(v().s) * 2) / MODEL_U; }, get blob() { return ballR(v().s) * 1.15; }, get yaw() { return view[b.id]?.yaw ?? 0; }, get pitch() { return view[b.id]?.pitch ?? 0; } } })();
       });
       wasGone = Object.fromEntries(BALL_IDS.map((id) => [id, !list.some((b) => b.id === id && b.back === undefined)]));
       return () => offs.forEach((off) => off());

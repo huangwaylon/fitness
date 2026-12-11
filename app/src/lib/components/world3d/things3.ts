@@ -60,6 +60,9 @@ export interface M3 {
   size?: number;
   /** Turned the way it moves (a fish), `yaw` added; or to the camera (a flat flourish: a sparkle). */
   face?: 'move' | 'camera';
+  /** A soft blob of shadow under it this wide (radius, u), as the villagers have (a snowball on the snow: white on white
+   *  reads by it). */
+  blob?: number;
 }
 /** A thing as mirror draws it: its id, its model, where it is now. */
 export interface Model3 {

@@ -71,16 +71,6 @@ test('the pump waters the flowers round it (each glitters for the day, on both p
   await expect.poll(async () => (await watered(page)).length).toBeGreaterThanOrEqual(2);
 });
 
-test('the snowboy says a line in its voice; it melts over three days', async ({ page }) => {
-  // a snow day in the island's seed with three dry days after it (weather.ts dayWeather)
-  await open(page, '2027-01-09T11:00', 'mae');
-  await expect.poll(async () => (await piece(page, 'snowboy'))?.look).toBe('deco/snowboy-0');
-  await tapOn(page, 'fixture', 'snowboy');
-  await expect(page.getByText('さむいって いいね〜').first()).toBeVisible();
-  await open(page, '2027-01-11T11:00', 'mae');
-  await expect.poll(async () => (await piece(page, 'snowboy'))?.look).toBe('deco/snowboy-2');
-});
-
 test('sitting: my villager on the front bench is drawn seated, and stands again elsewhere', async ({ page }) => {
   await open(page, '2026-07-20T11:00', 'mae');
   const [x, z] = (await geo(page)).SEATS.seatMaeL;

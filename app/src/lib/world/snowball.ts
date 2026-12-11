@@ -2,14 +2,16 @@
 // by the old snowboy's spot). A small one is kicked (a tap on it, my villager within a tile: it rolls a tile and a half
 // on); touching one, a tap on the ground beyond it pushes it ahead of my villager along that walk at PUSH_SPEED. Rolling
 // on snowy grass it grows (+d/480 of its size), on sand, a path or stone it shrinks (−d/960); every CHECK_U it looks at
-// the ground: water or a drop of more than half a tier breaks it, anything in its way (a blocked cell, a climb, the other
-// ball: phase 2 stacks them) stops it. A broken ball is back RESPAWN_MS later (or when someone comes out of a building),
+// the ground: water or a drop of more than half a tier breaks it, anything in its way (a blocked cell, a climb) stops it,
+// and rolled into the other ball it stacks: a snowboy where the larger stands, the smaller on top (stackOf), both balls
+// gone for the day. A broken ball is back RESPAWN_MS later (or when someone comes out of a building),
 // somewhere near its own spawn. Pure: the ground comes in (Ground), the date, the seed and the rolls, so both phones
 // work out the same balls; the island's chunk (island/snowballs.svelte.ts) draws and plays them.
 import type { Pt } from './world.ts';
 import { dayRand } from './daySeed.ts';
 import { dist } from '#lib/math.ts';
 import type { RollEnd } from '#lib/contract/live-protocol.ts';
+import { snowboyPerfect } from '#lib/contract/snow.ts';
 
 export const BALL_IDS = ['sb1', 'sb2'] as const;
 
@@ -68,7 +70,7 @@ export interface Roll {
 const wet = (s: Surface) => s === 'sea' || s === 'water';
 
 /** Ball `b` rolled along `way` (the points it heads for in turn, from where it is): growing and shrinking, stopped or
- *  broken where the ground says (`other`: the other ball, which stops it). */
+ *  broken where the ground says, stacked on `other` (the other ball) when it rolls into it. */
 export function rollAlong(g: Ground, b: Ball, way: readonly Pt[], other?: Ball | null): Roll {
   let s = b.s, prev: Pt = [b.x, b.z], lv = g.level(b.x, b.z), len = 0;
   const pts: Pt[] = [prev], sizes = [s];
@@ -85,7 +87,8 @@ export function rollAlong(g: Ground, b: Ball, way: readonly Pt[], other?: Ball |
       const l = g.level(p[0], p[1]);
       if (lv - l > STEP) return (pts.push(p), sizes.push(s), (len += step), out('broke'));
       if (l - lv > STEP) return out('stop');
-      if (other && dist(p, [other.x, other.z]) < ballR(s) + ballR(other.s)) return out('stop');
+      // into the other ball: stacked (a snowboy, the smaller on top), resting where it touched
+      if (other && dist(p, [other.x, other.z]) < ballR(s) + ballR(other.s)) return out('stacked');
       s = Math.min(1, ground === 'grass' ? s + step / GROW_U : s - step / SHRINK_U);
       pts.push(p);
       sizes.push(Math.max(0, s));
@@ -227,7 +230,8 @@ interface Rolled {
 }
 
 /** Each ball now: where its last roll left it (`rolls`, by id: sizes 0–100), else its spawn; a broken one gone till
- *  RESPAWN_MS after (`back`), then at `respawn`'s spot new. */
+ *  RESPAWN_MS after (`back`), then at `respawn`'s spot new. A stacked one where it touched the other (stackedOf: both
+ *  are the day's snowboy then). */
 export function ballsNow(spawns: readonly Ball[], rolls: Readonly<Record<string, Rolled>>, now: number, respawn: (b: Ball, at: Pt) => Pt): (Ball & { back?: number })[] {
   return spawns.map((b) => {
     const r = rolls[b.id];
@@ -241,3 +245,27 @@ export function ballsNow(spawns: readonly Ball[], rolls: Readonly<Record<string,
 
 /** A size as the wire carries it (0–100). */
 export const wireS = (s: number): number => Math.max(0, Math.min(100, Math.round(s * 100)));
+
+/** A snowboy as the record keeps it (contract/snow.ts), its day aside: where it stands, the body's and the head's sizes
+ *  (0–100), perfect or not. */
+export interface Stack {
+  at: [number, number];
+  b: number;
+  h: number;
+  perfect: boolean;
+}
+
+/** Two balls stacked: the larger the body, where it stands; the smaller its head (NH: any sizes). */
+export function stackOf(a: Ball, b: Ball): Stack {
+  const [body, head] = a.s >= b.s ? [a, b] : [b, a];
+  const B = wireS(body.s), H = Math.min(B, wireS(head.s));
+  return { at: [Math.round(body.x), Math.round(body.z)], b: B, h: H, perfect: snowboyPerfect(B, H) };
+}
+
+/** The day's stack, if a roll ended stacked (`balls`: ballsNow's, the stacked one where it touched the other): the
+ *  same on every phone that has the day's rolls. */
+export function stackedOf(balls: readonly Ball[], rolls: Readonly<Record<string, Rolled>>): Stack | null {
+  const id = Object.keys(rolls).find((k) => rolls[k].end === 'stacked');
+  const a = id ? balls.find((b) => b.id === id) : undefined, b = balls.find((x) => x.id !== id);
+  return a && b ? stackOf(a, b) : null;
+}

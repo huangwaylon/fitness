@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_IDS, KICK_U, PUSH_SPEED, RESPAWN_MS, SPAWN_S, ballR, ballsNow, cutWalk, kickPlan, kicks, pushPlan, pushes, respawnAt, rollAlong, rollAt, spawnsOn, wireS, type Ground } from './snowball.ts';
+import { BALL_IDS, KICK_U, PUSH_SPEED, RESPAWN_MS, SPAWN_S, ballR, ballsNow, cutWalk, stackOf, stackedOf, kickPlan, kicks, pushPlan, pushes, respawnAt, rollAlong, rollAt, spawnsOn, wireS, type Ground } from './snowball.ts';
 import { dist } from '#lib/math.ts';
 import type { Pt } from './world.ts';
 import { walkNav } from './nav.ts';
@@ -32,13 +32,13 @@ describe('rolling (world/snowball.ts)', () => {
   it('a small ball rolled far over sand melts away (broke)', () => {
     expect(rollAlong(g, ball(50, 10, 0.05), [[50, 300]]).end).toBe('broke');
   });
-  it('stops before what blocks it (a wall, the other ball), breaks in water or off a drop', () => {
+  it('stops before what blocks it (a wall), stacks on the other ball, breaks in water or off a drop', () => {
     const wall = rollAlong(g, ball(310, 300), [[310, 500]]);
     expect(wall.end).toBe('stop');
     expect(wall.pts.at(-1)![1]).toBeLessThan(380);
     const other = { id: 'sb2', x: 200, z: 300, s: 0.2 };
     const hit = rollAlong(g, ball(200, 100), [[200, 400]], other);
-    expect(hit.end).toBe('stop');
+    expect(hit.end).toBe('stacked');
     expect(dist(hit.pts.at(-1)!, [200, 300])).toBeGreaterThanOrEqual(ballR(hit.sizes.at(-1)!) + ballR(0.2) - 1);
     // off the raised tier (level 1 → 0): broken where it fell; up onto it: stopped
     expect(rollAlong(g, ball(200, 760), [[200, 650]]).end).toBe('broke');
@@ -54,6 +54,24 @@ describe('rolling (world/snowball.ts)', () => {
     expect(mid.s).toBeCloseTo(SPAWN_S + 150 / 480);
     expect(mid.yaw).toBeCloseTo(Math.PI); // (toward +z: away from the camera)
     expect(rollAt(r, 1e6).z).toBe(400);
+  });
+});
+
+describe('stacking (a snowboy)', () => {
+  it('the larger is the body, where it stands; the smaller the head; perfect with two large balls, the head ~90 %', () => {
+    expect(stackOf({ id: 'sb1', x: 200, z: 280, s: 0.6 }, { id: 'sb2', x: 200.4, z: 300, s: 0.9 })).toEqual({ at: [200, 300], b: 90, h: 60, perfect: false });
+    expect(stackOf({ id: 'sb1', x: 10, z: 20, s: 1 }, { id: 'sb2', x: 0, z: 0, s: 0.9 })).toEqual({ at: [10, 20], b: 100, h: 90, perfect: true });
+    expect(stackOf({ id: 'sb1', x: 10, z: 20, s: 1 }, { id: 'sb2', x: 0, z: 0, s: 0.99 }).perfect).toBe(false);
+  });
+  it('a push into the other ball stacks them: the day\'s stack from the rolls, the same on every phone', () => {
+    const other = { id: 'sb2', x: 200, z: 300, s: 0.9 };
+    const p = pushPlan(g, [200, 85], [[200, 400]], ball(200, 100, 0.5), other);
+    expect(p.roll.end).toBe('stacked');
+    const at = p.roll.pts.at(-1)!, s = p.roll.sizes.at(-1)!;
+    const rolls = { sb1: { at: [Math.round(at[0]), Math.round(at[1])] as Pt, s: wireS(s), end: 'stacked' as const, t: 1 } };
+    const balls = [{ id: 'sb1', x: rolls.sb1.at[0], z: rolls.sb1.at[1], s: rolls.sb1.s / 100 }, other];
+    expect(stackedOf(balls, rolls)).toEqual({ at: [200, 300], b: 90, h: wireS(s), perfect: false });
+    expect(stackedOf(balls, {})).toBeNull();
   });
 });
 

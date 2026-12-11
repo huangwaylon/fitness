@@ -1,7 +1,7 @@
 // A snowboy's record (contract/snow.ts): the perfect verdict (both balls ≥ 85, the head 80–95 % of the body), its
 // melting stage (its day 0 … 3, gone on the fourth), its data's shape.
 import { describe, expect, it } from 'vitest';
-import { snowboyOf, snowboyPerfect, snowboyStage } from './snow.ts';
+import { buildGift, snowboyOf, snowboyPerfect, snowboyStage, talkGift } from './snow.ts';
 
 describe('snowboy', () => {
   it('is perfect with two large balls, the head a little smaller', () => {
@@ -28,5 +28,11 @@ describe('snowboy', () => {
     // the record's clock: its day yesterday to tomorrow
     expect(snowboyOf(d, Date.parse('2027-01-12T03:00:00Z'))).toBeNull();
     expect(snowboyOf(d, Date.parse('2027-01-11T03:00:00Z'))).toEqual(d);
+  });
+
+  it('a large snowflake: a perfect one\'s or my first to the builder; a perfect one\'s each of the three days after', () => {
+    expect([buildGift(true, 3), buildGift(false, 0), buildGift(false, 1)]).toEqual([true, true, false]);
+    expect([0, 1, 2, 3, 4].map((st) => talkGift(true, st))).toEqual([false, true, true, true, false]);
+    expect(talkGift(false, 1)).toBe(false);
   });
 });

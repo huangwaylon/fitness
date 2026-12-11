@@ -295,6 +295,13 @@ describe('the shared day: two phones on the relay', () => {
     }
   });
 
+  it('a snowboy\'s large snowflake: each person\'s once a day (`sf:<who>:t`), again the next day', () => {
+    const d = emptyDay(DAY), sf = (who: Who, t = T0) => apply(d, { kind: 'pick', id: `sf:${who}:t`, what: 'large-snowflake', who, t }, who).fresh;
+    expect([sf('A'), sf('A', T0 + 60_000), sf('B'), sf('G')]).toEqual([true, false, true, true]);
+    const next = emptyDay(DAY + 1);
+    expect(apply(next, { kind: 'pick', id: 'sf:A:t', what: 'large-snowflake', who: 'A', t: T0 + 86_400_000 }, 'A').fresh).toBe(true);
+  });
+
   it('a catch is on the day row too: a phone that never heard it (made offline) has it caught, by its catcher', () => {
     const d = emptyDay(DAY);
     apply(d, { kind: 'catch', what: 'koi', id: 'fresh:99', how: 'net', who: 'A', t: T0 }, 'A');

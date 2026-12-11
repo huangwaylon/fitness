@@ -57,7 +57,7 @@
   import { createVillagers, type VSpec, type Villagers3 } from './villagers.ts';
   import { createBalloon3, type Balloon3 } from './balloon3d.ts';
   import { LINE_MAX, blocksOf, liftOf, linePoints, pointsFor, type Block } from './fishLine.ts';
-  import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Vector3, type Object3D, type WebGLRenderer } from 'three';
+  import { BufferGeometry, CircleGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, Vector3, type Object3D, type WebGLRenderer } from 'three';
   import type { FxKind } from './effects.ts';
   import { pace, SLOW_PX, walkFast } from './pace.ts';
   import { floatWants, onAngle } from './fishing3d.ts';
@@ -551,6 +551,9 @@
   /** The lines drawn (by node): a fishing line's arc kept for its ends (fishLine.ts liftOf: looked at once they move). */
   const lines = new Map<string, { obj: Line; off: () => void; key?: string; lift?: number }>(), seenLine = new Set<string>();
   const LINE_N = 12;
+  /** The blobs of shadow drawn (by node: things3.ts M3 `blob`), one disc and one material for all (villager3d's). */
+  const blobs = new Map<string, { mesh: Mesh; off: () => void }>(), seenBlob = new Set<string>();
+  let blobGeo: CircleGeometry | null = null, blobMat: MeshBasicMaterial | null = null;
   /** What stands in a long line's way on each layout (fishLine.ts), made the first time a line asks. */
   const blocksOn = new WeakMap<Layout, Block[]>();
   const blocksNow = () => {
@@ -670,6 +673,22 @@
       // a flier's wings (things.ts flap), written only while it's drawn
       const flap = n.m3.flap;
       if (on && flap !== undefined && (fresh || flap !== L.flap)) e.things.flap(n.id, (L.flap = flap));
+      // its blob of shadow, under it on the ground
+      if (n.m3.blob) {
+        let bl = blobs.get(n.id);
+        if (!bl) {
+          blobGeo ??= new CircleGeometry(1, 20).rotateX(-Math.PI / 2);
+          blobMat ??= new MeshBasicMaterial({ color: 0x2a3a2a, transparent: true, opacity: 0.24, depthWrite: false });
+          const mesh = new Mesh(blobGeo, blobMat);
+          mesh.renderOrder = -1;
+          bl = { mesh, off: e.add(mesh) };
+          blobs.set(n.id, bl);
+        }
+        bl.mesh.visible = on;
+        bl.mesh.position.set(x, heightOf(x, z) + 0.6, -z);
+        bl.mesh.scale.setScalar(n.m3.blob);
+        seenBlob.add(n.id);
+      }
       // its line (a fishing line, a thread): from where it starts to it, sagging a little
       if (n.m3.line) {
         let ln = lines.get(n.id);
@@ -717,6 +736,8 @@
       lines.delete(id);
     }
     seenLine.clear();
+    for (const [id, bl] of blobs) if (!seenBlob.has(id)) (bl.off(), blobs.delete(id));
+    seenBlob.clear();
     for (const id of emitted.keys()) if (!seenEmit.has(id)) (emitted.delete(id), held.delete(id));
     seenEmit.clear();
     let gone: string[] | null = null;
@@ -1370,7 +1391,7 @@
       /** What an overlay or a figure keeps clear of (placement.ts' guards, client px: the island's controls by their
        *  tap areas, standsClear's and the balloon's present's). */
       guards: () => uiBoxes(),
-      critters: () => (reg3.probes.get('critters')?.() ?? []) as Critter[], dive: () => (reg3.probes.get('dive')?.() ?? { bubbles: null, dive: null }) as Dive, finds: () => findsNow(), care: () => careNow(), snowballs: () => ((reg3.probes.get('snowballs')?.() ?? []) as { id3: string }[]).map(({ id3, ...b }) => ({ ...b, shown: shown3(world, id3) })), spots: () => ({ digs: (reg3.probes.get('digs')?.() ?? []) as [number, number][], weeds: (reg3.probes.get('weeds')?.() ?? []) as [number, number][] }), visitors: () => visitorsNow(), props: () => propsNow(), leave: (slot = 'visitor') => void reg3.probes.get(`leave:${slot}`)?.(), shakes: () => shakesNow(), board: () => (reg3.probes.get('board')?.() ?? null) as { unseen: boolean } | null,
+      critters: () => (reg3.probes.get('critters')?.() ?? []) as Critter[], dive: () => (reg3.probes.get('dive')?.() ?? { bubbles: null, dive: null }) as Dive, finds: () => findsNow(), care: () => careNow(), snowballs: () => ((reg3.probes.get('snowballs')?.() ?? []) as { id3: string }[]).map(({ id3, ...b }) => ({ ...b, shown: shown3(world, id3) })), snowboys: () => ((reg3.probes.get('snowboys')?.() ?? []) as { id3: string }[]).map(({ id3, ...b }) => ({ ...b, shown: shown3(world, id3) })), spots: () => ({ digs: (reg3.probes.get('digs')?.() ?? []) as [number, number][], weeds: (reg3.probes.get('weeds')?.() ?? []) as [number, number][] }), visitors: () => visitorsNow(), props: () => propsNow(), leave: (slot = 'visitor') => void reg3.probes.get(`leave:${slot}`)?.(), shakes: () => shakesNow(), board: () => (reg3.probes.get('board')?.() ?? null) as { unseen: boolean } | null,
       fruit: (tree: string) => (goalNow(tree)?.fruit ?? []).map(({ id3: _i, at: _a, ...f }) => f), goal: (tree: string) => ((g) => g && { open: g.open, glints: g.glints })(goalNow(tree)), fxLog: () => fxFired?.list() ?? [],
       /** The GPU programs (three's): each one's shader, cache key and how many materials use it (the perf plan's
        *  program count, docs/ops/perf.md). */
@@ -1412,6 +1433,11 @@
       world.useThree(null);
       e.dispose();
       eng = null;
+      // (the blobs went with the scene: their disc and material too)
+      blobs.clear();
+      blobGeo?.dispose();
+      blobMat?.dispose();
+      blobGeo = blobMat = null;
       delete window.__world3d;
       for (const v of vilTaps.values()) v.off();
       vilTaps.clear();

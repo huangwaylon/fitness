@@ -288,6 +288,9 @@ const decos: AssetJob[] = [
   ...([['SnowBall', 8.5, 0.75], ['SnowBall1Day', 7.5, 0.7], ['SnowBall2Day', 5.5, 0.62], ['SnowBall3Day', 3, 0.5]] as const).map(([body, up, k], i): AssetJob => ({
     name: `deco/snowboy-${i}`, parts: [[body, body], ['SnowBallFaceC', 'SnowBallFaceC', [up, k]]], noAo: true, uses: [{ key: `deco/snowboy-${i}`, cat: 'deco', s: DECOR_U }]
   })),
+  // a built snowboy's head (island/snowboys.svelte.ts: NH's face alone, its middle at its origin, on the body ball
+  // scaled to the day's sizes)
+  { name: 'deco/snow-head', parts: one('SnowBallFaceC'), noAo: true, maxTex: 128, tris: 1500, uses: [{ key: 'deco/snow-head', cat: 'deco', s: DECOR_U, anchor: 'centre' }] },
   // the campsite's tent in the snow
   { name: 'deco/campsite-winter', parts: [['StrcCampsiteTentA00', 'StrcCampsiteTentA00'], ['StrcCampsiteTentA00', 'StrcCampsiteTentA00Door0']], snow: true, maxTex: 512, tris: 8000, uses: [{ key: 'deco/campsite-winter', cat: 'deco', s: DECOR_U }] },
   { name: 'bridges/stone-winter', parts: [['BridgeStone', 'BridgeStone03']], snow: true, tris: 8000, uses: ['deck', 'front'].map((p): Use => ({ key: `bridges/stone-${p}-winter`, cat: 'scenery', s: 1.18 })) }
