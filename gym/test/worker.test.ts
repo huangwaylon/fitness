@@ -206,6 +206,12 @@ describe('the LINE webhook', () => {
     expect(calls).toEqual({});
   });
 
+  it('refuses a body over 256 KB (413) before its signature is checked, reaching no object', async () => {
+    const big = Array.from({ length: 3000 }, () => ({ ...menuEvent(), pad: 'x'.repeat(100) }));
+    expect((await webhook(big, envOf({ MODE: 'bot' }))).status).toBe(413);
+    expect(calls).toEqual({});
+  });
+
   it('bot mode: hands each event to the bot', async () => {
     const events = [menuEvent(), menuEvent('menu')];
     expect((await webhook(events, envOf({ MODE: 'bot' }))).status).toBe(200);

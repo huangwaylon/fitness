@@ -455,6 +455,27 @@ describe('the alarm: the push outbox and the fast watchdog, one alarm', () => {
     expect(gh).not.toHaveBeenCalled();
   });
 
+  it('a restart with heartbeats held (≤ BEAT_SAVE_MS): the alarm right after it opens no incident; the runner silent 90 s past the load, missing as ever', async () => {
+    // (reports every 30 s for 3 min 30 s: written at 2 min, the last three held in memory, the stored runner 90 s older)
+    for (let i = 1; i <= 7; i++) {
+      vi.setSystemTime(NOW + i * 30_000);
+      await bot.report(report());
+    }
+    const stored = state.kv.get('runner') as { lastSeen: number };
+    expect(stored.lastSeen).toBe(NOW + 4 * 30_000);
+    // the instance goes; a new one loads 10 s on, its alarm fires with the stored heartbeat > 90 s old
+    vi.setSystemTime(NOW + 7 * 30_000 + 10_000);
+    const again = await start(fakeState(new Map(state.kv)), { ...APP });
+    vi.setSystemTime(NOW + 7 * 30_000 + 20_000);
+    await again.alarm();
+    expect([again.rec.watch?.since ?? null, dispatches()]).toEqual([null, 0]);
+    expect(allLogs()).not.toContain('its watchdog missing');
+    // no report for WATCH_FAST_MS after the load: missing
+    vi.setSystemTime(NOW + 7 * 30_000 + 10_000 + WATCH_FAST_MS + 1000);
+    await again.alarm();
+    expect(allLogs()).toContain('its watchdog missing');
+  });
+
   it('fires with no report since: the decision at 90 s (a job that ended: dispatched); then polls; never a second dispatch', async () => {
     vi.setSystemTime(NOW + WATCH_FAST_MS);
     await bot.alarm();

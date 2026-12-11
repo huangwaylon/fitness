@@ -588,6 +588,16 @@ describe('the alarm', () => {
     expect((await gym.getStatus()).reasons).not.toContain('no_alarm');
   });
 
+  it('a state write that throws stays to write: the next save writes it (never a change in memory alone)', async () => {
+    gym.store.dirty = true;
+    const put = vi.spyOn(state.ctx.storage, 'put').mockRejectedValueOnce(new Error('storage'));
+    await expect(gym.save()).rejects.toThrow('storage');
+    expect(gym.store.dirty).toBe(true);
+    await gym.save();
+    expect(put.mock.calls.filter(([k]) => k === 'state')).toHaveLength(2);
+    expect(gym.store.dirty).toBe(false);
+  });
+
   it('is not left running if the alarm throws after the check', async () => {
     up();
     vi.spyOn(state.ctx.storage, 'setAlarm').mockRejectedValueOnce(new Error('storage'));

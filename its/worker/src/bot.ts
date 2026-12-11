@@ -51,8 +51,9 @@ type Days = { cur: DayCounts; prev: DayCounts | null };
 /** A heartbeat's keys (report: the runner shown, the lease's renewal, the scans' marks): a report that changes only
  *  these is kept in memory and written with the next save at most every BEAT_SAVE_MS (each key a row written; a report
  *  every 30 s wrote ~4: the account's biggest writer while the booker ran, 2026-12-11). An instance gone first loses
- *  those seconds: the lease stored still ≥ LEASE_SEC − BEAT_SAVE_MS ahead, heardAt at most that early (no push under
- *  WATCH_PUSH_MIN_MS, no dispatch while GitHub shows the run), the scans' minutes a gauge. */
+ *  those seconds: the lease stored still ≥ LEASE_SEC − BEAT_SAVE_MS − REPORT_EVERY_SEC (150 s) ahead, so another
+ *  runner's claim is refused; the next instance judges the runner from its load (watchView); the scans' minutes a
+ *  gauge. */
 const BEAT_KEYS = ['runner', 'lease', 'scanned', 'minutes'] as const satisfies readonly (keyof ItsRecord)[];
 const BEAT_SAVE_MS = 2 * 60_000;
 
@@ -65,6 +66,8 @@ export class ItsBot extends DurableObject<Env> {
   private daySaved = 0;
   private dayDirty = false;
   private beatSaved = 0;
+  /** When this instance read the record (load): a heartbeat held by the one before it may be lost (BEAT_SAVE_MS). */
+  private loadedAt = 0;
   /** The heartbeat's keys held in memory, not written yet (saveReport). */
   private readonly beatHeld = new Set<(typeof BEAT_KEYS)[number]>();
 
@@ -77,7 +80,7 @@ export class ItsBot extends DurableObject<Env> {
     const saved = await this.ctx.storage.get<unknown>([...KEYS, DAY_KEY]);
     const days = saved.get(DAY_KEY) as Days | undefined;
     if (days?.cur && typeof days.cur.d === 'string') this.days = days;
-    this.daySaved = Date.now();
+    this.daySaved = this.loadedAt = Date.now();
     const rec = empty() as unknown as Record<string, unknown>;
     for (const k of KEYS) if (saved.get(k) !== undefined) rec[k] = saved.get(k);
     this.rec = rec as unknown as ItsRecord;
@@ -288,10 +291,19 @@ export class ItsBot extends DurableObject<Env> {
    *  as `dispatch`, as 開始's is. The push once per incident, and once per run of recurring ones (watchAlert); a
    *  report, the lease or a stop closes the incident and drops its queued push. Writes only on a change. Answers the
    *  tick's outcome code (the log's, the tests'). */
+  /** The record as the watchdog judges it: a fresh instance whose stored lease was live at its load counts the load as
+   *  the runner heard (the instance before may have held up to BEAT_SAVE_MS of heartbeats), so a restart never opens
+   *  an incident before the runner's next report; one that sends none is missing WATCH_FAST_MS after the load. */
+  private watchView(): ItsRecord {
+    const l = this.rec.lease, r = this.rec.runner;
+    if (!l || l.until <= this.loadedAt || !r || r.lastSeen >= this.loadedAt) return this.rec;
+    return { ...this.rec, runner: { ...r, lastSeen: this.loadedAt } };
+  }
+
   private async watchOnce(fast: boolean): Promise<string> {
     const quietMs = fast ? WATCH_FAST_MS : WATCH_QUIET_MS;
     let now = Date.now();
-    let plan = watchOf(this.rec, this.mode, now, quietMs);
+    let plan = watchOf(this.watchView(), this.mode, now, quietMs);
     const auth = (plan.dispatch || plan.cancel !== null) && hasGitHub(this.env) ? await this.gh() : null;
     const token = auth?.token;
     let run: Awaited<ReturnType<typeof unfinishedRun>> | undefined;
@@ -299,7 +311,7 @@ export class ItsBot extends DurableObject<Env> {
       run = await unfinishedRun(token);
       const was = plan;
       now = Date.now();
-      plan = watchOf(this.rec, this.mode, now, quietMs);
+      plan = watchOf(this.watchView(), this.mode, now, quietMs);
       if (!plan.dispatch && plan.cancel === null) console.log(`its watchdog rechecked why=${plan.why} dispatch=0${was.cancel !== null ? ' cancel=0' : ''}`);
     }
     const before = this.rec.watch;
@@ -320,7 +332,7 @@ export class ItsBot extends DurableObject<Env> {
       return plan.why;
     }
     this.lastWhy = '';
-    const quietFor = now - heardAt(this.rec);
+    const quietFor = now - heardAt(this.watchView());
     if (before?.since == null) {
       this.count('inc');
       const r = this.rec.runner;
@@ -452,7 +464,8 @@ export class ItsBot extends DurableObject<Env> {
     const c = runnerConfig(this.rec, this.mode, r.runId, now, true);
     console.log(`its report run=${r.runId} host=${r.host} phase=${r.phase} scans=${r.scans} fail=${r.scanFailures} solves=${r.solves.ok}/${r.solves.failed} unsynced=${r.unsynced} ev=${ev?.added.length ?? 0}/${r.events.length} seen=${r.seen.length}${seen ? '+' : ''} lease=${patch.lease === undefined ? 'kept' : patch.lease ? 'renewed' : 'released'} stop=${c.stopReason ?? 0}`);
     for (const e of ev?.added ?? []) {
-      if (e.kind !== 'available' && e.kind !== 'filtered') console.log(`its event ${e.kind} run=${r.runId} seq=${e.seq} date=${e.date ?? '-'} hotel=${q(e.hotel)} detail=${q(e.detail)}`);
+      // (a `confirmed` event's detail is the booking's number: said only as there, as the bookings' line does)
+      if (e.kind !== 'available' && e.kind !== 'filtered') console.log(`its event ${e.kind} run=${r.runId} seq=${e.seq} date=${e.date ?? '-'} hotel=${q(e.hotel)} detail=${e.kind === 'confirmed' ? (e.detail ? 'yes' : 'no') : q(e.detail)}`);
     }
     if (r.lastError && r.scanFailures) console.warn(`its runner error step=${r.lastError.step} status=${r.lastError.status} cls=${r.lastError.cls} streak=${r.scanFailures}`);
     return c;

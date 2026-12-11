@@ -144,10 +144,16 @@ async function act(req: Request, env: Env): Promise<Response> {
 }
 
 /** LINE's webhook: answered 200 at once (LINE retries or gives up on a slow one), the events handled after. */
+/** A webhook's body at most (bytes): LINE's batches are a few KB; a bigger one is refused before it's read whole. */
+const WEBHOOK_MAX = 256 * 1024;
+
 async function webhook(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const body = await req.text();
   const signature = req.headers.get('X-Line-Signature');
-  if (!signature || !(await signatureOk(env.LINE_CHANNEL_SECRET, body, signature))) {
+  if (!signature) return new Response('bad signature', { status: 403 });
+  if (Number(req.headers.get('Content-Length') ?? 0) > WEBHOOK_MAX) return new Response('too large', { status: 413 });
+  const body = await req.text();
+  if (body.length > WEBHOOK_MAX) return new Response('too large', { status: 413 });
+  if (!(await signatureOk(env.LINE_CHANNEL_SECRET, body, signature))) {
     console.warn('ignored a webhook request with a bad signature');
     return new Response('bad signature', { status: 403 });
   }

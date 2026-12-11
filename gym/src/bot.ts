@@ -132,12 +132,18 @@ export class GymBot extends DurableObject<Env> implements Bot {
   async save(): Promise<void> {
     if (this.store.dirty) {
       this.store.dirty = false; // before the await: a change meanwhile marks it again
-      await this.ctx.storage.put(STATE, this.store.toJSON());
+      try {
+        await this.ctx.storage.put(STATE, this.store.toJSON());
+      } catch (e) {
+        // (a put that threw: still to write, so the next save tries again rather than the change living in memory alone)
+        this.store.dirty = true;
+        throw e;
+      }
     }
     const rt = JSON.stringify(this.runtime());
     if (rt !== this.savedRuntime) {
-      this.savedRuntime = rt;
       await this.ctx.storage.put(RUNTIME, JSON.parse(rt));
+      this.savedRuntime = rt;
     }
   }
 

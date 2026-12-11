@@ -75,7 +75,8 @@ GitHub drops most scheduled ticks, so three layers keep a runner alive:
 - **Handoff**: as the run job ends, its `Hand off?` step asks the preflight; if the bot should still run and the run
   lasted `ITS_HANDOFF_AFTER_MIN` (60), the `handoff` job (`actions: write`, no secret) runs `gh workflow run
   its-runner.yml --ref main` with GITHUB_TOKEN, unless another run is queued or in progress. A cancel hands off nothing.
-- **Alarm + cron**: each report re-arms the DO alarm 90 s out (it also drains the push outbox); the `*/5 * * * *` cron
+- **Alarm + cron**: the DO alarm looks 90 s after the last report (one set sooner is kept: firing early it looks and
+  sets the next; it also drains the push outbox); the `*/5 * * * *` cron
   is the backstop. Nothing heard and no run on its way: an incident, a dispatch (not while GitHub lists one
   unfinished); backoff 10/20/40/60 min, `WATCH_DAY_CAP` (12) a day. A hung run (lease expired, 18 min silent) is
   cancelled, then replaced. A settings save that wakes an idle bot (a date added, not stopped) runs that tick at once:
