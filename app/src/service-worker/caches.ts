@@ -50,9 +50,12 @@ export function liveShells(open: readonly string[], said: Readonly<Record<string
 }
 
 /** The older shells a new install may copy its unchanged hashed chunks from, the newest first (`keys` in creation
- *  order). */
+ *  order): the ones made before `current` (all of them before it is made). Never a newer one: the next deploy's shell,
+ *  installing beside this worker, was taken for older by this worker's dropOlder and dedupe (a page's `live` at its
+ *  launch's end, when the install starts too): its copied chunks deleted, or the half-made shell itself. */
 export function olderShells(keys: readonly string[], current: string): string[] {
-  return keys.filter((k) => k.startsWith(SHELL) && k !== current).reverse();
+  const at = keys.indexOf(current);
+  return (at < 0 ? keys : keys.slice(0, at)).filter((k) => k.startsWith(SHELL)).reverse();
 }
 
 /** The audio runtime cache (docs/design.md#engine-lifecycle). Every audio URL carries its file's content hash (`?v=`,

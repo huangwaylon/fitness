@@ -44,6 +44,11 @@ describe('service worker cache generations', () => {
     expect(olderShells(['island-shell-1'], 'island-shell-1')).toEqual([]);
   });
 
+  it('a newer shell (the next deploy installing beside this worker) is never older: the old worker drops or dedupes only shells made before its own', () => {
+    expect(olderShells(['island-shell-1', 'island-shell-2', 'island-shell-3'], 'island-shell-2')).toEqual(['island-shell-1']);
+    expect(olderShells(['island-shell-1', 'island-shell-2'], 'island-shell-9'), 'its own not made yet: all of them').toEqual(['island-shell-2', 'island-shell-1']);
+  });
+
   it('drops the saved map areas\' Cache API caches from before 12-10 (lib/offline/store.ts holds the areas)', () => {
     const keys = ['island-offline-trip-nz', 'island-shell-1', 'island-shell-2', 'island-shell-3'];
     expect(staleCaches(keys, 'island-shell-3', keep, [])).toEqual(['island-offline-trip-nz', 'island-shell-1']);
@@ -1093,5 +1098,19 @@ describe("an older shell's duplicates dropped (dedupeShells)", () => {
     expect(store.get('island-fonts-v1')!.size, 'no other cache').toBe(1);
     expect(await dedupeShells(cs, 'island-shell-3'), 'again: nothing').toBe(0);
     expect(await dedupeShells(cs, 'island-shell-9'), 'no such current shell').toBe(0);
+  });
+
+  it("the old worker's dedupe (a page's `live` at its launch's end) leaves the next deploy's shell, installing meanwhile, whole", async () => {
+    const B = 'https://x/', imm = (f: string) => `${B}_app/immutable/chunks/${f}`;
+    const store = new Map<string, Set<string>>([
+      ['island-shell-1', new Set([B, imm('a.js'), imm('b.js')])],
+      ['island-shell-2', new Set([B, imm('a.js'), imm('c.js')])]
+    ]);
+    const cs = {
+      keys: async () => [...store.keys()],
+      open: async (k: string) => ({ keys: async () => [...store.get(k)!].map((url) => ({ url })), delete: async (r: { url: string }) => store.get(k)!.delete(r.url) })
+    } as unknown as CacheStorage;
+    expect(await dedupeShells(cs, 'island-shell-1', { gapMs: 0 })).toBe(0);
+    expect([...store.get('island-shell-2')!], 'its copied chunk kept').toEqual([B, imm('a.js'), imm('c.js')]);
   });
 });
