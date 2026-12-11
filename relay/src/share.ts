@@ -565,10 +565,10 @@ export class ShareCore {
   }
   /** 終了した共有を全部削除: `share_clear {ids}`, the ended links the phone's confirm counted (each deleted only if still
    *  ended: one turned on meanwhile stays; one ended since the phone read it, an undo of 無効にする still open, isn't
-   *  in it), how many went. Without `ids` (an older phone's): every ended link. */
+   *  in it), how many went. */
   private clear(b: Rec): Rec & { ok: boolean } {
     const ids = b.ids;
-    if (ids !== undefined && (!Array.isArray(ids) || ids.length > SHARE_CLEAR_MAX || !ids.every(isShareId))) return fail('bad_request');
+    if (!Array.isArray(ids) || ids.length > SHARE_CLEAR_MAX || !ids.every(isShareId)) return fail('bad_request');
     return { ok: true, n: this.dropEnded(iso(this.io.now() + 1), ids) };
   }
   /** The links ended (off or expired) before `cut` deleted with their visits and the day's hashes, how many: the

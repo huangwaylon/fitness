@@ -413,7 +413,7 @@ export const isShareAction = (v: unknown): v is ShareAction => (SHARE_ACTIONS as
 
 /** The share actions' bodies: `share_list {}` (every share of every kind, the 共有 page's), `share_make {kind, ref?,
  *  days, label?}` (`ref` a calendar's id), `share_set {id, days?, label?, off?}`, `share_visits {id}`, `share_del {id}`
- *  (an ended link: a live one `live`), `share_clear {}` (every ended link). Each answers `{ok, rows, today}` (ShareToday)
+ *  (an ended link: a live one `live`), `share_clear {ids}` (those still ended). Each answers `{ok, rows, today}` (ShareToday)
  *  / `{ok, row}` (share_visits `{ok, row, visits}`; share_del `{ok}`, share_clear `{ok, n}`). */
 /** A link as its owners see it (`share_list`, `share_make`, `share_set`). `ref`: SHARE_REF, or a calendar's id; `by`:
  *  who made it (A, B or G); `first`, `last`: its first and last visit; `name` (`share_list`'s, a calendar's): its

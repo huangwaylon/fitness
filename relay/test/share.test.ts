@@ -121,16 +121,17 @@ describe('share_del and share_clear (削除, 終了した共有を全部削除)'
     expect(api('d'.repeat(64), 'share_del', { id: live.id })).toEqual({ ok: false, error: 'unauthorized' });
     expect(JSON.stringify(logged)).not.toContain(off.id);
   });
-  it('share_clear: every ended link (one just turned off too) and its visits; the live ones and their visits stay', async () => {
+  it('share_clear: every ended link counted (one just turned off too) and its visits; the live ones and their visits stay', async () => {
     const live = make(), off = make(), expired = makeT(KEY_B, { days: 7 });
     for (const r of [live, off, expired]) await read(r.token);
     now += 7 * DAY;
     api(KEY_A, 'share_set', { id: off.id, off: true });
-    expect(api(KEY_C, 'share_clear')).toEqual({ ok: true, n: 2 });
+    const ids = [live.id, off.id, expired.id];
+    expect(api(KEY_C, 'share_clear', { ids })).toEqual({ ok: true, n: 2 });
     expect(logged.at(-1)).toEqual(['share', { op: 'clear', ok: true, n: 2, ms: expect.any(Number) }]);
     expect((api(KEY_A, 'share_list').rows as ShareRow[]).map((r) => r.id)).toEqual([live.id]);
     expect([count('share'), count('share_visit'), count('share_seen')]).toEqual([1, 1, 1]);
-    expect(api(KEY_A, 'share_clear')).toEqual({ ok: true, n: 0 });
+    expect(api(KEY_A, 'share_clear', { ids })).toEqual({ ok: true, n: 0 });
   });
   it('share_clear {ids}: only the ended links the confirm counted; one ended since (an undo of 無効にする still open) and one turned on again stay', async () => {
     const seen = make(), since = make(), back = make(), live = make();
@@ -140,7 +141,7 @@ describe('share_del and share_clear (削除, 終了した共有を全部削除)'
     api(KEY_A, 'share_set', { id: back.id, off: false });
     expect(api(KEY_C, 'share_clear', { ids: [seen.id, back.id] })).toEqual({ ok: true, n: 1 });
     expect((api(KEY_A, 'share_list').rows as ShareRow[]).map((r) => r.id).sort()).toEqual([since.id, back.id, live.id].sort());
-    for (const ids of ['x', [1], ['nope'], Array(501).fill(seen.id)]) expect(api(KEY_A, 'share_clear', { ids })).toEqual({ ok: false, error: 'bad_request' });
+    for (const ids of [undefined, 'x', [1], ['nope'], Array(501).fill(seen.id)]) expect(api(KEY_A, 'share_clear', { ids })).toEqual({ ok: false, error: 'bad_request' });
     expect(api(KEY_A, 'share_clear', { ids: [] })).toEqual({ ok: true, n: 0 });
   });
   it('a calendar’s ended link deleted (one and all), never its calendar or its marks; the calendar then has no link', () => {
@@ -150,7 +151,7 @@ describe('share_del and share_clear (削除, 終了した共有を全部削除)'
     api(KEY_A, 'share_set', { id: c.share.id, off: true });
     expect(api(KEY_A, 'share_del', { id: c.share.id })).toEqual({ ok: true });
     api(KEY_A, 'share_set', { id: second.id, off: true });
-    expect(api(KEY_A, 'share_clear')).toEqual({ ok: true, n: 1 });
+    expect(api(KEY_A, 'share_clear', { ids: [second.id] })).toEqual({ ok: true, n: 1 });
     expect(count('share')).toBe(0);
     expect([count('cal'), count('cal_mark')]).toEqual([1, 1]);
     const got = api(KEY_A, 'cal_get', { id: c.cal.id });

@@ -1,6 +1,6 @@
 // The friends' viewer (docs/sharing.md "The viewer"): its own static build, not the app's (`npm run build:pub` →
 // build-pub/, served at https://umeway.github.io/ by the umeway repo's workflow, docs/ops/umeway-publish.yml): a
-// `trips` share's trips pages and a `trails` share's trails.
+// `trips` share's trips pages, a `trails` share's trails and a `calendar` share's board.
 // Plain Vite + Svelte (no SvelteKit, no service worker), its entry src/pub/index.html; the app's hiking and map
 // components and tokens reused as they are, with SvelteKit's `$app/env`, `$app/paths` and the app's log stood in for
 // (src/pub/shims.ts: the viewer has no relay, no log, no deploys to reload for). MapLibre only in the 地図 tab's chunk.
