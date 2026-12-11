@@ -274,7 +274,6 @@
   "look.none": "なし",
   "look.item": "{kind} {n}",
   "look.colours": "{name}の色",
-  "look.swatch": "色 {n}",
   "look.filter": "色で絞り込む",
   "look.noneInHue": "この色はありません",
   "look.hue.all": "すべて",
