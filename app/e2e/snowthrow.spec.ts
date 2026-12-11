@@ -87,6 +87,30 @@ test('a hold on the partner throws a snowball; it flies, lands, they start; the 
   await settled(page);
 });
 
+test('any distance: a hold on the partner from far across the island throws, and it lands', async ({ page }) => {
+  await open(page);
+  // (my villager put on open ground 450 u or more from the partner's, off the screen; the camera on the partner)
+  const far = await hook(page, (w) => {
+    const [px, pz] = w.partner();
+    let best: [number, number] | null = null, bd = 0;
+    for (let x = -100; x <= 900; x += 40)
+      for (let z = -200; z <= 1400; z += 40) {
+        const d = Math.hypot(x - px, z - pz);
+        if (d > bd && w.free(x, z, 30) && w.ground(x, z).surface === 'grass') (best = [x, z]), (bd = d);
+      }
+    return best && bd >= 450 ? best : null;
+  });
+  if (!far) throw new Error('no open ground far from the partner');
+  await hook(page, (w, a) => w.put(...(a as [number, number])), far);
+  const [, pz] = await hook(page, (w) => w.partner());
+  await camTo(page, pz - 120, false);
+  const p = await partnerPt(page);
+  await hold(page, p.x, p.y);
+  await expect.poll(async () => (await throws(page)).length, { message: 'thrown' }).toBe(1);
+  expect((await throws(page))[0].plan).toBeGreaterThanOrEqual(450);
+  await expect.poll(async () => (await throws(page))[0].hit, { message: 'landed' }).toBe(true);
+});
+
 test('a scroll from the partner throws nothing; a quick tap is still a high-five; a ground tap still walks', async ({ page }) => {
   await open(page);
   const [mx, mz] = await pair(page);

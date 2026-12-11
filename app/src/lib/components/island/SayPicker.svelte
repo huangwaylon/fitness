@@ -8,7 +8,7 @@
   // that tap only closes: it walks nobody; on the button again it only closes). It stands above the button, its right edge at the button's (inside the screen, EDGE
   // from its sides), above the keyboard while one is up; it sits outside the scroller, so focusing its field never
   // scrolls the island. Big targets (≥ 44 px), one column of thumbs. In winter a ❄ 「ゆきだま」 chip by the title throws
-  // a snowball at the nearest character in reach (snowThrow.svelte.ts: the hold's VoiceOver path), closing it.
+  // a snowball at the nearest character (snowThrow.svelte.ts: the hold's VoiceOver path), closing it.
   //   <SayPicker scene={el} anchor={buttonEl} onpick={(text) => …} onclose={(e) => …} />
   import { flushSync, onMount } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -20,7 +20,7 @@
   import { throwUi } from './throwUi.svelte.ts';
 
   let { scene, anchor, onpick, onclose }: { scene: HTMLElement; anchor: Element; onpick: (text: string) => void; onclose: (e?: Event) => void } = $props();
-  // winter's ❄ chip (the snowball throw's VoiceOver path: snowThrow.svelte.ts): at the nearest in reach, named
+  // winter's ❄ chip (the snowball throw's VoiceOver path: snowThrow.svelte.ts): at the nearest, named
   const snowAt = throwUi.api?.target() ?? null;
   function throwSnow() {
     const api = throwUi.api;

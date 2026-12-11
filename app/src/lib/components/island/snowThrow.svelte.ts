@@ -1,8 +1,8 @@
 // The snowball throw (docs/design.md "Snowballs", world/snowThrow.ts): in winter, a still hold on another character
 // (the partner's villager, the guest's, the visitor: world3d/gestures.ts Hold, HOLD_MS) throws a snowball at them. My
-// villager turns and throws (its cast), the ball flies an arc from my hand to their chest, clear of what's between, a
-// puff where it hits and their start (a visitor's line about it on my phone). Too far, or something tall right in front:
-// no ball, a head shake and a word over my villager. It goes over the relay as `snow` (presence only): every phone flies
+// villager turns and throws (its cast), the ball flies an arc from my hand to their chest, any distance, over what's
+// between, a puff where it hits and their start (a visitor's line about it on my phone). No arc that clears (one inside
+// a building's box): no ball, a head shake and a word over my villager. It goes over the relay as `snow` (presence only): every phone flies
 // it between the two as it has them, so a hit is a hit everywhere. A quick tap keeps its meaning (the chain's: a
 // high-five, a chat); a hold on what the tap would give to something else (a snowball at their feet, a plot, my line
 // out, K.K.) does nothing. Nothing runs at rest: a flight's frames are its own (moveStart) and stop with it.
@@ -108,7 +108,7 @@ export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () 
       cue('emote-surprise', mine ? {} : { at: [x, z] as const });
     }
 
-    /** My throw at `to`: turned to them, a throw or (too far, in the way) a head shake and a word. */
+    /** My throw at `to`: turned to them, a throw or (no arc clears) a head shake and a word. */
     function throwAt(to: Target): boolean {
       if (!enabled() || actors.mine.asleep || performance.now() - last < SNOW_GAP_MS) return false;
       const a = hand('mine'), b = chest(to.id), arc = throwArc(a, b, over, p3()?.blocks?.() ?? []);
@@ -116,7 +116,7 @@ export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () 
       if (!arc.ok) {
         setMotion('mine', 'headshake');
         const p = w.screenAt(a[0], a[2], 70);
-        popAt(t(arc.why === 'far' ? 'world.throw.far' : 'world.throw.blocked'), p.sx, p.sy);
+        popAt(t('world.throw.blocked'), p.sx, p.sy);
         cue('boop');
         return false;
       }
@@ -170,8 +170,8 @@ export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () 
       return () => void (r.hold === hold && (r.hold = undefined));
     });
 
-    // the chip's: the nearest in reach (the partner, the guest, the visitor), else a word that none is
-    const inReach = (): (Target & { x: number; z: number; name: string })[] => {
+    // the chip's: the nearest of those out (the partner, the guest, the visitor), any distance
+    const outNow = (): (Target & { x: number; z: number; name: string })[] => {
       const out: (Target & { x: number; z: number; name: string })[] = [];
       // (the villagers out on the island: each with its tap area, asleep or not)
       for (const t of things3(w).taps.values()) {
@@ -183,12 +183,12 @@ export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () 
       return out;
     };
     const api: Throw = {
-      target: () => nearest(livePos('mine'), inReach()),
+      target: () => nearest(livePos('mine'), outNow()),
       throwNearest() {
-        const n = nearest(livePos('mine'), inReach());
-        if (n) return void throwAt(n);
-        const [x, z] = livePos('mine'), p = w.screenAt(x, z, 70);
-        popAt(t('world.throw.far'), p.sx, p.sy);
+        const n = nearest(livePos('mine'), outNow());
+        // (nobody out on the island: the chip's label already says so)
+        if (n) void throwAt(n);
+        else cue('boop');
       }
     };
     throwUi.api = api;

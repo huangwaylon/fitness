@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHEST_Y, HAND_Y, THROW_RANGE, arcAt, nearest, throwArc, type Block } from './snowThrow.ts';
+import { CHEST_Y, HAND_Y, arcAt, nearest, throwArc, type Block } from './snowThrow.ts';
 
 const flat = () => 0;
 const from = [0, HAND_Y, 0] as const;
@@ -20,13 +20,20 @@ describe('throwArc', () => {
     expect(near).toMatchObject({ ok: true, lift: 16.2, ms: 585 });
     expect(far).toMatchObject({ ok: true, ms: 795 });
     expect(far.ok && far.lift).toBeCloseTo(41.4);
-    // (the flight held within 500–800 ms)
+    // (the flight from 500 ms near)
     expect(throwArc(from, at(10), flat, [])).toMatchObject({ ok: true, lift: 12, ms: 500 });
   });
 
-  it('is out of range past THROW_RANGE', () => {
-    expect(throwArc(from, at(THROW_RANGE + 1), flat, [])).toMatchObject({ ok: false, why: 'far' });
-    expect(throwArc(from, at(THROW_RANGE), flat, []).ok).toBe(true);
+  it('reaches any distance: across the island a higher, longer lob, 1.2 s at most', () => {
+    const mid = throwArc(from, at(500), flat, []), across = throwArc(from, at(900), flat, []), far = throwArc(from, at(3000), flat, []);
+    expect(mid).toMatchObject({ ok: true, ms: 957 });
+    expect(mid.ok && mid.lift).toBeCloseTo(90);
+    expect(across).toMatchObject({ ok: true, ms: 1197 });
+    expect(across.ok && across.lift).toBeCloseTo(162);
+    expect(far).toMatchObject({ ok: true, ms: 1200 });
+    // (the flight never shorter the farther)
+    const ms = [10, 100, 230, 231, 400, 800, 2000].map((d) => ((a) => (a.ok ? a.ms : 0))(throwArc(from, at(d), flat, [])));
+    expect(ms).toEqual([...ms].sort((x, y) => x - y));
   });
 
   it('rises just enough to clear a building or a fence between, by the clearance', () => {
@@ -44,9 +51,17 @@ describe('throwArc', () => {
     expect(throwArc(from, at(120), flat, [{ ...fence, z0: 40, z1: 60 }])).toEqual(throwArc(from, at(120), flat, []));
   });
 
-  it('is blocked by something tall right in front', () => {
+  it('goes over something tall right in front (as high as it takes); none from inside a building', () => {
     const cedar: Block = { x0: 15, x1: 45, z0: -15, z1: 15, top: 140 };
-    expect(throwArc(from, at(150), flat, [cedar])).toMatchObject({ ok: false, why: 'blocked' });
+    const a = throwArc(from, at(150), flat, [cedar]);
+    expect(a.ok).toBe(true);
+    if (a.ok) expect(clearance(at(150), a.lift, 15, 45, 140)).toBeGreaterThanOrEqual(5.5);
+    // far across the island over a house on the way: still a hit
+    const house: Block = { x0: 500, x1: 620, z0: -50, z1: 50, top: 110 };
+    expect(throwArc(from, at(1400), flat, [house]).ok).toBe(true);
+    // both inside one building's box (its roof just past the ends' clear units): no arc under LIFT_MAX
+    const hall: Block = { x0: -40, x1: 640, z0: -40, z1: 40, top: 117 };
+    expect(throwArc(from, at(600), flat, [hall])).toMatchObject({ ok: false, why: 'blocked' });
   });
 
   it('follows the ground up a cliff tier', () => {
@@ -64,9 +79,10 @@ describe('throwArc', () => {
 });
 
 describe('nearest', () => {
-  it('the closest within reach, else none', () => {
-    const list = [{ id: 'a', x: 200, z: 0 }, { id: 'b', x: 0, z: 120 }, { id: 'c', x: 300, z: 0 }];
+  it('the closest at any distance, else none', () => {
+    const list = [{ id: 'a', x: 200, z: 0 }, { id: 'b', x: 0, z: 120 }, { id: 'c', x: 3000, z: 0 }];
     expect(nearest([0, 0], list)?.id).toBe('b');
-    expect(nearest([0, 0], [list[2]])).toBeNull();
+    expect(nearest([0, 0], [list[2]])?.id).toBe('c');
+    expect(nearest([0, 0], [])).toBeNull();
   });
 });
