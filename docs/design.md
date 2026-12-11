@@ -335,7 +335,9 @@ on snow, shrinking off it; it slides along what's in its way (stops in a corner:
 a short kick bounces back), breaks in water or off a drop, back in 10 min or after a building. Pushed into the
 other they stack (`island/snowboys.svelte.ts`): the record's `snowboy`, the larger the body; perfect = both ≥ 85, head
 80–95 %. He melts in 4 days. A perfect one (or your first) gives a large snowflake (125 かいがら), and talking to him
-the 3 days after, one a day each (`sf:<who>:b|t`). The live `roll` and the island row's `snow` share the balls. **Throw**
+the 3 days after, one a day each (`sf:<who>:b|t`). A perfect one also gives its builder NH's next Frozen piece they
+don't have (`tent/frozen.ts`: 12 in NH's order, a find in もようがえ from his day, his line names it; no crafting here, so
+the piece itself stands in for NH's DIY; a fold of the `snowboy` rows, no writes). The live `roll` and the island row's `snow` share the balls. **Throw**
 (`world/snowThrow.ts`, `island/snowThrow.svelte.ts`): a 420 ms still hold on another character (`world3d/gestures.ts`
 Hold; a hold where the tap would go elsewhere does nothing) lobs a ball from hand to chest over what's between
 (fishLine's sampling), any distance (0.5–1.2 s, higher the farther; 「あたらない…」 only when no arc clears); live

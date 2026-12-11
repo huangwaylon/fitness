@@ -544,7 +544,9 @@ if (todo.length) {
         parts: [{ folder: F(p.folder), dae: `${p.folder}.dae` }], files, maxTex, maxEmi: 128, grdRow: 0,
         // (a critter's tank: NH's water and its glass's inner faces are its shader's, drawn white they hid the fish; the critter fitted in
         // it: room-models-page.js fitCritter. A piece in NH's no-pattern look: its pattern part, a gray placeholder, left out)
-        ...(p.critter ? { hide: ['mWater', 'mGlassBack'], fit: true } : p.bare ? { hide: [PATTERN_PART] } : {})
+        ...(p.critter ? { hide: ['mWater', 'mGlassBack'], fit: true } : p.bare ? { hide: [PATTERN_PART] } : {}),
+        // (the Frozen series' ice: no albedo, its gradient looked up by its _Mix map, room-models-page.js iceOf)
+        ...(/^FtrIce[A-Z]/.test(p.folder) ? { ice: true } : {})
       });
       ({ box, tris, lit } = r);
       // the images: PNG → WebP files (EXT_texture_webp), the buffer a file; then gltfpack

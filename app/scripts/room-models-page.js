@@ -61,6 +61,7 @@ async function bake(name, files, o, own) {
   };
   const std = { name, roughness: 1, metalness: 0, side: THREE.DoubleSide };
   if (name === 'mMyDesign') return { mat: new THREE.MeshStandardMaterial({ ...std, color: 0xede3cf }), tex: 0 };
+  if (!alb && o.ice && grdPx && mix) return iceOf(std, mix, grdAt, o.maxTex);
   if (!alb) {
     // a gradient's colour (a painted part), or a glass pane (no texture at all)
     if (grdPx) {
@@ -124,6 +125,29 @@ async function bake(name, files, o, own) {
   }
   return { mat, tex: w, lit };
 }
+
+/** NH's ice (the Frozen series' `FtrIce…` pieces, `o.ice`): no albedo, its colour the gradient's row looked up by the
+ *  _Mix map, its green the blocks' shade and its red the ice's crackle, its blue the occlusion as elsewhere. Baked into a texture of the _Mix map's size. */
+function iceOf(std, mix, grdAt, maxTex) {
+  const s = Math.min(1, maxTex / Math.max(mix.width, mix.height));
+  const w = Math.max(4, Math.round(mix.width * s)), h = Math.max(4, Math.round(mix.height * s));
+  const a = pixels(mix, w, h), d = a.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const u = Math.min(0.99, ICE_LOW + (1 - ICE_LOW) * (ICE_SHADE * (d[i + 1] / 255) + (1 - ICE_SHADE) * (d[i] / 255)));
+    const ao = 1 - AO * (1 - d[i + 2] / 255);
+    const c = grdAt(u);
+    for (let k = 0; k < 3; k++) d[i + k] = Math.round(linToSrgb(srgbToLin(c[k]) * ao) * 255);
+    d[i + 3] = 255;
+  }
+  const map = new THREE.CanvasTexture(canvasOf(a));
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.flipY = true;
+  return { mat: new THREE.MeshStandardMaterial({ ...std, map }), tex: w, lit: false };
+}
+/** The blocks' shade's share of the ice's colour (the rest its crackle), and the gradient's least used: its dark end
+ *  is NH's shading of the ice's depth, which a lit room adds anyway (without it the ice read as grey marble). */
+const ICE_SHADE = 0.6, ICE_LOW = 0.4;
 
 const dae = new ColladaLoader();
 const exporter = new GLTFExporter();

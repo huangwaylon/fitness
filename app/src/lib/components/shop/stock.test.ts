@@ -5,6 +5,8 @@ import { addDays } from '#lib/contract/tokyo.ts';
 import { BUY } from '#lib/contract/buyPrices.ts';
 import type { State } from '#lib/model/state.ts';
 import { ITEMS } from '../tent/items.ts';
+import { FROZEN } from '../tent/frozen.ts';
+import { snowboyId } from '#lib/contract/snow.ts';
 import { HOLD_MIN_MS, HOLD_MS, MAX_STARTS, buyAllOf, foundBefore, type StockState, holdDelay, packOf, shortBy, startsFill, startsFirst, stockAt } from './stock.ts';
 
 const at = (iso: string) => Date.parse(iso);
@@ -13,7 +15,7 @@ const START = at('2026-11-09T00:00:00+09:00');
 const catOf = (code: string) => ITEMS[code].cat!;
 type S = Pick<State, 'finds' | 'shop'>;
 /** A State of finds and buys (the rest empty: model/shop.ts reads the buys' times). */
-const st = (x: S): StockState => ({ tallies: [], farm: [], wet: [], ...x });
+const st = (x: S): StockState => ({ tallies: [], farm: [], wet: [], snowboys: [], ...x });
 const find = (code: string, when: number, person: 'A' | 'B' | 'G' = 'A'): S['finds'][number] => ({ at: when, person, kind: 'item', id: catOf(code) });
 const buy = (item: string, when: number, person: 'A' | 'B' | 'G' = 'B'): ShopRowAt => ({ type: 'buy', data: { item, price: buyPrice(item)!, d: '2026-11-08' }, at: when, person });
 
@@ -58,6 +60,14 @@ describe('かう’s stock', () => {
   it('a recipe or a catch is no piece; a found piece the shop never sells changes nothing', () => {
     const s = st({ finds: [{ at: START - 1, person: 'A', kind: 'recipe', id: catOf(cats[0]) }, { at: START - 1, person: 'A', kind: 'fish', id: 'koi' }], shop: [] });
     expect(stockAt(s, NOW, 'A')).toEqual(plain);
+  });
+
+  it('a perfect snowboy’s Frozen piece leaves its builder’s stock from the next day (tent/frozen.ts)', () => {
+    const sb = { id: snowboyId('2026-11-08'), d: '2026-11-08', at: [100, 100] as [number, number], b: 100, h: 90, perfect: true };
+    const today = { ...sb, id: snowboyId('2026-11-09'), d: '2026-11-09' };
+    const s = { ...st({ finds: [], shop: [] }), snowboys: [{ ...sb, who: 'B' as const }, { ...today, who: 'B' as const }] };
+    expect(foundBefore(s, START, 'B')).toEqual(new Set([FROZEN[0]]));
+    expect(foundBefore(s, START, 'A')).toEqual(new Set());
   });
 
   it('sells out for whoever has every piece, only for them', () => {

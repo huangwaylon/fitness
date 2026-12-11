@@ -57,6 +57,7 @@
   import { TENT_FAVS_MAX, type RoomSize } from '#lib/contract/tent.ts';
   import { tokyoDayNum, type SayScope, type Relayed } from '#lib/contract/live-protocol.ts';
   import { DEFAULT_FLOOR, DEFAULT_WALL, ITEMS, STARTER, codeOfFindRow } from './items.ts';
+  import { frozenGifts } from './frozen.ts';
   import { DOOR_IN, HALF, TILE, boundsOf, centreOf, clampIn, isWallItem, nearestFree, onFloor, outside, rectOf, resolve as resolveRoom, standable, wallMid, wallSpan, wallSteps, wallWhy, walkPath, type Facing, type Pt, type Resolved, type Spot } from './grid.ts';
   import { DragLink } from './dragLink.ts';
   import { seatsOf, usable, type Seat } from './seats.ts';
@@ -146,20 +147,24 @@
     }
     return out;
   }
-  /** What the balloons brought that NH has a model of (either of us found it). */
-  const finds = $derived(newest(true));
   /** The critters' tanks of the ずかん's catches (anyone's first: NH's caught critter put down indoors). */
   const catches = $derived(newest(false));
 
   /** What I bought at the shop (model/shop.ts: mine, the guest's its own), newest first: mine to place in any room I
    *  arrange. */
   const bought = $derived(week.model ? [...shopView(week.model.state, me).owned].reverse().filter((c) => ITEMS[c]) : []);
+  /** My perfect snowboys' Frozen pieces (frozen.ts), each with its day. */
+  const frozen = $derived(week.model ? frozenGifts(week.model.state.snowboys, me, new Set(bought)) : []);
+  /** What the balloons brought that NH has a model of (either of us found it), and my Frozen pieces (TentEdit sorts
+   *  them by when they came). */
+  const finds = $derived([...frozen.map(([c]) => c), ...newest(true)]);
   /** When each piece came (a find's or a catch's `at`, my buy's): もようがえ's 新しい順, 新着 and NEW. */
   const got = $derived.by(() => {
     const m = new Map<string, number>();
     const at = (c: string | null, t: number) => c && t > (m.get(c) ?? 0) && m.set(c, t);
     for (const f of week.model?.state.finds ?? []) at(codeOfFindRow(f), f.at);
     if (week.model) for (const [c, t] of shopView(week.model.state, me).ownedAt) at(c, t);
+    for (const [c, t] of frozen) at(c, t);
     return m;
   });
   /** My もようがえ favourites (`pref tentFavs`, contract/tent.ts: synced, each person's own), newest first. */
@@ -168,8 +173,13 @@
     const next = on ? [code, ...favs.filter((c) => c !== code)].slice(0, TENT_FAVS_MAX) : favs.filter((c) => c !== code);
     return week.send('pref', { key: 'tentFavs', value: next.length ? next : null }).ok;
   }
-  /** What this home's owner bought (a saved arrangement may put it down: TentEdit's rule). */
-  const ownerBought = $derived(new Set(week.model ? shopView(week.model.state, home).owned : []));
+  /** What this home's owner bought, and their Frozen pieces (a saved arrangement may put them down: TentEdit's rule). */
+  const ownerBought = $derived.by(() => {
+    if (!week.model) return new Set<string>();
+    const has = new Set(shopView(week.model.state, home).owned);
+    for (const [c] of frozenGifts(week.model.state.snowboys, home, has)) has.add(c);
+    return has;
+  });
   /** This room's saved arrangements, slot by slot (each slot's last row; emptied: null). */
   const saves = $derived.by(() => {
     const out: (Extract<RoomSaveOp, { name: string }> | null)[] = Array(SAVE_SLOTS).fill(null);

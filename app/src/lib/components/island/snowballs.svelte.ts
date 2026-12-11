@@ -17,6 +17,8 @@ import { mushroomsOn } from '#lib/world/mushrooms.ts';
 import { SNOWFLAKE, buildGift, snowboyId, snowboyStage } from '#lib/contract/snow.ts';
 import { week } from '#lib/store/week.svelte.ts';
 import { recordGoods, sendSnowboy } from '#lib/store/actions.ts';
+import { frozenOn } from '../tent/frozen.ts';
+import { shopView } from '#lib/model/shop.ts';
 import { BALL_KEY as KEY, BALL_U as MODEL_U, useSnowboys } from './snowboys.svelte.ts';
 import type { SaySpeaker } from '#lib/world/say.ts';
 import { mdOf, snowGround } from '#lib/ui-state/season.ts';
@@ -171,15 +173,18 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
     }
 
     /** My stack: the day's snowboy on the record; a perfect one (or my first) a large snowflake for me (the day's claim,
-     *  `sf:<me>:b`, the goal fruit's way into the pocket). */
+     *  `sf:<me>:b`, the goal fruit's way into the pocket); a perfect one my next Frozen piece too (tent/frozen.ts: the
+     *  record's row is the claim). */
     function build(s: ReturnType<typeof stackOf>) {
-      const me = shared.me;
-      const mine = (week.model?.state.snowboys ?? []).filter((r) => r.who === me).length;
-      sendSnowboy({ id: snowboyId(date), d: date, ...s });
+      const me = shared.me, m = week.model;
+      const rows = m?.state.snowboys ?? [], mine = rows.filter((r) => r.who === me).length;
+      const op = { id: snowboyId(date), d: date, ...s };
+      const piece = s.perfect && me && m ? frozenOn(rows, me, new Set(shopView(m.state, me).owned), op) : null;
+      sendSnowboy(op);
       const gift = buildGift(s.perfect, mine) && !!me && shared.share({ kind: 'pick', id: `sf:${me}:b`, what: SNOWFLAKE, at: s.at }).fresh;
       if (gift) recordGoods(SNOWFLAKE, `pick:sf:${me}:b`);
       cue('footstep-snow', { gain: 2 });
-      boys.built(s, gift);
+      boys.built(s, gift, piece);
     }
 
     /** Where a roll ended: a broken ball's puff (and on my phone its line), a stacked one's snow, a ring of its size. */

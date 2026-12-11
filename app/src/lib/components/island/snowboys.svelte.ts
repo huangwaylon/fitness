@@ -2,8 +2,9 @@
 // stackedOf), drawn as NH's: the body ball (critters/dung-beetle-ball) and the face (deco/snow-head) scaled to their sizes
 // the day it's built, NH's melting snowboy (deco/snowboy-1..3) at its body's size the three days after, gone on the
 // fourth; each on a blob of shadow (white on white reads by it). A tap: his line (a perfect one's 「ぼく、 かんぺき！」, a
-// sparkle round him), and the three days after a perfect one, a large snowflake a day each (the day's claim, `sf:<me>:t`,
-// the goal fruit's way into the pocket). snowballs.svelte.ts runs it (the builder's reward is there, at the stack).
+// sparkle round him; built, his Frozen piece's name: tent/frozen.ts), and the three days after a perfect one, a large
+// snowflake a day each (the day's claim, `sf:<me>:t`, the goal fruit's way into the pocket). snowballs.svelte.ts runs
+// it (the builder's reward is there, at the stack).
 import { week } from '#lib/store/week.svelte.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
 import { recordGoods } from '#lib/store/actions.ts';
@@ -18,7 +19,8 @@ import { echo3d, fx3d } from './to3d.svelte.ts';
 import { popAt } from './farmUi.svelte.ts';
 import { turnTo } from './avatar.ts';
 import { cue } from '#lib/sound/cues.ts';
-import { t } from '#lib/i18n/index.ts';
+import { i18n, t } from '#lib/i18n/index.ts';
+import { loadTentNames, pieceName } from '#lib/i18n/tent.ts';
 import type { LocalDate } from '#lib/types.ts';
 
 /** The ball's model and its size across at size 1 (snowballs.svelte.ts's), the face's (±4.96 model units × DECOR_U 3),
@@ -110,9 +112,10 @@ export function useSnowboys(w: World, o: { enabled: () => boolean; say?: Say; to
     }
   }
   let talks = 0;
-  /** What each said last, how often he was talked to and the snowflakes he gave on this phone (the e2e's probe). */
-  const said = new Map<string, { line: string | null; talks: number; flakes: number }>();
-  const heard = (d: string) => said.get(d) ?? (said.set(d, { line: null, talks: 0, flakes: 0 }), said.get(d)!);
+  /** What each said last, how often he was talked to, the snowflakes he gave on this phone and the Frozen piece he
+   *  gave his builder (the e2e's probe). */
+  const said = new Map<string, { line: string | null; talks: number; flakes: number; piece: string | null }>();
+  const heard = (d: string) => said.get(d) ?? (said.set(d, { line: null, talks: 0, flakes: 0, piece: null }), said.get(d)!);
   const speaker = (r: SnowboyRow): SaySpeaker => boxSpeaker(() => boxOf(r), () => list.some((x) => x.d === r.d));
   /** A large snowflake into my pocket: a sparkle over him, its word just under his feet (his balloon is over him). */
   function flake(x: number, z: number, h: number) {
@@ -123,15 +126,18 @@ export function useSnowboys(w: World, o: { enabled: () => boolean; say?: Say; to
   }
 
   /** The builder's moment (snowballs.svelte.ts, at my stack): a perfect one's sparkle and line; `gift` a snowflake. */
-  function built(s: Stack, gift: boolean) {
-    const r: SnowboyRow = { ...s, d: date, stage: 0 }, [x, z] = s.at;
+  function built(s: Stack, gift: boolean, piece: string | null) {
+    const r: SnowboyRow = { ...s, d: date, stage: 0 }, [x, z] = s.at, h = heard(date);
     fx3d('snow', x, z, 0, { size: 2 });
     if (s.perfect) {
       fx3d('sparkle', x, z, tall(r) * 0.7, { size: 1.6 });
-      o.say?.(t('world.snowboy'), t('world.snowboy.perfect'), speaker(r), { colour: VOICE });
-      heard(date).line = 'world.snowboy.perfect';
+      const line = piece ? 'world.snowboy.piece' : 'world.snowboy.perfect';
+      const say = () => o.say?.(t('world.snowboy'), t(line, { name: piece ? pieceName(piece) : '' }), speaker(r), { colour: VOICE });
+      if (piece) void loadTentNames(i18n.locale).then(say, say);
+      else say();
+      (h.line = line), (h.piece = piece);
     }
-    if (gift) (heard(date).flakes++, flake(x, z, tall(r)));
+    if (gift) (h.flakes++, flake(x, z, tall(r)));
   }
 
   const rows = () => list.map((r) => ({ ...r, id3: id3(r), box: boxOf(r), said: heard(r.d) }));

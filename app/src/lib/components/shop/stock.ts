@@ -15,15 +15,17 @@ import { together } from '#lib/store/actions.ts';
 import { newId } from '#lib/sync/queue.ts';
 import type { SendResult } from '#lib/store/backend.ts';
 import { ITEMS, codeOfFind } from '../tent/items.ts';
+import { frozenGifts } from '../tent/frozen.ts';
 
 /** A piece's pack (tent/items.ts: its model's), the stock's unit (contract/stock.ts: one pack fetched for its pieces). */
 export const packOf: UnitOf = (item) => ITEMS[item]?.pk?.[0];
 
-/** What the stock reads of the State: the finds, and what model/shop.ts reads (the buys' times). */
-export type StockState = Pick<State, 'finds' | 'shop' | 'tallies' | 'farm' | 'wet' | 'field' | 'ledgers'>;
+/** What the stock reads of the State: the finds, the snowboys, and what model/shop.ts reads (the buys' times). */
+export type StockState = Pick<State, 'finds' | 'snowboys' | 'shop' | 'tallies' | 'farm' | 'wet' | 'field' | 'ledgers'>;
 
-/** The room codes `who` could place before `start` (epoch ms): the island's finds, and their own buys (each its time:
- *  model/shop.ts ownedAt, the stored ledger's or the rows'). */
+/** The room codes `who` could place before `start` (epoch ms, a Tokyo day's start): the island's finds, their own buys
+ *  (each its time: model/shop.ts ownedAt, the stored ledger's or the rows') and their perfect snowboys' Frozen pieces
+ *  (tent/frozen.ts) of the days before. */
 export function foundBefore(s: StockState, start: number, who: Who): Set<string> {
   const out = new Set<string>();
   for (const f of s.finds) {
@@ -32,6 +34,7 @@ export function foundBefore(s: StockState, start: number, who: Who): Set<string>
     if (c) out.add(c);
   }
   for (const [c, at] of shopView(s, who).ownedAt) if (at < start) out.add(c);
+  for (const [c] of frozenGifts(s.snowboys, who, out, localDateAt(start))) out.add(c);
   return out;
 }
 

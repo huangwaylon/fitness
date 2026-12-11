@@ -1,10 +1,12 @@
 // Snowboys (docs/design.md "Snowballs"): a push of one snowball into the other stacks them, the smaller on top, where the
 // larger stood; both balls are his for the day. Two large balls, the head a little smaller: perfect (a sparkle, his
 // 「ぼく、 かんぺき！」) and a large snowflake into my pocket. The days after a perfect one, talking to him gives one more a
-// day; he melts a stage a day and is gone on the fourth. Pinned to a winter day (seeded spawns), the demo's.
+// day; he melts a stage a day and is gone on the fourth. A perfect one gives his builder NH's next Frozen piece in
+// もようがえ (tent/frozen.ts). Pinned to a winter day (seeded spawns), the demo's.
 import { expect, test, type Page } from './fixtures.ts';
 import { camTo, islandUp, loaded3d, quiet, tapAt, tapWorld, w3 } from './island.ts';
 import { shot } from './shots.ts';
+import { openRoom, tentStill } from './rooms.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -87,7 +89,9 @@ test('a push of one ball into the other: a perfect snowboy where the larger stoo
   // on the record, one a day; his line and the snowflake
   await expect.poll(() => sent(page, 'snowboy')).toEqual([{ id: `sb-${DAY}`, d: DAY, at, b: 100, h: boy.h, perfect: true }]);
   await expect(balloon(page)).toBeVisible();
-  expect((await boys(page))[0].said).toEqual({ line: 'world.snowboy.perfect', talks: 0, flakes: 1 });
+  // and NH's Frozen series' first piece (tent/frozen.ts), named in his line
+  expect((await boys(page))[0].said).toEqual({ line: 'world.snowboy.piece', talks: 0, flakes: 1, piece: 'f3499' });
+  await expect(balloon(page)).toContainText('こおりのアーチ');
   await shot(page, 'snowboy-built');
   // in my pocket: the shop's うる (NH's 2,500 Bells ÷ 20)
   await page.goto(`shop?demo&date=${DAY}T12:00`);
@@ -108,7 +112,7 @@ test('small balls make a plain snowboy (his own line); my second one gives no sn
   expect((await mine()).flakes).toBe(0);
   await tapBoy(page, DAY);
   await expect(balloon(page)).toBeVisible();
-  await expect.poll(mine).toEqual({ line: expect.stringMatching(/^world\.snowboy\.[012]$/), talks: 1, flakes: 0 });
+  await expect.poll(mine).toEqual({ line: expect.stringMatching(/^world\.snowboy\.[012]$/), talks: 1, flakes: 0, piece: null });
 });
 
 test('the next day a perfect snowboy gives a large snowflake for a talk, once; he melts and is gone on day 4', async ({ page }) => {
@@ -122,11 +126,11 @@ test('the next day a perfect snowboy gives a large snowflake for a talk, once; h
   await shot(page, 'snowboy-day1');
   await tapBoy(page, DAY);
   const said = async () => (await boys(page))[0].said;
-  await expect.poll(said).toEqual({ line: 'world.snowboy.gift', talks: 1, flakes: 1 });
+  await expect.poll(said).toEqual({ line: 'world.snowboy.gift', talks: 1, flakes: 1, piece: null });
   await expect(balloon(page)).toBeVisible();
   // again: his line, no second snowflake today
   await tapBoy(page, DAY);
-  await expect.poll(said).toEqual({ line: expect.stringMatching(/^world\.snowboy\.[012]$/), talks: 2, flakes: 1 });
+  await expect.poll(said).toEqual({ line: expect.stringMatching(/^world\.snowboy\.[012]$/), talks: 2, flakes: 1, piece: null });
   await page.goto(`shop?demo&date=2027-01-11T12:00`);
   await page.waitForFunction(() => !!(window as unknown as { __shop?: object }).__shop);
   await page.evaluate(() => (window as unknown as { __shop: { talk(): void } }).__shop.talk());
@@ -145,4 +149,40 @@ test('gone on the fourth day after: the day\'s two balls instead', async ({ page
   await open(page, '2027-01-14T12:00');
   await expect.poll(() => balls(page).then((b) => b.length)).toBe(2);
   await expect.poll(() => boys(page)).toEqual([]);
+});
+
+test.describe('his Frozen piece in もようがえ', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('a perfect snowboy’s builder has the next Frozen piece in 新着 with NEW and places it; the guest’s own; not the partner', async ({ page }) => {
+    await page.addInitScript(() => localStorage.removeItem('island-demo.tent'));
+    await seed(page, DAY, [['snowboy', PERFECT('2027-01-08', [252, 336]), 'G'], ['snowboy', PERFECT('2027-01-09', [252, 336]), 'A']]);
+    const tray = async (as: 'A' | 'B' | 'G') => {
+      await openRoom(page, as, 'A', `${DAY}T12:00`);
+      await page.locator('[data-tent-edit-open]').tap();
+      await expect(page.locator('[data-tent-items]')).toBeVisible();
+    };
+    const shown = () => page.locator('[data-tent-items] [data-tent-item]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tent-item')!));
+    await tray('B');
+    await page.locator('[data-tab="furniture"]').tap();
+    await expect.poll(shown).not.toContain('f3499');
+    await tray('G');
+    await page.locator('[data-tab="fresh"]').tap();
+    await expect.poll(shown).toContain('f3499');
+    await tray('A');
+    await page.locator('[data-tab="fresh"]').tap();
+    await expect.poll(shown).toContain('f3499');
+    await expect(page.locator('[data-tent-item="f3499"] [data-new]')).toBeVisible();
+    await page.locator('[data-tent-item="f3499"]').tap();
+    await page.locator('[data-act="place"]').tap();
+    const pieces = () => page.evaluate(() => (window as unknown as { __tent: { pieces(): { item: string }[] } }).__tent.pieces().map((p) => p.item));
+    await expect.poll(pieces).toEqual(['f3499']);
+    await page.locator('[data-tent-done]').tap();
+    if (process.env.SHOTS) {
+      await tentStill(page);
+      await page.evaluate(() => (window as unknown as { __tent: { zoom(f: number): void } }).__tent.zoom(2));
+      await tentStill(page);
+      await shot(page, `frozen-arch-${test.info().project.name}`);
+    }
+  });
 });
