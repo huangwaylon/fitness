@@ -1,21 +1,26 @@
 # Testing: the tiers, CI and stable e2e specs
 
-What gates a deploy and how to write specs that stay green. The relay's checks: [runbook §8](runbook.md#8-deploy-the-live-relay).
+What gates a deploy, how to run tests, and how to write specs that stay green. The relay's checks:
+[runbook §8](runbook.md#8-deploy-the-live-relay).
 
 ## Why the tiers
-CI's runners have no GPU: the gate runs the game undrawn (logic mode); drawing is judged on the iOS Simulator and the
-phones. **Unit** (vitest, `src/**/*.test.ts`): every rule and simulation, with a seed and a date. **Logic-mode e2e**
-(Playwright, the real app, gameplay and 3D tap areas live, nothing drawn): the wiring, in the gate and again after
-each deploy. **Drawn smoke** (`@render`, `@smoke`): advisory. The World steps itself every 90 ms when no frame drew
-(`simTick`; at rest the 12 fps frames step it).
+CI's runners have no GPU, so the gate runs the game undrawn (logic mode). Drawing is judged on the iOS Simulator and
+the phones.
+
+| Tier | What it covers |
+|---|---|
+| Unit (vitest, `src/**/*.test.ts`) | every rule and simulation, with a seed and a date |
+| Logic-mode e2e (Playwright) | the real app's wiring, gameplay and 3D tap areas live, nothing drawn; in the gate and after each deploy |
+| Drawn smoke (`@render`, `@smoke`) | advisory |
+
+With no frame drawn, the World steps itself every 90 ms (`simTick`); at rest the 12 fps frames step it.
 
 - **The test API.** Specs act and query by id through hooks (`__world3d`, `__world`, `__villagers3`, `__tent`,
   `__fish`; wrapped by e2e/island.ts), never pixels: `__world3d.pick(cx, cy)`, `box(kind, id)`, the rest in
   island/probe.ts. A new interaction comes with its hook; `elementFromPoint` or a fixed coordinate means one is missing.
 - **Two phones** are two tabs synced by `sync/live-local.ts` (a BroadcastChannel as the room); the real relay:
   `RELAY_E2E=1`, `e2e/sync-harness.spec.ts`.
-- Fixed forward: a red gate or full tier is the next push's first job; fix flakes at their cause, never loosen an
-  assertion.
+- A red gate or full tier is the next push's first job. Fix flakes at their cause; never loosen an assertion.
 
 ## CI (`.github/workflows/pages.yml`)
 *Deploy UI* runs on a push touching `app/**` (docs: `docs.yml`; relay: `relay.yml`, runbook §8). Jobs wait by `needs`.
@@ -32,17 +37,17 @@ After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-render` (advisory)
 `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`), `timings` (`npm run e2e:timings`),
 `e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its own build). *e2e WebKit* (`e2e-webkit.yml`, runbook
 §0; on demand too): every logic test in macOS WebKit (5 shards × 2 workers, 60 s a test, one Linux build), never
-gating; red → `Ops: webkit tier`; by hand `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts those alone (no retries, no
-issue), `-f runner=linux` in Linux WebKit, the gate lane's, its quarantine run too. *e2e flake hunt* (nightly): WebKit
+gating; red → the `Ops: flake: webkit tier` issue; by hand `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts those alone (no retries, no
+issue), `-f runner=linux` in Linux WebKit (the gate lane's, its quarantine run too). its-bot dispatches the tier at
+07:00 and 19:00 Tokyo; the schedule is the backstop. *e2e flake hunt* (nightly): WebKit
 as an iPhone 15, logic tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
 
-- **The gate** is the whole Chromium logic tier (a selected gate let through what the full tier found later: 217 h red
-  in 30 days). The push's **changed** specs run 3× unretried (`chromium-x3`; once each over `MAX_CHANGED` 8), the
+- **The gate** is the whole Chromium logic tier (a selected subset let through what the full tier found later). The push's **changed** specs run 3× unretried (`chromium-x3`; once each over `MAX_CHANGED` 8), the
   cheapest of them up to ~150 s of Chromium time 2× unretried in Linux WebKit (`webkit-x2`, the quarantine-webkit list
   left out): the phones' engine.
 - **Flakes**: CI `retries: 1`; passing on retry is flaky (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:
   auto-quarantined out of the gate (max 5) till its spec changes or 48 h pass without a flake. Locally no retry. A
-  WebKit failure that passes in macOS WebKit (mbp3, the phones' engine) is Linux WebKit's own (no mic, slowness,
+  WebKit failure that passes in macOS WebKit (the phones' engine) is Linux WebKit's own (no mic, slowness,
   fonts): an entry in `e2e/quarantine-webkit.txt` under a `# owner: …, why` line (`e2e-quarantine.ts` checks; only the
   gate's Linux lane leaves them out), never a retry or a longer timeout; else fix the app.
 - **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of the gate (annotation: owner, why; over 7 days, the
@@ -56,14 +61,13 @@ as an iPhone 15, logic tier ×3, no retries, failures to the `flake` issue (`scr
 ## CI cost
 Queue time is the cost: batch pushes, measure locally. Heavy dispatch-only runs in 02:00–07:00 JST, never 03:00–03:45.
 
-**The gate's speed (measured, settled: don't re-derive).** A shard job ~5–6.5 min: checkout and `npm ci` ~25 s, its
-build 20–40 s, tests 300–342 s. A build-once job doesn't help (the 12 builds run side by side; a shared one moves ~60 s
-plus an upload and a download onto every shard's path, saving ~6 runner-minutes). ~1,600 tests (median 5 s, p90
-10.5 s; over 10 s 28 % of the time, literal sleeps ~3 %) over 36 worker slots: X s cut is ~X/36 s of wall. An island
-boot (goto → `islandUp`) ~0.9 s on mbp3, ~1.5 s at 4× throttle, mostly parsing ~400 requests per fresh context (KTX2
-costs nothing: 404ing them changed nothing). Declined: more shards (the 20-runner ceiling), merging tests that boot
-the same island (≤ ~40 s of wall), fewer, bigger boot chunks (a product trade). A ~6.5-min gate is fine; fix a slow
-test at its cause when found (a hold past a gone give-up), not for the gate's sake.
+**The gate's speed (measured and settled; don't re-derive).**
+- A shard job takes ~5–6.5 min: checkout and `npm ci` ~25 s, build 20–40 s, tests 300–342 s.
+- ~1,600 tests (median 5 s, p90 10.5 s) over 36 worker slots: cutting X s from one test saves ~X/36 s of wall time.
+- An island boot (goto → `islandUp`) is ~0.9 s, ~1.5 s at 4× throttle, mostly parsing ~400 requests per fresh context.
+- Declined: a build-once job (moves ~60 s plus an upload and download onto every shard's path), more shards (the
+  20-runner ceiling), merging tests that boot the same island (≤ ~40 s), fewer, bigger boot chunks (a product trade).
+- A ~6.5-min gate is fine. Fix a slow test at its cause when found, not for the gate's sake.
 
 ## Run it locally
 ```sh
@@ -83,10 +87,10 @@ WebGL after a test with sound: one worker per test.
    planned by `scripts/verifyPlan.ts` (nothing for a verified tree; >50 MB of new blobs needs `BIG_PUSH=1`). A push
    changing `src/` or `e2e/` also runs its e2e (`scripts/verifyE2e.ts`): changed and new specs, then those named after
    its files (`fishing3d.ts` → `fishing3d*.spec.ts`), cheapest first to ~3 min of test time, logic mode, Chromium and
-   WebKit, no retry; once per tree (the stamp); `SKIP_E2E=1` skips it. The heavy steps (`check`, `knip`, vitest, the
-   build) and the e2e run on mbp3 as one job (`mbp3-run --tb`: the unpushed commit over the cable, `--workers 4`;
-   `MBP3_FALLBACK=away`: it waits for a slot, this Mac kept free), here only when mbp3 doesn't answer. Here always: the
-   lockfile, relay's knip, quarantine owners, docs-check.
+   WebKit, no retry; once per tree (the stamp); `SKIP_E2E=1` skips it. Where it runs: the heavy steps (`check`,
+   `knip`, vitest, the build) and the e2e go to mbp3 as one job when `~/.local/bin/mbp3-run` exists and mbp3 answers;
+   mbp3 is off now, so everything runs on this Mac. Always here: the lockfile, relay's knip, quarantine owners,
+   docs-check.
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
 3. `npm run push`: rebase, push, again if main moved; refused while main's newest finished gate is red (it names the
    red jobs and the commits since the last green: fix it first, or push the fix with `-- --red-ok`). Then `gh run watch
@@ -140,8 +144,7 @@ wait on state (`expect.poll`, `__world.idle()`, `__world3d.camStill()`, `data-*`
 rest (`e2e/hud.ts unfoldMenu`); fish via e2e/island.ts `toTheWater`, `castIn`, `reelOnBite`; route failing chunks just
 before the tap (`e2e/stale.spec.ts`); phone width 390/393 px; screenshots only under `SHOTS=<dir>`.
 
-Count what the spec seeds, never what ships: content grows on its own (english.spec held the gate red 66 runs as the
-library outgrew its counts). Pin a fixture (the spec's record, a `?demo` variant, a route mock) or assert a relation:
+Count what the spec seeds, never what ships: content grows on its own. Pin a fixture (the spec's record, a `?demo` variant, a route mock) or assert a relation:
 ≥ 1, the one it added is there, the list against its own chip's count, `Math.min(20, n)` for a page, a grid that draws
 every one against the module's ids (`toEqual` on the sorted ids).
 
