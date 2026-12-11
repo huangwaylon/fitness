@@ -43,6 +43,9 @@ export interface LogIO {
   /** The share of ROWS_DAY past which the log keeps only errors and the optional work is refused (writes(); the test
    *  copy, which sees only its own rows, sets a lower one; default WRITE_SHED_PCT). */
   writeShedPct?: number;
+  /** Each of LOG_CAPS scaled to this share (the test copy's, its smokes' rows nobody reads: wrangler.toml
+   *  LOG_CAPS_PCT); default 100. */
+  capsPct?: number;
 }
 
 /** A relay event (src `r`): its name, level, payload, and whom it concerns. */
@@ -60,13 +63,16 @@ export const DAY = 86_400_000;
 /** The caps per UTC day: a bucket's events, then dropped (and `log.cap` once). */
 export const LOG_CAPS = { client: 1_000, clientErrors: 200, relay: 4_000, relayErrors: 500, all: 8_000 } as const;
 const PRUNE_CHUNK = 5_000, PRUNE_CHUNKS = 4;
-/** The caps' counts are written at most this often (or when a bucket fills, or the day turns): a burst's requests share
- *  one write of them. */
-export const CAPS_SAVE_MS = 10_000;
+/** The caps' counts are written at most this often (or when a bucket fills, or the day turns): the requests of these
+ *  minutes share one write of them (10 s till 2026-12-12: a row or three a burst, ~1k rows a day). */
+export const CAPS_SAVE_MS = 120_000;
 /** A fast ok `req` (st ok, info, under API_SLOW_MS, no money read `k`, no refusal) is kept 1 in REQ_SAMPLE an action,
  *  its row weighed `sw` (the report scales by it); every other `req` kept. Its rows written and read are counted before,
  *  so the guards' figures are whole. (Each row ~4 rows written with its index and its prune: `req` was ~37 % of the log.) */
 export const REQ_SAMPLE = 10;
+/** The actions sampled: the phones' volume (~95 % of `req`); the rare ones (whoami: the smoke reads its own back by
+ *  `rid`; the calendar's, the shares', the money's) kept whole. */
+const REQ_SAMPLED = new Set(['ingest', 'event', 'events', 'snapshot']);
 /** The Free plan's rows written and read a day, the account's (every Durable Object's). */
 export const ROWS_DAY = 100_000;
 const READS_DAY = 5_000_000;
@@ -201,16 +207,22 @@ export class LogCore {
     return (Math.floor(this.io.now() / DAY) + 1) * DAY;
   }
 
+  /** A cap of LOG_CAPS as this copy has it (capsPct). */
+  private cap(k: keyof typeof LOG_CAPS): number {
+    const pct = this.io.capsPct;
+    return pct && pct > 0 && pct < 100 ? Math.max(1, Math.round((LOG_CAPS[k] * pct) / 100)) : LOG_CAPS[k];
+  }
+
   private limitOf(b: Bucket): number {
-    if (b === 'all') return LOG_CAPS.all;
-    if (b.startsWith('c:')) return b.endsWith(':e') ? LOG_CAPS.clientErrors : LOG_CAPS.client;
-    return b.endsWith(':e') ? LOG_CAPS.relayErrors : LOG_CAPS.relay;
+    if (b === 'all') return this.cap('all');
+    if (b.startsWith('c:')) return b.endsWith(':e') ? this.cap('clientErrors') : this.cap('client');
+    return b.endsWith(':e') ? this.cap('relayErrors') : this.cap('relay');
   }
 
   /** Whether one more event fits in its bucket (and in all), counting it if so. */
   private take(b: Bucket): boolean {
     const n = this.caps.get(b) ?? 0, all = this.caps.get('all') ?? 0;
-    if (n >= this.limitOf(b) || all >= LOG_CAPS.all) return false;
+    if (n >= this.limitOf(b) || all >= this.cap('all')) return false;
     this.caps.set(b, n + 1);
     this.caps.set('all', all + 1);
     this.dirty.add(b).add('all');
@@ -218,7 +230,7 @@ export class LogCore {
   }
 
   private full(b: Bucket): boolean {
-    return (this.caps.get(b) ?? 0) >= this.limitOf(b) || (this.caps.get('all') ?? 0) >= LOG_CAPS.all;
+    return (this.caps.get(b) ?? 0) >= this.limitOf(b) || (this.caps.get('all') ?? 0) >= this.cap('all');
   }
 
   /** The rows written today by `obj`: `n` more (kept on the `all` row). */
@@ -319,7 +331,7 @@ export class LogCore {
 
   /** A `req`'s weight: REQ_SAMPLE for the kept one of a fast ok run, 0 for the others, 1 for any other (REQ_SAMPLE). */
   private reqSample(d: Record<string, unknown> | undefined): number {
-    if (!d || d.st !== 'ok' || d.k !== undefined || d.rej !== undefined || d.why !== undefined || d.exc !== undefined || !(Number(d.ms) < API_SLOW_MS)) return 1;
+    if (!d || !REQ_SAMPLED.has(String(d.action)) || d.st !== 'ok' || d.k !== undefined || d.rej !== undefined || d.why !== undefined || d.exc !== undefined || !(Number(d.ms) < API_SLOW_MS)) return 1;
     const a = String(d.action), n = this.reqSeen.get(a) ?? 0;
     this.reqSeen.set(a, n + 1);
     return n % REQ_SAMPLE === 0 ? REQ_SAMPLE : 0;
@@ -394,6 +406,8 @@ export class LogCore {
           this.wrote('store', Number(ev.d?.rw));
           this.read('rStore', Number(ev.d?.rr));
         }
+        // (a clean close, 1000, is the phone's ws.close's twin: only the others kept, ~60 rows a day less)
+        if (ev.e === 'room.close' && Number(ev.d?.code) === 1000) continue;
         const sw = ev.e === 'req' && l === 1 ? this.reqSample(ev.d) : 1;
         if (sw === 0 || (wshed && l !== 3) || !this.take(`r:${l === 3 ? 'e' : 'i'}`)) continue;
         const role = ev.role === 'A' || ev.role === 'B' || ev.role === 'G' ? ev.role : null;
@@ -526,7 +540,7 @@ export class LogCore {
       crit6h: n('crit6h'),
       phones24h: n('p24'),
       today: this.caps.get('all') ?? 0,
-      budgetPct: Math.round(((this.caps.get('all') ?? 0) / LOG_CAPS.all) * 100),
+      budgetPct: Math.round(((this.caps.get('all') ?? 0) / this.cap('all')) * 100),
       // today's rows written (UTC), by object, and their share of the Free plan's ROWS_DAY (the alert warns past 50)
       rowsLog: this.rw.log,
       rowsStore: this.rw.store,

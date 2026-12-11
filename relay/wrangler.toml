@@ -147,6 +147,9 @@ READS_OWN_SHED_PCT = "20"
 # and its writes the account's 100k a day (it sees only its own): past 20 % its log keeps only errors and its optional
 # work stops (log.ts WRITE_SHED_PCT: 80, of the account's)
 WRITES_SHED_PCT = "20"
+# the log's day caps at 15 % of production's (log.ts LOG_CAPS, capsPct): the smokes' rows nobody reads past their own
+# read-back, which a capped day skips (smoke.ts)
+LOG_CAPS_PCT = "15"
 
 [env.test.ai]
 binding = "AI"

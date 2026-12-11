@@ -172,6 +172,7 @@ function report(rows: Row[], since: number, cut: number | null): void {
   const q = rows.filter((r) => r.ev.startsWith('queue.') || r.ev === 'sync.fail' || r.ev === 'auth.lost');
   table('Sync: the queue, refreshes, the key', ['n', 'event', 'detail'], countBy(q, (r) => `${r.ev} ${r.d.type ?? ''} ${r.d.err ?? r.d.from ?? ''}`).slice(0, 10).map(([k, xs]) => [xs.length, k.split(' ')[0], k.split(' ').slice(1).join(' ')]));
   const ws = rows.filter((r) => r.ev === 'ws.close' || r.ev === 'room.close');
+  // (the relay's clean closes, 1000, aren't kept since 2026-12-12: the phones' column says them)
   table('Live socket closes by code', ['code', 'phones', 'relay', 'median secs'], countBy(ws, (r) => String(r.d.code)).map(([c, xs]) => [c, xs.filter((x) => x.src === 'c').length, xs.filter((x) => x.src === 'r').length, ms(pct(xs.map((x) => Number(x.d.secs)).filter((x) => x >= 0), 0.5))]));
   // (the phones' Home Screen app only: A's Mac sessions, a desktop /editor tab, a Safari tab (its session's app.open
   // `pwa` false: one opened before the window is kept) would mix into the p50/p95)

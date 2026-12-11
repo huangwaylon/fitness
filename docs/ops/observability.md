@@ -41,8 +41,9 @@ warnings in 30 s, info at hide. Errors carry `sheet`. Off in the demo and under 
 - `POST /log`: origin, size and key are checked before the object; a capped role is answered by the Worker till
   midnight UTC. `LOG_OFF=1`: acked, nothing kept.
 - `/api` requests log as `req` (`reqMeta.ts`; not a keyless `health`), and `admin` ops that change or export. A fast
-  ok one (no `k`, refusal or error, under `API_SLOW_MS`) is kept 1 in `REQ_SAMPLE` (10) per action, weighed `sw`
-  (log.ts; the report scales by it): most `--rid` joins of a fast ok call find no relay row. Rows are counted whole.
+  ok `ingest`, `event(s)` or `snapshot` (no `k`, refusal or error, under `API_SLOW_MS`) is kept 1 in 10 per action,
+  weighed `sw` (log.ts; the report scales by it): most `--rid` joins of such a call find no relay row. Rows are
+  counted whole.
 - Refusals: `room.refused`, `admin.refused`, `gate.refused`, each ≤ a line a minute. `gate.refused` is the keyless
   `/share`, `/share/p` (`sharep`), `/img/<id>`, `/himg/<id>` shed before any object (`relay/src/gate.ts`): `day` past
   60 % of the account's Worker or DO requests, `net` past a network's minute.

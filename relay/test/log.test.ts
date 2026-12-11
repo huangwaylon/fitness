@@ -99,12 +99,25 @@ describe('the relay’s events, the query, retention', () => {
     expect(log.stats()).toMatchObject({ rowsStore: 25 * 7, readStore: 28 * 5 });
   });
 
-  it('never samples a req that is not ok, slow, a money read, refused, a warning or an error', () => {
+  it('capsPct scales every day cap (the test copy’s 15 %): the relay’s 600, then capped', () => {
+    const lg = new LogCore({ sql: db.sql, tx: db.tx, keys, now: () => now, capsPct: 15 });
+    for (let i = 0; i < 650; i++) lg.add([{ e: 'cron.wx', l: 1, d: { ok: true } }]);
+    const rs = lg.query({ since: 0, limit: 1000 }).rows;
+    expect([rs.filter((r) => r.ev === 'cron.wx').length, rs.filter((r) => r.ev === 'log.cap').length]).toEqual([LOG_CAPS.relay * 0.15, 1]);
+    expect(lg.stats()).toMatchObject({ capped: ['r:i'], budgetPct: 50 });
+  });
+
+  it('keeps the relay’s room.close only for an unclean close: a 1000 is the phone’s ws.close’s twin', () => {
+    log.add([{ e: 'room.close', l: 1, role: 'A', d: { code: 1000, secs: 16 } }, { e: 'room.close', l: 1, role: 'B', d: { code: 1006, secs: 53 } }, { e: 'room.close', l: 1, d: { code: 4001 } }]);
+    expect(rows().filter((r) => r.ev === 'room.close').map((r) => r.d.code)).toEqual([1006, 4001]);
+  });
+
+  it('never samples a req that is not ok, slow, a money read, refused, a rare action (whoami: the smoke reads its own back), a warning or an error', () => {
     const base = { action: 'events', st: 'ok', ms: 30 };
-    const odd = [{ st: 'unavailable' }, { ms: API_SLOW_MS }, { k: 'fin' }, { rej: 1, why: 'buy.pocket_short' }, { exc: 'TypeError' }, {}];
+    const odd = [{ st: 'unavailable' }, { ms: API_SLOW_MS }, { k: 'fin' }, { rej: 1, why: 'buy.pocket_short' }, { exc: 'TypeError' }, { action: 'whoami' }, {}];
     for (let n = 0; n < 3; n++) for (const [i, o] of odd.entries()) log.add([{ e: 'req', l: (i === odd.length - 1 ? 2 + (n % 2) : 1) as RelayEvent['l'], d: { ...base, ...o } }]);
     const kept = rows().filter((r) => r.ev === 'req');
-    expect(kept).toHaveLength(18);
+    expect(kept).toHaveLength(21);
     expect(kept.every((r) => r.d.sw === undefined)).toBe(true);
   });
 
@@ -184,7 +197,7 @@ describe('the relay’s events, the query, retention', () => {
     log.ingestText(batch([ev('app.show'), ev('app.show')]));
     // 2 events + the batch id (the caps' rows not yet: CAPS_SAVE_MS)
     expect(log.stats()).toMatchObject({ rowsLog: 3, rowsStore: 0, rowsPct: 0 });
-    log.add([{ e: 'req', l: 1, d: { action: 'events', st: 'ok', rw: 40_000 } }, { e: 'room.close', l: 1, d: { code: 1000 } }, { e: 'room.close', l: 1, role: 'A', d: { code: 1000 } }]);
+    log.add([{ e: 'req', l: 1, d: { action: 'events', st: 'ok', rw: 40_000 } }, { e: 'room.close', l: 1, d: { code: 1006 } }, { e: 'room.close', l: 1, role: 'A', d: { code: 1006 } }]);
     // + 3 events
     expect(log.stats()).toMatchObject({ rowsLog: 6, rowsStore: 40_000, rowsPct: 40 });
     // written once CAPS_SAVE_MS passed (here by the object's timer): 3 caps rows (c:A:i, r:i, all); kept across a

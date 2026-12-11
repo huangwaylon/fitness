@@ -271,7 +271,7 @@ describe('the log’s backupH', () => {
     expect(log.stats()).toMatchObject({ backupH: 2, backupSt: 'ok' });
     expect(db.sql.exec<{ v: string }>("SELECT v FROM meta WHERE k = 'backup'").toArray()).toHaveLength(1);
     // a day of other rows: the newest backup isn't looked for among them
-    for (let i = 0; i < 50; i++) log.add([{ e: 'room.close', l: 1, d: { code: 1000 } }]);
+    for (let i = 0; i < 50; i++) log.add([{ e: 'room.close', l: 1, d: { code: 1006 } }]);
     log.add([{ e: 'cron.backup', l: 2, d: { ok: false, st: 'no_token' } }]);
     expect(log.stats()).toMatchObject({ backupH: 2, backupSt: 'no_token' });
     // the good one older than the log keeps: none

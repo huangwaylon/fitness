@@ -425,7 +425,9 @@ if (PLACES_KEY) {
   const post = (o: object) => fetch(logUrl, { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(o) }).then((r) => r.json() as Promise<Record<string, unknown>>);
   const batch = { v: 1, key: KEY_A, b: id(), s: sid, build: 'smoke', os: 'node', es: [{ t: Date.now(), l: 3, e: 'js.error', q: 1, d: { kind: 'error', msg: `smoke: forced error 68.4 ${KEY_A}`, stack: 'smoke@https://x/smoke.js:1:2' } }] };
   const sent = await post(batch);
-  check(sent.ok === true && sent.kept === 1, `/log takes a phone's batch (${JSON.stringify(sent)})`);
+  // (or, the test copy's day capped (LOG_CAPS_PCT), takes it and keeps nothing: the log's stats say a bucket capped)
+  const capped = sent.kept === 0 ? ((await admin({ op: 'logstats' })) as { capped?: string[] }).capped ?? [] : [];
+  check(sent.ok === true && (sent.kept === 1 || capped.length > 0), `/log takes a phone's batch (${JSON.stringify(sent)}${capped.length ? `; capped today: ${capped.join(', ')}` : ''})`);
   check((await post(batch)).dup === true, '/log takes a batch id once');
   check((await post({ ...batch, key: 'c3'.repeat(32), b: id() })).error === 'unauthorized', '/log refuses a stranger');
   await fetch(new URL('/api', http), { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'text/plain' }, body: JSON.stringify({ key: KEY_A, action: 'whoami', rid, sid }) });
@@ -434,6 +436,8 @@ if (PLACES_KEY) {
   // (over the test copy's read share, wrangler.toml READS_SHED_PCT, the log's queries are refused `budget` till 00:00
   // UTC: a busy day's deploys reach it, 2026-12-08; the log's lines not read back)
   if (stats.error === 'budget') console.log(`  (the test copy is over its read share today: ${String(stats.pct)} % of the day's reads; the log's lines not read back)`);
+  // (the test copy's day caps are 15 % of production's, wrangler.toml LOG_CAPS_PCT: a busy deploy day fills them)
+  else if (Array.isArray(stats.capped) && stats.capped.length) console.log(`  (the test copy's log is capped today: ${(stats.capped as string[]).join(', ')}; the log's lines not read back)`);
   else {
     const got = (await admin({ op: 'logs', since, sid })) as { ok?: boolean; rows?: { ev: string; role: string; rid: string | null; d: Record<string, unknown> }[] };
     const err = got.rows?.find((r) => r.ev === 'js.error'), req = got.rows?.find((r) => r.ev === 'req' && r.rid === rid);

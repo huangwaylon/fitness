@@ -24,7 +24,8 @@ export class IslandLog extends DurableObject<Env> {
       // (the test copy's lower: its reads share the account's quota with production's)
       shedPct: Number(env.READS_SHED_PCT) || undefined,
       ownShedPct: Number(env.READS_OWN_SHED_PCT) || undefined,
-      writeShedPct: Number(env.WRITES_SHED_PCT) || undefined
+      writeShedPct: Number(env.WRITES_SHED_PCT) || undefined,
+      capsPct: Number(env.LOG_CAPS_PCT) || undefined
     });
     // the daily prune: armed whenever it isn't (a first start, an alarm that failed for good)
     void ctx.blockConcurrencyWhile(async () => {
