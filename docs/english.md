@@ -1,9 +1,9 @@
 # English Study
 
-The leaf menu's 英語 opens **English Study**: one real TV clip a day, ~15 min: watch, answer 6–8 questions with
-replays of the exact segment, read short Japanese notes. Solo; the guest has its own progress. Code
-`app/src/lib/english/` (strings `i18n.ts`). Copy casual (〜よう, 〜だよ, never です/ます) with sheet kanji; never red, ×, a
-sound, a score or a percentage; nothing locked ([decisions](decisions.md#english-and-food-data)).
+The menu's 英語 opens **English Study**: one real TV clip a day, ~15 min: watch, answer 6–8 questions with replays of
+the exact segment, read short Japanese notes. Solo; the guest has its own progress. Code `app/src/lib/english/`
+(strings `i18n.ts`). Copy casual (〜よう, 〜だよ, never です/ます) with sheet kanji; never red, ×, a sound, a score or a
+percentage; nothing locked ([decisions](decisions.md#english-and-food-data)).
 
 ## Content
 A clip (`types.ts` Clip, one file each in `clips/`) is an official YouTube video plus our lesson: segments, English
@@ -18,12 +18,12 @@ one short line at most (*key words* starred); no audio ships. Each question has 
 - **Rules** (`clips.test.ts`, its markers `// SKIP`, `// EXCLUDE`, `// SWEAR-OK`, `// CRUDE-OK`): for an A2 learner, B1
   the bulk, 3 parallel choices, the key never the longest; a key may use heard words, distractors don't trap by echo
   (`// A2 RAMP`, the first 30 banks: ≤ 1 distractor alone echoing the line); notes never say 不正解, 間違い or 残念.
-  Mechanical checks (`scripts/english-checks.ts`, `node scripts/english-checks.ts [clip…]` lists offenders): a segment's
-  0.4 s run-on never reaches an EXCLUDE; a line's starred words sit inside its segment by the json3 word times
-  (`english-captions/`); no fill-the-gap distractor is said in the gap's place; no crude or drug word is played. The
-  blind check (`scripts/english-blind.ts`): an LLM answers stem + choices with no transcript; an item it gets right
-  confidently is rewritten so listening decides; verdicts in `blind.json`. Tools: `npm run english:wpm` (speed bands),
-  `english:segs` (segments from json3 word times).
+  Mechanical checks (`node scripts/english-checks.ts [clip…]` lists offenders): a segment's 0.4 s run-on never reaches
+  an EXCLUDE; a line's starred words sit inside its segment by the json3 word times (`english-captions/`); no
+  fill-the-gap distractor is said in the gap's place; no crude or drug word is played. The blind check
+  (`scripts/english-blind.ts`): an LLM answers stem + choices with no transcript; an item it gets right confidently is
+  rewritten so listening decides; verdicts in `blind.json`. Tools: `npm run english:wpm` (speed bands), `english:segs`
+  (segments from json3 word times).
 
 ## Data
 vite.config.ts `english-data` builds from `clips/`: **the index** (`catalog.ts` ClipMeta in plan order, `v` =
@@ -32,11 +32,11 @@ added), fetched when its lesson opens; home prefetches today's, next, part-way a
 `island-english-v1`, never precached. `app/scripts/load-budget.ts`: the sheet's chunk ≤ 80 KB gzipped.
 
 ## The page
-Tabs **ホーム · フレーズ · すごろく** ([sugoroku.md](sugoroku.md)), the one left on kept for the session
-(`ui-state/tabs.svelte.ts`); levels pushed over them (`ui-state/levels.svelte.ts`: library, lesson, これまでの記録, ⚙ (each tab's) with
-[speech-test](speech-test.md) and 報告した内容; 聞けたセリフ, and フレーズ from a lesson with nothing to play, pushed over the
-lesson, which stays mounted and paused under them). ‹ goes back one level (named for VoiceOver after the one below), ✕
-closes. /sugoroku and /speech are pages: their 「‹ 英語」 goes back (`ui-state/leave.ts`) to the すごろく tab or ⚙.
+Tabs **ホーム · フレーズ · すごろく** ([sugoroku.md](sugoroku.md)), the shown one kept for the session; levels pushed over
+them (library, lesson, これまでの記録, each tab's ⚙ with [speech-test](speech-test.md) and 報告した内容; 聞けたセリフ, and
+フレーズ from a lesson with nothing to play, over the lesson, which stays mounted and paused). ‹ and ✕ as everywhere
+([design](design.md#navigation)). /sugoroku and /speech are pages: their 「‹ 英語」 goes back (`ui-state/leave.ts`) to
+the すごろく tab or ⚙.
 - **The pill's dot** (`due.ts englishDue`): while today has no まとめ and the week is under 3 days; no push.
 - **Home**: 今日の動画 (`progress.ts dailyOf`; 別の動画にする skips 14 days), 今週, これまでの記録, ライブラリ; もう一度 a
   finished clip with new questions at most weekly (`reviewOf`). A member sees the partner's line.
@@ -52,20 +52,20 @@ closes. /sugoroku and /speech are pages: their 「‹ 英語」 goes back (`ui-s
 shelf yet, one at a time on the lesson's player: played with no text, its tiles tapped in the order heard. A tile out
 of order hops back, the next is placed and the line replays at 0.75×; complete, the line at full speed with its tiles
 lit in time (the reward), then its Japanese. The lines (`catch-build.ts`, the bank's `catch`, versioned in the file
-name): a live question's `line`, one speaker's one sentence of 3–10 words, every word found in order in
-`english-captions/<video>.en.json3` near its segment and said within 6 s; cut by the caption words' times; its
-Japanese the 「…」 its `said` quotes. **Tiles are chunks**: a weak word (a, the, my, to, of, in…) goes with the next,
-≤ 6 tiles (the shortest weak-ended pair joined), so no tile is a sound an A2 ear can't hear alone. 1–2 distractors: a
-near pair swapped into one chunk (can/can't, him/them, is/was), never a homophone (to/too, your/you're), else a word of
-another line.
+name): a live question's `line`, one speaker's sentence of 3–10 words, every word found in order in
+`english-captions/<video>.en.json3` near its segment and said within 6 s, cut by the words' times; its Japanese the
+「…」 its `said` quotes. **Tiles are chunks**: a weak word (a, the, my, to, of, in…) goes with the next, ≤ 6 tiles (the
+shortest weak-ended pair joined): no tile is a sound an A2 ear can't hear alone. 1–2 distractors: a near pair swapped
+into one chunk (can/can't, him/them, is/was), never a homophone (to/too, your/you're), else a word of another line.
 
 ## 聞けたセリフ
-`shelf.ts`, kept per player on the phone (`island.english.caught`, never on the relay): every caught line as caught (the
-line itself: it plays offline, never shifts under a content edit) and how (the day, ×0.75, hints). It comes back 3, 7, then 21 days after last met, ≤ 3 a day, first on home (`ShelfReturn`): full
-speed, no text, rebuilt from tiles. **聞けた only when caught first try at full speed with no tile given** on a return
-(replays allowed; the lesson's own catch never counts); its step moves on, and the count only grows. Any other return:
-back in 3 days, nothing said but that. The page (`Shelf.svelte`, home's row): the count, then each card: the line, its
-Japanese, then → now (11/1 ×0.75・ヒント1 › 11/4 そのまま一回で), ▶ its segment.
+`shelf.ts`, kept per player on the phone (`island.english.caught`, never on the relay): every caught line as caught
+(the line itself: it plays offline, never shifts under a content edit) and how (the day, ×0.75, hints). It comes back
+3, 7, then 21 days after last met, ≤ 3 a day, first on home (`ShelfReturn`): full speed, no text, rebuilt from tiles.
+**聞けた only when caught first try at full speed with no tile given** on a return (replays allowed; the lesson's own
+catch never counts); its step moves on, and the count only grows. Any other return: back in 3 days, nothing said. The
+page (`Shelf.svelte`, home's row): the count, then cards: the line, its Japanese, then → now (11/1 ×0.75・ヒント1 ›
+11/4 そのまま一回で), ▶ its segment.
 
 ## フレーズ
 **The deck** (`catalog.ts deckOf`): a live B1 question's `use`, segment ≤ 15 s, one card per phrase, in `SHARDS` (12)

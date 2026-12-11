@@ -71,7 +71,7 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 | LINE; the gym's and ITS's sites | The bots | gym-bot, the ITS runner |
 
 ## Budgets and guards
-- **Durable Object rows:** 5M read and 100k written a day, account-wide; past 60 % / 80 % the relay refuses optional
+- **Durable Object rows:** 5M read and 100k written a day, account-wide; past 75 % / 80 % the relay refuses optional
   work, never the phones' `/api`, ingest or room ([observability](ops/observability.md#costs)).
 - **Workers AI:** per-day caps on `/stt`, `/grade` and `/hiking` (`STT_DAY_MAX`, `GRADE_DAY_MAX`).
 - **Pages:** 20,000 files a deploy; `static/` under its cap, bulk in packs (`lib/static-budget.ts`). **CI:** e2e time

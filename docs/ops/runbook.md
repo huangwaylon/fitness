@@ -21,18 +21,20 @@ dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron
 | places-pull.yml [Google Maps sync] | `23,53 * * * *` | its-bot :15/:45 | §9 the list | failed twice → `places-alert`; `placesH` ≥ 3 → `alert` |
 | places-details.yml [Place hours] | `41 19 * * *` | its-bot 03:30 | the details | failed, none in 48 h → `places-alert` |
 | e2e-flake-hunt.yml [Flaky-test hunt] | `30 19 * * *` | its-bot 04:30 | testing.md "CI" | failures, `hunt_broken` → `flake` |
-| e2e-webkit.yml [WebKit test run] | `0 22,10 * * *` | schedule, 07:00 and 19:00 | testing.md "CI" (the WebKit tier, macOS) | failed both tries, `tier_broken` → `flake` |
+| e2e-webkit.yml [WebKit test run] | `0 22,10 * * *` | its-bot 07:00, 19:00 | testing.md "CI" (the WebKit tier, macOS) | failed both tries, `tier_broken` → `flake` |
 | kalori-scrape.yml [Chain menus] | `41 17 * * 2` | Wed 02:41; its-bot if missed | §13 | status.json |
 | kalori-watch.yml | `29 */6 * * *` | schedule only | §13: late, stuck, the deploy | → `kalori-alert` |
 | Deploy UI [Site deploy], e2e logic full [After-deploy checks], Relay checks [Relay deploy], ITS booker checks, Gym bot checks | — | a push | testing.md, §8; its-bot and gym-bot deploy themselves from main once green (its.yml, gym.yml `deploy`) | the red run, mailed |
-| automerge.yml | — | a check's end on a Dependabot PR | merges it when every check is green (majors too: their own PRs), retrying a merge main moved under, dispatches relay.yml / pages.yml; no PR waits on a person | red: its failed jobs re-run once, then left open (an upstream peer range clears itself: the lagging package's bump changes the lockfile, Dependabot rebases, it merges green); a failed merge comments. A `.github/workflows` bump needs the App's token (secrets `GH_APP_ID`, `GH_APP_KEY`; the App with Workflows + Pull requests: write) |
+| automerge.yml | — | a check's end on a Dependabot PR | merges it once every check is green (majors too), retrying when main moved, dispatches relay.yml / pages.yml; no PR waits on a person | red: failed jobs re-run once, then left open (a peer-range clash clears itself when the lagging package's bump rebases it); a failed merge comments. A `.github/workflows` bump needs the App's token (`GH_APP_ID`, `GH_APP_KEY`; Workflows + Pull requests: write) |
 | restore drill | — | by hand, monthly | §6 | — |
 
 ## 1. Deploy the UI
 A push touching `app/**` runs *Deploy UI* (`pages.yml`, [testing.md](testing.md#ci-githubworkflowspagesyml)) with
 repo secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (*Cloudflare Pages → Edit*). By hand from `app/`: `npm run
 build`, `npx wrangler pages deploy build-pages --project-name island-fund --branch main`. `404.html` is `index.html` on
-purpose (the stale-chunk reload needs a real 404). The build fails on a file over 20 MiB or past Pages' 20,000 files with the 3,000 kept chunks (`scripts/pages-files.ts`; static/'s share: `lib/static-budget.ts`). Not served: re-run the job. Before a model change: `npm run bench`.
+purpose (the stale-chunk reload needs a real 404). The build fails on a file over 20 MiB or past Pages' 20,000 files with the 3,000
+kept chunks (`scripts/pages-files.ts`; static/'s share: `lib/static-budget.ts`). Not served: re-run the job. Before a
+model change: `npm run bench`.
 
 ## 2. Check the backend
 ```sh
@@ -90,8 +92,7 @@ The record is the only copy of buys, settings and the shared money (`fin_*`, `fi
 `fincheck` ([finance runbooks](../finance-runbooks.md#restore): a digest drift stays till understood and `ack`ed);
 re-check the 共有 page's links (a restore revives links turned off since); then each phone opens once online and syncs
 before anyone edits on one left offline (the dump keeps no replaced op's id: a long-queued resend would count as new).
-**A bot:** from its decrypted file (`rm` it
-after), its README's "Operations".
+**A bot:** from its decrypted file (`rm` it after), its README's "Operations".
 
 **The restore drill** (monthly, this Mac, ~3 min; the decrypted record never leaves it): in `mkdir -m 700
 /tmp/restore-drill` put throwaway `KEY_A=`/`KEY_B=`/`KEY_C=` in `keys` and the newest record, `its-`, `gym-` files;
@@ -137,10 +138,10 @@ revert` + push (`scripts/deploy-order.ts` refuses older runs) or Pages' *Rollbac
 
 ## 9. The record
 From `relay/`: `node scripts/record.ts <command>` with the keys file (§3; or `KEY_A=… KEY_B=…`, never on a shared
-command line; `--test`; `RELAY_ORIGIN` + `KEYS_FILE` for a local relay). It signs `POST /admin`; its header lists
+command line; `--test`; `RELAY_ORIGIN` + `KEYS_FILE` for a local relay). It signs `POST /admin`; its header explains
 every command.
 
-Its header explains each command; what to know before running one:
+What to know before running one:
 - `counts` (rows per table, `rev`, newest `at`, `schema_v`); `rev` a new epoch (§4).
 - `bookmark [ms]`, `restore <bookmark>`: PITR, 30 days (`rev` only if the reply's `note` asks).
 - `dump > file.json` (never in the repo), `load <file>` (into an empty record only), `backup`, `verify-dump` (§6).
@@ -180,12 +181,14 @@ The same with `KEY_C` (§3), no Shortcut. Send them:
 "Investigating" (Gmail is the ground truth); Chain menus §13.
 
 ## 13. Refresh Kalori
-How it works: [food-data "Kalori"](../food-data.md#kalori). One run at a time; its-bot dispatches a missed week, and from the next day redoes a week not accepted on main (one default run a day at 18:41 UTC, `its kalori-catchup`: a red round, a held update, a fix merged since), so none waits on a person. Pause:
-`gh workflow disable` both kalori workflows (cancel a queued retry too). The `KALORI_TAG` release must be published.
+How it works: [food-data "Kalori"](../food-data.md#kalori). One run at a time; its-bot dispatches a missed week and,
+from the next day, redoes one not accepted on main ("the catch-up": one default run a day at 18:41 UTC, `its
+kalori-catchup`), so none waits on a person. Pause: `gh workflow disable` both kalori workflows (cancel a queued retry
+too). The `KALORI_TAG` release must be published.
 
 1. **Past the bands** merges anyway (no PR waits on anyone); status.json notes the bands. Reject a release: undo (2),
-   `gh release delete <tag> --cleanup-tag`. **Held** (`tests`, `main_moved`): branch `kalori-update/<tag>`, no PR; the next
-   day's catch-up redoes it on main as it is then.
+   `gh release delete <tag> --cleanup-tag`. **Held** (`tests`, `main_moved`): branch `kalori-update/<tag>`, no PR; the
+   catch-up redoes it on main as it is then.
 2. **Undo an automatic merge:** `git revert` "Kalori: <tag> (auto)", push, `gh workflow run pages.yml --ref main`, then
    `GH_REPO=huangwaylon/fitness .github/scripts/kalori-status.sh undo --tag <tag> --fetch-py
    food-data/scripts/fetch.py --kalori app/static/food/kalori.json`.
@@ -197,10 +200,10 @@ How it works: [food-data "Kalori"](../food-data.md#kalori). One run at a time; i
 
 | Status | Do |
 |---|---|
-| `drift`, `nonut` | fix fixtures (`food-data/scripts/tests/fixtures/`) and parsers, bump `PARSER_VERSION` (`RECORDS_FROM` if records change); the next day's catch-up runs it |
-| `limits`, `incomplete` | none: the retry round, else the next day's catch-up (recurring: lower `total_rate`) |
-| `diff_gate` (> 15 % changed or 5 % gone) | none: held 48 h, the catch-up publishes it with `allow_big_diff` and it merges as past a band (the deploy check reverts on red Food data checks); sooner by hand: dispatch with `allow_big_diff` |
-| `tests`, `main_moved` | held (1): the next day's catch-up redoes it (`main_moved` passes then); a red test stays red till fixed |
+| `drift`, `nonut` | fix fixtures (`food-data/scripts/tests/fixtures/`) and parsers, bump `PARSER_VERSION` (`RECORDS_FROM` if records change); the catch-up runs it |
+| `limits`, `incomplete` | none: the retry round, else the catch-up (recurring: lower `total_rate`) |
+| `diff_gate` (> 15 % changed or 5 % gone) | none: held 48 h, then the catch-up publishes it with `allow_big_diff`, merged as past a band (red Food data checks revert the deploy); sooner: dispatch with `allow_big_diff` |
+| `tests`, `main_moved` | held (1): the catch-up redoes it (`main_moved` passes then); a red test stays red till fixed |
 | `crash`, `publish`, `update`, `reverted` | the job's log, fix, dispatch or (3) |
 | `deploy_failed` | `gh run rerun <id>` or undo (2) |
 | `late` (none in 8 days), `stuck` (a run > 2 days, or `running` 8 h with no run) | `gh run cancel <id>` if stuck; dispatch |

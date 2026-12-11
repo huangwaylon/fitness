@@ -20,8 +20,8 @@ Stored: `id`, `ct` (phone clock), `lvl` (0 debug · 1 info · 2 warn · 3 error)
 `req`), `q`, `build`, `os`, `d` (only the registry's fields, enforced by the relay).
 
 **What we log:** every event, level and field is in `LOG_EVENTS` (`contract/log.ts` the phones', `logRelay.ts` the
-relay's, off the phones' first load). Names `area.verb` / `area.noun`, never renamed. Error = lost data or a bug; warn = degraded or refused; info = lifecycle and samples; debug
-= polls. An ok path is sampled (`api.ok`: 10 %, every one ≥ 1 s `API_SLOW_MS`, the report weighs them back) or a daily
+relay's, off the phones' first load). Names `area.verb` / `area.noun`, never renamed. Error = lost data or a bug;
+warn = degraded or refused; info = lifecycle and samples; debug = polls. An ok path is sampled (`api.ok`: 10 %, every one ≥ 1 s `API_SLOW_MS`, the report weighs them back) or a daily
 summary; routine failures `swallow:<name>`, user actions `act:<name>` counters. `api.*` carry the request's resource
 timing phases (`pre` before the network, `dns`, `con` TCP + TLS, `ttfb`, `dl`; the rest of `ms` the parse: the relay's
 `Timing-Allow-Origin` opens them; sync/apiLog.ts).
@@ -42,15 +42,17 @@ first, the oldest counted (`log.drop` `pending`). Errors carry `sheet`. Off in t
 - `POST /log`: origin, size and key checked before the object; a capped role answered by the Worker till midnight UTC.
   `LOG_OFF=1`: acked, nothing kept.
 - `/api` requests log as `req` (`reqMeta.ts`; not a keyless `health`); `admin` ops that change or export; refusals
-  `room.refused` / `admin.refused` / `gate.refused` (the keyless `/share`, `/share/p` (`sharep`), `/img/<id>`, `/himg/<id>` shed before any
-  object: `day` past 60 % of the account's Worker or DO requests, `net` past a network's minute; `relay/src/gate.ts`), ≤
-  a line a minute. `share`: a link made or changed, a counted visit only (bots, repeats, gone and busy reads say nothing).
-  `share.budget` (warn, once a Tokyo day): the friends' day's budget reached (`n`, `max`: [sharing](../sharing.md#guardrails));
-  every share answers busy until the day turns.
+  `room.refused` / `admin.refused` / `gate.refused` (the keyless `/share`, `/share/p` (`sharep`), `/img/<id>`,
+  `/himg/<id>` shed before any object, `relay/src/gate.ts`: `day` past 60 % of the account's Worker or DO requests,
+  `net` past a network's minute), ≤ a line a minute. `share`: a link made or changed, a counted visit only. `share.budget`
+  (warn, once a Tokyo day): the friends' day's budget reached (`n`, `max`; [sharing](../sharing.md#guardrails)).
 - Recovered failures: warn `do.error`; a cron's or job's: error (a job's once a day), scrubbed `msg`; a lost alarm
   `do.alarm`. `cron.backup` carries the App's mint failure and the bots' counts. `dv` joins `ws.hello`, `room.*`,
   `ws.close`. `cron.places`: a pull's change or refusal. `cf.usage`: Jobs' usage read failing or well again.
-- **The bare pages** (`/money`, `/gym`, the friends' viewer: no log of their own, by design): read from the relay's side, no new rows: a money read's `req` says `k` (`fin`: the /money app's and the desk's, `bank`: the desk's lines), gym-bot's day counts `gymViews` (the app's ジム sheet) and `gymPageViews` (/gym from LINE) ride `cron.backup`, the viewer's counted visits are `share`; the report's "Bare pages" table.
+- **The bare pages** (`/money`, `/gym`, the friends' viewer: no log of their own, by design), read from the relay's
+  side with no new rows: a money read's `req` says `k` (`fin`: the /money app's and the desk's, `bank`: the desk's
+  lines); gym-bot's day counts `gymViews` (the app's ジム sheet) and `gymPageViews` (/gym from LINE) ride `cron.backup`;
+  the viewer's visits are `share`. The report's "Bare pages" table.
 - **The money** (counts only): `fin.import` (a run's dry / added / dup / bad, ms), `fin.pair` (a code minted
   or redeemed; the minute's first `busy`), `req` `forbidden` `why: 'fin'` (a guest at the gate).
 - **Nightly jobs** (`nightly.ts`): ledger check, the money check (`fin.check`: each slot against its last fin_log row
@@ -77,8 +79,9 @@ which build), then `--level warn`, `--sid`, `--rid`; live `npx wrangler tail`. O
 `health.yml` ([runbook §0](runbook.md#0-scheduled-work), §2) reads `/health/log` and opens `alert` when, in the last
 6 h: errors > 20, `unavailable` > 5, a cap reached, the day's events > 50 % of the cap, rows written or read > 50 % of
 the Free plan's, the oldest event > 32 days, no backup or nightly in 30 h (`backupH`, `nightlyH`), the list unpulled
-3 h (`placesH`), the money check drifted (`finDrift`), the friends' day's budget reached (`shareFull`), or the relay, record or site down. A green run closes it. Token: `openssl rand -hex 32` → `npx
-wrangler secret put HEALTH_TOKEN` (and `--env test`), `gh secret set HEALTH_TOKEN`.
+3 h (`placesH`), the money check drifted (`finDrift`), the friends' day's budget reached (`shareFull`), or the relay,
+record or site down. A green run closes it. Token: `openssl rand -hex 32` → `npx wrangler secret put HEALTH_TOKEN`
+(and `--env test`), `gh secret set HEALTH_TOKEN`.
 **Who watches it:** the relay notes each `/health/log` read (`health|read`, ≤ every 30 min); its 03:00 cron opens
 `Ops: alerting: no health run in 3 h` when it's older (`relay/src/deadman.ts`, the App's token; one issue, commented on
 each night, closed by a fresh read). Its failures: `do.error` `where: deadman` (`no_token`, `mint_failed`, `gh_403`: the
@@ -90,13 +93,13 @@ Past 5M every Durable Object throws until midnight UTC (the phones go offline). 
 record, smokes against the test copy (same quota: keep it to a few rows).
 - **The guard** (log.ts `reads`): on the **account's** rows read, as Cloudflare last said (the write guard's GraphQL
   reply, every 10 min) plus this copy's own since; production at `SHED_PCT` 75, the test copy at `READS_SHED_PCT` 60
-  (it yields first). Without the account figure (no `CF_ANALYTICS_TOKEN`: the test copy today) a copy's own reads against
-  `READS_OWN_SHED_PCT` (test 20). Past it optional admin ops get **429 `budget`** (all but storeObject.ts's `essential`
-  ones), the places tick waits, `/health/log` skips its scan (`shed`); `logs` also stops past `LOG_READS_MAX` (2M of
-  the log's own). Phones' `/api`, ingest and the room are never refused. (Till 12-10 each copy counted only its own: 60 %
-  + 55 % overcommitted the wall; the cursors also missed most of a long scan's reads.)
-- **A `logs` page** seeks to its cursor (log.ts `query`: one lower bound, `max(since, after + 1)`). Till 12-10 each page
-  re-read the window from `since`: a 30-day dump of 31k rows cost ~528k reads.
+  (it yields first; two copies each on their own reads overcommitted the wall). Without the account figure (no
+  `CF_ANALYTICS_TOKEN`: the test copy today) a copy's own reads against `READS_OWN_SHED_PCT` (test 20). Past it optional
+  admin ops get **429 `budget`** (all but storeObject.ts's `essential` ones), the places tick waits, `/health/log`
+  skips its scan (`shed`); `logs` also stops past `LOG_READS_MAX` (2M of the log's own). Phones' `/api`, ingest and the
+  room are never refused.
+- **A `logs` page** seeks to its cursor (log.ts `query`: one lower bound, `max(since, after + 1)`), never re-reading
+  the window from `since` (a 30-day dump of 31k rows would cost ~528k reads).
 - Per object: GraphQL `durableObjectsPeriodicGroups` (never print the token). At a glance: ボット → Jobs → **Daily
   limits (Cloudflare)** (the relay with `CF_ANALYTICS_TOKEN`, 10 min cached; amber 60 %, red 85 %: [bots.md](../bots.md)).
 

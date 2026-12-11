@@ -17,7 +17,7 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **予定調整カレンダー** ([calendar](calendar.md)): side tables; friends pick only our names (the link is the capability);
   a member's marks one packed row patched per cell; `upd` required on edits; a delete deletes its links. Why: cheap
   rows, no lost edits, nothing left shared.
-- **Live room on Cloudflare:** a WebSocket relays small intents, never positions, never the record: an outage loses
+- **Live room on Cloudflare:** a WebSocket relays small intents, never positions or the record: an outage loses
   liveness, not data ([backend](backend.md#live-relay)). Why: Free plan, hibernation, ~20 ms from Tokyo.
 - <a id="relay-versions-side-by-side"></a>**Relay versions side by side:** every version in `LIVE_VS` (others closed
   4004); drop one once `npm run logs -- report` shows no phone on it. Why: phones update at different times.
@@ -26,12 +26,12 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **Push through the relay:** a record change tells open phones to fetch; polling stays ([backend](backend.md#push)).
   Why: a partner's steps in a second.
 - **Weather only on the relay,** never in the record.
-- **Budget guards:** past 60 % of the day's DO rows read or 80 % written (account-wide) optional work is refused, never a
-  phone's write ([observability](ops/observability.md)). Why: a runaway scan can stop every object for hours.
+- **Budget guards:** past 75 % of the day's DO rows read or 80 % written (account-wide) optional work is refused, never a
+  phone's write ([observability](ops/observability.md#costs)). Why: a runaway scan can stop every object for hours.
 - <a id="the-events-schema-is-frozen"></a>**The `events` schema is frozen:** no new non-partial `CREATE INDEX … ON
   events`, no rebuild of the table (a copy, drop, rename or dropped column); a new read gets a side table or a partial
-  index whose rows start empty, and each migration's comment estimates the rows it writes (schema.test refuses the
-  rest after `EVENTS_FROZEN_V`). Why: an index writes a row per existing event, and every new event pays it for good
+  index whose rows start empty; each migration's comment estimates its rows written (schema.test refuses the rest
+  after `EVENTS_FROZEN_V`). Why: an index writes a row per existing event, and every new event pays it for good
   against the 100k a day ([observability](ops/observability.md#the-rows-written-budget-the-accounts-100k-a-day)).
 - **Shortcut health sync:** one built-in Shortcut per iPhone posts daily totals; latest wins; health rows never
   compacted or pruned ([shortcut](ops/shortcut-health-sync.md)). Why: no third-party app; Health is the truth.
@@ -63,9 +63,9 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **Per-person keys for お金 too:** a pairing code returns the member's own key, not a device token; a lost device is a
   rotation of that key ([runbook §3](ops/runbook.md#3-rotate-a-key)). Why: one key model; the rare loss costs a re-pair.
 - **お金's phone page keeps the shared-expense app's design** ([finance](finance.md#the-phone)): layout, copy, system
-  fonts, colours, per-device アクセントカラー, 🐼 / 🐻 person marks (this page's exception to no emoji in chrome); plain
-  toasts, no island chrome; no settle button (the desk's Settle up or its import settles); deletes confirm first and
-  come back from 削除ずみ. Why: the two already know that app.
+  fonts, colours, per-device アクセントカラー, 🐼 / 🐻 marks (its exception to no emoji in chrome); plain toasts, no
+  island chrome; no settle button (the desk settles); deletes confirm first and come back from 削除ずみ. Why: the two
+  already know that app.
 - **お金's desk is English** ([finance](finance.md#the-desktop)): its user's language; the phone's お金 has its own 言語
   per device, apart from the island's.
 - <a id="the-guest"></a>**The guest:** the same app as a member, its villager and own wallet too, but never the
@@ -78,7 +78,7 @@ Changing one is a conscious decision: edit the line, don't let it drift.
   ([players](players.md)). Why: no inventory to sync.
 - **すがた: one dresser, saved on leaving,** with 元に戻す and a 4 s 取り消す. Why: one commit model.
 - **The menu: one fixed grid for everyone** ([design](design.md#island)); old `menuOrder` / `menuHidden` prefs refused
-  (since 2026-12-10; a dump's skipped on load). Why: a fixed place is learned once.
+  (a dump's skipped on load). Why: a fixed place is learned once.
 - **ほか: 結婚式 · ボット · お金; 設定 a regular tile on a row of its own** ([design](design.md#island)), the guest's too;
   お金 a member's only. Why: ボット is used often; 設定 reads best as a tile, not a header gear.
 - **No text selection** except fields and `.selectable`. Why: a long press is a game gesture.
@@ -128,8 +128,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **Test mode, not a demo:** `?demo` only in dev and tests; Workers faked by route mocks ([testing](ops/testing.md#test-mode)).
   Why: e2e tests the shipped build.
 - **Offline shell; updates at safe moments:** precached build; a new deploy at launch or after 5 min away, before the
-  first touch ([backend](backend.md#service-worker)); every green gate deploys at once (2026-12-10: no batching, no
-  window; a slower first launch is fine). Why: never a reload in use, and fixes live in minutes.
+  first touch ([backend](backend.md#service-worker)); every green gate deploys at once (no batching, no window; a
+  slower first launch is fine). Why: never a reload in use, and fixes live in minutes.
 - **The font:** Zen Maru Gothic 500/700 as our own subsets (`scripts/font-subsets.ts`). Why: six files, not 160.
 - **Japanese first;** English per person (`pref locale`), lazy.
 - **Copy: spaced kana in the world, kanji in the sheets,** one spelling per term ([design](design.md#copy)).

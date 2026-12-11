@@ -16,15 +16,12 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   holds its canvas, not the sheet (food/cells.ts). `components/food/prime.ts` fetches the day's pictures' sheets at idle;
   the index loads ~600 ms after open only when something shown is unknown (`OPEN_MS`). The scanner: ~400 KB on first
   press, never precached, a read every 180 ms, the camera off on exit and after 60 s idle.
-- **Precache and idle prefetch** (12-10, DECISIONS L4): the core precached; the rarely opened kept on first use and
-  carried by each install (vite.config.ts feature-names: English, wedding, scanner, お金, museum, editor, MapLibre,
-  and since 12-10 すごろく's code, 保存した場所, the calendar): 566 → 544 files, 3.57 → 3.42 MB. After a launch's quiet
-  moment only the menu's own two and this phone's 3 most opened of the last 14 days are made ready
-  (ui-state/featureUse.ts, island/sheetChunks.ts: a feature's chunk; ごはん's kalori/products data; the shop's page
-  and engine), none with Save-Data on: a feature never opened is never fetched. Desktop Chromium, 保存した場所's
-  first open on a warm launch: 62 ms all precached; 68 used (made ready), 133 never used (its first fetch). Warm
-  desktop WebKit `shown` 370 before, 394 after (medians of 5, within run-to-run noise), `swOwn` ~1 ms either way: the
-  entry count's cost shows on the phones' perf.boot `swOwn`, to compare there.
+- **Precache and idle prefetch**: the core precached; the rarely opened kept on first use and carried by each install
+  (vite.config.ts feature-names: English, wedding, scanner, お金, museum, editor, MapLibre, すごろく's code, 保存した場所,
+  the calendar). After a launch's quiet moment only the menu's own two and this phone's 3 most opened of the last 14
+  days are made ready (ui-state/featureUse.ts, island/sheetChunks.ts: a feature's chunk; ごはん's kalori/products data;
+  the shop's page and engine), none with Save-Data on: a feature never opened is never fetched (a first open then
+  costs its fetch, ~130 ms against ~65 made ready). The entry count's cost shows on the phones' perf.boot `swOwn`.
 - **The record's first call**: the relay is another origin, so the page preconnects to it as the entry's modules run
   (sync/cacheEarly.ts `preconnect`; not under automation): the opening's snapshot (~1 s in) finds its lookup and TLS
   done. The phones' `api.*` phases say where a slow call went (report "/api phases"): a slow one after long away is the
@@ -42,8 +39,9 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
 - **The island's length**: a band (8 tile rows) is 4 draws and a ~2 MB bake target, ≤ 12 baked (terrain.ts
   `BAND_BUDGET`); draws per frame don't grow with length.
 - **Frames**: ≤ 30 fps ([design](../design.md#frame-rate)), 12 at rest (`calm`), critters calm after 15 s
-  (`CRIT_CALM_MS`), a float bobs at the rest rate but for a bite (`floatWants`), a villager's mark (♪ ♥ zzz) too. Nothing runs per frame in the log,
-  sync, clouds or sheets. `perf.rest`'s `why1`-`why3`, `fx1`, `nd1` name what kept the island awake.
+  (`CRIT_CALM_MS`), a float bobs at the rest rate but for a bite (`floatWants`), a villager's mark (♪ ♥ zzz) too.
+  Nothing runs per frame in the log, sync, clouds or sheets. `perf.rest`'s `why1`-`why3`, `fx1`, `nd1` name what kept
+  the island awake.
 - **Idle wake-ups** (Playwright WebKit iPhone 15, 12 s untouched after 20 s): the critters' flee check runs only while
   my villager moves; the game clock (camera.svelte.ts `SIM_MS` 90) is put off by each frame's step; perf.rest samples
   in the island's frames (5 s timer with none); a snackbar's placement every 150 ms its first second, then 500 ms. A
@@ -66,11 +64,9 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   test mode's shader checks add ~350 ms (measure with `&checks=0`); the island as seen is `perf.boot`'s `shown`.
 
 ## Rooms by size
-120 pieces vs 60 (`ios:indoor --room 120 --size 16 --varied`): draw calls 124 → 235, `drawMs` 0.72 → 1.45, entry 676 →
-1,033 ms. Moving switched pieces capped (`ACTIVE_MAX` 4); a room with a fan on draws 12 fps.
-
-## Uses
-A use's loop stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CPU p95 2 ms).
+120 pieces against 60 (`ios:indoor --room 120 --size 16 --varied`) about double the draw calls (235) and `drawMs`
+(1.45); entry ~1 s. Moving switched pieces capped (`ACTIVE_MAX` 4); a room with a fan on draws 12 fps. **Uses:** a use's loop
+stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CPU p95 2 ms).
 
 ## Backlog (open)
 | # | Change | Why | Where |

@@ -1,8 +1,8 @@
 # Island Fund: backend
 
 The record (a Durable Object's SQLite on the relay), the live room and the client's sync. The contract (tables, rows,
-replies, bounds) is `app/src/lib/contract/api.ts`, shared by the record (`relay/src/store.ts`) and the client. From
-the app the relay imports only `app/src/lib/contract/` (`deps.test.ts`), plus its-bot's GitHub App and Web Push code
+replies, bounds): `app/src/lib/contract/api.ts`, shared by the record (`relay/src/store.ts`) and the client; the relay
+imports only `contract/` from the app (`deps.test.ts`), plus its-bot's GitHub App and Web Push code
 (`its/worker/src/`). Parts and routes: [architecture](architecture.md); operating: [runbook](ops/runbook.md); log and
 costs: [observability](ops/observability.md).
 
@@ -12,12 +12,12 @@ authenticates, checks shapes, stamps `at`, appends; the client derives every num
 persisted queue; health data comes from each phone's Shortcut (`ingest`). Workers AI routes have day caps
 (`STT_DAY_MAX`, `GRADE_DAY_MAX`; `STT_OFF` / `GRADE_OFF` `"1"` turns one off).
 <a id="pictures"></a>**Pictures** (`relay/src/img.ts`): phone-made JPEG / WebP without Exif, named by the first 128
-bits of their SHA-256; read by capability URL (`GET /img/<id>`, `/himg/<id>`, no key, a year's private cache), sent by
-`POST` with a key under a role's day cap. `food_img` (マイ食品: 384 px square, ≤ 64 KB, 100 a person, `IMG_DAY_MAX`
-30); `hike_img` (トレイル's photos: ≤ 1600 px, ≤ 1 MB, 600 a person, `HIMG_DAY_MAX` 300). The person's cap reads
-`img_count` (a row per table and person, kept by every insert and the sweep: one row read an upload, not the table);
-the 03:00 sweep drops rows no op names after an hour and resets the counts from what is left. `food_img` rides in the
-dump, `hike_img` in its own bundles ([runbook §6](ops/runbook.md#6-backups)).
+bits of their SHA-256 (a capability, never logged); read keyless (`GET /img/<id>`, `/himg/<id>`, a year's private
+cache), sent by `POST` with a key under a role's day cap. `food_img` (マイ食品: 384 px square, ≤ 64 KB, 100 a person,
+`IMG_DAY_MAX` 30); `hike_img` (トレイル's photos: ≤ 1600 px, ≤ 1 MB, 600 a person, `HIMG_DAY_MAX` 300). The person's
+cap reads `img_count` (a row per table and person, kept by every insert and the sweep); the 03:00 sweep drops rows no
+op names after an hour and recounts. `food_img` rides in the dump, `hike_img` in its own bundles
+([runbook §6](ops/runbook.md#6-backups)).
 
 <a id="tabs"></a>
 ## Tables
@@ -114,20 +114,19 @@ promoted ([runbook §9](ops/runbook.md#9-the-record)). All-zero activity = no Wa
 batch. An event failing `PARK_AFTER` times is parked (`queue.poison`, counted on the sync pill, never dropped); held
 events (`holdMs`, undo) wait; `bad_request` / `too_large` drop with a message; `unauthorized` → pairing; others back
 off. `store/view.ts composeModel` shows queued events at once; かいがら is the cached [ledger](#the-ledger) plus unsent
-rows. Its server-clock `now` is never before a row the phone holds, else an acked event's row (`addOwnRows`, the
-record's `at`, `since` unmoved) reads as not yet made. Two tabs share the queue: a flush holds the `island.queue` Web
-Lock (none where the browser lacks it; a hide's keepalive takes none); /money flushes only its `fin_*` events
-([finance](finance.md#the-phone)), leaving the island's acks to the island's page. Callers overlapping a flush in
-`store/live.ts` wait for it and one trailing flush (its outcome shown once).
+rows. Its server-clock `now` is never before a row the phone holds (else an acked event's row, `addOwnRows`, reads as
+not yet made). Two tabs share the queue: a flush holds the `island.queue` Web Lock (where there is one; a hide's
+keepalive takes none); /money flushes only its `fin_*` events ([finance](finance.md#the-phone)). Callers overlapping a
+flush in `store/live.ts` wait for it and one trailing flush (its outcome shown once).
 
 <a id="live-sync"></a>
 ### When it syncs
 Launch, show (≤ every 30 s), a sync tap, `online`, and the relay's `changed` ([Push](#push)): flush, then fetch (a
 `welcome` whose `rec` is cached only flushes). Failed fetches retry (`FAIL_RETRY_MS`); a request caught by a hide is
-resent on return (`AGAIN_ON_RESUME`). One socket per device and tab (4002 replaces it). Its backoff restarts only
-after one lived 30 s past its welcome (`STABLE_MS`: a relay that welcomes and drops can't draw a reconnect a second);
-a ticket made across a re-pairing is remade under the new key. The kept outbox is read back through `parseClient`; a
-second tab's snapshot-cache save (its meta read in the write's transaction) makes the next save write every segment anew.
+resent on return (`AGAIN_ON_RESUME`). One socket per device and tab (4002 replaces it); its backoff restarts only
+after one lived 30 s past its welcome (`STABLE_MS`: no reconnect a second against a relay that welcomes and drops); a
+ticket made across a re-pairing is remade under the new key. The kept outbox is read back through `parseClient`; a
+second tab's snapshot-cache save (meta read in the write's transaction) makes the next save rewrite every segment.
 
 <a id="the-record"></a>
 ## The record
@@ -163,8 +162,7 @@ Presence while the app is open; intents only, never the record. `IslandRoom` (`r
 ## The real weather
 `relay/src/weather.ts` ([design](design.md#weather)): Open-Meteo (JMA, `WX_LAT` / `WX_LON`, no key, CC BY 4.0) on the
 :15/:45 cron or a hello; 12 h back, 36 ahead; a bad answer never replaces a good one (`wx-fail`). Phones get `wx` over
-the room (`sync/wx.ts`), never from the record; admin op `wx`. Tests: `relay/test/weather.test.ts`,
-`e2e/realweather.spec.ts`.
+the room (`sync/wx.ts`), never the record; admin op `wx`. Tests: `relay/test/weather.test.ts`, `e2e/realweather.spec.ts`.
 
 ## Saved places
 `relay/src/places.ts`, `contract/places.ts`: the `places` table, the only copy, filled by `places-pull.yml` through
@@ -175,9 +173,8 @@ admin `places_ingest` (Google blocks Cloudflare); categories (`PLACE_CATS`) by r
 ## The guest
 A third player, `KEY_C` (unset = none), who `G` ([decisions](decisions.md#the-guest)). One rule (`contract/guest.ts`):
 no body data out (`rowsFor`: weight, body fat, BMI, lean, `inbody`, からだ goals) or in (`ingest`, `uploads`
-`forbidden`; `guestMayWrite`); no shared money at all (`membersOnly`, refused first by the Worker's gate:
-[finance](finance.md#members-only)). Its ベル wallet earns nothing. Members draw its villager as `third`
-(`ui-state/cast.ts`). Tests: `guest.test.ts`, `e2e/guest.spec.ts`.
+`forbidden`; `guestMayWrite`); no shared money ([finance](finance.md#members-only)). Its ベル wallet earns nothing.
+Members draw its villager as `third` (`ui-state/cast.ts`). Tests: `guest.test.ts`, `e2e/guest.spec.ts`.
 
 ## Ambient life
 Decided per 10-second Tokyo slot from date, slot and shared world, so every phone agrees without a message
@@ -187,8 +184,8 @@ Decided per 10-second Tokyo slot from date, slot and shared world, so every phon
 Every phone shows the same island ([design](design.md#shared-world)): [Ambient life](#ambient-life) plus intents the
 room keeps for the day (`RING_MAX`), folded into a `WorldDay` (`sync/world-day.ts`; first claim wins). A lost race
 gives the catch back (`lostRace`, `tally_back`); record row `island`. Each phone moves its own villager
-(`island/villagerSync.ts`). **Sleep** ([design](design.md#sleep)): offline person, sleeping villager (`GRACE_MS`).
-Test mode: tabs over a BroadcastChannel.
+(`island/villagerSync.ts`); an offline person's sleeps ([design](design.md#sleep), `GRACE_MS`). Test mode: tabs over a
+BroadcastChannel.
 
 ## Push
 A write that added rows makes the room send `changed {what, who, at, rev, …}` to every socket (the guest only what it

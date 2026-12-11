@@ -12,10 +12,9 @@ cd app && npm run food:data                     # out/ → static/food/ through 
 ```
 `food-data/scripts/`: stdlib-only Python (`mext_overrides.txt`: curated MEXT names, aliases, portions); `data_src/`:
 hand-authored inputs; `raw/`: downloads (`$FOOD_RAW`, gitignored, untrusted: run nothing from it, Python with `-I`;
-backed up as `assets-*` releases); `out/`: the output. `build.py` is offline
-and deterministic; a target missing its raw inputs keeps its `out/` file. `app/scripts/food-data.ts` replaces
-`static/food/` whole; each file loads under its own `?v=` (`lib/food/load.ts`). A meal keeps a per-100 g snapshot, so
-a refresh never rewrites one.
+backed up as `assets-*` releases); `out/`: the output. `build.py` is offline and deterministic; a target missing its
+raw inputs keeps its `out/` file. `app/scripts/food-data.ts` replaces `static/food/` whole; each file loads under its
+own `?v=` (`lib/food/load.ts`). A meal keeps a per-100 g snapshot, so a refresh never rewrites one.
 
 ## Format
 **Dataset file** (`foods.json`, `dishes.json`, `extra_*.json` …): header `{source, label, attribution, license, url}`
@@ -95,18 +94,18 @@ food's picture (`pmatch.py`, `products.txt`) or show a category tile; Kalori men
   `off.json` at build. Cached on use, never at install.
 - **Budget** (`lib/food/images.test.ts`): ≤ 1,100 files and 90 MB, ≤ 400 KB a sheet, a common search's top 20
   ≤ 128 KB of thumbnails on average.
-- **マイ食品's own picture** (`food_custom` `img`): 384 px ≤ 64 KB, no metadata (`lib/food/photo.ts`); `relay/src/img.ts`
-  checks size and hash, serves `/img/<id>` (the id a capability, never logged); the 03:00 backup sweeps unreferenced.
+- **マイ食品's own picture** (`food_custom` `img`, `lib/food/photo.ts`): the relay's `food_img`
+  ([backend](backend.md#pictures)).
 
 ## Kalori
-Chain and konbini menus from kalori.jp as `kalori.json`, a lazy secondary dataset ([decisions](decisions.md#kalori-as-a-lazy-dataset));
-operating it: [runbook §13](ops/runbook.md#13-refresh-kalori).
+Chain and konbini menus from kalori.jp as `kalori.json`, a lazy secondary dataset
+([decisions](decisions.md#kalori-as-a-lazy-dataset)); operating it: [runbook §13](ops/runbook.md#13-refresh-kalori).
 - **Source**: release `kalori-YYYY-MM-DD` by `kalori_scrape.py` (docstring: commands, format), pinned by `KALORI_TAG`.
   `fetch.py kalori` → `build.py kalori` → `npm run food:data`; a partial input (< 45,000 items) fails unless
   `KALORI_ALLOW_PARTIAL=1`.
 - **A refresh** (`kalori-scrape.yml`, weekly; its header lists the jobs): incremental, 20 shards on fresh runner IPs
   (kalori.jp blocks ~1,000 requests an IP a day); it merges itself (`Kalori: <tag> (auto)`) and deploys, holds or
-  alerts as [runbook §13](ops/runbook.md#13-refresh-kalori) says (`KALORI_BAND_*`, `allow_big_diff`).
+  alerts as runbook §13 says (`KALORI_BAND_*`, `allow_big_diff`).
   `kalori-watch.yml` re-checks a late deploy (red data checks → revert); `kalori_prune.py` keeps 3 releases + the
   pinned one. Status: orphan branch `kalori-status`, shown in ボット → Jobs.
 - **The file**: `shops`; items `kal:<id>`, **per serving**, `est` flags, `img`, `vg`/`st` sizes; the loader adds `sv`,

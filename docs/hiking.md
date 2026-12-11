@@ -61,13 +61,13 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
 - **No fix for a minute** (`live.svelte.ts LOST_MS`, on screen, checked every 15 s; a return from a lock gets its
   minute): the dot grey, 位置が更新されていません（N分） in the top slot over the fork card, the arrival counted on.
 - **Junction card** (`junction.ts`): the next fork within 150 m, direction from the track's bearings, never the compass;
-  every fork the file has (the build's R12: a footpath off the route, or a summit spur's three route ways); one passed
-  (≤ 15 m) only while none is within 30 m ahead.
+  every fork the file has (a footpath off the route, or a summit spur's three route ways); one passed (≤ 15 m) only
+  while none is within 30 m ahead.
 - e2e: `hiking.spec.ts` fakes geolocation, compass, wake lock, clock.
 
 ## Screens
-- **One source** (`components/hiking/source.ts`): the screens read trails, tracks, photos, cover and start through the
-  app's (`appSource.ts`) or a `trails` share's (`shareSource.ts`, the friends' viewer): read-only, no ＋/編集/削除, 共有,
+- **One source** (`components/hiking/source.ts`): trails, tracks, photos, cover and start come from the app's
+  (`appSource.ts`) or a `trails` share's (`shareSource.ts`, the friends' viewer): read-only, no ＋/編集/削除, 共有,
   歩きはじめる, オフライン用に保存, photo edits, start picker (the time shown), saved places or packing note.
 - **Tabs** (`Trails.svelte`, ui/TabBar): リスト · 地図 at the list's level, hidden under a trail; 地図 made on its first
   showing, then kept hidden.
@@ -76,7 +76,7 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
 - **地図** (`TrailsMap.svelte`, lazy, on the trip map's OpenFreeMap basemap): a pin a trail (`overview.ts pinsOf`: the
   fourteen, registered hikes with a track), coloured by section; opens on Japan; 日本 · アメリカ re-frames on a tap only
   (pressed: where the centre is). A pin → `TrailFloat` (level, name, area, km · m, access) → its trail; ✕, empty map,
-  Esc close it. Offline the pins still draw.
+  Esc close it. The pins draw offline.
 - **A trail:** the map full screen under a drag-up sheet (chart, plan card, write-up, credits).
 - <a id="start-time"></a>**Start time** (anyone's): 「出発 7:00 ✎」 (`StartChip.svelte`) shifts every stop
   (`start.ts shiftPlan`); 日の入り後に下山 past sunset; the record's `hike_start` `{slug, hm}`, one a slug. Times on the
@@ -87,14 +87,13 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
 Anyone's photos on any trail (guide or registered), seen by all three, the guest too.
 - **The record** (`contract/hikePic.ts`): `hike_pic` `{id, at, slug, img, th, w, h}` (a removal `{id, at, rm}`: its
   sender's alone, final; 300 standing a person) and `hike_cover` `{slug, pic}` (the card's photo; null: the default,
-  the shipped photo, else its oldest). The bytes: the relay's `hike_img` ([backend](backend.md#pictures)): a picture
-  (long edge ≤ 1600 px) and a thumb (≤ 640 px: the list's band and row, the strip), each ≤ 1 MB, made on the phone with
-  no Exif or location; 300 uploads a role a UTC day; backed up in bundles of their own ([runbook §6](ops/runbook.md#6-backups)).
+  the shipped photo, else its oldest). The bytes: the relay's `hike_img` ([backend](backend.md#pictures): caps,
+  backups), a picture and a thumb (≤ 640 px: the list's band and row, the strip), made on the phone with no location.
 - **On the phone** (`components/hiking/photos.svelte.ts`, `photo.ts`): decoded by an `<img>` (orientation applied),
   redrawn into canvases (WebP, WebKit's JPEG stepped down to fit; every APP1/APP13 cut); the op queued at once, the
   pictures in the Cache API's `island-hike-photo-pending-v1` till `POST /himg` takes them (`sync/picQueue.ts`, as
-  マイ食品's: on add, a trail's opening, back online; one refused for itself dropped), drawn from their bytes meanwhile.
-  Others read `/himg/<id>` (CSP `img-src`: that path only).
+  マイ食品's: on add, a trail's opening, back online; one refused for itself dropped), drawn from their bytes
+  meanwhile. Others read `/himg/<id>` (CSP `img-src`: that path only).
 - **The sheet:** 写真 after the plan (`PhotoStrip.svelte`): ＋ 写真を追加 (several at once), square thumbs, the list's
   one marked; a tap full screen (`PhotoViewer.svelte` on `ui/PhotoPager`: swipe, リストの写真にする / もとの写真にもどす,
   削除 on one's own with 取り消す, the banner in the viewer). **The list**: a chosen photo's thumb on the row and the 予定

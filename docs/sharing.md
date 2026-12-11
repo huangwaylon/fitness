@@ -23,7 +23,8 @@ the fragment: never sent to Pages, never in a Referer.
 **API** (`/api`, any of the three keys): `share_list {}` (every share, newest first, and `today: {n, max}`, the
 friends' reads today: [Guardrails](#guardrails)); `share_make {kind, ref?, days, label?}` (`ref` an existing calendar's
 id; `cap` past the live links); `share_set {id, days?, label?, off?}`; `share_visits {id}`; `share_del {id}` (an ended
-link and its visits, never its calendar; `live` refused); `share_clear {ids}` (the ended links the phone's confirm counted, ≤ 500, each only if still ended; no `ids`: every ended one; `{ok, n}`).
+link and its visits, never its calendar; `live` refused); `share_clear {ids}` (the ended links the phone's confirm
+counted, ≤ 500, each only if still ended; no `ids`: every ended one; `{ok, n}`).
 
 ## The visitor's reads
 - **`POST /share`** `{t}` (text/plain JSON; `self: true` from a paired phone: not a visit) → `{ok: true, kind, ref,
@@ -55,43 +56,44 @@ link and its visits, never its calendar; `live` refused); `share_clear {ids}` (t
 menu's 共有 tile opens it as a page; りょこう's or トレイル's share disc as a paper sheet over that page (✕ back to it),
 a new share starting on its kind. Anyone paired, the guest too; online only. At the top, small: 今日の閲覧 n / 5000.
 A card per live share (kind, name, what it shows in one line, who and until when, 閲覧 n回), the ended ones under a
-fold. ⋯: 共有… · コピー (the link, every kind's) · 期限を変更 · 名前を変更 · 無効にする (取り消す on the snackbar, where
-its notices, コピーしました or a failure, dock too: `low`, never on the title bar); an ended one's 有効にする · 期限を変更 ·
-削除 (取り消す: sent as the snackbar ends or the page hides, `delHeld`); the fold's 終了した共有を全部削除 a confirm.
+fold. ⋯: 共有… · コピー (the link) · 期限を変更 · 名前を変更 · 無効にする (取り消す on the snackbar, where its notices,
+コピーしました or a failure, dock too: `low`, never on the title bar); an ended one's 有効にする · 期限を変更 · 削除
+(取り消す: sent as the snackbar ends or the page hides, `delHeld`); the fold's 終了した共有を全部削除 a confirm.
 新しい共有: the kind (旅行 · トレイル, nothing picked inside it), 名前（任意）, 有効期限 (1年 first), 作成. One spelling:
 共有 for the thing, リンク only for the URL.
 
 ## The viewer
 `https://umeway.github.io/#<token>`: `app/src/pub/`, its own build (`app/vite.pub.config.ts`, `npm run build:pub` →
-`app/build-pub/`, base `/`; no SvelteKit, no service worker; `src/pub/shims.ts`, `soundOff.ts` stand in for the app's;
+`app/build-pub/`, base `/`; no SvelteKit or service worker; `src/pub/shims.ts`, `soundOff.ts` stand in for the app's;
 a module reaching `static/` beyond `travel`, `hiking` (the umeway checkout) fails the build). One read (`shareRead.ts`:
 `POST /share {t}` once the page is visible, the token in memory only), drawn by kind: **trips** the app's trips pages
 read-only (`src/pub/trips/`), **trails** トレイル's screens read-only (`components/hiking/Trails.svelte` on
 `shareSource.ts`), **calendar** the board ([calendar](calendar.md#the-viewer)); each kind's pages a chunk loaded with
-its reply (first load ~50 KB gz). Fonts `styles/fonts-viewer.css`: no 700 kanji face, so a bold title's kanji take
-the system's bold (~180 KB of fonts a cold load, not ~620). A card per state: expired with its date, unusable (no token, off and unknown alike),
-busy, offline (もう一度). JA/EN: a small 日本 | EN in the title bar's trailing slot, where the app has ✕ (the trips list,
-トレイル's list and 地図; not a trip's or a trail's page, nor a message), the browser's language first, kept this
-session. A trail's map has no location or compass discs (the trails for reference: no hike mode). A level (a trip, a
-trail) is a history entry (`history.state {lvl}` on the same URL, the `#token` never rewritten): the system's back
-(Safari's, a swipe) is ‹, back to the list; forward reopens it; a reload starts on the list; another link (hashchange)
-starts over. A trip's pages are the app's (`travel/TripView.svelte`: its tab bar, 地図 on the day being read, 持ち物
-with no NH art but the bag); its map for reference (no locate button), the map and the campsites their own chunks.
-CSP `<meta>`, `no-referrer`, `noindex`. Tests: `src/pub/*.test.ts`, `npm run e2e:pub`. **The site:** umeway's
-`publish.yml` ([template](ops/umeway-publish.yml), [README](ops/umeway-README.md)): nightly and by hand, no secrets,
-builds the fitness commit live on island-fund.pages.dev (`robots.txt`: `Disallow: /`).
+its reply (first load ~50 KB gz). Fonts `styles/fonts-viewer.css`: no 700 kanji face (a bold title's kanji take the
+system's bold; ~180 KB of fonts a cold load, not ~620). A card per state: expired with its date, unusable (no token,
+off and unknown alike), busy, offline (もう一度). JA/EN: a small 日本 | EN where the app has ✕ (the trips list,
+トレイル's list and 地図; not a trip's or trail's page, nor a message), the browser's language first, kept this
+session. A trail's map has no location or compass discs (no hike mode). A level (a trip, a trail) is a history entry
+(`history.state {lvl}` on the same URL, the `#token` never rewritten): the system's back is ‹, to the list; forward
+reopens it; a reload starts on the list; another link (hashchange) starts over. A trip's pages are the app's
+(`travel/TripView.svelte`: its tab bar, 地図 on the day being read, 持ち物 with no NH art but the bag); its map for
+reference (no locate button), the map and the campsites their own chunks. CSP `<meta>`, `no-referrer`, `noindex`.
+Tests: `src/pub/*.test.ts`, `npm run e2e:pub`. **The site:** umeway's `publish.yml` ([template](ops/umeway-publish.yml),
+[README](ops/umeway-README.md)): nightly and by hand, no secrets, builds the fitness commit live on
+island-fund.pages.dev (`robots.txt`: `Disallow: /`).
 
 ## Guardrails
 All cheap in Durable Object writes (`relay/src/share.ts`, `relay/src/gate.ts`):
 - **The friends' day:** every `POST /share`, `/share/mark` and `GET /share/p` of a live link (an unknown, ended or
   turned-off token never spends it; a network's photo misses past 20 an hour busy), all shares together, at most
-  **5,000 a Tokyo day** (`SHARE_DAY_MAX`, also a var), kept in the record's `storage.kv`
-  (`share_day`) in batches: every 10th request, 30 s after the last put, at a budget's reach and the day's turn (a
-  restart undercounts by ≤ 9). Past it: 503 busy, and the Worker's isolate shuts both routes until Tokyo's next
-  midnight (`ShareStop`). Reached: one warn `share.budget` and `/health/log`'s `shareFull` (health.yml alerts).
-- **A share's day:** 1,000 requests, reads and marks together (`SHARE_LINK_DAY_MAX`), then busy (503) for that share
-  alone; a trails share's photos count apart, 3,000 a day (`SHARE_LINK_PIC_DAY_MAX`). **The marks' day:** 2,000 mark writes, all calendars together (`CAL_MARK_DAY_MAX`; `share.budget`
-  `what: mark` once), then busy; and busy while the write guard sheds (its answer held 60 s: `writesCached`).
+  **5,000 a Tokyo day** (`SHARE_DAY_MAX`, also a var), kept in the record's `storage.kv` (`share_day`) in batches:
+  every 10th request, 30 s after the last put, at a budget's reach and the day's turn (a restart undercounts by ≤ 9).
+  Past it: 503 busy, and the Worker's isolate shuts both routes until Tokyo's next midnight (`ShareStop`). Reached:
+  one warn `share.budget` and `/health/log`'s `shareFull` (health.yml alerts).
+- **A share's day:** 1,000 requests, reads and marks together (`SHARE_LINK_DAY_MAX`), then 503 for that share alone; a
+  trails share's photos count apart, 3,000 a day (`SHARE_LINK_PIC_DAY_MAX`). **The marks' day:** 2,000 mark writes,
+  all calendars together (`CAL_MARK_DAY_MAX`; `share.budget` `what: mark` once), then busy; and busy while the write
+  guard sheds (its answer held 60 s: `writesCached`).
 - **The gate** (before any object): 503 past 60 % of the account's day of Worker or DO requests, 429 past a network's
   minute in the isolate (`/share` 30, the pictures 120, `/share/mark` 20); `gate.refused` logged at most a line a
   minute.

@@ -1,14 +1,14 @@
 # The island's layout (customisable outdoors, homes and interiors)
 
 The layout's schema, ops, default, nav and checks (`app/src/lib/layout/`, store `store/layout.svelte.ts`), the 3D
-ground and objects built from it (`world3d/terrain.ts`, `world3d/objects.ts`), the editor and the homes. The island is
-arranged in /editor only.
+ground and objects built from it (`world3d/terrain.ts`, `world3d/objects.ts`), the editor (the island is arranged
+there only) and the homes.
 
 ## The grid
 - **One tile = 30 world units** = one NH tile (world.ts `DECOR_U` = 3u a model unit); rooms use the same tile.
 - **20 × 156 tiles** (`layout/grid.ts` `GRID`), x −90…510, z −90…4590, tile (c, r) at `−90 + 30c`, `r` growing away
-  from the camera. Off the grid is sea; all-sea bands cost nothing (`mesh.ts openSeaRow`, `fields.ts rasterRows`). Read
-  the extent from the layout (`model.ts extentOf`), never a constant.
+  from the camera. Off the grid is sea; all-sea bands cost nothing (`mesh.ts openSeaRow`, `fields.ts rasterRows`). The
+  extent comes from the layout (`model.ts extentOf`), never a constant.
 - **Chunks of 8 × 8 tiles**, the unit of a terrain op; ops allow 16 × 32 chunks, so the grid grows without a relay
   deploy (contract/layout.ts).
 
@@ -63,13 +63,13 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
 - **Diff** (`layout/diff.ts` `diffLayouts`): chunks, objects, homes.
 - **The day's spots** (`spots.ts` `daySpots`): up to 15 weed and 8 dig spots on open grass (`layout/clear.ts`), seeded
   by date; `beach.ts` buries `DIGS_A_DAY` (4) fossils there; none till outdoor kinds load, then always drawn. Open
-  grass keeps off what things' tap areas cover (`clear.ts tapCovered`): a block's own columns behind it as far as its
-  height reaches, less a tier's rise there (`hides.ts blockRows`: the climbing wall's 90u five rows, three a tier up).
+  grass avoids what tap areas cover (`clear.ts tapCovered`): a block's columns behind it as far as its height reaches,
+  less a tier's rise (`hides.ts blockRows`: the climbing wall's 90u five rows, three a tier up).
 
 ## The 3D ground
 - **Geometry** `layout/mesh.ts`; **distance fields** `layout/fields.ts`; **bands** `layout/bands.ts`; built in a
-  worker, cached across launches (`fieldsPrime.ts`, `fieldsCache.ts`, keyed by tiles, pieces, homes, worker hash). A
-  change in session builds the new bands there; the scene keeps its drawn layout (Island3D `sceneLayout`) till they
+  worker, cached across launches (`fieldsPrime.ts`, `fieldsCache.ts`, keyed by tiles, pieces, homes, worker hash); a
+  change in session builds the new bands there, the scene keeping its drawn layout (Island3D `sceneLayout`) till they
   swap in. Data is tiles; only the drawn coast, beach, water and path edges are round.
 - **The river's turns** (`layout/river.ts`): drawn as straights and arcs; gameplay goes by tiles.
 - **Baked on the GPU** (`world3d/terrain.ts`): bands of 8 rows, 4 draws, culled; ≤ `BAND_BUDGET` baked
@@ -82,17 +82,17 @@ each id's latest (`decor|<sc>|<id>`); an old phone ignores unknown scopes.
 precached; `Editor.svelte`, `plan.ts`, `edits.ts`, `Preview3D.svelte`): unlinked, noindex, anyone paired; `?demo` on
 the made-up island.
 - **Plan and tools**: top-down map, select/drag, terrain brush, cliff tier, palette. Delete never takes a goal tree,
-  home, spot or one-off (seasonal pieces via the 季節 tab). ⌘Z one action; each action is sent at once (a drag as it
-  drops). 回す · 複製 (`edits.ts duplicate`, where every copy fits; never bridges or stairs) · 削除; the ghost is green
+  home, spot or one-off (seasonal pieces via the 季節 tab). ⌘Z one action; each action sent at once (a drag as it
+  drops). 回す · 複製 (`edits.ts duplicate`, where every copy fits; never bridges or stairs) · 削除; the ghost green
   only where `placeErrors` passes; ⌘V pastes all or nothing.
 - **Chrome:** kanji names (`layout/labels.ts labelOf`; the world keeps kana); search over kanji, kana, romaji, English
-  (`editor/search.ts`; "/" focuses, Enter picks); the badge is the socket plus unsent ops; Escape drops a drag; 0 /
-  全体 fits the island.
+  (`editor/search.ts`; "/" focuses, Enter picks); the badge: the socket plus unsent ops; Escape drops a drag; 0 / 全体
+  fits the island.
 - **Two layouts**: desktop, three columns (palette | plan | 3D) and shortcuts; ≤ 760 px (iPhone), the plan full-bleed
   under a top bar (↶ ↷, 3D off by default), a dock (選択 置く 塗る 崖 川 島), a card for the selection or brush, palette
   and 島 as sheets; controls 44 px.
 - **Fingers** (`planFingers.ts`): a tap selects, places or dabs; one finger drags a selected piece, a stroke, a run or
-  a knot, else pans; two pinch and pan, cancelling a stroke. No long press, no hover.
+  a knot, else pans; two pinch and pan, cancelling a stroke. No long press or hover.
 - **3D preview** (`?view=orbit&eye=…&at=…` or `?view=phone`, `world3d/islandCam.ts`): the island's own builders
   (`world3d/built.ts`); `world3d/previewDraw.test.ts` fails for an undrawn kind; ≤ 30 fps.
 - **`?check`** (`world3d/drawCheck.ts`): objects the 3D island can't draw, and why.
@@ -109,7 +109,7 @@ moved, one burst), so old builds and caches follow it.
   mouth or clifftop fish lost.
 - `applyPath`: old tiles become the commonest ground around; bridges re-placed across a straight run.
 - **The tool** (`editor/RiverTool.svelte`, `riverHandles.ts`): 川の道 (phone 川) or R. Drag a knot; tap a segment or
-  "+" to add; Delete, right-click or 点を消す removes; its own ⌘Z; 開いた時に戻す, 最初の川. ✓ (one editor action) is off
+  "+" to add; Delete, right-click or 点を消す removes; its own ⌘Z; 開いた時に戻す, 最初の川. ✓ (one editor action) off
   while anything is red; the 3D preview follows 300 ms after a lift; 「相手が川を変えました」 offers 読み直す.
 
 ## Homes
@@ -148,9 +148,8 @@ names its surface (`on`); a moved table carries them (`carryTops`).
 }`: `/editor/?view=phone&edit` (`&cam=<z>`; `&preview=0` for e2e).
 
 ## How the 3D island reads it
-**API for the 3D scene:** the pure functions above (`app/src/lib/layout/`) and the store `store/layout.svelte.ts`
-(`layout.current`, `on(fn)` with a diff, `apply(ops)`); `buildGround(layout, { renderer, look })`,
-`placeObjects(layout, day)`.
+**API for the 3D scene:** the pure functions above and the store (`layout.current`, `on(fn)` with a diff, `apply(ops)`); `buildGround(layout,
+{ renderer, look })`, `placeObjects(layout, day)`.
 - Live changes rebuild only what changed; camera ends from `extentOf` (Island3D `fitEnds`).
 - Gameplay: `island/site.svelte.ts` `site.on` → `world/layoutWorld.ts worldOf(layout)` → `setWorld`.
 - Walks: `nav.ts walkNav()` for taps, walkGraph.ts for idle; decor tap areas island/decor.svelte.ts.
