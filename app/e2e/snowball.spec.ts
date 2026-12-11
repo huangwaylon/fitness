@@ -127,6 +127,32 @@ test('a broken ball is gone, and back 10 minutes on near its spawn', async ({ pa
   expect(back.s).toBeCloseTo(0.2);
 });
 
+test('kicked into the corner by the home (tile 10,34), a kick from where I stand gets it out again', async ({ page }) => {
+  await open(page);
+  // the pocket: walls east (x > 245) and south (z > 963) of tile (10,34); the ball 30 u out from it to the north-west
+  expect(await hook(page, (w) => w.share({ kind: 'roll', id: 'sb1', at: [212, 932], s: 20, end: 'ok' }))).toBe(true);
+  await expect.poll(async () => ((b) => [b.x, b.z])(await ball(page, 'sb1'))).toEqual([212, 932]);
+  await camTo(page, 932 - 170, false);
+  const u: [number, number] = [Math.SQRT1_2, Math.SQRT1_2];
+  const kickFrom = async (b: Ball) => {
+    await hook(page, (w, a) => w.put(...(a as [number, number])), [Math.round(b.x - u[0] * (r(b.s) + 14)), Math.round(b.z - u[1] * (r(b.s) + 14))]);
+    await tapBall(page, 'sb1');
+    await expect.poll(async () => ((x) => x.rolling || x.x !== b.x || x.z !== b.z)(await ball(page, 'sb1')), { message: 'sb1 kicked' }).toBe(true);
+    return still(page, 'sb1');
+  };
+  // in: it rolls into the corner and stops there (bounced back a little)
+  const inside = await kickFrom(await ball(page, 'sb1'));
+  expect(inside.x).toBeGreaterThan(222);
+  expect(inside.z).toBeGreaterThan(940);
+  await shot(page, 'snowball-corner');
+  // out: kicked again from behind it, straight at the corner, it takes the nearest open way out
+  const out = await kickFrom(inside);
+  expect(out.gone).toBe(false);
+  expect(Math.hypot(out.x - inside.x, out.z - inside.z)).toBeGreaterThan(15);
+  await shot(page, 'snowball-corner-out');
+  await settled(page);
+});
+
 test('no snowballs out of winter', async ({ page }) => {
   await page.goto('?demo&date=2027-03-10T12:00');
   await islandUp(page);

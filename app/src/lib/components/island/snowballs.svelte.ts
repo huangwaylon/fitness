@@ -263,13 +263,13 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
       ring(b.x, b.z, b.s);
       cue('boop');
     }
-    /** Push ball `b` toward world (x, z) (a tap beyond it): false when there's no way there. */
+    /** Push ball `b` toward world (x, z) (a tap beyond it): false when there's no way there or it can't move (the tap
+     *  walks there instead). */
     function pushOn(b: Ball, x: number, z: number): boolean {
       let plan: ReturnType<typeof pushPlan> | null = null;
       const r = pushWalk(x, z, b.id, (from, pts) => ((plan = pushPlan(g(), from, pts, b, otherOf(b.id))), plan.roll.len >= 1 ? plan : null));
       const p = plan as ReturnType<typeof pushPlan> | null;
-      if (!p) return false;
-      if (!r) return bump(b), true;
+      if (!r || !p) return false;
       start(b.id, p.roll, { t0: shared.serverNow(), ms: Math.max(1, p.ms), mine: true, who: shared.me ?? 'A', gen: walkGen('mine') });
       return true;
     }

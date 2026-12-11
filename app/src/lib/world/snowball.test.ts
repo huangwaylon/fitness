@@ -57,6 +57,63 @@ describe('rolling (world/snowball.ts)', () => {
   });
 });
 
+describe('in the way: slides, turned kicks, bounces', () => {
+  /** Open snowy grass (0–600 square, level 0, sea round it) with `blocked` cells. */
+  const open = (blocked: (x: number, z: number) => boolean): Ground => ({
+    surface: (x, z) => (x < 0 || x > 600 || z < 0 || z > 600 ? 'sea' : 'grass'),
+    walkable: (x, z) => x >= 0 && x <= 600 && z >= 0 && z <= 600 && !blocked(x, z),
+    level: () => 0,
+    reach: (x, z) => x >= 0 && x <= 600 && z >= 0 && z <= 600 && !blocked(x, z)
+  });
+  const hedge = open((x, z) => z >= 300 && z <= 310 && x >= 100 && x <= 500);
+  const fence = open((x, z) => (z >= 300 && z <= 310 && x >= 100 && x <= 410) || (x >= 400 && x <= 410 && z >= 100 && z <= 310));
+  const trunk = open((x, z) => x >= 300 && x <= 320 && z >= 300 && z <= 320);
+  it('pushed into a hedge at 45°, it slides along it toward where it was going (stopped there); head-on or nearly, it stops', () => {
+    const r = rollAlong(hedge, ball(200, 250, 0.5), [[300, 350]]);
+    expect(r.end).toBe('stop');
+    expect(r.len).toBeGreaterThan(100);
+    expect(r.len).toBeLessThanOrEqual(Math.hypot(100, 100));
+    expect(r.pts.every((p) => p[1] < 300)).toBe(true);
+    expect(r.pts.at(-1)![0]).toBeGreaterThan(285);
+    // on past the hedge's end, it heads on for its waypoint
+    const past = rollAlong(hedge, ball(450, 250, 0.5), [[550, 350]]);
+    expect(past.end).toBe('ok');
+    expect(past.pts.at(-1)![1]).toBeGreaterThan(310);
+    expect(rollAlong(hedge, ball(200, 250, 0.5), [[200, 350]]).end).toBe('stop');
+    expect(rollAlong(hedge, ball(200, 250, 0.5), [[220, 350]]).end).toBe('stop'); // 11° off head-on: past 75° of a slide
+  });
+  it('into a fence\'s inside corner it stops; round a tree trunk it slides on to where it was going', () => {
+    const r = rollAlong(fence, ball(330, 220), [[430, 320]]);
+    expect(r.end).toBe('stop');
+    expect(dist(r.pts.at(-1)!, [400, 300])).toBeLessThan(25);
+    const t = rollAlong(trunk, ball(260, 270), [[360, 370]]);
+    expect(t.end).toBe('ok');
+    expect(dist(t.pts.at(-1)!, [360, 370])).toBeLessThan(30);
+  });
+  it('up against a cliff tier it slides along its foot; water and drops still break it, slide or not', () => {
+    const r = rollAlong(g, ball(200, 660), [[300, 760]]);
+    expect(r.end).toBe('stop');
+    expect(r.pts.at(-1)![0]).toBeGreaterThan(270);
+    expect(r.pts.every((p) => p[1] <= 700)).toBe(true);
+    expect(rollAlong(g, ball(200, 860), [[260, 960]]).end).toBe('broke');
+    expect(rollAlong(g, ball(200, 760), [[260, 650]]).end).toBe('broke');
+  });
+  it('a kick into a corner goes the nearest open way instead (at least 15 u); into a wall it bounces back a third of the rest', () => {
+    // from outside the fence's corner, straight at it: it rolls out along the fence
+    const k = kickPlan(fence, [370, 270], ball(385, 285), 1);
+    expect(kickPlan(fence, [370, 270], ball(385, 285), 1)).toEqual(k);
+    expect(k.roll.end).not.toBe('broke');
+    expect(dist(k.roll.pts[0], k.roll.pts.at(-1)!)).toBeGreaterThanOrEqual(15);
+    // head-on into the hedge from 20 u off: 15 u on, stopped, 10 u back
+    const w = kickPlan(hedge, [200, 260], ball(200, 280), 1);
+    expect(w.roll.end).toBe('stop');
+    expect(w.roll.pts.at(-1)![1]).toBeCloseTo(285);
+    expect(w.roll.len).toBeCloseTo(25);
+    // a bigger ball still kicks (KICK_S 0.45: three kicks from new, not two)
+    expect(kicks([200, 80], ball(200, 100, 0.4))).toBe(true);
+  });
+});
+
 describe('stacking (a snowboy)', () => {
   it('the larger is the body, where it stands; the smaller the head; perfect with two large balls, the head ~90 %', () => {
     expect(stackOf({ id: 'sb1', x: 200, z: 280, s: 0.6 }, { id: 'sb2', x: 200.4, z: 300, s: 0.9 })).toEqual({ at: [200, 300], b: 90, h: 60, perfect: false });

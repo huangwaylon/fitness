@@ -2,11 +2,12 @@
 // by the old snowboy's spot). A small one is kicked (a tap on it, my villager within a tile: it rolls a tile and a half
 // on); touching one, a tap on the ground beyond it pushes it ahead of my villager along that walk at PUSH_SPEED. Rolling
 // on snowy grass it grows (+d/480 of its size), on sand, a path or stone it shrinks (−d/960); every CHECK_U it looks at
-// the ground: water or a drop of more than half a tier breaks it, anything in its way (a blocked cell, a climb) stops it,
-// and rolled into the other ball it stacks: a snowboy where the larger stands, the smaller on top (stackOf), both balls
-// gone for the day. A broken ball is back RESPAWN_MS later (or when someone comes out of a building),
-// somewhere near its own spawn. Pure: the ground comes in (Ground), the date, the seed and the rolls, so both phones
-// work out the same balls; the island's chunk (island/snowballs.svelte.ts) draws and plays them.
+// the ground: water or a drop of more than half a tier breaks it, anything in its way (a blocked cell, a climb) it
+// slides along (stopped in a corner; a kick there turns to an open way, a short kick bounces back), and rolled into
+// the other ball it stacks: a snowboy where the larger stands, the smaller on top (stackOf), both balls gone for the
+// day. A broken ball is back RESPAWN_MS later (or when someone comes out of a building), somewhere near its own spawn.
+// Pure: the ground comes in (Ground), the date, the seed and the rolls, so both phones work out the same balls; the
+// island's chunk (island/snowballs.svelte.ts) draws and plays them.
 import type { Pt } from './world.ts';
 import { dayRand } from './daySeed.ts';
 import { dist } from '#lib/math.ts';
@@ -17,13 +18,16 @@ export const BALL_IDS = ['sb1', 'sb2'] as const;
 
 /** A new ball's size (0–1), the most a kick moves (smaller than this), the largest. */
 export const SPAWN_S = 0.2;
-export const KICK_S = 0.35;
+export const KICK_S = 0.45;
 /** A ball's radius (u) at size `s`: 7 u new, 18 u at its largest. */
 export const ballR = (s: number): number => 4 + 14 * s;
 /** A push's pace (u/s: a run is 300), a kick's, how far a kick sends it (u). */
 export const PUSH_SPEED = 70;
 export const KICK_SPEED = 150;
 export const KICK_U = 45;
+/** A kick stopped under KICK_MIN (u) tries these turns (°, each way); one stopped short bounces back KICK_BACK at most. */
+const KICK_MIN = 15, KICK_BACK = 15;
+const KICK_TURNS = [30, 45, 60, 75, 90, 105, 120, 135];
 /** My villager touches a ball within its radius and this (u): a tap beyond it pushes it; a kick reaches this far. */
 const TOUCH_U = 26;
 const KICK_REACH = 40;
@@ -34,6 +38,8 @@ const CHECK_U = 15;
 const GROW_U = 480, SHRINK_U = 960;
 /** A drop (tiers) that breaks a ball, a climb that stops it. */
 const STEP = 0.5;
+/** A slide along what's in the way keeps at least this share of the step (cos 75°). */
+const SLIDE_COS = Math.cos((75 * Math.PI) / 180);
 /** A broken ball is back this long after (ms). */
 export const RESPAWN_MS = 600_000;
 /** Spawns: this far from water and from each other at least (u), ball 2 within this of ball 1, clear of the day's
@@ -70,23 +76,33 @@ export interface Roll {
 const wet = (s: Surface) => s === 'sea' || s === 'water';
 
 /** Ball `b` rolled along `way` (the points it heads for in turn, from where it is): growing and shrinking, stopped or
- *  broken where the ground says, stacked on `other` (the other ball) when it rolls into it. */
+ *  broken where the ground says, stacked on `other` (the other ball) when it rolls into it. A step into something (a
+ *  blocked cell, a climb) slides along it instead: the step's x-only or z-only part, whichever is free and keeps more
+ *  of it (SLIDE_COS at least), re-aimed at the waypoint after, the leg's length in all; stopped when neither is. */
 export function rollAlong(g: Ground, b: Ball, way: readonly Pt[], other?: Ball | null): Roll {
   let s = b.s, prev: Pt = [b.x, b.z], lv = g.level(b.x, b.z), len = 0;
   const pts: Pt[] = [prev], sizes = [s];
   const out = (end: RollEnd): Roll => ({ pts, sizes, len, end });
+  // in the way: a blocked cell or a climb (water and drops aren't: they break it)
+  const stuck = (p: Pt) => !wet(g.surface(p[0], p[1])) && (!g.walkable(p[0], p[1]) || g.level(p[0], p[1]) - lv > STEP);
   for (const to of way) {
     const seg = dist(prev, to);
-    const a = prev;
-    for (let d = 0; d < seg; ) {
-      d = Math.min(seg, d + CHECK_U);
-      const p: Pt = [a[0] + ((to[0] - a[0]) * d) / seg, a[1] + ((to[1] - a[1]) * d) / seg];
+    for (let used = 0; used < seg - 1e-6; ) {
+      const left = dist(prev, to);
+      if (left < 1e-6) break;
+      const k = Math.min(CHECK_U, left, seg - used) / left, dx = (to[0] - prev[0]) * k, dz = (to[1] - prev[1]) * k;
+      let p: Pt = k === 1 ? [to[0], to[1]] : [prev[0] + dx, prev[1] + dz];
+      if (stuck(p)) {
+        const ax: Pt = [prev[0] + dx, prev[1]], az: Pt = [prev[0], prev[1] + dz], min = Math.hypot(dx, dz) * SLIDE_COS;
+        const free = (Math.abs(dx) >= Math.abs(dz) ? [ax, az] : [az, ax]).find((q) => dist(prev, q) >= min && !stuck(q));
+        if (!free) return out('stop');
+        p = free;
+      }
       const step = dist(prev, p), ground = g.surface(p[0], p[1]);
+      used += step;
       if (wet(ground)) return (pts.push(p), sizes.push(s), (len += step), out('broke'));
-      if (!g.walkable(p[0], p[1])) return out('stop');
       const l = g.level(p[0], p[1]);
       if (lv - l > STEP) return (pts.push(p), sizes.push(s), (len += step), out('broke'));
-      if (l - lv > STEP) return out('stop');
       // into the other ball: stacked (a snowboy, the smaller on top), resting where it touched
       if (other && dist(p, [other.x, other.z]) < ballR(s) + ballR(other.s)) return out('stacked');
       s = Math.min(1, ground === 'grass' ? s + step / GROW_U : s - step / SHRINK_U);
@@ -161,11 +177,30 @@ export function pushPlan(g: Ground, from: Pt, pts: readonly Pt[], b: Ball, other
   return { roll, walk, ms: Math.round((roll.len / PUSH_SPEED) * 1000) };
 }
 
-/** A kick: ball `b` rolls KICK_U on, away from my villager at `from` (straight across it, `faceX`, when on top of it). */
+/** A kick: ball `b` rolls KICK_U on, away from my villager at `from` (straight across it, `faceX`, when on top of it).
+ *  Stopped under KICK_MIN (a corner), it goes the turn of KICK_TURNS that rolls it farthest unbroken (the smaller turn
+ *  on a tie); stopped short, it bounces back a third of what was left (KICK_BACK at most). */
 export function kickPlan(g: Ground, from: Pt, b: Ball, faceX: number, other?: Ball | null): { roll: Roll; ms: number } {
   const d = dist(from, [b.x, b.z]);
   const [ux, uz] = d >= 1 ? [(b.x - from[0]) / d, (b.z - from[1]) / d] : [faceX < 0 ? -1 : 1, 0];
-  const roll = rollAlong(g, b, [[b.x + ux * KICK_U, b.z + uz * KICK_U]], other);
+  const turned = (deg: number) => {
+    const c = Math.cos((deg * Math.PI) / 180), n = Math.sin((deg * Math.PI) / 180);
+    return rollAlong(g, b, [[b.x + (ux * c - uz * n) * KICK_U, b.z + (ux * n + uz * c) * KICK_U]], other);
+  };
+  let roll = turned(0);
+  if (roll.end === 'stop' && roll.len < KICK_MIN)
+    for (const deg of KICK_TURNS.flatMap((a) => [a, -a])) {
+      const r = turned(deg);
+      if (r.end !== 'broke' && r.len > roll.len) roll = r;
+    }
+  const rest = KICK_U - roll.len;
+  if (roll.end === 'stop' && rest > 1) {
+    // the bounce: back the way it came in (toward my villager when it never moved)
+    const n = roll.pts.length, p = roll.pts[n - 1], q: Pt = n > 1 ? roll.pts[n - 2] : [p[0] - ux, p[1] - uz];
+    const L = dist(p, q) || 1, back = Math.min(KICK_BACK, rest / 3);
+    const r = rollAlong(g, { id: b.id, x: p[0], z: p[1], s: roll.sizes[n - 1] }, [[p[0] + ((q[0] - p[0]) / L) * back, p[1] + ((q[1] - p[1]) / L) * back]], other);
+    roll = { pts: [...roll.pts, ...r.pts.slice(1)], sizes: [...roll.sizes, ...r.sizes.slice(1)], len: roll.len + r.len, end: r.end === 'ok' ? 'stop' : r.end };
+  }
   return { roll, ms: Math.round((roll.len / KICK_SPEED) * 1000) };
 }
 

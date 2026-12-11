@@ -329,17 +329,17 @@ seeded, shared; first finds go in the ずかん.
 yesterday by anyone is 1 in 4 a hybrid today (`hybridFor`, seeded, the same on every phone), greeted once per phone.
 
 ### Snowballs
-`world/snowball.ts`, `island/snowballs.svelte.ts`: winter only, two shared balls a day, seeded on snowy grass. A tap
-kicks a small one in place; touching one, a tap on the ground beyond pushes it along the walk (slower), growing on
-snow, shrinking off it; it stops at what's in its way, breaks in water or off a drop, back in 10 min or after a
-building. Pushed into the other, they stack (`island/snowboys.svelte.ts`): the record's `snowboy`, the larger the body;
-perfect = both ≥ 85, head 80–95 %. He melts over 4 days. A perfect one (or your first) gives a large snowflake (125
-かいがら), and talking to him the 3 days after, one a day each (`sf:<who>:b|t`). The live `roll` and the island row's
-`snow` share the balls. **Throw** (`world/snowThrow.ts`,
-`island/snowThrow.svelte.ts`): a 420 ms still hold on another character (`world3d/gestures.ts` Hold; a hold where the
-tap would go elsewhere does nothing) lobs a ball from hand to chest over what's between (fishLine's sampling), any
-distance (0.5–1.2 s, higher the farther; 「あたらない…」 only when no arc clears); live `snow` (presence only, ≤ 1 /
-700 ms); no VoiceOver path (the user, 12-11: not supported here); しずえ says how once per phone.
+`world/snowball.ts`, `island/snowballs.svelte.ts`: winter only, two shared balls a day on snowy grass. A tap kicks a
+small one (< 0.45) in place; touching one, a tap beyond pushes it along the walk (a push that can't move walks), growing
+on snow, shrinking off it; it slides along what's in its way (stops in a corner: a kick there turns to the nearest open
+way, a short kick bounces back), breaks in water or off a drop, back in 10 min or after a building. Pushed into the
+other they stack (`island/snowboys.svelte.ts`): the record's `snowboy`, the larger the body; perfect = both ≥ 85, head
+80–95 %. He melts in 4 days. A perfect one (or your first) gives a large snowflake (125 かいがら), and talking to him
+the 3 days after, one a day each (`sf:<who>:b|t`). The live `roll` and the island row's `snow` share the balls. **Throw**
+(`world/snowThrow.ts`, `island/snowThrow.svelte.ts`): a 420 ms still hold on another character (`world3d/gestures.ts`
+Hold; a hold where the tap would go elsewhere does nothing) lobs a ball from hand to chest over what's between
+(fishLine's sampling), any distance (0.5–1.2 s, higher the farther; 「あたらない…」 only when no arc clears); live
+`snow` (presence only, ≤ 1 / 700 ms); no VoiceOver path (the user, 12-11: not supported); しずえ says how once a phone.
 
 ### Pond
 `world/pondFish.ts`: fresh-water fish by where you cast; rare river fish (weight ≤ 0.4) stray into the pond at half
