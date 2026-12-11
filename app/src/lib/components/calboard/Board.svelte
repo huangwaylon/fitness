@@ -57,11 +57,6 @@
   let el = $state<HTMLElement>();
 
   const word = (v: CalMark | '') => t(v ? `calboard.mark.${v}` : 'calboard.mark.none');
-  /** A week's name: its first and last day in the month. */
-  function weekName(w: readonly (string | null)[]) {
-    const ds = w.filter((d) => d !== null);
-    return t('calboard.week', { a: md(ds[0]), b: md(ds[ds.length - 1]) });
-  }
   /** A day's spoken name: its date, （今日） today. */
   const spoken = (d: string) => (d === today ? `${dayName(d)}${t('calboard.today')}` : dayName(d));
   function labelOf(d: string, mine: CalMark | '', n: ReturnType<typeof dayTally>) {
@@ -122,7 +117,7 @@
   <div class="wk" aria-hidden="true">{#each WEEK as n (n)}<span class:sat={n === 6} class:sun={n === 7}>{L === 'ja' ? t(`weekday.${n}`) : t(`weekday.${n}`).slice(0, 2)}</span>{/each}</div>
   <div class="grid" data-cal-grid>
     {#each weeks as w, wi (wi)}
-      <div class="week" role="group" aria-label={weekName(w)}>
+      <div class="week">
         {#each w as d, ci (ci)}
           {#if d}
             {@const n = dayTally(data, d)}

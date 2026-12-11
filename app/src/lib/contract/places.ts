@@ -188,7 +188,6 @@ export function placesPayloadOf(j: unknown): PlacesPayload | null {
   if (!(j.syncedAt === null || isNum(j.syncedAt)) || !isStrArr(j.gone, (j.gone as unknown[] | undefined)?.length ?? -1)) return null;
   const c = j.cols, n = j.n;
   for (const k of ['id', 'name', 'addr', 'sub', 'tz'] as const) if (!isStrArr(c[k], n)) return null;
-  // (an older relay's always-null `hours` and always-'' `web` columns ignored: the relay sends neither since 2026-12-11)
   for (const k of ['lat', 'lng', 'added'] as const) if (!isNumArr(c[k], n)) return null;
   if (!Array.isArray(c.cat) || c.cat.length !== n || !c.cat.every(isPlaceCat)) return null;
   if (c.note !== undefined && !isStrArr(c.note, n)) return null;
