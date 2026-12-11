@@ -4,7 +4,7 @@
   // right, its cadence and (but when OK or a first run to come) why under the name (Waiting on the job it depends on;
   // a job others wait on: what's paused; the flake hunt's open issue), then its last runs' strip (the
   // newest at the right edge; the states' fills the status card's: ok leaf, warn yuzu capped, fail coral hatched, idle
-  // a sunk bar, none a tick), a picture only (VoiceOver: the button's name says the state, the detail lists the runs).
+  // a sunk bar, none a tick), a picture only (the button's name says the state, the detail lists the runs).
   // A tap unfolds the detail under it: what it does, Schedule and Last run, the 14 days' strip and counts, the last
   // runs (a GitHub run a link), nightly's parts or places-pull's last sync, and a link to GitHub (its workflow) or to
   // ジム's tab (the flake hunt: its issue too). Chain menus (`kalori`: the Kalori scraper's status.json) unfolds its own (status.ts menuDetail): its

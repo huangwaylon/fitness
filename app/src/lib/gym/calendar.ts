@@ -26,7 +26,7 @@ export interface Cell extends MonthDay {
   time: readonly [string, string] | null;
   from: boolean;
   announced: number;
-  /** VoiceOver's words: `11/14（金） 終日、⏳ 18:00から、通知済み2件`. */
+  /** Its button's name: `11/14（金） 終日、⏳ 18:00から、通知済み2件`. */
   label: string;
 }
 
@@ -69,7 +69,7 @@ export function ruleText(row: DayRow): string {
   return t(`gym.rule.${f}`);
 }
 
-/** VoiceOver's words for a cell. */
+/** A cell's button's name. */
 function labelOf(row: DayRow, today: boolean): string {
   const parts = [`${shortDay(row.day)}${today ? t('gym.cell.today') : ''}`, ruleText(row)];
   const from = fromText(row);

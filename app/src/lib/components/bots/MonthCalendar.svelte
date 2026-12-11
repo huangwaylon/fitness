@@ -5,8 +5,8 @@
   // `.cell` button, the roving tab stop passed in), a passed day of the month faint (its date only), one not settable yet
   // dashed (`later`: after the month's first settable day), another month's blank, all inert; the
   // caller's legend under it, inline. The cell's look is here (`.cell`, `.d`, today's date an ink pill) so both match;
-  // its height only `--cal-h`: `tall` ジム's 54 (the date and marks 14, the content), else a finger's 44. A grid for
-  // VoiceOver (role=grid, a row a week, the arrow keys, Home / End).
+  // its height only `--cal-h`: `tall` ジム's 54 (the date and marks 14, the content), else a finger's 44. A grid
+  // (role=grid, a row a week, the arrow keys, Home / End).
   import type { Snippet } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import Phrases from '../ui/Phrases.svelte';

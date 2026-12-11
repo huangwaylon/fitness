@@ -159,7 +159,7 @@ const allFailed = (c: Check): boolean => !!c.r && PROGRAMS.every((p) => c.r![p] 
  *  chain: a check's jitter leaves no false gap); fail when both programs failed, warn when one did, else avail when a
  *  slot was open, else ok; idle when its checks were alarms with no day to check; none when nothing was checked
  *  (stopped, backed off, or before the kept checks). With its ticks (every 2 hours, Tokyo), 前回 (the newest check's
- *  cell, its time, idle or not), the states' words (idle's none: its cells' lines name it), its line for VoiceOver
+ *  cell, its time, idle or not), the states' words (idle's none: its cells' lines name it), its line (the slider's name)
  *  「直近6時間：確認24回、失敗1回、空き検出3回」 (the checks that fetched), and, never checked, 「まだ確認していません」 in its place. */
 export function checkStrip(s: GymStatus): Omit<CardStrip, 'next' | 'outcome'> {
   const width = (s.intervalMin > 0 ? s.intervalMin : 15) * MIN_MS;

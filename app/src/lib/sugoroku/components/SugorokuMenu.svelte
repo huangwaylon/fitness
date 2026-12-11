@@ -33,7 +33,7 @@
     onscreen: (mode: 'local' | 'online') => void;
     /** The tab's title: the sheet's own (English Study keeps one title across its tabs, as 旅行 does); else すごろく's. */
     title?: string;
-    /** What ✕ closes, for VoiceOver (「英語を閉じる」). */
+    /** What ✕ closes, its name (「英語を閉じる」). */
     closes?: string;
     /** The sheet's bar tools before ✕ on the menu (English Study's ⚙, the same on each of its tabs). */
     tools?: Snippet | null;

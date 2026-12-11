@@ -154,7 +154,7 @@ const HELD = ['position', 'top', 'left', 'width', 'height', 'margin', 'box-sizin
 
 /** A popped level from its outro's first frame, not only inside the keyframes (Svelte starts those a frame or more
  *  later, and the level sat in the flow beside the one below until then): out of the flow just where it was, over the
- *  one below (it pushes nothing down, nothing is measured under it), inert, hidden from VoiceOver and role locators,
+ *  one below (it pushes nothing down, nothing is measured under it), inert, hidden from role locators,
  *  no taps. The level below is the only live one at once. */
 function hold(el: HTMLElement): void {
   el.dataset.lvlOut = '';

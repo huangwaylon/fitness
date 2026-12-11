@@ -1,6 +1,6 @@
 // ボット → ジム's settings (docs/bots.md; the brief's app half): the verdict's ⋯ (its rows per state; stop asks
 // first, restart at once, 確認の間隔, 今すぐ確認 with its cooldown in the label and its answer on the result line), the
-// calendar (the whole month, Monday first, 今月 · 来月; the 4-day default, VoiceOver's grid and its arrow keys, 44px), the day editor (instant, 取り消す, the slot chips, 通知の開始's start day and time: Fri from Tue 18:00,
+// calendar (the whole month, Monday first, 今月 · 来月; the 4-day default, the grid and its arrow keys, 44px), the day editor (instant, 取り消す, the slot chips, 通知の開始's start day and time: Fri from Tue 18:00,
 // moved, cleared, the bot's refusals), select mode and one bulk
 // act, a 409 stale, quick edits sent in turn, the bot's refusals in its words, a failure with もう一度, and a poll's change
 // flashed. The Worker is e2e/gymbot.ts's stand-in (page.route; every act's body kept), at the record's pinned time
@@ -33,7 +33,7 @@ async function phone(page: Page, context: BrowserContext, arrange: (gym: ReturnT
   return { gym, calls, sheet, day, editor, rec };
 }
 
-test('the calendar: the whole month from Monday, next month, the 4-day default and why, a grid VoiceOver reads, 44px', async ({ page, context }) => {
+test('the calendar: the whole month from Monday, next month, the 4-day default and why, a grid, 44px', async ({ page, context }) => {
   const { sheet, day, gym } = await phone(page, context, (g) => {
     g.lineTap(g.days[5], 'any');
     g.setFrom(g.days[5], Date.parse('2026-11-09T18:00:00+09:00'));

@@ -1,7 +1,7 @@
 // A paper sheet's way down (ui/Sheet, docs/design.md "Navigation": paper sinks in 200 ms, a 120 ms fade with reduced
 // motion): the dialog itself closes at once (its focus, the page under it and every hook back that moment), and a
-// picture of it sinks in its place: a copy of what it showed, in the top layer over everything, inert, hidden from
-// VoiceOver, with no hook, id, name or role of the sheet's (nothing finds it), its scrim fading under it. Gone when
+// picture of it sinks in its place: a copy of what it showed, in the top layer over everything, inert, aria-hidden,
+// with no hook, id, name or role of the sheet's (nothing finds it), its scrim fading under it. Gone when
 // its motion ends.
 const STRIP = /^(data-|aria-|id$|name$|for$|role$|tabindex$|popover$|href$)/;
 

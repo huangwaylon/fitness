@@ -220,7 +220,7 @@ test('the guest makes one too; the list and a calendar at 375×667 and 393×659'
 });
 
 /** Nothing in the sheet wider than its column: the sheet, its scroller and every element inside within the screen (the
- *  screen reader's only text aside: clipped to 1 px by design). */
+ *  visually hidden text aside: clipped to 1 px by design). */
 async function noSideScroll(page: Page) {
   // (each level's slide-in over first: a pushed level comes in from the right)
   await expect.poll(() => sheet(page).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);

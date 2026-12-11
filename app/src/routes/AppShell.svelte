@@ -152,7 +152,7 @@
     if (week.demo || hooksOn(new URLSearchParams(location.search))) window.__music = { now: musicNow, stage: () => $state.snapshot(stage), request, hush };
     // every tap's sound (data-sfx) and the "can't" boop (aria-disabled): after startSound, so its unlock runs first
     const stopTaps = startTaps();
-    // no focus ring after a touch (focus is still restored for keyboard and VoiceOver users)
+    // no focus ring after a touch (focus is still restored for keyboard users)
     const stopModality = startModality();
     // the log (sync/log.ts, docs/ops/observability.md): errors, the lifecycle, the island's load and frames
     const stopLog = startLog({
@@ -212,7 +212,7 @@
 {/if}
 
 <!-- The banner inside the open sheet when there is one (Sheet.svelte): outside a modal dialog it would be inert. This
-     host stays mounted (its live region there before any banner), drawing it while no sheet is up. -->
+     host stays mounted, drawing it while no sheet is up. -->
 {#if !shot.bare}<ToastHost active={!showHarvest && !ui.sheets.length} />{/if}
 
 <style>

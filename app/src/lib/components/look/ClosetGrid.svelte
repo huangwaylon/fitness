@@ -5,7 +5,7 @@
   // may be empty. Built a slice per frame (a few
   // hundred tops at once is a long task on a phone); a garment's tile is its catalogue icon, loaded lazily and tinted to
   // the colour shown (closet.ts Variant.tint); a face part's or hairstyle's its number. The closet's items have no
-  // names: a tile is 「トップス 3、いろ 4しゅるい」 to a screen reader.
+  // names: a tile is named 「トップス 3、いろ 4しゅるい」.
   import type { PartId, PlayerLook } from '#lib/contract/look.ts';
   import { progressive } from '#lib/ui-state/progressive.svelte.ts';
   import { roving } from '../ui/roving.ts';

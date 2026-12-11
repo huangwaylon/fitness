@@ -121,7 +121,7 @@
     {@const tip = hasTip(d)}
     <section class="day" class:lazy={lazy(d.n)} data-day={d.n} style:--dc={colourOf(trip, d.n)} style:contain-intrinsic-size={lazy(d.n) ? `auto ${guess(d, ls)}px` : undefined}>
       <div class="pass">
-        <!-- (the name read out on the button when it is one: its parts are hidden, so the heading's own label would leave it nameless) -->
+        <!-- (the name on the button when it is one: its parts are hidden, so the heading's own label would leave it nameless) -->
         <h2 class="dh" aria-label={tip ? undefined : label(d)}>
           <svelte:element this={tip ? 'button' : 'span'} type={tip ? 'button' : undefined} class="dhb" data-sfx="page" aria-label={tip ? label(d) : undefined} aria-expanded={tip ? tipOpen === d.n : undefined} data-day-head={d.n} onclick={() => tip && (tipOpen = tipOpen === d.n ? null : d.n)} role={tip ? undefined : 'presentation'}>
             <i class="dot" aria-hidden="true"></i>

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 const SRC = join(import.meta.dirname, '../../..');
 const HERE = import.meta.dirname;
 /** The global classes お金 uses on purpose: MoneyApp's root scopes (`kit`, `sheet-copy`: the bars' type) and theme.css's
- *  screen-reader text. */
+ *  visually hidden text (a control's name). */
 const MEANT = new Set(['kit', 'sheet-copy', 'sr-only']);
 
 function cssFiles(dir: string): string[] {

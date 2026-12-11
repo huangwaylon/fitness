@@ -1,5 +1,5 @@
 <script module lang="ts">
-  // お金's glyphs: stroke 1.75, currentColor, hidden from a screen reader (the control is named).
+  // お金's glyphs: stroke 1.75, currentColor, aria-hidden (the control is named).
   const PATHS = {
     plus: ['M12 5v14M5 12h14'],
     close: ['M18 6L6 18M6 6l12 12'],

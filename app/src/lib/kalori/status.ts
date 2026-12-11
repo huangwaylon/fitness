@@ -286,7 +286,7 @@ export function factRows(s: KaloriStatus, now: number): Fact[] {
   return rows.filter((r): r is Fact => r !== null);
 }
 
-/** 最新の更新's bar: added leaf, 値の変更 yuzu, 終了 hatched, 削除 sunk; its one line for VoiceOver. */
+/** 最新の更新's bar: added leaf, 値の変更 yuzu, 終了 hatched, 削除 sunk; its one line (the picture's name). */
 export function changeParts(d: Diff): { parts: { id: string; tone: 'leaf' | 'yuzu' | 'hatch' | 'sunk'; label: string; n: number }[]; summary: string } {
   const parts = [
     { id: 'added', tone: 'leaf' as const, label: t('kalori.change.added'), n: d.added },
@@ -312,7 +312,7 @@ function weekText(w: Week): string {
 /** The last 8 weeks, oldest first, a cell each, around the Wednesday run (`next`, stepped a week at a time until the
  *  newest cell holds `now`): green 公開, yellow capped 保留, coral hatched 失敗, a low tick no run (each week's newest
  *  run decides it; all of them are named in its line). Ticks every other week (the run's day), 前回 (the newest run's
- *  week, its day), the states' words, VoiceOver's line 「直近8週：公開7回、保留1回、失敗0回」; no run ever kept:
+ *  week, its day), the states' words, its line (the slider's name) 「直近8週：公開7回、保留1回、失敗0回」; no run ever kept:
  *  「最初の更新は11/19ごろ」 in its place. */
 export function weekStrip(s: KaloriStatus, now: number): Omit<CardStrip, 'next' | 'outcome'> {
   // the first week's end past now, on the run's weekly grid (arithmetic: never a loop over the file's numbers)

@@ -239,7 +239,7 @@ describe('weekStrip (直近8週)', () => {
 });
 
 describe('the bar', () => {
-  it('追加 · 値の変更 · 終了 · 削除, one line for VoiceOver', () => {
+  it('追加 · 値の変更 · 終了 · 削除, one line', () => {
     const { parts, summary } = changeParts(status().diff!);
     expect(parts.map((p) => [p.id, p.tone, p.n])).toEqual([['added', 'leaf', 12], ['valuesChanged', 'yuzu', 38], ['endedChanged', 'hatch', 3], ['gone', 'sunk', 0]]);
     expect(summary).toBe('Last changes: Added 12, Values changed 38, Ended 3, Removed 0');

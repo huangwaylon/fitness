@@ -35,7 +35,7 @@
   }
   let { src, people, month, thisMonth, onconfirm, onunpair = null, onclose }: Props = $props();
   const config = $derived(src.ledger.config);
-  /** 言語's two, each in its own language (as the island's 設定 → 言語), marked so (VoiceOver's voice). */
+  /** 言語's two, each in its own language (as the island's 設定 → 言語), marked so (lang). */
   const LANGS: readonly { id: Locale; label: string; lang: Locale }[] = [{ id: 'ja', label: '日本語', lang: 'ja' }, { id: 'en', label: 'English', lang: 'en' }];
 
   type Level = { k: 'recurring' } | { k: 'history' } | { k: 'template'; template: FinTemplate; draft: TplDraft; editing: boolean };

@@ -86,7 +86,7 @@ test('saved from 設定: progress, saved on reopening and offline on the map; th
   await expect(tripsSheet(page).locator('[data-map-note="saved"]')).toHaveCount(0);
 
   // the trash: gone at once, 取り消す brings it back (its tiles kept, and never deleted after: 取り消す clicked, the
-  // pointer on the banner holding it, then from the keyboard, focused, VoiceOver's way); again, 取り消す focused and the
+  // pointer on the banner holding it, then from the keyboard, focused); again, 取り消す focused and the
   // sheet closed with Esc: the banner keeps its time left (never the hold's minute) and as it ends the area's freed, one
   // deletion in all
   await tripsSheet(page).locator('.nav.back')[how]();

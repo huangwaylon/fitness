@@ -3,7 +3,7 @@
   // verdict card (14px): colour is health (good leaf, warn yuzu, bad coral, idle a sunk disc, unknown a hollow ring;
   // busy draws as good), shape is 「!」 (a person must look: a bar and a point, ink on yuzu, cream on coral, 14px).
   // Ringed in its plate (`--plate`: the card, a selected tab's cream), so a yuzu dot reads on the yuzu pill; warn's
-  // ring darker. `stale` (the last read failed or is old): dimmed. Hidden from VoiceOver: its holder says it.
+  // ring darker. `stale` (the last read failed or is old): dimmed. aria-hidden: its holder's name says it.
   import type { BotTone } from '#lib/bots/types.ts';
 
   let { tone, look = false, stale = false, size = 12 }: { tone: BotTone; look?: boolean; stale?: boolean; size?: number } = $props();

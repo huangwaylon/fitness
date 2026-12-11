@@ -1,7 +1,7 @@
 /** A button that comes up where the previous screen's primary was (まとめ's おわる in まとめへ's slot): a tap carried over
  *  (a double tap, a habit) lands on it. `ok` turns away an activation that began within `ms` of the button's arrival
  *  (`arm`): timed by its pointerdown (the touch's start, so a slow release of the carried tap is still turned away),
- *  else by the click itself (VoiceOver, a keyboard: no pointer). Times in performance.now()'s clock. Only this button:
+ *  else by the click itself (a keyboard: no pointer). Times in performance.now()'s clock. Only this button:
  *  nothing else is held up. */
 export function tapGuard(ms = 600) {
   let from = -Infinity;

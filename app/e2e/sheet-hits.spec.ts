@@ -63,7 +63,7 @@ test('りょこう’s km | mi and a trip map’s day cells: a 44 × 44 hit each
 
 // 設定's rows (docs/design.md "Rows"): the information rows (プロフィール, 姿) and the control rows (サウンド's two switches and
 // 音量, 言語, 図鑑), at an iPhone 15's size and an SE's; 音量 while both sounds are off is the same control row, its slider
-// disabled (never the sunk block). The controls by role and name, as VoiceOver reads them.
+// disabled (never the sunk block). The controls by role and name.
 test('設定’s rows: information and control rows, each ≥ 44px, none overlapping; the controls named by role', async ({ page }) => {
   await island(page);
   await fromMenu(page, 'settings');

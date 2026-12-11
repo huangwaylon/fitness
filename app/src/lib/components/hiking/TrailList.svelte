@@ -170,7 +170,7 @@
   .card.trail .name { margin: 0; font: 700 var(--fs-talk)/1.2 var(--font-ui); }
   .area { display: flex; align-items: center; gap: 3px; margin-top: 2px; font-size: var(--fs-s); }
   .when { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; font-variant-numeric: tabular-nums; }
-  /* the whole card is the button (its name read out), over everything drawn */
+  /* the whole card is the button, over everything drawn */
   .hit { position: absolute; inset: 0; z-index: 1; appearance: none; border: 0; padding: 0; margin: 0; background: none; cursor: pointer; border-radius: inherit; -webkit-tap-highlight-color: transparent; }
   .hit:active { background: var(--hl); }
   .hit:focus-visible { outline-offset: -3px; }

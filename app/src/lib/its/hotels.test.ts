@@ -79,7 +79,7 @@ describe('the stays: what can take each', () => {
     expect(closedOn(sun, '2026-11-16')).toBeNull();   // the Monday after
   });
 
-  it('a night’s searched facilities by why: 探す, 受付終了 (its last day), 季節外, 掲載終了; the new ones D−4; VoiceOver’s line', () => {
+  it('a night’s searched facilities by why: 探す, 受付終了 (its last day), 季節外, 掲載終了; the new ones D−4; the row’s name', () => {
     const d = every(['2026-11-15', '2026-11-20', '2026-11-30', '2026-12-18', '2026-12-19', '2027-03-31', '2027-04-01', '2027-10-01']);
     const rows = hotelRows(d, ['新顔'], null, roster);
     const dr = dateRows(d, NOW, rows, [], true, FY2026);

@@ -3,7 +3,7 @@
   // foot of a full sheet (the caller places it: the last child of the flex column), 56px + the home indicator's safe
   // area; each tab its icon over its label, the shown one on a yuzu pill. `attr` names each tab's data attribute
   // (`data-trip-tab="map"`), what the specs read. A tap on the shown tab is silent. `mark`: drawn on each tab's icon's
-  // corner (ボット's status dots), on a cream plate (`--plate`); a tab's `name`: its whole name to VoiceOver (「ジム、順調」),
+  // corner (ボット's status dots), on a cream plate (`--plate`); a tab's `name`: its whole accessible name (「ジム、順調」),
   // `attrs` its more data-*. `panel`: the id of the one panel the tabs switch (ボット, 英語): a tablist then
   // (role tab, aria-selected, aria-controls; ← → Home End move the focus, Enter or Space picks), else a nav whose
   // shown tab is aria-current. While the on-screen keyboard is up it hides (its 70 px were a fifth of what's left above

@@ -6,7 +6,7 @@
   // (TodoPeek, its own chunk, fetched once something is due), the disc yuzu while it's up; a second tap, a tap
   // elsewhere (but on the snackbar its tick shows), Esc, a sheet opening or a pick shuts it. While the peek is up the
   // disc stays (its last tick taken).
-  // No text on it but the number (the main catalog's label for VoiceOver).
+  // No text on it but the number (its name the main catalog's label).
   //   <TodoDisc />
   import { untrack } from 'svelte';
   import { todoBookOf, todoItems, type TodoEntry } from '#lib/contract/todo.ts';

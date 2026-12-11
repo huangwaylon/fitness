@@ -136,7 +136,7 @@ test('a game for two at two levels: the board, turns, 終了, the results', asyn
   await expect(sheet(page).locator('[data-sg-hl]')).toHaveCount(2);
   // (ended in round 1: no かいがら yet, said so)
   await expect(sheet(page).locator('[data-sg-shells]')).toHaveAttribute('data-sg-shells', '0');
-  // 「‹ 英語」 (no ✕: a page's way back), named for VoiceOver: back to the island, English Study on the tab; the
+  // 「‹ 英語」 (no ✕: a page's way back), named: back to the island, English Study on the tab; the
   // finished game isn't offered again
   await expect(sheet(page).locator('.navbar [data-nav-close]')).toHaveCount(0);
   await expect(sheet(page).locator('[data-sg-leave]')).toHaveAccessibleName('英語に戻る');

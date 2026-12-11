@@ -184,7 +184,7 @@ test('ボット opens on 保養所 (its tab yuzu 「!」: 要対応): the head (
   await expect(search.locator('[data-its-part="search"] [data-its-hotel]')).toHaveCount(fit.length);
   const out = search.locator('[data-its-part="unfit"]');
   await expect(out.locator('h4')).toHaveText(`日程に合わない${unfit.length}件`);
-  // its heading outside the summary (VoiceOver's headings reach it), the summary a button named by it
+  // its heading outside the summary, the summary a button named by it
   await expect(out.getByRole('heading', { level: 4 })).toHaveAccessibleName(`日程に合わない ${unfit.length}件`);
   await expect(out.locator('summary')).toHaveAccessibleName(`日程に合わない ${unfit.length}件`);
   await expect(search.locator('[data-its-part="off"] h4')).toHaveText(`除外${SKIPPED.length}件`);

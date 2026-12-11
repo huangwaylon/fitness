@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  // ボット's Jobs tab (docs/bots.md "Jobs"), English whatever the app's language (pinLocale; lang="en" for VoiceOver;
+  // ボット's Jobs tab (docs/bots.md "Jobs"), English whatever the app's language (pinLocale; lang="en";
   // i18n/jobs.ts), laid out by lib/jobs/status.ts. Read while shown; offline, the last copy (lastKnown.ts).
   // `openRow`: a row unfolded at first (a bot page's dot), its fold opened.
   import { untrack } from 'svelte';

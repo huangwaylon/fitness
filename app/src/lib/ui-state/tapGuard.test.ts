@@ -19,7 +19,7 @@ describe('tapGuard', () => {
     g.down(1700);
     expect(g.ok(1750)).toBe(true);
   });
-  it('without a pointerdown (VoiceOver, a keyboard): the click’s own time', () => {
+  it('without a pointerdown (a keyboard): the click’s own time', () => {
     const g = tapGuard(600);
     g.arm(0);
     expect(g.ok(300)).toBe(false);

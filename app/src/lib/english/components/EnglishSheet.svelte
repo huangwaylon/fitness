@@ -80,7 +80,7 @@
   const shownTab = $derived<Tab | null>(!top && (tab.current !== 'game' || gameTop) ? tab.current : null);
   const TABS = [{ id: 'home', label: s('tabHome'), icon: 'play' }, { id: 'phrases', label: s('tabPhrases'), icon: 'quote' }, { id: 'game', label: s('tabGame'), icon: 'dice' }] as const;
   const close = () => (open = false);
-  /** What ✕ closes, for VoiceOver (「英語を閉じる」). */
+  /** What ✕ closes, its name (「英語を閉じる」). */
   const closes = t('panel.english');
   /** すごろく's game on its own screen (the 3D board: /sugoroku), the sheet closed; its 「‹ 英語」 back on this tab. */
   const toBoard = (m: 'local' | 'online') => {

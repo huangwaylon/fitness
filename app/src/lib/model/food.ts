@@ -481,7 +481,7 @@ export function pfcTintGoals(s: Pick<State, 'prefs'> | null, who: Who): Record<P
   return { p: of('p'), fa: of('fa'), c: of('c') };
 }
 /** An entry's P, F or C as a share of the day's (pfcTintGoals) from which its row tints it: an eighth a light tint (1),
- *  a quarter (a meal's worth) a stronger one in bold, 「多め」 to a screen reader (2). */
+ *  a quarter (a meal's worth) a stronger one in bold (2). */
 const PFC_TINT_AT = [1 / 8, 1 / 4] as const;
 export type PfcTint = 0 | 1 | 2;
 export function pfcTint(v: number | null, goal: number): PfcTint {

@@ -94,7 +94,7 @@
   const load = poll.refresh;
   const life = poll.life;
 
-  /** Focus back on what opened a sheet once it closes (VoiceOver and the keyboard stay where they were). */
+  /** Focus back on what opened a sheet once it closes (the keyboard stays where it was). */
   function refocus(open: () => boolean, el: () => HTMLElement | undefined) {
     let was = false;
     $effect(() => {
@@ -263,8 +263,8 @@
   </li>
 {/snippet}
 
-<!-- a folded part: its heading outside the <summary> (VoiceOver's headings reach it; the summary, a button, is named
-     by it), drawn over the summary's row -->
+<!-- a folded part: its heading outside the <summary> (the summary, a button, is named by it), drawn over the summary's
+     row -->
 {#snippet part(id: string, rows: ListRow[], label: string)}
   <section class="part folded" aria-labelledby="its-p-{id}" data-its-part={id}>
     <h4 id="its-p-{id}">{label}<small>{t('its.part.count', { n: rows.length })}</small></h4>

@@ -3,7 +3,7 @@
   // (top-right, every sheet), or a `tool` (⚙ ＋…: the lead slot on a top level, or before ✕). One size app-wide: a 32px
   // disc drawn in the 44px hit, the kit's control (`--ctl`, `--sh-ctl-s`: cream), the glyph `ui/Icon` at stroke 2.4.
   // `text`: ‹ grown into a labelled pill, a full page's way back (「‹ しま」 in a room, 「‹ 英語」 on /sugoroku).
-  // `to`: where ‹ goes / what ✕ closes, for VoiceOver: 「旅行に戻る」 "Back to Trips", 「旅行を閉じる」 "Close Trips" (the
+  // `to`: where ‹ goes / what ✕ closes, its name: 「旅行に戻る」 "Back to Trips", 「旅行を閉じる」 "Close Trips" (the
   // visible word inside the name: a pill's `to` is its `text`); none: 戻る / 閉じる.
   // `float`: the HUD's world disc (--disc-world: 44 drawn in a 48 hit, the game object's edge and lip, --sh-float), over
   // a map or the world (a map screen's ‹ ✕, a room's 「‹ しま」 pill); never in a title bar.

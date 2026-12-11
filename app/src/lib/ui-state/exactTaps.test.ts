@@ -24,7 +24,7 @@ describe('a tap’s click where the finger was (exactTaps aim)', () => {
   it('outside the island and the rooms, WebKit’s own (a HUD button’s fat-finger help stays)', () => {
     expect(aim({ target: hud, x: 200, y: 162, t: 1010 }, lift(), other)).toBe('keep');
   });
-  it('no tap just before it (a keyboard’s, VoiceOver’s), a drag’s, or a stale lift: as it came', () => {
+  it('no tap just before it (a keyboard’s), a drag’s, or a stale lift: as it came', () => {
     expect(aim({ target: door, x: 200, y: 162, t: 1010 }, null, stage)).toBe('keep');
     expect(aim({ target: door, x: 200, y: 162, t: 1010 }, lift({ moved: true }), stage)).toBe('keep');
     expect(aim({ target: door, x: 200, y: 162, t: 2500 }, lift(), stage)).toBe('keep');

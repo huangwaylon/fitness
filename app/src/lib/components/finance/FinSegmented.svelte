@@ -8,7 +8,7 @@
     name: string;
     label: string;
     value: T;
-    /** (`lang`: an option's own language, 言語's names: VoiceOver reads it in that voice) */
+    /** (`lang`: an option's own language, 言語's names) */
     options: readonly { id: T; label: string; mark?: string; lang?: string }[];
     onpick: (id: T) => void;
     attr: string;

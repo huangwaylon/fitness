@@ -1,6 +1,6 @@
 <script lang="ts">
   // A progress bar (docs/design.md "Unified kit"): a pill of leaf on a sunk track with an inner lip, 8px (or `h`).
-  // `fill` / `track`: other colours (a meter's own, a bedtime story's soft ones); `decor`: hidden from VoiceOver (its figure is
+  // `fill` / `track`: other colours (a meter's own, a bedtime story's soft ones); `decor`: aria-hidden (its figure is
   // beside it).
   //   <ProgressBar value={12} max={35} label="12 / 35" />   <ProgressBar value={k} max={n} h={6} decor />
   let { value, max, label, h = 8, fill, track, decor = false }: {

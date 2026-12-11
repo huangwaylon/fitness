@@ -74,8 +74,8 @@ interface NightPart { why: Why; names: string[]; lines: string[] }
  *  every cutoff (under D4), or none; 予約済み once one is 予約確定 (「探していません」 only when `stops`: the runner
  *  reporting is one that stops looking for it, stopsAtBooked). A stay already past in Tokyo isn't listed (保存 drops it:
  *  toInput). `parts`: the facilities searched (探す on) by why (nightOf), the empty ones left out, none for a booked
- *  night; `nights`: each one's, by key (hotelParts reads them); `able`: the ones searched for it; `aria`: the row for
- *  VoiceOver (「11月12日（木）、あと8日。30件中10件を探しています。受付終了で20件除外。」); `noSeason`: a seasonal facility
+ *  night; `nights`: each one's, by key (hotelParts reads them); `able`: the ones searched for it; `aria`: the row's
+ *  name (「11月12日（木）、あと8日。30件中10件を探しています。受付終了で20件除外。」); `noSeason`: a seasonal facility
  *  counted in, its fiscal year unknown. */
 type DateNote = 'auto' | 'd4' | 'late' | 'booked' | null;
 export interface DateRow {

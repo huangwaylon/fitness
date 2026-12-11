@@ -7,9 +7,9 @@
 // `data-exact-taps` a touch's click is taken from its pointerup's point: the native click, when it was moved (another
 // element, or the same one a px or more off), is dropped before anything sees it (a window capture listener, the
 // first there is) and the click goes to what's under the finger, at its point, from inside the native click's dispatch
-// (the tap's user activation, the sound's unlock, as before). The click as it was otherwise: a mouse's, a keyboard's or
-// VoiceOver's (no tap just before it), a drag's (the gestures' own rule), a click outside those places. The island's
-// buttons stay buttons for VoiceOver and the keyboard; touch just never snaps onto them.
+// (the tap's user activation, the sound's unlock, as before). The click as it was otherwise: a mouse's, a keyboard's (no tap
+// just before it), a drag's (the gestures' own rule), a click outside those places. The island's buttons stay buttons
+// for the keyboard; touch just never snaps onto them.
 import { ISLAND_SLOP } from '#lib/touch.ts';
 
 

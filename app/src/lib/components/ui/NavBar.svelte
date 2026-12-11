@@ -2,7 +2,7 @@
   // The one title bar (docs/design.md "Navigation"), on every sheet and the island panel: the title centred, one line
   // (a long one ellipsized), ‹ top-left only when the presentation has a level below (`onback`; `depth` 0 hides it),
   // ✕ top-right always (it closes the whole presentation, from any level). ‹ and ✕ never swap places, never do the same.
-  // VoiceOver: ‹ 「{backTo}に戻る」 (the level below's title), ✕ 「{closes}を閉じる」 (a page's) or 閉じる (a paper sheet's).
+  // Names: ‹ 「{backTo}に戻る」 (the level below's title), ✕ 「{closes}を閉じる」 (a page's) or 閉じる (a paper sheet's).
   // In a Sheet, ✕ goes through its discard ask (ui/discard.svelte.ts): a half-filled form asks before it closes (‹ asks
   // for the level it leaves: ui-state/levels.svelte.ts `dirty`).
   // The tools: `lead` a control in ‹'s place on the top level (けんこう's and ごはん's data pill); `trailing` controls before
