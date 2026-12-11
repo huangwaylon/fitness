@@ -238,7 +238,7 @@
     {/if}
   </div>
 
-  <p class="st" class:code={phase === 'look'} aria-live="polite" data-scan-status>{status}</p>
+  <p class="st" class:code={phase === 'look'} data-scan-status>{status}</p>
   {#if result}
     <p class="num-line selectable" data-scan-code>{code}</p>
     {@const make = phase === 'none' && !!oncreate}
@@ -257,11 +257,11 @@
   {#if phase !== 'none'}<form class="num" onsubmit={(e) => { e.preventDefault(); submit(); }}>
     <div class="row">
       <input class="input jan" value={typed} inputmode="numeric" pattern="[0-9]*" enterkeyhint="search" autocomplete="off" maxlength="13" data-sfx="none"
-        placeholder={t('food.scan.num')} aria-label={t('food.scan.numLabel')} aria-invalid={bad} aria-describedby={bad ? 'scan-bad' : undefined} data-scan-num oninput={onType} />
+        placeholder={t('food.scan.num')} aria-label={t('food.scan.numLabel')} aria-invalid={bad} data-scan-num oninput={onType} />
       <button type="submit" class="btn small" data-sfx="confirm" data-scan-find aria-disabled={!okLen || phase === 'look'}>{t('food.scan.find')}</button>
     </div>
     <!-- (a typed number's own error: the status line keeps the camera's and the lookup's) -->
-    {#if bad}<p class="bad" id="scan-bad" role="alert" data-scan-bad>{t('food.scan.bad')}</p>{/if}
+    {#if bad}<p class="bad" role="alert" data-scan-bad>{t('food.scan.bad')}</p>{/if}
   </form>{/if}
 </div>
 

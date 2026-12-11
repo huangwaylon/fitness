@@ -3,7 +3,7 @@
   // letter-by-letter reveal at 33 ms/char (tap to finish). The box holds --talk-lines lines (2; 1 on compact screens)
   // and never grows. しずえ stands on the left with her feet on the bubble's baseline (official art by pose; the season
   // picks her outfit), the tail pointing at her.
-  // The real text lives in an aria-live node. The typing is silent (the villagers don't speak). The root's data-typing is
+  // The typing is silent (the villagers don't speak). The root's data-typing is
   // true while it types (screenshots and e2e wait for false).
   import { t } from '#lib/i18n/index.ts';
   import Host from './Host.svelte';
@@ -68,8 +68,7 @@
   <div class="bubble" class:tail={!!host}>
     <span class="who">{name ?? hostName}</span>
     <button type="button" class="tap" data-sfx="self" onclick={tap}>
-      <span class="sr-only" aria-live="polite">{text}</span>
-      <span class="txt" aria-hidden="true">
+      <span class="txt">
         <span class="live">
           {#if typing}
             {#key text}

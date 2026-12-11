@@ -481,7 +481,7 @@
           {@const shop = ci?.shop && ci.brand}
           <FoodThumb cat={ci?.cat ?? catOf(db, e.f.id)} img={imgOf(imgs, e.f.id, 48)} src={kaloriImg(ci, 48)} plate={r ? plateOf(r, imgs, db, 48) : null} />
           <span class="nm"><Phrases text={e.f.n} name /></span>
-          <small class="meta"><span class="as">{amountText(e)}{#if gl || shop}{' · '}{/if}</span>{#if shop}<span class="sr-only">{t('food.shop')}</span><ShopMark /><span class="br" data-brand>{shop}</span>{:else if gl}<span class="gl" data-gloss>{gl}</span>{/if}</small>
+          <small class="meta"><span class="as">{amountText(e)}{#if gl || shop}{' · '}{/if}</span>{#if shop}<ShopMark /><span class="br" data-brand>{shop}</span>{:else if gl}<span class="gl" data-gloss>{gl}</span>{/if}</small>
           <b class="kc money">{kcalText(entryKcal(e))}</b>
         {/snippet}
         {@const item = () => itemOf(e.f, db, e.g)}
@@ -515,7 +515,7 @@
   {#snippet cells()}
     <FoodThumb cat={it.cat} img={imgOf(imgs, it.id, 48)} src={kaloriImg(it, 48)} />
     <span class="nm"><Phrases text={vs.length ? stemName(it) : it.name} name />{#if ok && !solo}{@render verified(ok, true)}{/if}</span>
-    <small class="meta">{#if it.brand}{#if it.shop}<span class="sr-only">{t('food.shop')}</span><ShopMark />{/if}<span class="br" data-brand>{it.brand}</span>{#if it.ended || gl}{' · '}{/if}{/if}{#if it.ended}<span data-food-ended>{t('food.kal.ended')}</span>{#if gl}{' · '}{/if}{/if}{#if gl}<span class="gl" data-gloss>{gl}</span>{/if}{#if vs.length}{#if gl || it.brand || it.ended}{'\u3000'}{/if}{@render states(it, vs)}{:else if solo}{#if ok}{@render verified(ok)}{:else}{'\u00a0'}{/if}{/if}</small>
+    <small class="meta">{#if it.brand}{#if it.shop}<ShopMark />{/if}<span class="br" data-brand>{it.brand}</span>{#if it.ended || gl}{' · '}{/if}{/if}{#if it.ended}<span data-food-ended>{t('food.kal.ended')}</span>{#if gl}{' · '}{/if}{/if}{#if gl}<span class="gl" data-gloss>{gl}</span>{/if}{#if vs.length}{#if gl || it.brand || it.ended}{'\u3000'}{/if}{@render states(it, vs)}{:else if solo}{#if ok}{@render verified(ok)}{:else}{'\u00a0'}{/if}{/if}</small>
     <span class="kc"><b class="money">{kcalText(p.kcal)}</b><small>{p.label}</small></span>
   {/snippet}
   {@render row({ key: `f:${it.id}`, data: { 'data-item': it.id, 'data-per100': it.kcal }, name: it.name, item: () => it, pick: () => onpick(it),

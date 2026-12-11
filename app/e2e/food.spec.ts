@@ -157,7 +157,7 @@ test('the summary folds its details: every meal’s ＋ on screen at 393 × 852;
   await openFood(page, { date: '2026-11-04T08:00' }); // the morning: breakfast in (the review's measure)
   for (const k of ['b', 'l', 'd', 's']) await expect(sheet(page).locator(`[data-add=${k}]`)).toBeInViewport({ ratio: 1 });
   const more = sheet(page).locator('[data-food-more]');
-  await expect(more.locator('[data-line]')).toHaveText([/^P.* [\d.]+ g$/, /^F/, /^C/, /^塩分/]); // (each named in full for a screen reader)
+  await expect(more.locator('[data-line]')).toHaveText([/^P.* [\d.]+ g$/, /^F/, /^C/, /^塩分/]);
   await expect(more.locator('[data-nutrient=p]')).toBeHidden();
   await more.locator('summary').click();
   await expect(more.locator('[data-nutrient=p]')).toBeVisible();
@@ -951,7 +951,6 @@ test('＋ focuses the search; counted portions step ½ 1 1½ 2 3, rice by half, 
   await less.click();
   await expect(mult).toHaveText('×0.5'); // half a 本, the floor
   await expect(less).toHaveAttribute('aria-disabled', 'true');
-  await expect(sheet(page).locator('.qty [aria-live]')).toHaveText('0.5倍'); // what VoiceOver reads
   await less.click({ force: true }); // (Playwright waits on aria-disabled; the tap is swallowed)
   await expect(mult).toHaveText('×0.5');
   for (const x of ['×1', '×1.5', '×2', '×3']) { // halves up to 2, then whole 本
@@ -1974,13 +1973,13 @@ test('the balance views: a meal’s protein chip, the PFC bar, the period’s av
   const th = s.locator('[data-meal] [data-entry] [data-thumb]');
   expect(await th.count()).toBe(await s.locator('[data-meal] [data-entry]').count());
   expect((await th.first().boundingBox())!.width).toBe(40);
-  // each meal with entries has its protein, green once at the per-meal target (its words say the target)
+  // each meal with entries has its protein, green once at the per-meal target
   const chips = s.locator('[data-meal] [data-meal-protein]');
   expect(await chips.count()).toBeGreaterThan(0);
   for (const c of await chips.all()) {
     const n = Number(await c.getAttribute('data-meal-protein'));
-    const aim = Number((await c.locator('.sr-only').textContent())!.replace(/\D/g, ''));
-    await expect(c).toHaveText(new RegExp(`^たんぱく質 ${Math.round(n)}g（目安 ${aim}g）$`));
+    const aim = Number(await c.getAttribute('data-aim'));
+    await expect(c).toHaveText(`たんぱく質 ${Math.round(n)}g`);
     expect([aim, (await c.getAttribute('data-met')) === ''].join()).toBe([aim, n >= aim].join());
   }
   // the breakfast (いつもの: rice and natto, 11.6 g) is under ウェイ's per-meal aim

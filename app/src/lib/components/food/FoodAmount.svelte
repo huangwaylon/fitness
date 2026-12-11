@@ -133,12 +133,12 @@
       {/if}
       <div class="txt">
         <h3 class="card-title">{item.name}</h3>
-        {#if item.shop && item.brand}<p class="sh" data-food-shop><span class="sr-only">{t('food.shop')}</span><ShopMark />{item.brand}{#if item.cat}{' · '}{item.cat}{/if}</p>{/if}
+        {#if item.shop && item.brand}<p class="sh" data-food-shop><ShopMark />{item.brand}{#if item.cat}{' · '}{item.cat}{/if}</p>{/if}
         {#if gloss || item.desc || soupy}<p class="gl" data-food-about>{#if gloss}<span data-gloss>{gloss}</span>{/if}{#if gloss && item.desc}{' — '}{/if}{#if item.desc}<span data-desc>{item.desc}</span>{/if}{#if soupy}{#if gloss || item.desc}{' · '}{/if}<span data-food-soup={broth && half ? 'half' : 'all'}>{t(broth && half ? 'food.halfOn' : 'food.soupAll')}</span>{/if}</p>{/if}
         {#if agree}<p class="vf" data-verified={agree}>{t('food.verifiedBadge', { n: agree })}</p>{/if}
         {#if trust}<p class="tr" data-food-trust={item.est ?? 'o'} data-food-ended={item.ended ? '' : undefined}>{trust}</p>{/if}
         {#if note}<p class="tr selectable" data-food-note><Phrases text={note} /></p>{/if}
-        <p class="k money" aria-live="polite">{formatNum(n.kcal)}<small>kcal</small>{#if !serving || a.named}<small class="g" data-food-g>（{formatNum(a.shownG)}{a.unit}）</small>{/if}</p>
+        <p class="k money">{formatNum(n.kcal)}<small>kcal</small>{#if !serving || a.named}<small class="g" data-food-g>（{formatNum(a.shownG)}{a.unit}）</small>{/if}</p>
       </div>
     </div>
     <NutLine {n} {fib} {slip} shownG={a.shownG} />

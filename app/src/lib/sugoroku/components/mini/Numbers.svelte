@@ -54,7 +54,7 @@
       <span class="tag kind">{tr(`nuKind.${item.kind}`)}</span>
       <b lang="en">{item.text}</b>
     </div>
-    <p class="note" aria-live="polite"><Phrases text={missed !== null ? tr('nuAnswer', { a: item.choices[missed] }) : tr('nuAsk')} /></p>
+    <p class="note"><Phrases text={missed !== null ? tr('nuAnswer', { a: item.choices[missed] }) : tr('nuAsk')} /></p>
     <div class="choices">
       {#each item.choices as c, k (`${at}:${k}`)}
         <button type="button" class="choice press" class:hint={missed === k} disabled={!live || (missed !== null && missed !== k)} data-sfx="tick" data-sg-nu-choice={c} data-right={k === item.a ? '' : undefined} onclick={() => pick(k)}>{c}</button>

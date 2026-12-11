@@ -98,7 +98,6 @@ const S = {
   'colNote.phone': { ja: '電話で頼む・待たせる・切る', en: 'Asking, holding and hanging up' },
   'col.travel': { ja: '旅行', en: 'Travel' },
   'colNote.travel': { ja: '移動、ホテル、道', en: 'Getting around, hotels, directions' },
-  done: { ja: '完了', en: 'Done' },
   'band.slow': { ja: 'ゆっくり', en: 'Slow' },
   'band.mid': { ja: '普通', en: 'Normal' },
   'band.fast': { ja: '速い', en: 'Fast' },

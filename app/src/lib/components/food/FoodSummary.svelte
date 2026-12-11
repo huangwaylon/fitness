@@ -61,11 +61,10 @@
   const over = (k: (typeof LINE)[number]) => goals[k] !== null && goalOver(k, day[k], goals[k]!);
 </script>
 
-<section class="card sum p{who}" data-food-summary aria-labelledby="fs-h">
-  <!-- the kcal large at the left of its title row (この日のカロリー its name for a screen reader), the goal at its right;
+<section class="card sum p{who}" data-food-summary>
+  <!-- the kcal large at the left of its title row, the goal at its right;
        the bar under it with あと N kcal at its end: three short rows, so the meals' ＋ show on opening -->
   <header>
-    <h3 id="fs-h" class="sr-only">{t('food.kcalHead')}</h3>
     {#if empty && when === 'past'}
       <b class="total none" data-food-total data-food-none>{t('food.noLog')}</b>
     {:else}
@@ -84,7 +83,7 @@
   {#if !empty}<details class="more" bind:open={foodLast.more} data-food-more>
   <!-- folded: one line of P · F · C · 塩分 (a value past its ceiling coral), so the meals' ＋ show on opening; open: the tiles and the PFC balance -->
   <summary class="hit44" data-sfx="tick">
-    <span class="line money">{#each LINE as k (k)}<span class="nv" class:over={over(k)} data-line={k}><span aria-hidden="true">{k === 's' ? t('food.s') : k === 'fa' ? 'F' : k.toUpperCase()}</span><span class="sr-only">{t(`food.${k}`)}</span> {#if partial(k)}<span data-partial title={why(k)}>≥</span><span class="sr-only">{why(k)}</span>{/if}{t('food.g', { n: day[k].toFixed(1) })}</span>{/each}</span>
+    <span class="line money">{#each LINE as k (k)}<span class="nv" class:over={over(k)} data-line={k}>{k === 's' ? t('food.s') : k === 'fa' ? 'F' : k.toUpperCase()} {#if partial(k)}<span data-partial title={why(k)}>≥</span>{/if}{t('food.g', { n: day[k].toFixed(1) })}</span>{/each}</span>
     <span class="tg">{t('food.details')}<span class="chev" aria-hidden="true"></span></span>
   </summary>
   <dl class="cells">

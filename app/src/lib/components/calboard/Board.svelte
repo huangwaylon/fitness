@@ -3,12 +3,10 @@
   // a CalSync (lib/calendar/sync.svelte.ts: the data, the name, the mode, the saving). The results are the home; input a
   // task entered from the who row (入力する / 入力を変更, or a name picked) and left by 完了 in the same place, which
   // sends what's waiting and says 「n日を入力しました」 (or, offline, that they go once back online) in a quiet snackbar;
-  // left any other way nothing is lost (the saving's own). Entering, the focus on an sr-only heading
-  // 「さくらとして入力中」 (the month next); 完了, it stays on the slot. Top to bottom: the who row, the month stepper (its one status line under the month when something's wrong: offline, failed),
+  // left any other way nothing is lost (the saving's own); 完了, the focus stays on the slot. Top to bottom: the who row, the month stepper (its one status line under the month when something's wrong: offline, failed),
   // 月…日, the month's grid (7 columns, 58 px rows: a whole month above the fold at 375×667), the month's holidays (the
   // one cue for them beside the colour), then input: the hint (till my first mark) and この月をまとめて's chips; results:
-  // 候補日 and 入力状況's one row. A day tapped: input, my mark cycles (the live region says 1月11日（月） 参加できる: the
-  // marks read out by their words); results, its detail. No column per person anywhere:
+  // 候補日 and 入力状況's one row. A day tapped: input, my mark cycles; results, its detail. No column per person anywhere:
   // counts, the detail's chips, the searchable picker. `pad`: the page's sides (12 px and the safe areas), where nothing
   // round it pads.
   import '#lib/i18n/calboard.ts';
@@ -55,8 +53,6 @@
   let picking = $state(false);
   let detail = $state(false);
   let day = $state('');
-  /** The live region's words for the last tap. */
-  let said = $state('');
 
   let el = $state<HTMLElement>();
 
@@ -76,19 +72,17 @@
   function tapDay(d: string) {
     if (!input) return openDay(d);
     sync.tap(d);
-    said = `${dayName(d)} ${word(myMark(sync.data, sync.me, d))}`;
   }
   /** The focus on `sel` once drawn (the button tapped may be gone: never lost to the page). */
   const focusOn = (sel: string) => void tick().then(() => el?.querySelector<HTMLElement>(sel)?.focus());
   function pickName(id: string | null) {
     sync.setMe(id);
-    // (a name: the task's heading; 名前を外す: 名前を選んで入力 back)
-    focusOn(id ? '[data-cal-mode-head]' : '[data-cal-pick]');
+    // (名前を外す: 名前を選んで入力 back)
+    if (!id) focusOn('[data-cal-pick]');
   }
   function edit() {
     saying = null;
     sync.edit();
-    focusOn('[data-cal-mode-head]');
   }
   /** 完了's days, said once what was waiting has gone (or couldn't). */
   let saying = $state<number | null>(null);
@@ -115,8 +109,8 @@
 </script>
 
 {#snippet status()}
-  <!-- (only what's wrong is shown and said: a tap's own result is on the grid at once) -->
-  <p class="status" aria-live="polite" data-cal-status={sync.status}>
+  <!-- (only what's wrong is shown: a tap's own result is on the grid at once) -->
+  <p class="status" data-cal-status={sync.status}>
     {#if sync.status === 'offline'}{t('calboard.status.offline', { n: sync.unsent })}
     {:else if sync.status === 'failed'}{t('calboard.status.failed')} · <button type="button" class="retry" data-cal-retry data-sfx="tick" onclick={() => sync.retry()}>{t('calboard.status.retry')}</button>{/if}
   </p>
@@ -124,7 +118,6 @@
 
 <div class="board" class:pad data-cal-board data-mode={sync.mode} bind:this={el}>
   <WhoRow {name} {input} marked={marked > 0} onpick={() => (picking = true)} onedit={edit} ondone={done} />
-  {#if input && name}<h2 class="sr-only" tabindex="-1" data-cal-mode-head>{t('calboard.modeHead', { name })}</h2>{/if}
   <MonthStepper months={data.months} {month} label={monthLabel(month, { long: true })} onstep={(m) => (stepped = m)}>{@render status()}</MonthStepper>
   <div class="wk" aria-hidden="true">{#each WEEK as n (n)}<span class:sat={n === 6} class:sun={n === 7}>{L === 'ja' ? t(`weekday.${n}`) : t(`weekday.${n}`).slice(0, 2)}</span>{/each}</div>
   <div class="grid" data-cal-grid>
@@ -145,7 +138,7 @@
   {#if input}
     <div class="tools">
       {#if hint}
-        <p class="hint" data-cal-hint><span class="sr-only">{t('calboard.hint')}</span><span class="tap" aria-hidden="true">{t('calboard.tap')}
+        <p class="hint" data-cal-hint><span class="tap">{t('calboard.tap')}
           <Mark v="o" /> → <Mark v="a" /> → <Mark v="x" /> → {t('calboard.mark.none')}</span></p>
       {/if}
       <BulkFill {sync} {month} />
@@ -156,7 +149,6 @@
       <Progress {data} />
     </div>
   {/if}
-  <p class="sr-only" aria-live="polite" data-cal-said><Phrases text={said} /></p>
 </div>
 
 <NamePick bind:open={picking} {data} me={sync.me} onpick={pickName} />

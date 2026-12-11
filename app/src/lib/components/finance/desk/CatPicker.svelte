@@ -24,10 +24,9 @@
     onblur?: () => void;
     /** Outside's refusal (the grid's: cellWrite); else the picker's own. */
     error?: string | null;
-    errorId?: string;
     use?: Action<HTMLInputElement>;
   }
-  let { cats, value = $bindable(''), keep = '', none = 'Uncategorized', label, onpick, onkeys, oncancel, onblur, error = null, errorId, use = () => {}, ...rest }: Props = $props();
+  let { cats, value = $bindable(''), keep = '', none = 'Uncategorized', label, onpick, onkeys, oncancel, onblur, error = null, use = () => {}, ...rest }: Props = $props();
 
   const uid = $props.id();
   let input = $state<HTMLInputElement>();
@@ -106,7 +105,7 @@
 
 <input bind:this={input} bind:value type="text" role="combobox" aria-label={label} aria-autocomplete="list" aria-expanded={open} aria-controls="{uid}-list"
   aria-activedescendant={open && choices[active] !== undefined ? `${uid}-${active}` : undefined} aria-invalid={shownError ? 'true' : undefined}
-  aria-describedby={shownError ? (errorId ?? `${uid}-err`) : undefined} autocomplete="off" spellcheck="false" use:use
+  autocomplete="off" spellcheck="false" use:use
   onfocus={show} oninput={typed} onkeydown={keys} onblur={() => (hide(), onblur?.())} {...rest} />
 <ul bind:this={pop} id="{uid}-list" class="catpop" role="listbox" aria-label={label} popover="manual" data-cat-list>
   {#each choices as c, i (c)}
@@ -114,7 +113,7 @@
     <li id="{uid}-{i}" role="option" aria-selected={i === active} class:soft={!c} onmousedown={(e) => clicked(e, c)} onmouseenter={() => (active = i)} data-cat-option={c}>{word(c)}</li>
   {:else}<li class="soft" role="presentation">No such category</li>{/each}
 </ul>
-{#if own && !error}<span class="caterr" id="{uid}-err" role="alert" data-cat-error>{own}</span>{/if}
+{#if own && !error}<span class="caterr" role="alert" data-cat-error>{own}</span>{/if}
 
 <style>
   .catpop { position: fixed; inset: auto; margin: 0; padding: 2px 0; list-style: none; max-height: 240px; overflow-y: auto; background: var(--f-surface); color: var(--ink);

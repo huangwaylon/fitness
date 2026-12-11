@@ -856,7 +856,7 @@
 </script>
 
 <!-- (the edit mode's plates: the island's cream at every hour, NH's game objects) -->
-<RoomShell room="tent" title={t('tent.title')} label={t('tent.room')} failText={t('tent.failed')} {failed} mark="data-room" gen={canvasGen} bind:canvas bind:top bind:el={scene}
+<RoomShell room="tent" label={t('tent.room')} failText={t('tent.failed')} {failed} mark="data-room" gen={canvasGen} bind:canvas bind:top bind:el={scene}
   finger={{ down: onDown, move: onMove, up: onUp, cancel: onCancel }} {camera} backShown={!editing} onback={leave}
   reset={rs.turned && !fpv} onreset={rs.resetView} hint={!!eng && !fpv && !editing && !picking} onresize={() => eng?.resize(insets())}
   style="--plate: var(--c-cream); --plate-lip: var(--c-lip); --plate-ink: var(--c-ink)" data-tent data-room-home={home} data-editing={editing || undefined}>

@@ -117,8 +117,8 @@
     </label>
     <div class="field">
       <label title="Blank if it varies"><span>Amount (optional)</span><input class="input" inputmode="numeric" bind:value={f.amt} bind:this={amtEl}
-        aria-invalid={amtError ? 'true' : undefined} aria-describedby={amtError ? 'desk-r-amt-e' : undefined} data-r-amt /></label>
-      {#if amtError}<small class="err" id="desk-r-amt-e" role="status" data-r-error="amt">{amtError}</small>{/if}
+        aria-invalid={amtError ? 'true' : undefined} data-r-amt /></label>
+      {#if amtError}<small class="err" role="status" data-r-error="amt">{amtError}</small>{/if}
     </div>
     <label title="{names[f.payer]}’s share %; blank for the default split"><span>Split (optional) <span class="ratio" data-r-ratio>{splitText(held?.ps ?? defaultSplitFor(config, f.payer))}</span></span>
       <input class="input" inputmode="decimal" bind:value={share} placeholder="{shareText(defaultSplitFor(config, f.payer))} %" data-r-share /></label>

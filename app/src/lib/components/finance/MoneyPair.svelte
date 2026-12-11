@@ -69,8 +69,8 @@
     <div class="field">
       <label class="field__label" for="fin-pair">{t(mode === 'code' ? 'fin.pair.code' : 'fin.pair.key')}</label>
       <input id="fin-pair" class="finput code" autocomplete="one-time-code" autocapitalize={mode === 'code' ? 'characters' : 'off'} spellcheck="false" enterkeyhint="go"
-        placeholder={mode === 'code' ? 'ABCD-EFGH' : ''} {value} oninput={onInput} aria-describedby="fin-pair-msg" data-fin-pair-field data-sfx="none" />
-      <p id="fin-pair-msg" class="field__error msg" role="status" data-fin-pair-msg><Phrases text={msg} /></p>
+        placeholder={mode === 'code' ? 'ABCD-EFGH' : ''} {value} oninput={onInput} data-fin-pair-field data-sfx="none" />
+      <p class="field__error msg" role="status" data-fin-pair-msg><Phrases text={msg} /></p>
     </div>
     <button type="submit" class="fbtn fbtn--primary fbtn--block" aria-disabled={!ready} disabled={busy} data-fin-pair-go data-sfx="confirm">{t('fin.pair.go')}</button>
   </form>

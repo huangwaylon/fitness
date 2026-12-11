@@ -220,7 +220,7 @@
   {#if !writing}<div class="back" data-board-back><NavButton kind="back" text={t('board.out')} to={t('board.out')} float onclick={back} /></div>{/if}
 
   {#if box && ready}
-    <!-- the notes: a button over each (its text for a screen reader; what's drawn is the canvas); inert while writing -->
+    <!-- the notes: a button over each (its text its name; what's drawn is the canvas); inert while writing -->
     <div class="notes" role="group" data-board-face-box inert={!!writing} aria-label={t('board.name')} style:left="{box.left}px" style:top="{box.top}px" style:width="{box.width}px" style:height="{box.height}px"
       onpointerdown={down} onpointerup={up} onpointercancel={() => (swipe = null)}>
       {#each shown as p, i (p.id)}
@@ -238,7 +238,7 @@
         <textarea bind:this={field} value={writing.text} oninput={typed} rows="4" maxlength={BOARD_CHARS * 2} aria-label={t('board.field')}
           placeholder={t('board.placeholder')} enterkeyhint="enter" data-sfx="none" data-board-field></textarea>
         <div class="row">
-          <span class="count" class:low={left <= 10} aria-live="polite">{t('board.left', { n: left })}</span>
+          <span class="count" class:low={left <= 10}>{t('board.left', { n: left })}</span>
           <button type="button" class="btn small paper" data-sfx="back" onclick={cancel}>{t('common.cancel')}</button>
           <button type="submit" class="btn small" data-sfx="confirm" aria-disabled={!can} data-board-post>{writing.id ? t('common.save') : t('board.post')}</button>
         </div>

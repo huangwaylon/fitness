@@ -2,7 +2,7 @@
 // behind the row), held open past half its width, else back; one row open at a time, and any other tap closes it
 // (a tap on a row then only closes, never opens an edit). Pointer events throughout: the rows are
 // `touch-action: pan-y`, so a vertical drag still scrolls the list natively and a sideways one is ours. While open the
-// action is in the tab order and read by VoiceOver; closed, neither (the edit form's delete is their way).
+// action is in the tab order; closed, out of it and hidden (the edit form's delete is the keyboard's way).
 
 /** How far a drag goes before it is a swipe or a scroll (px). */
 const SLOP = 8;

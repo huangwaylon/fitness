@@ -46,7 +46,6 @@ export class GridOps {
     if (!block) return;
     writeClip(block.text, h.clip);
     h.setCursor(h.cursor, true);
-    h.say(`Copied ${block.rows} × ${block.cols} cells`);
   }
   /** ⌘V: the hidden box focused, so the browser's own paste lands in it (onpaste). */
   armPaste(): void {
@@ -66,7 +65,6 @@ export class GridOps {
     if (!h.editable) return h.onlocked();
     const p = pastePlan(text, h.range, h.NEW, h.rows, h.cols);
     if (!p) return;
-    if ('say' in p) return h.say(p.say);
     this.open('paste', p.writes, p.beyond);
   }
 
@@ -76,7 +74,6 @@ export class GridOps {
     const p = planWrites(kind, writes, h.all, h.names, h.cats, idFor(kind === 'clear' ? 'clear' : 'grid'), beyond);
     this.fixes = p.issues.map(({ error: _e, ...w }) => w);
     this.plan = p;
-    h.say(`${p.batch.ops.length} ${p.batch.ops.length === 1 ? 'row changes' : 'rows change'}${p.issues.length ? `; ${p.issues.length} ${p.issues.length === 1 ? 'cell can’t' : 'cells can’t'} be read` : ''}`);
   }
   /** An unreadable cell fixed in the preview: planned again. */
   fix(w: Write, text: string): void {
@@ -91,17 +88,16 @@ export class GridOps {
     // (a row changed since, by another device: planned again over it and shown again, never written over it)
     if (stalePlan(p, (t, id) => h.current(t, id))) {
       this.plan = planWrites(p.kind, p.writes, h.all, h.names, h.cats, idFor(p.kind === 'clear' ? 'clear' : 'grid'), p.beyond);
-      return h.say('Changed elsewhere, so the preview was updated');
+      return;
     }
     this.plan = null;
     await h.onsend(p.batch);
-    h.say(p.batch.label);
   }
   /** ⌘D: the range's first row down through it. */
   fill(): void {
     const h = this.#h;
     const writes = fillWrites(h.range, h.rows, h.names, h.cols);
-    if (!writes.length) return h.say('Nothing to fill down');
+    if (!writes.length) return;
     this.open('fill', writes);
   }
   /** Delete: one row's memo / category emptied at once, more rows' previewed first. */
@@ -113,12 +109,11 @@ export class GridOps {
       return;
     }
     const writes = clearWrites(h.range, h.rows, h.cols);
-    if (!writes.length) return h.say('Only memos and categories can be cleared');
+    if (!writes.length) return;
     const p = planWrites('clear', writes, h.all, h.names, h.cats, idFor('clear'));
-    if (!sendable(p)) return h.say('Nothing to clear');
+    if (!sendable(p)) return;
     if (p.batch.ops.length > 1) return this.open('clear', writes);
     void h.onsend(p.batch);
-    h.say(`Cleared memos and categories in ${p.batch.ops.length} ${p.batch.ops.length === 1 ? 'row' : 'rows'}`);
   }
   /** The preview's name for a row (its entry's title). */
   rowLabel = (id: string): string => {
@@ -140,8 +135,7 @@ export class GridOps {
       onend: (last) => {
         const writes = last > g0.r1 ? extendWrites(g0, last, h.rows, h.names, h.cols) : [];
         if (writes.length) this.open('fill', writes);
-        else if (last > g0.r1) h.say('Nothing to fill down');
-        else h.setCursor(h.cursor, true);
+        else if (last <= g0.r1) h.setCursor(h.cursor, true);
       }
     });
   }

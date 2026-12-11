@@ -135,7 +135,7 @@
       {#if !ro}
         <button type="button" class="btn-step" data-sfx="tick" data-sv-step="-1" aria-label={t('food.less')} aria-disabled={draft.sv <= RECIPE.servings.min} onclick={() => servings(-1)}>−</button>
       {/if}
-      <b class="money" data-recipe-sv aria-live="polite">{t('food.rcp.servings', { n: draft.sv })}</b>
+      <b class="money" data-recipe-sv>{t('food.rcp.servings', { n: draft.sv })}</b>
       {#if !ro}
         <button type="button" class="btn-step" data-sfx="tick" data-sv-step="1" aria-label={t('food.more')} aria-disabled={draft.sv >= RECIPE.servings.max} onclick={() => servings(1)}>＋</button>
       {/if}
@@ -146,7 +146,7 @@
       <div class="cw">
         <label class="sec-label" for="rcp-cw">{t('food.rcp.cw')}</label>
         <input id="rcp-cw" class="input num" type="text" inputmode="decimal" data-sfx="none" data-recipe-cw autocomplete="off" enterkeyhint="done" maxlength="8"
-          value={cwText} aria-invalid={!!cwBad || undefined} aria-describedby="rcp-cw-hint" oninput={(e) => typeCw(e.currentTarget.value)} />
+          value={cwText} aria-invalid={!!cwBad || undefined} oninput={(e) => typeCw(e.currentTarget.value)} />
         <small id="rcp-cw-hint" class="cwh">{t('food.rcp.cwHint')}</small>
         {#if cwBad}<p class="note bad cwh" role="status" data-recipe-cw-bad><Phrases text={t(cwBad === 'dense' ? 'food.rcp.cwBad' : 'food.rcp.cwNan')} /></p>{/if}
       </div>

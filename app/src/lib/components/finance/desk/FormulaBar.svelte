@@ -13,7 +13,7 @@
     draft: string;
     /** The open edit's refusal (said under the bar). */
     error: string | null;
-    /** The cell's name for a screen reader ("Memo, row 3"). */
+    /** The cell's accessible name ("Memo, row 3"). */
     label: string;
     editable: boolean;
     help: boolean;
@@ -32,12 +32,12 @@
 
 <!-- the formula bar: the name box, the cursor cell's text (edited here as in the cell), the shortcuts' ? -->
 <div class="fbar" class:editing={editable} data-desk-bar>
-  <span class="ref"><span class="vh">Selected cells </span><span data-desk-ref>{ref}</span></span>
+  <span class="ref"><span data-desk-ref>{ref}</span></span>
   <input class="fx" tabindex="-1" value={open ? draft : text} readonly={!writable} aria-label={label}
-    aria-invalid={open && error ? 'true' : undefined} aria-describedby={open && error ? 'desk-cell-error' : undefined}
+    aria-invalid={open && error ? 'true' : undefined}
     autocomplete="off" spellcheck="false" {onfocus} {onblur} oninput={(e) => open && (draft = e.currentTarget.value)}
     onkeydown={(e) => (open ? onkeys(e) : !editable && e.key.length === 1 && !e.metaKey && !e.ctrlKey && onlocked())} data-desk-edit={open || undefined} />
-  {#if open && error}<span class="cellerr" id="desk-cell-error" role="alert" data-desk-cell-error>{error}</span>{/if}
+  {#if open && error}<span class="cellerr" role="alert" data-desk-cell-error>{error}</span>{/if}
   <span class="mode" class:on={editable} data-desk-mode={editable ? 'edit' : 'view'}>{editable ? 'Editing' : 'View only'}</span>
   <button type="button" class="helpbtn" tabindex="-1" bind:this={helpBtn} aria-label="Keyboard shortcuts" aria-expanded={help} onclick={onhelp} data-desk-help>?</button>
 </div>
@@ -67,5 +67,4 @@
     position: absolute; top: 100%; left: 80px; z-index: 4; padding: 3px 8px; white-space: nowrap;
     font-size: 13px; font-weight: 600; background: var(--f-surface); color: var(--danger); border: 1px solid var(--danger);
   }
-  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

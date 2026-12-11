@@ -206,7 +206,7 @@
               {@const day = dayOf(it.due, today)}
               {@const when = dueLabel(it.due, today)}
               <button type="button" class="due" data-todo-due={it.id} data-day={day} data-sfx="open" aria-label={t('todo.dueChip', { when })} onclick={() => openItem(it, true)}>
-                <span class="tag" class:now={day === 'today' && !it.done} class:over={day === 'past' && !it.done} class:soft={it.done}>{#if it.rem && it.to?.includes(me)}<Icon name="bell" size={14} /><span class="sr-only">{t('todo.bell')}</span>{/if}{when}</span>
+                <span class="tag" class:now={day === 'today' && !it.done} class:over={day === 'past' && !it.done} class:soft={it.done}>{#if it.rem && it.to?.includes(me)}<Icon name="bell" size={14} />{/if}{when}</span>
               </button>
             {/if}
           </div>

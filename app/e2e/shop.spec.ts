@@ -252,7 +252,6 @@ test('全部売る: the line says what all of it comes to; its confirm counts, t
   await openList(page, 'sell');
   const all = page.locator('[data-shop-all="sell"]');
   await expect(page.locator('[data-shop-all-row="sell"] [data-shop-all-line]')).toHaveText(`全部で33個・${V.toLocaleString('ja-JP')}かいがら`);
-  await expect(all).toHaveAccessibleDescription(`全部で33個・${V.toLocaleString('ja-JP')}かいがら`);
   await all.click();
   await expect(confirmSheet(page)).toBeVisible();
   await expect(page.locator('[data-shop-confirm-lead]')).toHaveText(`33個を${V.toLocaleString('ja-JP')}かいがらで売ります`);

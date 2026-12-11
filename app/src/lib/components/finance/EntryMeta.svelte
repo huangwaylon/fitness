@@ -1,23 +1,16 @@
 <script lang="ts">
   // An entry's second line: the payer's mark, the category when the title is the note, the viewer's share when it isn't
-  // even; a settlement its direction. Marks for the eye, a sentence for a screen reader. `date`: the deleted list's lead.
+  // even; a settlement its direction. `date`: the deleted list's lead.
   import type { FinEntry } from '#lib/contract/finance.ts';
   import type { PersonId } from '#lib/types.ts';
   import { t } from './lang.svelte.ts';
-  import { metaOf, PERSON_MARK, type People } from './view.ts';
+  import { metaOf, PERSON_MARK } from './view.ts';
   import { partnerOf } from '#lib/types.ts';
 
-  let { entry, me, people, date = null }: { entry: Pick<FinEntry, 'k' | 'desc' | 'cat' | 'payer' | 'ps'>; me: PersonId; people: People; date?: string | null } = $props();
+  let { entry, me, date = null }: { entry: Pick<FinEntry, 'k' | 'desc' | 'cat' | 'payer' | 'ps'>; me: PersonId; date?: string | null } = $props();
   const m = $derived(metaOf(entry, me));
   const sep = $derived(t('fin.sep'));
   const other = $derived(partnerOf(entry.payer));
-  const heard = $derived(
-    m.settlement
-      ? t('fin.entry.settlementMeta', { payer: people.label(entry.payer), other: people.label(other) })
-      : [m.category ? t('fin.entry.paidCategory', { name: people.label(entry.payer), category: m.category }) : t('fin.paid', { name: people.label(entry.payer) }),
-         m.percent !== null ? t('fin.entry.yourShare', { percent: m.percent }) : null].filter(Boolean).join(sep)
-  );
 </script>
 
-<span class="entry__meta-seen" aria-hidden="true">{#if date}{date}{sep}{/if}{#if m.settlement}<span class="entry__mark">{PERSON_MARK[entry.payer]}</span>{' → '}<span class="entry__mark">{PERSON_MARK[other]}</span>{:else}<span class="entry__mark">{PERSON_MARK[entry.payer]}</span>{#if m.category}<span class="entry__meta-category">{sep + m.category}</span>{/if}{#if m.percent !== null}<span class="entry__meta-share">{sep + t('fin.entry.sharePercent', { percent: m.percent })}</span>{/if}{/if}</span>
-<span class="sr-only">{date ? t('fin.del.dated', { date, meta: heard }) : heard}</span>
+<span class="entry__meta-seen">{#if date}{date}{sep}{/if}{#if m.settlement}<span class="entry__mark">{PERSON_MARK[entry.payer]}</span>{' → '}<span class="entry__mark">{PERSON_MARK[other]}</span>{:else}<span class="entry__mark">{PERSON_MARK[entry.payer]}</span>{#if m.category}<span class="entry__meta-category">{sep + m.category}</span>{/if}{#if m.percent !== null}<span class="entry__meta-share">{sep + t('fin.entry.sharePercent', { percent: m.percent })}</span>{/if}{/if}</span>

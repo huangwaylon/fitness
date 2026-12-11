@@ -53,7 +53,7 @@
 </script>
 
 <dialog bind:this={dlg} class="viewer" aria-label={label} oncancel={(e) => (e.preventDefault(), onclose())} {...rest}>
-  {#snippet count()}<span class="count" aria-live="polite" data-photo-count>{Math.min(at, n - 1) + 1} / {n}</span>{/snippet}
+  {#snippet count()}<span class="count" data-photo-count>{Math.min(at, n - 1) + 1} / {n}</span>{/snippet}
   <NavBar pad title={label} middle={count} {onclose} />
   <div class="pages" class:end={!foot} role="group" aria-label={label} bind:this={pages} onscroll={look} ontouchstart={down} ontouchend={up}>
     {#each { length: n } as _, i (i)}

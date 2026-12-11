@@ -34,8 +34,6 @@
   "common.done": "Done",
   "common.verLatest": "latest",
   "common.verNewer": "update waiting",
-  "common.verSay": "Version {when} ({sha}), {state}",
-  "common.verNewerSay": "a newer one is out; it installs the next time you open the app after a while away",
   "error.title": "That didn't open",
   "error.hint": "Please try again.",
   "error.home": "Back to island",
@@ -78,10 +76,7 @@
   "sound.title.turkey-cooking-start": "Turkey Day - Cooking",
   "sound.title.turkey-cooking-done": "Turkey Day - Dish Complete",
   "sound.title.happy-birthday": "Happy Birthday",
-  "tree.synced": "Updated {time}",
   "tree.syncedYesterday": "Yesterday {time}",
-  "tree.syncedOn": "Updated {when}",
-  "tree.neverSynced": "Not synced yet",
   "world.undo": "Undo",
   "panel.sheetOffline": "You're offline"
 }

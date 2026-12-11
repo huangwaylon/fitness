@@ -245,8 +245,8 @@
       <label class="f">
         <span class="fl">{pick(S.fUrl, L)}</span>
         <input class="input" type="text" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={url} data-hike-url data-sfx="none"
-          placeholder="https://yamap.com/activities/…" aria-invalid={err ? true : undefined} aria-describedby="{uid}-u" />
-        <span class="hint" id="{uid}-u">{pick(S.urlHint, L)}</span>
+          placeholder="https://yamap.com/activities/…" aria-invalid={err ? true : undefined} />
+        <span class="hint">{pick(S.urlHint, L)}</span>
       </label>
     {:else if mode === 'gpx' && !edit}
       <div class="f">
@@ -267,8 +267,8 @@
       <label class="f">
         <span class="fl">{pick(S.fName, L)}<b class="req">{pick(S.required, L)}</b></span>
         <input class="input" type="text" enterkeyhint="done" maxlength={HIKE_NAME} bind:value={name} oninput={() => (needName = false)} aria-required="true" data-hike-field="name" data-sfx="none"
-          aria-invalid={needName || undefined} aria-describedby="{uid}-n" />
-        {#if needName}<span class="err" id="{uid}-n" role="alert">{pick(S.needName, L)}</span>{:else if mode !== 'manual'}<span class="hint" id="{uid}-n">{pick(S.nameCheck, L)}</span>{/if}
+          aria-invalid={needName || undefined} />
+        {#if needName}<span class="err" role="alert">{pick(S.needName, L)}</span>{:else if mode !== 'manual'}<span class="hint">{pick(S.nameCheck, L)}</span>{/if}
       </label>
       <div class="f">
         <span class="fl">{pick(S.fStatus, L)}<b class="req">{pick(S.required, L)}</b></span>

@@ -83,8 +83,8 @@
     <div class="two">
       <label><span>{t('fin.form.amount')}</span>
         <span class="yen"><span aria-hidden="true">¥</span><input class="input" inputmode="numeric" bind:value={d.amt} placeholder="1250" aria-invalid={amtError ? 'true' : undefined}
-          aria-describedby={amtError ? 'desk-f-amt-e' : undefined} data-f-amt /></span>
-        {#if amtError}<small class="err" id="desk-f-amt-e" role="status" data-f-error="amt">{amtError}</small>{/if}</label>
+          data-f-amt /></span>
+        {#if amtError}<small class="err" role="status" data-f-error="amt">{amtError}</small>{/if}</label>
       <!-- the memo and its frequent memos under it, in the one column -->
       <div class="col">
         <label><span>{t('fin.form.note')}</span><input class="input" bind:value={d.desc} maxlength={FIN_DESC} data-f-desc /></label>
@@ -97,8 +97,8 @@
     </div>
     <div class="two">
       <label><span>{t('fin.form.date')}</span><input class="input" type="date" bind:value={d.d} aria-invalid={dateError ? 'true' : undefined}
-        aria-describedby={dateError ? 'desk-f-date-e' : undefined} data-f-date />
-        {#if dateError}<small class="err" id="desk-f-date-e" role="status" data-f-error="date">{dateError}</small>{/if}</label>
+        data-f-date />
+        {#if dateError}<small class="err" role="status" data-f-error="date">{dateError}</small>{/if}</label>
       {#if kind === 's'}
         <!-- a settlement: From (who pays back) → To (the other) -->
         <div class="fromto"><label><span>From</span>

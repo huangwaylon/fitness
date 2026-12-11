@@ -27,9 +27,9 @@
 </script>
 
 <div class="notify" data-todo-notify>
-  <button type="button" class="prow" role="switch" aria-checked={on} aria-disabled={sw.busy || (!on && !usable) || undefined} aria-describedby="todo-notify-why"
+  <button type="button" class="prow" role="switch" aria-checked={on} aria-disabled={sw.busy || (!on && !usable) || undefined}
     data-todo-push={on ? 'on' : 'off'} data-sfx="self" onclick={() => sw.toggle()}>
-    <span class="prl">{t('todo.push')}<small id="todo-notify-why">{line ? t(`todo.${line}`) : t('todo.pushNote')}</small></span>
+    <span class="prl">{t('todo.push')}<small>{line ? t(`todo.${line}`) : t('todo.pushNote')}</small></span>
     <span class="sw" aria-hidden="true"><i></i></span>
   </button>
   {#if on}

@@ -7,9 +7,9 @@
   import { finLang, t } from './lang.svelte.ts';
   import FinIcon from './FinIcon.svelte';
   import EntryMeta from './EntryMeta.svelte';
-  import { dayLabel, titleOf, type People } from './view.ts';
+  import { dayLabel, titleOf } from './view.ts';
 
-  let { entries, today, me, people, onrestore }: { entries: readonly FinEntry[]; today: string; me: PersonId; people: People; onrestore: (e: FinEntry) => void } = $props();
+  let { entries, today, me, onrestore }: { entries: readonly FinEntry[]; today: string; me: PersonId; onrestore: (e: FinEntry) => void } = $props();
   const labels = $derived({ today: t('fin.date.today'), yesterday: t('fin.date.yesterday') });
 </script>
 
@@ -23,7 +23,7 @@
         <li class="entry" class:entry--settlement={e.k === 's'} data-fin-gone={e.id}>
           <span class="entry__main">
             <span class="entry__desc">{#if e.k === 's'}<FinIcon name="swap" size={16} />{/if}{title}</span>
-            <span class="entry__meta"><EntryMeta entry={e} {me} {people} date={dayLabel(e.d, today, labels, finLang.locale)} /></span>
+            <span class="entry__meta"><EntryMeta entry={e} {me} date={dayLabel(e.d, today, labels, finLang.locale)} /></span>
           </span>
           <span class="entry__amount tnum">{formatYen(e.amt)}</span>
           <button type="button" class="fbtn fbtn--sm fbtn--ghost" aria-label={t('fin.del.restoreEntry', { description: title })} data-fin-restore={e.id} data-sfx="undo"

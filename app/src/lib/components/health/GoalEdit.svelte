@@ -132,12 +132,12 @@
       <label class="fld">
         <span class="sr-only">{spec.head()}</span>
         <input class="input num" type="text" inputmode={spec.decimals ? 'decimal' : 'numeric'} data-sfx="none" autocomplete="off" enterkeyhint="done" maxlength="7" size="6"
-          placeholder={goalField(spec, start ?? spec.start)} bind:value={field} aria-invalid={bad} aria-describedby="goal-{id}-hint" oninput={() => (tried = false)} />
+          placeholder={goalField(spec, start ?? spec.start)} bind:value={field} aria-invalid={bad} oninput={() => (tried = false)} />
         <span class="u" aria-hidden="true">{spec.unit()}</span>
       </label>
       <button type="button" class="btn-step" data-sfx="tick" data-goal-step="1" aria-label={t('goal.more')} onclick={() => step(1)}>＋</button>
     </div>
-    <p id="goal-{id}-hint" class="hint" class:bad>{spec.hint()}</p>
+    <p class="hint" class:bad>{spec.hint()}</p>
     {#if note}<p class="warn" data-goal-warn role="status">{note}</p>{/if}
     <div class="acts">
       {#if spec.clearable && value !== null}<button type="button" class="text-link clr" data-sfx="undo" onclick={clear}>{t('weight.clearGoal')}</button>{/if}

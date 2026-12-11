@@ -117,7 +117,6 @@ test('a chain menu’s row: the shop’s mark and Kalori’s picture hotlinked (
   const row = a.sheet.locator('[data-food-results] [data-item="kal:900001"]');
   await expect(row.locator('[data-thumb="img"] img')).toHaveAttribute('src', 'https://assets.kalori.jp/products/tameshi/generated/g/900001_200.webp');
   await expect(row.locator('[data-shop]')).toBeVisible();
-  await expect(row).toContainText('店のメニュー：');
   // no picture: the category's tile, and no mark on a generic food's row
   await a.sheet.locator('[data-food-q]').fill('みほん');
   await expect(a.sheet.locator('[data-item="kal:900003"] [data-thumb="cat"]')).toBeVisible();
@@ -132,7 +131,7 @@ test('a chain menu’s row: the shop’s mark and Kalori’s picture hotlinked (
   await expect(pic.locator('[data-thumb="cat"]')).toBeVisible();
   await expect(pic.locator('img')).toHaveCount(0);
   // the amount's head: the shop and category, how far the values are its own, its page on kalori.jp
-  await expect(a.sheet.locator('[data-food-shop]')).toHaveText('店のメニュー：ためし食堂 · 丼・定食');
+  await expect(a.sheet.locator('[data-food-shop]')).toHaveText('ためし食堂 · 丼・定食');
   await expect(a.sheet.locator('[data-food-trust="p"]')).toContainText('公式の値（PFCは推定）');
   const link = a.sheet.locator('[data-food-kalori]');
   await expect(link).toHaveAttribute('href', 'https://kalori.jp/ja/shops/tameshi/products/900001/');

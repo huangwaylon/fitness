@@ -222,8 +222,8 @@
           <option value="">Paid by…</option><option value="A">{names.A}</option><option value="B">{names.B}</option>
         </select>
         <input class="pct" inputmode="decimal" bind:value={bulkShare} onkeydown={bulkSplit} oninput={() => (shareError = null)} placeholder="Split %" title="The payer’s share (Enter to preview)"
-          aria-label="Split, the payer’s % (Enter to preview)" aria-invalid={shareError ? 'true' : undefined} aria-describedby={shareError ? 'desk-bulk-share-e' : undefined} data-bulk-share />
-        {#if shareError}<span class="err small" id="desk-bulk-share-e" role="alert" data-bulk-share-error>{shareError}</span>{/if}
+          aria-label="Split, the payer’s % (Enter to preview)" aria-invalid={shareError ? 'true' : undefined} data-bulk-share />
+        {#if shareError}<span class="err small" role="alert" data-bulk-share-error>{shareError}</span>{/if}
         <button type="button" class="danger" onclick={() => preview({ kind: 'del' })} data-bulk-del>Delete</button>
         {#if chosen.some((e) => e.del !== undefined)}<button type="button" onclick={() => preview({ kind: 'restore' })} data-bulk-restore>Restore</button>{/if}
         <button type="button" onclick={() => (selected = new Set())} data-bulk-clear>Clear selection</button>

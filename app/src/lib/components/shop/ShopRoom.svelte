@@ -381,7 +381,7 @@
   {/if}
 {/snippet}
 
-<RoomShell room="shop" title={t('shop.title')} label={t('shop.room')} failText={t('shop.fail')} {failed} mark="data-shop-room" gen={canvasGen} bind:canvas bind:top
+<RoomShell room="shop" label={t('shop.room')} failText={t('shop.fail')} {failed} mark="data-shop-room" gen={canvasGen} bind:canvas bind:top
   finger={{ down: (e) => rs.down(e, canvas), move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} onback={leave} wide end={wallet}
   reset={rs.turned && !fpv && !panel} onreset={rs.resetView} hint={!!eng && !fpv && !panel} untilPan onresize={resized}
   style="color: var(--c-ink)" data-shop data-shells={shop.shells} data-panel={panel ?? undefined}>
@@ -396,7 +396,7 @@
     <div class="say float" class:on={sayShown && !!sayAt} style:left={sayAt ? `${sayAt.x}px` : undefined} style:top={sayAt ? `${sayAt.y}px` : undefined}
       style:--tail={sayAt ? `${sayAt.tail}px` : '0px'}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-      <p class="kana" role="status" aria-live="polite" data-shop-say={say.k} data-sfx="self" onclick={twinsTalk}>{line}</p>
+      <p class="kana" role="status" data-shop-say={say.k} data-sfx="self" onclick={twinsTalk}>{line}</p>
     </div>
     {#if pick}
       <!-- a piece picked in the room: its name and price, and 買う (or mine already) -->

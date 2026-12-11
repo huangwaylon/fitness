@@ -25,7 +25,7 @@
   const said = $derived(text ?? (cause || offline ? t('common.loadFailedCause', { cause: cause ?? t('common.offline') }) : t('common.loadFailed')));
 </script>
 
-<div class="card dense load-error" class:bad={tone === 'bad'} aria-live="polite" {...rest}><div class="row">
+<div class="card dense load-error" class:bad={tone === 'bad'} {...rest}><div class="row">
   <span class="prl"><Phrases text={said} /></span>
   {#if onretry}<button type="button" class="btn small paper" data-sfx="tick" aria-disabled={busy} onclick={() => busy || onretry()}>{retry ?? t('state.retry')}</button>{/if}
 </div></div>

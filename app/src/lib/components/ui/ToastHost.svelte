@@ -13,15 +13,14 @@
   // the shell's) with its time left: an undo outlives the sheet it was made in. A lasting banner with it (bindBanner: on
   // every screen, under a toast in the same slot), but while お金 shows (toasts.plain: its banners plain, no island in
   // them; the invitation is back when it closes).
-  // Each host is a live region mounted before any banner comes (VoiceOver reads a banner added into one; a region added
-  // with its text is often not read): no box of its own, the banner a popover in the top layer.
+  // No box of its own: the banner a popover in the top layer.
   import Toast from './Toast.svelte';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
 
   let { active = true }: { active?: boolean } = $props();
 </script>
 
-<div class="live" aria-live="polite" data-toast-live>
+<div class="live" data-toast-live>
   {#if active && toasts.current}
     {@const c = toasts.current}
     {#key c.id}<Toast text={c.text} person={c.person} npc={c.npc} reaction={c.reaction ?? 'happiness'} action={c.action} low={c.low} leaving={c.leaving} plain={toasts.plain}

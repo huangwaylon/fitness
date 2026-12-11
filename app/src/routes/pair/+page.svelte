@@ -96,7 +96,6 @@
       placeholder="••••••"
       value={code}
       oninput={onInput}
-      aria-describedby="pair-msg"
       data-sfx="none"
     />
     <!-- A key that can't be right yet (too short) says what a key looks like (as `ready` checks it) and where it comes from,

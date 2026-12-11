@@ -309,7 +309,7 @@
     if (r) void bulk('range', r);
   }
 
-  // the editor closed: its note goes, and focus back on the day (VoiceOver and the keyboard stay where they were)
+  // the editor closed: its note goes, and focus back on the day (the keyboard stays where it was)
   let wasOpen = false;
   $effect(() => {
     const o = editOpen;
@@ -389,7 +389,7 @@
 
         {#if selecting}
           <div class="bulkbar" data-gym-bulk role="toolbar" aria-label={t('gym.cal.selected', { n: picked.length })}>
-            <span class="count" aria-live="polite">{picked.length ? t('gym.cal.selected', { n: picked.length }) : t('gym.cal.pickDays')}</span>
+            <span class="count">{picked.length ? t('gym.cal.selected', { n: picked.length }) : t('gym.cal.pickDays')}</span>
             <div class="acts">
               <button type="button" class="btn small paper" data-gym-bulk-act="any" data-sfx="tick" aria-disabled={!picked.length} onclick={() => void bulk('any')}>{t('gym.kind.any')}</button>
               <button type="button" class="btn small paper" data-gym-bulk-act="range" data-sfx="tick" aria-disabled={!picked.length} aria-haspopup="dialog" onclick={openBulkRange}>{t('gym.kind.range')}</button>

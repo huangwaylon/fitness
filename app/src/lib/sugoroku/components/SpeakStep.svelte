@@ -211,7 +211,7 @@
       <label class="lab" for="sg-said">{v.typed && !v.heard ? s('speak.typeHere') : s('speak.heard')}</label>
       <input id="sg-said" class="input said" readonly={!!mirror} lang="en" type="text" bind:this={field} bind:value={v.text} maxlength="200" autocomplete="off" autocapitalize="sentences"
         spellcheck="false" enterkeyhint="done" data-sg-said />
-      {#if v.note}<p class="note" aria-live="polite" data-sg-note={v.note}><Phrases text={v.note === 'again' ? s('speak.silence') : v.note === 'target' ? s('speak.useWord', { w: target })
+      {#if v.note}<p class="note" data-sg-note={v.note}><Phrases text={v.note === 'again' ? s('speak.silence') : v.note === 'target' ? s('speak.useWord', { w: target })
         : v.note === 'verb' ? s('speak.addVerb') : v.note === 'denied' ? s('speak.denied') : v.note === 'missed' ? s('speak.missed') : ''} /></p>
       {:else if !v.typed}<p class="soft"><Phrases text={s('speak.editNote')} /></p>{/if}
       <div class="row2">

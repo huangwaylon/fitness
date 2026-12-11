@@ -590,7 +590,7 @@
   <div class="dip" class:on={!!dip} style:background={dipColor} style:--dip-in="{DIP_FADE_MS}ms" aria-hidden="true" data-museum-dip={dip ? 'on' : 'off'}></div>
 {/snippet}
 
-<RoomShell room="museum" title={t('museum.title')} label={t('museum.room')} failText={t('tent.museumFailed')} {failed} mark="data-museum-room" gen={canvasGen} bind:canvas bind:top bind:el={scene}
+<RoomShell room="museum" label={t('museum.room')} failText={t('tent.museumFailed')} {failed} mark="data-museum-room" gen={canvasGen} bind:canvas bind:top bind:el={scene}
   finger={{ down: onDown, move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} onback={leave}
   reset={rs.turned && !fpv} onreset={rs.resetView} hint={!!eng && !fpv && !card && !hostHold} onresize={() => eng?.resize(insets())} {under}
   style="background: #1d1712" data-museum>

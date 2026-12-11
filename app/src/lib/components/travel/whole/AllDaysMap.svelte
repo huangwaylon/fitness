@@ -258,7 +258,6 @@
         {/each}
       </div>
     </div>
-    <p class="sr-only" aria-live="polite"><Phrases text={card ? `${card.stop.time ?? ''} ${nameOf(card.stop.name, locale)}` : candPlace ? pick(candPlace.name, locale) : ''} /></p>
   {:else}
     <div class="empty" data-map-empty><Icon name="map" size={28} /><p><Phrases text={pick(S.none, locale)} /></p></div>
   {/if}

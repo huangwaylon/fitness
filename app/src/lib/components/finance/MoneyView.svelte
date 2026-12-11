@@ -150,9 +150,9 @@
       <SummaryCard total={figures.total} byCat={figures.byCat} paid={figures.paid} share={figures.share} {people} />
     </div>
     <section class="layout__main">
-      <EntryList groups={sections.groups} recurring={sections.recurring} today={src.today} me={src.me} {people} pending={src.pending} loading={src.loading}
+      <EntryList groups={sections.groups} recurring={sections.recurring} today={src.today} me={src.me} pending={src.pending} loading={src.loading}
         onedit={openEdit} ondelete={confirmEntry} onrecord={record} />
-      <DeletedList entries={gone} today={src.today} me={src.me} {people} onrestore={restore} />
+      <DeletedList entries={gone} today={src.today} me={src.me} onrestore={restore} />
     </section>
   </main>
   <!-- (the keyboard's primer: focused in 支出を追加's tap, out of sight; numeric, as 金額 is) -->

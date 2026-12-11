@@ -5,7 +5,7 @@
   // one, in ink); one line: each state's swatch and count (only those > 0) and the 成果 term, the picked cell's line
   // once one is tapped, and Next at its end (never read as a range with 前回's time). The cells are drawn only: one
   // hit layer the strip's full height, a slider and one tab stop (a tap or a drag picks the cell nearest the finger's
-  // x; ← → Home End walk them); VoiceOver reads `summary`, then the picked cell's line. Nothing kept: `empty` in the
+  // x; ← → Home End walk them), named by `summary`, valued by the picked cell's line. Nothing kept: `empty` in the
   // strip's place, else nothing. `page`: the data-* prefix (data-its-strip, …).
   import { formatNum, scoped } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';
@@ -81,7 +81,7 @@
     <div class="ticks" aria-hidden="true">{#each ticks as k (`${k.i}-${k.last}`)}<span class:last={k.last} style:left={left(k.i)} style:translate={edge(k.i)} data-last={k.last || undefined} {...data('tick')}>{k.label}</span>{/each}</div>
   </div>
   <div class="sline">
-    <p class="line" aria-live="polite" {...data('scan-line')}>
+    <p class="line" {...data('scan-line')}>
       {#if picked !== null && cells[picked]}{cells[picked].label}
       {:else}
         {#each counts as c (c.s)}<span class="count" {...data('count', c.s)}><i class="cell {c.s}" aria-hidden="true"></i>{c.label}{#if c.s !== 'idle'}<span class="n">{formatNum(c.n)}</span>{/if}</span>{/each}

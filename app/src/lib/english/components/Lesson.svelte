@@ -51,7 +51,7 @@
     onshelf?: () => void;
     /** A level pushed over it: kept mounted unseen, the clip paused and the place kept (as leaving does). */
     covered?: boolean;
-    /** The level below's title (‹'s name) and what ✕ closes, for VoiceOver. */
+    /** The level below's title (‹'s name) and what ✕ closes (✕'s). */
     backTo?: string;
     closes?: string;
   }
@@ -375,7 +375,7 @@
     {:else if bank === 'failed'}
       <LoadError text={online.current ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
     {:else if bank === 'loading'}
-      <article class="card pad" data-en-bank="loading" aria-live="polite"><p class="meta">{s('loading')}</p></article>
+      <article class="card pad" data-en-bank="loading"><p class="meta">{s('loading')}</p></article>
     {:else if q && cur}
       {#key place}
         <article class="card pad q" data-en-q={rv ? undefined : at} data-en-rv={rv?.at} data-en-qid={q.id} data-result={cur.r?.k ?? 'open'}>

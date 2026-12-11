@@ -86,7 +86,7 @@
   });
 
   // The tile goes inert as it folds, so the sheet it opened gives the focus back to nothing on close (the page's body:
-  // a keyboard or VoiceOver user would start again from the top): once that sheet is gone, the leaf takes it. Not by
+  // a keyboard user would start again from the top): once that sheet is gone, the leaf takes it. Not by
   // focusing the leaf before the sheet opens: the dialog would give it back by its own focusing steps, which scroll,
   // while the page is still scroll-locked (Chromium then shifted the HUD under the next tap).
   let refocus = false;
@@ -256,7 +256,7 @@
                 {#if id === 'bots' && botsDot}<span class="badge" data-hud-bots-dot data-tone={botsDot}><StatusDot tone={botsDot} look size={22} /></span>{/if}
                 {#if id === 'english' && englishDot}<span class="badge dot" data-hud-english-dot><StatusDot tone="good" size={14} /></span>{/if}
               </span>
-              <span class="lbl">{#if id === 'bots' && botsDot}<span aria-hidden="true">{t(MENU_LABEL[id])}</span><span class="sr-only">{t('bots.say', { bot: t(MENU_LABEL[id]), word: t('bots.attention') })}</span>{:else}{t(MENU_LABEL[id])}{/if}</span>
+              <span class="lbl">{t(MENU_LABEL[id])}</span>
             </button>
           {/if}
         {/each}

@@ -50,7 +50,7 @@ test('いつもの takes a newer small fix by itself from today, says so once; y
   const natto = b.locator('[data-entry][data-rep]').nth(1); // (rice, then natto)
   await expect(natto).toContainText('108', { timeout: 15_000 }); // 88 → 108 kcal (+23 %): no tap
   const note = b.locator('[data-rep-note=b]');
-  await expect(note).toHaveText('11/4から新しい値で記録します（閉じる）');
+  await expect(note).toHaveText('11/4から新しい値で記録します');
   await expect(b.locator('[data-rep-fresh]')).toHaveCount(0); // nothing left to ask
   await expect(s.locator('[data-day-fresh]')).toHaveCount(0); // a いつもの's entries: its repeat's, not the day's
   // yesterday: the old one's, unchanged, no note

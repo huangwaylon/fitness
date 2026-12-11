@@ -4,7 +4,7 @@
   let { text }: { text: string } = $props();
 </script>
 
-<p class="toast" aria-live="polite" data-sg-nudge>{text}</p>
+<p class="toast" data-sg-nudge>{text}</p>
 
 <style>
   .toast { position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; width: max-content; max-width: calc(100% - 24px); margin: 0;

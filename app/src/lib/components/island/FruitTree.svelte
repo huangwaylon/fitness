@@ -471,7 +471,7 @@
       <!-- ✕ on its top edge, as the plate is on the other side (every floating card has one: the tap-out and Esc too) -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <span class="x" data-tree-close onpointerdown={(e) => e.stopPropagation()}><NavButton kind="close" to={person.villagerName} onclick={() => ontoggle?.(false)} /></span>
-      <span class="plate"><span class="nm">{person.villagerName}</span>{#if sync}<span class="sync" class:late={sync.late} role="img" aria-label={sync.text} data-sync>{sync.short}</span>{/if}</span>
+      <span class="plate"><span class="nm">{person.villagerName}</span>{#if sync}<span class="sync" class:late={sync.late} data-sync>{sync.short}</span>{/if}</span>
       <!-- the four goals, a 2 × 2 (🍎 🍐 / 🍑 🍒): the fruit, its mark (a dashed ring; ✓ once met; a yuzu star with
            +N, the day's ベル on it, once its がんばり pays) and today's amount over 「/ the goal」 -->
       <span class="goals">
@@ -495,7 +495,6 @@
           <!-- today's daily checks: each its own tap on my tree; the third tick sparkles -->
           {#if checks}
             <span class="row" data-checks data-all={checksAll || null}>
-              <span class="sr-only">{t('tree.checks')}</span>
               {#each CHECK_KINDS as k, i (k)}
                 {@const c = checks[k]}
                 <svelte:element this={mine ? 'button' : 'span'} role={mine ? undefined : 'img'} type={mine ? 'button' : undefined} class="it" class:tap={mine} style:grid-column={col(i)}

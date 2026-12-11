@@ -122,9 +122,9 @@ One rule app-wide (`ui/nav.test.ts`; its v2 rules list the files still breaking 
   キャンセル); no grabber but お金's. Routes and rooms: the labelled pill (`NavButton kind="back" text=`, 「‹ しま」), no
   ✕; out through `ui-state/leave.ts` (`history.back()` when entered from the island, else the island replaces the
   entry, then `restore`). No per-level history in the app (the viewer's levels excepted).
-- **VoiceOver:** ‹ 「〇〇に戻る」 "Back to …" (`backTo`, the level below's title); a page's ✕ 「〇〇を閉じる」 (`closes`), a
+- **Names:** ‹ 「〇〇に戻る」 "Back to …" (`backTo`, the level below's title); a page's ✕ 「〇〇を閉じる」 (`closes`), a
   paper sheet's 閉じる. A push focuses the new level's heading, a pop what opened it (`ui-state/levels.svelte.ts`
-  NavLevels). Banners read from one live region per host, mounted before them (`ToastHost`).
+  NavLevels).
 - **Buttons:** `ui/NavButton` (`.disc`, 32 in 44); over a map or the world `float` (`--disc-world` 44 in 48, the
   object's edge, `--sh-float`; top `--hud-top`, sides `--chrome-x` past the safe area); no words but the title.
 - **Tabs:** `TabBar` for sibling sections, `Segmented` for views of one content; the same bar tools on every tab;
@@ -452,7 +452,7 @@ plays ラジオ体操 on the [shared stage](#shared-music), awake villagers stre
 - A newly met goal walks the villager to its tree; ふたりでぜんぶ brings both together for a high-five.
 
 ## Chrome and tokens
-- **Dialogue** (`characters/Bubble.svelte`): an `aria-live` mirror. **Banner** (`ui/Toast.svelte`): one at a time,
+- **Dialogue** (`characters/Bubble.svelte`). **Banner** (`ui/Toast.svelte`): one at a time,
   wrapped by phrase (`i18n/phrases.ts`); undo and retry as the bottom snackbar over `FLOOR` (`UNDO_MS`). English in
   Japanese copy: `lang="en"`.
 - **Buttons:** primary leaf, secondary cream (selected and sunk: [Unified kit](#unified-kit)); "can't now" = `aria-disabled`.

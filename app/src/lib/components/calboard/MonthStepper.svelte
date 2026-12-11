@@ -13,7 +13,7 @@
 <div class="step" data-month={month}>
   <button type="button" class="disc" aria-label={t('calboard.month.prev')} aria-disabled={i <= 0 || undefined} data-month-prev data-sfx="tick" onclick={() => i > 0 && onstep(months[i - 1])}><Icon name="back" size={20} /></button>
   <div class="mid">
-    <h3 aria-live="polite">{label}</h3>
+    <h3>{label}</h3>
     {@render children?.()}
   </div>
   <button type="button" class="disc" aria-label={t('calboard.month.next')} aria-disabled={i >= months.length - 1 || undefined} data-month-next data-sfx="tick" onclick={() => i < months.length - 1 && onstep(months[i + 1])}><Icon name="chevron-right" size={20} /></button>

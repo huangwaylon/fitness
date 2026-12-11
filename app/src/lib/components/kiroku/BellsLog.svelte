@@ -38,7 +38,7 @@
     }
     return [...m.values()].sort((a, b) => b.weekKey.localeCompare(a.weekKey));
   });
-  /** A day's ベル in its column (the unit in the week's head; read out with it). */
+  /** A day's ベル in its column (the unit in the week's head). */
   const signed = (n: number) => (n > 0 ? `+${formatNum(n)}` : '0');
   /** The newest weeks first; older ones a tap away, so opening the panel doesn't build every week's rows at once. */
   let shown = $state(WEEKS_AT_ONCE);
@@ -55,7 +55,7 @@
     <h4>
       <span class="money">{weekRange(w.weekKey)}</span>
       {#each order as p (p)}
-        <b class="money wk" data-person={p} data-bells={w.own[p]}><Avatar worn person={p} villager={villagers[p]} size={18} /><span class="sr-only">{names[p]}</span>{formatBells(w.own[p], { signed: true })}</b>
+        <b class="money wk" data-person={p} data-bells={w.own[p]}><Avatar worn person={p} villager={villagers[p]} size={18} />{formatBells(w.own[p], { signed: true })}</b>
       {/each}
     </h4>
     <ul class="card rows">
@@ -72,13 +72,13 @@
           <button type="button" class="dbtn" data-sfx="page" onclick={() => onday(d.date)}>
             <span class="dt">{shortDay(d.date)}</span>
             {#each order as p (p)}
-              <span class="pv"><GoalMarks met={d.people[p].met} name={names[p]} size="var(--mk)" /><b class="money own" class:none={!d.own[p]} data-person={p} data-bells={d.own[p]}>{signed(d.own[p])}<span class="sr-only">{t('kiroku.ownBells')}</span></b></span>
+              <span class="pv"><GoalMarks met={d.people[p].met} name={names[p]} size="var(--mk)" /><b class="money own" class:none={!d.own[p]} data-person={p} data-bells={d.own[p]}>{signed(d.own[p])}</b></span>
             {/each}
-            <span class="st">{#if d.together}{@render star(true)}<span class="sr-only">{t('together.name')}</span>{/if}</span>
+            <span class="st">{#if d.together}{@render star(true)}{/if}</span>
             {#if order.some((p) => d.people[p].stretch)}
               <span class="gbk">{t('kiroku.stretch')}</span>
               {#each order as p (p)}
-                <span class="pv gbv money" data-person={p} data-stretch={d.people[p].stretch || null}>{#if d.people[p].stretch}{formatBells(d.people[p].stretch, { signed: true })}<span class="sr-only"> {names[p]}</span>{/if}</span>
+                <span class="pv gbv money" data-person={p} data-stretch={d.people[p].stretch || null}>{#if d.people[p].stretch}{formatBells(d.people[p].stretch, { signed: true })}{/if}</span>
               {/each}
             {/if}
           </button>

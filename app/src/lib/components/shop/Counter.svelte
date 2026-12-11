@@ -342,10 +342,10 @@
               <h2 class="sec-label">{t('shop.today')}</h2>
               {#if stock.length}<span class="note" data-shop-left={left}>{t('shop.todayNote', { n: String(left) })}</span>{/if}
             </div>
-            {#if stock.length}<p class="all-line" id="shop-all-buy" data-shop-all-line><Phrases text={buyAllLine} /></p>{/if}
+            {#if stock.length}<p class="all-line" data-shop-all-line><Phrases text={buyAllLine} /></p>{/if}
           </div>
           {#if !first}<button type="button" class="chip s" data-shop-to-starts data-sfx="self" onclick={toStarts}>{t('shop.toStarts')}</button>{/if}
-          {@render allBtn('buy', stock.length ? buyAllLine : '', !buyPlan.items.length)}
+          {@render allBtn('buy', !buyPlan.items.length)}
         </div>
         {#if stock.length}
           <ul class="grid" data-shop-stock>
@@ -378,15 +378,15 @@
   {/if}
 </section>
 
-<!-- 全部売る's lead row (買う's is its header): what all of it comes to (or why none), and its button (named by the line too) -->
+<!-- 全部売る's lead row (買う's is its header): what all of it comes to (or why none), and its button -->
 {#snippet allRow(which: Tab, line: string, off: boolean)}
   <div class="all" data-shop-all-row={which}>
-    <p class="all-line" id="shop-all-{which}" data-shop-all-line><Phrases text={line} /></p>
-    {@render allBtn(which, line, off)}
+    <p class="all-line" data-shop-all-line><Phrases text={line} /></p>
+    {@render allBtn(which, off)}
   </div>
 {/snippet}
-{#snippet allBtn(which: Tab, line: string, off: boolean)}
-  <button type="button" class="btn small paper all-btn" data-shop-all={which} data-sfx="self" aria-disabled={off} aria-describedby={line ? `shop-all-${which}` : undefined}
+{#snippet allBtn(which: Tab, off: boolean)}
+  <button type="button" class="btn small paper all-btn" data-shop-all={which} data-sfx="self" aria-disabled={off}
     onclick={() => askAll(which)}>{t(which === 'sell' ? 'shop.sellAll' : most(buyPlan) ? 'shop.buyMost' : 'shop.buyAll', { n: formatNum(buyPlan.items.length) })}</button>
 {/snippet}
 

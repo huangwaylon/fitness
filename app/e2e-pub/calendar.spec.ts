@@ -80,9 +80,6 @@ test('first visit: 名前を選んで入力 over the results; a pick opens the i
   await expect(board(page)).toHaveAttribute('data-mode', 'input');
   await expect(page.locator('[data-cal-me] b')).toHaveText('たろう');
   await expect(page.locator('[data-cal-me] small')).toHaveText('入力中');
-  // (the button tapped is gone: the focus on the task's heading, never lost to the page)
-  await expect(page.locator('[data-cal-mode-head]')).toBeFocused();
-  await expect(page.locator('[data-cal-mode-head]')).toHaveText('たろうとして入力中');
   const kept = await page.evaluate(() => Object.entries(localStorage));
   expect(kept).toEqual([[expect.stringMatching(/^cal:[0-9a-f]{8}$/), JSON.stringify({ me: id(1), pending: {} })]]);
   expect(JSON.stringify(kept)).not.toContain(TOKEN);
@@ -94,7 +91,6 @@ test('first visit: 名前を選んで入力 over the results; a pick opens the i
   await expect(page.locator('[data-cal-me] small')).toHaveCount(0);
   await page.locator('[data-cal-edit]').tap();
   await expect(board(page)).toHaveAttribute('data-mode', 'input');
-  await expect(page.locator('[data-cal-mode-head]')).toBeFocused();
   // …with marks: the results too, 入力を変更 (cream)
   await day(page, '2027-01-06').tap();
   await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
@@ -143,23 +139,21 @@ test('the picker with 30 names: a search (NFKC, any case) past 8, the list its o
   await expect(page.locator('[data-cal-me] b')).toHaveText('れん');
 });
 
-test('a tap cycles ○ → △ → ✕ → blank, said in the live region; three quick taps are one {t, m, c}', async ({ page, relay }) => {
+test('a tap cycles ○ → △ → ✕ → blank; three quick taps are one {t, m, c}', async ({ page, relay }) => {
   await open(page);
   await pickName(page, 0);
-  // (the hint till the first mark, said by its words)
-  await expect(page.locator('[data-cal-hint] .sr-only')).toHaveText('タップで、参加できる → 未定 → 参加できない → 空欄');
-  const cell = day(page, '2027-01-06'), said = page.locator('[data-cal-said]');
+  // (the hint till the first mark)
+  await expect(page.locator('[data-cal-hint]')).toBeVisible();
+  const cell = day(page, '2027-01-06');
   await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：空欄');
   await cell.tap();
   await expect(cell).toHaveAttribute('data-mine', 'o');
   await expect(page.locator('[data-cal-hint]')).toHaveCount(0);
-  await expect(said).toHaveText('1月6日（水） 参加できる');
   // (saving is never shown or said: only what's wrong is)
   await expect(status(page)).toHaveAttribute('data-cal-status', 'saving');
   await expect(status(page)).toHaveText('');
   await cell.tap();
   await cell.tap();
-  await expect(said).toHaveText('1月6日（水） 参加できない');
   await expect(status(page)).toHaveAttribute('data-cal-status', 'saved');
   expect(relay.marks).toEqual([{ t: TOKEN, m: id(0), c: [['2027-01-06', 'x']] }]);
   await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：参加できない');
@@ -255,11 +249,8 @@ test('入力状況 a row, its names in a sheet; the day detail: everyone as chip
   await expect(dd.locator('[data-cal-group="none"] li')).toHaveCount(8);
   await expect(dd.locator('h4 small')).toHaveText(['7', '7', '8', '8']);
   await expect(dd.locator('[data-cal-group="x"] h4')).toHaveText('参加できない 8');
-  await expect(dd.locator('[data-cal-detail-said]')).toHaveText('');
   await dd.locator('[data-cal-next]').tap();
   await expect(page.getByRole('dialog').locator('.ttl')).toHaveText('1月12日（火）');
-  // (the step said, with the day's counts)
-  await expect(dd.locator('[data-cal-detail-said]')).toHaveText('1月12日（火）。参加できる0人、未定0人、参加できない0人、未入力30人');
   await expect(dd.locator('[data-cal-group="none"] li')).toHaveCount(30);
   await dd.locator('[data-cal-prev]').tap();
   await dd.locator('[data-cal-prev]').tap();
@@ -409,10 +400,9 @@ test('English: the switch, the hint, the days and the month', async ({ page, rel
   await expect(page.locator('.wk span')).toHaveText(['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']);
   await expect(page.locator('[data-cal-holidays]')).toHaveText("Holidays: 1/1 New Year's Day · 1/11 Coming of Age Day");
   await pickName(page, 0);
-  await expect(page.locator('[data-cal-hint] .sr-only')).toHaveText("Tap: Can go → Maybe → Can't → blank");
+  await expect(page.locator('[data-cal-hint]')).toContainText('Tap');
   await expect(page.locator('[data-cal-done]')).toHaveText('Done');
   await day(page, '2027-01-06').tap();
-  await expect(page.locator('[data-cal-said]')).toHaveText('Wed, Jan 6 Can go');
   await page.locator('[data-cal-done]').tap();
   await expect(page.locator('[data-toast-live]')).toContainText('1 days marked');
   await expect(page.locator('[data-cal-edit]')).toHaveText('Edit days');
@@ -429,7 +419,7 @@ test('the poll: every 60 s while touched in the last 3 minutes, then it stops', 
 });
 
 /** The buttons and fields under `root` drawn under 44 tall (an ::after hit counted), the text under 13 px (the
- *  screen reader's only text aside). */
+ *  visually hidden text aside). */
 const undersized = (page: Page, root: string) => page.evaluate((root) => {
   const box = document.querySelector(root)!, small: string[] = [], tiny: string[] = [];
   for (const e of box.querySelectorAll('button, input')) {

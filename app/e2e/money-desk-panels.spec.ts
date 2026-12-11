@@ -127,7 +127,6 @@ test('定期: a cost changed on a phone since the form opened is never written o
   await page.locator('[data-r-save]').click();
   await expect(page.locator('[data-r-error="amt"]')).toHaveText('Enter an amount up to ¥100,000,000.');
   await expect(page.locator('[data-r-amt]')).toBeFocused();
-  await expect(page.locator('[data-r-amt]')).toHaveAttribute('aria-describedby', 'desk-r-amt-e');
   expect(rec.sent.filter((s) => s.type === 'fin_t')).toEqual([]);
   await page.locator('[data-r-amt]').fill('95000');
   await expect(page.locator('[data-r-error="amt"]')).toHaveCount(0);

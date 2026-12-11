@@ -223,7 +223,7 @@ test('the ベル ledger: per day each of us four goals and ふたりで ぜん�
   await expect(day.locator('.marks').first().locator('.m')).toHaveCount(4);
   // each one's ベル of the day under their own goals (their own wallet's), the week's in its head the same
   await expect(day.locator('.own')).toHaveCount(2);
-  await expect(day.locator('.own').first()).toHaveText(/^(\+\d+|0)ベル$/);
+  await expect(day.locator('.own').first()).toHaveText(/^(\+\d+|0)$/);
   await expect(sheet(page).locator('[data-ledger] section.week').first().locator('h4 .wk')).toHaveCount(2);
   await sheet(page).getByRole('button', { name: /（月）/ }).first().click();
   await expect(sheet(page).locator('.pc')).toHaveCount(2);
@@ -393,7 +393,7 @@ test('tree popup: the four goals (steps first), today’s amount over / the goal
   const units = [/歩/, /kcal/, /分/, /分/];
   for (let i = 0; i < 4; i++) {
     const row = rows.nth(i);
-    // today's amount over 「/ the goal」, met or not; its name and both for VoiceOver
+    // today's amount over 「/ the goal」, met or not; its name and both
     await expect(row.locator('.amt .n')).toHaveText(/^[\d,]+$/);
     await expect(row.locator('.amt .of')).toHaveText(new RegExp(`^/ [\\d,]+ ?${units[i].source}$`));
     await expect(row).toHaveAccessibleName(new RegExp(`^${names[i]} [\\d,]+ / [\\d,]+ ?${units[i].source}( ✓| がんばり \\+2)?$`));
@@ -404,7 +404,6 @@ test('tree popup: the four goals (steps first), today’s amount over / the goal
   // no ベル in it (the rows say what was earned); when this person's data last arrived on the nameplate, after the name
   await expect(pop).not.toContainText('ベル');
   await expect(pop.locator('.plate [data-sync]')).toHaveText(/^\d{2}:\d{2}$|^きのう \d{2}:\d{2}$|^\d+\/\d+$|^—$/);
-  await expect(pop.locator('.plate [data-sync]')).toHaveAccessibleName(/^(\d{2}:\d{2}|きのう \d{2}:\d{2}|\d+\/\d+) に とどいた$|^まだ とどいていません$/);
   // each tree's four fruits (in the canopy, or fallen once met; the gold one besides: e2e/trees.spec.ts)
   await expect.poll(async () => [...(await fruitOn(page, 'A')), ...(await fruitOn(page, 'B'))].filter((f) => f.f !== 'gold').length).toBe(8);
 });

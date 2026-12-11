@@ -34,8 +34,6 @@
   "common.done": "完了",
   "common.verLatest": "最新",
   "common.verNewer": "更新待ち",
-  "common.verSay": "バージョン {when}（{sha}）、{state}",
-  "common.verNewerSay": "新しいバージョンがあります。しばらく閉じて、次に開いたときに更新されます",
   "error.title": "開けませんでした",
   "error.hint": "もう一度お試しください",
   "error.home": "島へ戻る",
@@ -78,10 +76,7 @@
   "sound.title.turkey-cooking-start": "サンクスギビングデー（料理中）",
   "sound.title.turkey-cooking-done": "サンクスギビングデー（料理完成）",
   "sound.title.happy-birthday": "ハッピーバースデー",
-  "tree.synced": "{time} に とどいた",
   "tree.syncedYesterday": "きのう {time}",
-  "tree.syncedOn": "{when} に とどいた",
-  "tree.neverSynced": "まだ とどいていません",
   "world.undo": "とりけす",
   "panel.sheetOffline": "オフラインです"
 }

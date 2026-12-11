@@ -70,8 +70,8 @@
   <span class="th"><FoodThumb cat={loggedCat(db, e.f.id)} size={40} img={imgOf(imgs, e.f.id, 40)} src={picOf(e.f.id)} plate={r ? plateOf(r, imgs, db, 40) : null} /></span>
   <span class="nm">{e.f.n}</span>
   <small class="amt">{#if e.rep}<i class="rm" role="img" aria-label={t('food.rep.mark')}><RepeatMark size={12} /></i>{/if}{amountText(e)}{#if e.f.hs}<span data-entry-half>{' · '}{t('food.half')}</span>{/if}{#if e.f.est === 'e' || e.f.est === 'p'}<span class="est" data-entry-est={e.f.est}>{' · '}{t('food.kal.estShort')}</span>{/if}</small>
-  <b class="kc money">{formatNum(kcalOf(e))}<span class="sr-only"> kcal</span></b>
-  <small class="pfc money" data-entry-pfc>{#each entryPfcCells(e, pgoals) as c (c.k)}<span class="m m-{c.k} t{c.tint}" data-pfc-of={c.k} data-tint={c.tint}><span aria-hidden="true">{c.k === 'fa' ? 'F' : c.k.toUpperCase()}</span><span class="sr-only">{t(`food.${c.k}`)}</span> {c.text}{#if c.tint === 2}<span class="sr-only">{t('food.pfcHigh')}</span>{/if}</span>{/each}</small>
+  <b class="kc money">{formatNum(kcalOf(e))}</b>
+  <small class="pfc money" data-entry-pfc>{#each entryPfcCells(e, pgoals) as c (c.k)}<span class="m m-{c.k} t{c.tint}" data-pfc-of={c.k} data-tint={c.tint}>{c.k === 'fa' ? 'F' : c.k.toUpperCase()} {c.text}</span>{/each}</small>
 {/snippet}
 
 {#snippet adds()}
@@ -105,7 +105,7 @@
   </header>
   {#if entries.length}
     <div class="top">
-      <p class="pm" class:met={protein >= ptarget} data-meal-protein={protein} data-met={protein >= ptarget || undefined}>{t('food.mealP', { n: Math.round(protein) })}<span class="sr-only">{t('food.mealPAim', { goal: ptarget })}</span></p>
+      <p class="pm" class:met={protein >= ptarget} data-meal-protein={protein} data-aim={ptarget} data-met={protein >= ptarget || undefined}>{t('food.mealP', { n: Math.round(protein) })}</p>
       {@render adds()}
     </div>
     <ul>
@@ -130,7 +130,7 @@
     </ul>
   {/if}
   {#if repnote}
-    <p class="rf"><button type="button" class="note" data-sfx="tick" data-rep-note={meal} onclick={repnote.dismiss}>{t('food.rep.autoNote', { md: md(repnote.from) })}<span class="sr-only">{t('food.rep.autoNoteOk')}</span></button></p>
+    <p class="rf"><button type="button" class="note" data-sfx="tick" data-rep-note={meal} onclick={repnote.dismiss}>{t('food.rep.autoNote', { md: md(repnote.from) })}</button></p>
   {/if}
   {#if repfresh}
     <p class="rf" data-rep-fresh={meal}><button type="button" class="text-link fresh" data-sfx="confirm" data-rep-fresh-go={meal} onclick={repfresh.run}>{freshText(repfresh.key, repfresh.change)}</button></p>

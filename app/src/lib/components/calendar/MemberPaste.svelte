@@ -11,15 +11,14 @@
 
   const names = $derived(pastedNames(text, before));
   const n = $derived(before.length + names.length);
-  const uid = $props.id();
 </script>
 
 <div class="paste">
   <label class="fld">
     <span class="fl">{label}</span>
-    <textarea class="input" {rows} autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="{uid}-hint {uid}-n" bind:value={text} data-cal-paste data-sfx="none"></textarea>
+    <textarea class="input" {rows} autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={text} data-cal-paste data-sfx="none"></textarea>
   </label>
-  <p class="hint" id="{uid}-hint"><Phrases text={t('cal.pasteHint')} /></p>
+  <p class="hint"><Phrases text={t('cal.pasteHint')} /></p>
   {#if names.length}
     <ul class="chips" aria-label={label} data-cal-chips>
       {#each names as c, i (i)}
@@ -27,7 +26,7 @@
       {/each}
     </ul>
   {/if}
-  <p class="n" class:bad={n > CAL_MEMBERS_MAX} id="{uid}-n" data-cal-count={n}><Phrases text={t('cal.count', { n, max: CAL_MEMBERS_MAX })} /></p>
+  <p class="n" class:bad={n > CAL_MEMBERS_MAX} data-cal-count={n}><Phrases text={t('cal.count', { n, max: CAL_MEMBERS_MAX })} /></p>
 </div>
 
 <style>

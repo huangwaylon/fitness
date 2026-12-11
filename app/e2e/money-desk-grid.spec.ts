@@ -14,7 +14,6 @@ const at = (page: Page, r: number, col: string) => table(page).locator(`[data-r=
 const idAt = async (page: Page, r: number) => (await table(page).locator(`[data-r="${r}"]`).getAttribute('data-id'))!;
 const preview = (page: Page) => page.locator('[data-desk-grid-preview]');
 const yes = (page: Page) => page.locator('[data-desk-grid-yes]');
-const live = (page: Page) => page.locator('[data-grid-live]');
 
 /** A paste into the focused cell, as the browser fires one (a DataTransfer holding `text`). */
 async function paste(page: Page, text: string): Promise<void> {
@@ -71,7 +70,6 @@ test('the arrows and typing: a key replaces the value, Enter saves and goes down
   await expect(at(page, 0, 'bal')).toBeFocused();
   await page.keyboard.press('5');
   await expect(editor(page)).toHaveCount(0);
-  await expect(live(page)).toHaveText('Balance is read-only');
   await page.keyboard.press(`${META}+ArrowLeft`);
   await expect(at(page, 0, 'd')).toBeFocused();
   await page.keyboard.press(`${META}+ArrowDown`);
@@ -83,7 +81,6 @@ test('the arrows and typing: a key replaces the value, Enter saves and goes down
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Backspace');
-  await expect(live(page)).toHaveText('Only memos and categories can be cleared');
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   expect(rec.sent.length).toBe(3);
   // the shortcuts' help: "?" from a cell, its ✕ focused; Esc, the cell again. From the ? button: back on the button
@@ -240,7 +237,6 @@ test('the new-row line: typing makes a draft, kept till it has an amount; Enter 
   await line.locator('[data-col="desc"]').click();
   await page.keyboard.type('Snack');
   await page.keyboard.press('Enter');
-  await expect(live(page)).toHaveText('Enter an amount to add it');
   await expect(line).toHaveClass(/drafting/);
   expect(rec.sent).toEqual([]);
   // Tab across to the amount (category, payer, share), the payer's default share shown
@@ -268,7 +264,6 @@ test('the new-row line: typing makes a draft, kept till it has an amount; Enter 
   await expect(line.locator('[data-col="ps"]')).toHaveText('50 : 50');
   // a paste on the line makes no rows
   await paste(page, 'a\tb\nc\td');
-  await expect(live(page)).toHaveText('Can’t paste into the new row (type into it instead)');
   await expect(preview(page)).toHaveCount(0);
   expect(rec.sent).toHaveLength(1);
 });
@@ -465,7 +460,6 @@ test('an exact split edited unchanged writes nothing; the export pasted is refus
   // the export's TSV (Export → Copy for a spreadsheet) pasted into the grid: refused, nothing previewed
   await ps.click();
   await paste(page, 'Date\tMemo\tCategory\tPaid by\tShare A (%)\tShare B (%)\tAmount\tType\tStatus\tBalance (A side)\tID\n2026-11-30\t三等分\tDining\tウェイ\t33.33\t66.67\t3000\tExpense\t\t0\te2e-third');
-  await expect(live(page)).toHaveText('That’s an export: its columns aren’t the grid’s, so it can’t be pasted here');
   await expect(preview(page)).toHaveCount(0);
 
   // ⌥Enter: the cursor row's History (the cursor on its memo, as a row's clock button does)

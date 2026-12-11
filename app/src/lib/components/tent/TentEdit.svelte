@@ -750,7 +750,7 @@
 <div class="te edit-tray sheet-copy" data-tent-edit {@attach withKeyboardInset}>
   {#if sel}
     <div class="bar" data-toast-floor role="toolbar" aria-label={pieceName(sel.item)}>
-      <span class="say" class:bad={!!why || (!!note && note.k !== 'fav')} data-why={why ?? ''} data-note={note?.k ?? ''} aria-live="polite">{note ? note.text : why ? t(`tent.why.${why}`) : pieceName(sel.item)}</span>
+      <span class="say" class:bad={!!why || (!!note && note.k !== 'fav')} data-why={why ?? ''} data-note={note?.k ?? ''}>{note ? note.text : why ? t(`tent.why.${why}`) : pieceName(sel.item)}</span>
       <button type="button" class="act fav" data-act="fav" data-sfx="self" aria-label={t('tent.fav')} aria-pressed={favSet.has(sel.item)} onclick={() => sel && toggleFav(sel.item)}>
         <Icon name="star" />
       </button>

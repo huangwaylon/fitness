@@ -56,9 +56,9 @@
     <summary class="sec-label fold tl-title" data-sfx="tick">{pick(S.secSchedule, L)}<span class="chev" aria-hidden="true"></span></summary>
     <StartChip {slug} from={sh.from} />
     <div class="meta">
-      <span><Icon name="sunrise" size={14} /> {plan.sunrise}<span class="sr-only">{pick(S.schedRise, L)}</span></span>
-      <span class:late={sh.late}><Icon name="sunset" size={14} /> {plan.sunset}<span class="sr-only">{pick(S.schedSet, L)}</span></span>
-      <span><Icon name="hourglass" size={14} /> {plan.totalTime}<span class="sr-only">{pick(S.schedTotal, L)}</span></span>
+      <span><Icon name="sunrise" size={14} /> {plan.sunrise}</span>
+      <span class:late={sh.late}><Icon name="sunset" size={14} /> {plan.sunset}</span>
+      <span><Icon name="hourglass" size={14} /> {plan.totalTime}</span>
     </div>
     {#if sh.late}<p class="late-note" data-plan-late><Icon name="sunset" size={16} />{pick(S.lateSunset, L)}</p>{/if}
     <ol class="tl">

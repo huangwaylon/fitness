@@ -101,8 +101,8 @@
     <label class="f">
       <span class="fl">{t('wed.field.title')}<b class="req">{t('wed.field.required')}</b></span>
       <input class="input" type="text" enterkeyhint="done" maxlength={WTASK_TITLE} bind:value={draft.title} aria-required="true" data-wed-field="title" data-sfx="none"
-        aria-invalid={errors.title || undefined} aria-describedby={errors.title ? `${uid}-t` : undefined} />
-      {#if errors.title}<span class="err" id="{uid}-t" role="alert" data-wed-error="title">{t('wed.needTitle')}</span>{/if}
+        aria-invalid={errors.title || undefined} />
+      {#if errors.title}<span class="err" role="alert" data-wed-error="title">{t('wed.needTitle')}</span>{/if}
     </label>
 
     {#if !promoted}
@@ -116,9 +116,8 @@
         </label>
         <label class="f">
           <span class="fl">{t('wed.field.due')}<b class="req">{t('wed.field.required')}</b></span>
-          <input class="input" type="date" bind:value={draft.due} aria-required="true" data-wed-field="due" data-sfx="none" aria-invalid={errors.due || undefined}
-            aria-describedby={errors.due ? `${uid}-d` : undefined} />
-          {#if errors.due}<span class="err" id="{uid}-d" role="alert" data-wed-error="due">{t('wed.needDue')}</span>{/if}
+          <input class="input" type="date" bind:value={draft.due} aria-required="true" data-wed-field="due" data-sfx="none" aria-invalid={errors.due || undefined} />
+          {#if errors.due}<span class="err" role="alert" data-wed-error="due">{t('wed.needDue')}</span>{/if}
         </label>
       </div>
     {/if}

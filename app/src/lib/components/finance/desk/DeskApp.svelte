@@ -293,7 +293,7 @@
          moves) -->
     <header class="top" data-desk-top>
       <h1>お金の管理 · Money</h1>
-      <p class="balance" aria-live="polite" title="Balance" data-desk-balance={balance.net}>{balanceLine(balance.net, names)}</p>
+      <p class="balance" title="Balance" data-desk-balance={balance.net}>{balanceLine(balance.net, names)}</p>
       {#if tab === 'entries' && tools}{@render tools()}{/if}
       <details class="menu key" data-desk-menu>
         <summary data-desk-key>Key on this computer</summary>
@@ -391,7 +391,6 @@
   .desk :global(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
   .desk :global(::placeholder) { color: var(--ink-3); opacity: 1; }
   .soft { color: var(--ink-2); }
-  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .row { display: inline-flex; align-items: center; gap: 6px; }
 
   /* (the desk's controls, its parts' too; zero specificity, so a part's own rule wins): white, a 1px edge, 4px corners,

@@ -1,6 +1,6 @@
 // ごはん's 記録 (design.md "Gohan"): the summary's tiles P · F · C a row, 塩分 · 食物繊維 under them; every entry's P · F · C as
 // eaten under its amount, each tinted by its share of the person's day (model/food.ts pfcTint: an eighth light, a quarter
-// strong + 「多め」), 「–」 for one its food doesn't know. On `?demo` (store/demo/rows.ts: the lunch's カレーライス（チキン）
+// strong), 「–」 for one its food doesn't know. On `?demo` (store/demo/rows.ts: the lunch's カレーライス（チキン）
 // 1人前 510 g at 4 / 4.5 / 23 g per 100 g; ウェイ's goals kcal 2,200, protein 110 g: so F 61 g, C 316 g), tapped as on the phones.
 import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { openFood } from './hud.ts';
@@ -38,14 +38,14 @@ for (const [w, h] of [[393, 852], [375, 667]]) {
     const curry = sheet(page).locator('[data-meal=l] [data-entry]').first(); // カレーライス（チキン）, the lunch's one
     await curry.scrollIntoViewIfNeeded();
     const pfc = curry.locator('[data-entry-pfc]');
-    // 510 g: 20.4 / 22.95 / 117.3 g of 110 / 61.1 / 316.3: 19 % (light), 38 %, 37 % (strong, 「多め」)
-    await expect(pfc.locator('[data-pfc-of]')).toHaveText(['Pたんぱく質 20', 'F脂質 23多め', 'C炭水化物 117多め']);
+    // 510 g: 20.4 / 22.95 / 117.3 g of 110 / 61.1 / 316.3: 19 % (light), 38 %, 37 % (strong)
+    await expect(pfc.locator('[data-pfc-of]')).toHaveText(['P 20', 'F 23', 'C 117']);
     expect(await pfc.locator('[data-pfc-of]').evaluateAll((es) => es.map((e) => e.getAttribute('data-tint')))).toEqual(['1', '2', '2']);
     const weight = (k: string) => pfc.locator(`[data-pfc-of=${k}]`).evaluate((e) => Number(getComputedStyle(e).fontWeight));
     expect(await weight('fa')).toBeGreaterThan(await weight('p')); // strong is bold too, not colour alone
     expect(await pfc.locator('[data-pfc-of=fa]').evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     const rice = sheet(page).locator('[data-meal=b] [data-entry]').first(); // ごはん（精白米）, the いつもの's first
-    await expect(rice.locator('[data-entry-pfc] [data-pfc-of]')).toHaveText(['Pたんぱく質 4', 'F脂質 0.5', 'C炭水化物 56']); // 150 g
+    await expect(rice.locator('[data-entry-pfc] [data-pfc-of]')).toHaveText(['P 4', 'F 0.5', 'C 56']); // 150 g
     expect(await rice.locator('[data-entry-pfc] [data-pfc-of]').evaluateAll((es) => es.map((e) => e.getAttribute('data-tint')))).toEqual(['0', '0', '1']); // C 18 %
     expect(await rice.locator('[data-pfc-of=p]').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     // the line fits its row, left of the kcal
@@ -77,8 +77,8 @@ test('a クイック of kcal and protein: P its own, F and C 「–」 (never 0)
   await popped(page);
   const e = s.locator('[data-meal=d] [data-entry]').last(); // the dinner's 生姜焼き定食, then ラーメン屋
   await expect(e.locator('.nm')).toHaveText('ラーメン屋');
-  await expect(e.locator('[data-entry-pfc] [data-pfc-of]')).toHaveText(['Pたんぱく質 30多め', 'F脂質 –', 'C炭水化物 –']); // 30 of 110 g: 27 %
-  await expect(s.locator('[data-food-summary] [data-line=p]')).toHaveText(`Pたんぱく質 ${(pBefore + 30).toFixed(1)} g`);
+  await expect(e.locator('[data-entry-pfc] [data-pfc-of]')).toHaveText(['P 30', 'F –', 'C –']); // 30 of 110 g: 27 %
+  await expect(s.locator('[data-food-summary] [data-line=p]')).toHaveText(`P ${(pBefore + 30).toFixed(1)} g`);
   await expect(s.locator('[data-food-summary] [data-line=fa] [data-partial]')).toHaveText('≥');
 });
 

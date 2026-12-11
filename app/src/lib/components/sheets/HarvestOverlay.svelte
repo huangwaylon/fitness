@@ -80,7 +80,7 @@
       <Bubble text={hostLine} host={false} />
 
       {#if step === 'tally'}
-        <section class="card tally" aria-live="polite">
+        <section class="card tally">
           <span class="bl">{t('harvest.week')}</span>
           {#each people as who, i (who)}
             {@const pv = view.people[who]}

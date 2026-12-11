@@ -185,18 +185,16 @@ test('the card’s foot: this build’s time · 最新; a dot and 更新待ち o
   await open(page);
   await page.evaluate(() => ((window as unknown as { __before?: boolean }).__before = true));
   await unfoldMenu(page, how);
-  const line = card(page).locator('[data-app-version]'), seen = line.locator('[aria-hidden="true"]');
+  const line = card(page).locator('[data-app-version]');
   await expect(line).toHaveAttribute('data-app-version', 'latest');
-  await expect(seen).toHaveText(/^\d{1,2}\/\d{1,2} \d\d:\d\d · 最新$/);
-  await expect(line.locator('.sr-only')).toHaveText(/^バージョン \d{1,2}\/\d{1,2} \d\d:\d\d（\w+）、最新$/);
+  await expect(line).toHaveText(/^\d{1,2}\/\d{1,2} \d\d:\d\d · 最新$/);
   const tall = (await card(page).boundingBox())!.height;
   // a deploy: version.json names another build, and the app comes back to the front
   next = true;
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(line).toHaveAttribute('data-app-version', 'newer');
-  await expect(seen).toHaveText(/ · 更新待ち$/);
+  await expect(line).toHaveText(/ · 更新待ち$/);
   await expect(line.locator('.dot')).toBeVisible();
-  await expect(line.locator('.sr-only')).toContainText('次に開いたときに更新されます');
   expect((await card(page).boundingBox())!.height).toBe(tall);
   expect(await page.evaluate(() => [!!(window as unknown as { __before?: boolean }).__before, sessionStorage.getItem('island.reloadAt')])).toEqual([true, null]);
   await shot(page, `menu-version-${info.project.name}`);
@@ -210,7 +208,7 @@ test('the card’s foot: this build’s time · 最新; a dot and 更新待ち o
   next = true;
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(fin).toHaveAttribute('data-app-version', 'newer');
-  await expect(fin.locator('[aria-hidden="true"]')).toHaveText(/ · 更新待ち$/);
+  await expect(fin).toHaveText(/ · 更新待ち$/);
 });
 
 test('at night the card stays the day’s cream and every label reads (3:1+); 英語’s dot while today’s study isn’t done', async ({ page }, info) => {

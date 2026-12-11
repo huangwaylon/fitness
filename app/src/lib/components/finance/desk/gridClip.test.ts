@@ -59,8 +59,8 @@ describe('the clipboard', () => {
       writes: [{ id: 'b', col: 'desc', text: 'ほか' }, { id: 'b', col: 'cat', text: 'Food' }, { id: 'c', col: 'desc', text: 'もう' }, { id: 'c', col: 'cat', text: 'Rent' }],
       beyond: { rows: 1, cols: 0 }
     });
-    expect(pastePlan('Date\tShare A (%)\n2026-11-01\t60', g, 3, rows, GRID_COLS)).toEqual({ say: 'That’s an export: its columns aren’t the grid’s, so it can’t be pasted here' });
-    expect(pastePlan('x', rangeOf({ r: 3, c: 1 }, { r: 3, c: 1 }), 3, rows, GRID_COLS)).toEqual({ say: 'Can’t paste into the new row (type into it instead)' });
+    expect(pastePlan('Date\tShare A (%)\n2026-11-01\t60', g, 3, rows, GRID_COLS)).toBeNull();
+    expect(pastePlan('x', rangeOf({ r: 3, c: 1 }, { r: 3, c: 1 }), 3, rows, GRID_COLS)).toBeNull();
     expect(pastePlan('', g, 3, rows, GRID_COLS)).toBeNull();
   });
 });

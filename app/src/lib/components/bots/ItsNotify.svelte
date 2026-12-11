@@ -68,12 +68,12 @@
 </script>
 
 <div class="notify" data-its-notify data-its-push-fresh={fresh ? '' : undefined}>
-  <button type="button" class="prow" role="switch" aria-checked={on} aria-disabled={sw.busy || (!on && !usable && sw.support !== 'denied')} aria-describedby={line ? 'its-notify-why' : undefined}
+  <button type="button" class="prow" role="switch" aria-checked={on} aria-disabled={sw.busy || (!on && !usable && sw.support !== 'denied')}
     data-its-push={on ? 'on' : 'off'} data-sfx="self" onclick={() => sw.toggle()}>
     <span class="prl">{t('its.push.switch')}<small>{t('its.push.hint')}</small></span>
     <span class="sw" aria-hidden="true"><i></i></span>
   </button>
-  {#if line}<p class="hint" class:bad={line === 'failed' || line === 'denied'} id="its-notify-why" data-its-push-why={line}><Phrases text={t(`its.push.why.${line}`)} /></p>{/if}
+  {#if line}<p class="hint" class:bad={line === 'failed' || line === 'denied'} data-its-push-why={line}><Phrases text={t(`its.push.why.${line}`)} /></p>{/if}
   {#if on}
     <div class="test">
       <button type="button" class="btn small paper" data-its-push-test data-sfx="tick" aria-disabled={sw.busy || left > 0} data-its-push-wait={left || undefined} onclick={test}>{left ? t('its.push.testWait', { n: left }) : t('its.push.test')}</button>

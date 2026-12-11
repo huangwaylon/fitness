@@ -97,11 +97,6 @@
   let helpBtn = $state<HTMLButtonElement>();
   /** Where the focus goes back to when the shortcuts close (the cell or the ? that opened them). */
   let helpFrom: HTMLElement | null = null;
-  /** What a screen reader is told (edits, pastes, refusals). */
-  let live = $state('');
-  const say = (t: string): void => {
-    live = live === t ? `${t}​` : t;
-  };
 
   // ---- the controllers: one cell's edit, the range's ticks, clipboard and plans ----
   const host: GridHost = {
@@ -110,7 +105,7 @@
     get cols() { return COLS; }, get NEW() { return NEW; }, get page() { return page; },
     get cursor() { return cursor; }, set cursor(p) { cursor = p; }, get anchor() { return anchor; }, set anchor(p) { anchor = p; },
     get range() { return range; }, get multi() { return multi; },
-    setCursor: (p, extend) => setCursor(p, extend), reveal: (r) => reveal(r), say, onsend: (b) => onsend(b), onselect: (n) => onselect(n), onlocked: () => onlocked(),
+    setCursor: (p, extend) => setCursor(p, extend), reveal: (r) => reveal(r), onsend: (b) => onsend(b), onselect: (n) => onselect(n), onlocked: () => onlocked(),
     current: (t, id) => current(t, id), pressed: () => pressed(),
     get wrap() { return wrap; }, get scroller() { return scroller; }, get clip() { return clip; }
   };
@@ -204,7 +199,7 @@
       case 'clear': return ops.clear();
       case 'help': return showHelp(a.on);
       case 'collapse': return setCursor(cursor);
-      case 'drop': return void (edit.drop(), say('New row discarded'));
+      case 'drop': return edit.drop();
       case 'toggle': return ops.toggle(r, a.shift);
       case 'type': return edit.start(r, c, a.text);
     }
@@ -286,17 +281,17 @@
   {#if col === 'cat'}
     <!-- (Settings' categories only, or the row's own: catPick.ts; the marked one taken before the grid's Enter or Tab) -->
     <CatPicker {cats} bind:value={edit.draft} keep={e.cat} label={fieldLabel(col)} use={edit.grab} onkeys={edit.keys} onpick={() => edit.commit(null)} onblur={() => edit.commit(null, true)}
-      error={edit.cellError} errorId="desk-cell-error" data-desk-edit />
+      error={edit.cellError} data-desk-edit />
   {:else if typed || col === 'desc' || col === 'amt' || col === 'ps' || col === 'd'}
     <input type={col === 'd' && !typed ? 'date' : 'text'} inputmode={col === 'amt' || col === 'ps' ? 'numeric' : undefined} bind:value={edit.draft} use:edit.grab
       onkeydown={edit.keys} onblur={() => edit.commit(null, true)} aria-label={fieldLabel(col)}
-      aria-invalid={edit.cellError ? 'true' : undefined} aria-describedby={edit.cellError ? 'desk-cell-error' : undefined} autocomplete="off" spellcheck="false" data-desk-edit />
+      aria-invalid={edit.cellError ? 'true' : undefined} autocomplete="off" spellcheck="false" data-desk-edit />
   {:else}
     <select bind:value={edit.draft} use:edit.grab onkeydown={edit.keys} onblur={() => edit.commit(null, true)} aria-label={fieldLabel(col)} data-desk-edit>
       <option value="A">{names.A}</option><option value="B">{names.B}</option>
     </select>
   {/if}
-  {#if edit.cellError}<span class="cellerr" id="desk-cell-error" role="alert" data-desk-cell-error>{edit.cellError}</span>{/if}
+  {#if edit.cellError}<span class="cellerr" role="alert" data-desk-cell-error>{edit.cellError}</span>{/if}
 {/snippet}
 
 {#snippet value(e: FinEntry, col: GridCol, b: number | undefined)}
@@ -426,7 +421,6 @@
   </div>
 
   {#if help}<GridShortcuts onclose={() => showHelp(false)} />{/if}
-  <div class="vh" aria-live="polite" data-grid-live>{live}</div>
 </div>
 
 <GridPreview plan={ops.plan} fixes={ops.fixes} {names} rowLabel={ops.rowLabel} onfix={(w, t) => ops.fix(w, t)} onsend={(p) => void ops.send(p)} onclose={() => ((ops.plan = null), setCursor(cursor, true))} />
@@ -534,5 +528,4 @@
   .foot .span { grid-column: 3 / -2; justify-content: space-between; }
   .sel-info { display: inline-flex; gap: 14px; align-items: center; }
   .soft { color: var(--ink-2); }
-  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

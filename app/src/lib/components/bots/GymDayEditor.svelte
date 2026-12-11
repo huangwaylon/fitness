@@ -147,7 +147,7 @@
 
       {#if kind === 'range'}
         <GymSlots range={shownRange} announced={row.announced} onpick={tapSlot} />
-        {#if shownRange}<p class="line" data-gym-slots-line aria-live="polite">{t('gym.editor.slots', { range: longRange(shownRange), n: slotCount(shownRange) })}</p>{/if}
+        {#if shownRange}<p class="line" data-gym-slots-line>{t('gym.editor.slots', { range: longRange(shownRange), n: slotCount(shownRange) })}</p>{/if}
         <p class="hint">{pick.open ? t('gym.editor.slotsEnd') : t('gym.editor.slotsHint')}</p>
       {/if}
 

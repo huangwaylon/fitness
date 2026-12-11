@@ -1,7 +1,7 @@
 <script lang="ts">
   // The month's entries in sections: 定期の支出 first (costs still to record, then recorded), then a section a day,
-  // newest first. A row is its edit's button (named with its amount) over a trailing 削除 a swipe left reveals
-  // (rowSwipe.ts, its own chunk; the edit form's delete is the way for the keyboard and VoiceOver); a row still in the
+  // newest first. A row is its edit's button over a trailing 削除 a swipe left reveals
+  // (rowSwipe.ts, its own chunk; the edit form's delete is the keyboard's way); a row still in the
   // queue says 保存中… and offers neither.
   import Phrases from '../ui/Phrases.svelte';
   import type { FinEntry } from '#lib/contract/finance.ts';
@@ -12,14 +12,13 @@
   import { finLang, t } from './lang.svelte.ts';
   import FinIcon from './FinIcon.svelte';
   import EntryMeta from './EntryMeta.svelte';
-  import { dayLabel, titleOf, type People } from './view.ts';
+  import { dayLabel, titleOf } from './view.ts';
 
   interface Props {
     groups: readonly DayGroup[];
     recurring: { entries: FinEntry[]; unpaid: FinDraft[]; total: number } | null;
     today: string;
     me: PersonId;
-    people: People;
     pending: ReadonlySet<string>;
     /** The first read on its way with nothing kept (MoneySource.loading): said instead of the empty card. */
     loading?: boolean;
@@ -27,7 +26,7 @@
     ondelete: (e: FinEntry) => void;
     onrecord: (d: FinDraft) => void;
   }
-  let { groups, recurring, today, me, people, pending, loading = false, onedit, ondelete, onrecord }: Props = $props();
+  let { groups, recurring, today, me, pending, loading = false, onedit, ondelete, onrecord }: Props = $props();
   /** The rows' swipe (rowSwipe.ts): its own chunk, fetched after the first paint (never the first load's weight). */
   function rowSwipe(list: HTMLElement) {
     let off: (() => void) | undefined, gone = false;
@@ -49,14 +48,13 @@
       {:else}
         <button type="button" class="entry__main" aria-haspopup="dialog" data-fin-edit data-sfx="tick" onclick={() => onedit(e)}>
           <span class="entry__desc">{#if e.k === 's'}<FinIcon name="swap" size={16} />{/if}{title}</span>
-          <span class="entry__meta"><EntryMeta entry={e} {me} {people} /></span>
-          <span class="sr-only">{formatYen(e.amt)}</span>
+          <span class="entry__meta"><EntryMeta entry={e} {me} /></span>
         </button>
-        <span class="entry__amount tnum" aria-hidden="true">{formatYen(e.amt)}</span>
+        <span class="entry__amount tnum">{formatYen(e.amt)}</span>
       {/if}
     </div>
     {#if !wait}
-      <!-- (behind the row till a swipe shows it: out of the tab order and hidden from VoiceOver till then, rowSwipe.ts) -->
+      <!-- (behind the row till a swipe shows it: out of the tab order and hidden till then, rowSwipe.ts) -->
       <button type="button" class="entry__action" tabindex="-1" aria-hidden="true" aria-haspopup="dialog" data-fin-delete={e.id} data-sfx="tick"
         aria-label={e.k === 's' ? t('fin.entry.deleteSettlement', { amount: formatYen(e.amt) }) : t('fin.entry.delete', { description: title })}
         onclick={() => ondelete(e)}>{t('fin.delete')}</button>

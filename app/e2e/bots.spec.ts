@@ -64,7 +64,7 @@ test('a member’s ボット: a tile in ほか (beside お金; 設定 the header
   await expect(pill.locator('[data-hud-bots-dot]')).toBeVisible();
   await expect(page.locator('[data-hud-settings] [data-hud-bots-dot], dialog[open] [data-settings-bots]')).toHaveCount(0);
   await expect(pill.locator('[data-hud-bots-dot]')).toHaveAttribute('data-tone', 'bad'); // ジム broken: coral
-  await expect(pill).toHaveAccessibleName('ボット、要対応');
+  await expect(pill).toHaveAccessibleName('ボット');
   // (the fixed grid: ほか = 結婚式, ボット, お金; the 「!」 on the icon's corner, inside the card)
   await expect(page.locator('[data-menu-group="other"] [data-menu-tile]')).toHaveText([/結婚式/, /ボット/, /お金/]);
   const [b, d, c] = [(await pill.boundingBox())!, (await pill.locator('[data-hud-bots-dot]').boundingBox())!, (await page.locator('#hud-menu-items').boundingBox())!];

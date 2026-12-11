@@ -6,7 +6,6 @@
 import { flushSync, tick } from 'svelte';
 import type { FinEntry } from '#lib/contract/finance.ts';
 import { sameData } from '#lib/contract/sameData.ts';
-import { formatYen } from '#lib/finance/money.ts';
 import { defaultSplitFor } from '#lib/finance/split.ts';
 import { newDraft } from '../entryDraft.ts';
 import { newEntryId } from '../source.ts';
@@ -16,7 +15,7 @@ import { cellWrite, moveBy, writable, type CellCol } from './grid.ts';
 import { columnWrites } from './gridPlan.ts';
 import type { GridHost } from './gridHost.ts';
 import type { GridOps } from './gridOps.svelte.ts';
-import { entryTitle, fieldLabel } from './labels.ts';
+import { entryTitle } from './labels.ts';
 
 /** A cell's value as its editor starts with it (and cellWrite reads it back). */
 function valueOf(e: FinEntry, col: CellCol): string {
@@ -74,7 +73,7 @@ export class CellEdit {
     const col = h.cols[c];
     if (!e) return;
     if (!h.editable) return h.onlocked();
-    if (!writable(e, col)) return h.say(`${fieldLabel(col)} is read-only`);
+    if (!writable(e, col)) return;
     h.cursor = { r, c };
     h.reveal(r);
     this.editing = { r, id: r === h.NEW ? null : e.id, col, typed: typed !== undefined };
@@ -117,7 +116,6 @@ export class CellEdit {
       this.fresh = next;
       if (dir === 'ArrowDown') {
         if (hasAmount(next)) return (this.addFresh(), h.setCursor({ r: h.NEW, c: h.cursor.c }));
-        h.say('Enter an amount to add it');
         return h.setCursor({ r, c: h.cursor.c });
       }
     } else if (!sameData(e, out)) void h.onsend(opBatch(idFor('edit'), `Edited: ${entryTitle(e)}`, 'fin_e', e, out));
@@ -136,7 +134,6 @@ export class CellEdit {
     const e: FinEntry = { ...this.fresh, id: newEntryId() };
     this.drop();
     void this.#h.onsend(opBatch(idFor('line'), `Added: ${e.desc || '(no memo)'}`, 'fin_e', null, e));
-    this.#h.say(`Added: ${e.d} ${e.desc} ${formatYen(e.amt)}`);
   }
   /** The new-row line emptied (Esc, or sent). */
   drop(): void {

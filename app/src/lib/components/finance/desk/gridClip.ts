@@ -44,13 +44,12 @@ export function writeClip(text: string, box: ClipBox | undefined, doc: ClipDoc =
 }
 
 /** A pasted text as the writes it makes from the range's top-left corner (`beyond`: rows and columns past the table's
- *  edge, left out), what to say instead (the desk's export, the new-row line), or null (nothing in it). */
-export function pastePlan(text: string, g: Range, newRow: number, rows: readonly FinEntry[], cols: readonly GridCol[]): { writes: Write[]; beyond: { rows: number; cols: number } } | { say: string } | null {
+ *  edge, left out), or null (nothing in it, the desk's export, the new-row line). */
+export function pastePlan(text: string, g: Range, newRow: number, rows: readonly FinEntry[], cols: readonly GridCol[]): { writes: Write[]; beyond: { rows: number; cols: number } } | null {
   const cells = parseBlock(text);
   // (the export's columns aren't the grid's: its rows would land in the wrong cells)
-  if (isExport(cells)) return { say: 'That’s an export: its columns aren’t the grid’s, so it can’t be pasted here' };
+  if (isExport(cells)) return null;
   const block = withoutTitles(cells);
-  if (!block.length) return null;
-  if (g.r0 >= newRow) return { say: 'Can’t paste into the new row (type into it instead)' };
+  if (!block.length || g.r0 >= newRow) return null;
   return pasteWrites(block, { r: g.r0, c: g.c0 }, rows, cols);
 }

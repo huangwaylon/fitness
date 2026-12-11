@@ -57,9 +57,6 @@ export const S = {
   planYamap: { ja: 'YAMAPで見る', en: 'View on YAMAP' },
   planYamapAria: { ja: 'YAMAPで見る（新しいタブで開く）', en: 'View on YAMAP (opens in a new tab)' },
   secSchedule: { ja: 'コースタイム', en: 'Schedule' },
-  schedRise: { ja: '日の出', en: 'Sunrise' },
-  schedSet: { ja: '日の入り', en: 'Sunset' },
-  schedTotal: { ja: '行動時間', en: 'Total time' },
   /** A hike's start time (StartChip.svelte, docs/hiking.md "Start time"): its chip, the plan's own once moved, back. */
   startAt: { ja: '出発', en: 'Start' },
   startNone: { ja: '出発時刻', en: 'Start time' },

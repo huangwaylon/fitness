@@ -77,7 +77,7 @@
         {#if failed}
           <LoadError text={online.current ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
         {:else if !bank}
-          <p class="card pad sub" aria-live="polite">{s('loading')}</p>
+          <p class="card pad sub">{s('loading')}</p>
         {:else if !play.r.length}
           <p class="card pad sub" data-en-hist-note><Phrases text={s('histNone')} /></p>
         {:else if !items.length}

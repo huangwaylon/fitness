@@ -436,7 +436,7 @@
   <div class="foot edit-tray">
     {#if sel && def}
       <div class="bar" role="toolbar" aria-label={say(def)}>
-        <span class="say" class:bad={!!(note ?? why)} data-why={why ?? ''} data-on={sel.on ?? ''} aria-live="polite">{note ?? why ?? say(def)}</span>
+        <span class="say" class:bad={!!(note ?? why)} data-why={why ?? ''} data-on={sel.on ?? ''}>{note ?? why ?? say(def)}</span>
         {#if turns}<button type="button" class="act" data-act="turn" data-sfx="self" aria-label={t('decor.turn')} onclick={turn}>
           <Icon name="rotate" />
         </button>{/if}

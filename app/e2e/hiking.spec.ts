@@ -233,7 +233,7 @@ test('the tabs: リスト · 地図; every trail a pin, its card (the access fro
   await expect(map).toBeHidden();
 });
 
-test('the chart from the keyboard and VoiceOver: a slider; ← → step along, its value the readout’s words; End, Home; Esc lets go', async ({ page }) => {
+test('the chart from the keyboard: a slider; ← → step along, its value the readout’s words; End, Home; Esc lets go', async ({ page }) => {
   await openTrails(page);
   await sheet(page).locator('[data-trail="lake-22"]').click();
   const view = sheet(page).locator('[data-trail-view="lake-22"]');
@@ -1054,11 +1054,8 @@ test("OSM's other trails: drawn with the line key, toggled in the layers panel; 
   await startHike(view, how);
   const card = view.locator('[data-top-slot="fork"]');
   await expect(card.locator('[data-junction]')).toHaveText(/^分岐まで\d0m · ルートは地図の太線$/);
-  await expect(card.locator('[data-junction-names]')).toHaveText('このルート：東峰 / 左：沢コース / 東山荘');
-  await expect(card.locator('[data-junction-names] .take')).toHaveText('このルート：東峰');
-  // (read aloud at 50 m steps: the screen's 10 m figure hidden from it)
-  await expect(card.locator('[data-junction]')).toHaveAttribute('aria-hidden', 'true');
-  await expect(card.locator('.sr-only').first()).toHaveText(/^分岐まで(50|100|150)m · ルートは地図の太線$/);
+  await expect(card.locator('[data-junction-names]')).toHaveText('東峰 / 左：沢コース / 東山荘');
+  await expect(card.locator('[data-junction-names] .take')).toHaveText('東峰');
   await expect(map).toHaveAttribute('data-hl', '1');
   // the reference layer off: no card (the panel shut as the sheet rose to 歩きはじめる)
   await view.locator('[data-map-layers]')[how]();

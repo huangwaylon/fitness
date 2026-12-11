@@ -9,7 +9,7 @@
   let { range, today }: { range: Range; today: LocalDate } = $props();
 </script>
 
-<span class="rl" aria-live="polite">
+<span class="rl">
   <b class="money" data-range>{#each rangeLabel(range, today).split(/(?=[–〜])/) as part, i (i)}{#if i}<wbr />{/if}<span>{part}</span>{/each}</b>
   <small>{t(`health.unit.${range.unit}`)}</small>
 </span>

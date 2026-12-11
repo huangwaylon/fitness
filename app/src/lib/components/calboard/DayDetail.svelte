@@ -2,9 +2,9 @@
   // A day's detail (docs/calendar.md "The board"): a paper sheet titled 1月11日（月）成人の日 (✕ only: no ‹ in its bar),
   // ‹ 前の日 · 次の日 › (every chosen day in turn), with a name 自分： ○ △ ✕ 消す for my mark that day, then everyone's
   // name under ○ / △ / ✕ / 未入力 with each count, as chips, none folded (30 fit one scroll); mine bold and outlined.
-  // The marks drawn (Mark), read out by their words (calboard.mark.*); a step to another day says it and its counts.
+  // The marks drawn (Mark).
   import { markAt, type CalData, type CalMark } from '#lib/contract/calendar.ts';
-  import { dayTally, myMark } from '#lib/calendar/summary.ts';
+  import { myMark } from '#lib/calendar/summary.ts';
   import { t } from '#lib/i18n/index.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Sheet from '#lib/components/ui/Sheet.svelte';
@@ -27,12 +27,6 @@
   const groups = $derived(KINDS.map((k) => ({ k, names: data.members.filter((m) => (markAt(data.marks[m.id] ?? {}, date) || 'none') === k) })));
   const mine = $derived(myMark(data, me, date));
   const MARKS = ['o', 'a', 'x'] as const;
-  /** A step to another day, said (with its counts) till the sheet closes. */
-  let stepped = $state(false);
-  $effect(() => {
-    if (!open) stepped = false;
-  });
-  const go = (d: string) => ((stepped = true), ongo(d));
   /** ← → (↑ ↓) in the radio group: the next mark set, focused. */
   function arrow(e: KeyboardEvent) {
     const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
@@ -48,8 +42,8 @@
 <Sheet bind:open {title} name="cal-day">
   <div class="dd" data-cal-detail={date}>
     <div class="go">
-      <button type="button" class="disc pill" aria-disabled={i <= 0 || undefined} data-cal-prev data-sfx="tick" onclick={() => i > 0 && go(dates[i - 1])}><Icon name="back" size={20} /><span>{t('calboard.prev')}</span></button>
-      <button type="button" class="disc pill" aria-disabled={i >= dates.length - 1 || undefined} data-cal-next data-sfx="tick" onclick={() => i < dates.length - 1 && go(dates[i + 1])}><span>{t('calboard.next')}</span><Icon name="chevron-right" size={20} /></button>
+      <button type="button" class="disc pill" aria-disabled={i <= 0 || undefined} data-cal-prev data-sfx="tick" onclick={() => i > 0 && ongo(dates[i - 1])}><Icon name="back" size={20} /><span>{t('calboard.prev')}</span></button>
+      <button type="button" class="disc pill" aria-disabled={i >= dates.length - 1 || undefined} data-cal-next data-sfx="tick" onclick={() => i < dates.length - 1 && ongo(dates[i + 1])}><span>{t('calboard.next')}</span><Icon name="chevron-right" size={20} /></button>
     </div>
     {#if me}
       <div class="mine">
@@ -71,7 +65,6 @@
         </section>
       {/if}
     {/each}
-    <span class="sr-only" aria-live="polite" data-cal-detail-said>{stepped ? t('calboard.day.results', { date: title, counts: t('calboard.counts', { ...dayTally(data, date) }) }) : ''}</span>
   </div>
 </Sheet>
 

@@ -501,10 +501,9 @@ test('破棄する and a failed load’s retry are filled buttons, never white o
   expect(probe[0]).not.toBe(probe[1]);
 });
 
-test('a row: its button names the amount (VoiceOver); a swipe left shows 削除, hidden from the tab order and VoiceOver till then; it asks first', async ({ page }) => {
+test('a row: a swipe left shows 削除, out of the tab order till then; it asks first', async ({ page }) => {
   await openMoney(page);
   const row = page.locator('[data-fin-entry="edemo-2026-11-18"]'), del = row.locator('[data-fin-delete]');
-  await expect(row.locator('[data-fin-edit]')).toHaveAccessibleName(/電車.*2,400/);
   await expect(del).toHaveAttribute('aria-hidden', 'true');
   await expect(del).toHaveAttribute('tabindex', '-1');
   // a vertical drag is the list's scroll, a right one nothing

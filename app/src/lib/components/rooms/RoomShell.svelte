@@ -18,8 +18,7 @@
 
   interface Props extends HTMLAttributes<HTMLElement> {
     room: 'tent' | 'museum' | 'shop';
-    /** The heading (read out only), the canvas's name and its data attribute (the e2e's handle), the failure's line. */
-    title: string;
+    /** The canvas's name and its data attribute (the e2e's handle), the failure's line. */
     label: string;
     mark: string;
     failText: string;
@@ -46,7 +45,7 @@
     top?: HTMLElement;
     el?: HTMLElement;
   }
-  let { room, title, label, mark, failText, failed, finger, camera, backShown = true, onback, wide = false, end, reset, onreset, hint, untilPan = false,
+  let { room, label, mark, failText, failed, finger, camera, backShown = true, onback, wide = false, end, reset, onreset, hint, untilPan = false,
     onresize, under, children, gen, canvas = $bindable(), top = $bindable(), el = $bindable(), ...rest }: Props = $props();
 
   // bare: one finger's tap (no other down meanwhile) brings the chrome back, the room told it was cancelled (no walk)
@@ -96,7 +95,6 @@
 
 <svelte:window onkeydown={(e) => void (shot.bare && e.key === 'Escape' && (shot.bare = false))} />
 <main class="room-shell" class:bare={shot.bare} bind:this={el} data-exact-taps data-bare={shot.bare || undefined} {...rest}>
-  <h1 class="sr-only">{title}</h1>
   {#key gen}<canvas bind:this={canvas} class="room" {...{ [mark]: '' }} onpointerdown={fingerOf.down} onpointermove={fingerOf.move} onpointerup={fingerOf.up}
     onpointercancel={fingerOf.cancel} onwheel={camera.wheel} {@attach camera.attach} aria-label={label}></canvas>{/key}
   {@render under?.()}

@@ -150,8 +150,7 @@
 
 {#if view && me}
   <main class="island" class:covered={ui.overlay} style:--news-lift={news && newsH ? `calc(${newsH}px + var(--gap) + 4px)` : null}>
-    <h1 class="sr-only">{t('app.name')}</h1>
-    <!-- DOM order = focus / VoiceOver order = the visual order: the heading, today's ベル, the health button beside it, the scene (trees,
+    <!-- DOM order = focus order = the visual order: today's ベル, the health button beside it, the scene (trees,
          villagers), then しずえ's box at the bottom. All are absolutely placed, so the order costs no layout; the stacking
          comes from the --z-* scale (tokens.css). -->
     <Hud today={view.wallet.today} balance={view.wallet.balance} bind:panelOpen bind:settingsOpen {later} />
