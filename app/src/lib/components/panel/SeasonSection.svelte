@@ -3,7 +3,7 @@
   // `pref weatherMode` in the record: the last anyone set, the guest too). An event (Halloween, the fireworks, a
   // birthday…), a season, the weather and the time of day, each 自動 (the real day's) or a forced value; the island's
   // finds, critters and ベル stay the real day's. 天気's 自動 is Tokyo's real sky by the hour (what it is now and the
-  // data's credit under it), ゲーム the island's seeded days, 晴れ / 雨 / 雪 a forced look. Folded to one row (自動, or
+  // data's credit under it), ゲーム the island's seeded days, 晴れ / 雨 / 雪 / 大雪 a forced look. Folded to one row (自動, or
   // what's forced: 「ハロウィン · 冬」, and a chevron: aria-expanded, Purchases' grow); 自動に戻す stays in that row while
   // anything is forced and sets everything back, for everyone.
   import { roving } from '../ui/roving.ts';

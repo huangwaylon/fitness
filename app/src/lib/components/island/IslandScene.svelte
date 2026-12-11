@@ -33,7 +33,7 @@
   import { useFlowers } from './flowers.svelte.ts';
   import Particles from './Particles.svelte';
   import { raining, weather } from './weatherNow.svelte.ts';
-  import { WET } from '#lib/world/weather.ts';
+  import { WET, isSnow } from '#lib/world/weather.ts';
   import type SceneTaps from './SceneTaps.svelte';
   import type Talk from './Talk.svelte';
   import type Says from './Says.svelte';
@@ -1175,7 +1175,7 @@
       {#if nhEvent?.id === 'halloween' && HalloweenC}<HalloweenC scene={sceneEl} night={nhEvent.night} />{/if}
       {#if bday.length && BirthdayC}<BirthdayC {view} people={bday} date={today} />{/if}
       {#if (wedding.arch || wedding.day) && WeddingC}<WeddingC arch={wedding.arch} day={wedding.day} date={wedding.date} />{/if}
-      <Particles {season} {foliage} {tod} quiet={asleepNow} festival={ev.cherry || ev.maple} snowing={weather.sky === 'snow'} />
+      <Particles {season} {foliage} {tod} quiet={asleepNow} festival={ev.cherry || ev.maple} snowing={isSnow(weather.sky)} />
     </div>
   </div>
 </div>

@@ -251,8 +251,9 @@ Dec 24.
 
 ### Weather
 `world/weather.ts`, relay `src/weather.ts`: Tokyo's real hourly weather ([backend](backend.md#the-real-weather)) or the
-seeded day, same on every phone. **The switch** (設定 → 季節 → 天気): 自動 / ゲーム island-wide; 晴れ / 雨 / 雪 force
-the look only. Winter rain is snow; event nights stay fine; rain critters and shooting stars follow it.
+seeded day, same on every phone. **The switch** (設定 → 季節 → 天気): 自動 / ゲーム island-wide; 晴れ / 雨 / 雪 / 大雪
+force the look only. Winter rain is snow, a downpour heavy snow (NH's 大雪: ~2× flakes, greyer, hazier; snow for every
+rule; seeded ~half, Dec 24–30 most); event nights stay fine; rain critters and shooting stars follow it.
 
 ### Trees
 `island/FruitTree.svelte`, `world/fruitDay.ts`: one per person, four fruits filling toward the goals; a met fruit falls

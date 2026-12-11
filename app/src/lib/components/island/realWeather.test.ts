@@ -50,11 +50,11 @@ describe('the real sky', () => {
     expect(got).toEqual([null, null, null, null, 'rain', 'rain']);
   });
 
-  it('winter (December 11 – February 24): real rain falls as snow; either side of it rain stays rain', () => {
+  it('winter (December 11 – February 24): real rain falls as snow, a downpour as heavy snow; either side of it rain stays rain', () => {
     const at = (d: string) => sky(all(tokyo(d), 'r'), tokyo(d));
     const heavy = (d: string) => sky(all(tokyo(d), 'h'), tokyo(d));
     expect(['2026-12-10', '2026-12-11', '2027-01-15', '2027-02-24', '2027-02-25'].map(at)).toEqual(['rain', 'snow', 'snow', 'snow', 'rain']);
-    expect([heavy('2027-01-15'), heavy('2027-03-01')]).toEqual(['snow', 'heavy']);
+    expect([heavy('2027-01-15'), heavy('2027-03-01')]).toEqual(['heavy-snow', 'heavy']);
     expect([snowSeason('2026-12-11'), snowSeason('2027-02-24'), snowSeason('2027-02-25'), snowSeason('2026-12-10')]).toEqual([true, true, false, false]);
   });
 

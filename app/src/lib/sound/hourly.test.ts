@@ -100,6 +100,9 @@ describe('ambience', () => {
     expect(ids(21, 10, 'rain')).not.toContain('crickets');
     expect(ids(13, 8, 'rain')).not.toContain('cicadas');
     expect(ids(13, 1, 'snow')).toEqual(['waves', 'wind']);
+    // heavy snow: the wind louder
+    const wind = (heavy: boolean) => ambientFor(13, 1, 'snow', { heavy }).find((l) => l.id === 'wind')!.gain;
+    expect(wind(true)).toBeGreaterThan(wind(false));
   });
   it('every layer stays soft', () => {
     for (const l of ambientFor(6, 8, 'sunny')) expect(l.gain).toBeLessThanOrEqual(0.55);

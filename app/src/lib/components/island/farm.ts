@@ -12,7 +12,7 @@ import type { Who } from '#lib/types.ts';
 import { world } from '#lib/store/world.svelte.ts';
 import { weather } from './weatherNow.svelte.ts';
 import { liveWater } from './farmLive.svelte.ts';
-import { isRain } from '#lib/world/weather.ts';
+import { isRain, isSnow } from '#lib/world/weather.ts';
 
 /** A ripe pumpkin's colour (visual only: the item is カボチャ), seeded by its plot and ripe time so every phone draws
  *  the same and each regrow draws anew: orange, yellow, white or green, 8:5:4:3. */
@@ -83,6 +83,6 @@ type FarmRows = Parameters<typeof farmOfState>[0] & Parameters<typeof wetOf>[0];
  *  (before the record's wet row comes). Reactive on the weather and the live waterings. */
 export function farmNow(s: FarmRows): { farm: Farm; now: number; wet: WetDay } {
   const now = world.now(), rows = wetOf(s), today = localDateAt(now);
-  const sky = isRain(weather.sky) || weather.sky === 'snow';
+  const sky = isRain(weather.sky) || isSnow(weather.sky);
   return { farm: withLive(farmOfState(s), liveWater(), now), now, wet: sky ? (d) => d === today || rows(d) : rows };
 }

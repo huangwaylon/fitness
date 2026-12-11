@@ -15,7 +15,7 @@ async function open(page: Page, q: string, sound = false) {
   await islandUp(page);
 }
 
-type Precip = { kind: string | null; sky: string; level: number; meshes: string[]; rings: { flat: number } | null };
+type Precip = { kind: string | null; sky: string; level: number; drawn: number; meshes: string[]; rings: { flat: number } | null };
 /** What falls in the 3D island now (precip.ts PrecipState), once the island is up. */
 const precip = (page: Page) => page.evaluate(() => (window as unknown as { __world3d?: { precip(): Precip | null } }).__world3d?.precip() ?? null);
 
@@ -54,7 +54,7 @@ for (const [w, h] of [[390, 844], [320, 568]] as const)
     });
 
     // (at 320 the snow and the fog only, with their controls clear: the others show as at 390, nothing over a control)
-    test(w === 390 ? 'a downpour, snow, the rainbow, the fog and the aurora' : 'snow and the fog, under every control', async ({ page }) => {
+    test(w === 390 ? 'a downpour, snow, heavy snow, the rainbow, the fog and the aurora' : 'snow and the fog, under every control', async ({ page }) => {
       if (w === 390) {
         await open(page, 'date=2026-06-10T14:00&weather=heavy');
         await expect.poll(() => precip(page)).toMatchObject({ kind: 'rain', sky: 'heavy' });
@@ -62,6 +62,17 @@ for (const [w, h] of [[390, 844], [320, 568]] as const)
       await open(page, 'date=2027-01-12T10:00&weather=snow');
       await expect.poll(() => precip(page)).toMatchObject({ kind: 'snow', sky: 'snow', meshes: ['precip:snow'] });
       await controlsClear(page);
+      if (w === 390) {
+        // heavy snow: the same one mesh, about twice the flakes, a greyer sky and the far haze
+        const snow = (await precip(page))!.drawn;
+        await expect(page.locator('.haze')).toHaveCount(0);
+        await open(page, 'date=2027-01-12T10:00&weather=heavy-snow');
+        await expect.poll(() => precip(page)).toMatchObject({ kind: 'snow', sky: 'heavy-snow', meshes: ['precip:snow'] });
+        expect((await precip(page))!.drawn).toBeGreaterThanOrEqual(1.8 * snow);
+        await expect(page.locator('.overcast[data-sky="heavy-snow"]')).toHaveCount(1);
+        await expect(page.locator('.haze')).toBeVisible();
+        await controlsClear(page);
+      }
       if (w === 390) {
         await open(page, 'date=2026-06-10T16:30&weather=rainbow');
         await expect(page.locator('.rainbow')).toBeVisible();
@@ -93,7 +104,7 @@ test.describe('the day itself', () => {
     // (the precip meshes' own draws in the last frame drawn (__world3d.precipCalls): the frame's total moved with a
     // critter, a visitor or a model loading between the frames compared, the drawn smoke's most flaky test)
     const calls = () => page.evaluate(() => (window as unknown as { __world3d: { precipCalls(): number } }).__world3d.precipCalls());
-    for (const [q, n] of [['date=2026-06-10T11:00&weather=rain', 2], ['date=2027-01-12T10:00&weather=snow', 1]] as const) {
+    for (const [q, n] of [['date=2026-06-10T11:00&weather=rain', 2], ['date=2027-01-12T10:00&weather=snow', 1], ['date=2027-01-12T10:00&weather=heavy-snow', 1]] as const) {
       await open(page, q);
       await expect.poll(() => precip(page).then((p) => p?.meshes.length), { timeout: 30_000 }).toBe(n);
       await expect.poll(calls, { timeout: 30_000 }).toBe(n);

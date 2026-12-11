@@ -12,14 +12,14 @@ const pickMany = <T>(f: (r: () => number) => T, n = 4000) => {
 describe('critters by the weather', () => {
   it('the coelacanth comes only in rain or snow', () => {
     expect(oddsAt(FISH.coelacanth, 6, 12)).toBe(0);
-    for (const sky of ['rain', 'heavy', 'snow'] as const) expect(oddsAt(FISH.coelacanth, 6, 12, sky)).toBeGreaterThan(0);
+    for (const sky of ['rain', 'heavy', 'snow', 'heavy-snow'] as const) expect(oddsAt(FISH.coelacanth, 6, 12, sky)).toBeGreaterThan(0);
     expect(pickMany((r) => pickFish(6, 12, r, 'clear'))).not.toContain('coelacanth');
     expect(pickMany((r) => pickFish(6, 12, r, 'rain'))).toContain('coelacanth');
   });
 
   it('the snail only in the rain (not in snow)', () => {
     expect(oddsAt(BUGS.snail, 6, 12)).toBe(0);
-    expect(oddsAt(BUGS.snail, 6, 12, 'snow')).toBe(0);
+    expect([oddsAt(BUGS.snail, 6, 12, 'snow'), oddsAt(BUGS.snail, 6, 12, 'heavy-snow')]).toEqual([0, 0]);
     expect(oddsAt(BUGS.snail, 6, 12, 'heavy')).toBeGreaterThan(0);
     expect(pickMany((r) => pickBug(6, 12, r, 'rain'))).toContain('snail');
   });
@@ -32,6 +32,7 @@ describe('critters by the weather', () => {
     const inRain = pickMany((r) => pickBug(6, 12, r, 'rain'));
     for (const k of dry) expect(inRain.has(k)).toBe(false);
     expect(oddsAt(BUGS.damselfly, 1, 12, 'snow')).toBeGreaterThan(0);
+    expect(oddsAt(BUGS.damselfly, 1, 12, 'heavy-snow')).toBe(oddsAt(BUGS.damselfly, 1, 12, 'snow'));
   });
 
   it('a shaken bush lets nothing out in the rain', () => {

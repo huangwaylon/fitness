@@ -7,8 +7,8 @@
   // a downpour clears (16:00–17:00, brightest at half past, now and then double) and the aurora on a winter night;
   // `stage` (inside the stage, the whole viewport, fixed while the island scrolls under it: over the time-of-day tint
   // and every world thing, under the scenery taps and every control): the wet day's darker tint over the ground (from
-  // the horizon down) and the morning fog (a haze and two drifting banks), over sky and ground. Screen space, never
-  // bent by the log. Transform and opacity only; paused with the scene (data-paused / data-covered). Nothing to tap.
+  // the horizon down), heavy snow's haze over the far ground and the morning fog (a haze and two drifting banks), over
+  // sky and ground. Screen space, never bent by the log. Transform and opacity only; paused with the scene (data-paused / data-covered). Nothing to tap.
   // The rain and the snow are the 3D island's, in the world (world3d/precip.ts), with the same fade.
   // A change of sky while the island is on screen (the real weather's hour turning) fades: the grey sky and its tint
   // come in and go out over a minute (a CSS opacity transition, nothing per frame); from one grey sky to another the
@@ -23,7 +23,7 @@
   /** A first grey sky this long into the page's life came with a change (the lazy chunk loaded for it): it fades in. */
   const OPENING_MS = 20_000;
   /** The overcast's strength by sky. */
-  const OVERCAST: Record<Exclude<Sky, 'clear'>, number> = { cloudy: 0.5, rain: 0.94, heavy: 0.95, snow: 0.9 };
+  const OVERCAST: Record<Exclude<Sky, 'clear'>, number> = { cloudy: 0.5, rain: 0.94, heavy: 0.95, snow: 0.9, 'heavy-snow': 0.95 };
   const late = typeof performance !== 'undefined' && performance.now() > OPENING_MS && weather.sky !== 'clear';
   /** The sky whose layers are drawn (it stays through a fade out) and how far in they are (0 … 1). */
   let shown = $state<Sky>(weather.sky);
@@ -85,6 +85,7 @@
   {#if sky !== 'clear'}
     <div class="wet" class:fading data-sky={sky} aria-hidden="true" style:--sky-h="{skyH}px" style:--wet={WET[sky][0]} style:opacity={WET[sky][1] * level}></div>
   {/if}
+  {#if sky === 'heavy-snow'}<div class="haze" class:fading aria-hidden="true" style:opacity={level}></div>{/if}
   {#if weather.fog}
     <div class="fog" aria-hidden="true"><i class="bank b1"></i><i class="bank b2"></i></div>
   {/if}
@@ -100,6 +101,7 @@
   .overcast[data-sky='cloudy'] { --oc-top: #A9B2BF; --oc-hz: #D3D8DF; }
   .overcast[data-sky='heavy'] { --oc-top: #7E8999; --oc-hz: #AEB7C3; }
   .overcast[data-sky='snow'] { --oc-top: #B7C1CE; --oc-hz: #E2E7EE; }
+  .overcast[data-sky='heavy-snow'] { --oc-top: #A2ADBB; --oc-hz: #D5DBE3; }
   /* a change of sky on screen: in and out over a minute (FADE_MS) */
   .fading { transition: opacity 60s linear; }
   :global([data-tod='dusk']) .overcast { --oc-top: #8E8A9E; --oc-hz: #C2B9BE; }
@@ -132,13 +134,15 @@
 
   /* ---- the stage (the whole viewport; the fog under the scenery taps and every control: the stage's own tokens,
      IslandScene) ---- */
-  .wet, .fog { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .wet, .fog, .haze { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   /* the wet day's darkening (weather.ts WET): over the 3D island's ground and sea, under the overlays (no z-index: they
      stand over it), fading out up the sky from the horizon (no edge: the overcast greys the sky). A gradient, not a mask: WebKit drops the multiply of a
      masked layer over the canvas (it drew a pale veil) */
   .wet { mix-blend-mode: multiply; background: linear-gradient(transparent calc(var(--sky-h) - 70px), var(--wet) calc(var(--sky-h) - 16px)); }
   /* NH's soft morning haze (the user: "morning fog is too strong"): the far end (the top of the view) softened, the
      near and middle island clear; two light banks drifting over the far half */
+  /* heavy snow's: the far end (the top of the view) whitened, softer than the fog, static */
+  .haze { z-index: var(--z-fog); background: linear-gradient(180deg, #EEF1F5a0 0%, #EEF1F560 18%, #EEF1F520 38%, #EEF1F500 55%); }
   .fog { z-index: var(--z-fog); background: linear-gradient(180deg, #F4F6F8c0 0%, #F4F6F880 20%, #F4F6F830 42%, #F4F6F800 62%); opacity: .7; }
   .bank {
     position: absolute; width: 90%; height: 26%; border-radius: 50%;

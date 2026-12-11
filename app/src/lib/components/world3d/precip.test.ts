@@ -2,20 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { BOX, COUNTS, FADE_MS, GROUPS, createPrecip, drawnOf, groupAlpha, lookOf, particleAt, stepLevel, wrapIn } from './precip.ts';
 
 describe('precip.ts: the rain and the snow in 3D', () => {
-  it('maps each sky to what falls: nothing fine or cloudy; a downpour denser, quicker, longer and stronger than rain; snow slow', () => {
+  it('maps each sky to what falls: nothing fine or cloudy; a downpour denser, quicker, longer and stronger than rain; snow slow, heavy snow about twice as dense', () => {
     expect([lookOf('clear'), lookOf('cloudy')]).toEqual([null, null]);
-    const rain = lookOf('rain')!, heavy = lookOf('heavy')!, snow = lookOf('snow')!;
-    expect([rain.kind, heavy.kind, snow.kind]).toEqual(['rain', 'rain', 'snow']);
+    const rain = lookOf('rain')!, heavy = lookOf('heavy')!, snow = lookOf('snow')!, deep = lookOf('heavy-snow')!;
+    expect([rain.kind, heavy.kind, snow.kind, deep.kind]).toEqual(['rain', 'rain', 'snow', 'snow']);
     const bad: string[] = [];
     for (const k of ['density', 'alpha', 'speed', 'len', 'tilt', 'rings'] as const) if (!(heavy[k] > rain[k])) bad.push(`heavy ${k} ${heavy[k]} ≤ rain ${rain[k]}`);
     // subtle: faint streaks, a modest count (NH's), flakes soft and slow
     if (!(rain.alpha <= 0.35 && heavy.alpha <= 0.4)) bad.push(`alpha ${rain.alpha} ${heavy.alpha}`);
     if (!(snow.speed < rain.speed / 10)) bad.push(`snow speed ${snow.speed}`);
-    if (snow.rings !== 0) bad.push('snow rings');
+    if (snow.rings !== 0 || deep.rings !== 0) bad.push('snow rings');
+    // heavy snow: a little bigger and quicker, still a drift
+    if (!(deep.speed > snow.speed && deep.speed < rain.speed / 10 && deep.size[1] > snow.size[1] && deep.size[1] < 1.25 * snow.size[1])) bad.push(`heavy snow ${deep.speed} ${deep.size}`);
     const n = (k: 'rain' | 'snow') => COUNTS[k].reduce((a, b) => a + b, 0);
-    if (n('rain') > 1500 || n('snow') > 700) bad.push(`counts ${n('rain')} ${n('snow')}`);
+    // (the flakes' set no more than a downpour's streaks: the same budget)
+    if (n('rain') > 1500 || n('snow') > 1400) bad.push(`counts ${n('rain')} ${n('snow')}`);
     if (!(drawnOf(rain) >= 800 && drawnOf(rain) < drawnOf(heavy) && drawnOf(heavy) === n('rain'))) bad.push(`drawn ${drawnOf(rain)} ${drawnOf(heavy)}`);
     if (drawnOf(snow) < 400 || drawnOf(snow) > 700) bad.push(`snow drawn ${drawnOf(snow)}`);
+    if (!(drawnOf(deep) === n('snow') && drawnOf(deep) >= 1.8 * drawnOf(snow) && drawnOf(deep) <= 2 * drawnOf(snow))) bad.push(`heavy snow drawn ${drawnOf(deep)}`);
     expect(bad).toEqual([]);
   });
 

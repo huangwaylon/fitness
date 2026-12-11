@@ -4,7 +4,8 @@
 //            camera moves), denser and quicker in a downpour; small soft rings where drops land on flat ground and on
 //            the water, sparse;
 //   snow     soft round flakes drifting down slowly, swaying, of mixed sizes, the big ones blurrier (a depth blur); they
-//            settle nowhere (the ground is snowy already in winter).
+//            settle nowhere (the ground is snowy already in winter); heavy snow about twice as many, a little bigger
+//            and quicker (plain snow is about half the set: the same one draw call).
 // Battery first: ONE draw call an effect (the streaks, the rings, the flakes: each one instanced mesh, set up once), the
 // motion all in the vertex shader from a time uniform: nothing per particle on the CPU, nothing made a frame. Each
 // particle has a fixed seed: its place in a box (and its speed, size, sway); the box follows the camera's view and
@@ -31,7 +32,7 @@ import { lampFog } from './lights.ts';
 
 /** What falls: none, rain (light, or a downpour), snow. */
 type PrecipKind = 'rain' | 'snow';
-type Sky = 'clear' | 'cloudy' | 'rain' | 'heavy' | 'snow';
+type Sky = 'clear' | 'cloudy' | 'rain' | 'heavy' | 'snow' | 'heavy-snow';
 
 /** A fade in or out over this (ms: Weather.svelte's FADE_MS). */
 export const FADE_MS = 60_000;
@@ -47,7 +48,7 @@ export const GROUPS = [
   { scale: 1 / 3, zoom: [2.1, 2.7] }
 ] as const;
 /** The particles a kind has (each group's), set once. */
-export const COUNTS: Record<PrecipKind, readonly [number, number, number]> = { rain: [760, 440, 300], snow: [330, 210, 140] };
+export const COUNTS: Record<PrecipKind, readonly [number, number, number]> = { rain: [760, 440, 300], snow: [630, 400, 270] };
 /** The rings' pool (its two groups: the widest zoom's, and a smaller one fading in as a pinch goes in). */
 const RING_COUNTS = [64, 36] as const;
 
@@ -65,13 +66,14 @@ interface PrecipLook {
   sway: number;
   rings: number;
 }
-const LOOKS: Record<'rain' | 'heavy' | 'snow', PrecipLook> = {
+const LOOKS: Record<Exclude<Sky, 'clear' | 'cloudy'>, PrecipLook> = {
   rain: { kind: 'rain', density: 0.6, alpha: 0.32, speed: 640, len: 30, size: [0, 0], tilt: 0.12, width: 1.1, sway: 0, rings: 0.55 },
   heavy: { kind: 'rain', density: 1, alpha: 0.38, speed: 860, len: 44, size: [0, 0], tilt: 0.2, width: 1.3, sway: 0, rings: 1 },
-  snow: { kind: 'snow', density: 1, alpha: 0.85, speed: 42, len: 0, size: [2.6, 6.8], tilt: 0.05, width: 0, sway: 9, rings: 0 }
+  snow: { kind: 'snow', density: 0.52, alpha: 0.85, speed: 42, len: 0, size: [2.6, 6.8], tilt: 0.05, width: 0, sway: 9, rings: 0 },
+  'heavy-snow': { kind: 'snow', density: 1, alpha: 0.88, speed: 50, len: 0, size: [3, 7.6], tilt: 0.08, width: 0, sway: 10, rings: 0 }
 };
 /** What falls from a sky (null: nothing: fine or cloudy). */
-export const lookOf = (sky: Sky): PrecipLook | null => (sky === 'rain' || sky === 'heavy' || sky === 'snow' ? LOOKS[sky] : null);
+export const lookOf = (sky: Sky): PrecipLook | null => (sky === 'clear' || sky === 'cloudy' ? null : LOOKS[sky]);
 /** How many particles a look draws (of its kind's set count): the share by its density. */
 export const drawnOf = (l: PrecipLook): number => Math.round(COUNTS[l.kind].reduce((a, b) => a + b, 0) * l.density);
 
