@@ -27,8 +27,9 @@ With no frame drawn, the World steps itself every 90 ms (`simTick`); at rest the
 
 - `plan` (`scripts/e2e-changed.ts`, `e2e-flakes.ts`, `e2e-shards.ts`); `checks` (`check`, `knip`, quarantine owners,
   docs-check, vitest); `e2e-gate` ×12 (every Chromium logic test, no `@render|@quarantine`, on `scripts/serve-build.ts`,
-  split by `e2e/timings.json`; shard 1's build is the `site` artifact); `e2e-webkit` (the WebKit lane, below). ~7 min;
-  15 of the account's 20 runners (a pull request's shards 4 at a time).
+  split by `e2e/timings.json`; shard 1's build is the `site` artifact); `e2e-webkit` (the WebKit lane, below);
+  `e2e-pub` (the friends' viewer, `npm run e2e:pub`: its own build, WebKit, ~2 min). ~7 min; 16 of the account's 20
+  runners (a pull request's shards 4 at a time).
 - `deploy` (`scripts/deploy-gate.ts`): `site` to Pages, then the live URL must serve it with its CSP within 6 min, else
   **Deploy not served**. Before it: `deploy-order.ts` (never older over newer), `deploy-keep.ts` (older hashed files, 3 days, ≤ 3,000),
   `relay-first.ts` (≤ 15 min for the relay). `contract/compat.test.ts` pins `LIVE_V`, `LIVE_VS`, `ROOM_PROTOCOL` per `COMPAT`.
@@ -37,9 +38,15 @@ Other workflows (none gates a deploy):
 
 | Workflow | When | What |
 |---|---|---|
-| *e2e logic full* (`e2e-logic-full.yml`) | after each deploy | `e2e-render` (advisory); `coverage` (`contract/`, `sync/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`); `timings` (`npm run e2e:timings`); `e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its own build) |
+| *e2e logic full* (`e2e-logic-full.yml`) | after each deploy | `e2e-render` (advisory); `coverage` (`contract/`, `sync/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`); `timings` (`npm run e2e:timings`) |
 | *e2e WebKit* (`e2e-webkit.yml`) | 07:00 and 19:00 Tokyo (its-bot dispatches; the schedule is the backstop), on demand | every logic test in macOS WebKit (5 shards × 2 workers, 60 s a test, one Linux build); a shard the macOS pool never started runs once more after the rest; red → the `Ops: flake: webkit tier` issue |
 | *e2e flake hunt* (`e2e-flake-hunt.yml`) | nightly | WebKit as an iPhone 15, logic tier ×3, no retries; failures to the `flake` issue (`scripts/flake-why.ts`) |
+
+What runs only after a deploy, and why: `e2e-render` needs real GL (advisory); `coverage` measures the suite, not the
+shipped code (instrumented vitest, 3–5.5 min: a 17th runner or a longer `checks`); `timings` reads the gate's own
+results; *e2e WebKit* and the hunt are the gate's tests in other engines and repeats. Any other suite that tests
+shipped code runs in the gate, the viewer's `e2e-pub` too (outside it, a change to a shared component
+was red only after its deploy).
 
 By hand, *e2e WebKit* with `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts those tests alone (no retries, no issue);
 `-f runner=linux` runs Linux WebKit (the gate lane's, its quarantine run too).
@@ -89,7 +96,8 @@ WebGL after a test with sound: one worker per test.
    a heading and its citations together). Steps: `scripts/verify.ts` header.
    - `.githooks/pre-push` runs it (`scripts/verifyPlan.ts`: nothing for a verified tree; > 50 MB of new blobs needs
      `BIG_PUSH=1`), plus the push's e2e (`scripts/verifyE2e.ts`: changed specs and those named after changed files,
-     ~3 min, logic mode, Chromium and WebKit, no retry; `SKIP_E2E=1` skips).
+     ~3 min, logic mode, Chromium and WebKit, no retry; `SKIP_E2E=1` skips). Not the viewer's (`npm run e2e:pub`, ~10 s
+     after its build): the gate runs it; run it by hand when touching `src/pub/` or a component it shares.
    - The heavy steps go to mbp3 when `~/.local/bin/mbp3-run` answers; mbp3 is off, so all of it runs on this Mac.
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
 3. `npm run push`: rebases and pushes, again if main moved; refused while main's newest finished gate is red (fix it,

@@ -1,4 +1,4 @@
-# After the deploy: the drawn smoke, the unit tests' coverage floors, the friends' viewer and the gate's test times, on
+# After the deploy: the drawn smoke, the unit tests' coverage floors and the gate's test times, on
 # the deployed commit, after each green *Deploy UI* push run and on demand (docs/ops/testing.md "CI"). Never holds a
 # deploy back, so a failure is red: the next push's. (The Chromium logic tier itself is the gate since 2026-12-10.)
 name: e2e logic full
@@ -73,26 +73,6 @@ jobs:
         run: npx playwright test --project=chromium --grep "@render|@smoke" --grep-invert "@quarantine"
       - if: failure() && steps.e2e.outcome == 'failure'
         run: node scripts/e2e-report.ts playwright-results.json "Failed in the drawn smoke (e2e-render)" >> "$GITHUB_STEP_SUMMARY"
-
-  # The friends' trail viewer (docs/sharing.md "The viewer"): its own build and suite (npm run e2e:pub, WebKit, the relay
-  # mocked), on the deployed commit: the umeway site builds its nightly publish from that commit, so a red here is
-  # fixed before the friends' page takes it. Not in the deploy gate (the app's deploy doesn't ship it).
-  e2e-pub:
-    needs: go
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-          ref: ${{ needs.go.outputs.sha }}
-      - uses: ./.github/actions/node-app
-        with:
-          playwright: webkit
-      - run: npm run e2e:pub
 
   # The gate's test times (its shards' `timings-*`) folded into e2e/timings.json (the `e2e-timings` artifact) and the
   # shards' spread. Red when the committed times are stale against the tests (e2e-shards.ts check). After a deploy

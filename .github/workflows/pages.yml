@@ -225,11 +225,37 @@ jobs:
       - if: failure() && steps.e2e.outcome == 'failure'
         run: node scripts/e2e-report.ts playwright-results.json "Failed in the gate's WebKit lane" >> "$GITHUB_STEP_SUMMARY"
 
+  # The friends' viewer (docs/sharing.md "The viewer"): its own build of app/ code and suite (`npm run e2e:pub`, WebKit,
+  # the relay mocked; ~2 min beside the shards' ~6). It shares the app's components (the calendar board, the trails'
+  # map) and the umeway site builds main nightly: a change that breaks it is red in its own push's gate, not after.
+  e2e-pub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          # (the umeway checkout's files: static/ but the viewer's two folders)
+          sparse-checkout: |
+            /*
+            !/app/static/
+            /app/static/hiking/
+            /app/static/travel/
+            !/english-captions/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/node-app
+        with:
+          playwright: webkit
+      - run: npm run e2e:pub
+
   # Once the gate is green, `site` to Cloudflare Pages (secrets: docs/ops/runbook.md §1): `needs` every gate job
   # (`always()`, so a red one is reported here, not skipped), then scripts/deploy-gate.ts on their results, before
   # anything is fetched.
   deploy:
-    needs: [plan, checks, e2e-gate, e2e-webkit]
+    needs: [plan, checks, e2e-gate, e2e-webkit, e2e-pub]
     if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     # (the relay guard's 15 at most, the deploy's own and its 6-min served check)
@@ -282,7 +308,7 @@ jobs:
       # of the gate's jobs (a job added to `needs` and not here is red).
       - if: steps.ready.outputs.go == 'true'
         env:
-          GATE: plan,checks,e2e-gate,e2e-webkit
+          GATE: plan,checks,e2e-gate,e2e-webkit,e2e-pub
           NEEDS: ${{ toJSON(needs) }}
         run: |
           printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
