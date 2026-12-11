@@ -329,19 +329,24 @@ seeded, shared; first finds go in the ずかん.
 yesterday by anyone is 1 in 4 a hybrid today (`hybridFor`, seeded, the same on every phone), greeted once per phone.
 
 ### Snowballs
-`world/snowball.ts`, `island/snowballs.svelte.ts`: winter only, two shared balls a day on snowy grass. A tap kicks a
-small one (< 0.45) in place; touching one, a tap beyond pushes it along the walk (a push that can't move walks), growing
-on snow, shrinking off it; it slides along what's in its way (stops in a corner: a kick there takes the turn that rolls farthest,
-a short kick bounces back), breaks in water or off a drop, back in 10 min or after a building. Pushed into the
-other they stack (`island/snowboys.svelte.ts`): the record's `snowboy`, the larger the body; perfect = both ≥ 85, head
-80–95 %. He melts in 4 days. A perfect one (or your first) gives a large snowflake (125 かいがら), and talking to him
-the 3 days after, one a day each (`sf:<who>:b|t`). A perfect one also gives its builder NH's next Frozen piece they
-don't have (`tent/frozen.ts`: 12 in NH's order, a find in もようがえ from his day, his line names it; no crafting here, so
-the piece itself stands in for NH's DIY; a fold of the `snowboy` rows, no writes). The live `roll` and the island row's `snow` share the balls. **Throw**
-(`world/snowThrow.ts`, `island/snowThrow.svelte.ts`): a 420 ms still hold on another character (`world3d/gestures.ts`
-Hold; a hold where the tap would go elsewhere does nothing) lobs a ball from hand to chest over what's between
-(fishLine's sampling), any distance (0.5–1.2 s, higher the farther; 「あたらない…」 only when no arc clears); live
-`snow` (presence only, ≤ 1 / 700 ms); no VoiceOver path (the user, 12-11: not supported); しずえ says how once a phone.
+`world/snowball.ts`, `island/snowballs.svelte.ts`: winter only, two shared balls a day on snowy grass; the live `roll`
+and the island row's `snow` share them.
+- **Kick and push:** a tap kicks a small ball (< 0.45) in place. Touching a ball, a tap beyond it pushes it along the
+  walk (a push that can't move walks instead). It grows on snow and shrinks off it.
+- **Blocked:** it slides along what's in its way. In a corner it stops; a kick there takes the turn that rolls
+  farthest, and a short kick bounces back. It breaks in water or off a drop and comes back in 10 min or after a
+  building visit.
+- **Snowboy** (`island/snowboys.svelte.ts`): one ball pushed into the other stacks them, the larger as the body (the
+  record's `snowboy`). Perfect = both ≥ 85 and the head 80–95 % of the body. He stands his day and the next three,
+  melting.
+- **Gifts:** a perfect snowboy (or your first) gives a large snowflake (125 かいがら); a perfect one also one each for
+  talking to him on each of the next 3 days (`sf:<who>:b|t`). A perfect one gives its builder NH's next Frozen piece
+  they don't have (`tent/frozen.ts`: 12 in NH's order, a find in もようがえ from his day; his line names it). It stands
+  in for NH's DIY recipe (no crafting here) and is a fold of the `snowboy` rows, no writes.
+- **Throw** (`world/snowThrow.ts`, `island/snowThrow.svelte.ts`): a 420 ms still hold on another character
+  (`world3d/gestures.ts` Hold; a hold where a tap would act elsewhere does nothing) lobs a ball from hand to chest,
+  over what's between (fishLine's sampling), at any distance (0.5–1.2 s, higher the farther; 「あたらない…」 only when
+  no arc clears). Live `snow` (presence only, ≤ 1 / 700 ms). しずえ explains it once a phone.
 
 ### Pond
 `world/pondFish.ts`: fresh-water fish by where you cast; rare river fish (weight ≤ 0.4) stray into the pond at half

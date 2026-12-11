@@ -15,8 +15,7 @@ persisted queue; health data comes from each phone's Shortcut (`ingest`). Worker
 bits of their SHA-256 (a capability, never logged); read keyless (`GET /img/<id>`, `/himg/<id>`, a year's private
 cache), sent by `POST` with a key under a role's day cap. `food_img` (マイ食品: 384 px square, ≤ 64 KB, 100 a person,
 `IMG_DAY_MAX` 30); `hike_img` (トレイル's photos: ≤ 1600 px, ≤ 1 MB, 600 a person, `HIMG_DAY_MAX` 300). The person's
-cap reads `img_count` (a row per table and person, kept by every insert and the sweep); the 03:00 sweep drops rows no
-op names after an hour and recounts. `food_img` rides in the dump, `hike_img` in its own bundles
+cap reads `img_count`; the 03:00 sweep drops pictures no op names after an hour and recounts. `food_img` rides in the dump, `hike_img` in its own bundles
 ([runbook §6](ops/runbook.md#6-backups)).
 
 <a id="tabs"></a>
@@ -62,7 +61,7 @@ clock (`decor`, `board`, `food*`, `pack*`, `w*`) are refused past `AHEAD_MS` (a 
 | `snowboy` | `snow.ts` | [snowballs](design.md#snowballs): one a day (`sb-<d>`), the perfect verdict checked |
 | `fin_e`, `fin_t`, `fin_c`, `fin_b`, `fin_r` | `finance.ts` | [finance.md](finance.md#the-record): members only, `fin_b`, `fin_r` owner only (`FIN_AUDIENCE`) |
 
-<a id="pref"></a>**`pref`** `{key, value, person?}` (`PREF_KEYS`): cosmetic (`locale`, `villager*`, `look`, `menu*`,
+<a id="pref"></a>**`pref`** `{key, value, person?}` (`PREF_KEYS`): cosmetic (`locale`, `villager*`, `look`, `savedLooks`,
 `tentFavs`); goals (`goals.ts` GOALS; each person's own, else `forbidden`); the profile (`sex`, `birth`,
 [design](design.md#profile)), **locked**; island-wide `weatherMode`, `seasonLook`. A new type, key or field deploys the
 relay first. **The look** ([players.md](players.md), `contract/look.ts`): `look` (unset = いつもの) and `savedLooks`
@@ -118,16 +117,15 @@ off. `store/view.ts composeModel` shows queued events at once; かいがら is t
 rows. Its server-clock `now` is never before a row the phone holds (else an acked event's row, `addOwnRows`, reads as
 not yet made). Two tabs share the queue: a flush holds the `island.queue` Web Lock (where there is one; a hide's
 keepalive takes none); /money flushes only its `fin_*` events ([finance](finance.md#the-phone)). Callers overlapping a
-flush in `store/live.ts` wait for it and one trailing flush (its outcome shown once).
+flush (`store/live.ts`) wait for it and one trailing flush.
 
 <a id="live-sync"></a>
 ### When it syncs
 Launch, show (≤ every 30 s), a sync tap, `online`, and the relay's `changed` ([Push](#push)): flush, then fetch (a
 `welcome` whose `rec` is cached only flushes). Failed fetches retry (`FAIL_RETRY_MS`); a request caught by a hide is
 resent on return (`AGAIN_ON_RESUME`). One socket per device and tab (4002 replaces it); its backoff restarts only
-after one lived 30 s past its welcome (`STABLE_MS`: no reconnect a second against a relay that welcomes and drops); a
-ticket made across a re-pairing is remade under the new key. The kept outbox is read back through `parseClient`; a
-second tab's snapshot-cache save (meta read in the write's transaction) makes the next save rewrite every segment.
+after a socket lived 30 s past its welcome (`STABLE_MS`). A second tab's snapshot-cache save makes the next save
+rewrite every segment.
 
 <a id="the-record"></a>
 ## The record
@@ -143,8 +141,7 @@ second tab's snapshot-cache save (meta read in the write's transaction) makes th
   stepped by each op in its transaction, never below 0 (`hp`'s `h` is the phones' かいがら); `ledger_log` 60 days; `ledgercheck` at 03:00. `F|field` folds
   the `farm` rows (meta `farm|t6h` names the rules), sent when changed or `seq` ≠ the phone's `fseq`, and with every
   `farm` ack. A refused `farm` says its first op's reason; dropped ops log `farm.refused`.
-- **Snapshot size:** a year of three is ~50–100k rows (3–6 MB): paged, a page one merged read of both tables
-  (`storeRows.ts` rowsPage: the rows it sends and one more).
+- **Snapshot size:** a year of three is ~50–100k rows (3–6 MB), so it is paged (`storeRows.ts` rowsPage).
 - **Restore:** `/api` is `unavailable` until the restart; a new epoch ([runbook §6](ops/runbook.md#6-backups)).
 
 ## Live relay
@@ -197,10 +194,14 @@ may see); the phone refreshes after `PUSH_GATHER_MS`. Web Push for やること:
 only at a safe moment (`ui-state/update.svelte.ts`): back after 5 min away, before its first touch, nothing in hand;
 on a `COMPAT` break or a lost chunk also as it hides. A worker change must serve the previous build's page. Deploys
 keep older builds' hashed files 3 days (`scripts/deploy-keep.ts`). Navigations serve the cached shell, checked behind
-(`checkShell`; `SHELLS_KEPT`). Cache API: shells, audio, food data, English, fonts; IndexedDB
-(`blobCache.ts`): models, art, tiles, photos; the saved map areas their own (`lib/offline/store.ts`, `island-offline`:
-each file keyed by area and key, the record beside; the worker's `savedFile` first). A feature chunk gives up on the network after 10 s (`netFallback.ts`).
-What was shown once reads offline (`e2e/offline.spec.ts`); precache `scripts/load-budget.ts PRECACHE`.
+(`checkShell`; `SHELLS_KEPT`). Where things are kept:
+- Cache API: shells, audio, food data, English, fonts.
+- IndexedDB (`blobCache.ts`): models, art, tiles, photos.
+- The saved map areas: their own IndexedDB store (`lib/offline/store.ts`, `island-offline`); the worker reads it
+  first (`savedFile`).
+
+A feature chunk gives up on the network after 10 s (`netFallback.ts`). What was shown once reads offline
+(`e2e/offline.spec.ts`); precache cap `scripts/load-budget.ts PRECACHE`.
 
 ## Tests
 `relay/test/` (node:sqlite); the app's queue, cache, sync and store tests; `GOLDEN_UPDATE=1`; `npm run bench`
