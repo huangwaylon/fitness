@@ -132,7 +132,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **The font:** Zen Maru Gothic 500/700 as our own subsets (`scripts/font-subsets.ts`). Why: six files, not 160.
 - **Japanese first;** English per person (`pref locale`), lazy.
 - **Copy: spaced kana in the world, kanji in the sheets,** one spelling per term ([design](design.md#copy)).
-- **Light chrome only;** the 3D world keeps day and night. **Always animated,** no reduced-motion variants.
+- **Light chrome only;** the 3D world keeps day and night. **Always animated:** reduced motion only turns the sheets'
+  and levels' moves into a crossfade ([design](design.md#navigation)), and お金's spinner and swipe.
 - **No launch snapshot;** async shaders and fewer materials instead ([perf](ops/perf.md)).
 - **The island is arranged only in /editor** (desktop or iPhone); the game draws ≤ 30 fps, 12 idle. Why: fewer
   controls, a cooler phone.

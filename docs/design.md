@@ -1,8 +1,8 @@
 # Island Fund: design
 
-What the app is and how it behaves; backend [backend.md](backend.md), reasons [decisions.md](decisions.md), budgets
-[ops/perf.md](ops/perf.md). Numbers in `app/src/lib/config/rules.ts` and `contract/rules.ts` win over this doc; most
-files named here explain themselves in their header.
+What the app is and how it behaves. The backend is [backend.md](backend.md), the reasons
+[decisions.md](decisions.md), the budgets [ops/perf.md](ops/perf.md). Numbers in `app/src/lib/config/rules.ts` and
+`contract/rules.ts` win over this doc; most files named here explain themselves in their header.
 
 ## Product
 A two-player Animal Crossing (NH) style island for a couple in Tokyo (A and B, each with an iPhone and an Apple Watch)
@@ -13,8 +13,8 @@ person's wallet, spent on two treats. Japanese first, English per person.
   stand, weight, body fat %, BMI, lean mass) as `metrics` rows; a day's value is its latest row; no health number is
   typed. What the app sends: [backend.md "Events"](backend.md#events).
 - **Data out:** the static PWA fetches raw rows and computes every number on the phone (`lib/model/`, pure).
-- **Principles:** zero required taps a day; both see all data; only opt-in notifications; one reduced-motion variant
-  ([Navigation](#navigation)'s), none elsewhere.
+- **Principles:** zero required taps a day; both see all data; only opt-in notifications; reduced motion only for the
+  sheets and levels ([Navigation](#navigation)) and お金.
 
 Code map: [architecture.md](architecture.md#code-layout) (`deps.test.ts` enforces import direction). Helpers: `lazy`
 (`ui-state/reload.ts`), `quiet()` (`lib/quiet.ts`), `lib/math.ts`, `staticUrl()`, last-writer-wins maps
@@ -22,9 +22,10 @@ Code map: [architecture.md](architecture.md#code-layout) (`deps.test.ts` enforce
 features import it, not each other.
 
 ## Simplicity rules
-No app tab bar: 島, the health popup and the menu's sheets. One focal point per screen; a number in full in one place,
-elsewhere a doorway to it. Per screen ≤ 40 Japanese characters of non-numeric text, 3 cards, 5 rows a card, one しずえ
-line (≤ 16 characters) only with news; trip guides excepted.
+- No app tab bar: 島, the health popup and the menu's sheets.
+- One focal point per screen. A number shows in full in one place; elsewhere it is a doorway to that place.
+- Per screen: ≤ 40 Japanese characters of non-numeric text, 3 cards, 5 rows a card, one しずえ line (≤ 16 characters)
+  only with news. Trip guides are exempt.
 
 ## Screens
 
@@ -33,18 +34,23 @@ The HUD row, a sync chip only when sync fails, the 3D scene ([World](#world)), �
 scrolls まえ → おく, two pinch-zoom, a tap on empty ground walks.
 
 - **HUD row** (top-right, `--hud-top`): [やること's disc](todo.md#the-disc-and-the-peek) (only when due), health, menu.
-- **Menu** (`island/HudMenu.svelte`, `ui-state/menuGrid.ts`): the leaf drops one fixed grid for all: 毎日
-  (やること [todo.md](todo.md), 英語 [english.md](english.md), ベル [the panel](#panel)), お出かけ (旅行 [Trips](#trips),
-  地図 [places.md](places.md), 登山 [hiking.md](hiking.md)), ほか (結婚式 [wedding.md](wedding.md), ボット [bots.md](bots.md),
-  a member's お金 [finance.md](finance.md#the-phone)), then an unlabelled fourth row: [カレンダー](calendar.md), 共有
-  ([sharing.md](sharing.md#the-共有-page)), [設定](#settings). 56px squircles in their hue (`--tile-*`), a white line
-  icon, the name under; badges: ボット's 「!」, 英語's dot, ベル's number (a cream pill). One spacing set (`--menu-*`):
-  equal padding, three equal columns, labels and rules at the icons' outer edges, rows of one height. At the foot (and
-  /money's 設定) `ui/AppVersion`: the commit's Tokyo time · 最新, or a dot and 更新待ち (Kit's `updated`).
+- **Menu** (`island/HudMenu.svelte`, `ui-state/menuGrid.ts`): the leaf drops one fixed grid, the same for everyone:
+
+  | Row | Tiles |
+  |---|---|
+  | 毎日 | やること ([todo.md](todo.md)), 英語 ([english.md](english.md)), ベル ([the panel](#panel)) |
+  | お出かけ | 旅行 ([Trips](#trips)), 地図 ([places.md](places.md)), 登山 ([hiking.md](hiking.md)) |
+  | ほか | 結婚式 ([wedding.md](wedding.md)), ボット ([bots.md](bots.md)), お金 (members only, [finance.md](finance.md#the-phone)) |
+  | (no label) | [カレンダー](calendar.md), 共有 ([sharing.md](sharing.md#the-共有-page)), [設定](#settings) |
+
+  Tiles are 56px squircles in their hue (`--tile-*`) with a white line icon and the name under. Badges: ボット's 「!」,
+  英語's dot, ベル's number (a cream pill). One spacing set (`--menu-*`): equal padding, three equal columns, rows of one
+  height, labels and rules aligned to the icons' outer edges. At
+  the foot (and in /money's 設定) `ui/AppVersion` shows the commit's Tokyo time · 最新, or a dot and 更新待ち.
 - **Health button** (`island/HudHealth.svelte`): the popup on its last tab, [健康](#kenkou) or [ごはん](#gohan).
 - **Coins** (`island/HudCoins.svelte`): a newly met goal flies +1 (+2 with がんばり) into the leaf.
 - **Say button** (`island/SayButton.svelte`): the phrase picker ([Villager taps](#villager-taps)); rooms too.
-- Controls are buttons with `aria-label`, ≥ 44px; focus order = visual order.
+- Controls are named buttons (`aria-label`; the specs find them by it), ≥ 44px.
 
 ### Wallet
 <a id="panel"></a>**ベル**, the menu tile's word (`panel/IslandPanel.svelte`, `wallet/Wallet.svelte`, `wallet/Shop.svelte`
@@ -113,36 +119,40 @@ both tap, the week's recap. **Pair** (`routes/pair`): paste the key or open a `#
 ### Navigation
 One rule app-wide (`ui/nav.test.ts`; its v2 rules list the files still breaking them).
 
-- **‹ and ✕** (`ui/NavBar`, 48px, solid, no blur): ‹ top-left only with a level below (`depth`, `onback`), one step
-  back to exactly where you came from; ✕ top-right always, closing the whole presentation (a paper sheet: that sheet);
-  never swapped or one handler, お金 too. Each level's title 18/700, centred, one line, ellipsized. Tools: a top level
-  ≤ 2 + ✕, a level ≤ 1 + ✕, more in ⋯; お金's band 3 (＋ ↻ ⚙). Scrolled: a dashed stitch under the bar.
-- **Every other way out is one of the two:** Esc = ‹ while one shows, else ✕ (what's open inside first: a popover's
+- **‹ and ✕** (`ui/NavBar`, 48px, solid, no blur). ‹ sits top-left only when there is a level below (`depth`,
+  `onback`) and goes one step back, to exactly where you came from. ✕ sits top-right always and closes the whole
+  presentation (in a paper sheet: that sheet). The two are never swapped or one handler, お金 included.
+- **The bar:** each level's title is 18/700, centred, one line, ellipsized. Tools: a top level ≤ 2 + ✕, a level ≤ 1
+  + ✕, more in ⋯; お金's band 3 (＋ ↻ ⚙). Scrolled: a dashed stitch under the bar.
+- **Every other way out is ‹ or ✕:** Esc = ‹ while ‹ shows, else ✕ (what's open inside closes first: a popover's
   `dismiss` stopEsc, `ondismiss`). Paper sheets only: the backdrop and a drag down from the title bar = ✕ (a confirm's:
-  キャンセル); no grabber but お金's. Routes and rooms: the labelled pill (`NavButton kind="back" text=`, 「‹ しま」), no
-  ✕; out through `ui-state/leave.ts` (`history.back()` when entered from the island, else the island replaces the
-  entry, then `restore`). No per-level history in the app (the viewer's levels excepted).
-- **Names:** ‹ 「〇〇に戻る」 "Back to …" (`backTo`, the level below's title); a page's ✕ 「〇〇を閉じる」 (`closes`), a
-  paper sheet's 閉じる. A push focuses the new level's heading, a pop what opened it (`ui-state/levels.svelte.ts`
+  キャンセル); no grabber but お金's.
+- **Routes and rooms:** the labelled pill (`NavButton kind="back" text=`, 「‹ しま」), no ✕. Out through
+  `ui-state/leave.ts`: `history.back()` when entered from the island, else the island replaces the entry, then
+  `restore`. No per-level history in the app (the viewer's levels excepted).
+- **Names:** ‹ is 「〇〇に戻る」 "Back to …" (`backTo`, the level below's title); a page's ✕ 「〇〇を閉じる」 (`closes`);
+  a paper sheet's 閉じる. A push focuses the new level's heading, a pop what opened it (`ui-state/levels.svelte.ts`
   NavLevels).
-- **Buttons:** `ui/NavButton` (`.disc`, 32 in 44); over a map or the world `float` (`--disc-world` 44 in 48, the
-  object's edge, `--sh-float`; top `--hud-top`, sides `--chrome-x` past the safe area); no words but the title.
-- **Tabs:** `TabBar` for sibling sections, `Segmented` for views of one content; the same bar tools on every tab;
-  設定 a ⚙'s level, never a tab; the shown tab kept for the session (`ui-state/tabs.svelte.ts` rememberTab), a
-  lazySheet's ask read once (`take()`); a tap on the shown tab scrolls to the top.
+- **Buttons:** `ui/NavButton` (`.disc`, 32 in 44). Over a map or the world, `float` (`--disc-world` 44 in 48 at the
+  object's edge, `--sh-float`; top `--hud-top`, sides `--chrome-x` past the safe area). No words but the title.
+- **Tabs:** `TabBar` for sibling sections, `Segmented` for views of one content. The same bar tools on every tab; 設定
+  is a ⚙'s level, never a tab. The shown tab is kept for the session (`ui-state/tabs.svelte.ts` rememberTab; a
+  lazySheet's ask read once, `take()`). A tap on the shown tab scrolls to the top.
 - **Forms and confirms:** a form is ✕ + one verb in the slim footer bar (Sheet `verb`: 48 with its padding, above the
-  keyboard, the verb at its end; no キャンセル, no big card; a hike's form keeps a full footer for 読み込む's spinner);
-  an inline edit, キャンセル + its verb. A changed draft asks once on any way out (「入力した内容を破棄しますか？」
-  [編集を続ける] [破棄する]): Sheet `dirty`, `guardForm` (`ui/discard.svelte.ts`), a level's `dirty`; every Sheet with a
-  text field declares one or `navNoDraft`. A confirm (`ConfirmSheet`: no ✕, [キャンセル][verb], titled with the
-  question and its object, never はい / いいえ) only when irreversible, affecting someone else, bulk, or お金; else act
-  at once with 取り消す (never both, no tap-twice). `ActionSheet`: actions + ✕, no キャンセル row; a follow-up replaces
-  it in place (`swap`).
-- **Undo outlives the sheet:** closing never ends the banner; it moves with its time to the next host (the sheet
-  under, else the shell's); held while focused or touched.
+  keyboard, the verb at its end; no キャンセル, no big card). A hike's form keeps a full footer for 読み込む's spinner.
+  An inline edit is キャンセル + its verb.
+  - **Drafts:** a changed draft asks once on any way out (「入力した内容を破棄しますか？」 [編集を続ける] [破棄する]):
+    Sheet `dirty`, `guardForm` (`ui/discard.svelte.ts`), a level's `dirty`. Every Sheet with a text field declares
+    one or `navNoDraft`.
+  - **Confirm or undo, never both:** a confirm (`ConfirmSheet`: no ✕, [キャンセル][verb], titled with the question and
+    its object, never はい / いいえ) only when the act is irreversible, affects someone else, is bulk, or is お金. Else
+    act at once with 取り消す. No tap-twice.
+  - `ActionSheet`: actions + ✕, no キャンセル row; a follow-up replaces it in place (`swap`).
+- **Undo outlives the sheet:** closing never ends the banner; it moves with its time left to the next host (the sheet
+  under, else the shell's), held while focused or touched.
 - **Motion:** full sheets from the island open and close at once. A pushed level comes in from `--nav-shift` (32px)
-  with a fade, 240 ms; popped, it leaves the same way in 200 ms. Paper rises 240 ms, sinks 200 ms.
-  `prefers-reduced-motion`: each a 120 ms crossfade (`styles/tokens.css`).
+  with a fade in 240 ms and leaves the same way in 200 ms. Paper rises in 240 ms, sinks in 200 ms. Under
+  `prefers-reduced-motion` each is a 120 ms crossfade (`styles/tokens.css`).
 
 ### Unified kit
 <a id="sizes"></a>**Sizes:** `:is(dialog, .sheet-copy)` in theme.css: title bar 48, controls 32–36px in a 44px hit,

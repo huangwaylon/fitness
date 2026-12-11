@@ -1,9 +1,10 @@
 # お金: the shared money
 
-お金 holds the couple's shared expenses and each member's own bank lines: a phone page in its own 言語 (the island's
-お金 sheet and the home-screen app `/money/`) and an English desk page (`/money/` on a window ≥ 900 px with a mouse or
-trackpad; a wide touch screen gets the phone's). The record (the relay's Durable Object) is the only copy. The old
-shared-expense app is retired (repo private and archived, Pages off; its Google steps are its owner's). Tools:
+お金 holds the couple's shared expenses and each member's own bank lines. Two faces:
+- the phone page, in its own 言語: the island's お金 sheet and the home-screen app `/money/`;
+- the English desk: `/money/` on a window ≥ 900 px with a mouse or trackpad (a wide touch screen gets the phone's).
+
+The record (the relay's Durable Object) is the only copy; the old shared-expense app is retired. Tools:
 [finance-runbooks](finance-runbooks.md).
 
 | Where | Module |
@@ -145,8 +146,8 @@ the old app's look: system fonts, 🐼 / 🐻 for A / B, no island chrome or ass
   お金's language (`finRefused`).
 - **アクセントカラー:** the old app's presets, per device (`accent.svelte.ts`).
 - **言語:** its own per device, apart from the island's (設定's 日本語 | English; `lang.svelte.ts`,
-  `DEVICE.moneyLocale`, never synced); first use keeps the app's. Strings, dates, ui parts (`pinLocale`) and the
-  sheet's `lang` follow it, English once お金's own English is in; on /money the whole page.
+  `DEVICE.moneyLocale`, never synced); the first use keeps the app's. Strings, dates, ui parts (`pinLocale`) and the
+  sheet's `lang` follow it; on /money, the whole page.
 
 ## The /money app
 `/money/` (`routes/money`, `MoneyApp.svelte`) is bare: its own manifest and service worker (`service-worker/money.ts`,
@@ -159,10 +160,9 @@ never `/api` or the island's precache). Data (`standalone.svelte.ts`): `snapshot
   Add expense, Settle up, Export (CSV, TSV, XLSX), Edit.
 - **View only until Edit** (⌘E): Done, ⌘E or `IDLE_MS` idle ends it. Dialogs, Import, Recurring and Settings write
   either way. Add expense is ✕ + its verb (typed: closing asks); a bulk or grid change a confirm.
-- **Entries** (`EntryTable.svelte`): a spreadsheet grid with running balances; a refused value keeps its editor with
-  the reason; a refused paste (the desk's own export, into the new-row line), a read-only cell typed into and a preview
-  planned again over another device's change are said on the status line; categories are picked (`CatPicker.svelte`),
-  never typed.
+- **Entries** (`EntryTable.svelte`): a spreadsheet grid with running balances. A refused value keeps its editor with
+  the reason; other refusals (a paste, a read-only cell typed into, a preview re-planned over another device's change)
+  show on the status line. Categories are picked (`CatPicker.svelte`), never typed.
 - **Batches** (`batches.ts`, `lib/finance/ops.ts`): any change is ONE `events` group, all or none, ≤ `BATCH_MAX` ops,
   previewed with its balance move. ⌘Z sends the inverse, skipping slots changed since.
 - **Recurring** (`RecurPanel.svelte`): every cost and a 12-month grid; a due fixed month recorded with a click.
@@ -204,10 +204,13 @@ On `/api`, members only:
 `finlog` (`finance.ts history`) pages by `seq`; `who` / `type` have no index, so a page may be short, with `next`.
 
 ## The nightly check
-`fincheck` (03:00, `relay/src/nightly.ts`; `FinCore.check`) drifts when a `fin_*` slot differs from its last fin_log
-`after` or a slot or log row lacks the other; when fin_log up to the last check's head (`fin_digest`) hashes otherwise
-(a past row changed, deleted or rolled back; an append does not); or on an entry linked twice by one owner or a link
-whose sign or payer disagrees. Counted, never a drift: `uncat` (entries of a category Settings lacks), `links.amt` (a
+`fincheck` (03:00, `relay/src/nightly.ts`; `FinCore.check`) reports a drift when:
+- a `fin_*` slot differs from its last fin_log `after`, or a slot or log row lacks the other;
+- fin_log up to the last check's head (`fin_digest`) hashes otherwise (a past row changed, deleted or rolled back; an
+  append does not);
+- an entry is linked twice by one owner, or a link's sign or payer disagrees.
+
+ Counted, never a drift: `uncat` (entries of a category Settings lacks), `links.amt` (a
 link's yen differs from its entry's). A drift logs `fin.check` as an error (counts only) and sets `/health/log`
 `finDrift` (the `alert` issue). A digest drift stays until `fincheck ack`; a slot's clears once fixed. What to do:
 [runbooks](finance-runbooks.md#nightly-check).

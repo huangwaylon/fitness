@@ -19,12 +19,14 @@ name (`scripts/nh-folders.ts`).
 
 ## Rules
 - **Scale**: furniture at world.ts `DECOR_U` (3u a model unit); critters and visitors at the villagers' 5.4.
-- **Colour**: gray albedo + gradient materials take the gradient's row (no tint).
+- **Colour**: gray albedo + gradient materials take the gradient's row (no tint). Ice (the Frozen series) maps the
+  row's lightness onto `ICE_RAMP` with a faint cool emissive, no transparency (`scripts/room-models-page.js` iceOf).
 - **No animation** in NH's files: idle motion is the runtime's; effects are small stylised meshes
   (`scripts/world3d-fx.ts`, `fx/*`); rain and snow shaders (`world3d/precip.ts`).
-- **Winter looks** (Dec 11 – Feb 24): NH's hidden snow layer (`mWinterSnow`, converted white) drawn by `snow: true`
-  on a copy of the model (`-winter` keys; the museum's and shop's `museum-winter`/`shop-winter` in models.json; the
-  homes' `<family>-snow.glb`, `npm run homes:models -- --snow`): same textures (one KTX2 pack), only one look fetched.
+- **Winter looks** (Dec 11 – Feb 24): NH's hidden snow layer (`mWinterSnow`, converted white), drawn by `snow: true`
+  on a copy of the model: `-winter` keys (trees, goal trees as the snowy oak); `museum-winter` / `shop-winter` in
+  models.json; the homes' `<family>-snow.glb` (`npm run homes:models -- --snow`). Same textures (one KTX2 pack); only
+  one look is fetched.
 - **Split parts** (`split`): the weight bench's `bar` (`world3d/benchBar.ts`).
 - **Packs** (`PACKS`): one GLB a tab under `static/room/world3d/decor/`, members as named nodes (assets.ts packKey),
   found by catalog.ts `packed`, never assets.json.
@@ -38,8 +40,8 @@ Range).
 
 ## The rooms' catalogue
 `npm run room:models` (`scripts/room-models.ts`; `-- --new`): every NH houseware, miscellaneous, wall, ceiling piece,
-rug, gyroid and catch tank; remake patterns (`scripts/room-pattern.ts`); critters fitted into tanks (`fitCritter`). **Wallpapers and floors**: overlays flattened (`AlbOry`, `AlbEx`), glow
-(`Emi`) lit in the dark (engine.ts `glows`). Lamps: `-- --emitters` writes each light's `e`. The outdoor catalogue
+rug, gyroid and catch tank; remake patterns (`scripts/room-pattern.ts`); critters fitted into tanks (`fitCritter`).
+**Wallpapers and floors**: overlays flattened (`AlbOry`, `AlbEx`), glow (`Emi`) lit in the dark (engine.ts `glows`). Lamps: `-- --emitters` writes each light's `e`. The outdoor catalogue
 reuses these (docs/island-layout.md "The outdoor catalogue").
 
 ### Room packs
