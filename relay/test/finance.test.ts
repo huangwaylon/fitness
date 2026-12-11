@@ -626,6 +626,16 @@ describe('the security review’s findings (2026-11-28)', () => {
     expect(await send({ action: 'pairredeem', code: a('paircode').code }, '203.0.113.9')).toEqual({ ok: true, me: 'A', key: KEY_A });
   });
 
+  it('pairredeem: an IPv6 network is one address (its /64, as every limit: gate.ts ipNet), so a rotating one never fills the shared ceiling', async () => {
+    const pairIp = pairLimiter(() => T0);
+    const send = async (ip: string, code = 'ZZZZ-ZZZZ') => (await apiRoute(req(JSON.stringify({ action: 'pairredeem', code }), ip), '', () => room, (m) => metas.push(m), KEYS, pairIp)).json() as Promise<Record<string, any>>;
+    // one subscriber's /64, a new address each try: PAIR_IP_PER_MINUTE reach the record, the rest busy here
+    for (let i = 0; i < PAIR_TRIES_PER_MINUTE + 5; i++) expect((await send(`2001:db8:1:2::${(i + 1).toString(16)}`)).error).toBe(i < PAIR_IP_PER_MINUTE ? 'forbidden' : 'busy');
+    expect(reached).toHaveLength(PAIR_IP_PER_MINUTE);
+    // a member's redeem from another network: the shared ceiling has room
+    expect(await send('198.51.100.20', a('paircode').code)).toEqual({ ok: true, me: 'A', key: KEY_A });
+  });
+
   it('the guest’s unpaged poll: nothing of a member’s money or body row shows in it (no wallets, no ledger part)', () => {
     const since = new Date(T0).toISOString();
     now += 1000;

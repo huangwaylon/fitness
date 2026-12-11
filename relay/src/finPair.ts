@@ -11,7 +11,7 @@ import { WindowCounter } from './limit.ts';
 /** A pairing code lives this long (ms), and a member holds this many live at most. */
 export const PAIR_TTL_MS = 5 * 60_000;
 const PAIR_LIVE_MAX = 3;
-/** Code-shaped redeems a minute, everyone's together (a redeem has no key to count by; each address's are capped first
+/** Code-shaped redeems a minute, everyone's together (a redeem has no key to count by; each network's are capped first
  *  in the Worker, storeRoute.ts PAIR_IP_PER_MINUTE): 40 bits of code past this rate is never guessed (≤ 150 tries in a
  *  code's 5 minutes). */
 export const PAIR_TRIES_PER_MINUTE = 30;

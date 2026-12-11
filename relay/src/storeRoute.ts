@@ -15,7 +15,7 @@ import { digestHex } from './bytes.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import { SIG_HEADER, TIME_HEADER, VIA_HEADER, sigShaped, verifyAdmin } from './sign.ts';
 import { textCapped } from './body.ts';
-import { ipOf } from './gate.ts';
+import { ipNet, ipOf } from './gate.ts';
 import { MAX_BODY_CHARS } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { isLogId, LOG_ACTIONS } from '../../app/src/lib/contract/log.ts';
@@ -186,11 +186,11 @@ export async function apiRoute(req: Request, allowed: string, store: () => Store
     refusedOnce(onReq, { ...bare('unauthorized', text.length), ...callerOf(text), ...(gate.seen ? { kh: await keyHash(gate.seen) } : {}) }, Date.now() - t0);
     return json('{"ok":false,"error":"unauthorized"}');
   }
-  // a pairing redeem: counted by its address here, before the record (pairLimiter), whatever key it carries (the
-  // record refuses a key-bearing or larger one before its shared count: finance.ts redeem); the header is missing only
-  // off Cloudflare (tests, a local run), whose requests share one count
+  // a pairing redeem: counted by its network here (ipNet, as every limit: a rotating IPv6 /64 is one), before the
+  // record (pairLimiter), whatever key it carries (the record refuses a key-bearing or larger one before its shared
+  // count: finance.ts redeem); off Cloudflare (tests, a local run) the header is missing and they share one count
   if (pairIp && text.length <= PAIR_BODY_MAX && isRedeem(text)) {
-    const r = pairIp(ipOf(req) || 'local');
+    const r = pairIp(ipNet(ipOf(req)) || 'local');
     if (!r.ok) {
       if (r.log) onReq?.({ ...bare('busy', text.length), action: 'pairredeem' }, Date.now() - t0);
       return json('{"ok":false,"error":"busy"}');
