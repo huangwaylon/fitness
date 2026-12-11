@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { sgSheet as sheet } from './english.ts';
 import { DEMO_CTX, newIsland } from './liveRoom.ts';
 import seeds from '../src/lib/sugoroku/seeds.json' with { type: 'json' };
 import linesJson from '../src/lib/sugoroku/sentences.json' with { type: 'json' };
@@ -22,7 +23,6 @@ test.use({ viewport: { width: VW, height: VH }, hasTouch: true });
 
 const WORDS = readFileSync(join(import.meta.dirname, '../src/lib/sugoroku/words.txt'), 'utf8').split('\n').filter(Boolean);
 const LINES = linesJson as unknown as [string, string, number][];
-const sheet = (p: Page) => p.locator('[data-sugoroku]');
 const stage = (p: Page) => sheet(p).locator('[data-sg-mini-stage]');
 const SHOTS = process.env.SG_SHOTS ?? '', NIGHT = process.env.SG_SHOTS_NIGHT ? '&date=2026-11-18T22:00' : '';
 async function shot(p: Page, name: string) {

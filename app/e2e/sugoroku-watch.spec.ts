@@ -5,13 +5,13 @@
 // the demo's local relay, each game's id pinned (its board, dice and stones the same every run: A's first stone a
 // ことば, a ぶん, a 絵). The views heard on B's tab are counted (frames, bytes). WebKit with taps.
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { sgSheet as sheet } from './english.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { heldFor, speechRelay, standInMic } from './mic.ts';
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
 
-const sheet = (p: Page) => p.locator('[data-sugoroku]');
 /** B's watched panel (inert) and its head, 「Xが考え中…」. */
 const watched = (p: Page) => sheet(p).locator('[data-sg-watch]');
 

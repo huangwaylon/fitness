@@ -6,13 +6,12 @@
 import { expect, test, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
-import { recordSlides, slides } from './english.ts';
+import { recordSlides, sgSheet as sheet, slides } from './english.ts';
 import { popped } from './nav.ts';
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
 
 /** The game: in English Study's tab (the sheet), or on its own screen (/sugoroku: the 3D board). */
-const sheet = (p: Page) => p.locator('[data-sugoroku]');
 /** English Study from the leaf menu, then its すごろく tab. */
 async function openGame(p: Page) {
   await fromMenu(p, 'english', 'tap');

@@ -3,13 +3,13 @@
 // ✕ hides it for good (a reload too) and すごろく's tab still offers the game. On that tab, its card is the one 参加. Two phones: two tabs on the demo's local
 // relay. WebKit with taps.
 import { expect, test, type How, type Page } from './fixtures.ts';
+import { sgSheet as sheet } from './english.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 
 const banner = (p: Page) => p.locator('[data-sg-invite]');
-const sheet = (p: Page) => p.locator('[data-sugoroku]');
 
 /** Two phones on the island, A's (the page) and B's; A starts an online game for the two of them. */
 async function started(page: Page, how: How): Promise<Page> {

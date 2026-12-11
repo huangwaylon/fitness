@@ -37,6 +37,8 @@ export const from = async (p: Page, n: number, func: string) => {
 };
 
 export const sheet = (p: Page) => p.locator('dialog[open] [data-english]');
+/** 英語すごろく's game (its own page or the sheet's level). */
+export const sgSheet = (p: Page) => p.locator('[data-sugoroku]');
 export const lesson = (p: Page) => sheet(p).locator('[data-en-lesson]');
 export const at = (p: Page) => lesson(p).getAttribute('data-en-at');
 
