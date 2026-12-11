@@ -46,10 +46,10 @@ id's state, `rm` hides it for good; latest `at`, then G > B > A. `ord` fractiona
 tick holds when a person's latest `pack_chk` is `v: 1` after their `pack_reset`. Caps: 300 items, 300 ticks a person.
 
 ## Maps
-`components/travel/whole/`: `AllDaysMap.svelte` (one map a trip page, kept while hidden; also /s), lazy `engine.ts`,
+`components/travel/whole/`: `AllDaysMap.svelte` (one map a trip page, kept while hidden; the viewer's too), lazy `engine.ts`,
 `style.ts`, `logic.ts`; shared core in `components/map/` ([design](design.md#maps)). Tiles: `BASEMAP`
 (OpenFreeMap), the only map third party (CSP). Overlays: legs in the day's colour, stops (others faded), Okinawa's
-candidates, saved places within 2 km of the day's path (never on /s). States (`data-mode`): loading, ready, offline,
+candidates, saved places within 2 km of the day's path (never in the viewer). States (`data-mode`): loading, ready, offline,
 failed, lost. Locate: permission on the first tap; over 50 km from every stop the map stays on the route.
 
 ## Photos

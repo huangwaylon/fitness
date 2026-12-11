@@ -1,8 +1,8 @@
 # トレイル (hiking trails)
 
-Ume-chan's Trails in the island: fourteen trails (eight in Washington, six in Japan, four from our YAMAP activities
-and plans) on topo maps with an elevation chart, plus anyone's registered hikes. From the menu's 登山
-([design](design.md#island)). Hike mode navigates only: nothing is recorded ([decisions](decisions.md#trips-and-offline)).
+Ume-chan's Trails in the island: fourteen guide trails (eight in Washington, six in Japan; four of them from our YAMAP
+activities and plans) on topo maps with an elevation chart, plus anyone's registered hikes. Opened from the menu's 登山
+([design](design.md#island)). Hike mode navigates only; nothing is recorded ([decisions](decisions.md#trips-and-offline)).
 
 ## Entry
 `components/hiking/open.svelte.ts`: `hikingSheet` (a `lazySheet` over the paused island), `openTrails()`, `openTrail(slug)`.
@@ -34,10 +34,9 @@ and plans) on topo maps with an elevation chart, plus anyone's registered hikes.
 
 ## Offline
 The tracks are precached; photos and tiles kept once seen ([backend](backend.md#service-worker)). 「オフライン用に保存」
-(`lib/offline/plan.ts planTrail`): z12–13 within 3 km, z14–16 within 1 km (1.6–8.8 MB), in the plan's own metres (R
-6,371,008.8: a saved area's tiles never change). On a weak network the worker serves a saved file after 3 s
-(`service-worker/netFallback.ts`). The saved places' 2 km is flat-earth (`contract/geo.ts` nearTrack, M_LAT 111,320);
-hike lengths haversine (distM, R 6,371,000: the track bytes).
+(`lib/offline/plan.ts planTrail`): z12–13 within 3 km, z14–16 within 1 km (1.6–8.8 MB). On a weak network the worker
+serves a saved file after 3 s (`service-worker/netFallback.ts`). Distances: `places/geo.ts` nearTrack (the saved places'
+2 km), `contract/geo.ts` distM (hike lengths).
 
 ## Reference trails
 OSM paths and forks around the six Japan trails only (never YAMAP's layer; none for US or registered hikes), in
@@ -66,9 +65,9 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
 - e2e: `hiking.spec.ts` fakes geolocation, compass, wake lock, clock.
 
 ## Screens
-- **One source** (`components/hiking/source.ts`): trails, tracks, photos, cover and start come from the app's
-  (`appSource.ts`) or a `trails` share's (`shareSource.ts`, the friends' viewer): read-only, no ＋/編集/削除, 共有,
-  歩きはじめる, オフライン用に保存, photo edits, start picker (the time shown), saved places or packing note.
+- **One source** (`components/hiking/source.ts`): trails, tracks, photos, cover and start come from the app
+  (`appSource.ts`) or a `trails` share (`shareSource.ts`, the friends' viewer). The share is read-only: no ＋/編集/削除,
+  共有, 歩きはじめる, オフライン用に保存, photo edits, start picker (the time is shown), saved places or packing note.
 - **Tabs** (`Trails.svelte`, ui/TabBar): リスト · 地図 at the list's level, hidden under a trail; 地図 made on its first
   showing, then kept hidden.
 - **The list** (`TrailList.svelte`): sort, region and level chips; 予定, 行きたい, 歩いた; each guide trail's access

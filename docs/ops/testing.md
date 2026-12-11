@@ -33,16 +33,19 @@ With no frame drawn, the World steps itself every 90 ms (`simTick`); at rest the
   **Deploy not served**. Before it: `deploy-order.ts` (never older over newer), `deploy-keep.ts` (older hashed files, 3 days, ≤ 3,000),
   `relay-first.ts` (≤ 15 min for the relay). `contract/compat.test.ts` pins `LIVE_V`, `LIVE_VS`, `ROOM_PROTOCOL` per `COMPAT`.
 
-After a deploy, *e2e logic full* (`e2e-logic-full.yml`): `e2e-render` (advisory), `coverage` (`contract/`, `sync/`,
-`store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`), `timings` (`npm run e2e:timings`),
-`e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its own build). *e2e WebKit* (`e2e-webkit.yml`, runbook
-§0; on demand too): every logic test in macOS WebKit (5 shards × 2 workers, 60 s a test, one Linux build), never
-gating; red → the `Ops: flake: webkit tier` issue; by hand `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts those alone (no retries, no
-issue), `-f runner=linux` in Linux WebKit (the gate lane's, its quarantine run too). its-bot dispatches the tier at
-07:00 and 19:00 Tokyo; the schedule is the backstop. *e2e flake hunt* (nightly): WebKit
-as an iPhone 15, logic tier ×3, no retries, failures to the `flake` issue (`scripts/flake-why.ts`).
+Other workflows (none gates a deploy):
 
-- **The gate** is the whole Chromium logic tier (a selected subset let through what the full tier found later). The push's **changed** specs run 3× unretried (`chromium-x3`; once each over `MAX_CHANGED` 8), the
+| Workflow | When | What |
+|---|---|---|
+| *e2e logic full* (`e2e-logic-full.yml`) | after each deploy | `e2e-render` (advisory); `coverage` (`contract/`, `sync/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`); `timings` (`npm run e2e:timings`); `e2e-pub` (the friends' viewer, `npm run e2e:pub`: WebKit, its own build) |
+| *e2e WebKit* (`e2e-webkit.yml`) | 07:00 and 19:00 Tokyo (its-bot dispatches; the schedule is the backstop), on demand | every logic test in macOS WebKit (5 shards × 2 workers, 60 s a test, one Linux build); a shard the macOS pool never started runs once more after the rest; red → the `Ops: flake: webkit tier` issue |
+| *e2e flake hunt* (`e2e-flake-hunt.yml`) | nightly | WebKit as an iPhone 15, logic tier ×3, no retries; failures to the `flake` issue (`scripts/flake-why.ts`) |
+
+By hand, *e2e WebKit* with `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts those tests alone (no retries, no issue);
+`-f runner=linux` runs Linux WebKit (the gate lane's, its quarantine run too).
+
+- **The gate** is the whole Chromium logic tier (a selected subset let through what the full tier found later).
+  The push's **changed** specs run 3× unretried (`chromium-x3`; once each over `MAX_CHANGED` 8), the
   cheapest of them up to ~150 s of Chromium time 2× unretried in Linux WebKit (`webkit-x2`, the quarantine-webkit list
   left out): the phones' engine.
 - **Flakes**: CI `retries: 1`; passing on retry is flaky (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:

@@ -1,6 +1,6 @@
 # umeway.github.io
 
-Our small shared site: the friends' viewer of our trips and trails, deployed from here at the root. `/ume/`, the
+Our small shared site: the friends' viewer of our trips, trails and calendars, deployed from here at the root. `/ume/`, the
 calendar, is a separate repo ([umeway/ume](https://github.com/umeway/ume)) with its own Pages site.
 
 The viewer opens only with a link, `https://umeway.github.io/#<token>`. The page reads our relay live, and answers only
