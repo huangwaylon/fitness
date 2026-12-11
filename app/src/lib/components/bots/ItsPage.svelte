@@ -248,7 +248,7 @@
     poll.schedule();
   }
 
-  // ($derived: a 言語 change while the page is up words them again: R9b B-L1)
+  // ($derived: a 言語 change while the page is up words them again)
   const intervals = $derived(INTERVALS_SEC.map((s) => ({ id: String(s), label: intervalText(s) })));
   const guests = $derived(Array.from({ length: GUESTS_MAX - GUESTS_MIN + 1 }, (_, i) => ({ id: String(GUESTS_MIN + i), label: t('its.guestsN', { n: GUESTS_MIN + i }) })));
 </script>

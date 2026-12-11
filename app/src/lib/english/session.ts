@@ -22,8 +22,8 @@ export interface Saved {
 }
 
 const KEEP = 8;
-/** `{ [who]: { [clip]: Saved } }`, KEEP a player (R9b E-L6: till 12-10 one `{ who, clips }`, the last player's alone: B
- *  saving on A's phone dropped A's places; read as that player's till its first save). */
+/** `{ [who]: { [clip]: Saved } }`, KEEP a player (an `Old` store, one player's `{ who, clips }`, read as
+ *  that player's till its first save). */
 type Store = Partial<Record<Who, Record<string, Saved>>>;
 type Old = { who: Who; clips: Record<string, Saved> };
 
