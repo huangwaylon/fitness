@@ -9,10 +9,9 @@ class Mem implements KV {
 }
 
 describe('clearRetired', () => {
-  it("removes ききみみ's and its mic's old keys, and nothing else", () => {
+  it("removes the decorations' old keys, and nothing else", () => {
     const kv = new Mem();
-    for (const k of ['island.kikimimiGames', 'island.kikiWeekGoal', 'island.kikiOnboarded', 'island.kikiLandmarks', 'island.kikiSame', 'island.mic'])
-      kv.setItem(k, '1');
+    for (const k of ['island.decor', 'island-demo.decor']) kv.setItem(k, '1');
     kv.setItem(DEVICE.englishLesson, '{}');
     kv.setItem(DEVICE.sound, '{}');
     clearRetired(kv);

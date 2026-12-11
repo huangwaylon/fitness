@@ -1,7 +1,7 @@
 // featureUse.ts: this phone's openings by Tokyo day, the last USE_DAYS counted, the most opened first.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { configureStorage, DEVICE, type KV } from '#lib/sync/storage.ts';
-import { noteUse, topUses, usedLately, USE_DAYS } from './featureUse.ts';
+import { noteUse, topUses, USE_DAYS } from './featureUse.ts';
 
 const DAY = 86_400_000, T0 = Date.UTC(2026, 11, 10, 3); // 12:00 Tokyo
 let m: Map<string, string>;
@@ -21,7 +21,6 @@ describe('featureUse', () => {
     noteUse('todo.form', T0);
     expect(topUses(['bots', 'shop', 'food', 'english'], 3, T0)).toEqual(['food', 'shop', 'bots']);
     expect(topUses(['bots', 'shop', 'food'], 2, T0)).toEqual(['food', 'shop']);
-    expect([usedLately('english', T0), usedLately('shop', T0)]).toEqual([false, true]);
   });
   it('only the last USE_DAYS count, and the older ones are dropped as it writes', () => {
     noteUse('english', T0 - USE_DAYS * DAY);

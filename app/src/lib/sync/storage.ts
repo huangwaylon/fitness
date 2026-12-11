@@ -343,16 +343,9 @@ let local: KV | null = safe(() => win?.localStorage ?? null);
 let session: KV | null = safe(() => win?.sessionStorage ?? null);
 let listener: ((p: StorageProblem) => void) | null = null;
 
-/** localStorage keys of what's gone: ききみみ's (its levels, timer, games copy, ずかん, story, stages… and its mic's),
- *  retired with it on 2026-11-16; ボット's メニュー tab's last status (its row is 定期処理's since 2026-11-24); the live
- *  socket's ticketless fallback (2026-11-24); the やること list a close left (one list since 2026-11-25); English Study's
- *  self-rated フレーズの復習 (聞けたセリフ since 2026-11-28, lib/english/shelf.ts); the island's もようがえ decorations
- *  (placed in /editor's layout since 11-10; their store gone 2026-12-09). Each load
- *  removes them (routes/+layout.ts; nothing once they're gone). */
-const RETIRED = ['island.kikimimiLv', 'island.kikimimiTimer', 'island.kikimimiGames', 'island.kikimimiRecent', 'island.kikiZukan',
-  'island.kikiWeekGoal', 'island.kikiSame', 'island.kikiJa', 'island.kikiStory', 'island.kikiOnboarded', 'island.kikiStage',
-  'island.kikiLandmarks', 'island.kikiMada', 'island.kikiTiles', 'island.mic', 'island.micProbe', 'island.botsLast.kalori',
-  'island.liveTicket', 'island.todoLeft', 'island.english.phrases', 'island.decor', 'island-demo.decor'] as const;
+/** localStorage keys of what's gone: the island's もようがえ decorations (placed in /editor's layout since 11-10; their
+ *  store gone 2026-12-09). Each load removes them (routes/+layout.ts; nothing once they're gone). */
+const RETIRED = ['island.decor', 'island-demo.decor'] as const;
 
 /** The retired keys removed from this phone's localStorage (none there: nothing happens). */
 export function clearRetired(kv: KV | null = local): void {

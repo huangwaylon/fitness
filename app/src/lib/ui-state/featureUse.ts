@@ -48,6 +48,3 @@ export function topUses(ids: readonly string[], n = TOP_N, now = Date.now()): st
   const last = (id: string) => Math.max(-1, ...Object.keys(u[id] ?? {}).map(Number));
   return ids.filter((id) => sum(id) > 0).sort((a, b) => sum(b) - sum(a) || last(b) - last(a)).slice(0, n);
 }
-
-/** Whether this phone opened `id` in the last USE_DAYS. */
-export const usedLately = (id: string, now = Date.now()): boolean => topUses([id], 1, now).length > 0;
