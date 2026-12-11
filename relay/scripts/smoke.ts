@@ -388,10 +388,13 @@ if (KEY_C) {
   check((await get('/places/status', 'c3'.repeat(32))).status === 401, '/places/status refuses a stranger');
   const sy = (await (await get('/places/sync', KEY_A, 'POST')).json()) as Record<string, unknown>;
   check(sy.ok === true && sy.syncedAt === sj.syncedAt && sy.count === sj.count, 'POST /places/sync is the status, nothing fetched');
-  const m = (await (await get('/places', KEY_A)).json()) as { v?: number; n?: number; cols?: Record<string, unknown> };
-  check(m.v === 1 && m.n === sj.count && Array.isArray(m.cols?.note), `/places is the list, a member's with notes (${m.n})`);
+  // (a delta since the list's version, as the app reads it: the whole list read every row, ~6.7k a smoke on the test
+  // copy, the object new after each deploy; the list's contents are places.test's)
+  const delta = `/places?since=${String(sj.ver)}`;
+  const m = (await (await get(delta, KEY_A)).json()) as { v?: number; n?: number; cols?: Record<string, unknown> };
+  check(m.v === 1 && Array.isArray(m.cols?.note), `/places answers a delta, columnar, a member's with notes (${m.n ?? 0} changed)`);
   if (KEY_C) {
-    const g = (await (await get('/places', KEY_C)).json()) as { n?: number; cols?: Record<string, unknown> };
+    const g = (await (await get(delta, KEY_C)).json()) as { n?: number; cols?: Record<string, unknown> };
     check(g.n === m.n && Array.isArray(g.cols?.note), "the guest's has the notes too");
   }
 }
