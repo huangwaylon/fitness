@@ -12,7 +12,6 @@ import { copyMeal, detachDay, editFood, logCustom, logFood, removeFood } from '#
 import { week } from '#lib/store/week.svelte.ts';
 import { count } from '#lib/sync/log.ts';
 import type { LocalDate, Who } from '#lib/types.ts';
-import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
 import { addedTo, mealName, said, undoable } from './banners.ts';
 import { foodDb, held } from './dbHold.svelte.ts';
 import { quickDraft, quickSnap, customItem, type CustomDraft } from './drafts.ts';
@@ -266,9 +265,7 @@ export class LogFlow {
     const r = copyMeal({ who: src.who, d: src.date, m: meal }, { d: this.#e.date(), m: meal });
     if (!r.ok) return;
     count('act:food.add.copy');
-    toasts.show(t('food.copied', { meal: mealName(meal), n: r.ids.length }), UNDO_MS, {
-      low: true, reaction: 'pleased', action: { label: t('common.undo'), run: () => r.ids.forEach((id) => removeFood(id)) }
-    });
+    undoable('food.copied', { meal: mealName(meal), n: String(r.ids.length) }, () => r.ids.forEach((id) => removeFood(id)), true);
   }
   // ---- one tap (lib/food/quick.ts): a meal's 「＋飲み物」 etc. on my day, my usual of the kind (else its generic)
   /** A food's category as known now: the catalog's, else as this phone remembers it (by its name when neither). */
@@ -297,9 +294,7 @@ export class LogFlow {
     if (!u || !r?.ok || !r.id) return;
     const id = r.id;
     count('act:food.add.tap');
-    toasts.show(t('food.oneTap.added', { name: u.f.n, meal: mealName(meal) }), UNDO_MS, {
-      low: true, reaction: 'pleased', action: { label: t('common.undo'), run: () => void removeFood(id) }
-    });
+    undoable('food.oneTap.added', { name: u.f.n, meal: mealName(meal) }, () => void removeFood(id), true);
   }
 }
 

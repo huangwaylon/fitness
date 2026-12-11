@@ -10,8 +10,9 @@ export const addedTo = (meal: string): [string, Record<string, string>] => ['foo
 /** A confirmation inside the sheet: short, docked low (never over the level it lands on); `sad`: no pleased reaction. */
 export const said = (key: string, vars: Record<string, string> = {}, sad = false): void =>
   toasts.show(t(key, vars), 2200, { low: true, ...(sad ? {} : { reaction: 'pleased' }) });
-/** A removal's banner (low, as the sheet's others), its 取り消す running `run`. */
-export function undoable(key: string, vars: Record<string, string>, run: () => void): void {
-  cue('undo');
-  toasts.show(t(key, vars), UNDO_MS, { low: true, action: { label: t('common.undo'), run } });
+/** An act's banner with its 取り消す running `run` (low, as the sheet's others): a removal's with the undo cue, an
+ *  addition's or a change's (`done`) with the pleased reaction. */
+export function undoable(key: string, vars: Record<string, string>, run: () => void, done = false): void {
+  if (!done) cue('undo');
+  toasts.show(t(key, vars), UNDO_MS, { low: true, ...(done ? { reaction: 'pleased' } : {}), action: { label: t('common.undo'), run } });
 }

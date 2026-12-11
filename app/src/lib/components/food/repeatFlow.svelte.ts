@@ -8,9 +8,7 @@ import { foodEntries, recipeView, repeats, type FoodDay, type Recipe } from '#li
 import { refreshFood, refreshRepeat, resumeRepeat, startRepeat, stopRepeat, updateRepeat } from '#lib/store/meals.ts';
 import { week } from '#lib/store/week.svelte.ts';
 import { count } from '#lib/sync/log.ts';
-import { t } from '#lib/i18n/index.ts';
 import type { LocalDate, Who } from '#lib/types.ts';
-import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
 import { foodDb, foodDbSoon, held } from './dbHold.svelte.ts';
 import { customErrors, customOf } from './drafts.ts';
 import { freshChange, latestFood, pastFresh, repeatPlan, resolveItems, shardsFor, type Fresh, type FreshChange, type Stamp } from './fresh.ts';
@@ -142,9 +140,7 @@ export class RepeatFlow {
     const n = list.filter(({ e, x }) => refreshFood(e.id, x.f, x.g).ok).length;
     if (!n) return;
     count(act);
-    toasts.show(t(key, { n: String(n) }), UNDO_MS, {
-      low: true, reaction: 'pleased', action: { label: t('common.undo'), run: () => was.forEach((w) => refreshFood(w.id, w.f, w.g)) }
-    });
+    undoable(key, { n: String(n) }, () => was.forEach((w) => refreshFood(w.id, w.f, w.g)), true);
   }
 
   // ---- 以前の記録にも反映する: saving a マイ食品 or recipe (anyone's: everyone edits them), its switch (off each time)
