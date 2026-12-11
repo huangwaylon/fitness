@@ -40,8 +40,8 @@
     padding: 4px 10px; border-radius: 999px; background: var(--c-cream); box-shadow: inset 0 0 0 1.5px var(--stitch);
     font: 700 var(--fs-s)/1.4 var(--font-ui); color: var(--text); overflow-wrap: anywhere;
   }
-  .chip.bad { color: var(--c-coral-text); box-shadow: inset 0 0 0 2px var(--c-coral-text); }
+  .chip.bad { color: var(--coral-text); box-shadow: inset 0 0 0 2px currentColor; }
   .chip small { font: inherit; font-weight: 600; }
   .n { margin: 0; justify-self: end; font: 700 var(--fs-s)/1.2 var(--font-num); font-variant-numeric: tabular-nums; color: var(--text-soft); }
-  .n.bad { color: var(--c-coral-text); }
+  .n.bad { color: var(--coral-text); }
 </style>

@@ -59,7 +59,7 @@
   .row { display: grid; grid-template-columns: 1fr var(--hit); align-items: center; gap: 4px; }
   .row .input { min-height: var(--hit); }
   .row.bad .input { box-shadow: inset 0 0 0 2px var(--c-coral-text); }
-  .pb { grid-column: 1 / -1; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--c-coral-text); }
+  .pb { grid-column: 1 / -1; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--coral-text); }
   .btn { margin: 0; justify-self: start; }
   .bulk { display: grid; gap: 8px; }
 </style>

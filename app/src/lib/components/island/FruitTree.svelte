@@ -596,7 +596,7 @@
   .amt .n { font: 700 var(--fs-body)/1.1 var(--font-num); }
   /* (the plate's soft ink, ≥ 4.5:1 on its cream day and night) */
   .amt .of { font: 600 var(--fs-s)/1.2 var(--font-num); color: var(--c-ink-soft); }
-  .amt.met .n { color: var(--c-leaf-text); }
+  .amt.met .n { color: var(--leaf-text); }
   .ok { width: 22px; height: 22px; flex: none; padding: 4px; border-radius: 50%; background: var(--c-leaf); color: var(--c-ink); display: block; }
   /* not met yet: the ✓'s place as a faint dashed ring, so an early morning's popup shows where the ✓ will come */
   .ok.todo {
@@ -640,7 +640,7 @@
   .it[data-pfc] .lb { line-height: 18px; }
   .mk { position: relative; justify-self: center; line-height: 0; transition: transform 120ms var(--ease-soft); }
   .mk .ok { width: 18px; height: 18px; padding: 3px; }
-  .it[data-done] .lb, .it[data-logged] .lb { color: var(--c-leaf-text); }
+  .it[data-done] .lb, .it[data-logged] .lb { color: var(--leaf-text); }
   /* P · F · C: 0 to 150 % of the goal, the goal a tick at two thirds: soft ink while under, leaf once met, coral past a
      ceiling (the plate is cream at every time of day, so its own inks) */
   .g, .left { flex: none; font: 700 var(--fs-s)/1 var(--font-num); color: var(--plate-ink); }
@@ -652,7 +652,7 @@
   .fl { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: color-mix(in srgb, var(--plate-ink) 45%, transparent); }
   .it[data-state='met'] .fl { background: var(--c-leaf); }
   .it[data-state='over'] .fl { background: var(--c-coral); }
-  .it[data-state='over'] .lb { color: var(--c-coral-text); }
+  .it[data-state='over'] .lb { color: var(--coral-text); }
   .tk { position: absolute; left: calc(200% / 3); top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--plate-ink); }
   /* when the data last arrived: on the plate after the name, lighter; the plate is yuzu at every time of day, so the
      ink's (≥ 7:1 on it), never the theme's soft text */

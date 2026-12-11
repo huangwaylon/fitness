@@ -454,6 +454,6 @@
   .mine .notes { margin: 0; display: block; padding-top: 4px; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6; font-size: var(--fs-body); }
   .mine .acts { gap: 8px; justify-content: flex-end; }
   .mine .acts .btn { width: auto; margin: 0; }
-  .del { color: var(--c-coral-text); }
+  .del { color: var(--coral-text); }
   .ask { margin: 0; color: var(--text-soft); text-align: center; }
 </style>

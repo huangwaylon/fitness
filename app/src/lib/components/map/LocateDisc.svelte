@@ -49,12 +49,12 @@
   .big:active::before { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--c-ink-soft), 0 1px 0 var(--c-ink-soft); }
   .big:focus-visible { outline: none; }
   .big:focus-visible::before { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .big[data-locate='free'], .big[data-locate='on'] { color: var(--c-sky-text); }
+  .big[data-locate='free'], .big[data-locate='on'] { color: var(--sky-text); }
   .big.on { color: #fff; }
   .big.on::before { background: var(--c-sky); box-shadow: inset 0 0 0 2px var(--c-sky-text), 0 3px 0 var(--c-sky-text), var(--sh-float); }
 
   /* small: theme.css .disc, a sky icon while on */
-  .small[data-locate='on'] { color: var(--c-sky-text); }
+  .small[data-locate='on'] { color: var(--sky-text); }
   .small[data-locate='unavailable'] { color: var(--text-soft); }
 
   .refused { color: var(--text-soft); }

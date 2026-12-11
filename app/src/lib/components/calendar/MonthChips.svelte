@@ -51,5 +51,5 @@
   .grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
   /* (the kit's toggle chip, yuzu when chosen; six to a row: no side padding of its own) */
   .chip { min-width: 0; padding: 0; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
-  .hint { margin: 0; font: 700 var(--fs-s)/1.35 var(--font-ui); color: var(--c-coral-text); }
+  .hint { margin: 0; font: 700 var(--fs-s)/1.35 var(--font-ui); color: var(--coral-text); }
 </style>

@@ -148,6 +148,6 @@
   .sec { display: grid; gap: 8px; }
   .fld { display: grid; gap: 8px; }
   .sec-label { margin: 0; }
-  .pb { margin: 0; font: 700 var(--fs-s)/1.4 var(--font-ui); color: var(--c-coral-text); }
+  .pb { margin: 0; font: 700 var(--fs-s)/1.4 var(--font-ui); color: var(--coral-text); }
   .ask { margin: 0; padding: 4px 16px 12px; }
 </style>

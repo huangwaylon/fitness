@@ -96,7 +96,7 @@
     background: inherit; border-radius: 3px 0 0 0; transform: rotate(45deg);
   }
   .sec-label { margin: 6px 14px 2px; }
-  .when.ov { color: var(--c-coral-text); }
+  .when.ov { color: var(--coral-text); }
   .stitch { border: 0; border-top: 1.5px dashed color-mix(in srgb, var(--c-edge) 35%, transparent); margin: 6px 14px 2px; }
   .row { display: flex; align-items: center; min-height: var(--hit); min-width: 0; }
   .row > :global(.tick-wrap) { width: 44px; justify-content: center; }

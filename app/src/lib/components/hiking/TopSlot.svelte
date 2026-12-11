@@ -78,7 +78,7 @@
   .slot.alert.shown { background: var(--c-coral-text); color: #fff; box-shadow: var(--sh-float); }
   .slot .where { margin-top: 4px; font-size: var(--fs-s); color: var(--c-ink-soft); }
   .slot .names { margin-top: 4px; font-size: var(--fs-body); }
-  .slot .names .take { font-weight: 800; color: var(--c-coral-text); }
+  .slot .names .take { font-weight: 800; color: var(--coral-text); }
   .slot .mark { display: inline-block; width: 16px; height: 5px; margin: 0 5px 3px 0; border-radius: 3px; background: var(--c-coral-text); vertical-align: middle; }
   .slot .sep { color: var(--c-ink-soft); }
 </style>

@@ -75,5 +75,5 @@
   }
   .acts .btn { width: auto; margin: 0; }
   .on { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; font: 700 var(--fs-s)/1 var(--font-ui); color: var(--leaf-text); }
-  .del { color: var(--c-coral-text); }
+  .del { color: var(--coral-text); }
 </style>
