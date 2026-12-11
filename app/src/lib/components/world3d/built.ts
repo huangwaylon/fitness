@@ -29,10 +29,11 @@ interface Want {
 }
 
 /** The groups a layout has built, by id, each with its place's signature (a change rebuilds it). */
-export function builtWants(lay: Layout, heightOf: (x: number, z: number) => number, roomOf?: (who: Who) => number): Map<string, Want> {
+export function builtWants(lay: Layout, heightOf: (x: number, z: number) => number, roomOf?: (who: Who) => number, winter = false): Map<string, Want> {
   const want = new Map<string, Want>();
+  // (a home in winter wears NH's snow: built again as the season turns)
   for (const p of homePlaces(lay, roomOf))
-    want.set(`home:${p.id}`, { key: JSON.stringify(p), make: () => buildHome(p.style), at: { x: p.x, z: p.z, yaw: p.yaw }, home: true });
+    want.set(`home:${p.id}`, { key: JSON.stringify(p) + (winter ? ' winter' : ''), make: () => buildHome(p.style, undefined, winter), at: { x: p.x, z: p.z, yaw: p.yaw }, home: true });
   for (const p of structurePlaces(lay)) {
     // its origin on the lower ground: the lower of its two ends' (a bridge's banks, the stairs' foot)
     const dx = (Math.cos(p.yaw) * p.length) / 2, dz = (Math.sin(p.yaw) * p.length) / 2;
@@ -52,8 +53,8 @@ export const builtObject = (id: string): string => id.slice(id.indexOf(':') + 1)
 
 export interface Built {
   /** The layout's groups: the gone ones taken away, the new and changed ones built (and placed once in); `roomOf` each
-   *  home's room's size (its outside follows it: homes.ts exteriorOf). */
-  sync(lay: Layout, heightOf: (x: number, z: number) => number, roomOf?: (who: Who) => number): void;
+   *  home's room's size (its outside follows it: homes.ts exteriorOf); `winter`: the homes in NH's snow. */
+  sync(lay: Layout, heightOf: (x: number, z: number) => number, roomOf?: (who: Who) => number, winter?: boolean): void;
   /** Each group in now, by id (a home's `home:` prefixed). */
   each(fn: (id: string, g: Object3D) => void): void;
   /** Nothing built from now on, and the homes' parts let go of (the scene is going). */
@@ -69,8 +70,8 @@ export function createBuilt(place: (id: string, g: Object3D | null, at?: BuiltAt
   let stopped = false;
   const unplace = (id: string) => (releaseHome(placed.get(id)), placed.delete(id));
   return {
-    sync(lay, heightOf, roomOf) {
-      const want = builtWants(lay, heightOf, roomOf);
+    sync(lay, heightOf, roomOf, winter) {
+      const want = builtWants(lay, heightOf, roomOf, winter);
       for (const id of built.keys()) if (!want.has(id)) {
         place(id, null);
         unplace(id);

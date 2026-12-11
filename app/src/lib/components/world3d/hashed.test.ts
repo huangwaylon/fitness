@@ -1,7 +1,7 @@
 // The models are served immutable (scripts/headers.ts: `*.glb`, a year), so every load must carry its file's `?v=`
 // (its manifest's `v`, the converter's hash): a model missing from its manifest would load as `?v=0` and stay cached
 // as it was for good. Each GLB under static/room/ is named in a manifest (any src JSON: the key of an entry with a
-// string `v`, or that entry's pack).
+// string `v`, or that entry's pack, or its `snow`'s).
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -26,6 +26,8 @@ describe('the models carry their hash', () => {
         if (e && typeof e === 'object' && typeof e.v === 'string') {
           named.add(k);
           for (const f of ['pack', 'pk', 'm']) if (typeof e[f] === 'string') named.add(e[f]);
+          // (a home part's winter look, homes.json `snow`: its own file, `<family>-snow.glb`)
+          if (typeof (e.snow as { v?: unknown } | undefined)?.v === 'string') named.add(`${k}-snow`);
         }
         collect(x);
       }

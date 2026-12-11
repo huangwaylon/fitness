@@ -299,13 +299,14 @@ export function placeObjects(layout: Layout, day: Day): { insts: Inst[]; standin
         // NH's museum (models.json `museum`, its origin its front steps' middle): at NH's building scale (its furniture's,
         // DECOR_U), its steps on the footprint's front edge, its door the layout's (model.ts doorOf)
         const door = doorOf(layout, o).at;
-        out.push({ id: o.id, model: 'museum', x: door[0], z: door[1], scale: DECOR_U, yaw: (o.f * Math.PI) / 2, tap: 'thing' });
+        out.push({ id: o.id, model: season === 'winter' ? 'museum-winter' : 'museum', x: door[0], z: door[1], scale: DECOR_U, yaw: (o.f * Math.PI) / 2, tap: 'thing' });
         break;
       }
       case 'shop': {
-        // NH's Nook's Cranny (models.json `shop`, its origin its front step's middle), the museum's way
+        // NH's Nook's Cranny (models.json `shop`, its origin its front step's middle), the museum's way; each in winter
+        // its snowy look (`<name>-winter`: NH's settled snow on its roofs)
         const door = doorOf(layout, o).at;
-        out.push({ id: o.id, model: 'shop', x: door[0], z: door[1], scale: DECOR_U, yaw: (o.f * Math.PI) / 2, tap: 'thing' });
+        out.push({ id: o.id, model: season === 'winter' ? 'shop-winter' : 'shop', x: door[0], z: door[1], scale: DECOR_U, yaw: (o.f * Math.PI) / 2, tap: 'thing' });
         break;
       }
       case 'pond': {

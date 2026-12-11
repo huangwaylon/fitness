@@ -99,6 +99,17 @@ describe('the consistency check (/editor/?check)', () => {
   });
 });
 
+describe('the buildings in winter', () => {
+  test("the museum and the shop wear NH's settled snow (their -winter models) in winter, their own the rest of the year", () => {
+    const d = defaultLayout();
+    const day = (season: 'winter' | 'summer' | 'autumn' | 'spring') => placeObjects(d, { season, foliage: season, month: season === 'winter' ? 1 : 7 }).insts;
+    const of = (season: Parameters<typeof day>[0]) => ['museum', 'shop'].map((id) => day(season).find((i) => i.id === id)?.model);
+    expect(of('winter')).toEqual(['museum-winter', 'shop-winter']);
+    for (const s of ['spring', 'summer', 'autumn'] as const) expect(of(s)).toEqual(['museum', 'shop']);
+    for (const m of ['museum-winter', 'shop-winter']) expect(modelBounds(m), m).toBeTruthy();
+  });
+});
+
 describe("winter's flowers", () => {
   test('each wears a snow cap of its own in the world (proc/snow-cap on its top), none the rest of the year', () => {
     const d = defaultLayout(), flowers = [...d.objects.values()].filter((o) => o.k === 'flower');

@@ -22,6 +22,9 @@ name (`scripts/nh-folders.ts`).
 - **Colour**: gray albedo + gradient materials take the gradient's row (no tint).
 - **No animation** in NH's files: idle motion is the runtime's; effects are small stylised meshes
   (`scripts/world3d-fx.ts`, `fx/*`); rain and snow shaders (`world3d/precip.ts`).
+- **Winter looks** (Dec 11 – Feb 24): NH's hidden snow layer (`mWinterSnow`, converted white) drawn by `snow: true`
+  on a copy of the model (`-winter` keys; the museum's and shop's `museum-winter`/`shop-winter` in models.json; the
+  homes' `<family>-snow.glb`, `npm run homes:models -- --snow`): same textures (one KTX2 pack), only one look fetched.
 - **Split parts** (`split`): the weight bench's `bar` (`world3d/benchBar.ts`).
 - **Packs** (`PACKS`): one GLB a tab under `static/room/world3d/decor/`, members as named nodes (assets.ts packKey),
   found by catalog.ts `packed`, never assets.json.

@@ -149,7 +149,7 @@
           // (a home lit as the island's by day)
           if (id.startsWith('home:')) homeTod(g, 0, 0.32);
         });
-        built.sync(cur, ground.heightAt, (w) => rooms[w].size);
+        built.sync(cur, ground.heightAt, (w) => rooms[w].size, lk === 'winter');
 
         // ---- K.K. on his stool: the island's villagers' code (slot `kk`), loaded once there's a stool ----
         type Vil = import('../world3d/villagers.ts').Villagers3;
@@ -361,7 +361,7 @@
             if (d.chunks.length) ground.rebuild(l, d.chunks);
             else if (d.objects.add.length || d.objects.move.length || d.objects.remove.length) ground.rebuild(l, []);
             place();
-            built.sync(l, ground.heightAt, (w) => rooms[w].size);
+            built.sync(l, ground.heightAt, (w) => rooms[w].size, lk === 'winter');
             placeKK(l);
             if (m === 'phone') aim();
             kick();
@@ -371,6 +371,7 @@
             lk = l;
             ground.look(l);
             place();
+            built.sync(cur, ground.heightAt, (w) => rooms[w].size, lk === 'winter');
             kick();
           },
           mode(mm) {

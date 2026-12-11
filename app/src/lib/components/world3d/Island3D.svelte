@@ -834,7 +834,7 @@
       standins(st);
       e.glows((lamps3 = standinLamps(st)));
       lground?.look(lookNow());
-      built.sync(lay, heightOf, roomOf);
+      built.sync(lay, heightOf, roomOf, season === 'winter');
       e.water(isWater);
       // (the ends are the layout's: fitted again only for a new one, not for a farm tap's or a day's placing; their
       // measures of the HUD and the canvas forced a layout, 23 ms of a farm tap's 30 at 4x CPU)
@@ -855,7 +855,7 @@
   $effect(() => {
     void [rooms.A.size, rooms.B.size, rooms.G.size];
     if (!eng) return;
-    untrack(() => built.sync(sceneLayout(), heightOf, roomOf));
+    untrack(() => built.sync(sceneLayout(), heightOf, roomOf, season === 'winter'));
   });
   // the homes' lamps and self-light with the time of day
   $effect(() => {

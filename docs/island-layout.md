@@ -115,7 +115,8 @@ moved, one burst), so old builds and caches follow it.
 ## Homes
 - **Catalogue** (`layout/homes.ts`, `homes.json`; `npm run homes:models`, `-- --atlas`): `campsite`, `tent-n`,
   `tent-p`, `house` (wall `w`, roof `r`, door `d`); a player house's size follows its room (`exteriorOf`).
-- Drawn by `world3d/home.ts buildHome(style)`, placed by `world3d/objects.ts homePlaces`.
+- Drawn by `world3d/home.ts buildHome(style, base, winter)` (winter: NH's snowy roofs, tents and first-house wall,
+  homes.json `snow`), placed by `world3d/objects.ts homePlaces`.
 - **家を変える** (`components/homes/HomePicker.svelte`): owner only; sends `h`, turning (`f`) too.
 - **The rooms**: the tent's room system (`routes/tent/?home=B|G`; `store/tent.svelte.ts` `rooms`), anyone enters and
   arranges (design.md "Whose room"); presence `store/where.svelte.ts`.

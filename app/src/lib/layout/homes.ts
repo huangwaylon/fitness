@@ -34,6 +34,8 @@ interface Family {
   colours: Record<string, string[]>;
   /** A wall's doorway (model units): NH's DoorModel0 joint, where its door stands (the door's own origin there). */
   door?: number[];
+  /** Its winter look (`<family>-snow.glb`: NH's settled snow on it, the same textures): its size and hash. */
+  snow?: { tris: number; kb: number; v: string };
 }
 /** NH's house parts as converted (scripts/home-models.ts): family → its bounds, size, hash, colours. */
 export const FAMILIES = (HOMES_JSON as unknown as { families: Record<string, Family> }).families;

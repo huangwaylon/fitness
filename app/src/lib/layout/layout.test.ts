@@ -548,6 +548,13 @@ describe('the homes (layout/homes.ts)', () => {
     // every family's colours ship (scripts/home-models.ts: its GLB, its swatches)
     for (const [f, fam] of Object.entries(FAMILIES)) expect(Object.keys(fam.colours).length, f).toBeGreaterThan(0);
   });
+  test('a winter look (NH’s settled snow, `<family>-snow.glb`) for every roof, the tents and the first house’s wall, and only those', () => {
+    const snowy = Object.keys(FAMILIES).filter((f) => FAMILIES[f].snow);
+    expect(Object.keys(FAMILIES).filter((f) => f.startsWith('roof-')).every((f) => snowy.includes(f))).toBe(true);
+    expect(snowy.filter((f) => !f.startsWith('roof-')).sort()).toEqual(['tent-n', 'tent-p', 'wall-pa00-standard']);
+    // (its snow on the summer's model: more triangles, the hash its own file's)
+    for (const f of snowy) expect(FAMILIES[f].snow!.tris > 0 && FAMILIES[f].snow!.v !== FAMILIES[f].v, f).toBe(true);
+  });
   test('a new look keeps the door where it was: the footprint grows round it (half a tile across for an even width)', () => {
     const b = l.objects.get('home-B')!;
     const door = doorOf(l, b);

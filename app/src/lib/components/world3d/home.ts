@@ -21,12 +21,12 @@ const HOME_U = 3;
 const loader = glbLoader({ ktx2: true });
 /** The parts and colours no home built uses, kept (the island's three homes', ~11, back at once after a room). */
 const HOME_KEEP = 12;
-type Part = { base: string; family: string; colour?: string; mat?: string };
+type Part = { base: string; family: string; colour?: string; mat?: string; snow?: boolean };
 // Each built home holds what it's made of (`glb:<family>`, `map:<family.colour.mat>`: world3d/modelCache.ts, one bound
 // for both) till releaseHome: of those no home holds, the HOME_KEEP last stay and the older go (geometry, textures,
 // images), and a picker closed lets go of all but the island's own (trimHomes: a browse of the catalogue kept every
 // one for the page's life, ~8-18 MB).
-const kept = modelCache<GLTF | Texture, Part>(HOME_KEEP, (k, p) => (k.startsWith('glb:') ? loader.loadAsync(familyUrl(p.base, p.family, FAMILIES[p.family]?.v)) : albedo(p)), 'home: part', {
+const kept = modelCache<GLTF | Texture, Part>(HOME_KEEP, (k, p) => (k.startsWith('glb:') ? loader.loadAsync(glbUrl(p)) : albedo(p)), 'home: part', {
   free(v, close, seen) {
     if (!(v instanceof Texture)) return freeModel(v.scene, close, seen);
     v.dispose();
@@ -34,6 +34,13 @@ const kept = modelCache<GLTF | Texture, Part>(HOME_KEEP, (k, p) => (k.startsWith
     if ((v as CompressedTexture).isCompressedTexture) (v as CompressedTexture).mipmaps = [];
   }
 });
+/** A part's model: its family's, or in winter its snowy look where NH has one (homes.json `snow`). */
+function glbUrl({ base, family, snow }: Part): string {
+  const f = FAMILIES[family];
+  return snow && f?.snow ? familyUrl(base, `${family}-snow`, f.snow.v) : familyUrl(base, family, f?.v);
+}
+/** A part's model's key in the cache: its winter look its own. */
+const glbKey = (family: string, winter: boolean) => `glb:${family}${winter && FAMILIES[family]?.snow ? '-snow' : ''}`;
 /** What a built home holds (its group's userData). */
 const HOLDS = 'homeHolds';
 /** A built home's parts and colours let go of (the group's left the scene for good: replaced, or the scene gone). */
@@ -43,17 +50,18 @@ export function releaseHome(g: Object3D | null | undefined): void {
   delete g!.userData[HOLDS];
   for (const k of holds) kept.unuse(k);
 }
-/** What a home of `style` is made of (its parts' models, their colours' albedos), as held. */
-const holdsOf = (style: HomeStyle): string[] =>
-  partsOf(style).flatMap(({ family, colour }) => [`glb:${family}`, ...(FAMILIES[family]?.colours[colour] ?? []).map((mat) => `map:${family}.${colour}.${mat}`)]);
-/** The parts and colours no home holds let go of, but those of `styles` (the island's homes: back on it, at once). */
+/** What a home of `style` is made of (its parts' models, in winter their snowy looks, their colours' albedos), as held. */
+const holdsOf = (style: HomeStyle, winter = false): string[] =>
+  partsOf(style).flatMap(({ family, colour }) => [glbKey(family, winter), ...(FAMILIES[family]?.colours[colour] ?? []).map((mat) => `map:${family}.${colour}.${mat}`)]);
+/** The parts and colours no home holds let go of, but those of `styles` (the island's homes, either season's: back on
+ *  it, at once). */
 export function trimHomes(styles: HomeStyle[]): void {
-  const spare = new Set(styles.flatMap(holdsOf));
+  const spare = new Set(styles.flatMap((s) => [...holdsOf(s), ...holdsOf(s, true)]));
   kept.drop((k) => spare.has(k));
 }
 const baseUrl = (base?: string) => base ?? siteDir('room/homes/');
 
-const glb = (base: string, family: string) => kept.load(`glb:${family}`, { base, family }) as Promise<GLTF | null>;
+const glb = (base: string, family: string, winter: boolean) => kept.load(glbKey(family, winter), { base, family, snow: winter }) as Promise<GLTF | null>;
 /** A colour's albedo for one of a part's materials; null when it can't be had (told once, and kept: never fetched
  *  again for each home built). */
 function albedo({ base, family, colour, mat }: Part): Promise<Texture | null> {
@@ -70,8 +78,9 @@ function albedo({ base, family, colour, mat }: Part): Promise<Texture | null> {
 }
 
 /** A home's 3D model (a new group each call: the parts' geometry shared), at HOME_U a model unit, its origin the
- *  front wall's middle on the ground, facing the camera (+z in three's space); null when nothing could load. */
-export async function buildHome(style: HomeStyle, base?: string): Promise<Group | null> {
+ *  front wall's middle on the ground, facing the camera (+z in three's space); in `winter` NH's settled snow on the
+ *  parts that have it (their snowy models, the summer's never fetched); null when nothing could load. */
+export async function buildHome(style: HomeStyle, base?: string, winter = false): Promise<Group | null> {
   const b = baseUrl(base);
   // the campsite's tent: the island's own model (world3d's), for a picker's preview
   if (style.m === 'campsite') {
@@ -87,13 +96,13 @@ export async function buildHome(style: HomeStyle, base?: string): Promise<Group 
   const parts = partsOf(style);
   if (!parts.length) return null;
   // (held before the loads: an eviction meanwhile never frees what this home is about to draw)
-  const holds = holdsOf(style);
+  const holds = holdsOf(style, winter);
   for (const k of holds) kept.use(k);
   const group = new Group();
   group.name = `home:${style.m}`;
   group.userData[HOLDS] = holds;
   const loaded = await Promise.all(parts.map(async ({ family, colour, at }) => {
-    const g = await glb(b, family);
+    const g = await glb(b, family, winter);
     const fam = FAMILIES[family];
     // (a part's colour albedos all at once, not one after another)
     const mats = fam?.colours[colour] ?? [];

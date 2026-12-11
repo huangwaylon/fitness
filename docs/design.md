@@ -223,7 +223,8 @@ an 80u villager. **No WebGL:** a line (`[data-no3d]`), the rest works. **In 3D**
 - **Layout** (`layout/default.json`, `npm run layout`): home A left, B right. **The sea's wash**: `layout/swash.ts`.
 - **Decor** (`world/fixedDecor.ts`): obstacles answering a tap in place, life in `island/ambient.ts`. **Sitting**
   (`island/sitting.ts`): a seat tap walks to the nearest free seat.
-- **Lights** (`world3d/lights.ts`): models' own lights at dusk and night; snowy models in winter.
+- **Lights** (`world3d/lights.ts`): models' own lights at dusk and night; snowy models in winter (trees, bushes, the
+  board, the bridge, the campsite, the museum, the shop, the homes' roofs: NH's own snow, docs/world3d-assets.md).
 
 ### Startup
 [ops/perf.md](ops/perf.md). The 3D import starts while the week loads (`ui-state/boot.ts`); ground fields from a

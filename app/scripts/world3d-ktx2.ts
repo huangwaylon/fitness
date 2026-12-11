@@ -69,6 +69,8 @@ const CAPS: [model: string, px: number, images: number[]][] = [
   ['world3d/bridge-stone.glb', 256, [0]],
   ['world3d/bridges/stone-winter.glb', 256, [0]],
   ['world3d/museum.glb', 256, [0, 2, 3]],
+  ['world3d/museum-winter.glb', 256, [0, 2, 3]],
+  ['world3d/shop-winter.glb', 256, [2, 3, 6, 10]],
   ['structures/stairs-stone-stair.glb', 256, [0]],
   ['world3d/deco/bulletin-board.glb', 256, [0]],
   ['world3d/deco/bulletin-board-winter.glb', 256, [0]]

@@ -125,6 +125,10 @@ const JOBS: Job[] = [
   { name: 'museum', parts: [['StrcMuseumA02', 'StrcMuseumA02'], ['StrcMuseumA02', 'StrcMuseumA02Door0']], maxTex: 512, tris: 8000 },
   // NH's Nook's Cranny, built up (its spotlights and its awning), the Japanese sign (タヌキ商店): the layout's `shop`
   { name: 'shop', parts: [['StrcMarketA02', 'StrcMarketA02'], ['StrcMarketA02', 'StrcMarketA02Door0']], tex: ['StrcMarketA02_JPja'], maxTex: 512, tris: 4500 },
+  // their winter looks (Dec 11 – Feb 24): the same, NH's settled snow on the roofs drawn (mWinterSnow); the shop's
+  // triangles cut by the summer's share (9,825 → 4,500)
+  { name: 'museum-winter', parts: [['StrcMuseumA02', 'StrcMuseumA02'], ['StrcMuseumA02', 'StrcMuseumA02Door0']], snow: true, maxTex: 512, tris: 8000 },
+  { name: 'shop-winter', parts: [['StrcMarketA02', 'StrcMarketA02'], ['StrcMarketA02', 'StrcMarketA02Door0']], tex: ['StrcMarketA02_JPja'], snow: true, maxTex: 512, tris: 5520 },
   // the lamps (their _Emi lights at night), the campfire, the furniture
   ftr('streetlamp', 'FtrStreetlamp'),
   ftr('garden-lantern', 'FtrLampGarden'),
