@@ -6,11 +6,9 @@
 // コップ1杯 …), its banner's 取り消す taking it out. Anyone else's day has none. On `?demo` (store/demo/rows.ts: no drinks
 // in it), the clock pinned (hud.ts openFood). New sheet UI: taps, WebKit too.
 import { expect, test, type Page } from './fixtures.ts';
-import { openFood } from './hud.ts';
+import { dlg, foodSheet as sheet, openFood } from './hud.ts';
 import { popped } from './nav.ts';
 
-const dlg = (page: Page) => page.locator('dialog[open]');
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
 /** The open sheet's animations finished and its scroll still (a tap lands where it was aimed). */
 async function settled(page: Page) {
   await dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));

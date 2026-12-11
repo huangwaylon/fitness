@@ -72,6 +72,13 @@ export async function openFood(page: Page, { as, date = '2026-11-04T12:30', how 
   await openFoodSheet(page, how);
 }
 
+/** The open sheet (the food specs' `dlg`). */
+export const dlg = (page: Page) => page.locator('dialog[open]');
+/** ごはん's sheet: its title bar and its body. */
+export const foodSheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
+/** The open sheet's animations finished (a level slid in: a tap lands where it was aimed). */
+export const slid = (page: Page) => dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+
 /** The panel (ごほうび), from the menu's ベル tile. */
 export const openRewards = (page: Page) => fromMenu(page, 'bells');
 

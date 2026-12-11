@@ -4,15 +4,12 @@
 // gets exactly 384×384 bytes with no Exif, no location, the orientation applied; the rows draw it at once. Then
 // 写真を変える / 写真を削除. And a 24 MP and a 48 MP photo's decode and make, timed (WebKit: the iPhone's engine).
 import { expect, test, type Browser, type Page } from './fixtures.ts';
-import { openKenkou } from './hud.ts';
+import { foodSheet as sheet, openKenkou, slid } from './hud.ts';
 import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
 import { RELAY_ORIGIN } from './relay.ts';
 
 const ORIGIN = RELAY_ORIGIN.replace(/\/api$/, '');
-const dlg = (page: Page) => page.locator('dialog[open]');
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
-const slid = (page: Page) => dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
 
 /** A `w`×`h` JPEG drawn in the page: its top half red, its bottom half blue. */
 async function drawn(page: Page, w: number, h: number, q = 0.9): Promise<Buffer> {

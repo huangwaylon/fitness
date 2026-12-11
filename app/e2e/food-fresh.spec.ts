@@ -6,12 +6,8 @@
 // grams now), 取り消す; a マイ食品 edited → 以前の記録にも反映する on its 保存; a recipe's ingredient of no known weight
 // asks for its weight (the dish by the serving till then).
 import { expect, test, type APIResponse, type Page, type Route } from './fixtures.ts';
-import { openFood, openKenkou } from './hud.ts';
+import { dlg, foodSheet as sheet, openFood, openKenkou, slid } from './hud.ts';
 
-const dlg = (page: Page) => page.locator('dialog[open]');
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
-/** The open sheet's animations finished (a level slid in: a tap lands where it was aimed). */
-const slid = (page: Page) => dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
 
 
 /** A shipped file served edited. A reload while it's in flight disposes of its response (the flake hunt, 12-05:

@@ -4,13 +4,9 @@
 // a change too big to take unasked offered in its editor, anyone's (材料を最新の値にする); a recipe of 2人前 or more says what one serving holds, and its
 // amount's 1人前 / 全部 chips their kcal, 全部 picked again when I last logged it so.
 import { expect, test, type Page } from './fixtures.ts';
-import { openFood } from './hud.ts';
+import { dlg, foodSheet as sheet, openFood, slid } from './hud.ts';
 import { popped } from './nav.ts';
 
-const dlg = (page: Page) => page.locator('dialog[open]');
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
-/** The open sheet's animations finished (a level slid in: a tap lands where it was aimed). */
-const slid = (page: Page) => dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
 
 
 /** A meal's search → おうちカレー's amount. */

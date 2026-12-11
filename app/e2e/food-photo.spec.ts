@@ -3,13 +3,10 @@
 // amount shows it (the photo without the イメージ badge, the illustration with it), the enlarged view likewise (the
 // photo without the 「生成」 line), and the day's entry once logged; a picture the relay doesn't answer keeps the tile.
 import { expect, test, type Page } from './fixtures.ts';
-import { openFood } from './hud.ts';
+import { dlg, foodSheet as sheet, openFood, slid } from './hud.ts';
 
 const RELAY_IMG = 'https://island-fund-relay.island-fund-relay.workers.dev/img/';
 const A1 = 'de0000000000000000000000000000a1', B1 = 'de0000000000000000000000000000b1';
-const dlg = (page: Page) => page.locator('dialog[open]');
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
-const slid = (page: Page) => dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
 
 /** A 384 px JPEG drawn in the page (a plate of colour: no file in the repo), as bytes. */
 async function jpegOf(page: Page, colour: string): Promise<Buffer> {

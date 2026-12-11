@@ -3,15 +3,13 @@
 // guest sees the members' meals and logs its own. On `?demo` (its meal rows: model/food.ts over store/demo/rows.ts).
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from './fixtures.ts';
-import { openFood, openFoodSheet } from './hud.ts';
+import { dlg, foodSheet as sheet, openFood, openFoodSheet } from './hud.ts';
 import { animsDone, popped } from './nav.ts';
 import { lowContrast } from './contrast.ts';
 
 const DATE = '2026-11-04T12:30';
 /** The open sheet (its banner, its box). */
-const dlg = (page: Page) => page.locator('dialog[open]');
 /** ごはん's tab in it: the title bar and ごはん's scroller (健康's, hidden beside it, left out). */
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
 const total = (page: Page) => sheet(page).locator('[data-food-total]');
 const kcalOf = async (page: Page) => Number((await total(page).textContent())!.replace(/[^\d]/g, ''));
 

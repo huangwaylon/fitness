@@ -6,7 +6,7 @@
 // 名前で探す; the camera refused → typed numbers. The camera's tracks stop on a read, on ‹, on ✕, on a hide and after a
 // minute without a read (タップして再開).
 import { expect, test, type Locator, type Page } from './fixtures.ts';
-import { openKenkou } from './hud.ts';
+import { foodSheet as sheet, openKenkou } from './hud.ts';
 import { hideAndShow } from './memory.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
@@ -21,7 +21,6 @@ const SHARDS = '**/food/jan/*.json*';
 const shards = (page: Page, items: object[] = []) => page.route(SHARDS, (r) => (items.length
   ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ source: 'off', idPrefix: 'off:', cols: Object.fromEntries(Object.keys(items[0]).map((k) => [k, items.map((it) => (it as Record<string, unknown>)[k])])) }) })
   : r.fulfill({ status: 404, body: '' })));
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
 const scanLv = (page: Page) => sheet(page).locator('[data-food-scan-level]');
 const status = (page: Page) => scanLv(page).locator('[data-scan-status]');
 
