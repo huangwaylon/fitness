@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CLOSE, HB_PING, HB_PONG, dayStart, parseServer, tokyoDayNum, type ServerMsg, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
+import { CLOSE, HB_PING, HB_PONG, MAX_BYTES, SERVER_BYTES, dayStart, parseServer, tokyoDayNum, type ServerMsg, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
 import { WORLD_X, WORLD_Z } from '../../app/src/lib/contract/layout.ts';
 /** The 20 × 156 grid's last land row, its last column's middle (app/src/lib/layout/grid.ts tileMid(19, 154): the grid's
  *  last row is its ring of sea) and its last chunk row. */
@@ -15,10 +15,13 @@ class FakeSock {
   /** What it heard, a `replay`'s changes each in its place (`raw`: as sent). */
   sent: ServerMsg[] = [];
   raw: ServerMsg[] = [];
+  /** Each message's text as it went. */
+  texts: string[] = [];
   closed: { code?: number; reason?: string } | null = null;
   meta: Meta | null = null;
   send(d: string) {
     if (this.closed) throw new Error('closed');
+    this.texts.push(d);
     const m = JSON.parse(d) as ServerMsg;
     this.raw.push(m);
     if (m.kind === 'replay') this.sent.push(...(m.es as ServerMsg[]));
@@ -1572,18 +1575,39 @@ describe('rejoins (2026-11-22: a page back while the room held its old socket ne
     expect(x.meta?.pv).toBeUndefined();
   });
 
-  it('the presence kept outlives a hibernation (savePres) and its person\'s last socket does not', () => {
-    let pres: unknown = {};
-    room = new RoomCore({ ...io(), savePres: (p) => void (pres = structuredClone(p)) });
+  it('the presence kept outlives a hibernation (on its socket) and its socket does not: never a storage row', () => {
     const b = join(KEY_B);
     join(KEY_A);
+    const before = saved.length;
     say(b, seated);
-    expect(pres).toMatchObject({ B: { tent: { kind: 'tent', seat: 'dmh1sofa01', who: 'B' } } });
-    room = new RoomCore(io(), { pres: pres as never });
+    expect(saved.length).toBe(before);
+    expect(b.meta?.te).toMatchObject({ kind: 'tent', seat: 'dmh1sofa01', who: 'B' });
+    // a hibernation: the attachments kept, the room made again
+    room = new RoomCore(io());
     expect(join(KEY_C).sent.filter((m) => m.kind === 'tent')).toMatchObject([{ who: 'B', seat: 'dmh1sofa01' }]);
-    room = new RoomCore({ ...io(), savePres: (p) => void (pres = structuredClone(p)) }, { pres: pres as never });
     bye(b);
-    expect(pres).toEqual({});
+    expect(join(KEY_C).sent.filter((m) => m.kind === 'tent')).toEqual([]);
+  });
+
+  it('one device\'s presence goes with it while the person\'s other device stays (R-03): the Mac open, the phone gone from inside and its line out', () => {
+    const mac = join();
+    room.message(mac, JSON.stringify({ v: 3, kind: 'hello', key: KEY_A, dev: 'mac1' }));
+    const phone = join();
+    room.message(phone, JSON.stringify({ v: 3, kind: 'hello', key: KEY_A, dev: 'phone1' }));
+    say(phone, seated);
+    say(phone, { kind: 'fish', ph: 'cast', at: [100, 900] });
+    expect([phone.meta?.te?.kind, phone.meta?.fi?.kind]).toEqual(['tent', 'fish']);
+    bye(phone);
+    const g = join(KEY_C);
+    expect(g.sent.filter((m) => m.kind === 'tent' || m.kind === 'fish')).toEqual([]);
+  });
+
+  it('a socket\'s attachment at its largest (a page, a tent and a line of SERVER_BYTES each) stays under the 2 KB cap', () => {
+    const a = join();
+    room.message(a, JSON.stringify({ v: 3, kind: 'hello', key: KEY_A, dev: 'd'.repeat(32), beat: true, b: '2026-12-12.abcdef0', pr: 999, sv: 'abcdef1234' }));
+    const big = (kind: string) => ({ v: 3, kind, who: 'A', t: 1_799_999_999_999, pad: 'x'.repeat(SERVER_BYTES - 60) });
+    a.meta = { ...a.meta!, te: big('tent') as never, fi: big('fish') as never };
+    expect(JSON.stringify(a.meta).length).toBeLessThan(2048);
   });
 });
 
@@ -1654,3 +1678,42 @@ describe('tolerant parsing (2026-11-22): the relay strict, a page reading what i
     expect(parseServer(JSON.stringify({ v: 3, kind: 'tent', in: true, to: [400, -900], who: 'A', t: 5 }))).toEqual({ v: 3, kind: 'tent', in: true, to: [50, -120], who: 'A', t: 5 });
   });
 });
+
+describe('a relayed intent fits the receiver (MAX_BYTES on the sender, the room adds `who` and `t`)', () => {
+  it('a walk the sender may send at its largest is one the partner parses', () => {
+    const a = join(KEY_A), b = join(KEY_B);
+    // (the longest walk under MAX_BYTES: negative corners, a facing, a ball, a seq)
+    const via: [number, number][] = [];
+    const msg = () => ({ v: 3, kind: 'walk', to: [-229, -459], from: [-228, -458], via, s: 1_799_999_999_999, ms: 59_999, f: 'home', b: 'sb1', c: 99 });
+    while (via.length < 10 && JSON.stringify({ ...msg(), via: [...via, [-227, -457]] }).length <= MAX_BYTES) via.push([-227, -457]);
+    expect(JSON.stringify(msg()).length).toBeGreaterThan(MAX_BYTES - 16);
+    b.texts.length = 0;
+    room.message(a, JSON.stringify(msg()));
+    const relayed = b.texts.find((t) => t.includes('"kind":"walk"'));
+    expect(relayed, 'relayed').toBeDefined();
+    expect(parseServer(relayed!), `${relayed!.length} chars`).not.toBeNull();
+  });
+});
+
+describe('a late hello (room review R-02)', () => {
+  it('from a socket older than one its device already has in: that one goes (4002), the newer stays', () => {
+    const stalled = new FakeSock();
+    socks.push(stalled);
+    room.open(stalled);
+    now += 3000;
+    const fresh = join();
+    room.message(fresh, JSON.stringify({ v: 3, kind: 'hello', key: KEY_A, dev: 'phone1' }));
+    expect(fresh.kinds()).toContain('welcome');
+    now += 1000;
+    room.message(stalled, JSON.stringify({ v: 3, kind: 'hello', key: KEY_A, dev: 'phone1' }));
+    expect([stalled.closed?.code, fresh.closed]).toEqual([CLOSE.replaced, null]);
+  });
+});
+
+describe('SERVER_BYTES (the receiver\'s limit) never below what the room relays', () => {
+  it('holds MAX_BYTES and the envelope the room adds (`who`, `t` at its widest, the v), less the seq it drops', () => {
+    const envelope = JSON.stringify({ who: 'G', t: 99_999_999_999_999 }).length + 2;
+    expect(SERVER_BYTES).toBeGreaterThanOrEqual(MAX_BYTES + envelope);
+  });
+});
+

@@ -51,6 +51,10 @@ const REVS: Record<number, { fp: string; note: string }> = {
   7: {
     fp: '1cd79c878a20',
     note: 'a snowboy\'s large snowflake (2026-12-11, contract/snow.ts): pickMaySend keeps a `pick` of `sf:<person>:…` to that person, as a goal fruit\'s. An older page never sends one; the room refuses another\'s; no COMPAT'
+  },
+  8: {
+    fp: 'c043e74264d6',
+    note: 'a room\'s message may be SERVER_BYTES (MAX_BYTES + 48, 2026-12-12, review R-01): an intent at its largest relayed with `who` and `t` passed 256 and its partner dropped it. An older page still drops such a one (as it did); every other message reads as before; no COMPAT'
   }
 };
 

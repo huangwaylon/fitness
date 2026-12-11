@@ -18,7 +18,7 @@ export const LIVE_V = 3;
  *  file's code (compat.test.ts holds each revision's fingerprint and its note), said in the hello (`pr`) and passed on to
  *  the others (`ver`), so a page on an older revision can tell its person to update. A page reads what it can of a newer
  *  revision's messages (intentOf `lax`): an unknown place is "inside somewhere", a point past its extent clamped. */
-export const LIVE_REV = 7;
+export const LIVE_REV = 8;
 /** @public (relay/) The versions the relay speaks: v3 only (the rolling-log world with the guest, `G`:
  *  docs/backend.md#the-guest). v1 and v2 went on 2026-11-05, once every phone's hello said v3 (the log's `ws.hello` then; the phone's `ws.close` `v` since 2026-11-13). */
 export const LIVE_VS = [3] as const;
@@ -26,6 +26,9 @@ export const LIVE_VS = [3] as const;
 export type LiveV = (typeof LIVE_VS)[number];
 /** Anything longer is dropped unread by both sides (but a `replay`, the relay's day in one message: REPLAY_BYTES). */
 export const MAX_BYTES = 256;
+/** A message from the room at most (its replay apart): an intent of MAX_BYTES relayed, `who` and `t` added (~28 chars;
+ *  12-12: a walk at its largest relayed was 257 and its partner dropped it). @public (sync/live.ts) */
+export const SERVER_BYTES = MAX_BYTES + 48;
 /** A `replay` message (relay → client): today's world in as few messages as this allows. @public (relay/, sync/live.ts) */
 export const REPLAY_BYTES = 16_000;
 /** A walk's waypoints between `from` and `to` (more: the receiver plans the way itself). */
@@ -764,8 +767,8 @@ function relayedOf(o: unknown): Relayed | null {
 /** A relay message as the client accepts it, or null. A `replay` may be longer (≤ REPLAY_BYTES); its events that don't
  *  parse are left out. */
 export function parseServer(raw: unknown): ServerMsg | null {
-  const big = typeof raw === 'string' && raw.length > MAX_BYTES && raw.includes('"kind":"replay"');
-  const o = parseObj(raw, [LIVE_V], big ? REPLAY_BYTES : MAX_BYTES);
+  const big = typeof raw === 'string' && raw.length > SERVER_BYTES && raw.includes('"kind":"replay"');
+  const o = parseObj(raw, [LIVE_V], big ? REPLAY_BYTES : SERVER_BYTES);
   if (!o || !isTime(o.t)) return null;
   const t = o.t;
   if (big && o.kind !== 'replay') return null;

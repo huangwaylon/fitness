@@ -149,6 +149,9 @@ Presence while the app is open; intents only, never the record. `IslandRoom` (`r
   since?, beat?, dev?, …}` → `welcome {me, peer, t, rec?, here, gone?, …}`.
 - **Close codes:** 4001 bad key, 4002 replaced, 4003 no hello, 4004 unknown `v`
   ([decisions](decisions.md#relay-versions-side-by-side)); the phone's 4000 ping lost, 4010 no welcome.
+- **Before the next protocol version** (review R-06): the room stamps every message with its newest `v` and answers
+  only that version's heartbeat text, so two versions in `LIVE_VS` don't yet work side by side: each socket's own `v`
+  (its attachment's) must go on what it is sent, and its heartbeat answered in its text, before a bump.
 - **Protocol:** `contract/live-protocol.ts`; shared-world intents kept for the day, the rest presence; an intent with
   `c` gets `ack {c, t, ok}` after its write. Heartbeat auto-answered without waking the room (`SILENT_MS`); per-socket
   token bucket. Client `sync/live.ts`.

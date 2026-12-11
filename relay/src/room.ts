@@ -32,6 +32,11 @@ export interface Meta {
   /** Its hello's page (PageVer, 2026-11-22: its build `b`, protocol revision `pr`, seat tables `sv`): the log's
    *  ws.hello, and told to the others (`ver`). */
   pv?: PageVer;
+  /** Its last `tent` (where its page is inside) and its `fish` line while out, as relayed (2026-12-12: on the socket,
+   *  not the room's storage: gone with the socket, never a row written a step; a page that says hello later hears each
+   *  of its others' newest: presOf). */
+  te?: Relayed;
+  fi?: Relayed;
 }
 
 export interface Sock {
@@ -70,17 +75,10 @@ export interface RoomIO<S extends Sock> {
   /** A hello was welcomed: the room arms the ghosts' watch and fetches the real weather then, when it's due
    *  (weather.ts). */
   onHello?(): void;
-  /** Persist each person's last presence the room replays (Pres: fire and forget). */
-  savePres?(p: Pres): void;
   /** The room's events to the log (room.shut, room.drop, ws.hello: best effort). */
   log?(e: RelayEvent): void;
 }
 
-/** Each person's last presence the room replays to a page that says hello (2026-11-22: a page back while the room still
- *  held their old socket never heard it again, and the partner's villager stayed wrong until they moved): their `tent`
- *  (where they are inside: a room, a walk, a seat; `in: false` out) and their `fish` line while it's out. Presence still:
- *  never in the day's ring, gone with their last socket (close). */
-export type Pres = Partial<Record<Who, { tent?: Relayed; fish?: Relayed }>>;
 
 /** The high-fives held for people while they were away, one per (sender, recipient) pair (`<from>><to>`, e.g. `G>A`):
  *  the last one only, a newer one of the pair replacing it; when it was tapped (`at`, its identity) and when the room
@@ -198,7 +196,6 @@ export interface RoomSaved {
   acked: Acked;
   music: Music;
   sg: SgRow[];
-  pres: Pres;
 }
 
 export class RoomCore<S extends Sock> {
@@ -227,8 +224,6 @@ export class RoomCore<S extends Sock> {
   /** Tokyo's real sky by the hour (weather.ts), sent after each welcome and to everyone when it changes. */
   private wx: Wx | null;
 
-  /** Each person's last presence, replayed at hello (Pres). */
-  private pres: Pres;
   /** Per socket: when its last room.drop went to the log, and the drops since. */
   private readonly drops = new WeakMap<S, { at: number; n: number }>();
 
@@ -242,13 +237,12 @@ export class RoomCore<S extends Sock> {
 
   /** `saved`: what the object's storage kept (roomObject.ts), read back on a wake. */
   constructor(private readonly io: RoomIO<S>, saved: Partial<RoomSaved> = {}) {
-    const { ring = [], rec = null, held = {}, gone = {}, wx = null, day = null, recG = null, acked = [], music = {}, sg, pres = {} } = saved;
+    const { ring = [], rec = null, held = {}, gone = {}, wx = null, day = null, recG = null, acked = [], music = {}, sg } = saved;
     this.ring = ring;
     this.rec = rec;
     this.recG = recG;
     this.kept = day;
     this.music = { ...music };
-    this.pres = { ...pres };
     if (sg) this.loadSg(sg);
     this.acked = new Map(Array.isArray(acked) ? acked.slice(-ACKED_MAX) : []);
     this.wx = wx;
@@ -450,8 +444,8 @@ export class RoomCore<S extends Sock> {
     }
     // a decor op to my other devices too (the editor on the Mac, the island on the phone; 2026-11-09)
     if (out.kind === 'decor') for (const p of this.mine(s, who)) this.send(p, out);
-    // where I am inside, my line: kept for a page that says hello later (Pres)
-    if (out.kind === 'tent' || out.kind === 'fish') this.keepPres(who, out);
+    // where I am inside, my line: kept on this socket for a page that says hello later (presOf)
+    if (out.kind === 'tent' || out.kind === 'fish') this.keepPres(s, out);
     // a high-five with nobody there to hear it: held for them, the last one only
     if (to && !heard) {
       this.held = { ...this.held, [`${who}>${to}`]: { from: who, to, at: (out as { at: number }).at, t: out.t } };
@@ -481,6 +475,8 @@ export class RoomCore<S extends Sock> {
     // other devices stay (a hello without `dev` replaces those without it, as before)
     const theirs = this.authed(who);
     const was = theirs.filter((x) => this.io.meta(x)?.dv === dev);
+    // a late hello (a stalled socket's, after its device's newer one was in): this one goes, never the newer
+    if (was.some((x) => (this.io.meta(x)?.opened ?? 0) > meta.opened)) return this.shut(s, CLOSE.replaced, 'replaced', meta);
     for (const old of was) {
       // drop it from the room first, so its close doesn't announce me gone
       const om = this.io.meta(old);
@@ -515,13 +511,13 @@ export class RoomCore<S extends Sock> {
       this.io.saveMusic?.(this.music);
     }
     // the others here: what their pages are, where they are inside, their lines out (a page that comes, or comes back
-    // while the room still held its old socket, has them at once: Pres)
+    // while the room still held its old socket, has them at once: presOf)
     for (const w of here) {
       const p = this.pageOf(w);
       if (p) this.send(s, { v: LIVE_V, kind: 'ver', who: w, t, ...p });
-      const kept = this.pres[w];
-      if (kept?.tent) this.send(s, kept.tent);
-      if (kept?.fish) this.send(s, kept.fish);
+      const kept = this.presOf(w);
+      if (kept.tent) this.send(s, kept.tent);
+      if (kept.fish) this.send(s, kept.fish);
     }
     if (since !== undefined) {
       // the day in as few `replay` messages as fit (mine too: a phone that lost its own record gets it back)
@@ -554,12 +550,26 @@ export class RoomCore<S extends Sock> {
     return ss[0]?.pv;
   }
 
-  /** Keep `who`'s last `tent` (where they are inside) or `fish` (their line, while it's out) for the hellos (Pres). */
-  private keepPres(who: Who, m: Relayed): void {
-    const was = this.pres[who] ?? {};
-    const next = m.kind === 'tent' ? { ...was, tent: m } : m.kind === 'fish' ? (m.ph === 'off' || m.ph === 'reel' ? (({ fish: _f, ...rest }) => rest)(was) : { ...was, fish: m }) : was;
-    this.pres = { ...this.pres, [who]: next };
-    this.io.savePres?.(this.pres);
+  /** Keep a socket's last `tent` (where its page is inside) or `fish` (its line, while out) on its attachment. */
+  private keepPres(s: S, m: Relayed): void {
+    const meta = this.io.meta(s);
+    if (!meta) return;
+    if (m.kind === 'tent') this.io.setMeta(s, { ...meta, te: m });
+    else if (m.kind === 'fish') {
+      const { fi: _f, ...rest } = meta;
+      this.io.setMeta(s, m.ph === 'off' || m.ph === 'reel' ? rest : { ...rest, fi: m });
+    }
+  }
+
+  /** `who`'s presence as their sockets keep it: the newest `tent` and `fish` of any (by the room's stamp). */
+  private presOf(who: Who): { tent?: Relayed; fish?: Relayed } {
+    let tent: Relayed | undefined, fish: Relayed | undefined;
+    for (const x of this.authed(who)) {
+      const m = this.io.meta(x);
+      if (m?.te && (!tent || m.te.t > tent.t)) tent = m.te;
+      if (m?.fi && (!fish || m.fi.t > fish.t)) fish = m.fi;
+    }
+    return { ...(tent ? { tent } : {}), ...(fish ? { fish } : {}) };
   }
 
   /** The real sky was fetched (weather.ts): kept for the welcomes, and when it changed (`send`) every phone hears it.
@@ -634,12 +644,6 @@ export class RoomCore<S extends Sock> {
     const t = at ?? this.io.now();
     if (this.authed(who).length) return this.ownPresence(who, t);
     this.setGone(who, t);
-    // their presence with them: nothing of it replayed to a page that comes while they're away
-    if (this.pres[who]) {
-      const { [who]: _was, ...rest } = this.pres;
-      this.pres = rest;
-      this.io.savePres?.(this.pres);
-    }
     for (const p of this.others(who)) if (p !== s) this.send(p, { v: LIVE_V, kind: 'presence', who, on: false, t });
   }
 

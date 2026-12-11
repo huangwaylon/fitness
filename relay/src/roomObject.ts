@@ -36,8 +36,6 @@ const HELD = 'held';
 const GONE = 'gone';
 /** The music stages (room.ts Music). */
 const MUSIC = 'music';
-/** Each person's last presence replayed at hello (room.ts Pres: a room's `tent`, a line's `fish`). */
-const PRES = 'pres';
 /** The real weather (weather.ts WxState): the timeline and the failures since the last good fetch. */
 const WX = 'wx';
 /** A restore of the record under way (storeObject.ts restore): when to tell the restored record to start a new epoch,
@@ -60,13 +58,13 @@ export class IslandRoom extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(HB_PING, HB_PONG));
     void ctx.blockConcurrencyWhile(async () => {
       // (the keys at once: one call, each key still a row read)
-      const got = await ctx.storage.get([RING, MARKS, HELD, GONE, DAY, ACKED, MUSIC, PRES, WX]);
+      const got = await ctx.storage.get([RING, MARKS, HELD, GONE, DAY, ACKED, MUSIC, WX]);
       const at = <T>(k: string): T | undefined => got.get(k) as T | undefined;
       this.marks = at<Marks>(MARKS) ?? { rec: null, recG: null };
       this.wx = at<WxState>(WX) ?? WX_EMPTY;
       const saved: Partial<RoomSaved> = {
         ring: at(RING), rec: this.marks.rec, recG: this.marks.recG, held: at(HELD), gone: at(GONE), wx: this.wx.wx, day: at(DAY), acked: at(ACKED),
-        music: at(MUSIC), pres: at(PRES)
+        music: at(MUSIC)
       };
       this.core = new RoomCore<WebSocket>({
         sockets: () => ctx.getWebSockets(),
@@ -84,7 +82,6 @@ export class IslandRoom extends DurableObject<Env> {
         hold: (h) => void this.ctx.storage.put(HELD, h),
         saveGone: (g) => void this.ctx.storage.put(GONE, g),
         saveMusic: (m) => void this.ctx.storage.put(MUSIC, m),
-        savePres: (p) => void this.ctx.storage.put(PRES, p),
         // room.shut, room.drop, ws.hello (best effort, off the socket's path)
         log: (e) => this.log([e]),
         saveSg: (k, e) => void this.ctx.storage.put(k, e),
