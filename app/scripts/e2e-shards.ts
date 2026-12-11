@@ -24,7 +24,7 @@
 //     at the median: sugoroku-mini's 16 tests at ~6 s each ran ~400 s) or 2 % of the keys naming a test that is gone
 //     (a rename: rename its key). A new test lands untimed until the next refresh, so a little is fine.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eachTest, listLine, listTests, testKey, type PwReport } from './pwReport.ts';
@@ -111,19 +111,24 @@ if (cmd === 'timings') {
   console.log(ds.length ? `### The logic tier's shards\n\n${ds.length} shards ran ${s(Math.min(...ds))} to ${s(Math.max(...ds))} (${ds.map(s).join(', ')}).${Math.max(...ds) > 1.3 * Math.min(...ds) ? ' Far apart: `npm run e2e:timings` and commit e2e/timings.json.' : ''}` : 'No shard reports.');
 } else if (cmd === 'refresh') {
   const gh = (...a: string[]) => execFileSync('gh', a, { encoding: 'utf8' }).trim();
-  const id = gh('run', 'list', '--workflow', 'e2e-logic-full.yml', '--status', 'success', '--limit', '1', '--json', 'databaseId', '--jq', '.[0].databaseId');
+  // the newest full tier whose timings job ran, red or not: it is red exactly when the times are stale (its check), so
+  // the newest green one was older and older (12-12: a run of 11-11's, its shards' reports long gone, refolded whole)
+  const ids = gh('run', 'list', '--workflow', 'e2e-logic-full.yml', '--status', 'completed', '--limit', '6', '--json', 'databaseId', '--jq', '.[].databaseId').split('\n').filter(Boolean);
   const dir = mkdtempSync(join(tmpdir(), 'e2e-timings-'));
   // its shards' own reports (kept a day) folded into the committed times; older, its folded `e2e-timings`
-  let got: Record<string, number>;
-  try {
-    gh('run', 'download', id, '--pattern', 'timings-*', '--dir', dir);
-    got = JSON.parse(readFileSync('e2e/timings.json', 'utf8'));
-    fold(got, readdirSync(dir).map((d) => join(dir, d, `${d}.json`)));
-  } catch {
-    gh('run', 'download', id, '--name', 'e2e-timings', '--dir', dir);
-    got = JSON.parse(readFileSync(join(dir, 'e2e-timings.json'), 'utf8'));
+  let got: Record<string, number> | null = null, id = '';
+  for (const x of ids) {
+    try {
+      gh('run', 'download', x, '--name', 'e2e-timings', '--dir', join(dir, x));
+      got = JSON.parse(readFileSync(join(dir, x, 'e2e-timings.json'), 'utf8'));
+      id = x;
+      break;
+    } catch {
+      /* none on that run (its tier skipped, or the job before its upload): the one before */
+    }
   }
   rmSync(dir, { recursive: true });
+  if (!got) throw new Error(`no e2e-timings artifact on the last ${ids.length} runs of e2e logic full`);
   // (the fold keeps every key it ever saw: a renamed or deleted test's time stays unless pruned to today's tests)
   const now = new Set(eachTest(listTests(['--project=chromium'])).map((t) => testKey(t.file, t.titles)));
   const kept = Object.fromEntries(Object.entries(got).filter(([k]) => now.has(k)));
