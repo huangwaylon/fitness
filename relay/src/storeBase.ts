@@ -4,8 +4,11 @@ import { isRec } from '../../app/src/lib/contract/guards.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import type { Keys } from './auth.ts';
 import type { RelayEvent } from './log.ts';
-import { keepMetrics, MIGRATIONS, SCHEMA } from './storeSchema.ts';
+import { keepMetrics, MIGRATION_IDS, MIGRATIONS, SCHEMA } from './storeSchema.ts';
 import type { Bind, Rec, Sql } from './sql.ts';
+
+/** The ids of the migrations the record ran (migrate). */
+const SCHEMA_IDS = 'schema_ids';
 
 /** A store reply. */
 export type Reply = Rec & { ok: boolean };
@@ -70,15 +73,33 @@ export class StoreBase {
     return ms;
   }
 
-  /** The migrations not run yet, in order (meta `schema_v`), each with its mark in one transaction. */
+  /** Whether the migrations the record ran are the code's (migrate: meta `schema_ids`); keyless `health` says it. */
+  schemaOk = true;
+
+  /** The migrations not run yet, in order (meta `schema_v`), each with its mark and its id (meta `schema_ids` `{pre,
+   *  ids}`) in one transaction; then whether the ids run are the code's (MIGRATION_IDS), else `do.error` `schema`. A
+   *  record from before the ids (none kept) is taken as it is up to its `schema_v` (`pre`, `schema.seed`): only the
+   *  ones run after are checked. */
   private migrate(): void {
     const v = Number(this.meta('schema_v') ?? 0);
+    const kept = this.metaJson<{ pre?: unknown; ids?: unknown }>(SCHEMA_IDS);
+    const rec = kept && Number.isInteger(kept.pre) && Array.isArray(kept.ids) ? { pre: kept.pre as number, ids: kept.ids.map(String) } : null;
+    const ids = rec ?? { pre: v, ids: [] as string[] };
+    if (!rec) {
+      this.setMetaJson(SCHEMA_IDS, ids);
+      if (v > 0) this.io.log?.('schema.seed', { pre: v });
+    }
     for (let i = v; i < MIGRATIONS.length; i++) {
       this.io.tx(() => {
         MIGRATIONS[i](this.io.sql);
         this.setMeta('schema_v', String(i + 1));
+        this.setMetaJson(SCHEMA_IDS, { pre: ids.pre, ids: [...ids.ids, MIGRATION_IDS[i]] });
       });
+      ids.ids.push(MIGRATION_IDS[i]);
     }
+    const sv = this.schemaV();
+    this.schemaOk = sv <= MIGRATIONS.length && ids.pre + ids.ids.length === sv && ids.ids.every((id, k) => MIGRATION_IDS[ids.pre + k] === id);
+    if (!this.schemaOk) this.io.log?.('do.error', { where: 'schema', name: 'mismatch', msg: '' });
   }
 
   /** The schema's version (the migrations run): `counts` says it. */

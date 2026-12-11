@@ -34,7 +34,7 @@ const events = () => (a('snapshot').rows.events as unknown[][]).map((r) => [r[1]
 
 describe('auth and limits', () => {
   it('keyless health answers the build; a wrong, short or missing key is unauthorized', () => {
-    expect(store.handle({ action: 'health' }, 0)).toEqual({ ok: true, build: 'dev', schema_v: SCHEMA_V });
+    expect(store.handle({ action: 'health' }, 0)).toEqual({ ok: true, build: 'dev', schema_v: SCHEMA_V, schema_ok: true });
     for (const key of [undefined, '', 42, 'c'.repeat(64), KEY_A.slice(0, 31), `${KEY_A}x`]) {
       expect(store.handle({ key, action: 'whoami' }, 0), String(key)).toEqual({ ok: false, error: 'unauthorized' });
     }

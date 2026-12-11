@@ -214,7 +214,7 @@ describe('IslandStore', () => {
     // (a phone's batch: EVENTS_MAX, the guard never asked, kept)
     const n = asked;
     expect(await api({ action: 'events', events: Array.from({ length: 50 }, (_, i) => ev(100 + i)) })).toMatchObject({ ok: true });
-    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'dev', schema_v: SCHEMA_V });
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'dev', schema_v: SCHEMA_V, schema_ok: true });
     expect(asked).toBe(n);
     // the log down: a bulk write refused, the health without rows
     writes = new Error('down');
@@ -227,7 +227,7 @@ describe('IslandStore', () => {
     const s = make({ COMMIT: 'abc1234' });
     // `build`: the deployed commit
     expect(JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' }))).body)).toEqual({ ok: true, me: 'A', build: 'abc1234' });
-    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'abc1234', schema_v: SCHEMA_V });
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'abc1234', schema_v: SCHEMA_V, schema_ok: true });
     const { body, meta } = (await s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' })));
     expect(JSON.parse(body)).toEqual({ ok: true, metrics: 1 });
     expect(meta).toMatchObject({ action: 'ingest', st: 'ok', role: 'B' });

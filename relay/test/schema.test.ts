@@ -2,7 +2,7 @@
 // (each day's latest value, an ingest's comparison: never the history).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SCHEMA_V, StoreCore } from '../src/store.ts';
-import { EVENTS_FROZEN_V, MIGRATIONS, SCHEMA } from '../src/storeSchema.ts';
+import { EVENTS_FROZEN_V, MIGRATION_IDS, MIGRATIONS, SCHEMA } from '../src/storeSchema.ts';
 import { memSql } from './sqlite.ts';
 import { KEY_A, KEY_B } from './fixtures.ts';
 
@@ -31,6 +31,43 @@ function body(days: number, base: number) {
   }
   return { dates: dates.join('\n'), steps: steps.join('\n') };
 }
+
+describe('the migrations\' ids (schema_ok: 11-29\'s reverted migration, its number taken by a later one)', () => {
+  const logs: [string, Record<string, unknown>][] = [];
+  const mk = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B }, now: () => now, notify: () => {}, log: (e, d) => void logs.push([e, d]) });
+  const ids = () => JSON.parse(q<{ v: string }>("SELECT v FROM meta WHERE k = 'schema_ids'")[0].v) as { pre: number; ids: string[] };
+  const ok = (s: StoreCore) => (s.handle({ action: 'health' }, 0) as unknown as { schema_ok: boolean }).schema_ok;
+  beforeEach(() => void (logs.length = 0));
+
+  it('one id a migration, each unique; a new record keeps every one it ran', () => {
+    expect(MIGRATION_IDS).toHaveLength(MIGRATIONS.length);
+    expect(new Set(MIGRATION_IDS).size).toBe(MIGRATION_IDS.length);
+    expect(ids()).toEqual({ pre: 0, ids: [...MIGRATION_IDS] });
+    expect(ok(store)).toBe(true);
+  });
+
+  it('a record from before the ids: taken as it is up to its schema_v, said once (schema.seed), then checked', () => {
+    db.db.exec("DELETE FROM meta WHERE k = 'schema_ids'");
+    const s = mk();
+    expect(ids()).toEqual({ pre: SCHEMA_V, ids: [] });
+    expect([ok(s), logs]).toEqual([true, [['schema.seed', { pre: SCHEMA_V }]]]);
+    mk();
+    expect(logs.filter(([e]) => e === 'schema.seed')).toHaveLength(1);
+  });
+
+  it('a copy that ran a migration since reverted, its number now another\'s: schema_ok false, do.error `schema`', () => {
+    db.db.prepare("UPDATE meta SET v = ? WHERE k = 'schema_ids'").run(JSON.stringify({ pre: 0, ids: [...MIGRATION_IDS.slice(0, -1), '2026-11-29-fin-dev'] }));
+    const s = mk();
+    expect(ok(s)).toBe(false);
+    expect(logs).toContainEqual(['do.error', { where: 'schema', name: 'mismatch', msg: '' }]);
+  });
+
+  it('a record ahead of the code (a rollback past a migration): schema_ok false', () => {
+    db.db.prepare("UPDATE meta SET v = ? WHERE k = 'schema_v'").run(String(SCHEMA_V + 1));
+    db.db.prepare("UPDATE meta SET v = ? WHERE k = 'schema_ids'").run(JSON.stringify({ pre: 0, ids: [...MIGRATION_IDS, '2027-01-01-next'] }));
+    expect(ok(mk())).toBe(false);
+  });
+});
 
 describe('the migrations', () => {
   it('run once each, in order, and say so (schema_v)', () => {

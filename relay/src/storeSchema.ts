@@ -167,6 +167,11 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
     for (const q of CAL_TABLES) sql.exec(q);
   }
 ];
+/** Each migration's id, for good (storeBase.ts migrate: the record keeps the ids it ran, meta `schema_ids`, and says
+ *  `schema_ok` false when they aren't the code's: 11-29's reverted migration, whose number a later one took and was
+ *  skipped on a copy that had run it). A new migration takes a new id, never one used before (`<date>-<slug>`); the
+ *  first 22 are `s1`…`s22`. */
+export const MIGRATION_IDS: readonly string[] = Array.from({ length: 22 }, (_, i) => `s${i + 1}`);
 /** (relay/src/schemaV.ts: a literal, MIGRATIONS.length, held equal by test/schema.test.ts) */
 export { SCHEMA_V } from './schemaV.ts';
 

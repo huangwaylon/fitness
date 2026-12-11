@@ -60,6 +60,8 @@ const RELAY_EVENTS = {
   "do.error": { src: 'r', f: { where: 't', name: 't', msg: 'msg' } },
   // (2026-11-24) the record's alarm found lost (missing, or this many s past due) and set again by the cron's armCheck
   "do.alarm": { src: 'r', f: { why: ['missing', 'late'], lateS: 'n' } },
+  // a record from before the migrations' ids (relay/src/storeBase.ts migrate): taken as it is up to its schema_v
+  "schema.seed": { src: 'r', f: { pre: 'n' } },
   "store.corrupt": { src: 'r', f: { where: ['spend', 'board', 'food', 'tally', 'shop', 'decor', 'pack', 'fin', 'field', 'ledger'] } },
   // the stored ledger (relay/src/ledger.ts): one seeded from the running one (its かいがら, pocket keys, pieces, ずかん
   // keys), and the daily check's part that differs from the running one and the rows (`keys` how many), or a log that

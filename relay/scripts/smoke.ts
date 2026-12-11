@@ -41,6 +41,9 @@ const health = await fetch(new URL('/health', http)).then((r) => r.json() as Pro
 check(health.ok === true, `/health answers ok (versions ${health.versions?.join(', ') ?? '1'})`);
 check(typeof health.sha === 'string' && /^[0-9a-f]{7,}(-dirty)?$/.test(health.sha), `/health says the deployed commit (${health.sha})`);
 // (the cron's heartbeat: null on the test copy, which has no cron)
+// the record's migrations are the code's (storeBase.ts migrate: their ids, not just their count: 11-29's reverted one)
+const rec = await fetch(new URL('/api', http), { method: 'POST', headers: { Origin: ORIGIN }, body: '{"action":"health"}' }).then((r) => r.json() as Promise<{ schema_ok?: boolean }>);
+check(rec.schema_ok === true, `the record's migrations are the code's (schema_ok ${String(rec.schema_ok)})`);
 check('cronAt' in health, `/health says the cron's last tick (cronAt ${String((health as { cronAt?: unknown }).cronAt)})`);
 
 // ボット → 定期処理: GET /jobs answers a member, refuses no key (the test copy: no cron, so its rows are GitHub's)

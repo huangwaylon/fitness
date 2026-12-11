@@ -308,7 +308,8 @@ export class StoreCore {
   private route(body: unknown, bytes: number): Reply {
     if (!isRec(body)) return fail('bad_request');
     // (`schema_v`: the migrations run, relay.yml's post-deploy check against schemaV.ts)
-    if (body.action === 'health' && body.key === undefined) return { ok: true, build: this.io.build ?? 'dev', schema_v: this.schemaV() };
+    // (`schema_ok`: the migrations it ran are the code's, storeBase.ts migrate; a bare boolean, no ids)
+    if (body.action === 'health' && body.key === undefined) return { ok: true, build: this.io.build ?? 'dev', schema_v: this.schemaV(), schema_ok: this.base.schemaOk };
     // a pairing code redeemed by a device that has no key yet (finPair.ts redeem: its own rate, its own refusals)
     if (body.action === 'pairredeem') return this.fin.pair.redeem(body, bytes);
     const me = roleOfKey(body.key, this.io.keys);

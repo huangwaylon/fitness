@@ -128,7 +128,9 @@ wins): steps 2–3 unless live has the last relay commit. Secrets: `CLOUDFLARE_*
    account-wide). Then §2.
 
 **Record check:** after the deploy, `/api` keyless `health`'s `schema_v` must equal `relay/src/schemaV.ts` (bump it with
-a migration; `schema.test.ts` holds it to `MIGRATIONS.length`); else `wrangler rollback` and the run is red. A
+a migration; `schema.test.ts` holds it to `MIGRATIONS.length`); else `wrangler rollback` and the run is red. Its
+`schema_ok` says the migrations run are the code's by id (`storeSchema.ts MIGRATION_IDS`: a new one takes a new id,
+never a reverted one's; the smoke checks it on the test copy); false logs `do.error` `schema`: fix forward. A
 migration that threw: `npm run logs -- --event do.error --since 1h`, fix forward.
 
 **Is live main's?** After `git fetch`:
