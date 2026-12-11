@@ -6,7 +6,7 @@
 // it between the two as it has them, so a hit is a hit everywhere. A quick tap keeps its meaning (the chain's: a
 // high-five, a chat); a hold on what the tap would give to something else (a snowball at their feet, a plot, my line
 // out, K.K.) does nothing. Nothing runs at rest: a flight's frames are its own (moveStart) and stop with it.
-// SceneTaps loads this chunk in winter; the phrase picker's ❄ chip (SayPicker) is its VoiceOver path (throwUi.svelte.ts).
+// SceneTaps loads this chunk in winter.
 import { mount } from './mount.svelte.ts';
 import type { World } from './camera.svelte.ts';
 import { probe, thing, things3 } from '../world3d/things3.ts';
@@ -21,10 +21,9 @@ import { fx3d } from './to3d.svelte.ts';
 import { popAt } from './farmUi.svelte.ts';
 import { cue } from '#lib/sound/cues.ts';
 import { t } from '#lib/i18n/index.ts';
-import { CHEST_Y, HAND_Y, arcAt, lob, nearest, throwArc, type P3 } from '#lib/world/snowThrow.ts';
+import { CHEST_Y, HAND_Y, arcAt, lob, throwArc, type P3 } from '#lib/world/snowThrow.ts';
 import { SNOW_GAP_MS } from '#lib/contract/live-protocol.ts';
 import type { Who } from '#lib/types.ts';
-import { throwUi, type Throw } from './throwUi.svelte.ts';
 
 /** The shipped snowball's model (snowballs.svelte.ts: ±4.96 model units × 1.403 across), the thrown one's size (u) and
  *  its blob of shadow on the ground under it as it flies (radius, u: white on the snow, the shadow is what reads at the
@@ -38,7 +37,7 @@ type Target = { id: VillagerActor | 'visitor'; to: Who | 'vis' };
 /** A throw as the e2e reads it: from and to (actors), mine, its plan length, flying now, landed. */
 export interface ThrowRow { from: string; to: string; mine: boolean; plan: number; flying: boolean; hit: boolean }
 
-export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () => Visitor | undefined; nameOf: (w: Who) => string }): { stop: () => void } {
+export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () => Visitor | undefined }): { stop: () => void } {
   const { enabled } = o;
   const stop = $effect.root(() => {
     const flights = new Map<string, { off: () => void; stop: () => void; land: ReturnType<typeof setTimeout> }>();
@@ -170,33 +169,10 @@ export function useSnowThrow(w: World, o: { enabled: () => boolean; visitor: () 
       return () => void (r.hold === hold && (r.hold = undefined));
     });
 
-    // the chip's: the nearest of those out (the partner, the guest, the visitor), any distance
-    const outNow = (): (Target & { x: number; z: number; name: string })[] => {
-      const out: (Target & { x: number; z: number; name: string })[] = [];
-      // (the villagers out on the island: each with its tap area, asleep or not)
-      for (const t of things3(w).taps.values()) {
-        const id = t.kind === 'villager' && (t.id === 'partner' || t.id === 'third') ? t.id : null;
-        if (id) out.push({ id, to: whoOf(id), name: o.nameOf(whoOf(id)), ...((p) => ({ x: p[0], z: p[1] }))(livePos(id)) });
-      }
-      const vn = o.visitor()?.name;
-      if (vn) out.push({ id: 'visitor', to: 'vis', name: vn, ...((p) => ({ x: p[0], z: p[1] }))(livePos('visitor')) });
-      return out;
-    };
-    const api: Throw = {
-      target: () => nearest(livePos('mine'), outNow()),
-      throwNearest() {
-        const n = nearest(livePos('mine'), outNow());
-        // (nobody out on the island: the chip's label already says so)
-        if (n) void throwAt(n);
-        else cue('boop');
-      }
-    };
-    throwUi.api = api;
     $effect(() => probe(w, { probes: { throws: () => log.map((r) => ({ ...r })) } }));
 
     return () => {
       for (const k of [...flights.keys()]) done(k);
-      if (throwUi.api === api) throwUi.api = null;
     };
   });
   return { stop };

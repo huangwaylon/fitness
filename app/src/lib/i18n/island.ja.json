@@ -44,9 +44,6 @@
   "say.placeholder": "20もじまで",
   "say.send": "いう",
   "say.back": "もどる",
-  "say.snow": "❄ ゆきだま",
-  "say.snowAt": "{name}に なげる",
-  "say.snowNone": "なげる あいてが いない",
   "weight.clearGoal": "目標を外す",
   "sound.music": "ミュージック",
   "sound.music.hint": "1時間ごとに変わるBGM",
@@ -467,16 +464,5 @@
   "world.throw.blocked": "あたらない…",
   "world.throw.hit.0": "ひゃっ！ つめたい！",
   "world.throw.hit.1": "わっ！ ゆきだま！？",
-  "world.throw.hit.2": "やったな〜！",
-  "snowball.title": "雪玉",
-  "snowball.ball": "雪玉{n}（{size}）",
-  "snowball.size.0": "小さい",
-  "snowball.size.1": "中くらい",
-  "snowball.size.2": "大きい",
-  "snowball.fwd": "前へ押す",
-  "snowball.other": "もう一つの雪玉の方へ",
-  "snowball.did.kick": "蹴りました",
-  "snowball.did.push": "押しています",
-  "snowball.did.walk": "雪玉の後ろへ歩きます。もう一度押してください",
-  "snowball.did.none": "今は動かせません"
+  "world.throw.hit.2": "やったな〜！"
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHEST_Y, HAND_Y, arcAt, nearest, throwArc, type Block } from './snowThrow.ts';
+import { CHEST_Y, HAND_Y, arcAt, throwArc, type Block } from './snowThrow.ts';
 
 const flat = () => 0;
 const from = [0, HAND_Y, 0] as const;
@@ -75,14 +75,5 @@ describe('throwArc', () => {
     expect(arcAt(from, at(100), 20, 0)).toEqual([0, HAND_Y, 0]);
     expect(arcAt(from, at(100), 20, 1)).toEqual([100, CHEST_Y, 0]);
     expect(arcAt(from, at(100), 20, 0.5)[1]).toBe((HAND_Y + CHEST_Y) / 2 + 20);
-  });
-});
-
-describe('nearest', () => {
-  it('the closest at any distance, else none', () => {
-    const list = [{ id: 'a', x: 200, z: 0 }, { id: 'b', x: 0, z: 120 }, { id: 'c', x: 3000, z: 0 }];
-    expect(nearest([0, 0], list)?.id).toBe('b');
-    expect(nearest([0, 0], [list[2]])?.id).toBe('c');
-    expect(nearest([0, 0], [])).toBeNull();
   });
 });

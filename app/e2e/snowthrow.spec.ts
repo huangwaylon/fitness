@@ -170,19 +170,7 @@ test('the partner\'s tab sees the throw and its own villager starts', async ({ p
   await expect.poll(() => came('surprise'), { message: 'my villager starts there' }).toBeGreaterThan(0);
 });
 
-test('VoiceOver: the phrase picker\'s ❄ chip throws at the nearest in reach', async ({ page }) => {
-  await open(page);
-  await pair(page);
-  await page.locator('.say-dock button').click();
-  const chip = page.locator('[data-say-snow]');
-  await expect(chip).toHaveText('❄ ゆきだま');
-  await expect(chip).toHaveAccessibleName(/ゆきだま（.+に なげる）/);
-  await chip.click();
-  await expect(page.locator('[data-say-picker]')).toHaveCount(0);
-  await expect.poll(async () => (await throws(page))[0]?.to).toBe('partner');
-});
-
-test('out of winter: a hold on the partner throws nothing, and the picker has no chip', async ({ page }) => {
+test('out of winter: a hold on the partner throws nothing', async ({ page }) => {
   await page.goto('?demo&date=2027-03-10T12:00');
   await islandUp(page);
   await quiet(page);
@@ -190,9 +178,6 @@ test('out of winter: a hold on the partner throws nothing, and the picker has no
   const p = await partnerPt(page);
   await hold(page, p.x, p.y);
   expect(await throws(page)).toEqual([]);
-  await page.locator('.say-dock button').click();
-  await expect(page.locator('[data-say-picker]')).toBeVisible();
-  await expect(page.locator('[data-say-snow]')).toHaveCount(0);
 });
 
 test('the ball in flight is drawn whole from the hand (no critter fade-in) over its shadow; screenshots with SHOTS_DIR', async ({ page }) => {

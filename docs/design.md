@@ -335,11 +335,11 @@ snow, shrinking off it; it stops at what's in its way, breaks in water or off a 
 building. Pushed into the other, they stack (`island/snowboys.svelte.ts`): the record's `snowboy`, the larger the body;
 perfect = both ≥ 85, head 80–95 %. He melts over 4 days. A perfect one (or your first) gives a large snowflake (125
 かいがら), and talking to him the 3 days after, one a day each (`sf:<who>:b|t`). The live `roll` and the island row's
-`snow` share the balls. VoiceOver: a button per ball opens a card running the same push. **Throw** (`world/snowThrow.ts`,
+`snow` share the balls. **Throw** (`world/snowThrow.ts`,
 `island/snowThrow.svelte.ts`): a 420 ms still hold on another character (`world3d/gestures.ts` Hold; a hold where the
 tap would go elsewhere does nothing) lobs a ball from hand to chest over what's between (fishLine's sampling), any
 distance (0.5–1.2 s, higher the farther; 「あたらない…」 only when no arc clears); live `snow` (presence only, ≤ 1 /
-700 ms); the picker's ❄ chip (the nearest) is its VoiceOver path; しずえ says how once per phone.
+700 ms); no VoiceOver path (the user, 12-11: not supported here); しずえ says how once per phone.
 
 ### Pond
 `world/pondFish.ts`: fresh-water fish by where you cast; rare river fish (weight ≤ 0.4) stray into the pond at half

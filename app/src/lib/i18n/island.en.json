@@ -44,9 +44,6 @@
   "say.placeholder": "Up to 20 letters",
   "say.send": "Say",
   "say.back": "Back",
-  "say.snow": "❄ Snowball",
-  "say.snowAt": "Throw at {name}",
-  "say.snowNone": "Nobody to throw at",
   "weight.clearGoal": "Clear goal",
   "sound.music": "Music",
   "sound.music.hint": "A tune for every hour",
@@ -467,16 +464,5 @@
   "world.throw.blocked": "It won’t get there…",
   "world.throw.hit.0": "Eek! That’s cold!",
   "world.throw.hit.1": "Whoa! A snowball?!",
-  "world.throw.hit.2": "Oh, you got me!",
-  "snowball.title": "Snowball",
-  "snowball.ball": "Snowball {n} ({size})",
-  "snowball.size.0": "small",
-  "snowball.size.1": "medium",
-  "snowball.size.2": "large",
-  "snowball.fwd": "Push forward",
-  "snowball.other": "Toward the other snowball",
-  "snowball.did.kick": "Kicked",
-  "snowball.did.push": "Pushing",
-  "snowball.did.walk": "Walking behind the snowball. Press again",
-  "snowball.did.none": "Can’t move it now"
+  "world.throw.hit.2": "Oh, you got me!"
 }

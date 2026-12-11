@@ -1,6 +1,6 @@
 // Snowballs (docs/design.md "Snowballs"): winter's two shared balls. A tap kicks a small one away from my villager; touching
 // one, a tap on the ground beyond pushes it along the walk and it grows on the snow; the partner's tab has it where mine
-// does; a broken one is gone and back 10 minutes on; VoiceOver's button opens the card running the same kick. Pinned to a
+// does; a broken one is gone and back 10 minutes on. Pinned to a
 // winter day (seeded spawns), the demo's two tabs as the two phones.
 import { expect, test, type Page } from './fixtures.ts';
 import { camTo, islandUp, loaded3d, quiet, settled, tapAt, tapWorld, w3 } from './island.ts';
@@ -127,28 +127,8 @@ test('a broken ball is gone, and back 10 minutes on near its spawn', async ({ pa
   expect(back.s).toBeCloseTo(0.2);
 });
 
-test('VoiceOver: a labelled button per ball opens the card, whose 前へ押す kicks it the same way', async ({ page }) => {
-  await open(page);
-  await expect(page.locator('[data-snow-open]')).toHaveCount(2);
-  await expect(page.locator('[data-snow-open="sb1"]')).toHaveText('雪玉1（小さい）');
-  const b0 = await ball(page, 'sb1');
-  await camTo(page, b0.z - 170, false);
-  const [u] = await snowyWays(page, b0, 60, 6);
-  await hook(page, (w, a) => w.put(...(a as [number, number])), [Math.round(b0.x - u[0] * (r(b0.s) + 14)), Math.round(b0.z - u[1] * (r(b0.s) + 14))]);
-  await page.locator('[data-snow-open="sb1"]').evaluate((el: HTMLElement) => el.click());
-  await expect(page.locator('[data-snow-card]')).toBeVisible();
-  await shot(page, 'snowball-card');
-  await page.locator('[data-snow-act="fwd"]').click();
-  await expect(page.locator('[data-snow-said]')).toHaveText('蹴りました');
-  const b1 = await still(page, 'sb1');
-  expect(along(b0, b1, u)).toBeGreaterThan(25);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('[data-snow-card]')).toHaveCount(0);
-});
-
 test('no snowballs out of winter', async ({ page }) => {
   await page.goto('?demo&date=2027-03-10T12:00');
   await islandUp(page);
   await expect.poll(() => w3(page, (w) => w.snowballs().length)).toBe(0);
-  await expect(page.locator('[data-snow-open]')).toHaveCount(0);
 });

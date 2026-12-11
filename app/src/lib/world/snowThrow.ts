@@ -75,13 +75,3 @@ export function arcAt(a: P3, b: P3, lift: number, k: number, out: [number, numbe
   (out[0] = a[0] + (b[0] - a[0]) * k), (out[1] = a[1] + (b[1] - a[1]) * k + 4 * k * (1 - k) * lift), (out[2] = a[2] + (b[2] - a[2]) * k);
   return out;
 }
-
-/** The nearest of `list` to `at` (in plan), or null: none. */
-export function nearest<T extends { x: number; z: number }>(at: readonly [number, number], list: readonly T[]): T | null {
-  let best: T | null = null, bd = Infinity;
-  for (const c of list) {
-    const d = Math.hypot(c.x - at[0], c.z - at[1]);
-    if (d <= bd) (best = c), (bd = d);
-  }
-  return best;
-}

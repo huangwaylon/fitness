@@ -4,8 +4,7 @@
 // ground beyond it: my villager walks behind it at the push's pace, the walk naming the ball, avatar.ts pushWalk). The
 // end of each goes over the relay as a `roll` (the shared day keeps the last per ball); the partner's phone rolls the
 // ball along their walk (its `b`) and glides it to their roll. Nothing moves at rest: a roll's frames are its own
-// (moveStart) and stop with it. SceneTaps loads this chunk in winter; SnowCard.svelte is its VoiceOver path.
-import { untrack } from 'svelte';
+// (moveStart) and stop with it. SceneTaps loads this chunk in winter.
 import { mount } from './mount.svelte.ts';
 import { timers } from './timers.ts';
 import { islandSeed } from '#lib/world/devHooks.ts';
@@ -26,7 +25,7 @@ import { walkNav } from '#lib/world/nav.ts';
 import { blockBox, levelAt, reachable, walkable } from '#lib/layout/nav.ts';
 import { BALL_IDS, KICK_S, KICK_SPEED, SPAWN_S, ballR, ballsNow, kickPlan, kicks, pushPlan, pushes, respawnAt, rollAt, spawnsOn, stackOf, stackedOf, wireS, type Ball, type Ground, type KeepOff, type Roll } from '#lib/world/snowball.ts';
 import { actors, livePos, walkGen } from '../motion/director.svelte.ts';
-import { cameOutAt, partnerTurnTo, pushWalk, sendTo, turnTo } from './avatar.ts';
+import { cameOutAt, partnerTurnTo, pushWalk, turnTo } from './avatar.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
 import { SHOWN, bareRect, hitRect, hitSources, pick, propBox, type Seen } from './hitbox.ts';
 import { echo3d, fx3d } from './to3d.svelte.ts';
@@ -43,21 +42,16 @@ const CRUNCH_MS = 380;
 /** A broken ball comes back after a building's exit within this long of the island opening (ms). */
 const EXIT_MS = 20_000;
 
-/** A ball as the e2e and SnowCard read it: where it is now, its size (0–1), gone (`back`: when it returns), rolling. */
+/** A ball as the e2e reads it: where it is now, its size (0–1), gone (`back`: when it returns), rolling. */
 export interface SnowRow { id: string; x: number; z: number; s: number; gone: boolean; rolling: boolean; id3: string; foot: [number, number]; box: { left: number; top: number; width: number; height: number } }
-/** What SceneTaps (and SnowCard) ask of the snowballs. */
+/** What SceneTaps asks of the snowballs. */
 export type Snow = {
   tap(px: number, py: number, seen?: Seen, bare?: boolean): boolean;
   claims(px: number, py: number, seen?: Seen, bare?: boolean): string | null;
   /** A ground tap at world (x, z): true when it pushed a ball (or bumped one it can't). */
   push(x: number, z: number): boolean;
-  /** SnowCard's buttons: ball `id` forward (away from my villager) or toward the other ball; my villager walks up behind
-   *  it first when it isn't touching it. Returns what happened, for the card's live line. */
-  act(id: string, how: 'fwd' | 'other'): 'kick' | 'push' | 'walk' | 'none';
   rows(): SnowRow[];
 };
-/** The VoiceOver card's state and the snowballs' instance while the island has one (SnowCard.svelte reads it). */
-export const snowUi = $state<{ api: Snow | null; open: string | null; rev: number }>({ api: null, open: null, rev: 0 });
 
 interface Anim { roll: Roll; t0: number; ms: number; mine: boolean; who: Who; gen?: number; cut?: number; walkS?: number; stop: () => void; crunch: ReturnType<typeof setInterval> }
 
@@ -296,21 +290,6 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
       pop([Math.round(b.x), Math.round(b.z)], t(b.s >= KICK_S && touching ? 'world.snow.push' : 'world.snow.near'));
     }
 
-    function act(id: string, how: 'fwd' | 'other'): 'kick' | 'push' | 'walk' | 'none' {
-      const b = present().find((x) => x.id === id);
-      if (!b || !enabled() || actors.mine.asleep) return 'none';
-      const from = me(), o2 = otherOf(id);
-      const away = dist(from, [b.x, b.z]);
-      const [ux, uz] = how === 'other' && o2 ? ((d) => [(o2.x - b.x) / d, (o2.z - b.z) / d])(dist([b.x, b.z], [o2.x, o2.z]) || 1)
-        : away >= 1 ? [(b.x - from[0]) / away, (b.z - from[1]) / away] : [actors.mine.face === 'l' ? -1 : 1, 0];
-      if (how === 'fwd' && kicks(from, b)) return kick(b), 'kick';
-      const target: Pt = how === 'other' && o2 ? [o2.x, o2.z] : [b.x + ux * 90, b.z + uz * 90];
-      if (pushes(from, b, target)) return pushOn(b, target[0], target[1]) ? 'push' : 'none';
-      // behind it first (a walk like a tap's: the next press pushes)
-      const r = ballR(b.s) + 12;
-      return sendTo(b.x - ux * r, b.z - uz * r) ? 'walk' : 'none';
-    }
-
     // ---------- tap boxes ----------
     const shownBalls = () => (void animRev, base.filter((b) => b.back === undefined || anims.has(b.id)));
     const targets = () => shownBalls().flatMap((b) => {
@@ -353,18 +332,9 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
       return { id: b.id, x: Math.round(v.x), z: Math.round(v.z), s: Math.round(v.s * 100) / 100, gone: v.gone && !anims.has(b.id), rolling: anims.has(b.id), id3: `snowball-${b.id}`, foot: [...w.clientAt(v.x, v.z)] as [number, number], box: { left: box.left, top: box.top, width: box.width, height: box.height } };
     });
     $effect(() => probe(w, { probes: { snowballs: rows }, boxes: { snowball: (id: string) => ((r) => (r && !r.gone ? { ...r.box, foot: r.foot } : null))(rows().find((r) => r.id === id)) } }));
-    // (SnowCard's list follows the balls)
-    $effect(() => {
-      void base;
-      void animRev;
-      untrack(() => snowUi.rev++);
-    });
-
-    api = { tap, claims, push, act, rows };
-    snowUi.api = api;
+    api = { tap, claims, push, rows };
     return () => {
       for (const id of [...anims.keys()]) end(id, false);
-      if (snowUi.api === api) (snowUi.api = null), (snowUi.open = null);
     };
   });
   return { ...api, stop };

@@ -217,7 +217,7 @@
   $effect(() => {
     const m = ThrowM;
     if (!m) return;
-    const s = untrack(() => m.useSnowThrow(w, { enabled, visitor: () => visitor, nameOf: (who) => (week.view ? villagerNameOf(week.view, who) : '') }));
+    const s = untrack(() => m.useSnowThrow(w, { enabled, visitor: () => visitor }));
     return () => s.stop();
   });
   // (the critters', the finds' and the care's models, each its effects in a root of its own: stopped with the scene)
