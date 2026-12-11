@@ -570,55 +570,27 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     }
   }
 
-  /**
-   * - `counts`: rows per table, the revision and the newest `at`;
-   * - `bookmark {ms?}`: point-in-time recovery's bookmark now and `ms` ago (default 1 h);
-   * - `restore {bookmark}`: restore the record to that bookmark (the object restarts; every phone refetches: a new epoch);
-   * - `rev`: start a new epoch (every phone drops its cache and fetches everything);
-   * - `decorcheck {fix?}`: the decor caps' kept counts against the rows' (store.ts decorCheck);
-   * - `shopcheck {fix?}`: the stored field against the fold of the farm rows (store.ts shopCheck);
-   * - `adjust {id, who, v, note}`: a correction of `who`'s かいがら (`v`, either sign: a `shop_adjust` row, store.ts
-   *   adjust); `walletset {id, who, h, note}`: their stored かいがら made `h`, logged (store.ts walletSet);
-   * - `inbody {id, who, date, muscle_kg, smm_kg}`: a member's InBody sheet, their estimates' calibration (store.ts inbody);
-   * - `wallet`: each person's stored かいがら, the fold beside it;
-   * - `ledger {log?, limit?}`: the stored ledgers, part by part (`log: who`: the ops applied, newest first); `ledgercheck`:
-   *   each against the fold of the rows (while kept) and its log's chain (store.ts ledgerCheck); `ledger_retire
-   *   {confirm: 'retire-ledger-rows', dry?}`: the shop's rows and the old day tallies deleted (store.ts ledgerRetire);
-   * - `todo_migrate {dry?}`: やること's lists made items of the one list (store.ts todoMigrate; idempotent);
-   * - `held {person?}`: the values an ingest held back (a past day's 0 over a value above it: never served);
-   *   `promote {person, date, metric, value?}`: one made a row of the day's history (its latest now);
-   * - `dump {limit?, after?, all?}`: the rows a page at a time (the backup, docs/ops/runbook.md#9-the-record; `all`: at once)
-   *   (`next`: the `after` of the next page; the audit on the first);
-   * - `load {rows: {metrics?, events?, uploads?}}`: rows that already have their `at` (a dump's) into the record, by
-   *   its rules (idempotent: what it has is skipped);
-   * - `logs {since?, until?, after?, before?, desc?, lvl?, ev?, role?, sid?, rid?, src?, build?, limit?}`: the log's
-   *   events (log.ts query; relay/scripts/logs.ts); `logstats`: its health; `logpurge {before?, role?}`: deletes;
-   * - `imgdump {after?}`: the custom foods' pictures a page at a time; `imgload {img}`: a dump's into the record;
-   *   `img-set {who, custom, data, ig?, dry?}`: a picture set on a custom food as `who` would (anyone's since 2026-11-20; store.ts imgSet);
-   *   `imggc`: the 03:00 sweep now;
-   * - `himgload {img}` (record.ts photos-load), `himggc`: the same for トレイル's photos (img.ts HIKE; their backup: hikeBak.ts);
-   * - `backup`: the daily backup now (archive.ts), whether or not today's is up (it replaces it); its outcome;
-   * - `wx {refresh?, s?, fx?}`: the room's real weather (roomObject.ts wxAdmin): fetch it now, put a fixture timeline in, or
-   *   say how it is;
-   * - the shared money: `fincheck {ack?}`: the nightly check now (its balance the
-   *   operator's alone: never logged; `ack`: a drifted digest re-anchored, finance.ts check).
-   */
+  /** The signed admin ops (relay/scripts/record.ts and the runbook call them), each its gate and its run. */
   private readonly ops: Record<string, AdminOp> = {
     // the real weather, the room's (roomObject.ts wxAdmin): a fetch now, a fixture timeline, or how it is
     wx: { gate: 'essential', run: (o) => room(this.env).wxAdmin(o) },
+    // the daily backup now (archive.ts), whether or not today's is up (it replaces it); its outcome
     backup: {
       gate: 'essential', run: async () => {
         const r = await this.archive(await this.archiveState(), true);
         return { ...r, ok: r.ok, state: await this.ctx.storage.get<ArchiveState>(ARCHIVE) };
       }
     },
+    // rows per table, the revision, the newest `at`
     counts: { gate: 'essential', quiet: true, run: () => ({ ok: true, counts: this.core.dumper.counts(), rev: this.core.rev(), newest: this.core.newestAt(), schema_v: this.core.schemaV() }) },
+    // point-in-time recovery's bookmark now and `ms` ago (default 1 h)
     bookmark: {
       gate: 'essential', run: async (o) => {
         const ms = typeof o.ms === 'number' ? o.ms : 3600_000, storage = this.ctx.storage;
         return { ok: true, now: await storage.getCurrentBookmark(), ago: await storage.getBookmarkForTime(Date.now() - ms) };
       }
     },
+    // the record restored to `bookmark` (the object restarts; every phone refetches: a new epoch)
     restore: {
       gate: 'essential', run: async (o) => {
         if (typeof o.bookmark !== 'string') return { ok: false, error: 'bad_request' };
@@ -638,6 +610,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
         return { ok: true, restoring: o.bookmark, note: told ? 'a new epoch follows by itself in a few seconds (counts shows the rev)' : 'the room was not told: after it restarts, run {op:"rev"} so the phones refetch' };
       }
     },
+    // a new epoch (every phone drops its cache and fetches everything)
     rev: { gate: 'essential', run: () => ({ ok: true, rev: this.core.bumpRev() }) },
     // 行きたい場所's categories now (the cron's tick; the test copy has no cron): its outcome and the status
     places: { gate: 'write', run: async () => ({ ok: true, tick: await this.placesTick(), status: this.core.places.status() }) },
@@ -653,11 +626,11 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     promote: { gate: 'essential', run: (o) => this.core.promoteHeld(o) },
     // the stored field against the fold of the farm rows (`fix`: the fold's taken)
     shopcheck: { gate: 'write', run: (o) => this.core.shop.shopCheck(o) },
-    // a correction of someone's かいがら (store.ts adjust; undone by another of −v)
+    // a correction of someone's かいがら {id, who, v, note} (a `shop_adjust` row; undone by another of −v)
     adjust: { gate: 'essential', run: (o) => this.core.shop.adjust(o) },
-    // an InBody sheet (store.ts inbody)
+    // an InBody sheet {id, who, date, muscle_kg, smm_kg}: a member's estimates' calibration (store.ts inbody)
     inbody: { gate: 'essential', run: (o) => this.core.inbody(o) },
-    // the かいがら as the stored ledgers keep them, the fold beside them (store.ts), and one set (walletset)
+    // the かいがら as the stored ledgers keep them, the fold beside them, and one set (walletset {id, who, h, note}, logged)
     wallet: { gate: 'read', quiet: true, run: () => this.core.shop.wallets() },
     walletset: { gate: 'essential', run: (o) => this.core.shop.walletSet(o) },
     // the island days before yesterday and the old farm_water rows deleted (`dry`: counted only; store.ts islandPrune)
@@ -666,15 +639,19 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
     tomb_prune: { gate: 'write', run: (o) => ({ ok: true, ...this.core.tombPrune(o.dry === true) }) },
     // やること's lists made one list's items, once (store.ts todoMigrate; `dry`: counted only)
     todo_migrate: { gate: 'write', run: (o) => this.core.todoMigrate(o) },
-    // the stored ledgers (ledger.ts): read (`log: who`, its ops), and the daily check by hand
+    // the stored ledgers (ledger.ts): read (`log: who`, its ops, newest first), and the daily check by hand (each
+    // against the fold of the rows while kept, and its log's chain)
     ledger: { gate: 'read', quiet: true, run: (o) => this.core.shop.ledgerRead(o) },
     ledgercheck: { gate: 'write', run: () => this.core.shop.ledgerCheck() },
-    // the shop's history let go, the stored ledger the record's alone (store.ts ledgerRetire: its confirm; `dry`)
+    // the shop's rows and the old day tallies deleted, the stored ledger the record's alone (storeShop.ts ledgerRetire:
+    // {confirm: 'retire-ledger-rows', dry?})
     ledger_retire: { gate: 'write', run: (o) => this.core.shop.ledgerRetire(o) },
     // the decor caps' kept counts against the rows' (`fix`: the rows' taken)
     decorcheck: { gate: 'write', run: (o) => this.core.books.decorCheck(o) },
-    // the shared money (finance.ts)
+    // the money's nightly check now (finance.ts check; its balance the operator's alone, never logged; `ack`: a
+    // drifted digest re-anchored)
     fincheck: { gate: 'write', run: (o) => ({ ok: true, ...this.core.fin.check(o.ack === true) }) },
+    // rows that already have their `at` (a dump's) into the record, by its rules (idempotent: what it has is skipped)
     load: {
       gate: 'essential', run: async (o) => {
         const r = this.core.load(o);
@@ -682,15 +659,18 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
         return r;
       }
     },
+    // the rows a page at a time {limit?, after?, all?} (the backup, docs/ops/runbook.md#9-the-record; `next` the next
+    // page's `after`)
     dump: { gate: 'write', run: (o) => ({ rev: this.core.rev(), ...this.core.dumper.dumpPage(o) }) },
-    // the custom foods' pictures (img.ts), トレイル's photos' (img.ts HIKE)
+    // the custom foods' pictures (img.ts): a page at a time, a dump's in, one set as `who` would (img-set {who, custom,
+    // data, ig?, dry?}), the 03:00 sweep now; the same for トレイル's photos (img.ts HIKE; their backup: hikeBak.ts)
     imgdump: { gate: 'read', quiet: true, run: (o) => this.core.imgDump(o) },
     imgload: { gate: 'write', run: (o) => this.core.imgLoad('food', o) },
     'img-set': { gate: 'write', run: (o) => this.core.imgSet(o) },
     imggc: { gate: 'write', run: () => ({ ok: true, ...this.core.imgGc('food') }) },
     himgload: { gate: 'write', run: (o) => this.core.imgLoad('hike', o) },
     himggc: { gate: 'write', run: () => ({ ok: true, ...this.core.imgGc('hike') }) },
-    // the log (docs/ops/observability.md): its own object's
+    // the log (docs/ops/observability.md; log.ts query, relay/scripts/logs.ts): its events, its health, deletes
     logs: { gate: 'logs', quiet: true, run: async (o) => ({ ok: true, ...(await logDo(this.env).query(o)) }) },
     logstats: { gate: 'logs', quiet: true, run: async () => ({ ...(await logDo(this.env).stats()) }) },
     logpurge: { gate: 'essential', run: async (o) => ({ ...(await logDo(this.env).purge(o)) }) }

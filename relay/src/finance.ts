@@ -13,8 +13,6 @@ import { finLogRowText, Sha256 } from './finDigest.ts';
 import { FinPair } from './finPair.ts';
 import { type Bind, fail, type Rec, type Sql } from './sql.ts';
 import { WindowCounter } from './limit.ts';
-/** (storeRoute.ts's keyless body cap) */
-export { PAIR_BODY_MAX } from './finPair.ts';
 
 export const FIN_TABLES = [
   // (`who`: the sender; `before` null for a slot's first op)
@@ -77,8 +75,8 @@ const SEQ_MAX = 9e15;
 const FIN_FULL_PAGE_MIN = 1000;
 
 export class FinCore {
-  /** The pairing codes (finPair.ts). */
-  private readonly pair: FinPair;
+  /** The pairing codes (finPair.ts): `paircode` (a member's) and `pairredeem {code}` (no key). */
+  readonly pair: FinPair;
   /** The `finlog` requests of the current minute, per key. */
   private logRate = new WindowCounter<PersonId>(60_000);
   /** Set by the object before a `finlog` (storeObject.ts apiMeta: log.ts reads().rshed): the feed is refused `budget`. */
@@ -235,18 +233,6 @@ export class FinCore {
       if (late.length) page.push(...late), page.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : x.seq - y.seq));
     }
     return { events: page.map(eventRow), next: more && last ? `${last.at}|e|${last.seq}` : null };
-  }
-
-  // ---------------------------------------------------------------- pairing (finPair.ts)
-
-  /** `paircode` (a member's). */
-  mint(who: PersonId): Reply {
-    return this.pair.mint(who);
-  }
-
-  /** `pairredeem {code}` (no key). */
-  redeem(body: Rec, bytes: number): Reply {
-    return this.pair.redeem(body, bytes);
   }
 
   // ---------------------------------------------------------------- the nightly check

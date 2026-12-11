@@ -304,8 +304,8 @@ export class StoreCore {
     if (!isRec(body)) return fail('bad_request');
     // (`schema_v`: the migrations run, relay.yml's post-deploy check against schemaV.ts)
     if (body.action === 'health' && body.key === undefined) return { ok: true, build: this.io.build ?? 'dev', schema_v: this.schemaV() };
-    // a pairing code redeemed by a device that has no key yet (finance.ts redeem: its own rate, its own refusals)
-    if (body.action === 'pairredeem') return this.fin.redeem(body, bytes);
+    // a pairing code redeemed by a device that has no key yet (finPair.ts redeem: its own rate, its own refusals)
+    if (body.action === 'pairredeem') return this.fin.pair.redeem(body, bytes);
     const me = roleOfKey(body.key, this.io.keys);
     if (!me) return fail('unauthorized');
     // (a money page reads every money row: a request's budget, not a page's, FinCore rows)
@@ -328,7 +328,7 @@ export class StoreCore {
         const r = this.rowsToday;
         return { ok: true, build: this.io.build ?? 'dev', schema_v: this.schemaV(), ...(r ? { rows: { n: r.n, cap: r.cap, shedPct: r.shedPct } } : {}) };
       }
-      case 'paircode': return this.fin.mint(me as PersonId);
+      case 'paircode': return this.fin.pair.mint(me as PersonId);
       case 'finlog': return this.fin.history(me as PersonId, body);
       default: return fail('bad_request');
     }
@@ -369,7 +369,7 @@ export class StoreCore {
     // the stored field's `seq` the phone holds (0: none; absent: an app from before 2026-11-25, by `since` alone)
     if (body.fseq !== undefined && !(Number.isInteger(body.fseq) && (body.fseq as number) >= 0)) return fail('bad_request');
     const fseq = body.fseq as number | undefined;
-    // the epoch the phone's cache is in (`rev`, 2026-12-10, R9c snapshot trim): another, and a `since` read is the
+    // the epoch the phone's cache is in (`rev`): another, and a `since` read is the
     // head alone, its rows never read (the phone fetches everything: they'd be thrown away, ~3k rows after a restore)
     if (body.rev !== undefined && !(typeof body.rev === 'string' && body.rev.length <= 64)) return fail('bad_request');
     // the money's rows alone (`kinds`: `fin` the members' types, `bank` the caller's own bank lines: contract/finSlot.ts

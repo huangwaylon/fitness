@@ -47,9 +47,9 @@ export function lateRows<T extends Record<string, Bind>>(sql: Sql, tab: 'metrics
 export interface Hide { m: (r: MetricRow) => boolean; e: (r: EventRow) => boolean }
 
 /** A page's one read: both tables' rows after a cursor merged in (at, table, seq) order (metrics first at an `at`),
- *  so it reads the rows it hands out and one more, never a table's `limit` it then leaves (R9c snapshot trim: the
- *  two reads of 2 (limit + 1) rows a page read twice what a whole fetch sent). Binds: the cursor's at twice and the
- *  metrics' seq floor, the same for events, the rows. */
+ *  so it reads the rows it hands out and one more, never a table's `limit` it then leaves (two reads of limit + 1 rows
+ *  each read twice what a whole fetch sent). Binds: the cursor's at twice and the metrics' seq floor, the same for
+ *  events, the rows. */
 const PAGE_SQL = `SELECT 0 AS k, seq, ${METRIC_COLS}, NULL AS id, NULL AS type, NULL AS data FROM metrics WHERE at >= ? AND (at > ? OR seq > ?)
   UNION ALL SELECT 1, seq, at, person, NULL, NULL, NULL, id, type, data FROM events WHERE at >= ? AND (at > ? OR seq > ?)
   ORDER BY at, k, seq LIMIT ?`;

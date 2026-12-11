@@ -21,7 +21,7 @@ import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { isLogId, LOG_ACTIONS } from '../../app/src/lib/contract/log.ts';
 import { errName } from './log.ts';
 import type { ReqMeta } from './reqMeta.ts';
-import { PAIR_BODY_MAX } from './finance.ts';
+import { PAIR_BODY_MAX } from './finPair.ts';
 import { WindowCounter } from './limit.ts';
 
 /** What the routes need from the store (the Durable Object's RPC methods). */
@@ -141,7 +141,7 @@ export type OnReq = (meta: ReqMeta, ms: number) => void;
 /** `pairIp`: the per-address count of pairing redeems (pairLimiter; none: not counted here). */
 /** The Worker's own refusals of `/api` bodies (too large, no person's key, the guest's money), each kind (key hash,
  *  action, status) logged at most once a minute per isolate, the ones between folded into the next line's `same`: an
- *  Origin-less loop of junk posts costs the log a row a minute, never its day's info cap (R9c M3: ~4,000 such rows
+ *  Origin-less loop of junk posts costs the log a row a minute, never its day's info cap (~4,000 such rows once
  *  closed the relay's info bucket till 00:00 UTC, every phone's `req` line with it). */
 const refusedReq = new Map<string, { n: number; at: number }>();
 const REFUSED_MS = 60_000, REFUSED_KINDS_MAX = 500;

@@ -143,7 +143,7 @@ export class StoreBooks {
   packBook(trip: string): PackBook {
     const b = new PackBook();
     // (a trip id is [a-z0-9-]: nothing GLOB reads as a pattern. The slot prefixes say the types: no `type IN`, which
-    // without SQLite's statistics made the planner read every pack row of every trip by events_type_person, R9c M5;
+    // without SQLite's statistics made the planner read every pack row of every trip by events_type_person;
     // by the slots alone it's a MULTI-INDEX OR over the slot index, this trip's rows only)
     // (put in the order the type index gave them, type then person then seq: a tie between rows the book keeps by that)
     const rows = this.b.rows('pack', '(slot GLOB ? OR slot GLOB ? OR slot GLOB ? OR slot = ?)',
