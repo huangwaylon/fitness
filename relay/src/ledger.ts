@@ -32,7 +32,8 @@ export class LedgerStore {
   /** The parts written since the caller last cleared it (`who|part`: a request's, its ack's `ledgers`). */
   readonly written = new Set<string>();
 
-  constructor(private readonly sql: Sql) {}
+  /** `corrupt`: a stored part or the field that can't be read (store.corrupt, its `where`). */
+  constructor(private readonly sql: Sql, private readonly corrupt: (where: 'field' | 'ledger') => void = () => {}) {}
 
   /** The parts as a reply carries them: `keys` (`who|part`), or every one changed after `since` ('' = all). */
   wire(keys?: ReadonlySet<string>, since = ''): Ledgers {
@@ -44,6 +45,7 @@ export class LedgerStore {
       try {
         x = JSON.parse(v);
       } catch {
+        this.corrupt('ledger');
         continue;
       }
       ((out[who as Who] ??= {}) as Record<string, unknown>)[part] = { seq, at, v: x };
@@ -62,7 +64,9 @@ export class LedgerStore {
       if (!isPart(r.part)) continue;
       try {
         partInto(l, r.part, JSON.parse(r.v));
-      } catch { /* empty */ }
+      } catch {
+        this.corrupt('ledger');
+      }
     }
     return l;
   }
@@ -72,11 +76,12 @@ export class LedgerStore {
   field(): Farm | null {
     const r = this.sql.exec<{ v: string }>('SELECT v FROM ledger WHERE who = ? AND part = ?', ...FIELD).toArray()[0];
     if (!r) return null;
+    let f: Farm | null = null;
     try {
-      return fieldFromJson(JSON.parse(r.v));
-    } catch {
-      return null;
-    }
+      f = fieldFromJson(JSON.parse(r.v));
+    } catch { /* told below */ }
+    if (!f) this.corrupt('field');
+    return f;
   }
 
   /** The field written (its plots), its `seq` one more (never back to 1: a phone keeps the highest), at `at`. */
@@ -98,7 +103,14 @@ export class LedgerStore {
    *  its `since` is past the field's last change); else none. */
   fieldWire(since = '', heldSeq?: number): FieldWire | undefined {
     const r = this.sql.exec<{ seq: number; at: string; v: string }>('SELECT seq, at, v FROM ledger WHERE who = ? AND part = ?', ...FIELD).toArray()[0];
-    return r && (r.at > since || (heldSeq !== undefined && r.seq !== heldSeq)) ? { seq: r.seq, at: r.at, v: JSON.parse(r.v) as unknown } : undefined;
+    if (!r || !(r.at > since || (heldSeq !== undefined && r.seq !== heldSeq))) return undefined;
+    // (one that can't be read is left out, never the snapshot's throw: the phones keep the field they hold)
+    try {
+      return { seq: r.seq, at: r.at, v: JSON.parse(r.v) as unknown };
+    } catch {
+      this.corrupt('field');
+      return undefined;
+    }
   }
 
   /** Whether `who` has a ledger kept. */

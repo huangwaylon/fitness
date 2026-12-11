@@ -20,6 +20,9 @@ describe('scrubMsg', () => {
       ['鮭の塩焼き is missing', '… is missing'],
       ["TypeError: forced e2e error: weight 68.4, 鮭の塩焼き, 'a.b2'", "TypeError: forced e#e error: weight #, …, 'a.b#'"],
       ['a {"steps":8564} b [1,2]', 'a {…} b {…}'],
+      // (an in-word apostrophe never opens a quote: the quoted text after it still goes)
+      ["can't read 'Chicken salad'", 'cant read "…"'],
+      ["Ume's list: 'Chicken salad' not found", 'Umes list: "…" not found'],
       ['x'.repeat(300), 'x'.repeat(120).replace(/x{16,}/, '<id>').slice(0, 120)]
     ];
     const bad: string[] = [];

@@ -285,6 +285,20 @@ describe('a stored value that isn’t JSON (2026-12-08 review)', () => {
     expect(s.ok).toBe(true);
     expect(s.ledgers.B.hp).toBeUndefined();
     expect(s.ledgers.B.z.v).toEqual([['fish:koi', 2]]);
+    // (told once: store.corrupt `ledger`)
+    expect(t.told).toEqual(['ledger']);
+  });
+
+  it('the stored field damaged: told, never folded over (the shared farm kept for the admin), the op unavailable, a snapshot still served', () => {
+    const t = make();
+    expect(t.send('A', 'farm', { ops: [{ o: 'dig', p: 'fd:f.0.0' }] }).error).not.toBe('unavailable');
+    t.db.db.exec("UPDATE ledger SET v = 'not json' WHERE who = 'F' AND part = 'field'");
+    const r = t.send('B', 'farm', { ops: [{ o: 'water', p: 'fd:f.0.0' }] });
+    expect([r.ok, r.error]).toEqual([false, 'unavailable']);
+    expect(t.db.db.prepare("SELECT v FROM ledger WHERE who = 'F'").get()).toEqual({ v: 'not json' });
+    expect(t.told).toContain('field');
+    const s = t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>;
+    expect([s.ok, s.field]).toEqual([true, undefined]);
   });
 
   it('the ledger parts read after the commit throwing: the op still ok (kept), the reply without them', () => {

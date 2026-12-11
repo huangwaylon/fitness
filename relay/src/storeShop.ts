@@ -347,7 +347,12 @@ export class StoreShop {
    *  row (farmNote), its pockets' changes empty (the ledgers hold the pockets: a step's are its own); seeded from the
    *  rows when there is none (or of an older relay's shape). */
   farmState(): Farm {
-    return this.ledger.field() ?? this.fieldSeed();
+    const f = this.ledger.field();
+    if (f) return f;
+    // (a stored field that can't be read (told: store.corrupt `field`) is never folded over: since the rows retired, the
+    // fold is ~empty and would wipe the shared farm; the op is `unavailable` until the admin restores it)
+    if (this.ledger.hasField()) throw new Error('field unreadable');
+    return this.fieldSeed();
   }
 
   /** The field folded from the rows and stored (its `seq` on from the one it replaces), FARM_META marking it ours. */

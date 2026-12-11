@@ -7,6 +7,7 @@
 // rows. Free of the Workers runtime (test/share.test.ts).
 import { isPackType } from '../../app/src/lib/contract/pack.ts';
 import { corsOf, corsRoute, jsonReply, originAllowed } from './auth.ts';
+import { errData } from './log.ts';
 import { hikePicBook, picRoute } from './img.ts';
 import { textCapped } from './body.ts';
 import { digestHex } from './bytes.ts';
@@ -122,6 +123,8 @@ export interface ShareIO {
   dayMax?: number;
   /** `share.budget` (warn): the day's budget reached, once a day (`what: 'mark'`: the calendars' writes', CAL_MARK_DAY_MAX). */
   log?(e: 'share.budget', d: { n: number; max: number; what?: 'mark' }): void;
+  /** A link's snapshot that couldn't be built (served as none: fail closed), once a build (do.error). */
+  log?(e: 'do.error', d: { where: string; name: string; msg: string }): void;
 }
 
 /** The friends' day as kept (the object's kv, one key): its Tokyo date, the requests counted (`POST /share`, the
@@ -185,8 +188,9 @@ export class ShareCore {
     try {
       const src = this.source;
       data = src ? shareSnapshot('trips', src, SHARE_REF) : null;
-    } catch {
+    } catch (e) {
       data = null;
+      this.io.log?.('do.error', errData('share.trips', e));
     }
     this.built = { gen: this.packGen, data };
     return data;
@@ -204,8 +208,9 @@ export class ShareCore {
       if (!h.files) {
         try {
           h.files = src ? sharedTrailsBuild(src).files : new Map();
-        } catch {
+        } catch (e) {
           h.files = new Map();
+          this.io.log?.('do.error', errData('share.trails', e));
         }
       }
       return h.files;
@@ -213,8 +218,9 @@ export class ShareCore {
     if (h.data === undefined) {
       try {
         h.data = src ? shareSnapshot('trails', src, SHARE_REF) : null;
-      } catch {
+      } catch (e) {
         h.data = null;
+        this.io.log?.('do.error', errData('share.trails', e));
       }
     }
     return h.data;

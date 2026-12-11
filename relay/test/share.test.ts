@@ -56,6 +56,14 @@ describe('the share actions', () => {
     expect(JSON.stringify(logged)).not.toContain(r.token);
     expect(JSON.stringify(logged)).not.toContain(r.id);
   });
+  it('a trips snapshot that can’t be built is served as none (fail closed) and told once a build: do.error', async () => {
+    const r = make();
+    (store.share as unknown as { io: { source: { pack: () => never } } }).io.source.pack = () => { throw new TypeError('a new shape'); };
+    const a = await read(r.token), b = await read(r.token);
+    expect([a.reply.ok, b.reply.ok]).toEqual([false, false]);
+    expect(logged.filter(([e]) => e === 'do.error')).toEqual([['do.error', { where: 'share.trips', name: 'TypeError', msg: 'a new shape' }]]);
+  });
+
   it('期限を変更: a preset from now (even after the expiry: it comes back); anything but a preset refused', () => {
     const r = make(KEY_A, { days: 7 });
     expect(r.exp).toBe('2026-11-27T03:00:00.000Z');

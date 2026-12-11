@@ -160,7 +160,12 @@ export class StoreCore {
     const base = (this.base = new StoreBase(io0));
     const io = (this.io = base.io);
     this.books = new StoreBooks(base);
-    this.ledger = new LedgerStore(io.sql);
+    // (a part or the field unreadable: told once a request per place, as rowRec's)
+    this.ledger = new LedgerStore(io.sql, (where) => {
+      if (base.told.has(where)) return;
+      base.told.add(where);
+      io.corrupt?.(where);
+    });
     this.places = new PlacesCore({ sql: io.sql, tx: io.tx, now: io.now, meta: (k) => base.meta(k), setMeta: (k, v) => base.setMeta(k, v) });
     this.share = new ShareCore({
       sql: io.sql, tx: io.tx, now: io.now, meta: (k) => base.meta(k), setMeta: (k, v) => base.setMeta(k, v), rec: (d, w) => base.rowRec(d, w),

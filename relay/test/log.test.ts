@@ -11,6 +11,7 @@ import { keyOwner } from '../src/auth.ts';
 import { memSql } from './sqlite.ts';
 import type { Sql } from '../src/sql.ts';
 import { API_SLOW_MS } from '../../app/src/lib/contract/log.ts';
+import { ALL_LOG_EVENTS } from '../../app/src/lib/contract/logRelay.ts';
 
 const KEY_A = '3f9a'.repeat(16), KEY_B = 'b2'.repeat(32), KEY_C = 'c3'.repeat(32);
 const keys = { KEY_A, KEY_B, KEY_C };
@@ -483,10 +484,18 @@ describe('privacy: nothing of theirs in a stored row', () => {
     const loud = `${KEY_A} 68.4 22.3% 8564 鮭の塩焼き "Chicken salad" 'Umeko' me@example.com /pair#key=${KEY_A}`;
     const s = new StoreCore({ sql: memSql().sql, tx: (fn) => fn(), keys, now: () => now, notify: () => {} });
     const roleOf = (k: unknown) => (typeof k === 'string' ? keyOwner(k, keys) : null);
-    // every registry event, every field (and unknown ones) filled with them
-    const all = ['app.open', 'app.ready', 'app.show', 'app.reload', 'perf.frames', 'perf.sheet', 'perf.boot', 'js.error', 'api.fail', 'api.ok', 'auth.lost', 'sync.fail', 'queue.retry', 'queue.drop', 'ws.open', 'ws.close', 'ws.park', 'gl.lost', 'chunk.fail', 'storage.fail', 'use', 'log.drop'];
-    const fill = (e: string) => ({ msg: loud, stack: `f@https://x/pair#key=${KEY_A}:1:2\n${loud}`, src: loud, kind: loud, route: `/pair#key=${KEY_A}`, err: loud, action: loud, type: loud, why: loud, name: 'Umeko', weight: 68.4, note: 'Chicken salad', [`sheet:${KEY_A}`]: 1, 'sheet:鮭の塩焼き': 1, [`ev:${e}`]: 1 });
-    for (let i = 0; i < all.length; i += 10) log.ingestText(batch(all.slice(i, i + 10).map((e) => ({ ...ev(e, fill(e), 3), r: KEY_A })), { build: loud, os: loud, s: 'sess0001' }));
+    // every registry event (the phones' and the relay's: a new one covered by default), each of its text fields filled
+    // with them (a number field any number: 7; a token-shaped name in a token field is the call site's rule), and
+    // unknown ones with the rest
+    const reg = ALL_LOG_EVENTS as Record<string, { src: string; f?: Record<string, unknown> }>;
+    const fill = (e: string) => ({
+      msg: loud, stack: `f@https://x/pair#key=${KEY_A}:1:2\n${loud}`, src: loud, kind: loud, route: `/pair#key=${KEY_A}`, err: loud, action: loud, type: loud, why: loud, name: 'Umeko', weight: 68.4, note: 'Chicken salad', [`sheet:${KEY_A}`]: 1, 'sheet:鮭の塩焼き': 1, [`ev:${e}`]: 1,
+      ...Object.fromEntries(Object.entries(reg[e].f ?? {}).map(([k, kind]) => [k, kind === 'n' ? 7 : kind === 'b' ? true : loud]))
+    });
+    const phone = Object.keys(reg).filter((e) => reg[e].src === 'c'), relay = Object.keys(reg).filter((e) => reg[e].src === 'r');
+    expect(phone.length + relay.length).toBeGreaterThan(80);
+    for (let i = 0; i < phone.length; i += 10) log.ingestText(batch(phone.slice(i, i + 10).map((e) => ({ ...ev(e, fill(e), 3), r: KEY_A })), { build: loud, os: loud, s: 'sess0001' }));
+    for (const e of relay) log.add([{ e: e as RelayEvent['e'], l: 3, rid: KEY_A, sid: loud, d: fill(e) as RelayEvent['d'] }]);
     // requests that fail with those in them: an ingest out of bounds (its warnings name values), broken JSON with the
     // key, a refused event; their req rows
     for (const text of [JSON.stringify({ key: KEY_A, action: 'ingest', dates: 'Oct 1, 2026', weight: '68.4', body_fat_percentage: '22.3', steps: '8564' }), `{"key":"${KEY_A}","action":"event",`, JSON.stringify({ key: KEY_A, action: 'event', id: 'e9', type: 'board', data: { t: 'Chicken salad 68.4 Umeko' } }), JSON.stringify({ key: KEY_A, action: 'events', events: [{ id: 'e8', type: 'food', data: { n: '鮭の塩焼き', k: 68.4 } }] })]) {

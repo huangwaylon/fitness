@@ -41,7 +41,7 @@ const RELAY_EVENTS = {
   // 行きたい場所's tick (relay/src/places.ts placesLog): a change or a whole read (info), a pulled answer refused (error:
   // the last good list kept); the cron's only on a change of state (cronLog): its categoriser failing or the list
   // stale (warn), well again (info); counts only, never a place
-  "cron.places": { src: 'r', f: { ok: 'b', full: 'b', why: ['blocked', 'http', 'parse', 'count', 'coords', 'timeout', 'too_large', 'mass_delete', 'fetch', 'no_list', 'stale'], n: 'n', added: 'n', changed: 'n', gone: 'n', ruled: 'n', ai: 'n', aiFail: 'n', ms: 'n' } },
+  "cron.places": { src: 'r', f: { ok: 'b', full: 'b', why: ['blocked', 'http', 'parse', 'short', 'count', 'coords', 'timeout', 'too_large', 'mass_delete', 'fetch', 'no_list', 'stale'], n: 'n', added: 'n', changed: 'n', gone: 'n', ruled: 'n', ai: 'n', aiFail: 'n', ms: 'n' } },
   // the record's nightly jobs (relay/src/nightly.ts), once a day when the last finishes: the day's ledger drifts, the
   // money check's (fin: 1 drifted), links
   // swept, rows pruned (island days, shop rows + tallies, removals), late: finished by a tick's catch-up
@@ -60,11 +60,7 @@ const RELAY_EVENTS = {
   "do.error": { src: 'r', f: { where: 't', name: 't', msg: 'msg' } },
   // (2026-11-24) the record's alarm found lost (missing, or this many s past due) and set again by the cron's armCheck
   "do.alarm": { src: 'r', f: { why: ['missing', 'late'], lateS: 'n' } },
-  "store.corrupt": { src: 'r', f: { where: ['spend', 'board', 'food', 'tally', 'shop', 'decor', 'pack', 'fin'] } },
-  // the かいがら wallet (relay/src/store.ts): one seeded from the fold of the rows (absent, or kept by a relay that
-  // can't be read), and the daily check's (walletcheck) stored value that isn't the fold's; never fixed by itself
-  "wallet.seed": { src: 'r', f: { who: ['A', 'B', 'G'], h: 'n' } },
-  "wallet.drift": { src: 'r', f: { who: ['A', 'B', 'G'], stored: 'n', fold: 'n', floor: 'n' } },
+  "store.corrupt": { src: 'r', f: { where: ['spend', 'board', 'food', 'tally', 'shop', 'decor', 'pack', 'fin', 'field', 'ledger'] } },
   // the stored ledger (relay/src/ledger.ts): one seeded from the running one (its かいがら, pocket keys, pieces, ずかん
   // keys), and the daily check's part that differs from the running one and the rows (`keys` how many), or a log that
   // doesn't chain, or a kept shop row it refused (`refused`); never fixed by itself

@@ -321,7 +321,8 @@ export class FinCore {
       const c = JSON.parse(this.b.meta(CHECK_META) ?? '{}') as { drift?: boolean; slots?: number };
       return c.drift ? Math.max(1, Number(c.slots) || 0) : 0;
     } catch {
-      return 0;
+      // (its record unreadable: a drift, so the alert speaks, never a quiet 0)
+      return 1;
     }
   }
 }
