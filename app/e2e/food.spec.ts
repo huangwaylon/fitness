@@ -2,7 +2,7 @@
 // 茶碗1杯 to 朝ごはん and see the day's total go up; another person's day is read-only (no ＋, no entry to tap), and the
 // guest sees the members' meals and logs its own. On `?demo` (its meal rows: model/food.ts over store/demo/rows.ts).
 import { readFileSync } from 'node:fs';
-import { expect, test, type Locator, type Page } from './fixtures.ts';
+import { expect, press, test, type Locator, type Page } from './fixtures.ts';
 import { dlg, foodSheet as sheet, openFood, openFoodSheet } from './hud.ts';
 import { animsDone, popped } from './nav.ts';
 import { lowContrast } from './contrast.ts';
@@ -2283,7 +2283,6 @@ test('a tap on a short list while the chain menus come in still lands: the rows 
 // Taps on the phone (WebKit's iPhone 15), clicks on Chromium; SHOTS=<dir>: each at 393×852.
 test.describe('the trip’s amount, a seasoning’s salt', () => {
   test.use({ viewport: { width: 393, height: 852 } });
-  const press = (l: Locator, browserName: string) => (browserName === 'webkit' ? l.tap() : l.click());
   for (const [time, tod] of [['12:30', 'day']] as const) {
     test(`a row’s ＋, then its amount switched in place (${tod}): the entry changed, its kcal with it`, async ({ page, browserName }, info) => {
       const shot = async (name: string) => {

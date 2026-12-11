@@ -5,7 +5,7 @@
 // the network) → its amount, marked as OFF's; nowhere →
 // 名前で探す; the camera refused → typed numbers. The camera's tracks stop on a read, on ‹, on ✕, on a hide and after a
 // minute without a read (タップして再開).
-import { expect, test, type Locator, type Page } from './fixtures.ts';
+import { expect, press, test, type Page } from './fixtures.ts';
 import { foodSheet as sheet, openKenkou } from './hud.ts';
 import { hideAndShow } from './memory.ts';
 
@@ -331,7 +331,6 @@ test('a minute without a read: the camera stops, タップして再開 in the bo
 });
 
 /** A tap on the phone (WebKit's iPhone 15), a click on the desktop's Chromium. */
-const press = (l: Locator, browserName: string) => (browserName === 'webkit' ? l.tap() : l.click());
 /** The cone as Open Food Facts had it till 2026-11-19 (P 3.6 typed 36 a 100 g): 50 g of protein a cone. */
 const CONE = '4901005312005';
 const BAD = { id: CONE, name: 'ジャイアントコーン', brand: 'Glico', cat: '菓子・デザート', kcal: 176, p: 36, f: 9.3, c: 19.7, salt: 0.1, portions: [{ label: '1袋', g: 140 }] };

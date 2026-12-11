@@ -22,7 +22,7 @@
 //   critter visits, no day's visitor (an event's host still comes), no balloon, no idle beats of the villagers or しずえ
 //   (they stand where they are), no ordinary night's shooting stars. Nothing wanders into a tap. A URL's own param wins (`?critter=fish`, `?visitor=jack`);
 //   `test.use({ ambient: 'on' })` brings it all back for a test or file.
-import { test as base, type BrowserContext, type Page } from '@playwright/test';
+import { test as base, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { serveMapTiles } from './mapTiles.ts';
 import { GYM_ORIGIN, ITS_ORIGIN, RELAY_ORIGIN } from '../src/lib/config/origins.ts';
 
@@ -31,6 +31,8 @@ export * from '@playwright/test';
 /** How a spec presses a control: a touch tap in WebKit (an iPhone 15, hasTouch), a click in Chromium. */
 export type How = 'tap' | 'click';
 export const howOf = (project: string): How => (project.startsWith('webkit') ? 'tap' : 'click');
+/** `l` pressed as `project` (a project name or a browserName) presses: a tap or a click. */
+export const press = (l: Locator, project: string) => l[howOf(project)]();
 
 /** Every test's scene clock unless its URL has a `?date=` (Tokyo time): a Wednesday, clear all day, no event. */
 export const PINNED_DATE = '2026-11-04T12:00';

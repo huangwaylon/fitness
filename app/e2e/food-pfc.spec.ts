@@ -2,12 +2,11 @@
 // eaten under its amount, each tinted by its share of the person's day (model/food.ts pfcTint: an eighth light, a quarter
 // strong), 「–」 for one its food doesn't know. On `?demo` (store/demo/rows.ts: the lunch's カレーライス（チキン）
 // 1人前 510 g at 4 / 4.5 / 23 g per 100 g; ウェイ's goals kcal 2,200, protein 110 g: so F 61 g, C 316 g), tapped as on the phones.
-import { expect, test, type Locator, type Page } from './fixtures.ts';
+import { expect, press, test, type Locator, type Page } from './fixtures.ts';
 import { openFood } from './hud.ts';
 import { popped } from './nav.ts';
 
 const sheet = (page: Page) => page.locator('dialog[open] [data-food-sheet]');
-const press = (l: Locator, browserName: string) => (browserName === 'webkit' ? l.tap() : l.click());
 
 async function openAt(page: Page, browserName: string, w: number, h: number, time = '12:30') {
   await page.setViewportSize({ width: w, height: h });
