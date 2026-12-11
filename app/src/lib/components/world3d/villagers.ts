@@ -123,7 +123,11 @@ const ACT: Partial<Record<Motion, Action>> = {
   // group stretching (island/stretching.ts): NH's three, posed
   warmup: 'warmup', sidebend: 'sidebend', leap: 'jump',
   // the visitors' own: Celeste points at a falling star
-  point: 'point'
+  point: 'point',
+  // a snowball thrown: the cast's arm over and out
+  throw: 'cast',
+  // a throw that can't go (snowThrow.svelte.ts): a little sway, no
+  headshake: 'wiggle'
 };
 /** The small moments in place (a nod, a bow, a wave: K.K.'s beat, the visitors'; a surprise, Gulliver's sleeping
  *  twitch: the user's call 2026-11-13; a hop, a twirl, a dance stay at the full rate), stepped at the ambient rate. */

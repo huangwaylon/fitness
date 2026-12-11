@@ -94,6 +94,10 @@ export type Visitor = {
   mumbleAt(): readonly [number, number, number];
   /** A visitor shop's sheet (loaded on its first ask), what it sells, open. */
   shop: { open: boolean; for: { id: SpecialId; pool: 'dear' | 'any'; name: string } | null; Sheet: ShopSheet | null };
+  /** A snowball hit them (`mine`: thrown from this phone: their line about it too). */
+  snowHit(mine: boolean): void;
+  /** Their name while they're here (a snowball's target), else null. */
+  readonly name: string | null;
 };
 
 /** The visitor on island `w` (one at a time: visitors.ts visitorNow; the director's 'visitor' actor, its 3D figure): its
@@ -1016,8 +1020,22 @@ export function useVisitor(w: World, o_: {
       return probe(w, { probes: { [key]: row, [`leave:${A}`]: go }, boxes: { [key]: box } });
     });
 
+    /** A snowball hit them (snowThrow.svelte.ts): a start where they are (asleep, a twitch) and, on the thrower's
+     *  phone, a line of theirs about it. */
+    let snowN = 0;
+    function snowHit(mine: boolean) {
+      const id = shown;
+      if (!id || phase !== 'here') return;
+      setMotion(A, sleeping ? 'twitch' : 'surprise');
+      if (!sleeping) setEmote(A, 'surprise');
+      cue('emote-surprise');
+      if (mine && !sleeping && !speaking()) void colourOf(id).then((colour) => say(t(`visitor.${id}`), t(`world.throw.hit.${snowN++ % 3}`), speaker, { colour }));
+    }
     api = {
-      tap, claims, mumbleAt, shop,
+      tap, claims, mumbleAt, shop, snowHit,
+      get name() {
+        return shown && phase === 'here' ? t(`visitor.${shown}`) : null;
+      },
       get mumble() {
         return mumble;
       }

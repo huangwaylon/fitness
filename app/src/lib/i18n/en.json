@@ -23,6 +23,7 @@
   "host.harvest_ready": "It's harvest time!",
   "host.birthday": "Happy birthday, {name}!",
   "host.farm_hint": "Tap a field to plant your starts!",
+  "host.snow_hint": "Press and hold someone to throw a snowball!",
   "host.nook": "Tom Nook",
   "common.loadFailed": "Couldn't load",
   "common.loadFailedCause": "Couldn't load ({cause})",

@@ -1,6 +1,7 @@
 // The 3D island's things (R4 step 4): what Island3D's mirror draws, as data. A model writes each thing it has on the
 // island here, by id: its NH model (`m3`) and where it is (a spot, or its live position); a character (`figure`) by its
 // actor. Read by mirror3.ts (Island3D's chunk only: this side is the first load's, kept small).
+import type { Hold } from './gestures.ts';
 import type { WashIn } from '#lib/layout/swash.ts';
 import type { World3 } from './types.ts';
 
@@ -165,6 +166,9 @@ interface Registry {
   route?: (x: number, y: number) => Route;
   /** A tap on a villager (IslandScene's: my villager's squish, a high five), by its actor. */
   onVillager?: (id: string) => void;
+  /** What a still hold at a client point does (island/snowThrow.svelte.ts: a snowball at the character there, in
+   *  winter), or null: the gestures' hold (world3d/gestures.ts). */
+  hold?: (x: number, y: number) => Hold | null;
   /** Each visitor figure's .art box worked out from its spot (client px, Visitor's figBox 3d), by its slot. */
   arts: Map<string, () => { left: number; top: number; right: number; bottom: number } | null>;
   /** A figure kind's box on screen from the 3D island (client px), by its id or its DOM node (the e2e's box() and the

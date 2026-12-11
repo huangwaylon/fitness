@@ -211,6 +211,15 @@
     snow = s;
     return () => (s.stop(), (snow = undefined));
   });
+  // the snowball throw (a still hold on another character, snowThrow.svelte.ts): winter's too
+  const throwM = lazyModule(() => import('./snowThrow.svelte.ts'));
+  const ThrowM = $derived(throwM.get(snowGround(mdOf(islandDay()))));
+  $effect(() => {
+    const m = ThrowM;
+    if (!m) return;
+    const s = untrack(() => m.useSnowThrow(w, { enabled, visitor: () => visitor, nameOf: (who) => (week.view ? villagerNameOf(week.view, who) : '') }));
+    return () => s.stop();
+  });
   // (the critters', the finds' and the care's models, each its effects in a root of its own: stopped with the scene)
   $effect(() => {
     const m = CrittersM;

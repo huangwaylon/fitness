@@ -7,7 +7,8 @@
   // (IslandScene: the balloon over my villager on both phones). ✕, Esc or a tap anywhere else closes it (on the ground
   // that tap only closes: it walks nobody; on the button again it only closes). It stands above the button, its right edge at the button's (inside the screen, EDGE
   // from its sides), above the keyboard while one is up; it sits outside the scroller, so focusing its field never
-  // scrolls the island. Big targets (≥ 44 px), one column of thumbs.
+  // scrolls the island. Big targets (≥ 44 px), one column of thumbs. In winter a ❄ 「ゆきだま」 chip by the title throws
+  // a snowball at the nearest character in reach (snowThrow.svelte.ts: the hold's VoiceOver path), closing it.
   //   <SayPicker scene={el} anchor={buttonEl} onpick={(text) => …} onclose={(e) => …} />
   import { flushSync, onMount } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -16,8 +17,16 @@
   import { EDGE } from './placement.ts';
   import { recentSays } from '#lib/world/say.ts';
   import NavButton from '../ui/NavButton.svelte';
+  import { throwUi } from './throwUi.svelte.ts';
 
   let { scene, anchor, onpick, onclose }: { scene: HTMLElement; anchor: Element; onpick: (text: string) => void; onclose: (e?: Event) => void } = $props();
+  // winter's ❄ chip (the snowball throw's VoiceOver path: snowThrow.svelte.ts): at the nearest in reach, named
+  const snowAt = throwUi.api?.target() ?? null;
+  function throwSnow() {
+    const api = throwUi.api;
+    onclose();
+    api?.throwNearest();
+  }
 
   let el = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
@@ -108,6 +117,10 @@
     <!-- ‹ only with phrases to go back to (none kept: ✕ closes) -->
     {#if writing && recent.length}<NavButton kind="back" label={t('say.back')} onclick={() => (writing = false)} />{/if}
     <b class="title">{t('say.title')}</b>
+    {#if throwUi.api}
+      <button type="button" class="snow" data-sfx="tick" data-say-snow aria-label="{t('say.snow')}（{snowAt ? t('say.snowAt', { name: snowAt.name }) : t('say.snowNone')}）"
+        onclick={throwSnow}>{t('say.snow')}</button>
+    {/if}
     <span class="x" data-say-close><NavButton kind="close" to={t('say.title')} onclick={() => onclose()} /></span>
   </div>
   {#if !writing}
@@ -143,6 +156,13 @@
   .picker.placed { opacity: 1; pointer-events: auto; animation: pop .2s cubic-bezier(.3, 1.4, .5, 1) both; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .title { flex: 1; padding-left: 6px; font: 700 var(--fs-body)/1.3 var(--font-ui); color: var(--c-ink-soft); }
+  /* winter's ❄ chip: a small pill by the title, a thumb tall */
+  .snow {
+    appearance: none; border: 0; margin: 0; cursor: pointer; min-height: 44px; padding: 0 12px; border-radius: 22px;
+    background: #E4F1FB; color: var(--c-ink, #4A3A2C); font: 700 14px/1 var(--font-ui); white-space: nowrap;
+    box-shadow: 0 3px 0 rgba(90, 130, 170, .35); -webkit-tap-highlight-color: transparent;
+  }
+  .snow:active { translate: 0 2px; box-shadow: 0 1px 0 rgba(90, 130, 170, .35); }
   /* the app's ‹ ✕ (NavButton), as every sheet's */
   .x { display: flex; }
   .recent { display: flex; flex-direction: column; gap: 8px; }

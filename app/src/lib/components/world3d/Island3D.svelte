@@ -1109,7 +1109,7 @@
     fitEnds(e);
     e.go(start ?? e.limits().min);
     const proj: Proj3 = {
-      at: (x, z, lift, out) => e.at(x, z, lift, out), outline: (id) => e.outline(id), ground: (sx, sy) => e.groundAt(sx, sy), feet: (x, z) => feetOf(x, z), horizon: () => e.horizon(),
+      at: (x, z, lift, out) => e.at(x, z, lift, out), outline: (id) => e.outline(id), ground: (sx, sy) => e.groundAt(sx, sy), feet: (x, z) => feetOf(x, z), blocks: blocksNow, over: overOf, height: heightOf, horizon: () => e.horizon(),
       rev: () => e.rev(), rushing: () => e.rushing(), kick: () => e.kick(false), idle: () => e.idle(), paused: () => e.isPaused(),
       focus: (f, ms) => ((focusAt = { x: f.x, z: f.z }), e.frame(f, ms)), unfocus: (ms) => ((focusAt = null), e.restore(ms)), attach: (id, obj) => e.things.attach(id, obj as Object3D | null)
     };
@@ -1218,7 +1218,7 @@
       if (e.things.has(id)) e.things.jiggle(id, strength);
       else e.cards.jiggle(`s:${id}`, strength);
     });
-    const off = attachGestures(scene, e, { enabled, top: () => scene.getBoundingClientRect().top, left: () => scene.getBoundingClientRect().left });
+    const off = attachGestures(scene, e, { enabled, top: () => scene.getBoundingClientRect().top, left: () => scene.getBoundingClientRect().left, hold: (x, y) => things3(world).hold?.(x, y) ?? null });
     [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
     const ro = new ResizeObserver(() => {
       [cw, ch] = [canvas!.clientWidth, canvas!.clientHeight];
@@ -1391,7 +1391,7 @@
       /** What an overlay or a figure keeps clear of (placement.ts' guards, client px: the island's controls by their
        *  tap areas, standsClear's and the balloon's present's). */
       guards: () => uiBoxes(),
-      critters: () => (reg3.probes.get('critters')?.() ?? []) as Critter[], dive: () => (reg3.probes.get('dive')?.() ?? { bubbles: null, dive: null }) as Dive, finds: () => findsNow(), care: () => careNow(), snowballs: () => ((reg3.probes.get('snowballs')?.() ?? []) as { id3: string }[]).map(({ id3, ...b }) => ({ ...b, shown: shown3(world, id3) })), snowboys: () => ((reg3.probes.get('snowboys')?.() ?? []) as { id3: string }[]).map(({ id3, ...b }) => ({ ...b, shown: shown3(world, id3) })), spots: () => ({ digs: (reg3.probes.get('digs')?.() ?? []) as [number, number][], weeds: (reg3.probes.get('weeds')?.() ?? []) as [number, number][] }), visitors: () => visitorsNow(), props: () => propsNow(), leave: (slot = 'visitor') => void reg3.probes.get(`leave:${slot}`)?.(), shakes: () => shakesNow(), board: () => (reg3.probes.get('board')?.() ?? null) as { unseen: boolean } | null,
+      critters: () => (reg3.probes.get('critters')?.() ?? []) as Critter[], dive: () => (reg3.probes.get('dive')?.() ?? { bubbles: null, dive: null }) as Dive, finds: () => findsNow(), care: () => careNow(), snowballs: () => ((reg3.probes.get('snowballs')?.() ?? []) as { id3: string }[]).map(({ id3, ...b }) => ({ ...b, shown: shown3(world, id3) })), throws: () => reg3.probes.get('throws')?.() ?? [], snowboys: () => ((reg3.probes.get('snowboys')?.() ?? []) as { id3: string }[]).map(({ id3, ...b }) => ({ ...b, shown: shown3(world, id3) })), spots: () => ({ digs: (reg3.probes.get('digs')?.() ?? []) as [number, number][], weeds: (reg3.probes.get('weeds')?.() ?? []) as [number, number][] }), visitors: () => visitorsNow(), props: () => propsNow(), leave: (slot = 'visitor') => void reg3.probes.get(`leave:${slot}`)?.(), shakes: () => shakesNow(), board: () => (reg3.probes.get('board')?.() ?? null) as { unseen: boolean } | null,
       fruit: (tree: string) => (goalNow(tree)?.fruit ?? []).map(({ id3: _i, at: _a, ...f }) => f), goal: (tree: string) => ((g) => g && { open: g.open, glints: g.glints })(goalNow(tree)), fxLog: () => fxFired?.list() ?? [],
       /** The GPU programs (three's): each one's shader, cache key and how many materials use it (the perf plan's
        *  program count, docs/ops/perf.md). */

@@ -153,6 +153,8 @@ export const DEVICE = {
   /** localStorage: `1`: this phone showed しずえ's 「はたけを タップで うえられますよ！」 (starts held, an empty plot of mine:
    *  once; routes/+page.svelte). */
   farmHint: 'island.farmHint',
+  /** localStorage: `1`: this phone showed しずえ's snowball line (the first snowy day: once; routes/+page.svelte). */
+  snowHint: 'island.snowHint',
   /** localStorage: `1` | `0`: the rooms' and the museum's first-person view (ui-state/firstPerson.svelte.ts; off by default). */
   fpv: 'island.fpv',
   /** localStorage: the first person's lens (vertical degrees, 50–130: a pinch at the eyes; rooms/lens.svelte.ts). */

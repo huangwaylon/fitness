@@ -1,6 +1,7 @@
 // What the 3D island's own modules (mirror3, pick3d, things3) read of the island's camera (island/camera.svelte.ts
 // World): the engine's projection, the view, a frame asked for. Here, so they needn't import the island's camera.
 import type { At } from './engine.ts';
+import type { Block } from './fishLine.ts';
 
 /** The 3D island's camera (world3d/engine.ts): every world point is placed through it. Px are from the scene's top-left. */
 export interface Proj3 {
@@ -15,6 +16,12 @@ export interface Proj3 {
   ground(sx: number, sy: number): { x: number; z: number } | null;
   /** The ground's height where feet stand at (x, z) (world y): `at`'s lift is above it. */
   feet?(x: number, z: number): number;
+  /** What stands in a long line's or a throw's way on the island now (fishLine.ts blocksOf), and the ground's height for
+   *  one (the water's surface over water). */
+  blocks?(): readonly Block[];
+  over?(x: number, z: number): number;
+  /** The ground's height a thing's `lift` is over (world y: a pond's bed under water). */
+  height?(x: number, z: number): number;
   /** The horizon's height on screen (px from the top). */
   horizon(): number;
   /** Bumped on every camera move. */

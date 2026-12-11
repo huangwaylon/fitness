@@ -23,6 +23,7 @@
   "host.harvest_ready": "しゅうかくの じかん ですよ！",
   "host.birthday": "{name}さん、おたんじょうび おめでとう！",
   "host.farm_hint": "はたけを タップで うえられますよ！",
+  "host.snow_hint": "だれかを ながおしすると ゆきだまを なげられますよ！",
   "host.nook": "たぬきち",
   "common.loadFailed": "読み込めませんでした",
   "common.loadFailedCause": "読み込めませんでした（{cause}）",

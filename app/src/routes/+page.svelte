@@ -31,6 +31,9 @@
   import { LIVE_URL, liveRelay, pageVer } from '#lib/sync/live.ts';
   import { newerPeer } from '#lib/ui-state/peerVer.ts';
   import { villagerNameOf } from '#lib/ui-state/viewer.ts';
+  import { mdOf, snowGround } from '#lib/ui-state/season.ts';
+  import { islandDay } from '#lib/components/island/ambientClock.ts';
+  import { hook } from '#lib/world/devHooks.ts';
 
   /** The scene, a chunk of its own (a quarter of the first load's JS): the HUD and the menu paint and answer taps
    *  without waiting for it to load and mount (index.html preloads it with the page: scripts/headers.ts). */
@@ -76,6 +79,16 @@
     later(() => (farmHint = 'gone'), FARM_HINT_MS);
   });
 
+  /** しずえ's first-time snowball line (once a phone, FARM_HINT_MS long): the first snowy day the island shows (not with
+   *  the e2e's ambient life off: it would stand over their taps). */
+  let snowHint = $state<'wait' | 'shown' | 'gone'>(readJson(localKV(), DEVICE.snowHint) ? 'gone' : 'wait');
+  $effect(() => {
+    if (snowHint !== 'wait' || !view || ui.overlay || farmHint === 'shown' || hook('idle') === 'none' || !snowGround(mdOf(islandDay()))) return;
+    snowHint = 'shown';
+    writeJson(localKV(), DEVICE.snowHint, 1);
+    later(() => (snowHint = 'gone'), FARM_HINT_MS);
+  });
+
   /** しずえ's news, or null (then she stays away and the island is HUD-light): the harvest, a birthday, the farm's
    *  first-time line. Before my 受け取る！
    *  「収穫の時間ですよ！」, after it 「あとは うめさんの ばんですよ！」 until they collect theirs. */
@@ -85,7 +98,7 @@
     // one of our birthdays (world/birthday.ts): 「うめさん、おたんじょうび おめでとう！」 (the harvest still comes first)
     const born = h ? [] : birthdaysShown(localDateAt(minuteNow().getTime()), scenePreview().event);
     if (born.length) return hostLine('birthday', { name: view.people[born[0]].villagerName });
-    if (!h) return farmHint === 'shown' && canPlant ? hostLine('farm_hint') : null;
+    if (!h) return farmHint === 'shown' && canPlant ? hostLine('farm_hint') : snowHint === 'shown' ? hostLine('snow_hint') : null;
     return h.confirmedBy.includes(view.me) ? hostLine('harvest_waiting', { name: view.people[view.partner].villagerName }) : hostLine('harvest_ready');
   });
 

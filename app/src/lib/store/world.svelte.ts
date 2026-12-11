@@ -6,7 +6,7 @@
 //   world.attach(relay, me)      the relay in use (the phone's one socket, or the demo's tabs), and who I am
 //   world.share(intent)          a change of mine: folded, kept, sent; returns what folding it did
 //   world.on(fn)                 the partner's changes (`live`: it just happened: play it)
-//   world.tell(i) / world.hear(fn)   presence only (a line's step, `fish`): sent now, kept nowhere; the others', live;
+//   world.tell(i) / world.hear(fn)   presence only (a line's step, `fish`; a snowball, `snow`): sent now, kept nowhere; the others', live;
 //                                and the music stages (`music`: the room's records, mine too; sound/stage.svelte.ts)
 //   world.onAck(fn)              each numbered intent of mine the room answered (a music stage's clamp)
 //   world.onHere(fn)             who else is here now, and each change
@@ -157,7 +157,7 @@ class SharedWorld {
   }
   /** A presence-only intent of mine (a line's step): to whoever is here now, kept nowhere; a music stage's record (the
    *  room keeps it). */
-  tell(i: Extract<Intent, { kind: 'fish' | 'music' }>): boolean {
+  tell(i: Extract<Intent, { kind: 'fish' | 'music' | 'snow' }>): boolean {
     return this.#relay?.send(i) ?? false;
   }
   /** The others' presence-only intents (a line's step), live, and each line already out at once; the music stages'
@@ -324,7 +324,7 @@ class SharedWorld {
   /** My own wishes heard back from the relay this session, by morning (see #heard). */
   #ownWishes: Record<string, number> = {};
   #heard(m: Relayed): void {
-    if (m.kind === 'fish' || m.kind === 'music') {
+    if (m.kind === 'fish' || m.kind === 'music' || m.kind === 'snow') {
       if (m.kind === 'fish' && m.who !== this.#me) {
         if (m.ph === 'off' || m.ph === 'reel') this.#lines.delete(m.who);
         else this.#lines.set(m.who, m);
