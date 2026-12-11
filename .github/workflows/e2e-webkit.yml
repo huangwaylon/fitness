@@ -4,7 +4,8 @@
 # nightly hunt's day. 5 shards of 2 workers, 60 s a test (the VM runs a test 2-3x its Linux time), planned by the Chromium
 # times, on one Linux build (the flake hunt's way). No quarantine: e2e/quarantine-webkit.txt is Linux WebKit's (the
 # gate's lane), and every entry passed on macOS (the hunt, 12-10). By hand, runner linux hunts a Linux WebKit failure
-# (10 shards, the quarantine run too). A red run opens or comments on the `flake` label's "webkit tier" issue; green
+# (10 shards, the quarantine run too). A shard the macOS pool never gave a machine runs once more after the rest
+# (`unacquired`, `e2e-again`, as the hunt). A red run opens or comments on the `flake` label's "webkit tier" issue; green
 # closes it. its-bot dispatches it at both slots (its/worker/src/dispatch.ts dispatchWebkit: GitHub's schedule dropped
 # the first ones); the schedule is the backstop, skipping itself after a dispatched run in 3 h (`due`).
 name: e2e WebKit
@@ -98,12 +99,12 @@ jobs:
     defaults:
       run:
         working-directory: app
-    env:
+    env: &e2e-env
       E2E_RENDER: none
       SHARDS: ${{ inputs.runner == 'linux' && '10' || '5' }}
       # (a test's time: macOS's VM runs one 2-3x its Linux time)
       TIMEOUT: ${{ inputs.runner == 'linux' && '30000' || '60000' }}
-    steps:
+    steps: &e2e-steps
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
@@ -150,10 +151,48 @@ jobs:
           path: app/wk
           retention-days: 3
 
+  # The shards GitHub's macOS pool never gave a machine (cancelled with no step run, 15 min in: 12-11's first dispatched
+  # run, shard 5), as the hunt's `unacquired`: their numbers as a JSON list for e2e-again, [] when every shard ran.
+  unacquired:
+    needs: [build, e2e]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      shards: ${{ steps.find.outputs.shards }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shards=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select((.name | test("^e2e \\([0-9]+\\)$")) and .conclusion == "cancelled" and (.steps | length) == 0)
+              | .name | capture("\\((?<n>[0-9]+)\\)").n' | jq -cs 'map(tonumber) | sort') || shards='[]'
+          echo "no machine: $shards"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
+  # Those shards once more (the e2e job's steps), the pool freer by now; still none, the file job says tier_broken.
+  e2e-again:
+    needs: unacquired
+    if: ${{ !cancelled() && needs.unacquired.outputs.shards != '' && needs.unacquired.outputs.shards != '[]' }}
+    runs-on: ${{ inputs.runner == 'linux' && 'ubuntu-latest' || 'macos-latest' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.unacquired.outputs.shards) }}
+    defaults:
+      run:
+        working-directory: app
+    env: *e2e-env
+    steps: *e2e-steps
+
   # The run's verdict → the `flake` label's "webkit tier" issue: a red shard (a test failed both tries, not the browser
   # crashing) or one with no verdict; all clean closes it.
   file:
-    needs: [due, e2e]
+    needs: [due, e2e, unacquired, e2e-again]
     # (a hand hunt of a few specs reports in its own summary, never on the issue; a skipped schedule, nothing)
     if: always() && !inputs.specs && needs.due.outputs.go == 'true'
     runs-on: ubuntu-latest
