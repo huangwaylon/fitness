@@ -412,7 +412,8 @@ test('tree popup: the four goals (steps first), today’s amount over / the goal
 test('partner: a tap is a high-five in place, no card: a sparkle flies between them, both hop, hearts; never a sheet event', { tag: '@logic', annotation: { type: 'logic', description: 'drawn: a transient pose or effect (a squish, a sparkle) over before a software-GL frame shows it' } }, async ({ page }) => {
   await page.goto('?demo');
   await islandReady(page);
-  await expect.poll(async () => (await villager(page, 'partner'))?.who).toBe('B'); // after the opening beats
+  await expect.poll(async () => (await villager(page, 'partner'))?.who).toBe('B');
+  await quiet(page); // the opening beats over (a villager walking in front of the partner held the tap's poll past its 10 s)
   const sent = () => page.evaluate(() => (JSON.parse(localStorage.getItem('island-demo.events') ?? '{}').events ?? []).filter((e: { type: string }) => e.type === 'highfive').length);
   const before = await sent();
   // each villager's feet on screen (a hop moves only the figure)
@@ -421,14 +422,15 @@ test('partner: a tap is a high-five in place, no card: a sparkle flies between t
   // (each effect watched for from before the tap: they're transient, over before a loaded runner's look)
   const came = await watchComings(page, {
     zap: { fx: 'zap' }, sparklesMine: { actor: 'mine', is: 'fx:sparkles' }, sparklesPartner: { actor: 'partner', is: 'fx:sparkles' },
-    hearts: { actor: 'partner', is: 'fx:hearts' }, walking: { actor: 'mine', is: 'walking' }
+    hearts: { actor: 'partner', is: 'fx:hearts' }, walking: { actor: 'mine', is: 'walking' },
+    caption: { sel: '.banner[role="status"] .txt', text: 'うめさんに ハイタッチ！' } // its 1.8 s, over before a loaded runner's look
   });
-  await tapOn(page, 'villager', 'partner');
-  await tapOn(page, 'villager', 'partner'); // a second tap while it's under way adds nothing
+  // two taps at once, the second while it's under way (it adds nothing): sent in one task of the page, as two tapOn's
+  // were spread past the high-five (FIVE_MS) when a villager hopping in front held the second's poll
+  await tapOn(page, 'villager', 'partner', { twice: true });
   await expect(page.locator('dialog[open]')).toHaveCount(0); // no card
   // a sparkle flies from mine to them; both hop face to face with the sparkles, hearts on them, and it's sent
-  for (const k of ['zap', 'sparklesMine', 'sparklesPartner', 'hearts']) await expect.poll(() => came(k), { message: k }).toBeGreaterThan(0);
-  await expect(page.getByText('うめさんに ハイタッチ！')).toBeVisible();
+  for (const k of ['zap', 'sparklesMine', 'sparklesPartner', 'hearts', 'caption']) await expect.poll(() => came(k), { message: k }).toBeGreaterThan(0);
   expect(await came('zap'), 'one high-five: the second tap added nothing').toBe(1);
   expect(await came('walking'), 'nobody walked').toBe(0);
   expect(await feet()).toEqual(home); // nobody walked

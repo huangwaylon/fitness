@@ -154,8 +154,9 @@ export async function is3d(page: Page): Promise<boolean> {
 
 /** A tap on thing (`kind`, `id`) at the first point of its box (`__world3d.box`, row by row from the top) a tap there
  *  goes to (the router's: the scene's chain's `claim`, else `pick`: it, or the same tap area as another thing, a bench's
- *  seat): never through something standing in front of it (polled: a villager in front may still be walking). Frame-locked (tapAt), the mouse's. */
-export const tapOn = (page: Page, kind: BoxKind, id = '', { mouse = true }: { mouse?: boolean } = {}) =>
+ *  seat): never through something standing in front of it (polled: a villager in front may still be walking). Frame-locked (tapAt), the mouse's
+ *  (`twice`: a finger's two taps sent from the page at once, tapAt's `twice`). */
+export const tapOn = (page: Page, kind: BoxKind, id = '', { mouse = true, twice }: { mouse?: boolean; twice?: boolean } = {}) =>
   tapAt(page, (w, [kind, id]) => {
     // (a building's tap area is its footprint's box till its model is in, then the model's outline: a point read in the
     // box may be off the tent, a ground tap behind it on the museum's footprint, when the camera has just come and the
@@ -169,7 +170,7 @@ export const tapOn = (page: Page, kind: BoxKind, id = '', { mouse = true }: { mo
         if (c ? c.kind === kind && (!c.id || c.id === id) : p && [p, ...p.also].some((t: { kind: string; id: string }) => t.kind === kind && t.id === id)) return [x, y];
       }
     return null;
-  }, [kind, id] as const, { clear: null, mouse, message: `a point of ${kind} ${id} not covered by anything in front of it` });
+  }, [kind, id] as const, { clear: null, mouse, dispatch: twice, twice, message: `a point of ${kind} ${id} not covered by anything in front of it` });
 
 /** A point of thing (`kind`, `id`)'s box a tap there goes to (`pick`: it, or the same tap area as another thing), its
  *  middle first, then out from it (`fy`: up its middle from `fy` of the way down instead, null when none: a trunk's
@@ -259,10 +260,11 @@ const HOLD = `(window.__e2eHold ??= (() => {
  *  only these kinds of thing; null: anything goes);
  *  then one tap. `dispatch`: the finger's events (pointerdown, pointerup, click) sent from the page in the same task as
  *  the read, nothing at all between them (not even a lazy tap area coming in), but untrusted: exactTaps.ts leaves them
- *  be. Where it tapped, and on what. */
-export async function tapAt<A>(page: Page, aim: Aim<A>, arg: A, o: { clear?: readonly PickKind[] | null; message?: string; timeout?: number; intervals?: number[]; mouse?: boolean; dispatch?: boolean } = {}): Promise<Tapped> {
+ *  be; `twice`: two such taps back to back in that task (a double tap no round trip can spread). Where it tapped, and
+ *  on what. */
+export async function tapAt<A>(page: Page, aim: Aim<A>, arg: A, o: { clear?: readonly PickKind[] | null; message?: string; timeout?: number; intervals?: number[]; mouse?: boolean; dispatch?: boolean; twice?: boolean } = {}): Promise<Tapped> {
   const clear = o.clear === undefined ? 'all' : o.clear;
-  const read = () => page.evaluate(`(async (aim, arg, clear, dispatch) => {
+  const read = () => page.evaluate(`(async (aim, arg, clear, dispatch, taps) => {
     if (!dispatch) await ${HOLD}.on();
     const p = aim(window, arg), [x, y] = p || [];
     const el = p && document.elementFromPoint(x, y), hit = el && clear ? window.__world3d.pick(x, y) : null;
@@ -275,9 +277,11 @@ export async function tapAt<A>(page: Page, aim: Aim<A>, arg: A, o: { clear?: rea
     if (dispatch) {
       const at = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0 };
       const finger = { ...at, pointerId: 7001, pointerType: 'touch', isPrimary: true, width: 10, height: 10 };
-      el.dispatchEvent(new PointerEvent('pointerdown', finger));
-      el.dispatchEvent(new PointerEvent('pointerup', finger));
-      el.dispatchEvent(new MouseEvent('click', at));
+      for (let i = 0; i < taps; i++) {
+        el.dispatchEvent(new PointerEvent('pointerdown', finger));
+        el.dispatchEvent(new PointerEvent('pointerup', finger));
+        el.dispatchEvent(new MouseEvent('click', at));
+      }
       return { x, y, on, ground };
     }
     window.__e2eTapped = new Promise((ok) => {
@@ -286,7 +290,7 @@ export async function tapAt<A>(page: Page, aim: Aim<A>, arg: A, o: { clear?: rea
       addEventListener('click', seen, true);
     });
     return { x, y, on, ground };
-  })(${aim.toString()}, ${JSON.stringify(arg)}, ${JSON.stringify(clear)}, ${!!o.dispatch})`) as Promise<Tapped | { why: string }>;
+  })(${aim.toString()}, ${JSON.stringify(arg)}, ${JSON.stringify(clear)}, ${!!o.dispatch}, ${o.twice ? 2 : 1})`) as Promise<Tapped | { why: string }>;
   let last = { why: 'not tried' } as Tapped | { why: string };
   await expect.poll(async () => 'x' in (last = await read()) || last.why, { timeout: o.timeout ?? 10_000, intervals: o.intervals, message: o.message ?? 'a frame-locked tap' }).toBe(true);
   const t = last as Tapped;
