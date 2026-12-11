@@ -15,16 +15,16 @@ each with an optional note, due date and reminder. Everyone edits everything, th
 ## The sheet
 `TodoSheet.svelte`: a shared Tick per item; a tap on the text opens 編集 · 上へ · 下へ · 削除 (buttons, not drag; 削除 with
 取り消す). A note's first 3 lines show under it. While adding, 今日 · 明日 · 日付… date the next adds; 編集
-(`DueFields.svelte`) sets text, メモ, 期限 and 通知; 保存 on an item the other phone deleted meanwhile says so on the
-snackbar, its 新しく追加 keeping the edit as a new item. Today in leaf text, overdue in coral. 「完了した項目を削除」 (one
-取り消す). 「この端末に通知」 subscribes this phone (one subscription also serves 保養所). `todoSheet.show({item})` flashes an
-item (`?open=todo&item=…`).
+(`DueFields.svelte`) sets text, メモ, 期限 and 通知; 保存 on an item the other phone deleted says so on the snackbar, its
+新しく追加 keeping the edit as a new item. Today in leaf text, overdue in coral. 「完了した項目を削除」 (one 取り消す).
+「この端末に通知」 subscribes this phone (the subscription serves 保養所 too). `todoSheet.show({item})` flashes an item
+(`?open=todo&item=…`).
 
 ## The disc and the peek
 `TodoDisc.svelte` in the HUD row (first load, counted from the model's rows): a 44 px disc with a badge of undone items
-due today or before (yuzu; coral if overdue); nothing due, nothing drawn. The badge pops once on a change, never loops.
-A tap opens `TodoPeek.svelte` (own chunk): 前の日 / 今日 / 明日 rows with Ticks (sent after the 4 s undo snackbar), ≤ 6
-rows then 「ほか N件」, 「やることを開く ›」; a second tap, a tap elsewhere, Esc or a sheet shuts it.
+due today or before (yuzu; coral if overdue); nothing due, nothing drawn; the badge pops once on a change, never
+loops. A tap opens `TodoPeek.svelte` (own chunk): 前の日 / 今日 / 明日 rows with Ticks (sent after the 4 s undo
+snackbar), ≤ 6 rows then 「ほか N件」, 「やることを開く ›」; a second tap, a tap elsewhere, Esc or a sheet shuts it.
 
 ## The data
 `todo` events ([backend](backend.md#events)), each the item's whole state `{id, at, text, note?, ord, done, due?, rem?,
@@ -46,8 +46,8 @@ Web Push from the record's object with its-bot's VAPID pair (`VAPID_PUBLIC`, sec
 [its/README.md](../its/README.md) "Keys"; either missing, push is off).
 - **Routes** (`contract/push.ts`): `POST /api/push`, `/subscribe`, `/unsubscribe`, `/test`; any key as Bearer.
 - **Subscriptions:** table `pushsub` (never dumped), 5 a person, dropped after 30 days or on 404 / 410.
-- **When:** the object's one alarm is the earliest of the 03:00 backup and the next reminder; the item is re-read at
-  its minute; up to 10 min late (`LATE_MS`) it still goes. `push_sent` (7 days) stops repeats; failures retry doubling.
+- **When:** the object's one alarm is the earliest of the 03:00 backup and the next reminder; the item re-read at its
+  minute; up to 10 min late (`LATE_MS`) it still goes. `push_sent` (7 days) stops repeats; failures retry doubling.
 - **Message:** title the item's text, tag its id; log `todo.push` without text or endpoint.
 
 Tests: `relay/test/todo.test.ts`, `push.test.ts`, `contract/todo.test.ts`, `todoDue.test.ts`, `e2e/todo.spec.ts`,

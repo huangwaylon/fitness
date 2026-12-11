@@ -19,7 +19,7 @@ One page: the parts, how data moves, where the code is, what limits it; detail i
 
 - **The app** (`app/`): a static SvelteKit SPA. It paints from its cached snapshot, polls the record and sends taps
   through a persisted write queue; every number (ベル, wallet, charts) is computed on the phone from raw rows; the
-  island and rooms are three.js. [design.md](design.md) is how it behaves.
+  island and rooms are three.js ([design.md](design.md)).
 - **The relay** (`relay/`): one Worker, three SQLite Durable Objects. `IslandStore` is the record: append-only rows,
   per-person key auth, shape checks, `at` stamps, push to open phones, the shop's stored ledger. `IslandRoom` relays
   live intents (walks, catches, presence) and keeps the Tokyo weather. `IslandLog` is the capped, allow-listed log and
@@ -32,13 +32,12 @@ One page: the parts, how data moves, where the code is, what limits it; detail i
   ([its/README.md](../its/README.md)); the ボット sheet reads them and the relay's `/jobs` ([bots.md](bots.md)).
 - **Static data**, built offline and shipped: food ([food-data.md](food-data.md)), trails ([hiking.md](hiking.md)),
   English clips ([english.md](english.md)), NH models ([world3d-assets.md](world3d-assets.md)).
-- **Scheduled work** only on Cloudflare crons, DO alarms and GitHub Actions, never a Mac:
-  [runbook §0](ops/runbook.md#0-scheduled-work).
+- **Scheduled work** only on Cloudflare crons, DO alarms and GitHub Actions, never a Mac ([runbook §0](ops/runbook.md#0-scheduled-work)).
 
 ## Deploys
-Each part deploys by itself (README "Services"): the app by *Deploy UI* as soon as its gate is green; the
-relay by *Relay checks* after the test copy's smoke, always before an app that needs it
-([runbook §1](ops/runbook.md#1-deploy-the-ui), [§8](ops/runbook.md#8-deploy-the-live-relay)).
+Each part deploys by itself (README "Services"): the app by *Deploy UI* once its gate is green; the relay by *Relay
+checks* after the test copy's smoke, always before an app that needs it ([runbook §1](ops/runbook.md#1-deploy-the-ui),
+[§8](ops/runbook.md#8-deploy-the-live-relay)).
 
 ## Relay routes (`relay/src/index.ts`)
 | Route | What |
@@ -75,8 +74,8 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
   work, never the phones' `/api`, ingest or room ([observability](ops/observability.md#costs)).
 - **Workers AI:** per-day caps on `/stt`, `/grade` and `/hiking` (`STT_DAY_MAX`, `GRADE_DAY_MAX`).
 - **Pages:** 20,000 files a deploy; `static/` under its cap, bulk in packs (`lib/static-budget.ts`). **CI:** e2e time
-  per spec in `e2e/timings.json` ([testing](ops/testing.md)); Actions API calls per run kept tiny (the hourly per-repo
-  quota). **Docs:** size budgets in `docs-check.ts`.
+  per spec in `e2e/timings.json` ([testing](ops/testing.md)); Actions API calls per run kept tiny (the hourly
+  per-repo quota). **Docs:** size budgets in `docs-check.ts`.
 
 ## Code layout
 | Path | Contents |
@@ -101,11 +100,11 @@ relay by *Relay checks* after the test copy's smoke, always before an app that n
 One rule, four tools (`app/src/lib/i18n/`):
 - **`t(key)`**, the default: flat catalogs `ja.json` (bundled) and `en.json` (a chunk, loaded when English is first
   asked for). A lazy part brings its own with `addStrings` (its English fetchable alone: お金's); a big table per
-  language (the tent's names, the balloon catalogue's) is a `perLocaleCatalog` (a chunk a language). A subtree shown
-  in one language whatever the app's (ボット's 定期処理, English-only; お金's own 言語) uses `pinLocale` / `inLocale`.
+  language (the tent's names, the balloon catalogue's) is a `perLocaleCatalog` (a chunk a language). A subtree in one
+  language whatever the app's (ボット's 定期処理, English-only; お金's own 言語) uses `pinLocale` / `inLocale`.
 - **`pairs(table)`**: an area's own `{ key: { ja, en } }` table beside its code, for English Study, 英語すごろく and the
-  speech test, whose copy changes with their content; the app's locale only (no `pinLocale`), its own `{name}` filling;
-  nothing else adopts it.
+  speech test, whose copy changes with their content; the app's locale only (no `pinLocale`), its own `{name}`
+  filling; nothing else adopts it.
 - **`jaEn(ja, en)`** for お金's words its phone and desk (English) views share; a desk-only part writes English
   directly ([finance](finance.md)).
 
@@ -122,5 +121,5 @@ A lower layer never imports what draws or runs above it; the shell (`routes/AppS
 - A file header is at most 3 lines: what the file is, then the doc section for behaviour; never a retold spec or flow.
 - A doc comment states the contract (inputs, units, what null means, invariants), not what the code plainly does.
 - No history: no review dates, "the old app's", "ported from" or "retired" unless the line exists only for
-  compatibility. Git and the commit message hold the story; docs hold the decisions.
+  compatibility; git holds the story, docs the decisions.
 - A parenthesised aside only for a non-obvious why (a WebKit quirk, a budget), one line.

@@ -1,10 +1,9 @@
 # しまの貯金箱 · Island Fund
 
 A cozy Animal Crossing–style fitness game for a couple in Tokyo (plus a guest). Each iPhone's steps, exercise, Move
-and stand minutes grow fruit on a shared 3D island and earn ベル, spent on treats the couple prices themselves. Around
-it: a meal log, health trends, trips, trails, places, to-dos, English study, shared expenses (お金, also its own app at
-/money/) and two booking bots. A Japanese-first PWA on Cloudflare Pages with a Cloudflare relay for the record and the
-live room.
+and stand minutes grow fruit on a shared 3D island and earn ベル, spent on treats the couple prices. Around it: a meal
+log, health trends, trips, trails, places, to-dos, English study, shared expenses (お金, also its own app at /money/)
+and two booking bots. A Japanese-first PWA on Cloudflare Pages with a Cloudflare relay for the record and live room.
 
 **App:** https://island-fund.pages.dev/ · **How it fits together:** [docs/architecture.md](docs/architecture.md)
 
@@ -26,22 +25,22 @@ npm run build      # → build-pages/
 npm run e2e        # Playwright on the build, WebKit + Chromium (docs/ops/testing.md)
 npm run verify     # every CI check but e2e
 ```
-| Part | From | Test | Deploy |
-|---|---|---|---|
-| Relay | `relay/` | `npm test`; `npm run deploy:test && npm run smoke` | CI on push (*Relay checks*); by hand `npm run deploy` ([runbook §8](docs/ops/runbook.md#8-deploy-the-live-relay)) |
-| Gym bot | `gym/` | `npm test`, `npm run check`, `npm run knip` | `npm run deploy` from a clean origin/main |
-| ITS booker | `its/worker`, `its/runner` | `npm test` · `python3 test_its.py && python3 test_remote.py` | [its/README.md](its/README.md) "Develop and deploy" |
-| Food data | repo root | `python3 -I -m unittest discover -s food-data/scripts/tests` | `python3 -I food-data/scripts/build.py all`, then `cd app && npm run food:data` |
-| Logs | `relay/` | `npm run logs -- report` ([observability](docs/ops/observability.md)) | |
+| Part | Test (from its folder) | Build or deploy |
+|---|---|---|
+| Relay (`relay/`) | `npm test`; `npm run deploy:test && npm run smoke` | CI on push (*Relay checks*); by hand `npm run deploy` |
+| Gym bot (`gym/`) | `npm test`, `npm run check`, `npm run knip` | `npm run deploy` from a clean origin/main |
+| ITS booker (`its/worker`, `its/runner`) | `npm test` · `python3 test_its.py && python3 test_remote.py` | its/README.md "Develop and deploy" |
+| Food data (repo root) | `python3 -I -m unittest discover -s food-data/scripts/tests` | `python3 -I food-data/scripts/build.py all`, then `cd app && npm run food:data` |
+| Logs (`relay/`) | `npm run logs -- report` ([observability](docs/ops/observability.md)) | |
 
 ## Services
-| Deployable | Code | Deploy · roll back | Alerts ([runbook §0](docs/ops/runbook.md#0-scheduled-work)) |
-|---|---|---|---|
-| The app (Pages `island-fund`) | `app/` | a push under `app/**` runs the gate and deploys ([runbook §1](docs/ops/runbook.md#1-deploy-the-ui)) | `alert` |
-| The relay (Worker `island-fund-relay`, test copy `-test`) | `relay/` | [runbook §8](docs/ops/runbook.md#8-deploy-the-live-relay) | `alert` |
-| The gym bot (Worker `gym-bot`) | `gym/` | [gym/README.md](gym/README.md) | `gym-alert`, the app's dot ([bots.md](docs/bots.md)) |
-| The ITS booker (Worker `its-bot` + Actions runner) | `its/` | [its/README.md](its/README.md) | `its-alert` |
-| Kalori menus (Actions `kalori-scrape.yml`) | `food-data/` | weekly, self-merging within its bands ([runbook §13](docs/ops/runbook.md#13-refresh-kalori)) | `kalori-alert`, Jobs' Chain menus |
+| Deployable | Deploy · roll back | Alerts ([runbook §0](docs/ops/runbook.md#0-scheduled-work)) |
+|---|---|---|
+| The app (Pages `island-fund`, `app/`) | a push under `app/**` runs the gate and deploys ([runbook §1](docs/ops/runbook.md#1-deploy-the-ui)) | `alert` |
+| The relay (Worker `island-fund-relay`, test copy `-test`) | [runbook §8](docs/ops/runbook.md#8-deploy-the-live-relay) | `alert` |
+| The gym bot (Worker `gym-bot`) | [gym/README.md](gym/README.md) | `gym-alert`, the app's dot ([bots.md](docs/bots.md)) |
+| The ITS booker (Worker `its-bot` + Actions runner) | [its/README.md](its/README.md) | `its-alert` |
+| Kalori menus (Actions `kalori-scrape.yml`, `food-data/`) | weekly, self-merging within its bands ([runbook §13](docs/ops/runbook.md#13-refresh-kalori)) | `kalori-alert`, Jobs' Chain menus |
 
 **Secrets** (names only; never in this public repo):
 - Relay (`npx wrangler secret put`; test copy: `secret bulk .smoke-keys --env test`): `KEY_A`, `KEY_B`, `KEY_C` (guest),
@@ -52,9 +51,9 @@ npm run verify     # every CI check but e2e
 - On the Mac: `~/.config/island-fund/keys` (mode 600), `~/.config/island-fund/archive-age.key`, `relay/.smoke-keys`,
   `~/.config/gym-bot/secrets.env`, `~/.config/its-bot/`; a gitignored `app/.env.local` for real-data tests.
 
-Raw sources the repo doesn't hold (`~/food-images-raw`, `food-data/raw/`) are in the
-`assets-*` GitHub releases (`app/scripts/assets-release.sh`); NH models, full music and avatar sources in the
-`sources-*` release. Restore steps: each script's header.
+Raw sources the repo doesn't hold (`~/food-images-raw`, `food-data/raw/`) are in the `assets-*` GitHub releases
+(`app/scripts/assets-release.sh`); NH models, full music and avatar sources in the `sources-*` release. Restore steps:
+each script's header.
 
 ## Docs
 One home per topic; the code wins when a doc disagrees (fix the doc). `cd app && node scripts/docs-check.ts` checks

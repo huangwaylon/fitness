@@ -5,17 +5,17 @@ What gates a deploy and how to write specs that stay green. The relay's checks: 
 ## Why the tiers
 CI's runners have no GPU: the gate runs the game undrawn (logic mode); drawing is judged on the iOS Simulator and the
 phones. **Unit** (vitest, `src/**/*.test.ts`): every rule and simulation, with a seed and a date. **Logic-mode e2e**
-(Playwright, the real app, gameplay and 3D tap areas live, nothing drawn): the wiring; the gate runs a selection, the
-full tier all after each deploy. **Drawn smoke** (`@render`, `@smoke`): advisory. The World steps itself every 90 ms
-when no frame drew (`simTick`; at rest the 12 fps frames step it).
+(Playwright, the real app, gameplay and 3D tap areas live, nothing drawn): the wiring, in the gate and again after
+each deploy. **Drawn smoke** (`@render`, `@smoke`): advisory. The World steps itself every 90 ms when no frame drew
+(`simTick`; at rest the 12 fps frames step it).
 
 - **The test API.** Specs act and query by id through hooks (`__world3d`, `__world`, `__villagers3`, `__tent`,
   `__fish`; wrapped by e2e/island.ts), never pixels: `__world3d.pick(cx, cy)`, `box(kind, id)`, the rest in
   island/probe.ts. A new interaction comes with its hook; `elementFromPoint` or a fixed coordinate means one is missing.
-- **Two phones** are two tabs synced by `sync/live-local.ts` (a BroadcastChannel as the room). The real relay:
+- **Two phones** are two tabs synced by `sync/live-local.ts` (a BroadcastChannel as the room); the real relay:
   `RELAY_E2E=1`, `e2e/sync-harness.spec.ts`.
-- The gate is lean (~3 min to live), fixed forward: a red gate or full tier is the next push's first job; fix flakes at
-  their cause, never loosen an assertion.
+- Fixed forward: a red gate or full tier is the next push's first job; fix flakes at their cause, never loosen an
+  assertion.
 
 ## CI (`.github/workflows/pages.yml`)
 *Deploy UI* runs on a push touching `app/**` (docs: `docs.yml`; relay: `relay.yml`, runbook §8). Jobs wait by `needs`.
@@ -41,8 +41,8 @@ as an iPhone 15, logic tier ×3, no retries, failures to the `flake` issue (`scr
   cheapest of them up to ~150 s of Chromium time 2× unretried in Linux WebKit (`webkit-x2`, the quarantine-webkit list
   left out): the phones' engine.
 - **Flakes**: CI `retries: 1`; passing on retry is flaky (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:
-  auto-quarantined out of the gate (max 5) till its spec changes or 48 h pass without a flake. Locally no retry.
-  A WebKit failure that passes in macOS WebKit (mbp3, the phones' engine) is Linux WebKit's own (no mic, slowness,
+  auto-quarantined out of the gate (max 5) till its spec changes or 48 h pass without a flake. Locally no retry. A
+  WebKit failure that passes in macOS WebKit (mbp3, the phones' engine) is Linux WebKit's own (no mic, slowness,
   fonts): an entry in `e2e/quarantine-webkit.txt` under a `# owner: …, why` line (`e2e-quarantine.ts` checks; only the
   gate's Linux lane leaves them out), never a retry or a longer timeout; else fix the app.
 - **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of the gate (annotation: owner, why; over 7 days, the
@@ -148,18 +148,16 @@ every one against the module's ids (`toEqual` on the sorted ids).
 ## Memory
 `e2e/leaks.spec.ts` and `e2e/leaks-sheets.spec.ts` check after round trips and a forced GC that no WebGL context,
 listener, timer or editor buffer remains (`e2e/memory.ts`; wait out the warm-up, `warmedUp`; judge 20+ trips). Hunt:
-`npm run leak -- <flow> [cycles] --snap`; on the target, `--webkit` (the WebContent and GPU footprints: judge the cycles
-after the first few, its collector runs when it will; tap by the probe's `press`, never a locator's action, which keeps
-the element in WebKit too). End renderers with world3d/stage.ts `endRenderer`, maps with
-components/map/gl.ts `removeMap`.
+`npm run leak -- <flow> [cycles] --snap`; on the target, `--webkit` (the WebContent and GPU footprints: judge the
+cycles after the first few; tap by the probe's `press`, never a locator's action, which keeps the element in WebKit).
+End renderers with world3d/stage.ts `endRenderer`, maps with components/map/gl.ts `removeMap`.
 
 ## Load budget
 `npm run build` ends with `scripts/load-budget.ts`: first load ≤ 381 KB JS (366 a warning: the target) and 33 KB CSS
 gzipped, with no three.js, MapLibre or feature sheet (the scene's taps, balloons, phrase picker and board load beside
-the 3D island); precache ≤ 600 files and 4.63 MiB (the museum and editor carried once used); caps for the share page, `/gym`, `/money`
-([finance](../finance.md#budgets)) and English. Gzipped by fflate (pure JS, pinned): the same bytes on every machine and
-Node, ~3 % over Node's zlib (whose builds differ by ±0.5 %). Timing:
-[perf.md](perf.md#measuring).
+the 3D island); precache ≤ 600 files and 4.63 MiB (the museum and editor carried once used); caps for the share page,
+`/gym`, `/money` ([finance](../finance.md#budgets)) and English. Gzipped by fflate (pure JS, pinned): the same bytes on
+every machine and Node, ~3 % over Node's zlib (whose builds differ by ±0.5 %). Timing: [perf.md](perf.md#measuring).
 
 ## Unused assets
 `npm run unused` (read-only: safe/used/unsure); confirm with `npm run unused:probe -- <port> /tmp/seen.txt` against
@@ -167,7 +165,7 @@ Node, ~3 % over Node's zlib (whose builds differ by ±0.5 %). Timing:
 
 ## The iOS Simulator check (the real target, on the Mac)
 `npm run ios:check` (island frames, けんこう, ごはん, errors and shots in `test-results/ios-sim/`) and `npm run ios:indoor`
-(tent, houses, museum, shop). On demand. `--money`: お金's pages and forms by touch (a local build: never the live relay).
-The software keyboard never comes up under WebDriver. For a keyboard shot: a same-origin page sets `e2e.testMode`,
-`xcrun simctl openurl` opens it, ⇧⌘K turns Connect Hardware Keyboard off (the menu click does nothing), a click in the
-Simulator's window taps, `xcrun simctl io <udid> screenshot` takes the keyboard too.
+(tent, houses, museum, shop), on demand. `--money`: お金's pages and forms by touch (a local build: never the live
+relay). The software keyboard never comes up under WebDriver; for a keyboard shot: a same-origin page sets
+`e2e.testMode`, `xcrun simctl openurl` opens it, ⇧⌘K turns Connect Hardware Keyboard off (the menu click does nothing),
+a click in the Simulator's window taps, `xcrun simctl io <udid> screenshot` takes the keyboard too.

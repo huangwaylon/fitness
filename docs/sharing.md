@@ -28,10 +28,10 @@ counted, ≤ 500, each only if still ended; no `ids`: every ended one; `{ok, n}`
 
 ## The visitor's reads
 - **`POST /share`** `{t}` (text/plain JSON; `self: true` from a paired phone: not a visit) → `{ok: true, kind, ref,
-  exp, data}`, `{ok: false, error: 'gone', why: 'off' | 'expired', exp?}` (an unknown token answers as `off`) or
-  `{ok: false, error: 'busy'}` (429, 503).
-- `trails`' `data` is `{trails: SharedTrail[]}` (`sharedTrailsOf` reads it): the guide's trails in their order, then
-  the hikes by creation.
+  exp, data}`, `{ok: false, error: 'gone', why: 'off' | 'expired', exp?}` (an unknown token answers `off`) or `{ok:
+  false, error: 'busy'}` (429, 503).
+- `trails`' `data` is `{trails: SharedTrail[]}` (`sharedTrailsOf`): the guide's trails in their order, then the hikes
+  by creation.
   - a guide trail `{key: slug, guide: slug, pics, cover, start?}`, its fields from the viewer's build
     (`SHARE_GUIDE_FIELDS`, plan and walk too: a plan's `{p:}` values stay tokens there);
   - a hike `{key: 'u1'…, hike: {name, area, km?, gainM?, downM?, time?, diff?, status, date?, track | null}, pics,
@@ -39,17 +39,17 @@ counted, ≤ 500, each only if still ended; no `ids`: every ended one; `{ok, n}`
   - `pics` `{n, w, h}` (its place on the trail from 0, the full picture's size), every standing one, oldest first
     (bounded by the record's `HPIC_MAX` a person); `cover` an `n` or null; `start` `hike_start`'s, 'HH:MM'.
 - **`POST /share/mark`** `{t, m, c}` (text/plain JSON, ≤ 2,048 characters; a `calendar` link's only): member `m`'s
-  cells `c` (1..62 `[date, 'o' | 'a' | 'x' | '']`, `calCellsOf`) applied cell by cell (last writer wins a cell, nobody
-  else's touched; idempotent) → `{ok: true, data: CalData}` (the whole calendar: the write doubles as a refresh), 200
-  `stale` (the member or a date no longer in it: nothing applied), 200 gone `off`/`expired` (also a body not JSON or
-  without a token-shaped `t`), 400 `bad` (over the size, a bad `m` or `c`: never retried), 429/503 busy. The link is
-  the capability: anyone with it marks as any listed name. Never a visit; unlogged.
+  cells `c` (1..62 `[date, 'o' | 'a' | 'x' | '']`, `calCellsOf`) applied cell by cell (last writer wins a cell, no one
+  else's touched; idempotent) → `{ok: true, data: CalData}` (the whole calendar: a write is a refresh), 200 `stale` (the
+  member or a date gone: nothing applied), 200 gone `off`/`expired` (also a body not JSON or without a token-shaped
+  `t`), 400 `bad` (oversize, a bad `m` or `c`: never retried), 429/503 busy. Anyone with the link marks as any listed
+  name. Never a visit; unlogged.
 - **`GET /share/p/<token>/<key>/<n>?s=th|full`** (`sharePicPath`): the thumb or the full picture from `hike_img`, only
   while the share is live and only a photo in its snapshot (else 404); `private, max-age=86400`. Never a visit.
-- All three answer only `SHARE_ORIGINS` (`https://umeway.github.io`; localhost always; an `<img>` without an Origin
-  too), never `ALLOWED_ORIGINS`; the island's routes never the friends' origin.
-- A visit counts unless it is a bot, our phone, the same visitor within 30 min, or past 6 an hour from one network a
-  link. The owner's card shows 閲覧 n回 (tapped: the visits).
+- All three answer only `SHARE_ORIGINS` (`https://umeway.github.io`; localhost; an `<img>` without an Origin), never
+  `ALLOWED_ORIGINS`; the island's routes never the friends' origin.
+- A visit counts unless a bot, our phone, the same visitor within 30 min, or past 6 an hour from one network a link.
+  The owner's card shows 閲覧 n回 (tapped: the visits).
 
 ## The 共有 page
 `components/shares/`, a lazySheet (`openShares(kind?, over?)`, its own chunk and strings `i18n/share.*.json`): the
@@ -103,8 +103,8 @@ All cheap in Durable Object writes (`relay/src/share.ts`, `relay/src/gate.ts`):
   10 min), never per request.
 - **The budget:** a calendar read ≤ 33 rows, a mark ≤ 34 read and 1 written; every budget spent ≈ 170k rows read,
   ≤ 8k written, ≤ 6.7k DO requests a day (a few % of the Free plan).
-- The `trails` snapshot (≤ 4 M characters, else `gone`: fail closed) is built once for all trails shares and held
-  until a trail row is kept or 10 min pass, so a read or a photo costs one `share` row (and one `hike_img` row).
+- The `trails` snapshot (≤ 4 M characters, else `gone`: fail closed) is built once for all trails shares and held till
+  a trail row is kept or 10 min pass: a read or a photo costs one `share` row (and one `hike_img` row).
 
 ## Not shared, ever
 Health, money, guest-only data, `{p:}` values (a plan's party, planner and link; booking refs), hike notes, who did

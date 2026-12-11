@@ -25,7 +25,7 @@ dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron
 | kalori-scrape.yml [Chain menus] | `41 17 * * 2` | Wed 02:41; its-bot if missed | §13 | status.json |
 | kalori-watch.yml | `29 */6 * * *` | schedule only | §13: late, stuck, the deploy | → `kalori-alert` |
 | Deploy UI [Site deploy], e2e logic full [After-deploy checks], Relay checks [Relay deploy], ITS booker checks, Gym bot checks | — | a push | testing.md, §8; its-bot and gym-bot deploy themselves from main once green (its.yml, gym.yml `deploy`) | the red run, mailed |
-| automerge.yml | — | a check's end on a Dependabot PR | merges it once every check is green (majors too), retrying when main moved, dispatches relay.yml / pages.yml; no PR waits on a person | red: failed jobs re-run once, then left open (a peer-range clash clears itself when the lagging package's bump rebases it); a failed merge comments. A `.github/workflows` bump needs the App's token (`GH_APP_ID`, `GH_APP_KEY`; Workflows + Pull requests: write) |
+| automerge.yml | — | a check's end on a Dependabot PR | merges it once all checks are green (majors too), retrying when main moved, dispatches relay.yml / pages.yml; no PR waits on a person | red: failed jobs re-run once, then left open (a peer-range clash clears when the lagging package's bump rebases it); a failed merge comments. A `.github/workflows` bump needs the App's token (`GH_APP_ID`, `GH_APP_KEY`; Workflows + Pull requests: write) |
 | restore drill | — | by hand, monthly | §6 | — |
 
 ## 1. Deploy the UI
@@ -52,8 +52,8 @@ and `its/worker/` (the old key fails at once); the person pastes it on the pairi
 **Key**; update the keys file (`~/.config/island-fund/keys`; `/admin` signs with `KEY_A:KEY_B`), `relay/.smoke-keys`
 (`npx wrangler secret bulk .smoke-keys --env test`) and the secrets bundle (§6).
 
-**A lost or given-away device:** rotate that member's key as above; it also ends any お金 app or desk paired with a
-code (a code redeems for the member's own key, [finance](../finance.md#members-only)). Their other phones re-pair.
+**A lost or given-away device:** rotate that member's key; it also ends any お金 app or desk paired with a code (a code
+redeems for the member's own key). Their other phones re-pair.
 
 **`KEY_C`** (guest, relay only): `secret put` / `secret delete KEY_C` ends guest access. **`PLACES_KEY`** (§9): `npx
 wrangler secret put PLACES_KEY` (and `--env test`), `gh secret set RELAY_PLACES_KEY`, a `PLACES_KEY=` line in the keys
@@ -82,16 +82,17 @@ The record is the only copy of buys, settings and the shared money (`fin_*`, `fi
   [--test]`; check `verify-dump [date]` (counts, the bots' state, fin_log against the dump's `finHead`); read: `gh
   release download dumps -R huangwaylon/fitness-archive -p <name>`, then `record.ts load` or `age -d -i
   ~/.config/island-fund/archive-age.key <name> | gunzip`.
-- **トレイル's photos** (`relay/src/hikeBak.ts`, after the dump): not in it (up to 1 MB each); each picture once, in
+- **トレイル's photos** (`relay/src/hikeBak.ts`, after the dump, not in it: up to 1 MB each): each picture once, in
   age-encrypted bundles of ≤ 8 MB (3 a night, a backlog the next) as `hike-photos-<at>-<id8>-<n>.json.age` in release
-  `dumps-photos` (test `dumps-test-photos`), kept for good; the cursor in the record's storage (`hph_bak`). Fields `hph`,
+  `dumps-photos` (test `dumps-test-photos`), kept for good; the cursor in the record's storage (`hph_bak`); `hph`,
   `hphN`, `hphKB`, `hphMore` on `cron.backup`. Restore after the dump's `load`: `gh release download dumps-photos -R
   huangwaylon/fitness-archive -p 'hike-photos-*'`, then `record.ts photos-load <files…>` (idempotent).
 
 **Restore:** a bookmark from before the bad change (§9), or `load <file>` into an empty record, then `rev`; then
 `fincheck` ([finance runbooks](../finance-runbooks.md#restore): a digest drift stays till understood and `ack`ed);
-re-check the 共有 page's links (a restore revives links turned off since); then each phone opens once online and syncs
-before anyone edits on one left offline (the dump keeps no replaced op's id: a long-queued resend would count as new).
+re-check the 共有 page's links (a restore revives links turned off since); then each phone opens once online and
+syncs before anyone edits on one left offline (the dump keeps no replaced op's id: a long-queued resend would count
+as new).
 **A bot:** from its decrypted file (`rm` it after), its README's "Operations".
 
 **The restore drill** (monthly, this Mac, ~3 min; the decrypted record never leaves it): in `mkdir -m 700
@@ -114,10 +115,10 @@ catalog:build`, `NH_MODELS=<models dir> npm run icons:nh`, `npm run art:models` 
 Never commit the model folder.
 
 ## 8. Deploy the live relay
-**Automatic:** a push touching the relay (`relay.yml`'s paths ⊇ `relay-first.ts RELAY_PATHS`, `relay/test/paths.test.ts`)
-runs *Relay checks*: `test` (step 1), then `deploy` (environment `relay`, newest pending wins): steps 2–3 unless live
-already has the last relay commit. Secrets: `CLOUDFLARE_*` (§1, plus *Workers Scripts → Edit*), `RELAY_TEST_SMOKE_KEYS`
-(`relay/.smoke-keys`; without it the smoke is skipped). **Redeploy:** *Run workflow*. **By hand** from `relay/`:
+**Automatic:** a push touching the relay (`relay.yml`'s paths ⊇ `relay-first.ts RELAY_PATHS`,
+`relay/test/paths.test.ts`) runs *Relay checks*: `test` (step 1), then `deploy` (environment `relay`, newest pending
+wins): steps 2–3 unless live has the last relay commit. Secrets: `CLOUDFLARE_*` (§1, plus *Workers Scripts → Edit*),
+`RELAY_TEST_SMOKE_KEYS` (`relay/.smoke-keys`; else no smoke). **Redeploy:** *Run workflow*. **By hand** from `relay/`:
 1. `npm ci`, `npm run check`, `npm run knip`, `npm test`.
 2. `npm run deploy:test`, `npm run smoke` (every line `ok`).
 3. `npm run deploy` (`scripts/deploy.sh` refuses uncommitted changes or a commit not on `origin/main`: migrations are
@@ -133,8 +134,8 @@ sha=$(curl -s https://island-fund-relay.island-fund-relay.workers.dev/health | j
 git merge-base --is-ancestor "$(git log -1 --format=%h origin/main -- relay app/src/lib/contract)" "$sha" && echo current || echo behind
 ```
 *Deploy UI* runs it (`app/scripts/relay-first.ts`), waits 15 min, then fails `Relay behind`: fix *Relay checks*,
-re-run. Never `wrangler delete`. **Roll back:** `npx wrangler rollback <version-id>` (migrations can't); the app: `git
-revert` + push (`scripts/deploy-order.ts` refuses older runs) or Pages' *Rollback*.
+re-run. Never `wrangler delete`. **Roll back:** `npx wrangler rollback <version-id>` (migrations can't); the app:
+revert + push (`scripts/deploy-order.ts` refuses older runs) or Pages' *Rollback*.
 
 ## 9. The record
 From `relay/`: `node scripts/record.ts <command>` with the keys file (§3; or `KEY_A=… KEY_B=…`, never on a shared
@@ -157,13 +158,13 @@ What to know before running one:
 <a id="saved-places"></a>**Saved places** ([backend](../backend.md#saved-places)): `places-pull.yml` runs
 `places-pull [--recent] [--force]` (signed with `RELAY_PLACES_KEY`); `places-ids` / `places-details <file>` feed
 `places-details.yml` (docs/places.md "Details"); `places` runs a tick. Parsing broke (`cron.places` error): the last
-good list serves; fix `itemOf`/`parseList`. `why=short` (a warning): an answer under 1 KB unreadable, Google's blip;
+good list serves; fix `itemOf`/`parseList`. `why=short` (a warning): an unreadable answer under 1 KB, Google's blip;
 the next pull retries. Healthy: `/places/status` `syncedAt` < 35 min.
 
 ## 10. Pair a phone
 Safari → https://island-fund.pages.dev/ → Share → **Add to Home Screen** *first*, then paste the key in the installed
-app (it has its own storage). Then the Shortcut: [shortcut-health-sync.md](shortcut-health-sync.md) §2–4.
-**お金's app** (a member's): 設定 → ホームに追加 in the island's お金 shows the steps and a code (5 minutes, once); open
+app (its own storage). Then the Shortcut: [shortcut-health-sync.md](shortcut-health-sync.md) §2–4. **お金's app** (a
+member's): 設定 → ホームに追加 in the island's お金 shows the steps and a code (5 minutes, once); open
 https://island-fund.pages.dev/money/, Add to Home Screen, type the code ([finance](../finance.md#the-money-app)).
 
 ### The guest

@@ -7,7 +7,7 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - <a id="the-record-on-the-relay"></a>**The record on the relay:** SQLite in the `IslandStore` DO
   ([backend](backend.md#the-record), backups [runbook §6](ops/runbook.md#6-backups)). Why: fast, ~1 % of the Free plan.
 - **Logging** in its own capped, allow-listed `IslandLog`, never a record value ([observability](ops/observability.md)).
-  Why: a restore never rolls back logs; a runaway log never blocks writes. Never Logpush, Analytics Engine, invocation logs.
+  Why: a restore never rolls back logs; a runaway log never blocks writes. No Logpush, Analytics Engine, invocation logs.
 - **Per-person keys** `KEY_A`, `KEY_B`, `KEY_C` (guest), Worker secrets in a `text/plain` body. Why: no accounts or preflight.
 - **Append-only, computed on read:** raw rows with the server's `at`; ベル, locks, wallet computed by the app. Why: no
   scheduler, rules in one place.
@@ -15,14 +15,14 @@ Changing one is a conscious decision: edit the line, don't let it drift.
   Why: a tap never waits for the network.
 - **The record takes only what the app reads:** known types and persons only. Why: no code for unproduced rows.
 - **予定調整カレンダー** ([calendar](calendar.md)): side tables; friends pick only our names (the link is the capability);
-  a member's marks one packed row patched per cell; `upd` required on edits; a delete deletes its links. Why: cheap
-  rows, no lost edits, nothing left shared.
+  a member's marks one packed row, patched per cell; edits need `upd`; a delete takes its links. Why: cheap rows, no
+  lost edits, nothing left shared.
 - **Live room on Cloudflare:** a WebSocket relays small intents, never positions or the record: an outage loses
   liveness, not data ([backend](backend.md#live-relay)). Why: Free plan, hibernation, ~20 ms from Tokyo.
 - <a id="relay-versions-side-by-side"></a>**Relay versions side by side:** every version in `LIVE_VS` (others closed
   4004); drop one once `npm run logs -- report` shows no phone on it. Why: phones update at different times.
-- **The relay ships first** (CI, after the test copy's smoke): a new type, pref or field before the app needing it; never
-  `wrangler delete` it. A bot's contract change ships its Worker first.
+- **The relay ships first** (CI, after the test copy's smoke): a new type, pref or field before the app needing it;
+  never `wrangler delete`. A bot's contract change ships its Worker first.
 - **Push through the relay:** a record change tells open phones to fetch; polling stays ([backend](backend.md#push)).
   Why: a partner's steps in a second.
 - **Weather only on the relay,** never in the record.
@@ -35,8 +35,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
   against the 100k a day ([observability](ops/observability.md#the-rows-written-budget-the-accounts-100k-a-day)).
 - **Shortcut health sync:** one built-in Shortcut per iPhone posts daily totals; latest wins; health rows never
   compacted or pruned ([shortcut](ops/shortcut-health-sync.md)). Why: no third-party app; Health is the truth.
-- **No manual health input:** every からだ value from Apple Health; only meals and the tree popup's HIIT / Core checks are
-  typed. Why: no chores, one source.
+- **No manual health input:** every からだ value from Apple Health; only meals and the HIIT / Core checks are typed.
+  Why: no chores, one source.
 - <a id="no-notifications"></a>**No notifications, three exceptions:** Web Push only for 保養所 holds (its/README.md
   "Push"), やること reminders (opt-in per item, [todo](todo.md)) and a local notification in a hike
   ([hiking](hiking.md#in-hike-map)). Why: only those lapse.
@@ -48,20 +48,20 @@ Changing one is a conscious decision: edit the line, don't let it drift.
   bindings at 03:00, encrypted beside the dump; a bot's failure never fails the record's. Why: one job and key to watch.
 - **The gym bot** is its own Worker (`gym/`): ボット → ジム reads it, members edit via `/gym/config`, `/gym/act`; default
   12:00–13:00 on the next 4 weekdays (the gym allows 3 bookings). Why: no machine; never touches the relay.
-- **The ITS booker:** `its-bot` Worker + an Actions runner with headed Chrome, each run dispatching the next, a watchdog
-  restarting it. Never two runners; scans ≥ 15 s apart; only Chrome applies; auto-confirm off, only 11+ days out
-  (its/README.md). Why: Turnstile needs Chrome; the site bans by rate.
+- **The ITS booker:** `its-bot` Worker + an Actions runner with headed Chrome, each run dispatching the next, a
+  watchdog restarting it. Never two runners; scans ≥ 15 s apart; only Chrome applies; auto-confirm off, only 11+ days
+  out (its/README.md). Why: Turnstile needs Chrome; the site bans by rate.
 - **No Mac recurring jobs:** Cloudflare crons, DO alarms, Actions only ([runbook §0](ops/runbook.md#0-scheduled-work)).
 
 ## Players and privacy
 - **No privacy between us,** except the members' bodies and finances to the guest.
-- **The shared money on the record:** `fin_*` events, members only at two layers (the Worker's gate, the record's rule),
-  soft delete by `del` kept for good, an append-only `fin_log`, a nightly `fincheck` ([finance](finance.md)). Why: one
+- **The shared money on the record:** `fin_*` events, members only at two layers (the Worker's gate, the record), soft
+  delete by `del` kept for good, an append-only `fin_log`, a nightly `fincheck` ([finance](finance.md)). Why: one
   store, backed up nightly; the guest never sees it even via the cache.
 - **The record is the money's only copy, never rebuilt:** bank data comes in by the desk's import alone
   ([finance](finance.md#the-desks-import)). Why: a rebuild would revert the members' edits; one import path.
-- **Per-person keys for お金 too:** a pairing code returns the member's own key, not a device token; a lost device is a
-  rotation of that key ([runbook §3](ops/runbook.md#3-rotate-a-key)). Why: one key model; the rare loss costs a re-pair.
+- **Per-person keys for お金 too:** a pairing code returns the member's own key, not a device token; a lost device
+  rotates that key ([runbook §3](ops/runbook.md#3-rotate-a-key)). Why: one key model; the rare loss costs a re-pair.
 - **お金's phone page keeps the shared-expense app's design** ([finance](finance.md#the-phone)): layout, copy, system
   fonts, colours, per-device アクセントカラー, 🐼 / 🐻 marks (its exception to no emoji in chrome); plain toasts, no
   island chrome; no settle button (the desk settles); deletes confirm first and come back from 削除ずみ. Why: the two
@@ -69,12 +69,12 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **お金's desk is English** ([finance](finance.md#the-desktop)): its user's language; the phone's お金 has its own 言語
   per device, apart from the island's.
 - <a id="the-guest"></a>**The guest:** the same app as a member, its villager and own wallet too, but never the
-  members' からだ figures, enforced by the record (`contract/guest.ts`, [backend](backend.md#the-guest)); its wallet
-  earns nothing without Health data. Why: a UI-only rule would leak via the cache.
+  members' からだ figures, enforced by the record ([backend](backend.md#the-guest)); its wallet earns nothing without
+  Health data. Why: a UI-only rule would leak via the cache.
 - **Goals are each person's own;** the record refuses another's.
 - **Profile:** sex and birth date locked prefs on the record, never in this repo; Asian BMI cut-offs (23 / 25); one
   resting-energy figure (`bmrOn`).
-- **Player avatars:** A and B NH human players; いつもの is code, never a row; unknown parts read as いつもの's
+- **Player avatars:** NH human players; いつもの is code, never a row; unknown parts read as いつもの's
   ([players](players.md)). Why: no inventory to sync.
 - **すがた: one dresser, saved on leaving,** with 元に戻す and a 4 s 取り消す. Why: one commit model.
 - **The menu: one fixed grid for everyone** ([design](design.md#island)); old `menuOrder` / `menuHidden` prefs refused
@@ -92,7 +92,7 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - <a id="no-watch-days"></a>**No-watch days:** Move, Exercise, Stand all 0 or absent = no data; a day's Move counts for
   TDEE only with ≥ 60 min Stand ([design](design.md#kenkou)). Why: the Shortcut sends 0 without samples.
 - **筋肉量 and 骨格筋量 estimated** from fat-free mass (× 0.94; SMM 0.57 / 0.54), replaced by own InBody sheets
-  (`contract/bodyEst.ts`), labelled 「除脂肪体重から推定」. Why: Health lacks impedance figures.
+  (`contract/bodyEst.ts`), labelled 「除脂肪体重から推定」. Why: Health has no impedance figures.
 - <a id="goal-directions"></a>**Goal directions:** one registry (`contract/goals.ts` GOALS); Exercise / Stand goals are
   chart lines only, ベル keep 60 / 120. Why: a lower weight is never rewarded.
 - <a id="low-kcal-goals-warn-allow"></a>**Low kcal goals: warn, allow** (under resting energy or 1,500 / 1,200 kcal).
@@ -106,8 +106,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - <a id="fibre-no-alcohol"></a>**Fibre, no alcohol:** `fi` only when the source says; alcohol untracked. Why: unknown is
   never zero.
 - <a id="kalori-as-a-lazy-dataset"></a>**Kalori as a lazy dataset:** chain menus in `static/food/kalori.json`, per
-  serving, from a weekly release pinned by `KALORI_TAG`, self-merging within bands, else a held PR
-  ([food-data](food-data.md#kalori)). Why: one way in; no 70 MB git churn. Pictures hotlinked, never copied.
+  serving, from a weekly release pinned by `KALORI_TAG`, self-merging (held only on a red test or a moved main;
+  [food-data](food-data.md#kalori)). Why: one way in; no 70 MB git churn. Pictures hotlinked, never copied.
 
 ## Economy
 - **Bells are play money:** small whole numbers, no yen, no transfers.
@@ -125,8 +125,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 ## App and hosting
 - **PWA on Cloudflare Pages,** static SPA, strict CSP, deployed by CI after the gate ([runbook §1](ops/runbook.md#1-deploy-the-ui)).
   Why: the key in localStorage needs an origin of our own.
-- **Test mode, not a demo:** `?demo` only in dev and tests; Workers faked by route mocks ([testing](ops/testing.md#test-mode)).
-  Why: e2e tests the shipped build.
+- **Test mode, not a demo:** `?demo` only in dev and tests; Workers faked by route mocks
+  ([testing](ops/testing.md#test-mode)). Why: e2e tests the shipped build.
 - **Offline shell; updates at safe moments:** precached build; a new deploy at launch or after 5 min away, before the
   first touch ([backend](backend.md#service-worker)); every green gate deploys at once (no batching, no window; a
   slower first launch is fine). Why: never a reload in use, and fixes live in minutes.
@@ -145,8 +145,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **Lights in depth:** time of day and wetness in the 3D lights; point lights to lamps near the centre with hysteresis.
   Why: lights never pop.
 - **The layout is data on NH's tile grid** (`layout/` + `decor` ops; [island layout](island-layout.md#the-layout-is-data)).
-- **Decor is a last-writer-wins map:** removal beats all, then latest `at`, then G > B > A (`contract/decor.ts`). Why:
-  any order converges.
+- **Decor is a last-writer-wins map:** removal beats all, then latest `at`, then G > B > A (`contract/decor.ts`).
+  Why: any order converges.
 - **Buildings are doors;** empty ground walks, interactables act in place; doors, board, seats walk up first
   ([design](design.md#walking)).
 - **Ambient life from the clock** (Tokyo date, 10 s slot; [backend](backend.md#ambient-life)); **a shared world:**
@@ -176,8 +176,9 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 ## Content, art and sound
 - **Scenery is cosmetic and local;** only finds, tallies and the island day are written; nothing on the island pays ベル.
 - **Shaking a tree:** a third tap within 1.2 s ([design](design.md#shaking-a-tree)).
-- **Farming:** NH 2.0 vegetables on shared fields, ripe 6 h after planting or harvest, 3 if watered else 1; anyone acts
-  on any plot by a tap ([farming](farming.md)). `FARM.growMs` is the lever, never a price. No fruit trees: tree fruit is fitness.
+- **Farming:** NH 2.0 vegetables on shared fields, ripe 6 h after planting or harvest, 3 if watered else 1; anyone
+  acts on any plot by a tap ([farming](farming.md)). `FARM.growMs` is the lever, never a price. No fruit trees: tree
+  fruit is fitness.
 - **Mushrooms are cosmetic:** no ずかん page; sold as goods.
 - **NH's calendar:** one rule per event in `world/events.ts` ([design](design.md#critters)); birthdays in `PEOPLE`, the
   wedding date from 結婚式.
@@ -200,9 +201,8 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - <a id="the-trip-map"></a>**The trip map:** MapLibre on OpenFreeMap in our style; geolocation only on the locate
   button ([travel](travel.md)). Why: open maps, no keys.
 - **Offline:** what a phone showed stays, bounded; areas saved by hand, 150 MB total.
-- **Sharing:** expiring links (`https://umeway.github.io/#<token>`, the friends' viewer; 1 week to 1 year), revocable,
-  visits counted without IP/UA/cookies, private values redacted on the relay; anyone manages any link
-  ([sharing](sharing.md)).
+- **Sharing:** expiring links (the friends' viewer at umeway.github.io; 1 week to 1 year), revocable, visits counted
+  without IP/UA/cookies, private values redacted on the relay; anyone manages any link ([sharing](sharing.md)).
 - **Hike mode navigates only;** position never leaves the phone. **Reference trails from OSM only;** registered hikes
   and YAMAP identity never in the repo ([hiking](hiking.md)).
 - **Wedding board:** anyone edits; no share link, no ベル.

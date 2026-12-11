@@ -14,7 +14,7 @@ person's wallet, spent on two treats. Japanese first, English per person.
   typed. What the app sends: [backend.md "Events"](backend.md#events).
 - **Data out:** the static PWA fetches raw rows and computes every number on the phone (`lib/model/`, pure).
 - **Principles:** zero required taps a day; both see all data; only opt-in notifications; one reduced-motion variant
-  ([Navigation](#navigation)'s moves as a 120 ms crossfade), none elsewhere.
+  ([Navigation](#navigation)'s), none elsewhere.
 
 Code map: [architecture.md](architecture.md#code-layout) (`deps.test.ts` enforces import direction). Helpers: `lazy`
 (`ui-state/reload.ts`), `quiet()` (`lib/quiet.ts`), `lib/math.ts`, `staticUrl()`, last-writer-wins maps
@@ -30,7 +30,7 @@ line (≤ 16 characters) only with news; trip guides excepted.
 
 ### Island
 The HUD row, a sync chip only when sync fails, the 3D scene ([World](#world)), しずえ's box only with news. One finger
-scrolls まえ → おく, two pinch-zoom, a tap on empty ground walks my villager.
+scrolls まえ → おく, two pinch-zoom, a tap on empty ground walks.
 
 - **HUD row** (top-right, `--hud-top`): [やること's disc](todo.md#the-disc-and-the-peek) (only when due), health, menu.
 - **Menu** (`island/HudMenu.svelte`, `ui-state/menuGrid.ts`): the leaf drops one fixed grid for all: 毎日
@@ -53,8 +53,8 @@ today's ベル; the two [rewards](#rewards), bought from my wallet after a confi
 ([Kiroku](#kiroku)); 買い物の記録 (`wallet/Purchases.svelte`), where anyone voids any buy.
 
 ### Settings
-**設定** (`panel/SettingsSheet.svelte`, the menu's 設定 tile): プロフィール, 姿, サウンド ([Sound settings](#sound-settings)),
-言語, 季節 ([Seasonal look](#seasonal-look), [Weather](#weather)'s switch), 図鑑 ([Zukan](#zukan)).
+**設定** (`panel/SettingsSheet.svelte`): プロフィール, 姿, サウンド ([Sound settings](#sound-settings)), 言語, 季節
+([Seasonal look](#seasonal-look), [Weather](#weather)'s switch), 図鑑 ([Zukan](#zukan)).
 
 <a id="sugata"></a>**すがた** (`look/LookPage.svelte`): [players.md "The dresser"](players.md#the-dresser).
 
@@ -62,17 +62,17 @@ today's ベル; the two [rewards](#rewards), bought from my wallet after a confi
 date ([backend](backend.md#pref)). Feeds height √(weight ÷ BMI); resting energy (`bmrOn`: InBody's formula on
 `smoothLine`'s lean line within 60 days, else Mifflin–St Jeor); daily energy = resting + the mean Move of the last 28
 Watch-worn days (≥ 7, `activityOn`), else × 1.4, within 1.2–2.2 × resting; ごはん's default goals (`contract/goals.ts`
-`derived`); BMI category with Asian cut-offs (23 / 25).
+`derived`); BMI category (Asian cut-offs 23 / 25).
 
 ### Kiroku
 The ベル ledger (`model/bells.ts` bellsLedger, `components/kiroku/*`), read-only in [ベル](#wallet): weeks newest
-first, each person's ベル beside their four fruits; a day shows each goal, +1 and がんばり.
+first, each person's ベル beside their four fruits; a day each goal, +1 and がんばり.
 
 ### Kenkou
 健康 (`model/health.ts`, `components/health/*`, charts `components/chart/*` shared with ごはん, own chunk): one person's
 Health data over time. Whose (shared with ごはん) · 健康 | ごはん · ✕; 活動 · 体 (the guest: 活動 only); 1週 · 1か月 ·
-3か月 · 1年. Cards `CARDS` (`BarCard`: solid on goal days; `BodyCard`: dots and trend line `dotLine`, toggled by
-傾向線を表示; muscle estimated, 基礎代謝量 = 370 + 21.6 × 除脂肪体重).
+3か月 · 1年. Cards `CARDS` (`BarCard`: solid on goal days; `BodyCard`: dots and trend line `dotLine`, 傾向線を表示;
+muscle estimated, 基礎代謝量 = 370 + 21.6 × 除脂肪体重).
 
 - <a id="pace"></a>**ペース** (`model/pace.ts`, [why](decisions.md#weight-pace-a-forecast-on-request)): 体's first card:
   verdict, ETA month, progress on `smoothLine`, weekly rate, streak; its 計算 counts a day's Move only with ≥ 60 min
@@ -82,29 +82,29 @@ Health data over time. Whose (shared with ごはん) · 健康 | ごはん · �
 - <a id="goal-directions"></a>**Goal directions** (GOALS `dir`, [why](decisions.md#goal-directions)): at least (steps,
   Move, Exercise, Stand, lean, muscle, protein, fibre), at most (body fat, fat, salt), near (weight ±1.5 %, BMI ±4 %,
   kcal ±10 %, carbs ±15 %).
-- **Rules:** no record, no row; today is drawn, not counted; **a day without the Watch**
-  ([decisions](decisions.md#no-watch-days)) has no Move/Exercise/Stand; steps stay.
+- **Rules:** no record, no row; today is drawn, not counted; **a day without the Watch** has no Move/Exercise/Stand
+  ([decisions](decisions.md#no-watch-days)); steps stay.
 
 ### Gohan
 ごはん (`model/food.ts`, `components/food/*`; data [food-data.md](food-data.md)): a typed meal log, never ベル; all see
 all, the owner edits. A day renders from its entries' snapshots
-([decisions](decisions.md#recalculation-future-automatic-past-by-hand)); food data loads in a worker at first search
-or idle.
+([decisions](decisions.md#recalculation-future-automatic-past-by-hand)); food data loads in a worker at first search or
+idle.
 
 - **記録 · グラフ:** kcal against the goal (coral past 20 % over), P · F · C · 塩分, every nutrient, PFC balance against
-  食事摂取基準 2025; meals 朝 · 昼 · 夜 · おやつ. My own past day with 2+ main meals under my resting energy (`profile.ts
+  食事摂取基準 2025; meals 朝 · 昼 · 夜 · おやつ. My past day with 2+ main meals under my resting energy (`profile.ts
   lowKcal`) gets a gentle note asking about drinks, snacks and oil, and still counts.
 - **Goals:** kcal, protein, fat, carbs, salt, fibre; defaults from [Profile](#profile)
   ([fibre](decisions.md#fibre-no-alcohol); [low kcal warns](decisions.md#low-kcal-goals-warn-allow)).
 - **Search** (`FoodSearch`; ranking `food/search.ts`, golden queries `food/load.test.ts`): recent, best matches, 近いもの;
   empty, さいきん lists this meal's items at their amount first (`foodUi.ts recentOf`); chain menus
-  ([food-data.md](food-data.md#kalori)) rank under generic foods unless the shop is named. **Barcode** (`FoodScan`;
+  ([food-data.md](food-data.md#kalori)) rank under generic foods unless the shop is named. **Barcode** (`FoodScan`,
   [food-data.md](food-data.md#barcodes)): not found → この商品を登録. **Amount** (`FoodAmount`, `FoodPortion`): past 15 g
   salt, 2,500 kcal or 200 g of a seasoning mix shows 「量を確認」 (`food/portionCheck.ts amountCheck`), never blocking; a
-  name stating its weight also takes grams (`food/nutrition.ts servingGrams`). **Forgotten items** (`food/quick.ts`):
-  chips on my own day's meals with entries (drink, oil, alcohol, snack, kinds logged there before) add my most-logged
-  item of the kind (90 days); the snackbar undoes. **いつもの:** a meal on set weekdays, changes from tomorrow.
-  **My recipes and foods:** everyone's; the maker deletes.
+  name stating its weight takes grams too (`food/nutrition.ts servingGrams`). **Forgotten items** (`food/quick.ts`):
+  chips on my day's meals with entries (drink, oil, alcohol, snack, kinds logged there before) add my most-logged item
+  of the kind (90 days); the snackbar undoes. **いつもの:** a meal on set weekdays, changes from tomorrow. **My recipes
+  and foods:** everyone's; the maker deletes.
 
 ### Sheets and harvest
 One sheet skin, `ui/Sheet.svelte` (a `<dialog>`). **Harvest** (`sheets/HarvestOverlay.svelte`): Sunday 19:30 until
@@ -174,7 +174,7 @@ rows 44–52; the world (HUD, menu, rooms, dialogue) keeps the game's sizes.
 
 ## Economy
 Rule `scoring/bells.ts`, on read `model/bells.ts`, values `config/rules.ts` (`RULES`, `STRETCH`), `contract/rules.ts`
-(`SHOP`, `PRICE_HALVED_MS`); pinned by their tests and golden fixtures. Earnings are recomputed from rows.
+(`SHOP`, `PRICE_HALVED_MS`); pinned by tests and golden fixtures. Earnings are recomputed from rows.
 
 ### Goals
 Per person per Tokyo day, all or nothing: **+1 ベル per goal met** (`RING_FRUITS` order).
@@ -202,15 +202,15 @@ lock. **Sunday 19:30 JST** the recap; **Wednesday 04:00 JST** the week's earning
 balance goes negative. Buys never lock.
 
 ## Weight
-`model/weight.ts`: a day's latest row, never earns; dots raw, the line a local linear fit over ±21 days
-(`smoothLine`), also the からだ cards' change (`dotStats`). Body metrics (`State.body`: body fat 2–70 %, BMI 10–60, lean
-10–150 kg) alike; goals `goalBodyFat`, `goalBmi`, `goalLean`.
+`model/weight.ts`: a day's latest row, never earns; dots raw, the line a local linear fit over ±21 days (`smoothLine`),
+also the からだ cards' change (`dotStats`). Body metrics (`State.body`: body fat 2–70 %, BMI 10–60, lean 10–150 kg)
+alike; goals `goalBodyFat`, `goalBmi`, `goalLean`.
 
 ## Island scene
 `components/island/*`, `world3d/*` (rules `lib/world/`). Day-only things load when due
 (`ui-state/lazyComponent.svelte.ts`). The DOM animates only `transform`/`opacity`; `data-paused` (hidden),
-`data-covered` (a sheet pauses life), `data-sheet` (full-height sheet: nothing drawn). Nothing on the island pays ベル.
-Dev URL params: [ops/testing.md](ops/testing.md#url-params).
+`data-covered` (a sheet pauses life), `data-sheet` (full-height sheet: nothing drawn). Dev URL params:
+[ops/testing.md](ops/testing.md#url-params).
 
 ### World
 `world3d/engine.ts`, mounted by `island/IslandScene.svelte`; layout coordinates ([island-layout.md](island-layout.md)),
@@ -218,7 +218,7 @@ an 80u villager. **No WebGL:** a line (`[data-no3d]`), the rest works. **In 3D**
 `world3d/things3.ts`.
 
 - **The camera** (`world3d/islandCam.ts`; `camera.svelte.ts` `World`, `world.at(…)`): zoom 1 to 3.2, out to the land's
-  width (`zoomOutOf`), springing back only past the ends; x centred; one finger scrolls (no snap, no automatic move); it
+  width (`zoomOutOf`), springing back only past the ends; x centred; one finger scrolls (no snap or automatic move);
   backs off with the land's height under the view (`liftProfile`); scroll ends per zoom (`fitZoomEnds`).
 - **Layout** (`layout/default.json`, `npm run layout`): home A left, B right. **The sea's wash**: `layout/swash.ts`.
 - **Decor** (`world/fixedDecor.ts`): obstacles answering a tap in place, life in `island/ambient.ts`. **Sitting**
@@ -227,14 +227,14 @@ an 80u villager. **No WebGL:** a line (`[data-no3d]`), the rest works. **In 3D**
   board, the bridge, the campsite, the museum, the shop, the homes' roofs: NH's own snow, docs/world3d-assets.md).
 
 ### Startup
-[ops/perf.md](ops/perf.md). The 3D import starts while the week loads (`ui-state/boot.ts`); ground fields from a
-worker or cache (`layout/fieldsPrime.ts`). **A failed load retries** (`ui-state/retry.ts`); **a failed chunk reloads**
-into a newer build once a session (`ui-state/reload.ts`). Cache rules `scripts/headers.ts`.
+[ops/perf.md](ops/perf.md). The 3D import starts while the week loads (`ui-state/boot.ts`); ground fields from a worker
+or cache (`layout/fieldsPrime.ts`). **A failed load retries** (`ui-state/retry.ts`); **a failed chunk reloads** into a
+newer build once a session (`ui-state/reload.ts`). Cache rules `scripts/headers.ts`.
 
 ### Frame rate
 ≤ **30** fps (`ui-state/frameRate.ts` FPS) while anything moves, nothing when still; one pacer (`world3d/pace.ts`).
-**At rest** **12** fps (ui-state/frameRate.ts REST_FPS, the island and the museum); critters drop to 12 after 15 s (CRIT_CALM_MS). One renderer
-(`world3d/stage.ts`), models cached page-wide (`world3d/modelCache.ts`); the rooms' let go of in the background
+**At rest** **12** fps (`REST_FPS`, the island and the museum); critters drop to 12 after 15 s (CRIT_CALM_MS). One
+renderer (`world3d/stage.ts`), models cached page-wide (`world3d/modelCache.ts`); the rooms' let go in the background
 (`rooms/roomCaches.ts`), the museum's also as it's left.
 
 ### Buildings
@@ -252,13 +252,13 @@ Dec 24.
 ### Weather
 `world/weather.ts`, relay `src/weather.ts`: Tokyo's real hourly weather ([backend](backend.md#the-real-weather)) or the
 seeded day, same on every phone. **The switch** (設定 → 季節 → 天気): 自動 / ゲーム island-wide; 晴れ / 雨 / 雪 force
-the look only; `?weather=`. Winter rain is snow; event nights stay fine; rain critters and shooting stars follow it.
+the look only. Winter rain is snow; event nights stay fine; rain critters and shooting stars follow it.
 
 ### Trees
 `island/FruitTree.svelte`, `world/fruitDay.ts`: one per person, four fruits filling toward the goals; a met fruit falls
 and the owner's tap (within 22u) picks it up for 60 かいがら (`contract/pocket.ts GOAL_GOODS`, `fr:<person>:<fruit>`;
-`pickMaySend`); all four, a gold one, 150. Other taps open the popup: goals (`world/progress.ts goalMark`),
-[daily checks](#daily-checks), meals (`world/mealChecks.ts`).
+`pickMaySend`); all four, a gold one, 150. Other taps open the popup: goals (`world/progress.ts goalMark`), [daily
+checks](#daily-checks), meals (`world/mealChecks.ts`).
 
 ### Daily checks
 `model/checks.ts`: 顔, HIIT, Core, ticked by the owner, never from Health; 0 ベル.
@@ -269,7 +269,7 @@ presents `island/treeGifts.ts`; shared. Wasps chase the shaker ([Event music](#e
 
 ### Scene interactions
 `island/sceneTaps.ts`: everything answers a tap softly, ≤ 4 flourishes; water casts ([Critters](#critters)), flowers
-are watered ([Island care](#island-care)), empty ground walks ([Walking](#walking)). **Tap targets**
+get watered ([Island care](#island-care)), empty ground walks ([Walking](#walking)). **Tap targets**
 (`world3d/pick3d.ts`, `island/hitbox.ts`, `SceneTaps`): a thing's visible body, ≥ 44px, front wins; overlays own their
 taps; nothing on a building's footprint (`layout/clear.ts`); WebKit never retargets (`ui-state/exactTaps.ts`).
 
@@ -289,17 +289,17 @@ here, older ones only change the island.
 ### The guest
 `contract/guest.ts`, `ui-state/cast.ts` ([backend](backend.md#the-guest), [decisions](decisions.md#the-guest)): ゲスト,
 its own key ([runbook](ops/runbook.md#10-pair-a-phone)); tests `?demo&as=G`. A member's app and island life, except: 健康
-is 活動 only (no body data in its snapshot); ボット read-only; its wallet earns nothing (no Health data), so its ベル
-reads 0; its harvest tap is its own recap seen. "The partner" cases: `ui-state/cast.ts` islandActors.
+is 活動 only (no body data in its snapshot); ボット read-only; its ベル reads 0 (no Health data); its harvest tap is its
+own recap seen. "The partner" cases: `ui-state/cast.ts` islandActors.
 
 ### The island's layout
 `layout/`, `store/layout.svelte.ts`: [island-layout.md](island-layout.md); edited in /editor only.
 
 ### Decorating
-`editor/IslandEdit.svelte`, `island/decor.svelte.ts`, `world/decor.ts`: anyone places NH's outdoor furniture, in
-/editor only ([island-layout.md](island-layout.md#phone-editing)); ≤ 1,500 objects (LAYOUT_MAX). **The gym** (ジム), in
-rooms and on the island: a tap uses a piece in a loop (`world3d/benchBar.ts`, `tent/uses.ts`, `tent/rideFx.ts`);
-**Stood at** pieces (`standFx.ts`) sync as seats.
+`editor/IslandEdit.svelte`, `island/decor.svelte.ts`, `world/decor.ts`: anyone places NH's outdoor furniture in
+/editor ([island-layout.md](island-layout.md#phone-editing)); ≤ 1,500 objects (LAYOUT_MAX). **The gym** (ジム), in rooms
+and on the island: a tap uses a piece in a loop (`world3d/benchBar.ts`, `tent/uses.ts`, `tent/rideFx.ts`); **Stood
+at** pieces (`standFx.ts`) sync as seats.
 
 ### The bulletin board
 [board.md](board.md).
@@ -316,7 +316,7 @@ arranges any room; a home's look stays its owner's; tray `tent/shelf.ts`. Undo `
 ### Critters
 `world/critters.ts`, `island/critterPath.ts`: NH species on the Tokyo clock, seeded ([backend](backend.md) "Ambient
 life"); catches shared by id; seasons 3× in NH's months, hours hold. **Fishing** (`world/fishing.ts`): a tap on water
-casts, any tap but a door reels. **Bugs:** a tap nets. **How the bugs move** (bugPath): NH's paces. Diving
+casts, any tap but a door reels. **Bugs:** a tap nets; **how the bugs move** (bugPath): NH's paces. Diving
 `world/sea.ts`; plates `island/CatchStack.svelte`.
 
 ### Beach finds
@@ -325,11 +325,11 @@ seeded, shared; first finds go in the ずかん.
 
 ### Island care
 `island/care.svelte.ts`, `world/care.ts`: weeds, watering, the rock; fields [farming.md](farming.md). A flower watered
-yesterday by anyone is 1 in 4 a hybrid today (`hybridFor`, seeded), the same on every phone, greeted once per phone.
+yesterday by anyone is 1 in 4 a hybrid today (`hybridFor`, seeded, the same on every phone), greeted once per phone.
 
 ### Pond
 `world/pondFish.ts`: fresh-water fish by where you cast; rare river fish (weight ≤ 0.4) stray into the pond at half
-odds in their months and hours (about 1–7 % of shadows).
+odds in their months and hours (~1–7 % of shadows).
 
 ### Zukan
 `kiroku/Zukan.svelte`, `kiroku/zukan.ts`, `model/finds.ts`: from 設定; a row per kind, shared first finds, each
@@ -338,11 +338,11 @@ person's tally ([backend](backend.md#tally)).
 ### The museum
 `museum/` ([island-layout.md](island-layout.md#the-islands-buildings)): rooms in `plan.ts`, one drawn at a time
 (engine.ts showRoom), a doorway changes the music ([Place music](#place-music)); baked light (`bake.ts`); visitors
-`visitors.ts`; NEW tags `newTags.ts`; [First person](#first-person).
+`visitors.ts`; NEW tags `newTags.ts`.
 
 ### First person
-`rooms/firstPerson.ts`, `rooms/gesture.ts`: the eye button in rooms and the museum (`island.fpv`, `?fpv=1|0`); a drag
-turns the head, a walk never does; a pinch is the lens (`rooms/lens.svelte.ts`).
+`rooms/firstPerson.ts`, `rooms/gesture.ts`: the eye button in rooms and the museum (`island.fpv`); a drag turns the
+head, a walk never does; a pinch is the lens (`rooms/lens.svelte.ts`).
 
 ### The shop
 `shop/`, `contract/shop.ts` (`npm run shop:prices`): タヌキ商店, money かいがら, never ベル
@@ -351,7 +351,7 @@ Prices NH ÷ 20 (a sell ≥ 3), catches and beach finds sell × 10, ≤ 10,000.
 
 ### Dialogue
 `world/pager.ts`, `island/Talk.svelte`: NH's box, 33 ms a glyph, two lines a page, auto-turn after 6 s; placement
-`island/placement.ts` `placeBy`.
+`island/placement.ts placeBy`.
 
 ### Villager taps
 Mine: a squish. **Phrases** (`island/SayPicker.svelte`): ≤ 20 characters, 4 s on every phone. The partner's: a
@@ -365,8 +365,8 @@ Mine: a squish. **Phrases** (`island/SayPicker.svelte`): ≤ 20 characters, 4 s 
 Priority (`visitorAt`): an event's host, the wedding couple, Celeste, Pavé, nobody Saturday from 18:00
 ([K.K.](#kk-on-his-stool)), Daisy Mae (Sunday 05–12), else the day's `ROTATION` visitor (Mon–Sat: weekday visitors and
 special characters, each once per 23 weekdays and a week apart across cycles, Wisp never Saturday). Hours
-(`hoursOf`): Wisp 20–04, beach ones 06–18, the rest 06–22. All at the visitors' spot (`plaza`, else `stageOf`);
-Gulliver, Gullivarrr and Wendell on the beach (`washedUp`). `?visitor=<id>|none`.
+(`hoursOf`): Wisp 20–04, beach ones 06–18, the rest 06–22. At the visitors' spot (`plaza`, else `stageOf`); Gulliver,
+Gullivarrr and Wendell on the beach (`washedUp`).
 
 ### Visitors: roles
 `world/visitorRoles.ts` (`ROLES`): shops (Gracie, Wardell: `VisitorShop.svelte`), gifts (Pete, Leilani, Lottie),
@@ -405,8 +405,8 @@ about one night in ten, ≤ one a week, a star every 3–8 s.
 every goal; a sky tap adds one; ≤ 4 bursts.
 
 ### Group stretching
-`island/stretching.ts`, `island/deck.svelte.ts`: the tape deck plays on a day either met Exercise, or 06–08; a tap plays
-ラジオ体操 on the [shared stage](#shared-music) and awake villagers stretch; once a day.
+`island/stretching.ts`, `island/deck.svelte.ts`: the tape deck plays on a day either met Exercise, or 06–08; a tap
+plays ラジオ体操 on the [shared stage](#shared-music), awake villagers stretch; once a day.
 
 ### Trips
 旅行 ([travel.md](travel.md)): `travel/TravelSheet.svelte`. <a id="offline-maps"></a>**Offline maps**:
@@ -419,7 +419,7 @@ every goal; a sky tap adds one; ≤ 4 bursts.
   arrival, place, one line of how we got there, 「泊」, **未予約** in bold; notes, km, sun, maps only on a tap. Each fact
   once a screen.
 - **Now:** one yuzu line on the stop we're heading to, earlier lines soft; the page opens on it. Later days are
-  `content-visibility: auto` with a guessed height, never one holding an open line.
+  `content-visibility: auto` with a guessed height, never one with an open line.
 
 ### Seasonal look
 `ui-state/preview.ts`, `panel/SeasonSection.svelte`: forces the island's look only (`pref seasonLook`).
@@ -434,13 +434,13 @@ every goal; a sky tap adds one; ≤ 4 bursts.
 - **Only empty ground walks:** anything to do acts in place; doors, the board and seats are walked up to. Off-limits
   ground snaps to the nearest reachable point.
 - **Position persists**; a gone phone leaves its villager asleep there. **No teleports** on other phones. **The camera
-  never moves for a walk.**
+  never follows a walk.**
 - A newly met goal walks the villager to its tree; ふたりでぜんぶ brings both together for a high-five.
 
 ## Chrome and tokens
 - **Dialogue** (`characters/Bubble.svelte`): an `aria-live` mirror. **Banner** (`ui/Toast.svelte`): one at a time,
   wrapped by phrase (`i18n/phrases.ts`); undo and retry as the bottom snackbar over `FLOOR` (`UNDO_MS`). English in
-  Japanese copy has `lang="en"`.
+  Japanese copy: `lang="en"`.
 - **Buttons:** primary leaf, secondary cream (selected and sunk: [Unified kit](#unified-kit)); "can't now" = `aria-disabled`.
 - **Text:** `--text`, `--text-soft`, `--leaf-text`, `--coral-text`, `--sky-text`; ≥ 13px; 4.5:1
   (`styles/contrast.test.ts`). **Focus:** one `:focus-visible` ring (`ui/modality.ts`).
@@ -463,15 +463,15 @@ Two zones by where a string shows (`i18n/linebreaks.test.ts` WORLD):
 ## Small screens
 Compact = `(max-height: 700px) or (max-width: 359px)`, tiny = `(max-width: 339px)`; portrait; wider screens centre
 480px. No horizontal scroll at 320, inputs ≥ 16px (`inputs.test.ts`), targets ≥ 44px; keyboard via
-`ui/keyboardInset.svelte.ts` (`--kb`); safe areas only via `--safe-*`, `--ui-top`, `--pad-foot`. Check 393×852,
-375×667, 320×568.
+`ui/keyboardInset.svelte.ts` (`--kb`); safe areas only via `--safe-*`, `--ui-top`, `--pad-foot`. Check 393×852, 375×667,
+320×568.
 
 ## Official art
 NH renders only from `static/art/` via `<OfficialArt>` (a missing file never breaks a screen); WebP, never upscaled.
 Manifest `lib/art.ts`; `scripts/fetch-assets.ts`, NH icons `scripts/nh-icons.ts`; villagers `lib/villagers/roster.ts`;
 Japanese names; one file a picture (`scripts/art-dedupe.ts`, `static-files.test`). **Packed icons**
 (`scripts/art-packs.ts`): clothing, recipes, artworks in `static/art/finds/pack/`, cut by `lib/artPack`, evicted by
-`artEvict`. **The 3D renders** (`scripts/models.ts`): `world/models.json` (feet and box per model) and the sprites
+`artEvict`. **The 3D renders** (`scripts/models.ts`): `world/models.json` (feet and box per model), the sprites
 ([world3d-assets.md](world3d-assets.md)).
 
 ## Sound
@@ -500,7 +500,7 @@ the stool, airchecks on stereos; never the last song twice.
 (`ambientSynth.ts`) unless a file `ambient.<id>` exists.
 
 ### Cues
-`cues.ts CUES` maps moments to sounds; nothing calls `play()` directly; outcomes call `cue()` (`scene-<kind>`). The
+`cues.ts CUES` maps moments to sounds; nothing calls `play()` directly: outcomes call `cue()` (`scene-<kind>`). The
 day's first open plays a radio jingle (`radio.ts`); a missing file borrows a `like`'s (`ids.ts`); world cues skip
 while covered. Dialogue is silent.
 
@@ -515,10 +515,10 @@ No text selection or iOS callout (`.selectable` opts in). Every tappable names i
 ### Engine lifecycle
 `player.svelte.ts` drives `engine.ts`; rules in `session.ts` (`engine.test.ts`). The chunk loads at launch with a
 setting on, else at the first tap. **Unlock:** the first tap creates the context; nothing queues. **Suspend:** idle
-effects sleep, hidden pauses, music off releases files. **iOS session:** `ambient`; a video's floor (`videoFocus`)
+effects sleep, hidden pauses, music off frees files. **iOS session:** `ambient`; a video's floor (`videoFocus`)
 switches to `playback`.
 
 ### Audio files
-`static/audio/manifest.json` (`manifest.ts`), `static/audio/kk.json`; `v` is a content hash, so `/audio/*` is immutable
+`static/audio/manifest.json` (`manifest.ts`), `static/audio/kk.json`; `v` a content hash, so `/audio/*` is immutable
 ([backend.md](backend.md#service-worker)); never precached. `npm run audio:music -- <dir>` (`scripts/music.ts`);
 `sound.test.ts` checks paths, hashes, budgets.
