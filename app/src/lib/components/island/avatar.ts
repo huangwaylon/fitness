@@ -141,6 +141,7 @@ export const restPoint = (id: Villager): Pt => (id === 'mine' ? my().pos : null)
 /** Out of a building's door (island/doorOut.ts): my villager stands just outside it, facing out (as if it just
  *  stepped out), and rests there. */
 export function stepOut(at: Pt, face: Facing = 'home'): void {
+  outAt = Date.now();
   keepStay(at);
   keepPos(at);
   steered.mine = Date.now();
@@ -208,6 +209,30 @@ export function sendTo(x: number, z: number): TapPlan | null {
   c.hush?.();
   return { ...p, ms: run(from, p.pts, p.to, p.snap.face) };
 }
+
+/** A snowball's push (world/snowball.ts pushPlan, island/snowballs.svelte.ts): a tap at world (x, z) planned as
+ *  tap-to-walk's way, which `make` cuts to the ball's roll and times at the push's pace; my villager walks it naming
+ *  ball `b` (the walk's `b`: the partner's phone rolls the ball along it), and stays where it ends. Null when there's
+ *  no way there (or `make` says no push). */
+export function pushWalk(x: number, z: number, b: string, make: (from: Pt, pts: readonly Pt[]) => { walk: readonly Pt[]; ms: number } | null): { from: Pt; ms: number } | null {
+  const c = ctx;
+  if (!c || !c.enabled() || actors.mine.asleep) return null;
+  const from = c.where('mine'), p = planTap(walkNav(), from, x, z, c.geo().extra), m = p && make(from, p.pts);
+  if (!m) return null;
+  steered.mine = Date.now();
+  clearTimeout(homeTimers.mine);
+  c.hush?.();
+  const to = m.walk.at(-1) ?? from;
+  const ms = m.walk.length ? walkTo('mine', m.walk, { ms: m.ms, from, b }) : 0;
+  actors.mine.busyUntil = Math.max(actors.mine.busyUntil, Date.now() + ms);
+  keepStay(restAt(to, actors.mine.home));
+  return { from, ms };
+}
+
+/** When my villager last came out of a building (stepOut: a room's ‹ 島へ; 0 never this page): a broken snowball
+ *  comes back then (NH). */
+let outAt = 0;
+export const cameOutAt = (): number => outAt;
 
 /** Up to a seat (IslandScene sitOn, sitting.ts): my villager runs to its spot (a step in front of it) by the walk
  *  graph, faces us there and, standing still on it, is on it (world.ts seatAt: the 3D villager turns and sits or lies

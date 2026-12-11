@@ -112,6 +112,7 @@ export function claimHost(): { id: number; release: () => void } {
 
 /** Cancel everything pending on an actor and snap it back to rest (keeps sleep). */
 export function cancel(id: ActorId) {
+  bump(id);
   const drops = [...timers[id]];
   timers[id].clear();
   for (const [t, dropped] of drops) {
@@ -329,6 +330,8 @@ export interface Move {
   pts: readonly Pt[];
   ms: number;
   face?: Facing;
+  /** The snowball it pushes (world/snowball.ts: the walk's `b`). */
+  b?: string;
 }
 let ownMove: ((m: Move) => void) | null = null;
 /** Every walk and put of my villager (the scene sends them over the relay). */
@@ -354,6 +357,7 @@ export const remoteWalking = (id: ActorId): boolean => actors[id].walking && !!r
 export function place(id: ActorId, x: number, y: number, fromRemote = false) {
   if (remote[id] && !fromRemote) return;
   const a = actors[id];
+  bump(id);
   for (const c of walks[id]) c();
   walks[id].clear();
   Object.assign(a, { x, y, from: [x, y], t0: 0, walkMs: 0, walking: false });
@@ -398,7 +402,14 @@ interface WalkOpts {
   face?: Facing;
   /** The relay's walk of a remote actor (setRemote): a local one of it does nothing. */
   remote?: boolean;
+  /** The snowball my villager pushes on it (Move's `b`). */
+  b?: string;
 }
+
+/** Each actor's moves so far (a walk, a put, a cancel: a snowball's push knows it was cut short when this changes). */
+const gens: Partial<Record<ActorId, number>> = {};
+export const walkGen = (id: ActorId): number => gens[id] ?? 0;
+const bump = (id: ActorId) => void (gens[id] = (gens[id] ?? 0) + 1);
 
 /** A segment started (the scene keeps its one rAF running while anyone is on the way). */
 let moved: ((id: ActorId) => void) | null = null;
@@ -415,6 +426,7 @@ export function onMove(fn: typeof moved): () => void {
 export function walkTo(id: ActorId, pts: readonly Pt[], o: WalkOpts = {}): number {
   if (remote[id] && !o.remote) return 0;
   const a = actors[id];
+  bump(id);
   for (const c of walks[id]) c();
   walks[id].clear();
   const from: Pt = o.from ?? [a.x, a.y];
@@ -431,7 +443,7 @@ export function walkTo(id: ActorId, pts: readonly Pt[], o: WalkOpts = {}): numbe
     return 0;
   }
   const total = o.ms ?? (len / (o.speed ?? 90)) * 1000;
-  if (id === 'mine') ownMove?.({ id, from, pts, ms: total, face: o.face });
+  if (id === 'mine') ownMove?.({ id, from, pts, ms: total, face: o.face, ...(o.b ? { b: o.b } : {}) });
   if (o.remote) remoteWalk[id] = { from, pts, ms: total, t0: clock(), face: o.face };
   else delete remoteWalk[id];
   const own = (ms: number, fn: () => void) => {

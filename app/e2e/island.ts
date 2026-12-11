@@ -84,6 +84,9 @@ export type W3 = {
   finds(): Find[];
   /** The care things out (the day's weeds, `sprout` just up; the rock, uid `rock`): shown, foot, art's box. */
   care(): Care[];
+  /** Winter's snowballs (snowballs.svelte.ts): where each is now, its size (0–1), gone (broken, not back yet), rolling,
+   *  shown, its foot and its box. */
+  snowballs(): { id: string; x: number; z: number; s: number; gone: boolean; rolling: boolean; shown: boolean; foot: [number, number] }[];
   /** The day's dig spots and weeds wherever they are, shown or not (world x, z). */
   spots(): { digs: [number, number][]; weeds: [number, number][] };
   /** The 3D island's effects as they fired, oldest first, the last 200 (a tap's `ring`: mine v null, a partner's

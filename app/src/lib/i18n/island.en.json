@@ -454,5 +454,19 @@
   "state.storageUnavailable": "This phone won't let the app save (private browsing?). Keep the app open until it has synced",
   "shop.buyRefused": "Not enough shells: that wasn't bought",
   "world.farm.changed": "The field had changed! Have a look at it now",
-  "world.farm.seedGone": "No start was left to plant!"
+  "world.farm.seedGone": "No start was left to plant!",
+  "world.snow.broke": "It fell apart…",
+  "world.snow.push": "Tap past it to push",
+  "world.snow.near": "Get closer, then tap",
+  "snowball.title": "Snowball",
+  "snowball.ball": "Snowball {n} ({size})",
+  "snowball.size.0": "small",
+  "snowball.size.1": "medium",
+  "snowball.size.2": "large",
+  "snowball.fwd": "Push forward",
+  "snowball.other": "Toward the other snowball",
+  "snowball.did.kick": "Kicked",
+  "snowball.did.push": "Pushing",
+  "snowball.did.walk": "Walking behind the snowball. Press again",
+  "snowball.did.none": "Can’t move it now"
 }

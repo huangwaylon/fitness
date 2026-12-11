@@ -42,6 +42,9 @@
   import { footprint } from '#lib/world/nav.ts';
   import type { Finds } from './finds.svelte.ts';
   import type { Care } from './care.svelte.ts';
+  import type { Snow } from './snowballs.svelte.ts';
+  import { mdOf, snowGround } from '#lib/ui-state/season.ts';
+  import { islandDay } from './ambientClock.ts';
   import type { Choice } from '#lib/world/pager.ts';
   import { water } from '#lib/world/sceneDay.ts';
   import { world as shared } from '#lib/store/world.svelte.ts';
@@ -196,6 +199,17 @@
   // the 3D island, so they load beside it)
   const crittersM = lazyModule(() => import('./critters.svelte.ts')), findsM = lazyModule(() => import('./finds.svelte.ts')), careM = lazyModule(() => import('./care.svelte.ts'));
   const CrittersM = $derived(crittersM.get(true)), FindsM = $derived(findsM.get(true)), CareM = $derived(careM.get(true));
+  // the snowballs (docs/design.md "Snowballs"): their chunk in winter only
+  const snowM = lazyModule(() => import('./snowballs.svelte.ts'));
+  const SnowM = $derived(snowM.get(snowGround(mdOf(islandDay()))));
+  let snow = $state<Snow>();
+  $effect(() => {
+    const m = SnowM;
+    if (!m) return;
+    const s = untrack(() => m.useSnowballs(w, { enabled }));
+    snow = s;
+    return () => (s.stop(), (snow = undefined));
+  });
   // (the critters', the finds' and the care's models, each its effects in a root of its own: stopped with the scene)
   $effect(() => {
     const m = CrittersM;
@@ -345,6 +359,7 @@
     const prop = (p: Prop | undefined, kind: string, seen: Seen) => step(kind, () => p?.claims(cx, cy, seen), () => p?.tap(cx, cy, seen));
     const finds_ = (seen: Seen, bare = false) => step('find', () => finds?.claims(cx, cy, seen, bare), () => finds?.tap(cx, cy, seen, bare));
     const care_ = (seen: Seen, bare = false) => step('care', () => care?.claims(cx, cy, seen, bare), () => care?.tap(cx, cy, seen, bare));
+    const snow_ = (seen: Seen) => step('snowball', () => snow?.claims(cx, cy, seen), () => snow?.tap(cx, cy, seen));
     const fish = (seen: Seen) => step('fish', () => critters?.fishClaims(cx, cy, seen), () => critters?.fish(cx, cy, seen));
     // a plot under a goal tree's canopy or trunk, or a villager (their tap areas reach over a field beside them): the
     // plot's, farmed where it is; a bug in front keeps its tap
@@ -374,6 +389,11 @@
       const c = bug(seen, false) ?? prop(deck, 'deck', seen) ?? prop(cakeEl, 'cake', seen) ?? finds_(seen) ?? care_(seen) ?? fish(seen);
       if (c) return c;
     }
+    // a snowball at a villager's feet (mine walks up to one to kick it): the ball's, on what it draws
+    if (k === 'villager') {
+      const b = step('snowball', () => snow?.claims(cx, cy, SHOWN, true), () => snow?.tap(cx, cy, SHOWN, true));
+      if (b) return b;
+    }
     // a bug in front of the island's own controls (flying past my villager, a tree's canopy, a door): the bug's (it was
     // in view; the net is what the tap was for), else theirs
     if (k && CONTROL_KINDS.has(k)) return critters?.onCritter(cx, cy) ? bug(SHOWN, true) : null;
@@ -386,7 +406,7 @@
     // the finger with nothing of the island's over it (a canopy over the pond shakes its tree): a cast, however far
     // (a find or a weed drawn under the finger first, then their thumb-sized margins: a weed a tile behind a dig spot
     // lost its taps to the spot's margin, the prod sweep 2026-11-28)
-    return bug(SHOWN, true) ?? prop(deck, 'deck', SHOWN) ?? prop(cakeEl, 'cake', SHOWN) ?? vis(true) ?? plot() ?? finds_(SHOWN, true) ?? care_(SHOWN, true)
+    return bug(SHOWN, true) ?? prop(deck, 'deck', SHOWN) ?? prop(cakeEl, 'cake', SHOWN) ?? snow_(SHOWN) ?? vis(true) ?? plot() ?? finds_(SHOWN, true) ?? care_(SHOWN, true)
       ?? finds_(SHOWN) ?? care_(SHOWN) ?? vis(false)
       ?? kk_() ?? (k && SCENERY_KINDS.has(k) ? null : fish(SHOWN));
   }
@@ -472,6 +492,8 @@
     const hit = hitWorld(x, z);
     // tap-to-walk (spec §4): my villager sets off there (to the nearest bank for water); on land its tap ring is the
     // flourish, on water the ripple still plays
+    // (touching a snowball, a tap beyond it pushes it: my villager walks behind it, snowballs.svelte.ts)
+    if ((hit.kind === 'grass' || hit.kind === 'sand') && snow?.push(x, z)) return;
     const walked = walk?.(x, z, hit) ?? false;
     switch (hit.kind) {
       case 'sea': {

@@ -75,7 +75,7 @@ export function walkOf(m: Move, s: number, clear?: (a: Pt, b: Pt) => boolean, be
   const via = way.slice(0, -1);
   return {
     kind: 'walk', to, from: round(m.from), ...(via.length ? { via } : {}), s: Math.round(s), ms: Math.max(0, Math.min(60_000, Math.round(m.ms))),
-    f: endFace(m.from, m.pts, m.face, before) as Face
+    f: endFace(m.from, m.pts, m.face, before) as Face, ...(m.b ? { b: m.b } : {})
   };
 }
 

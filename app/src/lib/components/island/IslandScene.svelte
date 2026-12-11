@@ -25,7 +25,7 @@
   import Avatar from '../characters/Avatar.svelte';
   import { t } from '#lib/i18n/index.ts';
   import { theme } from '#lib/ui-state/theme.svelte.ts';
-  import type { Foliage } from '#lib/ui-state/season.ts';
+  import { mdOf, snowGround, type Foliage } from '#lib/ui-state/season.ts';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import Sky from './Sky.svelte';
@@ -1069,6 +1069,9 @@
   // the farm's controls (docs/farming.md "Playing"): the picker and a plot tap's word on their first use
   const farmPickerC = lazyComponent(() => import('./FarmPicker.svelte')), farmPopC = lazyComponent(() => import('./FarmPop.svelte'));
   const FarmPickerC = $derived(farmPickerC.get(farmUi.picker)), FarmPopC = $derived(farmPopC.get(!!farmUi.pop));
+  // the snowballs' VoiceOver buttons and card (docs/design.md "Snowballs"): in winter
+  const snowCardC = lazyComponent(() => import('./SnowCard.svelte'));
+  const SnowCardC = $derived(snowCardC.get(snowGround(mdOf(today))));
   const WeatherC = $derived(weatherC.get((weather.sky !== 'clear' || weather.fog || !!weather.rainbow || weather.aurora)));
   const FireworksC = $derived(fireworksC.get((life.devFireworks || preview.event === 'fireworks' || wedding.fireworks || allMet || !!showAt(jst(clock).month, jst(clock).day, jst(clock).weekday, jst(clock).hour))));
   const HalloweenC = $derived(halloweenC.get(nhEvent?.id === 'halloween'));
@@ -1115,8 +1118,10 @@
     {#if fieldsHere}
       <!-- the farm's picker at the bottom left (docs/farming.md), opened by a plot's tap, while the island has a field -->
       <div class="farm-dock">{#if FarmPickerC && farmUi.picker}<FarmPickerC />{/if}</div>
-      {#if FarmPopC}<FarmPopC />{/if}
     {/if}
+    <!-- (a plot's word, a snowball's) -->
+    {#if FarmPopC}<FarmPopC />{/if}
+    {#if SnowCardC}<SnowCardC />{/if}
   {/if}
   <!-- every catch's plate: a stack at the bottom centre, outside the viewport (the newest at the bottom) -->
   <CatchStack scene={sceneEl} />

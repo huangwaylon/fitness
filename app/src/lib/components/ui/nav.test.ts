@@ -101,7 +101,7 @@ describe('the navigation v2 rules (docs/design.md "Navigation")', () => {
     // letters and item cards; harvest's ✕ is its あとで))
     const CARDS = [
       'lib/components/places/PlaceFloat.svelte', 'lib/components/hiking/TrailFloat.svelte', 'lib/components/board/BoardView.svelte',
-      'lib/components/island/FarmPicker.svelte', 'lib/components/island/FruitTree.svelte', 'lib/components/island/SayPicker.svelte',
+      'lib/components/island/FarmPicker.svelte', 'lib/components/island/FruitTree.svelte', 'lib/components/island/SayPicker.svelte', 'lib/components/island/SnowCard.svelte',
       'lib/components/museum/MuseumCard.svelte', 'lib/components/sheets/HarvestOverlay.svelte', 'lib/components/shop/ShopRoom.svelte',
       'lib/components/tent/HhaLetter.svelte', 'lib/components/tent/StereoPicker.svelte', 'lib/components/travel/whole/AllDaysMap.svelte'
     ];

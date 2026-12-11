@@ -329,7 +329,7 @@ seeded, shared; first finds go in the ずかん.
 yesterday by anyone is 1 in 4 a hybrid today (`hybridFor`, seeded, the same on every phone), greeted once per phone.
 
 ### Snowballs
-`sync/world-day.ts` balls: winter only, two shared balls a day, seeded on snowy grass. A tap
+`world/snowball.ts`, `island/snowballs.svelte.ts`: winter only, two shared balls a day, seeded on snowy grass. A tap
 kicks a small one in place; touching one, a tap on the ground beyond pushes it along the walk (slower), growing on
 snow, shrinking off it; it stops at what's in its way, breaks in water or off a drop, back in 10 min or after a
 building. The live `roll` (a push's end, the last per ball) and the island row's `snow` share it. VoiceOver: a

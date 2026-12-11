@@ -22,7 +22,7 @@ export type Picked = Ref & { also: Ref[] };
  *  point it lies on) or a care thing (a weed's uid, or `rock`), my float
  *  (`bobber`), the dive spot's bubbles, the shadow a dive chases (`chase`), or a goal tree's fruit (id `tree:fruit`, `A:apple`), or a
  *  tree's trunk (a goal tree's, `A`, or the scenery's, `oak-m1`: its own tap area, ≥ 45 px wide, a part of the tree's). */
-export type BoxKind = Exclude<PickKind, 'ui'> | 'kk' | 'cake' | 'arch' | 'toy' | 'deck' | 'critter' | 'find' | 'care' | 'fruit' | 'trunk' | 'bobber' | 'bubbles' | 'chase';
+export type BoxKind = Exclude<PickKind, 'ui'> | 'kk' | 'cake' | 'arch' | 'toy' | 'deck' | 'critter' | 'find' | 'care' | 'fruit' | 'trunk' | 'bobber' | 'bubbles' | 'chase' | 'snowball';
 /** A tap area's box (client px) and its node's foot (the world point it stands on, on screen), if it has one. */
 export type Box = { left: number; top: number; width: number; height: number; foot: [number, number] | null };
 

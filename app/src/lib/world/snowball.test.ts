@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import { BALL_IDS, KICK_U, PUSH_SPEED, RESPAWN_MS, SPAWN_S, ballR, ballsNow, cutWalk, kickPlan, kicks, pushPlan, pushes, respawnAt, rollAlong, rollAt, spawnsOn, wireS, type Ground } from './snowball.ts';
+import { dist } from '#lib/math.ts';
+import type { Pt } from './world.ts';
+import { walkNav } from './nav.ts';
+import { reachable, walkable, levelAt } from '#lib/layout/nav.ts';
+import { DECOR_SLOTS, surfaceAt } from './world.ts';
+
+/** A test island: snowy grass on x 0–600, z 0–1000; sand west of x 100; a path (dirt) along z 600; the sea past z 900;
+ *  a wall at x 300–320, z 380–420; a raised tier (level 1) north of z 700 up to the sea. */
+const g: Ground = {
+  surface: (x, z) => (z > 900 || x < 0 || x > 600 || z < 0 ? 'sea' : x < 100 ? 'sand' : Math.abs(z - 600) < 10 ? 'dirt' : 'grass'),
+  walkable: (x, z) => x >= 0 && x <= 600 && z >= 0 && z <= 900 && !(x >= 300 && x <= 320 && z >= 380 && z <= 420),
+  level: (_x, z) => (z > 700 ? 1 : 0),
+  reach: (x, z) => g.walkable(x, z)
+};
+const ball = (x: number, z: number, s = SPAWN_S) => ({ id: 'sb1', x, z, s });
+
+describe('rolling (world/snowball.ts)', () => {
+  it('grows on snowy grass by d/480, shrinks off it by d/960, never past 1', () => {
+    const r = rollAlong(g, ball(200, 100), [[200, 340]]);
+    expect(r.end).toBe('ok');
+    expect(r.len).toBeCloseTo(240);
+    expect(r.sizes.at(-1)).toBeCloseTo(SPAWN_S + 240 / 480);
+    expect(r.pts.at(-1)).toEqual([200, 340]);
+    // every point CHECK_U apart (15 u)
+    expect(dist(r.pts[0], r.pts[1])).toBeCloseTo(15);
+    const sand = rollAlong(g, ball(90, 100, 0.5), [[90, 196]]);
+    expect(sand.sizes.at(-1)).toBeCloseTo(0.5 - 96 / 960);
+    expect(rollAlong(g, ball(200, 100, 0.95), [[200, 500]]).sizes.at(-1)).toBe(1);
+  });
+  it('a small ball rolled far over sand melts away (broke)', () => {
+    expect(rollAlong(g, ball(50, 10, 0.05), [[50, 300]]).end).toBe('broke');
+  });
+  it('stops before what blocks it (a wall, the other ball), breaks in water or off a drop', () => {
+    const wall = rollAlong(g, ball(310, 300), [[310, 500]]);
+    expect(wall.end).toBe('stop');
+    expect(wall.pts.at(-1)![1]).toBeLessThan(380);
+    const other = { id: 'sb2', x: 200, z: 300, s: 0.2 };
+    const hit = rollAlong(g, ball(200, 100), [[200, 400]], other);
+    expect(hit.end).toBe('stop');
+    expect(dist(hit.pts.at(-1)!, [200, 300])).toBeGreaterThanOrEqual(ballR(hit.sizes.at(-1)!) + ballR(0.2) - 1);
+    // off the raised tier (level 1 → 0): broken where it fell; up onto it: stopped
+    expect(rollAlong(g, ball(200, 760), [[200, 650]]).end).toBe('broke');
+    expect(rollAlong(g, ball(200, 650), [[200, 760]]).end).toBe('stop');
+    const sea = rollAlong(g, { id: 'sb1', x: 200, z: 880, s: 0.2 }, [[200, 950]]);
+    expect(sea.end).toBe('broke');
+    expect(sea.pts.at(-1)![1]).toBeGreaterThan(900);
+  });
+  it('rollAt: where the ball is d u along, its size there and its heading', () => {
+    const r = rollAlong(g, ball(200, 100), [[200, 400]]);
+    const mid = rollAt(r, 150);
+    expect([mid.x, mid.z]).toEqual([200, 250]);
+    expect(mid.s).toBeCloseTo(SPAWN_S + 150 / 480);
+    expect(mid.yaw).toBeCloseTo(Math.PI); // (toward +z: away from the camera)
+    expect(rollAt(r, 1e6).z).toBe(400);
+  });
+});
+
+describe('kicks and pushes', () => {
+  it('a tap on a small ball within reach kicks it KICK_U away from my villager; a big one, or one too far, no', () => {
+    expect(kicks([200, 80], ball(200, 100))).toBe(true);
+    expect(kicks([200, 0], ball(200, 100))).toBe(false);
+    expect(kicks([200, 80], ball(200, 100, 0.5))).toBe(false);
+    const k = kickPlan(g, [200, 80], ball(200, 100), 1);
+    expect(k.roll.pts.at(-1)![1]).toBeCloseTo(100 + KICK_U);
+    expect(k.ms).toBeGreaterThan(0);
+    // standing on it: across, the way my villager faces
+    expect(kickPlan(g, [200, 100], ball(200, 100), -1).roll.pts.at(-1)![0]).toBeCloseTo(200 - KICK_U);
+  });
+  it('touching a ball, a tap beyond it (ahead within 60°) pushes; behind me, beside it or too far, no', () => {
+    const b = ball(200, 100, 0.3);
+    expect(pushes([200, 85], b, [200, 300])).toBe(true);
+    expect(pushes([200, 85], b, [260, 300])).toBe(true);
+    expect(pushes([200, 85], b, [200, 0])).toBe(false);
+    expect(pushes([200, 85], b, [400, 90])).toBe(false);
+    expect(pushes([200, 85], b, [200, 95])).toBe(false);
+    expect(pushes([200, 40], b, [200, 300])).toBe(false);
+  });
+  it('a push: the ball ahead along the walk and past its end by its lead, my villager as far as it went, at PUSH_SPEED', () => {
+    const p = pushPlan(g, [200, 85], [[200, 300]], ball(200, 100, 0.3));
+    expect(p.roll.end).toBe('ok');
+    expect(p.roll.pts.at(-1)![1]).toBeCloseTo(300 + ballR(0.3) + 6);
+    expect(p.walk.at(-1)![1]).toBeCloseTo(85 + p.roll.len, -1);
+    expect(p.ms).toBe(Math.round((p.roll.len / PUSH_SPEED) * 1000));
+    // into the wall: it stops short, and my villager behind it
+    const w = pushPlan(g, [310, 285], [[310, 500]], ball(310, 300, 0.3));
+    expect(w.roll.end).toBe('stop');
+    expect(w.walk.at(-1)![1]).toBeLessThan(w.roll.pts.at(-1)![1]);
+  });
+  it('cutWalk keeps the first d u of a walk', () => {
+    expect(cutWalk([0, 0], [[0, 100], [100, 100]], 150)).toEqual([[0, 100], [50, 100]]);
+    expect(cutWalk([0, 0], [[0, 100]], 0)).toEqual([]);
+    expect(cutWalk([0, 0], [[0, 100]], 500)).toEqual([[0, 100]]);
+  });
+});
+
+describe('where they lie', () => {
+  it('two a day, seeded: the same on every phone, ball 1 by the slot, ≥ 90 u apart, on grass ≥ 60 u from water, clear of the finds', () => {
+    const a = spawnsOn('2027-01-10', 'island-fund', g, [250, 340], [[250, 340]]);
+    expect(a).toEqual(spawnsOn('2027-01-10', 'island-fund', g, [250, 340], [[250, 340]]));
+    expect(a.map((b) => b.id)).toEqual([...BALL_IDS]);
+    expect(dist([a[0].x, a[0].z], [250, 340])).toBeLessThanOrEqual(40);
+    expect(dist([a[0].x, a[0].z], [250, 340])).toBeGreaterThanOrEqual(30);
+    expect(dist([a[0].x, a[0].z], [a[1].x, a[1].z])).toBeGreaterThanOrEqual(90);
+    for (const b of a) {
+      expect(g.surface(b.x, b.z)).toBe('grass');
+      expect(b.z).toBeLessThanOrEqual(840);
+      expect(b.s).toBe(SPAWN_S);
+    }
+    expect(spawnsOn('2027-01-11', 'island-fund', g, [250, 340])[1]).not.toEqual(a[1]);
+  });
+  it('a ball rolled rests where its last roll left it; a broken one is gone RESPAWN_MS, then back new near its spawn', () => {
+    const spawns = spawnsOn('2027-01-10', 'island-fund', g, [250, 340]);
+    const back = (b: { id: string; x: number; z: number; s: number }, at: Pt) => respawnAt('2027-01-10', 'island-fund', g, b, at, [[400, 400]]);
+    const t = 1_800_000_000_000;
+    expect(ballsNow(spawns, {}, t, back)).toEqual(spawns);
+    const rolled = ballsNow(spawns, { sb1: { at: [300, 500], s: 42, end: 'stop', t } }, t, back);
+    expect(rolled[0]).toEqual({ id: 'sb1', x: 300, z: 500, s: 0.42 });
+    const broke = { sb2: { at: [200, 880] as Pt, s: 20, end: 'broke' as const, t } };
+    expect(ballsNow(spawns, broke, t + 1000, back)[1].back).toBe(t + RESPAWN_MS);
+    const again = ballsNow(spawns, broke, t + RESPAWN_MS, back)[1];
+    expect(again.back).toBeUndefined();
+    expect(again.s).toBe(SPAWN_S);
+    expect(dist([again.x, again.z], [spawns[1].x, spawns[1].z])).toBeLessThanOrEqual(240);
+    expect(back(spawns[1], [200, 880])).toEqual(back(spawns[1], [200, 880]));
+  });
+  it('on the real island\'s winter layout: both on reachable snowy grass, ball 1 by the snowboy\'s spot', () => {
+    const nav = walkNav();
+    const real: Ground = { surface: surfaceAt, walkable: (x, z) => walkable(nav, x, z), level: (x, z) => levelAt(nav, x, z), reach: (x, z) => reachable(nav, x, z) };
+    const slot = DECOR_SLOTS.find((s) => s.id === 'snowboy')!;
+    for (const date of ['2026-12-11', '2027-01-10', '2027-02-24']) {
+      const [one, two] = spawnsOn(date, 'island-fund', real, [slot.x, slot.z]);
+      for (const b of [one, two]) {
+        expect(surfaceAt(b.x, b.z), date).toBe('grass');
+        expect(reachable(nav, b.x, b.z), date).toBe(true);
+      }
+      expect(dist([one.x, one.z], [slot.x, slot.z]), date).toBeLessThan(120);
+    }
+  });
+  it('a size on the wire: 0–100', () => {
+    expect([wireS(0.423), wireS(-1), wireS(2)]).toEqual([42, 0, 100]);
+  });
+});
