@@ -12,7 +12,7 @@ import { getKey, getStoredMe, reportStorageProblem, storeMe } from './storage.ts
 import { post, type ApiResult } from './transport.ts';
 import { ledgersAt, newestLedgers } from './ledgers.ts';
 import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
-import { caught } from '#lib/quiet.ts';
+import { caught, swallowed } from '#lib/quiet.ts';
 import type { EarlyRead } from './cacheEarly.ts';
 
 export interface SnapshotCache {
@@ -213,6 +213,8 @@ export function loadCache(): Promise<SnapshotCache | null> {
       });
       if (validMeta(meta)) {
         const got = fromSegments(meta, keys, values);
+        // (a segment gone under its meta: the full snapshot again, counted)
+        if (!got) swallowed('cache.torn');
         if (got) {
           const { v: _v, segs: _s, ...rest } = meta;
           c = { ...rest, v: 1, rows: got.rows };
@@ -222,7 +224,9 @@ export function loadCache(): Promise<SnapshotCache | null> {
         }
       }
     } catch {
-      // No IndexedDB (or it failed): start empty, kept in memory.
+      // No IndexedDB (or it failed): start empty, kept in memory; counted (a phone whose read fails each launch fetched
+      // the full snapshot each launch, silently: review O-02)
+      swallowed('cache.read');
     }
     if (mem === undefined) { // a save or clear while loading wins
       mem = c;

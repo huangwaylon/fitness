@@ -79,6 +79,8 @@ function readList(k: string): QueuedEvent[] {
   // the only trace of a lost queue in IslandLog: review 11-29)
   if (raw && !Array.isArray(q)) swallowed('queue.corrupt');
   const list = Array.isArray(q) ? q.filter(isEvent) : [];
+  // (entries that aren't events, left out: lost at the next write as the corrupt text's; counted once per text too)
+  if (Array.isArray(q) && list.length < q.length) swallowed('queue.bad');
   lists.set(k, { kv, raw, list });
   return list;
 }

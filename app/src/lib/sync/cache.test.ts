@@ -11,6 +11,7 @@ import { newestLedgers } from './ledgers.ts';
 import { readEarly } from './cacheEarly.ts';
 import { setKey } from './pairing.ts';
 import { asRecord } from './fake-record.fixture.ts';
+import { quietSink } from '#lib/quiet.ts';
 
 class Mem implements KV {
   m = new Map<string, string>();
@@ -131,6 +132,37 @@ describe('IndexedDB cache', () => {
     expect(await loadCache()).toBeNull();
     await reload();
     expect(await loadCache()).toBeNull();
+  });
+
+  it('a read that fails (IndexedDB there, its transaction refused) or a torn copy (a segment gone): empty, each counted', async () => {
+    const tags: string[] = [];
+    quietSink((t) => tags.push(t), () => {});
+    expect((await refreshSnapshot()).ok).toBe(true);
+    await cacheWritten();
+    const refusing = { open: (...a: Parameters<IDBFactory['open']>) => {
+      const r = idb.open(...a);
+      r.addEventListener('success', () => void (r.result.transaction = () => { throw new DOMException('no', 'UnknownError'); }));
+      return r;
+    } } as unknown as IDBFactory;
+    configureCache({ indexedDB: refusing });
+    expect(await loadCache()).toBeNull();
+    expect(tags).toContain('cache.read');
+    // a segment gone under its meta (WebKit evicting part of a store, a write torn by a kill)
+    await reload();
+    await new Promise<void>((ok, no) => {
+      const r = idb.open('island');
+      r.onsuccess = () => {
+        const t = r.result.transaction('cache', 'readwrite'), st = t.objectStore('cache');
+        const k = st.getAllKeys();
+        k.onsuccess = () => void st.delete((k.result as string[]).find((x) => String(x).startsWith('seg:'))!);
+        t.oncomplete = () => (r.result.close(), ok());
+        t.onerror = () => no(t.error);
+      };
+    });
+    await reload();
+    expect(await loadCache()).toBeNull();
+    expect(tags).toContain('cache.torn');
+    quietSink(() => {}, () => {});
   });
 
   it('without IndexedDB it works from memory and says so', async () => {
