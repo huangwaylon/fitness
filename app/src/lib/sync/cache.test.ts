@@ -34,6 +34,7 @@ let idb: IDBFactory;
 let calls: Record<string, unknown>[];
 let reply: (body: Record<string, unknown>) => unknown;
 let problems: StorageProblem[];
+let stores: string[];
 
 /** A new page load: same storage, nothing in memory. */
 const reload = async () => {
@@ -46,6 +47,7 @@ beforeEach(() => {
   idb = new IDBFactory();
   calls = [];
   problems = [];
+  stores = [];
   reply = () => ({ ok: true, me: 'A', now: '2026-11-02T05:00:00.000Z', rev: 'r1', rows: rows() });
   configureStorage({ local: kv });
   configureTransport({
@@ -58,7 +60,7 @@ beforeEach(() => {
   });
   configureCache({ indexedDB: idb });
   setKey('ab'.repeat(32), 'A');
-  onStorageProblem((p) => problems.push(p));
+  onStorageProblem((p, store) => (problems.push(p), stores.push(store)));
 });
 afterEach(() => onStorageProblem(null));
 
@@ -171,6 +173,8 @@ describe('IndexedDB cache', () => {
     expect(r.ok).toBe(true);
     expect((await loadCache())?.rows).toEqual(rows());
     expect(problems).toContain('unavailable');
+    expect(stores, 'IndexedDB\'s, not localStorage\'s (the log\'s storage.fail store)').toEqual(stores.map(() => 'idb'));
+    expect(stores.length).toBeGreaterThan(0);
   });
 
   it('the last save wins, in order', async () => {

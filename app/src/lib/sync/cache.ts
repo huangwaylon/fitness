@@ -108,13 +108,13 @@ function open(): Promise<IDBDatabase | null> {
     try {
       r = idb.open(DB_NAME, 1);
     } catch (e) {
-      reportStorageProblem(e);
+      reportStorageProblem(e, 'idb');
       return ok(null);
     }
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     r.onsuccess = () => ok(keep(r.result));
     r.onerror = () => {
-      reportStorageProblem(r.error);
+      reportStorageProblem(r.error, 'idb');
       ok(null);
     };
     r.onblocked = () => ok(null);
@@ -290,7 +290,7 @@ async function put(c: SnapshotCache): Promise<boolean> {
     orphans = [];
     return true;
   } catch (e) {
-    if (idb) reportStorageProblem(e);
+    if (idb) reportStorageProblem(e, 'idb');
     return false;
   }
 }

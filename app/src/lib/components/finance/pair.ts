@@ -1,6 +1,7 @@
 // /money's key, one model for its phone and desk views (docs/finance.md "The /money app"): a one-time code redeemed
 // for a member's key, kept on this device (localStorage, the island's own key in a browser tab) or for this tab only
 // (sessionStorage). In a browser tab the island's key is never removed: /money lets go of it with LIVE.moneyOff.
+import { quiet } from '#lib/quiet.ts';
 import { post } from '#lib/sync/transport.ts';
 import { LIVE, SESSION, getKey, getStoredMe, localKV, readRaw, remove, sessionKV, writeRaw } from '#lib/sync/storage.ts';
 import { storeKey } from '#lib/sync/storeKey.ts';
@@ -89,4 +90,4 @@ export async function letGo(): Promise<void> {
 }
 
 /** The island's snapshot cache dropped (its module loaded for it: /money never loads it otherwise). */
-const clearIslandCache = (): Promise<void> => import('#lib/sync/cache.ts').then((m) => m.clearCache(), () => {});
+const clearIslandCache = (): Promise<void> => quiet(import('#lib/sync/cache.ts').then((m) => m.clearCache()), 'pair.clear');

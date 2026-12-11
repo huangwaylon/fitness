@@ -6,7 +6,7 @@ import type { EventRow, EventType } from '#lib/contract/api.ts';
 import { isFinType } from '#lib/contract/finSlot.ts';
 import { t } from '#lib/i18n/index.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
-import { getKey, getStoredMe, onStorageProblem, type StorageProblem } from '#lib/sync/storage.ts';
+import { getKey, getStoredMe, onStorageProblem } from '#lib/sync/storage.ts';
 import { ackedEvents, enqueue, enqueueAll, flush, holdEvent, keepAcked, nextRetryAt, queued, releaseHeld, replaceHeld, retryNow, unpark, unqueue, type FlushResult, type QueuedEvent } from '#lib/sync/queue.ts';
 import { addOwnRows, addLedgers, addField, loadCache, refreshSnapshot, type SnapshotCache } from '#lib/sync/cache.ts';
 import { keyFromHash } from '#lib/sync/pairing.ts';
@@ -82,7 +82,7 @@ export class LiveBackend implements Backend {
   /** The first refresh of this session (the app opening) has run. */
   #opened = false;
   /** Storage problems already shown this session. */
-  #told = new Set<StorageProblem>();
+  #told = new Set<string>();
   /** A fetch of the record is under way (#fetch); a welcome meanwhile is looked at again once it's done. */
   #fetching = false;
   #recheck = false;
@@ -149,10 +149,13 @@ export class LiveBackend implements Backend {
       this.#live.start();
     }
     // Full storage or private mode: the app works from memory, but say so once.
-    onStorageProblem((p) => {
+    onStorageProblem((p, store) => {
+      // (logged once per store and kind: an IndexedDB quota isn't localStorage's, review O-05; said once per kind)
+      if (this.#told.has(`${store}:${p}`)) return;
+      this.#told.add(`${store}:${p}`);
+      log('storage.fail', { store, kind: p }, 2);
       if (this.#told.has(p)) return;
       this.#told.add(p);
-      log('storage.fail', { store: 'ls', kind: p }, 2);
       toasts.show(t(p === 'full' ? 'state.storageFull' : 'state.storageUnavailable'), 8000, { reaction: 'sheepishness' });
     });
   }

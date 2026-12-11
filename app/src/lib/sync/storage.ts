@@ -329,6 +329,8 @@ export const SCENE = {
 
 /** Why something could not be kept on the phone: `full` (quota) or `unavailable` (private mode, blocked, broken). */
 export type StorageProblem = 'full' | 'unavailable';
+/** Which store refused: localStorage, or IndexedDB (sync/cache.ts) (the log's storage.fail `store`). */
+export type StorageKind = 'ls' | 'idb';
 
 const win = typeof window !== 'undefined' ? window : null;
 const safe = <T>(f: () => T): T | null => {
@@ -341,7 +343,7 @@ const safe = <T>(f: () => T): T | null => {
 
 let local: KV | null = safe(() => win?.localStorage ?? null);
 let session: KV | null = safe(() => win?.sessionStorage ?? null);
-let listener: ((p: StorageProblem) => void) | null = null;
+let listener: ((p: StorageProblem, store: StorageKind) => void) | null = null;
 
 /** localStorage keys of what's gone: the island's もようがえ decorations (placed in /editor's layout since 11-10; their
  *  store gone 2026-12-09). Each load removes them (routes/+layout.ts; nothing once they're gone). */
@@ -362,14 +364,14 @@ export const localKV = (): KV | null => local;
 export const sessionKV = (): KV | null => session;
 
 /** The store shows a banner for these (once per kind and session). One listener. */
-export function onStorageProblem(fn: ((p: StorageProblem) => void) | null): void {
+export function onStorageProblem(fn: ((p: StorageProblem, store: StorageKind) => void) | null): void {
   listener = fn;
 }
 
-export function reportStorageProblem(e: unknown): StorageProblem {
+export function reportStorageProblem(e: unknown, store: StorageKind = 'ls'): StorageProblem {
   const name = (e as { name?: unknown } | null)?.name;
   const p: StorageProblem = name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' ? 'full' : 'unavailable';
-  listener?.(p);
+  listener?.(p, store);
   return p;
 }
 
