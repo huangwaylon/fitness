@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { artEvict, ART_CAP_BYTES, ART_CAP_N, ART_KEEP_MS, copyChunks, dedupeShells, fetchKeep, SHELLS_KEPT, SHELLS_UNSURE, liveShells, FOOD_IMG_CAP_N, TILE_CAP_N, TILE_CAP_BYTES, marked, netLog, bigFetchName, BIG_FETCH, checkShell, checkLog, CHECK_MS, FRESH_MS, freshNow, fromOlder, contentHash, installStatics, STATIC_HASHES, MAP_META_CACHE, saveFetch, PRECACHED_FONTS, bytesEvict, carried, carryPlan, isGuidePhoto, isTileJson, carriedNameOf, keepable, PAK_UNUSED_MS, ROOM_UNUSED_MS, ROOM_CAP_N, staleFonts, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, ROOM_CAP_BYTES, ROOM_KEEP_MS, foodFetch, FOOD_CACHE, foodImgEvict, foodImgFetch, foodImgStale, FOOD_IMG_CAP_BYTES, isDecorArt, isFoodImg, isAudio, isFoodData, fetchShared, isMusic, isShellOf, keepShell, lruEvict, olderDroppable, olderShells, precachable, roomEvict, roomFiles, staleCaches, staleFood, staleUse, warmable, WARM_MAX, type RoomIndex } from './caches.ts';
+import { onPutFail, artEvict, ART_CAP_BYTES, ART_CAP_N, ART_KEEP_MS, copyChunks, dedupeShells, fetchKeep, SHELLS_KEPT, SHELLS_UNSURE, liveShells, FOOD_IMG_CAP_N, TILE_CAP_N, TILE_CAP_BYTES, marked, netLog, bigFetchName, BIG_FETCH, checkShell, checkLog, CHECK_MS, FRESH_MS, freshNow, fromOlder, contentHash, installStatics, STATIC_HASHES, MAP_META_CACHE, saveFetch, PRECACHED_FONTS, bytesEvict, carried, carryPlan, isGuidePhoto, isTileJson, carriedNameOf, keepable, PAK_UNUSED_MS, ROOM_UNUSED_MS, ROOM_CAP_N, staleFonts, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, ROOM_CAP_BYTES, ROOM_KEEP_MS, foodFetch, FOOD_CACHE, foodImgEvict, foodImgFetch, foodImgStale, FOOD_IMG_CAP_BYTES, isDecorArt, isFoodImg, isAudio, isFoodData, fetchShared, isMusic, isShellOf, keepShell, lruEvict, olderDroppable, olderShells, precachable, roomEvict, roomFiles, staleCaches, staleFood, staleUse, warmable, WARM_MAX, type RoomIndex } from './caches.ts';
 
 describe('service worker cache generations', () => {
   const keep = ['island-fonts-v1', 'island-villagers-v1'];
@@ -1112,5 +1112,17 @@ describe("an older shell's duplicates dropped (dedupeShells)", () => {
     } as unknown as CacheStorage;
     expect(await dedupeShells(cs, 'island-shell-1', { gapMs: 0 })).toBe(0);
     expect([...store.get('island-shell-2')!], 'its copied chunk kept').toEqual([B, imm('a.js'), imm('c.js')]);
+  });
+});
+
+describe('a background cache write that fails is counted (swallow:sw.put), never costing the answer', () => {
+  it('fetchKeep: the answer as it came, the failed keep counted', async () => {
+    let failed = 0;
+    onPutFail(() => failed++);
+    const kept: Promise<unknown>[] = [];
+    const res = await fetchKeep(new Request('https://x/a.js'), async () => new Response('a'), async () => { throw new DOMException('full', 'QuotaExceededError'); }, (p) => void kept.push(p));
+    await Promise.all(kept);
+    expect([await res.text(), failed]).toEqual(['a', 1]);
+    onPutFail(() => {});
   });
 });

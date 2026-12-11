@@ -49,6 +49,12 @@ export function liveShells(open: readonly string[], said: Readonly<Record<string
   return [...out];
 }
 
+/** A background cache write that failed (storage full, a store refused): counted (index.ts: `swallow:sw.put`), never
+ *  costing the answer. A phone at quota otherwise fetched its food data, banks and art again at every use, unseen. */
+let putFail = (): void => {};
+export const onPutFail = (f: () => void): void => void (putFail = f);
+const putFailed = (): void => putFail();
+
 /** The older shells a new install may copy its unchanged hashed chunks from, the newest first (`keys` in creation
  *  order): the ones made before `current` (all of them before it is made). Never a newer one: the next deploy's shell,
  *  installing beside this worker, was taken for older by this worker's dropOlder and dedupe (a page's `live` at its
@@ -190,7 +196,7 @@ export async function englishFetch(req: Request, cache: FoodCacheLike, net: (r: 
     after((async () => {
       await cache.put(req, copy);
       for (const old of englishEvict((await cache.keys()).map((k) => k.url))) await cache.delete(old);
-    })().catch(() => {}));
+    })().catch(putFailed));
   }
   return res;
 }
@@ -327,7 +333,7 @@ export async function foodFetch(req: Request, cache: FoodCacheLike, net: (r: Req
       if (!copy) return;
       await cache.put(indexUrl + NEXT, copy);
       await promoteFood(cache, indexUrl);
-    }).catch(() => {}));
+    }).catch(putFailed));
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<null>((ok) => (timer = setTimeout(ok, timeoutMs, null)));
     const first = await Promise.race([live.catch(() => null), late]);
@@ -344,7 +350,7 @@ export async function foodFetch(req: Request, cache: FoodCacheLike, net: (r: Req
     after((async () => {
       await cache.put(req, copy);
       await promoteFood(cache, indexUrl);
-    })().catch(() => {}));
+    })().catch(putFailed));
   }
   return res;
 }
@@ -367,7 +373,7 @@ export async function foodImgFetch(req: Request, cache: FoodCacheLike, net: (r: 
       after((async () => {
         await cache.put(req, copy);
         used?.(req.url, (await sized.blob()).size);
-      })().catch(() => {}));
+      })().catch(putFailed));
     }
     return res;
   }
@@ -382,7 +388,7 @@ export async function foodImgFetch(req: Request, cache: FoodCacheLike, net: (r: 
     await cache.put(req, copy);
     const keys = await cache.keys();
     await Promise.all(foodImgStale(keys.map((k) => k.url), text).map((u) => cache.delete(u)));
-  }).catch(() => {}));
+  }).catch(putFailed));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((ok) => (timer = setTimeout(ok, timeoutMs, null)));
   const first = await Promise.race([live.catch(() => null), late]);
@@ -409,7 +415,7 @@ export async function placePicFetch(req: Request, cache: Pick<Cache, 'match' | '
     after((async () => {
       await cache.put(req.url, copy);
       used?.(req.url, (await sized.blob()).size);
-    })().catch(() => {}));
+    })().catch(putFailed));
   }
   return res;
 }
@@ -813,7 +819,7 @@ export async function ownPhotoFetch(req: Request, pending: Pick<Cache, 'match'>,
       const b = await copy.blob();
       await cache.put(req.url, new Response(b, { headers: { 'content-type': copy.headers.get('content-type') ?? 'image/jpeg' } }));
       used?.(req.url, b.size);
-    })().catch(() => {}));
+    })().catch(putFailed));
   }
   return res;
 }
@@ -937,7 +943,7 @@ export async function swrFetch(req: Request, cache: SwrCache, net: (r: Request) 
       const { copy, bytes } = await stamped(res, now());
       await cache.put(key, copy);
       o.used?.(key, bytes);
-    })().catch(() => {});
+    })().catch(putFailed);
   const hit = await cache.match(key).catch(() => undefined);
   if (hit) {
     const at = Number(hit.headers.get(STORED_AT));
@@ -965,7 +971,7 @@ export async function tileJsonFetch(req: Request, cache: SwrCache, net: (r: Requ
   });
   after(live.then(async () => {
     if (copy) await cache.put(req.url, (await stamped(copy, now())).copy);
-  }).catch(() => {}));
+  }).catch(putFailed));
   if (!hit) return live;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((ok) => (timer = setTimeout(ok, o.timeoutMs ?? MAP_META_TIMEOUT_MS, null)));
@@ -994,7 +1000,7 @@ export function fetchShared(flying: Map<string, Promise<Response>>, url: string,
  */
 export async function fetchKeep(req: Request, get: (r: Request) => Promise<Response>, keep: (res: Response) => Promise<unknown>, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const res = await get(req);
-  if (res.ok) waitUntil(keep(res.clone()).catch(() => {}));
+  if (res.ok) waitUntil(keep(res.clone()).catch(putFailed));
   return res;
 }
 
