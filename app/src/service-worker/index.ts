@@ -285,13 +285,13 @@ function island(): void {
       // refetched in the background past TILE_FRESH_MS; the TileJSON from the network within its TTL's rule, offline
       // with none kept a saved area's copy (the build its tiles are)
       const tile = tileKey(url);
-      // マイ食品's own pictures (caches.ts ownPhotoFetch): one waiting to upload, else kept, else the relay's
+      // マイ食品's own pictures (fetches.ts ownPhotoFetch): one waiting to upload, else kept, else the relay's
       if (isOwnPhotoUrl(url, self.location.origin)) {
         const used = (u: string, n?: number) => event.waitUntil(ownPhotoUsed(u, n).catch(() => {}));
         event.respondWith(Promise.all([caches.open(OWN_PHOTO_PENDING), caches.open(OWN_PHOTO_CACHE)]).then(([p, c]) => ownPhotoFetch(req, p, c, (r) => fetch(r), (x) => event.waitUntil(x), used)));
         return;
       }
-      // 保存した場所's photos (caches.ts placePicFetch): kept on view in their own store, bounded on their own (placePicUsed)
+      // 保存した場所's photos (fetches.ts placePicFetch): kept on view in their own store, bounded on their own (placePicUsed)
       if (isPlacePic(url)) {
         const used = (u: string, n?: number) => event.waitUntil(placePicUsed(u, n).catch(() => {}));
         event.respondWith(placePicFetch(req, PLACE_PIC_FILES, (r) => fetch(r), (p) => event.waitUntil(p), used));
