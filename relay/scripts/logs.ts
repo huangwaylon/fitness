@@ -45,13 +45,14 @@ const SCAN_MAX = 50_000;
 /** A run reading `[since, until)` (a filtered list, a report): refused past SCAN_MAX without `--force`, estimated
  *  from today's events (logstats `today`) over the window, the log's 30 days at most. */
 async function scanCheck(since: number, until: number): Promise<void> {
-  if (flag('force')) return;
   const st = (await signed({ op: 'logstats' })) as { today?: number; oldestDays?: number };
   const dayH = Math.max(1, (Date.now() % 86_400_000) / 3_600_000);
   const perDay = (Number(st.today) || 0) * (24 / dayH);
   const from = Math.max(since, Date.now() - (Number(st.oldestDays) || 30) * 86_400_000), to = Math.min(until, Date.now());
   const est = Math.round(((to - from) / 86_400_000) * perDay);
-  if (est > SCAN_MAX) throw new Error(`this would read ~${est} rows (over ${SCAN_MAX}; the Free plan's 5M a day): narrow --since/--until, or --force`);
+  // (always said first, --force too: the log's scans were the day's biggest reader on 12-07 and 12-10, 613k and 579k)
+  console.error(`logs: this reads ~${est.toLocaleString('en-US')} rows (${((est / 5_000_000) * 100).toFixed(1)} % of the account's 5M a day)`);
+  if (est > SCAN_MAX && !flag('force')) throw new Error(`this would read ~${est} rows (over ${SCAN_MAX}; the Free plan's 5M a day): narrow --since/--until, or --force`);
 }
 const LEVELS: Record<string, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 const LV = ['dbg', 'inf', 'WRN', 'ERR'];

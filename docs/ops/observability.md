@@ -77,7 +77,7 @@ npm run logs -- purge --before … [--person A]              # delete before 30 
 ```
 **Investigating:** `stats` (incl. `rowsPct`, `rowsReadPct`), then `report --since 1d` (what fails, for whom, since
 which build), then `--level warn`, `--sid`, `--rid`; live: `npx wrangler tail`. Keep `--since` to a day (a report reads
-every row of its window). Off switch: `LOG_OFF = "1"` in `[vars]`, deploy.
+every row of its window); every scan says its rows-read estimate first (stderr), `--force` too. Off switch: `LOG_OFF = "1"` in `[vars]`, deploy.
 
 The report's performance and "Storage" tables count only the phones' Home Screen app. A Mac's rows, a desktop `/editor`
 tab's and a Safari tab's are left out (by the session's `app.open` `route` / `pwa`; `storage.use` carries both itself).
