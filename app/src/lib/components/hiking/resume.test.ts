@@ -19,6 +19,11 @@ describe('a hike under way, kept for a relaunch', () => {
     // 歩きはじめる's time kept too (the notification's 出発)
     writeHike({ slug: 'kinpu-odarumi', d: 5, dir: 1, t: 1000, s: 900 }, kv);
     expect(readHike('kinpu-odarumi', 2000, kv)).toEqual({ slug: 'kinpu-odarumi', d: 5, dir: 1, t: 1000, s: 900 });
+    // the route reached in this hike (a flag, no position); anything but true is none
+    writeHike({ slug: 'kinpu-odarumi', d: 5, dir: 1, t: 1000, r: true }, kv);
+    expect(readHike('kinpu-odarumi', 2000, kv)).toEqual({ slug: 'kinpu-odarumi', d: 5, dir: 1, t: 1000, r: true });
+    kv.setItem(DEVICE.hikeNow, JSON.stringify({ slug: 'kinpu-odarumi', d: 5, dir: 1, t: 1000, r: 'yes' }));
+    expect(readHike('kinpu-odarumi', 2000, kv)).toEqual({ slug: 'kinpu-odarumi', d: 5, dir: 1, t: 1000 });
     clearHike(kv);
     expect(readHike('kinpu-odarumi', 2000, kv)).toBeNull();
   });

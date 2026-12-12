@@ -929,7 +929,7 @@ test('a screen lock mid-hike: the dot greyed till a fresh fix; the app killed an
   // killed (a reload), the trail opened again: in hike mode at once, from where it was; the record holds no position
   await shown(page, false);
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('island.hikeNow') ?? 'null'));
-  expect(Object.keys(kept).sort()).toEqual(['d', 'dir', 's', 'slug', 't']);
+  expect(Object.keys(kept).sort()).toEqual(['d', 'dir', 'r', 's', 'slug', 't']);
   await page.reload();
   await islandUp(page);
   await fromMenu(page, 'hiking');

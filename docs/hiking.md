@@ -55,17 +55,20 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
 - **Compass:** asked on the tap into 追従 or 歩きはじめる, once a session.
 - **Hike mode** (歩きはじめる; offered on a planned hike's day, `list.ts hikeToday`): the strip 歩いた · のこり · のぼり ·
   到着 (4 km/h, 300 m/h up, 500 m/h down); matching `hike.ts MATCH` (fixes > 100 m ignored; a step ahead beyond
-  12 km/h + 30 m since the last fix, a drift to the next switchback's leg, waits for a second fix that agrees); resume
-  within 12 h (`resume.ts`, no coordinates): searched from the kept place within the standard time left, and within 3×
-  it (slow walkers) the pass nearest ahead of it, never one behind; past that, from the first pass. Local notification
-  `hiking/map/notify.ts`; wake lock (画面をつけたままにする).
-- **Off the route** (`OFF`): 3 fixes and 20 s each plainly off: beyond max(50 m, 2 × accuracy) at 100 m or better, or
-  the accuracy circle's near edge over 50 m off at any accuracy; only a fix plainly on (dist + accuracy ≤ 50 m, or under
-  30 m at 100 m or better) restarts the count, one in between neither; clears under 30 m. Before the route is first
-  reached (a start 50 m–1 km off, or over 1 km at once) the neutral ルートまで note instead of the alert.
+  12 km/h × the time since the last fix + the fixes' own move (at least 30 m), a drift to the next switchback's leg,
+  waits for a second fix that agrees); resume within 12 h (`resume.ts`, no coordinates; whether the route was reached
+  kept): searched from the kept place within the standard time left, and within 3× it (slow walkers) the pass nearest
+  ahead of it, never one behind; past that, from the first pass. Local notification `hiking/map/notify.ts`; wake lock
+  (画面をつけたままにする).
+- **Off the route** (`OFF`): 3 fixes plainly off within 40 s, spanning 20 s: beyond max(50 m, 2 × accuracy) at 100 m
+  or better, or the accuracy circle's near edge over 50 m off at any accuracy. A fix on restarts the count: at
+  accuracy 50 m or better anything not plainly off, at 50–100 m within 1.8 × accuracy; one in between (110 m off at
+  60 m) neither. Clears under 30 m, or by the same count of fixes on. Till the hike first reaches the route (a fix of
+  50 m or better on it; a start 50 m–1 km off, or over 1 km at once) the neutral ルートまで note instead of the alert.
 - **No fix for a minute** (`live.svelte.ts LOST_MS`, on screen, checked every 15 s; a return from a lock gets its
   minute): the dot grey, 位置が更新されていません（N分） in the top slot over the fork card, the arrival counted on. Back
-  on screen with the last fix over a minute old: no fork card, off banner or arrival (`held`) till a fresh fix.
+  on screen with the last fix over a minute old: no fork card, off banner or arrival (`held`) till a fresh fix placed on
+  the route or keeping it off (a refused or poor fix lets nothing go).
 - **Junction card** (`junction.ts`): the next fork within 150 m, direction from the track's bearings, never the compass;
   every fork the file has (a footpath off the route, or a summit spur's three route ways); one passed (≤ 15 m) only
   while none is within 30 m ahead.

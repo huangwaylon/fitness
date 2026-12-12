@@ -177,6 +177,15 @@ describe('matching: walked vs ahead', () => {
     expect(worst).toBeLessThanOrEqual(45);
   });
 
+  it('a fast stretch with sparse fixes (a bus on the route road, H2-04: 11 m/s, a fix / 5 s; a ropeway 5 m/s, a fix / 20 s): followed, never held behind', () => {
+    for (const [v, dt] of [[11, 5_000], [5, 20_000], [4.5, 40_000]]) {
+      const pr = path([[0, 0], [0, 5000]]), m = new Matcher(pr);
+      let worst = 0;
+      for (let t = 0, d = 0; d <= 4900; t += dt, d += (v * dt) / 1000) worst = Math.max(worst, Math.abs(m.fix({ ...north(d), acc: 10, t }).at!.d - d));
+      expect(worst).toBeLessThan(60);
+    }
+  });
+
   it('switchbacks 30 m apart (H-01): one fix drifting 18 m toward the next leg never moves progress 300 m up it; two in a row on that leg do (a short cut)', () => {
     // leg 0 east 200 m, a turn, leg 1 back west 30 m north of it, then leg 2
     const pr = path([[0, 0], [200, 0], [200, 30], [0, 30], [0, 60], [200, 60]]), m = new Matcher(pr);
@@ -306,18 +315,35 @@ describe('off the route, poor accuracy (H-04): a fix plainly off counts whatever
     expect(o.off).toBe(true);
   });
 
-  it('an unsure fix (45 m off at 10 m, 20 m off at 150 m) neither counts nor restarts; a sure one (20 m off at 10 m) restarts', () => {
+  it('an unsure fix (110 m off at 60 m, 20 m off at 150 m) neither counts nor restarts; one within 50 m at 100 m or better (45 m at 10 m) restarts', () => {
     const o = new OffRoute();
     o.update(60, 10, 0);
     o.update(60, 10, 10_000);
-    expect(o.update(45, 10, 15_000)).toBeNull();
+    expect(o.update(110, 60, 15_000)).toBeNull();
     expect(o.update(20, 150, 18_000)).toBeNull();
     expect(o.update(60, 10, 20_000)).toBe('off');
     const p = new OffRoute();
     p.update(60, 10, 0);
     p.update(60, 10, 10_000);
-    p.update(20, 10, 15_000);
+    p.update(45, 10, 15_000);
     expect(p.update(60, 10, 20_000)).toBeNull();
+  });
+
+  it('a trail 36–45 m beside the drawn line (H2-01): three lone 54 m fixes minutes apart raise nothing (the count expires); off by a run of them, cleared by 20 s within 50 m', () => {
+    const o = new OffRoute();
+    for (let i = 0; i < 480; i++) o.update(i === 12 || i === 60 || i === 108 ? 54 : 36 + (i % 10), 15, i * 5_000);
+    expect(o.off).toBe(false);
+    // three ambiguous-separated off fixes far apart in time: no banner either
+    const q = new OffRoute();
+    for (let i = 0; i < 60; i++) q.update(i % 20 === 0 ? 120 : 110, i % 20 === 0 ? 10 : 60, i * 5_000);
+    expect(q.off).toBe(false);
+    // really off (54 m, 4 fixes over 20 s), then back on the trail 36–45 m from the line: cleared, not stuck
+    const p = new OffRoute();
+    for (let t = 0; t <= 20_000; t += 5_000) p.update(54, 15, t);
+    expect(p.off).toBe(true);
+    const ev = [25_000, 30_000, 35_000, 40_000, 45_000].map((t, k) => p.update(36 + k * 2, 15, t));
+    expect(ev.filter(Boolean)).toEqual(['back']);
+    expect(p.off).toBe(false);
   });
 });
 

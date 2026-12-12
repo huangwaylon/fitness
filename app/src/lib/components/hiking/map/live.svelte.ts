@@ -59,7 +59,7 @@ export class Live {
   /** In hike mode, on screen, no fix for over LOST_MS: the minutes since the last one (null: fixes coming). */
   lost = $state<number | null>(null);
   /** Back on screen with the last fix older than LOST_MS (a lock, the app in the background): what was worked out from
-   *  it (the fork card, the off banner, the arrival) not shown till a fresh fix. */
+   *  it (the fork card, the off banner, the arrival) not shown till a fresh fix placed on the route or off it. */
   held = $state(false);
   now = $state(Date.now());
   wake = $state(false);
@@ -88,7 +88,7 @@ export class Live {
   /** A fix on the route since 歩きはじめる (before it, a start far off is an approach). */
   private reached = false;
   private approach = false;
-  private saved: { d: number; dir: 1 | -1; t: number } | null = null;
+  private saved: { d: number; dir: 1 | -1; t: number; r?: boolean } | null = null;
   private forks: { net: NetFile | null; p: Prepared | null; ok: boolean } = { net: null, p: null, ok: false };
   private hlKey = '';
   private hlSure = true;
@@ -172,8 +172,8 @@ export class Live {
     const place = resumed && resumable(p, resumed, this.std(), Date.now(), this.eff);
     this.matcher = new Matcher(p, place);
     this.offr.reset();
-    // (a place too old to search from is no route reached: a start far off is an approach again, as at a tap)
-    this.reached = !!place;
+    // (the route reached is the hike's, kept with it: a place too old to search from is no new walk to the trailhead)
+    this.reached = !!place || resumed?.r === true;
     this.approach = false;
     this.saved = resumed;
     this.hiking = true;
@@ -350,9 +350,10 @@ export class Live {
   /** The place kept for a relaunch: every 10 m along, a turn, a minute, or now (`force`: the page hiding). */
   private save(d: number, dir: 1 | -1, t: number, force = false): void {
     const s = this.saved;
-    if (!force && s && Math.abs(s.d - d) < 10 && s.dir === dir && t - s.t < 60_000) return;
-    this.saved = { d, dir, t };
-    writeHike({ slug: this.slug(), d, dir, t, ...(this.began && { s: this.began }) }, this.kv);
+    const r = this.reached;
+    if (!force && s && Math.abs(s.d - d) < 10 && s.dir === dir && !!s.r === r && t - s.t < 60_000) return;
+    this.saved = { d, dir, t, r };
+    writeHike({ slug: this.slug(), d, dir, t, ...(this.began && { s: this.began }), ...(r && { r: true as const }) }, this.kv);
   }
 
   private onFix(w: LocWatch): void {
@@ -365,18 +366,18 @@ export class Live {
     if (denied && !this.hiking) this.cam = 'off';
     if (!w.fix || w.stale) return;
     this.lost = null;
-    this.held = false;
     this.compass.place(w.fix.lat, w.fix.lon);
     const m = this.matcher;
     if (!this.hiking || !this.prep() || !m) return;
     const t = w.at || Date.now();
     this.now = t;
-    const { at, g } = m.fix({ lon: w.fix.lon, lat: w.fix.lat, acc: w.fix.acc, t });
+    const { at, g, placed } = m.fix({ lon: w.fix.lon, lat: w.fix.lat, acc: w.fix.acc, t });
     this.at = at;
-    if (at) this.save(at.d, m.dir, t);
-    const on = w.fix.acc <= OFF.worstAcc && g.dist <= Math.max(OFF.minM, OFF.accK * w.fix.acc);
-    // (the route reached: the count from the walk to it starts again, so 40 m from it is no alert)
+    // (the route reached, by a fix of 50 m or better on it: the count from the walk to it starts again, so 40 m from
+    // it is no alert)
+    const on = w.fix.acc <= OFF.minM && g.dist <= Math.max(OFF.minM, OFF.accK * w.fix.acc);
     if (on && !this.reached) ((this.reached = true), this.offr.reset());
+    if (at) this.save(at.d, m.dir, t);
     // a start far off (the drive, the station): a neutral note till the route is reached
     if (!this.reached && w.fix.acc <= OFF.worstAcc && g.dist > OFF.farM) this.approach = true;
     if (this.approach && !this.reached) {
@@ -388,6 +389,9 @@ export class Live {
       if (ev === 'off' && this.reached) count('act:hike.offroute');
       if (ev === 'back') this.flash('back', 4000);
     }
+    // (held from a lock: let go by a fix the matcher placed, or one that keeps or puts it off the route; a refused or
+    // poor one says nothing of where the hiker is)
+    if (placed || this.offr.off) this.held = false;
     this.findJunction();
   }
 

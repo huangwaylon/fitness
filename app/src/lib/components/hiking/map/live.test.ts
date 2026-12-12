@@ -258,7 +258,7 @@ describe('the live map', () => {
     expect(p.live.at!.d).toBeCloseTo(1400, -1);
     p.live.visible(false);
     const kept = JSON.parse(kv.m.get(DEVICE.hikeNow)!);
-    expect(Object.keys(kept).sort()).toEqual(['d', 'dir', 's', 'slug', 't']);
+    expect(Object.keys(kept).sort()).toEqual(['d', 'dir', 'r', 's', 'slug', 't']);
     expect(kept).toMatchObject({ slug: 'oab', dir: 1, s: Date.UTC(2026, 10, 22, 0, 0) });
     // a new page (the app relaunched two minutes on), the same trail
     vi.advanceTimersByTime(120_000);
@@ -362,6 +362,46 @@ describe('the live map', () => {
     vi.advanceTimersByTime(20_000);
     q.live.visible(true);
     expect(q.live.slot).toBe('off');
+  });
+
+  it('back from a lock, a fix the matcher refuses (150 m accurate, or good but off the route) keeps the pre-lock card and arrival hidden (H2-02); a placed one shows them', () => {
+    const track = toTrack(readFileSync(join(import.meta.dirname, '../../../../../e2e/fixtures/hiking/tiny.gpx'), 'utf8'));
+    const net = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../e2e/fixtures/hiking/tiny-net.json'), 'utf8')) as NetFile;
+    const p = phone({ prep: prepare(track) });
+    p.live.setNet(net);
+    p.live.startHike();
+    p.at({ lat: 35.0045, lon: 139.0001 });
+    expect(p.live.slot).toBe('fork');
+    p.live.visible(false);
+    vi.advanceTimersByTime(30 * 60_000);
+    p.live.visible(true);
+    p.at({ lat: 35.001, lon: 139.0001 }, 150, 2_000);
+    expect([p.live.held, p.live.slot, p.live.junction, p.live.strip!.eta]).toEqual([true, null, null, null]);
+    p.at({ lat: 35.0045, lon: 139.003 }, 20, 2_000);
+    expect([p.live.held, p.live.slot, p.live.strip!.eta]).toEqual([true, null, null]);
+    p.at({ lat: 35.0046, lon: 139.0001 }, 8, 2_000);
+    expect(p.live.held).toBe(false);
+    expect(p.live.strip!.eta).not.toBeNull();
+  });
+
+  it('resumed after the kept place expired, the route reached earlier in the hike (H2-03): off it, the alert, not the walk-to-the-route note', () => {
+    const kv = mem();
+    kv.setItem(DEVICE.hikeNow, JSON.stringify({ slug: 'oab', d: 1400, dir: 1, t: Date.now() - 11 * 3_600_000, r: true }));
+    const p = phone({ kv });
+    p.live.resumeHike();
+    for (let i = 0; i < 5; i++) p.at(north(500, 200 + i * 5));
+    expect(p.live.off).toMatchObject({ approach: false });
+    expect(p.live.slot).toBe('off');
+  });
+
+  it('walking 250 m to the trailhead (H2-05): one coarse fix (95 m accurate, 180 m off) is no arrival on the route: still the note, never the alert', () => {
+    const p = phone();
+    p.live.startHike();
+    for (let i = 0; i < 4; i++) p.at(north(0, 260 - i * 5));
+    expect(p.live.slot).toBe('toRoute');
+    p.at(north(0, 180), 95);
+    for (let i = 0; i < 4; i++) p.at(north(0, 235 - i * 5));
+    expect(p.live.slot).toBe('toRoute');
   });
 
   it("a poor fix after the summit moves nothing: a cell fix there, then on the way up again", () => {
