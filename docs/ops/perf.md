@@ -59,6 +59,7 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   `swi`, `chunkEnd`; `perf.sheet`; `app.show`).
 - **Sheets**: perf-sheets.ts at the `probes` git tag. **The relay**: `npm run latency` (~20 ms from Tokyo), `npm run
   smoke`. The record's size: [backend](../backend.md#the-record) "Snapshot size".
+- Launch at scale (on demand, never asserts): `LAUNCH_SCALE=1 SCALE=3 ZZ_OUT=/tmp/x.jsonl npx playwright test zz-scale-probe --project webkit --workers 1`: a first launch and good/LTE/lie-fi relaunches on a record SCALE× the live one (scripts/scale-rows.ts), a JSON line each; its proxy is HTTP/1.1, so LTE first launches read slow.
 - **Traps**: headless Chromium compiles shaders in software (`--use-angle=metal --enable-gpu --ignore-gpu-blocklist`);
   test mode's shader checks add ~350 ms (measure with `&checks=0`); the island as seen is `perf.boot`'s `shown`.
 
