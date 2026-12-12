@@ -337,11 +337,11 @@ describe('off the route, poor accuracy (H-04): a fix plainly off counts whatever
     const q = new OffRoute();
     for (let i = 0; i < 60; i++) q.update(i % 20 === 0 ? 120 : 110, i % 20 === 0 ? 10 : 60, i * 5_000);
     expect(q.off).toBe(false);
-    // really off (54 m, 4 fixes over 20 s), then back on the trail 36–45 m from the line: cleared, not stuck
+    // really off (54 m, 4 fixes over 20 s), then back on the trail 32–40 m from the line: cleared, not stuck
     const p = new OffRoute();
     for (let t = 0; t <= 20_000; t += 5_000) p.update(54, 15, t);
     expect(p.off).toBe(true);
-    const ev = [25_000, 30_000, 35_000, 40_000, 45_000].map((t, k) => p.update(36 + k * 2, 15, t));
+    const ev = [25_000, 30_000, 35_000, 40_000, 45_000].map((t, k) => p.update(32 + k * 2, 15, t));
     expect(ev.filter(Boolean)).toEqual(['back']);
     expect(p.off).toBe(false);
   });
@@ -349,7 +349,8 @@ describe('off the route, poor accuracy (H-04): a fix plainly off counts whatever
 
 describe('off the route, third pass (H3-01, H3-02): a poorer fix still far off never clears the banner; sparse good fixes still raise it', () => {
   it('off at 300 m, then held 45–150 m off as the accuracy degrades into the trees: never back, for 10 min', () => {
-    for (const [dist, acc] of [[150, 100], [140, 95], [110, 62], [100, 50], [80, 40], [60, 30], [120, 70]]) {
+    // (45 m at 20 m (H4-01): a hiker truly 55–70 m off reports that now and then; only fixes within 40 m count back)
+    for (const [dist, acc] of [[150, 100], [140, 95], [110, 62], [100, 50], [80, 40], [60, 30], [120, 70], [45, 20], [42, 10]]) {
       const o = new OffRoute();
       for (let t = 0; t <= 30_000; t += 5_000) o.update(300, 10, t);
       expect(o.off).toBe(true);

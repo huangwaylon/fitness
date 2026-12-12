@@ -203,10 +203,10 @@ export class Matcher {
  *  near edge, whatever the accuracy. On, restarting the count: at 50 m or better whatever is not plainly off (45 m at
  *  10 m), at 50–100 m within `poorK` × the accuracy. In between (110 m off at 60 m: under trees the accuracy flips
  *  10/60 m, so a poor fix never wipes the good ones' count) neither. Back under 30 m at 100 m or better, or by the same
- *  count of fixes within 50 m at 100 m or better (a trail 30–50 m beside the drawn line never keeps it up). Over
- *  `farM` from the route before ever on it: no place on it yet, and an approach (live.svelte.ts: a neutral note, not
- *  the alert). */
-export const OFF = { minM: 50, accK: 2, fixes: 3, ms: 20_000, winMs: 120_000, poorK: 1.8, backM: 30, worstAcc: 100, farM: 1000 } as const;
+ *  count of fixes within `nearM` (40 m) at 100 m or better (a trail 30–40 m beside the drawn line never keeps it up;
+ *  a false "back" is the worse error, so 40–50 m keeps it). Over `farM` from the route before ever on it: no place on
+ *  it yet, and an approach (live.svelte.ts: a neutral note, not the alert). */
+export const OFF = { minM: 50, accK: 2, fixes: 3, ms: 20_000, winMs: 120_000, poorK: 1.8, nearM: 40, backM: 30, worstAcc: 100, farM: 1000 } as const;
 
 export class OffRoute {
   off = false;
@@ -218,9 +218,9 @@ export class OffRoute {
     const good = acc <= OFF.worstAcc;
     const on = good && dist <= (acc <= OFF.minM ? Math.max(OFF.minM, OFF.accK * acc) : OFF.poorK * acc);
     const out = dist - acc > OFF.minM || (good && dist > Math.max(OFF.minM, OFF.accK * acc));
-    // (while off, only a fix within 50 m counts toward back: one 150 m off at 100 m accuracy is "on" for the count up,
-    // never evidence of being back)
-    const near = good && dist <= OFF.minM;
+    // (while off, only a fix within 40 m counts toward back: one 150 m off at 100 m accuracy is "on" for the count up,
+    // never evidence of being back, and one at 45 m comes now and then from a hiker truly 55–70 m off)
+    const near = good && dist <= OFF.nearM;
     if (this.off ? out : on) return ((this.hits = []), null);
     if (this.off && good && dist < OFF.backM) return (this.reset(), 'back');
     if (!(this.off ? near : out)) return null;

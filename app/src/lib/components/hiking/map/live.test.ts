@@ -436,13 +436,33 @@ describe('the live map', () => {
     // a 1 km cell fix: no banner worked out from it, the place still held
     p.at(north(2000, 900), 1000, 2_000);
     expect([p.live.held, p.live.off, p.live.slot]).toEqual([true, null, null]);
-    for (let i = 0; i < 6; i++) p.at(north(2000, 900), 300, 15_000);
+    // (300 m-accurate fixes 300 m off: the route within their circle, so they tell nothing)
+    for (let i = 0; i < 6; i++) p.at(north(2000, 300), 300, 15_000);
     expect(p.live.slot).toBe('lost');
     expect(p.live.lost).toBeGreaterThanOrEqual(31);
     // a good fix, still off: the alert again, worked out from it
     p.at(north(300, 200), 10, 2_000);
     expect([p.live.held, p.live.lost, p.live.slot]).toEqual([false, null, 'off']);
     expect(p.live.off!.n).toBe(200);
+  });
+
+  it('back from a lock, 150 m-accurate fixes 600 m off (H4-02: the whole circle over 50 m off): the alert, its distance the circle\'s near edge', () => {
+    const p = phone({ prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(i * 10), 8);
+    p.live.visible(false);
+    vi.advanceTimersByTime(20 * 60_000);
+    p.live.visible(true);
+    const seen = new Set<string | null>();
+    for (let s = 0; s < 40; s++) (p.at(north(1500, 600), 150, 1000), seen.add(p.live.slot));
+    expect([p.live.held, p.live.slot, p.live.off!.n]).toEqual([false, 'off', 450]);
+    expect(seen.has('lost')).toBe(false);
+    // not held: the same fixes, the same distance (never a coarse fix's own 600 m)
+    const q = phone({ prep: path([[0, 0], [0, 5000]]) });
+    q.live.startHike();
+    for (let i = 0; i < 5; i++) q.at(north(i * 10), 8);
+    for (let s = 0; s < 40; s++) q.at(north(1500, 600), 150, 1000);
+    expect([q.live.slot, q.live.off!.n]).toEqual(['off', 450]);
   });
 
   it("a poor fix after the summit moves nothing: a cell fix there, then on the way up again", () => {

@@ -389,14 +389,15 @@ export class Live {
     else {
       // (off before the route was ever reached, 50 m to 1 km from it: the walk to the trailhead, the same neutral note)
       const ev = this.offr.update(g.dist, acc, t);
-      if (this.offr.off) off = { n: Math.max(10, Math.round(g.dist / 10) * 10), line, approach: !this.reached };
+      // (a fix worse than 100 m: its accuracy circle's near edge, never its own distance)
+      if (this.offr.off) off = { n: Math.max(10, Math.round((good ? g.dist : g.dist - acc) / 10) * 10), line, approach: !this.reached };
       if (ev === 'off' && this.reached) count('act:hike.offroute');
       if (ev === 'back') this.flash('back', 4000);
     }
-    // (a fix telling where the hiker is: placed on the route, or 100 m or better and off it. Held from a lock, only such
-    // a one lets go; till then a poor one shows nothing worked out from it, and after the minute's grace the slot says
-    // the place is old)
-    if (placed || (good && this.offr.off)) ((this.held = false), (this.toldAt = t));
+    // (a fix telling where the hiker is: placed on the route, or off it at 100 m or better or with its whole accuracy
+    // circle over 50 m off. Held from a lock, only such a one lets go; till then a poor one shows nothing worked out
+    // from it, and after the minute's grace the slot says the place is old)
+    if (placed || (this.offr.off && (good || g.dist - acc > OFF.minM))) ((this.held = false), (this.toldAt = t));
     if (!this.held) this.lost = null;
     this.off = this.held ? null : off;
     this.findJunction();
