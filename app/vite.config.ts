@@ -7,7 +7,8 @@ import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { GYM_ORIGIN, ITS_ORIGIN, RELAY_ORIGIN, RELAY_SOCKET } from './src/lib/config/origins.ts';
-import { carried, contentHash, precachable } from './src/service-worker/caches.ts';
+import { contentHash } from './src/service-worker/caches.ts';
+import { carried, precachable } from './src/service-worker/paths.ts';
 import { basisModuleCode } from './src/lib/components/world3d/basisModule.ts';
 import { catalogNameKeys, pack, packRefs, tentCodes, tentNameKeys } from './src/lib/packedKeys.ts';
 import { encodeLine } from './src/lib/travel/polyline.ts';
@@ -231,7 +232,7 @@ const preloadSkipLoaded = (): Plugin => {
   };
 };
 
-/** The service worker's `$app/manifest` carries only what it precaches (service-worker/caches.ts precachable): Kit's
+/** The service worker's `$app/manifest` carries only what it precaches (service-worker/paths.ts precachable): Kit's
  *  lists every file of the build (~11,700: the art, the rooms, the fonts' subsets), which the worker filtered as it
  *  started, 560 KB of script (56 KB gzipped) fetched with each update check that finds a deploy. The lists are Kit's
  *  defines, set on the worker's environment just before its build; its manifest module names them, and here they're

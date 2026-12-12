@@ -16,7 +16,7 @@ import { week } from '#lib/store/week.svelte.ts';
 import { opClock } from '#lib/store/world.svelte.ts';
 import { picQueue } from '#lib/sync/picQueue.ts';
 import { count } from '#lib/sync/log.ts';
-import { HIKE_PHOTO_PENDING } from '../../../service-worker/caches.ts';
+import { HIKE_PHOTO_PENDING } from '../../../service-worker/paths.ts';
 
 const EMPTY: readonly HikePicEntry[] = [];
 const NO_COVERS: readonly HikeCoverOp[] = [];

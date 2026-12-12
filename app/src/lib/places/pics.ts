@@ -1,7 +1,7 @@
 // A saved place's photo tokens (docs/places.md "Details"): `GET /places/pics?id=` with the phone's key (the relay's
 // details: ≤ PICS_MAX (10) lh3 links a place, out of /places's payload), asked when its card opens (or a row is pressed), kept
 // for the session (an answer per place; a failure isn't kept: the next open asks again). The images themselves come
-// from Google's lh3 (contract picUrl), cached on view by the service worker (caches.ts isPlacePic).
+// from Google's lh3 (contract picUrl), cached on view by the service worker (paths.ts isPlacePic).
 import { picsOf } from '../contract/places.ts';
 import { keyed } from '../keyed.ts';
 import { getKey } from '../sync/storage.ts';

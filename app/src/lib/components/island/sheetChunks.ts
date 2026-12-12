@@ -50,7 +50,7 @@ const CHUNKS = {
 } satisfies Record<string, () => Promise<unknown>>;
 export type SheetChunk = keyof typeof CHUNKS;
 
-/** The sheets whose chunks are kept on first use, not precached (service-worker/caches.ts carried): offline, maybe
+/** The sheets whose chunks are kept on first use, not precached (service-worker/paths.ts carried): offline, maybe
  *  not here yet, and a failed fetch Safari keeps. */
 const CARRIED: ReadonlySet<SheetChunk> = new Set(['wedding', 'money', 'places', 'calendar']);
 

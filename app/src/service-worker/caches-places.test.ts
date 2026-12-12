@@ -1,4 +1,4 @@
-// 保存した場所's photos in the service worker (Google's lh3 links: caches.ts isPlacePic, placePicFetch): kept on view in
+// 保存した場所's photos in the service worker (Google's lh3 links: paths.ts isPlacePic, placePicFetch): kept on view in
 // a store of their own (blobCache placePic), bounded on their own, offline with none kept a quiet 504.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';

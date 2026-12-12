@@ -6,7 +6,7 @@
 // record says `done: false` (「一部のみ」, a retry). The plan's own files (a trail's net file) go into the same area
 // under their URL, asked again as the tiles are; the worker answers them from there when it has no other copy
 // (index.ts). Pure but for the injected fetch and the store (save.test.ts runs it on fake-indexeddb).
-import { OPENFREEMAP, SAVE_HEADER, tileKey } from '../../service-worker/caches.ts';
+import { OPENFREEMAP, SAVE_HEADER, tileKey } from '../../service-worker/paths.ts';
 import type { Plan, Source } from './plan.ts';
 import { areaRec, deleteArea, dropFiles, putArea, putFile, type AreaRec } from './store.ts';
 import type { L } from '#lib/contract/pack.ts';

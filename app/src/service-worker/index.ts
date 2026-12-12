@@ -42,7 +42,7 @@ function island(): void {
    *  not hang the launch: after this an older version's cached shell opens, if there is one. */
   const NAV_TIMEOUT_MS = 3000;
 
-  // Precache built JS/CSS + static files (caches.ts precachable): the app's fonts (the map's slices cached on first
+  // Precache built JS/CSS + static files (paths.ts precachable): the app's fonts (the map's slices cached on first
   // use); the art and audio manifests are bundled into the JS (lib/art.ts, lib/sound/manifest.ts), so
   // their files are never fetched. Villager art: ART_FILES. Audio (~14 MB of hourly music, off by default) is
   // never precached: AUDIO_CACHE. Nor the maps' MapLibre (its chunk, worker and CSS, the engines) and the features:
@@ -184,7 +184,7 @@ function island(): void {
   const placePicUsed = boundedCache(PLACE_PIC_FILES, '__place-pic-index', (idx, now) => placePicEvict(idx, now));
   const ownPhotoUsed = boundedCache(OWN_PHOTO_CACHE, '__own-photo-index', (idx) => ownPhotoEvict(idx));
 
-  /** A map tile (its key: caches.ts tileKey): the saved areas' first (never revalidated: an area keeps the build it was
+  /** A map tile (its key: paths.ts tileKey): the saved areas' first (never revalidated: an area keeps the build it was
    *  saved at, outside the seen tiles' bound), then the seen tiles, else the network (kept after). The one place a tile
    *  is looked up. The page's own fetch of a tile to save (SAVE_HEADER) skips both: caches.ts saveFetch. */
   async function serveTile(event: FetchEvent, key: string): Promise<Response> {

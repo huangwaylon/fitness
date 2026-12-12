@@ -3,7 +3,7 @@
 // kind, the rating and its count, the hours — and the descriptions, as two
 // tables built once per list (detTables). kinds.ts's table and romaji.ts's gazetteer are hashed build assets
 // (`new URL(…, import.meta.url)`), never in the first load nor precached (the worker carries them once used:
-// service-worker/caches.ts isFeatureChunk), fetched with the list's idle prefetch or the sheet's opening (loadLexicon).
+// service-worker/paths.ts isFeatureChunk), fetched with the list's idle prefetch or the sheet's opening (loadLexicon).
 // Pure but for those fetches.
 import { quiet } from '#lib/quiet.ts';
 import type { Period, PlaceDet } from '../contract/places.ts';

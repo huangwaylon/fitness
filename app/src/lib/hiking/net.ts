@@ -1,6 +1,6 @@
 // トレイル's reference trails (docs/hiking.md "Reference trails"): OpenStreetMap's paths around a Japan trail, one file a
 // trail, static/hiking/net/<slug>.json (scripts/hiking-net.ts; ODbL, static/hiking/net/LICENSE). Not precached: fetched
-// as the trail's map opens (load.ts loadNet), kept by the worker once seen (caches.ts isGuidePhoto) and in a trail's
+// as the trail's map opens (load.ts loadNet), kept by the worker once seen (paths.ts isGuidePhoto) and in a trail's
 // offline save (offline/plan.ts planTrail). Pure (the script builds with it): parseNet takes nothing it doesn't expect,
 // anything off is null (the map draws no layer).
 import type { TrackFile } from './types.ts';

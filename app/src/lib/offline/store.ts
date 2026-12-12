@@ -2,7 +2,7 @@
 // the page writes them (save.ts), the worker answers a tile or a plan's file from them first (service-worker/index.ts
 // serveTile: savedFile); IndexedDB, not the Cache API, whose cold first call costs by the origin's total entries (an
 // OpenFreeMap trip is up to 3,000 tiles). One database of its own (never blobCache's 'island-files': its upgrade drops a store it doesn't list):
-//   files  {a, u, b, t, v, n}: area id, the tile's key (caches.ts tileKey) or the file's URL, the body (an ArrayBuffer:
+//   files  {a, u, b, t, v, n}: area id, the tile's key (paths.ts tileKey) or the file's URL, the body (an ArrayBuffer:
 //          WebKit refuses a Blob in a private or ephemeral session's IndexedDB, a buffer it keeps), its type, the
 //          OpenFreeMap build it is (null: an unversioned source), its bytes; keyed [a, u], indexed by u (any area's copy
 //          answers: an area keeps the build it was saved at, either is a right tile)
@@ -174,7 +174,7 @@ async function flush(): Promise<void> {
   }
 }
 
-/** The saved copy of a tile (its caches.ts tileKey) or a plan's file (its URL), from any area; undefined: none. */
+/** The saved copy of a tile (its paths.ts tileKey) or a plan's file (its URL), from any area; undefined: none. */
 export async function savedFile(key: string): Promise<Response | undefined> {
   const r = await new Promise<FileRow | undefined>((ok) => {
     const q = asks.get(key);

@@ -1,5 +1,5 @@
 // A trail's track by its slug (docs/hiking.md "Data"): static/hiking/tracks/<slug>.json (scripts/hiking-tracks.ts),
-// fetched as its view opens; the service worker precaches them all (caches.ts precachable), so it reads offline.
+// fetched as its view opens; the service worker precaches them all (paths.ts precachable), so it reads offline.
 // Its reference trails (net.ts, a Japan trail's): fetched as its map opens, never precached. A failure is counted
 // (`swallow:hike.track` / `hike.net`, the trail never named); a net file the host hasn't (404: a US trail) is none.
 import type { TrackFile } from './types.ts';

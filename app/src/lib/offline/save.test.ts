@@ -3,7 +3,7 @@
 // before 12-10 (its own Cache API cache) moved over.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { SAVE_HEADER } from '../../service-worker/caches.ts';
+import { SAVE_HEADER } from '../../service-worker/paths.ts';
 import type { Plan } from './plan.ts';
 import { saveArea, TILEJSON_URL, type SaveDeps } from './save.ts';
 import { areaRec, configureOffline, deleteArea, savedFile } from './store.ts';
