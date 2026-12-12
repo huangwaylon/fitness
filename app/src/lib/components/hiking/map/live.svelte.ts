@@ -61,6 +61,8 @@ export class Live {
   /** Back on screen with the last fix older than LOST_MS (a lock, the app in the background): what was worked out from
    *  it (the fork card, the off banner, the arrival) not shown till a fresh fix placed on the route or off it. */
   held = $state(false);
+  /** (when the last fix that told where the hiker is came: placed on the route, or good and off it) */
+  private toldAt = 0;
   now = $state(Date.now());
   wake = $state(false);
   wakeOk = $state(false);
@@ -283,10 +285,11 @@ export class Live {
     if (!want) this.lost = null;
   }
 
-  /** No fix for LOST_MS (counted from the last, or from the return on screen): the dot stale, `now` on (the strip's
+  /** No fix for LOST_MS (counted from the last, or from the return on screen; while `held`, from the last fix that
+   *  told where the hiker is, so poor fixes coming in still say so): the dot stale, `now` on (the strip's
    *  arrival from the last place, at this time), `lost` the minutes since the fix. */
   private checkLost(): void {
-    const t = Date.now(), last = this.watch.at;
+    const t = Date.now(), last = this.held ? this.toldAt || this.watch.at : this.watch.at;
     if (!this.hiking || !this.fix || !last || t - Math.max(last, this.shownAt) <= LOST_MS) return;
     if (!this.fix.stale) this.fix = { ...this.fix, stale: true };
     this.now = Math.max(this.now, t);
@@ -365,33 +368,37 @@ export class Live {
     // (refused: the camera off, so the disc's next tap asks again, not 現在地オフ; hike mode's loop never goes off)
     if (denied && !this.hiking) this.cam = 'off';
     if (!w.fix || w.stale) return;
-    this.lost = null;
     this.compass.place(w.fix.lat, w.fix.lon);
     const m = this.matcher;
-    if (!this.hiking || !this.prep() || !m) return;
+    if (!this.hiking || !this.prep() || !m) return void (this.lost = null);
     const t = w.at || Date.now();
     this.now = t;
     const { at, g, placed } = m.fix({ lon: w.fix.lon, lat: w.fix.lat, acc: w.fix.acc, t });
     this.at = at;
-    // (the route reached, by a fix of 50 m or better on it: the count from the walk to it starts again, so 40 m from
-    // it is no alert)
-    const on = w.fix.acc <= OFF.minM && g.dist <= Math.max(OFF.minM, OFF.accK * w.fix.acc);
+    // (the route reached, by a fix plainly on it: its whole accuracy circle within 100 m, or within max(50 m, 2 ×
+    // accuracy) at 50 m or better; the count from the walk to it starts again, so 40 m from it is no alert)
+    const acc = w.fix.acc, good = acc <= OFF.worstAcc;
+    const on = good && (g.dist + acc <= 2 * OFF.minM || (acc <= OFF.minM && g.dist <= Math.max(OFF.minM, OFF.accK * acc)));
     if (on && !this.reached) ((this.reached = true), this.offr.reset());
     if (at) this.save(at.d, m.dir, t);
     // a start far off (the drive, the station): a neutral note till the route is reached
     if (!this.reached && w.fix.acc <= OFF.worstAcc && g.dist > OFF.farM) this.approach = true;
-    if (this.approach && !this.reached) {
-      this.off = { n: Math.round(g.dist / 10) * 10, line: [{ lon: w.fix.lon, lat: w.fix.lat }, { lon: g.lon, lat: g.lat }], approach: true };
-    } else {
+    const line: [Fix, Fix] = [{ lon: w.fix.lon, lat: w.fix.lat }, { lon: g.lon, lat: g.lat }];
+    let off: typeof this.off = null;
+    if (this.approach && !this.reached) off = { n: Math.round(g.dist / 10) * 10, line, approach: true };
+    else {
       // (off before the route was ever reached, 50 m to 1 km from it: the walk to the trailhead, the same neutral note)
-      const ev = this.offr.update(g.dist, w.fix.acc, t);
-      this.off = this.offr.off ? { n: Math.max(10, Math.round(g.dist / 10) * 10), line: [{ lon: w.fix.lon, lat: w.fix.lat }, { lon: g.lon, lat: g.lat }], approach: !this.reached } : null;
+      const ev = this.offr.update(g.dist, acc, t);
+      if (this.offr.off) off = { n: Math.max(10, Math.round(g.dist / 10) * 10), line, approach: !this.reached };
       if (ev === 'off' && this.reached) count('act:hike.offroute');
       if (ev === 'back') this.flash('back', 4000);
     }
-    // (held from a lock: let go by a fix the matcher placed, or one that keeps or puts it off the route; a refused or
-    // poor one says nothing of where the hiker is)
-    if (placed || this.offr.off) this.held = false;
+    // (a fix telling where the hiker is: placed on the route, or 100 m or better and off it. Held from a lock, only such
+    // a one lets go; till then a poor one shows nothing worked out from it, and after the minute's grace the slot says
+    // the place is old)
+    if (placed || (good && this.offr.off)) ((this.held = false), (this.toldAt = t));
+    if (!this.held) this.lost = null;
+    this.off = this.held ? null : off;
     this.findJunction();
   }
 

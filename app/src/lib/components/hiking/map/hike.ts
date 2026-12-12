@@ -196,15 +196,16 @@ export class Matcher {
   }
 }
 
-/** The off-route banner's rules (spec R4): off after ≥ 3 fixes plainly off within `winMs` spanning ≥ 20 s (a count
- *  older than that expires: lone spikes minutes apart never add up). Plainly off: beyond max(50 m, 2 × accuracy) at 100 m
- *  or better, or over 50 m even from the accuracy circle's near edge, whatever the accuracy. On, restarting the count:
- *  at 50 m or better whatever is not plainly off (45 m at 10 m), at 50–100 m within `poorK` × the accuracy. In between
- *  (110 m off at 60 m: under trees the accuracy flips 10/60 m, so a poor fix never wipes the good ones' count) neither.
- *  Back under 30 m at 100 m or better, or by the same count of fixes on (a trail 30–50 m beside the drawn line never
- *  keeps it up). Over `farM` from the route before ever on it: no place on it yet, and an approach (live.svelte.ts: a
- *  neutral note, not the alert). */
-export const OFF = { minM: 50, accK: 2, fixes: 3, ms: 20_000, winMs: 40_000, poorK: 1.8, backM: 30, worstAcc: 100, farM: 1000 } as const;
+/** The off-route banner's rules (spec R4): off after ≥ 3 fixes plainly off within `winMs` (2 min) spanning ≥ 20 s
+ *  (a count older than that expires: lone spikes minutes apart never add up; good fixes a minute apart still raise
+ *  it). Plainly off: beyond max(50 m, 2 × accuracy) at 100 m or better, or over 50 m even from the accuracy circle's
+ *  near edge, whatever the accuracy. On, restarting the count: at 50 m or better whatever is not plainly off (45 m at
+ *  10 m), at 50–100 m within `poorK` × the accuracy. In between (110 m off at 60 m: under trees the accuracy flips
+ *  10/60 m, so a poor fix never wipes the good ones' count) neither. Back under 30 m at 100 m or better, or by the same
+ *  count of fixes within 50 m at 100 m or better (a trail 30–50 m beside the drawn line never keeps it up). Over
+ *  `farM` from the route before ever on it: no place on it yet, and an approach (live.svelte.ts: a neutral note, not
+ *  the alert). */
+export const OFF = { minM: 50, accK: 2, fixes: 3, ms: 20_000, winMs: 120_000, poorK: 1.8, backM: 30, worstAcc: 100, farM: 1000 } as const;
 
 export class OffRoute {
   off = false;
@@ -216,9 +217,12 @@ export class OffRoute {
     const good = acc <= OFF.worstAcc;
     const on = good && dist <= (acc <= OFF.minM ? Math.max(OFF.minM, OFF.accK * acc) : OFF.poorK * acc);
     const out = dist - acc > OFF.minM || (good && dist > Math.max(OFF.minM, OFF.accK * acc));
+    // (while off, only a fix within 50 m counts toward back: one 150 m off at 100 m accuracy is "on" for the count up,
+    // never evidence of being back)
+    const near = good && dist <= OFF.minM;
     if (this.off ? out : on) return ((this.hits = []), null);
     if (this.off && good && dist < OFF.backM) return (this.reset(), 'back');
-    if (!(this.off ? on : out)) return null;
+    if (!(this.off ? near : out)) return null;
     this.hits = this.hits.filter((h) => t - h <= OFF.winMs);
     this.hits.push(t);
     if (this.hits.length < OFF.fixes || t - this.hits[0] < OFF.ms) return null;

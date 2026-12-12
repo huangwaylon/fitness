@@ -347,6 +347,35 @@ describe('off the route, poor accuracy (H-04): a fix plainly off counts whatever
   });
 });
 
+describe('off the route, third pass (H3-01, H3-02): a poorer fix still far off never clears the banner; sparse good fixes still raise it', () => {
+  it('off at 300 m, then held 45–150 m off as the accuracy degrades into the trees: never back, for 10 min', () => {
+    for (const [dist, acc] of [[150, 100], [140, 95], [110, 62], [100, 50], [80, 40], [60, 30], [120, 70]]) {
+      const o = new OffRoute();
+      for (let t = 0; t <= 30_000; t += 5_000) o.update(300, 10, t);
+      expect(o.off).toBe(true);
+      const ev: (string | null)[] = [];
+      for (let t = 35_000; t <= 635_000; t += 5_000) ev.push(o.update(dist, acc, t));
+      expect([dist, acc, ev.filter(Boolean)]).toEqual([dist, acc, []]);
+      expect(o.off).toBe(true);
+    }
+  });
+
+  it('150 m off with a good fix only every 21–60 s among 120 m ones, or 200 m off with a fix every 25–30 s: off within two minutes', () => {
+    for (const N of [21, 25, 30, 60]) {
+      const o = new OffRoute();
+      let at: number | null = null;
+      for (let s = 0; s < 600 && at === null; s++) if (o.update(150, s % N === 0 ? 30 : 120, s * 1000) === 'off') at = s;
+      expect([N, at]).toEqual([N, 2 * N]);
+    }
+    for (const N of [25, 30]) {
+      const o = new OffRoute();
+      let at: number | null = null;
+      for (let s = 0; s < 600 && at === null; s += N) if (o.update(200, 20, s * 1000) === 'off') at = s;
+      expect([N, at]).toEqual([N, 2 * N]);
+    }
+  });
+});
+
 describe('the strip: standard time, climb left, the ETA', () => {
   it("standardMin: a walked record's 標準タイム, else the trail's time (a range's longer end)", () => {
     expect(standardMin({ time: '3 h 17 min' })).toBe(197);

@@ -404,6 +404,47 @@ describe('the live map', () => {
     expect(p.live.slot).toBe('toRoute');
   });
 
+  it('a gorge where no fix is better than 55 m (H3-03): on the route 10 min, then 320 m down a wrong path: the alert, not the walk-to-the-route note', () => {
+    const p = phone({ prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 60; i++) p.at(north(i * 10, 10), 55 + (i % 4) * 10);
+    for (let i = 0; i < 12; i++) p.at(north(600, 100 + i * 20), 55 + (i % 4) * 10);
+    expect(p.live.off).toMatchObject({ approach: false });
+    expect(p.live.slot).toBe('off');
+  });
+
+  it('off 150 m, then into the forest (100 m accuracy) still 150 m off (H3-01): the alert stays', () => {
+    const p = phone({ prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(i * 10), 8);
+    for (let i = 0; i < 4; i++) p.at(north(100, 150), 10);
+    expect(p.live.slot).toBe('off');
+    const seen = new Set<string | null>();
+    for (let i = 0; i < 30; i++) (p.at(north(100 + i * 3, 150), 100, 5_000), seen.add(p.live.slot));
+    expect([...seen]).toEqual(['off']);
+  });
+
+  it('back from a lock, only fixes worse than 100 m (H3-04): after the minute the slot says the place is old; no banner from such a fix', () => {
+    const p = phone({ prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(i * 10), 8);
+    for (let i = 0; i < 4; i++) p.at(north(100, 150), 10);
+    expect(p.live.slot).toBe('off');
+    p.live.visible(false);
+    vi.advanceTimersByTime(30 * 60_000);
+    p.live.visible(true);
+    // a 1 km cell fix: no banner worked out from it, the place still held
+    p.at(north(2000, 900), 1000, 2_000);
+    expect([p.live.held, p.live.off, p.live.slot]).toEqual([true, null, null]);
+    for (let i = 0; i < 6; i++) p.at(north(2000, 900), 300, 15_000);
+    expect(p.live.slot).toBe('lost');
+    expect(p.live.lost).toBeGreaterThanOrEqual(31);
+    // a good fix, still off: the alert again, worked out from it
+    p.at(north(300, 200), 10, 2_000);
+    expect([p.live.held, p.live.lost, p.live.slot]).toEqual([false, null, 'off']);
+    expect(p.live.off!.n).toBe(200);
+  });
+
   it("a poor fix after the summit moves nothing: a cell fix there, then on the way up again", () => {
     const p = phone();
     p.live.startHike();
