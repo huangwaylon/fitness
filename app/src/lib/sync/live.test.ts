@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIVE_URL, backoff, createLive, deviceId, type Live, type LiveEnv, type LiveStatus } from './live.ts';
 import { bestOffset } from './liveClock.ts';
 import type { KeptOut, OutboxStore, SinceStore } from './liveOutbox.ts';
-import { dayStart, LIVE_REV, LIVE_V, tokyoDayNum, type Relayed } from '../contract/live-protocol.ts';
+import { dayStart, LIVE_REV, LIVE_V, MAX_BYTES, SERVER_BYTES, tokyoDayNum, type Relayed } from '../contract/live-protocol.ts';
 import { configureStorage, LIVE, type KV } from './storage.ts';
 import { ROOM_PROTOCOL, ticketOwner } from '../contract/ticket.ts';
 import { configureLog, count, leaving, log } from './log.ts';
@@ -1337,6 +1337,23 @@ describe('live: rejoins, pages and what it couldn\'t read (2026-11-22)', () => {
     expect(vi.mocked(count).mock.calls.map((c) => c[0])).toEqual(['swallow:live.parse.act', 'swallow:live.parse.json', 'swallow:live.parse.presence']);
     last().drop(1006);
     expect(closes().at(-1)).toMatchObject({ bad: 3 });
+  });
+
+  it('a walk at its largest, as the room relays it (its who and t added: over MAX_BYTES, under SERVER_BYTES), is heard; one unreadable there counted by its kind, not as too big (review R-01)', () => {
+    const heard: unknown[] = [];
+    live.on((m) => heard.push(m));
+    live.start();
+    last().welcome();
+    const via: [number, number][] = [];
+    let walk = { kind: 'walk', to: [100, 200], from: [10, 20], via, s: Date.now(), ms: 4000, who: 'B', t: Date.now() };
+    while (JSON.stringify({ v: 3, ...walk }).length <= MAX_BYTES) via.push([100 + via.length, 200]);
+    walk = { ...walk, via: [...via] };
+    const len = JSON.stringify({ v: 3, ...walk }).length;
+    expect(len > MAX_BYTES && len <= SERVER_BYTES).toBe(true);
+    last().recv(walk);
+    expect(heard).toHaveLength(1);
+    last().recv({ ...walk, kind: 'act', act: 'somethingnew' });
+    expect(vi.mocked(count).mock.calls.map((c) => c[0])).toContain('swallow:live.parse.act');
   });
 
   it('ws.close carries what the socket did since the last: presence sent and heard, sends that went nowhere', () => {

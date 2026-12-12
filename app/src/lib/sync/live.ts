@@ -10,7 +10,7 @@ import { takeWx } from './wx.ts';
 import { LIVE_URL } from './liveUrl.ts';
 import { ROOM_PROTOCOL, TICKET_TTL_MS, makeTicket } from '../contract/ticket.ts';
 import { partnerOf, type Who } from '#lib/types.ts';
-import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt } from '../contract/live-protocol.ts';
+import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, SERVER_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt } from '../contract/live-protocol.ts';
 import { backoffMs } from '../math.ts';
 import { emitter } from '../emitter.ts';
 import { bestOffset, keptOffset } from './liveClock.ts';
@@ -119,7 +119,8 @@ const kindKey = (dir: 's' | 'r', kind: string): keyof SockCounts | null => (kind
 /** A message the protocol couldn't read, by its kind as far as it has one (the counter's token: `swallow:live.parse.<kind>`). */
 function badKind(raw: unknown): string {
   if (typeof raw !== 'string') return 'binary';
-  if (raw.length > MAX_BYTES && !raw.includes('"kind":"replay"')) return 'big';
+  // (a relayed intent is the sender's MAX_BYTES plus the room's who and t: SERVER_BYTES, review R-01)
+  if (raw.length > SERVER_BYTES && !raw.includes('"kind":"replay"')) return 'big';
   try {
     const k = (JSON.parse(raw) as { kind?: unknown } | null)?.kind;
     return typeof k === 'string' && /^[a-z]{1,12}$/.test(k) ? k : 'nokind';
