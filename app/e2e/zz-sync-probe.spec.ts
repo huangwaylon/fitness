@@ -323,7 +323,8 @@ test('2 island actions: a phrase, a high-five, a bench, the pull-up bar, fishing
   await tapLawn(a, 150, slot('bench-mae').z + 90);
   await judge('2.4 both get up and walk off', a, b, t0, 10_000);
   t0 = await pnow(a);
-  try {
+  // (fishing needs the demo's hooks (__fish): a paired phone has none, its cast is 2b's)
+  if (await a.evaluate(() => !!(window as unknown as { __fish?: unknown }).__fish)) try {
     await castIn(a, 'sea');
     await judge('2.5 A casts', a, b, t0, 8000, { who: 'A' });
     const lines = await Promise.all([a, b].map((p) => p.evaluate(() => (window as unknown as { __fish?: { lines(): unknown[] } }).__fish?.lines() ?? null)));
