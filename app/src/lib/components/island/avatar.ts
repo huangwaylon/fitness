@@ -420,14 +420,22 @@ function arrived(id: Villager, kind: PoiKind, left: number, stops?: readonly Sto
 }
 
 /** Two villagers side by side chat (idle life's chat: face each other, a nod, a laugh). */
-function chat(id: Villager, other: Villager) {
+/** @internal (exported for the tests) */
+export function chat(id: Villager, other: Villager) {
   const t = Date.now();
-  actors[id].busyUntil = Math.max(actors[id].busyUntil, t + 3200);
-  actors[other].busyUntil = Math.max(actors[other].busyUntil, t + 3200);
+  actors[id].busyUntil = Math.max(actors[id].busyUntil, t + CHAT_MS);
+  actors[other].busyUntil = Math.max(actors[other].busyUntil, t + CHAT_MS);
   faceToward(id, actors[other].x);
   applyStep(id, { actor: id, motion: 'nod' });
-  later(other, 900, () => (faceToward(other, actors[id].x), applyStep(other, { actor: other, motion: 'laugh' })));
+  const was = actors[other].face;
+  let turned: Facing | null = null;
+  later(other, 900, () => (faceToward(other, actors[id].x), (turned = actors[other].face), applyStep(other, { actor: other, motion: 'laugh' })));
+  // (then as it faced: a chat is this phone's own life, and a phone that didn't see it, hidden then, has the other
+  // facing as its last walk ended; unless something turned or walked it since)
+  later(other, CHAT_MS, () => void (turned && actors[other].face === turned && !actors[other].walking && (actors[other].face = was)));
 }
+/** How long two villagers chat (ms). */
+const CHAT_MS = 3200;
 
 /** A goal met: that person's villager walks to their tree (briskly; no cap, it's an event) as the fruit falls. Returns
  *  the ms until it's there (0: it reacts where it stands). */
