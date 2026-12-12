@@ -13,26 +13,31 @@ export const putFailed = (): void => putFail();
  *  sees !ok (food/cells.ts). */
 export const offlineMiss = (): Response => new Response(null, { status: 504, statusText: 'Gateway Timeout' });
 
-/** A picture's answer, cache first: the kept one (its use marked), else the network's, kept when ok (its size marked),
- *  never an opaque one (its size unknowable, padded by the browser). A refusal (a place link Google retired) passes
- *  through: the card's placeholder; offline with none kept, a quiet 504 (offlineMiss). 保存した場所's photos. */
-export async function placePicFetch(req: Request, cache: Pick<Cache, 'match' | 'put'>, net: (r: Request) => Promise<Response>, after: (p: Promise<unknown>) => void, used?: (url: string, bytes?: number) => void): Promise<Response> {
+/** A place photo's answer (保存した場所's), cache first: the kept one (its use marked), else the network's, kept when ok as
+ *  it came (its size marked), never an opaque one (its size unknowable, padded by the browser). A refusal (a link
+ *  Google retired) passes through: the card's placeholder; offline with none kept, a quiet 504 (offlineMiss). */
+export function placePicFetch(req: Request, cache: Pick<Cache, 'match' | 'put'>, net: (r: Request) => Promise<Response>, after: (p: Promise<unknown>) => void, used?: (url: string, bytes?: number) => void): Promise<Response> {
+  return picFetch(req, cache, net, after, used, (res, b) => (void b, res));
+}
+/** As placePicFetch, the kept copy its bytes under their type (image/jpeg when none: the relay's own pictures). */
+async function picFetch(req: Request, cache: Pick<Cache, 'match' | 'put'>, net: (r: Request) => Promise<Response>, after: (p: Promise<unknown>) => void, used: ((url: string, bytes?: number) => void) | undefined, kept: (res: Response, b: Blob) => Response): Promise<Response> {
   const hit = await cache.match(req.url).catch(() => undefined);
   if (hit) return used?.(req.url), hit;
   const res = await net(req).catch(offlineMiss);
   if (res.ok && res.type !== 'opaque') {
-    const copy = res.clone();
+    const copy = res.clone(), sized = res.clone();
     after((async () => {
-      const b = await copy.blob();
-      await cache.put(req.url, new Response(b, { headers: { 'content-type': copy.headers.get('content-type') ?? 'image/jpeg' } }));
+      const b = await sized.blob();
+      await cache.put(req.url, kept(copy, b));
       used?.(req.url, b.size);
     })().catch(putFailed));
   }
   return res;
 }
-/** An own picture (マイ食品's): the one waiting to upload, else as placePicFetch. */
+/** An own picture (マイ食品's): the one waiting to upload, else the kept one, else the network's (kept as its bytes
+ *  under their type, as before review X9-02 found the place photos re-wrapped too). */
 export async function ownPhotoFetch(req: Request, pending: Pick<Cache, 'match'>, cache: Pick<Cache, 'match' | 'put'>, net: (r: Request) => Promise<Response>, after: (p: Promise<unknown>) => void, used?: (url: string, bytes?: number) => void): Promise<Response> {
-  return (await pending.match(req.url).catch(() => undefined)) ?? placePicFetch(req, cache, net, after, used);
+  return (await pending.match(req.url).catch(() => undefined)) ?? picFetch(req, cache, net, after, used, (res, b) => new Response(b, { headers: { 'content-type': res.headers.get('content-type') ?? 'image/jpeg' } }));
 }
 
 /** Within this the cached TileJSON answers without asking; past it, the network first (MAP_META_TIMEOUT_MS), else the

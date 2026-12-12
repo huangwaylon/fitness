@@ -91,4 +91,14 @@ describe("the place photos' store is their own (blobCache placePic): browsing ca
     const off = async () => Promise.reject(new TypeError('Load failed'));
     expect((await foodImgFetch(new Request(FOOD), blobCache('foodImg'), off, () => {})).status).toBe(504);
   });
+
+  it('kept as it came: its status and its own headers, never re-wrapped (review X9-02)', async () => {
+    const m = new Map<string, Response>();
+    const cache = { match: async (u: string) => m.get(u)?.clone(), put: async (u: string, r: Response) => void m.set(u, r) };
+    const bg: Promise<unknown>[] = [];
+    await placePicFetch(new Request(PIC), cache as never, async () => new Response('x', { status: 203, headers: { 'x-island-a': '1' } }), (p) => void bg.push(p));
+    await Promise.all(bg);
+    const kept = m.get(PIC)!;
+    expect([kept.status, kept.headers.get('x-island-a'), kept.headers.get('content-type')]).toEqual([203, '1', 'text/plain;charset=UTF-8']);
+  });
 });

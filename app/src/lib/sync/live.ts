@@ -416,19 +416,26 @@ export function createLive(o: LiveOptions): Live {
     if (next === Infinity) return;
     ackTimer = setTimeout(acks, Math.max(0, Math.max(next, floor) - Date.now()));
   };
-  /** The overdue acks (liveOutbox.ts overdue): a probe when nothing was heard since one went, the given-up told, the
-   *  rest again (a burst, the others a gap later, as after a reconnect: R9c SY-L1). */
+  /** The overdue acks (liveOutbox.ts overdue), in outbox order: a probe when nothing was heard since one went, the
+   *  given-up told, the rest again (a burst, the others a gap later, as after a reconnect: R9c SY-L1). */
   const acks = () => {
     ackTimer = null;
     const now = Date.now();
-    const { again: go, gone, ask, capped } = overdue(outbox, now, heardAt, { ackMs: ACK_MS, burst: RESEND_BURST, triesMax: TRIES_MAX });
-    for (const [c, o] of gone) {
-      giveUp(c);
-      mx.unacked++;
-      log('ws.unacked', { kind: o.m.kind, tries: o.tries }, 2);
+    const { acts, ask, capped } = overdue(outbox, now, heardAt, { ackMs: ACK_MS, burst: RESEND_BURST, triesMax: TRIES_MAX });
+    for (const a of acts) {
+      if ('gone' in a) {
+        const [c, o] = a.gone;
+        giveUp(c);
+        mx.unacked++;
+        log('ws.unacked', { kind: o.m.kind, tries: o.tries }, 2);
+        save();
+        continue;
+      }
+      // (one a give-up's listener pushed out meanwhile is no longer ours to send)
+      if (![...outbox.values()].includes(a.again)) continue;
+      save();
+      again(a.again, now);
     }
-    if (gone.length || go.length) save();
-    for (const o of go) again(o, now);
     if (ask) probe(ACK_MS);
     armAcks(capped ? now + RESEND_GAP_MS : 0);
   };

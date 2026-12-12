@@ -180,7 +180,7 @@ function stylesOf(key: string, seen = new Set<string>()): string[] {
  *  and stylesheets and their static imports (through the chunks' import map), its lazy sheets' with their stylesheets
  *  (`lazyCss`: stylesOf), the font files its stylesheets draw it with (Fredoka's: never the app's six; the page itself
  *  is the system fonts) and its manifest (not its icons: the OS fetches those as the app is added, never the page
- *  offline, as caches.ts isAppIcon). */
+ *  offline, as service-worker/paths.ts precachable leaves out). */
 function moneyPrecache(shell: string, lazy: string[], lazyCss: string[]): string[] {
   if (lazy.length !== MONEY_LAZY.length) throw new Error(`headers: お金's lazy chunks (${MONEY_LAZY.join(', ')}) not all in the client manifest`);
   const rel = (u: string) => u.slice(base.length + 1);

@@ -4,7 +4,7 @@
 # it passes on Linux (e2e-webkit.yml by hand, runner linux).
 
 # owner: English (speech, すごろく speaking), since 2026-12-09: Linux WebKit's fake mic records nothing (no WAV bytes,
-# 録音中… never shown)
+# 録音中… never shown) (re-tested 12-12 (run 48930626597, Linux ×5): all 0/5, kept)
 [webkit] › speech.spec.ts › paired, the sound on: the mic opens (the session allows it), a take goes as a 16 kHz WAV, the words shown
 [webkit] › speech.spec.ts › an upload that never reached the relay is sent once more, the same WAV: the words shown
 [webkit] › speech.spec.ts › a leave mid-take (the browser’s back): the mic closed, nothing sent; a double tap asks the mic once
@@ -15,37 +15,26 @@
 [webkit] › sugoroku-watch.spec.ts › the speaking step: B sees 録音中…, 聞こえた文 and the feedback (the recast, the tip); then its own turn
 
 # owner: island 3D and /editor, since 2026-12-09: Linux WebKit runs a test ~2× Chromium's time (3× at p90): two phones
-# and the world's late start run out of the 30 s (or a 10 s wait)
-[webkit] › visitor-spot.spec.ts › put the visitors’ spot down: Kicks stands there on both phones
-[webkit] › editor.spec.ts › しまの おおきさ: the longest island (152 rows, the user 2026-11-10: twice the old 76): shift steps the back out to it, an oak near its far end is kept, and a phone scrolls to it and shows it
+# and the world's late start run out of the 30 s (or a 10 s wait) (re-tested 12-12 ×5: celeste 0/5, jack 4/5, editor-river 4/5 kept; visitor-spot and editor:270 5/5 out)
 [webkit] › editor-river.spec.ts › ✓ saves the river to the east coast: one burst, the partner has it, the bridge moved; reloaded, the same river
 [webkit] › visitor-life.spec.ts › celeste arrives and leaves by fly
 [webkit] › visitor-life.spec.ts › jack arrives and leaves by spook
 
-# owner: ごはん, since 2026-12-09: Linux WebKit's slow IndexedDB and parse: 3 of the 10 keys kept in the 10 s
-[webkit] › food-open.spec.ts › the core datasets’ search keys are kept (IndexedDB) for the next open and read back there; a damaged record is built again
-
 # owner: トレイル, since 2026-12-09: Linux's fonts set the sheet's lines taller: a 1 px sliver of the chart shows at the peek
+# (re-tested 12-12 ×5: 0/5, kept)
 [webkit] › hiking.spec.ts › hike mode: 歩きはじめる (a row under the chart, the sheet opened to it); the strip is the peek (歩いた · のこり · のぼり · 山頂到着 ごろ), fresh fixes; off the route after 3 fixes over 20 s, back on it; the wake switch; 終了 and its 取り消す
 
-# owner: island sync (two phones), since 2026-12-10: Linux WebKit's page crashes as three tabs play the song
-# (page.on('crash'), 2 of 12 in the Playwright Linux image, 12-10, failing at the hush's check as run 48459374153 did);
-# passes in macOS WebKit (25 of 25 on this Mac under load, 12-10). sync-harness's session: its first run in the gate's
-# WebKit job (cold, no retry) missed joined's 5 s (run 48495977122), the islands now waited for first; out once a Linux
-# run passes it (the tier runs macOS WebKit: it can't lift a Linux entry)
-[webkit] › sync-harness.spec.ts › two phones, one island: a scripted session leaves both (and a phone opening later) with the same state
-[webkit] › kk-sync.spec.ts › K.K. for everyone: A asks, B hears it from the same point; G opening mid-song comes in there; B stops it for all
-
 # owner: トレイル, since 2026-12-10: Linux WebKit decodes and resizes the added photos past the 30 s (run 48459374153,
-# both tries); passes ×2 in macOS WebKit
+# both tries); passes ×2 in macOS WebKit (re-tested 12-12 ×5: 1/5, kept)
 [webkit] › hiking-photos.spec.ts › 写真を追加 → the strip → full screen → リストの写真 on the list → 削除, 取り消す, 削除
 
 # owner: ジム bot page, since 2026-12-10: Linux's system fonts lack glyphs the page draws, so WebKit falls back to the
 # app's own Zen Maru subsets too (the "no app font files" check, run 48459374153, both tries); passes ×2 in macOS WebKit
+# (re-tested 12-12 ×5: 0/5, kept)
 [webkit] › bare-pages.spec.ts › /gym: its own title and the paper's theme-color, its own font files, no app shell
 
 # owner: ごはん scan, since 2026-12-10: the whole file in Linux WebKit: its fake camera stream often never plays or never
 # hands the decoder a frame (the scanner held at 'start', or 「バーコードを枠に入れてください」 with the code never read):
 # 30 failures over 11 of its tests in a ×10 hunt with retries off (run 48493823044); macOS WebKit (the phones' engine)
-# runs it in the nightly hunt
+# runs it in the nightly hunt (re-tested 12-12 ×5: 17 of 70 failed, kept)
 [webkit] › food-scan.spec.ts
