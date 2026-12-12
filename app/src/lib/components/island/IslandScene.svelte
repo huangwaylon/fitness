@@ -41,7 +41,6 @@
   import { layoutPlots } from '#lib/layout/field.ts';
   import CatchStack from './CatchStack.svelte';
   import { SAY_TAG, boxSpeaker, rememberSay, sayGate, type SaySpeaker } from '#lib/world/say.ts';
-  import { HIGHFIVE_LIVE_MS, heardHighFive } from '#lib/world/highFives.ts';
   import { useTreeShakes } from './treeShakes.svelte.ts';
   import { useBalloon } from './balloon.svelte.ts';
   import PartnerNews from './PartnerNews.svelte';
@@ -76,7 +75,7 @@
   import { useScenery } from './scenery.svelte.ts';
   import { World, dropLive, horizonGuess, provideWorld } from './camera.svelte.ts';
   import { hybridFor, hybridsOf } from '#lib/world/care.ts';
-  import { actors, addFx, applyStep, busy, inMotion, react, livePos, onMove, onStep, place, setEmote, setHome, setMotion, wake } from '../motion/director.svelte.ts';
+  import { actors, applyStep, busy, inMotion, livePos, onMove, onStep, place, setEmote, setHome } from '../motion/director.svelte.ts';
   import { cue, hearFrom } from '#lib/sound/cues.ts';
   import { enterStage } from '#lib/sound/stage.svelte.ts';
   import { walkGeo } from '#lib/world/walkGraph.ts';
@@ -94,6 +93,7 @@
   import { things3 } from '../world3d/things3.ts';
   import { useDoorWalk } from './doorWalk.svelte.ts';
   import { useWetEase } from './wetEase.svelte.ts';
+  import { createHighFive } from './highFive.ts';
   import { worldHooks } from './worldHooks.ts';
   import { onMount, untrack } from 'svelte';
   import type { ActorId } from '../motion/reactions.ts';
@@ -285,32 +285,10 @@
     showSay('mine', text);
     sayOut.say(text);
   }
-  const sayOut = sayGate((text) => void (relay ?? demoRelay)?.send({ kind: 'say', text }));
+  const sayOut = sayGate((text) => void wire?.send({ kind: 'say', text }));
   $effect(() => () => sayOut.stop());
   /** The scenery taps (a tap on my villager may send a flea hopping off it). */
   let sceneTaps = $state<ReturnType<typeof SceneTaps>>();
-  // A tap on the partner is a high-five (NH's reaction, no card), in place (only a tap on empty ground walks): both
-  // woken if asleep, the partner stops where it is, a sparkle flies from mine to them, and it's sent: the two turn to
-  // each other and hop with the sparkles (R4), hearts on them as it lands. It goes over the relay (`highfive`, at the
-  // tap's relay time): the partner's phone plays the same moment from the same start (their villager, theirs to move,
-  // stops there and is told again), or, closed, hears it when it opens (the room holds the last one). One at a time: a
-  // tap while one is under way does nothing more, and the partner's own landing meanwhile plays no second one.
-  // With three (the guest: docs/design.md "The guest") a tap on any other villager high-fives its person (`to`), one at
-  // a time per pair.
-  const fiving = new Set<VillagerActor>();
-  const FIVE_MS = 2400;
-  /** The two hop face to face with sparkles: R4 for the partner (both actors), by hand for the third. */
-  function fiveHop(id: VillagerActor) {
-    if (id === 'partner') return void react('R4');
-    const [mx] = livePos('mine'), [tx] = livePos(id);
-    for (const a of ['mine', id] as const) {
-      actors[a].face = (a === 'mine' ? tx : mx) < livePos(a)[0] ? 'l' : 'r';
-      setMotion(a, 'hop');
-      setEmote(a, 'mark-sparkle');
-      addFx(a, 'sparkles');
-    }
-    cue('emote-joy');
-  }
   /** A tap on a villager (its button, or the canvas router's: things3 onVillager): mine squishes (now and then a flea
    *  hops off it), another's is a high five. */
   function vilTap(id: VillagerActor) {
@@ -323,63 +301,6 @@
     r.onVillager = (id) => (VILLAGERS as readonly string[]).includes(id) && vilTap(id as VillagerActor);
     return () => void (r.onVillager = undefined);
   });
-  function highFiveTap(id: VillagerActor = 'partner') {
-    if (covered || fiving.has(id) || inTent(id)) return;
-    fiving.add(id);
-    cue('villager-tap');
-    for (const a of ['mine', id] as const) if (actors[a].asleep) wake(a);
-    const [px, pz] = livePos(id);
-    if (actors[id].walking) place(id, px, pz);
-    turnTo(px);
-    actors[id].busyUntil = Math.max(actors[id].busyUntil, Date.now() + FIVE_MS);
-    zapStart('mine', 0, id);
-    life.later(() => addFx(id, 'hearts'), ZAP_MS);
-    const to = whoOf(id);
-    (relay ?? demoRelay)?.send({ kind: 'highfive', at: Math.round(relayNow()), to });
-    onhighfive?.(to);
-    if (id !== 'partner') fiveHop(id); // (the partner's: the page's R4)
-    life.later(() => fiving.delete(id), FIVE_MS);
-  }
-  /** The partner's high-five (the relay's): heard once (a resend or the room's held copy is no news), the banner; just
-   *  tapped, the same moment as on their phone, from where it is by now: mine stops (and says so) and turns to them,
-   *  their sparkle flies to mine, both hop, hearts on mine. Older (held while this phone was closed), or covered: the
-   *  banner and my villager's hearts (R5) once the island shows. */
-  function partnerHighFive(at: number, from: Who = whoOf('partner')) {
-    if (!heardHighFive(castMe(), at, undefined, from)) return;
-    onhighfivegot?.(from);
-    const id = actorOf(from);
-    if (id === 'mine') return;
-    const ago = Math.max(0, relayNow() - at);
-    if (fiving.has(id)) return; // one at a time: both tapped at once, mine is the one playing
-    if (ago > HIGHFIVE_LIVE_MS || covered || life.hidden) return void life.later(() => react('R5'), 700);
-    fiving.add(id);
-    for (const a of ['mine', id] as const) if (actors[a].asleep) wake(a, { remote: true });
-    const [mx, mz] = livePos('mine');
-    if (actors.mine.walking) place('mine', mx, mz);
-    turnTo(livePos(id)[0]);
-    actors.mine.busyUntil = Math.max(actors.mine.busyUntil, Date.now() + FIVE_MS);
-    zapStart(id, ago, 'mine');
-    fiveHop(id);
-    life.later(() => addFx('mine', 'hearts'), Math.max(0, ZAP_MS - ago));
-    life.later(() => fiving.delete(id), Math.max(400, FIVE_MS - ago));
-  }
-  /** The high-five's sparkle, flying from one villager's hands to the other's in an arc (ZAP_MS); `ago`: started that
-   *  long ago (the partner's tap, heard a moment later). The 3D island draws it (effects.ts' `zap`: its star in code,
-   *  unlit, warmed with the island, following zapPos every frame; the e2e's fxLog). */
-  const ZAP_MS = 520;
-  function zapStart(from: VillagerActor, ago = 0, to: VillagerActor = from === 'mine' ? 'partner' : 'mine') {
-    const left = ZAP_MS - ago;
-    if (left <= 60) return;
-    const t0 = performance.now() - ago, stop = world.moveStart('zap');
-    const [x, z, h] = zapPos(t0, from, to);
-    fx3d('zap', x, z, h, { ms: left, follow: () => zapPos(t0, from, to) });
-    life.later(stop, left + 60);
-  }
-  function zapPos(t0: number, from: VillagerActor, to: VillagerActor): readonly [number, number, number] {
-    const k = Math.min(1, (performance.now() - t0) / ZAP_MS);
-    const [ax, az] = livePos(from), [bx, bz] = livePos(to);
-    return [ax + (bx - ax) * k, az + (bz - az) * k, VILLAGER.h * (0.55 + Math.sin(Math.PI * k) * 0.35)];
-  }
   // Island care: a flower watered yesterday can show a hybrid colour today (care.ts; `?hybrid` in the demo shows one).
   const today = $derived(dayKey(clock));
   // Birthdays (birthday.ts): ours from the people config (both villagers wear NH's birthday hat, the cake, the
@@ -411,6 +332,8 @@
   // The world: its camera (the 3D island's, fitted to the viewport) and overlay anchor, shared with every part of the island
   // (camera.svelte.ts).
   const world = new World();
+  // the high-fives: mine on a tap on another's villager, theirs from the relay (highFive.ts)
+  const { highFiveTap, partnerHighFive } = createHighFive({ world, covered: () => covered, inTent, life, wire: () => wire, relayNow: () => relayNow(), sent: (to) => onhighfive?.(to), got: (from) => onhighfivegot?.(from) });
   provideWorld(world);
   useFlowers(world, { season: () => season, hybrid: () => hybrid });
   useDecor(world, { sit: (id) => sitOn(id), say: (text) => showSay('mine', text) });
@@ -669,7 +592,7 @@
     const hooks = testHooks()
       ? worldHooks({
           world, opening: () => life.opening, goTo, limits: () => island3d?.limits() ?? null, today: () => today, clock: () => clock,
-          seated: (id) => seated[id], inTent, heard: () => heardAt, relay: () => relay ?? demoRelay,
+          seated: (id) => seated[id], inTent, heard: () => heardAt, relay: () => wire,
           actor: (id) => ({
             act: actors[id].motion, walking: actors[id].walking, inside: inTent(id), hat: !!hatOf(id, sides[id].person), stung: faces.stung[id] ? 'true' : null,
             swollen: faces.swollen[id], tricked: id === 'mine' && faces.tricked, seat: seated[id], gym: gymUse[id], who: sides[id].person.person, fx: actors[id].fx.map((f) => f.kind)
@@ -772,18 +695,20 @@
   // browser context): the demo talks to a real relay instead
   // svelte-ignore state_referenced_locally
   const demoRelay = week.demo ? (testRelay() ?? createLocalLive(view.viewer)) : null;
+  /** The live room this phone talks to: the relay's, or the demo's stand-in. */
+  const wire = relay ?? demoRelay;
   /** The record's rooms' rows, for the rooms' store once it's in (the homes' sizes). */
   let tentRows: TentEntry[] | null = null, roomRows: ((t: TentEntry[]) => void) | null = null;
   $effect(() => {
     const me = view.viewer;
     untrack(() => {
-      shared.attach(relay ?? demoRelay, me, !!week.demo);
-      islandLayout.attach(relay ?? demoRelay, me, !!week.demo);
+      shared.attach(wire, me, !!week.demo);
+      islandLayout.attach(wire, me, !!week.demo);
       // (the homes' rooms' sizes: each home's outside follows its room's, homes.ts exteriorOf; the rooms' store loaded
       // after the island's first load, never in it)
       void quiet(import('#lib/store/tent.svelte.ts'), 'island.rooms').then((m) => {
         if (!m) return;
-        for (const r of Object.values(m.rooms)) r.attach(relay ?? demoRelay, me, !!week.demo);
+        for (const r of Object.values(m.rooms)) r.attach(wire, me, !!week.demo);
         roomRows = (t) => Object.values(m.rooms).forEach((r) => r.rows(t));
         if (tentRows) roomRows(tentRows);
       });
@@ -834,7 +759,7 @@
   // partner's plays here from the same start at the same time, and while they have the island open their villager is
   // theirs to move (this phone's own life leaves it alone).
   // (on the relay's own clock: a `?date=` preview shifts the island's day, not when a walk set off)
-  const relayNow = () => (relay ?? demoRelay)?.serverNow() ?? Date.now();
+  const relayNow = () => wire?.serverNow() ?? Date.now();
   // who's awake goes by the relay's clock (ui-state/cast.ts: a grace's end, a wake's, the same instant on every phone)
   setPresenceClock(relayNow);
   // (and a piece's use loops on it: the same rep, yoga pose and climb height on both phones)
@@ -847,7 +772,7 @@
   // (`?quietafter=<ms>`: how long one gone quiet inside a room stays there; the e2e's)
   if (hook('quietafter')) where.goneMs = Number(hook('quietafter'));
   $effect(() => {
-    const r = relay ?? demoRelay;
+    const r = wire;
     if (!link || !r) return;
     let up = false, soon: ReturnType<typeof setTimeout> | undefined;
     let was: readonly Who[] = [];
@@ -899,7 +824,7 @@
   });
   // the partner's phrases, live (never replayed: a phone opening later hears none)
   $effect(() => {
-    const r = relay ?? demoRelay;
+    const r = wire;
     if (!r) return;
     return r.on((m) => {
       if (m.who === castMe()) return;
