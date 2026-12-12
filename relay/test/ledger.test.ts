@@ -146,6 +146,19 @@ describe('the stored ledger', () => {
     expect((t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>).ledgers.A.hp.v.h).toBe(K);
   });
 
+  it('an adjust that would take more than the balance is refused (LM-02): nothing floors, so its documented undo (−v) is exact', () => {
+    const t = setup();
+    t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 3 } });
+    t.send('A', 'sell', { species: 'fish:koi', n: 3, v: 3 * K });
+    const h = t.read().A.hp.v.h;
+    expect(t.store.shop.adjust({ id: 'adj-x', who: 'A', v: -(h + 1), note: 'mistake' })).toEqual({ ok: false, error: 'bad_request', detail: 'below 0', h });
+    expect(t.read().A.hp.v.h).toBe(h);
+    expect(t.db.db.prepare("SELECT count(*) AS n FROM events WHERE type = 'shop_adjust'").get()).toEqual({ n: 0 });
+    // the whole balance may go, and come back exactly
+    expect(t.store.shop.adjust({ id: 'adj-y', who: 'A', v: -h, note: 'all' })).toMatchObject({ ok: true, before: h, after: 0 });
+    expect(t.store.shop.adjust({ id: 'adj-y2', who: 'A', v: h, note: 'undo' })).toMatchObject({ ok: true, before: 0, after: h });
+  });
+
   it('a load into a record that holds its ledger (LM-01): its ledger part refused whole, nothing written (an older dump would roll every balance back); `force` takes it, said', () => {
     const t = setup();
     expect(t.store.shop.ledgerRetire({ confirm: 'retire-ledger-rows' }).ok).toBe(true);

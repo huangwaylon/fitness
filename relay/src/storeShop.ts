@@ -71,7 +71,8 @@ export class StoreShop {
   /** The admin's `adjust {id, who, v, note}`: a `shop_adjust` row of `who`'s (contract/shop.ts adjustOf: `v` かいがら
    *  added, either sign; the phones fetch it as any new row) and its step into their stored ledger (never below 0).
    *  `id` the caller's (a retry is acknowledged as `duplicate`). The only way one comes in besides a dump's `load`: a
-   *  phone's is refused (contract/record.ts validEventData). Undone by another, of `−v`. */
+   *  phone's is refused (contract/record.ts validEventData). Never past 0 (refused `below 0` with the balance), so
+   *  another of `−v` undoes it exactly. */
   adjust(o: Rec): Record<string, unknown> {
     const { id, who } = o;
     const data = { v: o.v, note: o.note };
@@ -80,6 +81,8 @@ export class StoreShop {
       if (this.b.known(id)) return { ok: true, duplicate: true };
       this.ledgerReady(who);
       const before = this.ledger.read(who, ['hp'])!.h;
+      // (never past 0: a floored one's undo, another of −v, would mint the difference: LM-02; the balance said)
+      if (before + (data.v as number) < 0) return { ok: false, error: 'bad_request', detail: 'below 0', h: before };
       const at = this.b.nextAt(), json = JSON.stringify(data);
       this.b.put(id, at, who, 'shop_adjust', json, null, null);
       this.ledgerNote(who, id, at, 'shop_adjust', json, null, [], null);
@@ -190,7 +193,7 @@ export class StoreShop {
     }
   }
 
-  /** `who`'s stored かいがら made `h` by an admin op (walletset, unadjust), logged. */
+  /** `who`'s stored かいがら made `h` by an admin op (walletset), logged. */
   ledgerSet(who: Who, id: string, type: string, h: number, note: string): string {
     this.ledgerReady(who);
     const l = this.ledger.read(who, ['hp'])!;
