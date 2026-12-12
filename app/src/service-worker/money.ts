@@ -20,7 +20,9 @@ export const moneyCacheName = (version: string): string => MONEY_PREFIX + versio
 
 /** The older money caches, the newest first (`keys` in creation order): never the island's, a saved area, the desk's
  *  mark (MONEY_DESK) or anything else. */
-export const staleMoneyCaches = (keys: readonly string[], current: string): string[] => keys.filter((k) => isMoneyCache(k) && k !== current && k !== MONEY_DESK).reverse();
+export const staleMoneyCaches = (keys: readonly string[], current: string): string[] =>
+  // (made before the current only: a newer one is the next deploy's, installing beside it; review X-08, as caches.ts olderShells)
+  (keys.includes(current) ? keys.slice(0, keys.indexOf(current)) : keys).filter((k) => isMoneyCache(k) && k !== current && k !== MONEY_DESK).reverse();
 
 /** The key, in the current cache, of the older cache kept for the pages open at activate (`Held`). */
 const HELD_KEY = 'money/__held';

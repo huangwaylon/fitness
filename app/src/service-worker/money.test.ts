@@ -97,6 +97,7 @@ describe('money worker: a deploy', () => {
   it('keeps the newest older cache while a page open at activate is; the older ones go', () => {
     const keys = [`${MONEY_PREFIX}v1`, `${MONEY_PREFIX}v2`, `${MONEY_PREFIX}v3`];
     expect(staleMoneyCaches(keys, `${MONEY_PREFIX}v3`)).toEqual([`${MONEY_PREFIX}v2`, `${MONEY_PREFIX}v1`]);
+    expect(staleMoneyCaches(keys, `${MONEY_PREFIX}v2`), 'v3 is the next deploy\'s, installing: never older').toEqual([`${MONEY_PREFIX}v1`]);
     const held = { cache: `${MONEY_PREFIX}v2`, clients: ['page-1'] };
     expect(heldDone(held, ['page-1', 'page-2'])).toBe(false);
     expect(heldDone(held, ['page-2'])).toBe(true);

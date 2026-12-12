@@ -117,11 +117,12 @@ export async function topUpStatics(files: readonly StaticFile[], cache: Pick<Cac
   const missing = files.filter((f) => !(f.path in rec));
   if (!missing.length) return true;
   if (now - Number(rec[TOPUP_AT] ?? 0) < TOPUP_EVERY_MS) return false;
-  for (const { path } of missing) {
+  for (const { path, hash } of missing) {
     const res = await net(path).catch(() => null);
     if (!res?.ok) continue;
+    // (this build's file only: after the next deploy the same name may be its, review X-02)
     const got = await contentHash(await res.clone().arrayBuffer());
-    if (await cache.put(path, res).then(() => true, () => (putFailed(), false))) rec[path] = got;
+    if (got === hash && (await cache.put(path, res).then(() => true, () => (putFailed(), false)))) rec[path] = got;
   }
   const whole = files.every((f) => f.path in rec);
   if (whole) delete rec[TOPUP_AT];

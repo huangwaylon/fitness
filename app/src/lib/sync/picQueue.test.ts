@@ -21,7 +21,7 @@ function memCaches() {
       keys: async () => [...m.keys()].map((u) => new Request(u)),
       match: async (r: Request) => m.get(r.url)?.clone(),
       put: async (u: string, res: Response) => void m.set(u, res),
-      delete: async (r: Request) => m.delete(r.url)
+      delete: async (r: Request | string) => m.delete(typeof r === 'string' ? r : r.url)
     };
   };
   return { open, ids: (name: string) => [...(stores.get(name)?.keys() ?? [])].map((u) => u.slice(-32)) };
@@ -87,6 +87,14 @@ describe('picQueue', () => {
     expect(await q.keep(ID(3), b)).toBe(false);
     expect(count).toHaveBeenCalledWith('swallow:pic.open');
     expect(mem.ids('c')).toEqual([ID(1)]);
+  });
+
+  it('forget: one kept let go before it went', async () => {
+    const q = picQueue({ cache: 'c', route: '/himg', fail: 'x', answerMs: 1000 });
+    await q.keep(ID(1), new Blob(['a']));
+    await q.keep(ID(2), new Blob(['b']));
+    await q.forget(ID(1));
+    expect(mem.ids('c')).toEqual([ID(2)]);
   });
 
   it('unpaired: nothing sent', async () => {

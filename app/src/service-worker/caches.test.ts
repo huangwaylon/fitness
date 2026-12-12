@@ -1168,7 +1168,8 @@ describe('a static file the install missed (topUpStatics)', () => {
     const cache = { match: async (k: string) => m.get(k)?.clone(), put: async (k: string, r: Response) => { if (full && k !== KEY) throw new DOMException('full', 'QuotaExceededError'); m.set(k, r); } };
     const KEY = 'https://x/__statics';
     m.set(KEY, new Response(JSON.stringify({ 'a.webp': 'ha' })));
-    const files = [{ path: 'a.webp', hash: 'ha' }, { path: 'b.webp', hash: 'hb' }, { path: 'c.webp', hash: 'hc' }];
+    const h = async (p: string) => contentHash(new TextEncoder().encode(`body ${p}`).buffer as ArrayBuffer);
+    const files = [{ path: 'a.webp', hash: 'ha' }, { path: 'b.webp', hash: await h('b.webp') }, { path: 'c.webp', hash: await h('c.webp') }];
     let up = { 'b.webp': true, 'c.webp': false } as Record<string, boolean>;
     const asked: string[] = [];
     const net = async (p: string) => (asked.push(p), up[p] ? new Response(`body ${p}`) : new Response('', { status: 503 }));
@@ -1182,6 +1183,10 @@ describe('a static file the install missed (topUpStatics)', () => {
     expect(await topUpStatics(files, cache, net, KEY, T + DAY)).toBe(true);
     expect(await m.get('c.webp')!.clone().text()).toBe('body c.webp');
     expect(await topUpStatics(files, cache, async () => { throw new Error('not asked'); }, KEY, T + DAY), 'whole: nothing fetched').toBe(true);
+    // another build's file under the name (the next deploy's): not this shell's, not recorded
+    m.set(KEY, new Response(JSON.stringify({ 'a.webp': 'ha', 'b.webp': 'x' })));
+    expect(await topUpStatics([...files, { path: 'd.webp', hash: 'not-this' }], cache, async (p) => new Response(`body ${p}`), KEY, T + 3 * DAY)).toBe(false);
+    expect('d.webp' in (await m.get(KEY)!.clone().json())).toBe(false);
     // storage full: fetched, not kept, counted; a day's wait before the next try
     m.set(KEY, new Response(JSON.stringify({ 'a.webp': 'ha' })));
     full = true;

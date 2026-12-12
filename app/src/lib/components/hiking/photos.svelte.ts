@@ -81,7 +81,9 @@ class Photos {
         return { added, why: 'photo' };
       }
       // (not kept on this phone, storage full: no op naming it, the photo never to reach the relay)
-      if (!(await queue.keep(ph.img, ph.full)) || (ph.thId !== ph.img && !(await queue.keep(ph.thId, ph.th)))) return { added, why: 'photo' };
+      if (!(await queue.keep(ph.img, ph.full))) return { added, why: 'photo' };
+      // (the full kept, its thumbnail not: the full let go too, never uploaded for nothing, review X-05)
+      if (ph.thId !== ph.img && !(await queue.keep(ph.thId, ph.th))) return void (await queue.forget(ph.img)), { added, why: 'photo' };
       this.#show([[ph.img, ph.full], [ph.thId, ph.th]]);
       const at = this.#now();
       if (!week.send('hike_pic', { id: newPicId(at), at, slug, img: ph.img, th: ph.thId, w: ph.w, h: ph.h }).ok) return { added, why: 'send' };

@@ -17,6 +17,8 @@ export interface PicQueue {
   /** A picture kept till the relay has it: false when it couldn't be (no store, storage full or refused: counted), so
    *  the caller sends nothing that names it. */
   keep(id: string, b: Blob): Promise<boolean>;
+  /** One let go before it went (its pair not kept: nothing will name it). */
+  forget(id: string): Promise<void>;
   /** The pictures still waiting, by id. */
   waiting(): Promise<[string, Blob][]>;
   /** Each waiting picture sent (above). */
@@ -59,6 +61,10 @@ export function picQueue(o: { cache: string; route: '/img' | '/himg'; fail: stri
       const ok = await c.put(u, new Response(b, { headers: { 'content-type': b.type } })).then(() => true, () => false);
       if (!ok) count('swallow:pic.keep');
       return ok;
+    },
+    async forget(id) {
+      const u = url(id), c = u ? await open() : null;
+      await c?.delete(u).catch(() => false);
     },
     async waiting() {
       const c = await open(), out: [string, Blob][] = [];
