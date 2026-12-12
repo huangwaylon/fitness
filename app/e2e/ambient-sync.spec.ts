@@ -4,7 +4,7 @@
 // jump to where the schedule has them by now), and the jump is cheap. The demo's players are tabs of one browser
 // (sync/live-local.ts), their device clock one (context.clock, stepped a second at a time while one is hidden).
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
-import { islandUp, tapOn } from './island.ts';
+import { islandUp, pauseNow, tapOn } from './island.ts';
 
 const VIEW = { width: 393, height: 852 };
 // (ambient life on: the villagers' outings and the visitor's strolls are what's checked; the clock the test's)
@@ -44,7 +44,8 @@ test('hidden 2 min and shown: the woken villager and the visitor where the phone
   await tapOn(b, 'villager', 'partner');
   for (const p of [b, g]) await expect.poll(async () => (await vil(p, 'A')).asleep, { timeout: 4000 }).toBe(false);
   // the shared clock held from here (both pages read at the same instant), stepped a second at a time
-  await ctx.clock.pauseAt(await b.evaluate(() => Date.now() + 500));
+  // (island.ts pauseNow: a fixed 500 ms ahead was past by the time it landed on a loaded Mac, review T3-18)
+  await pauseNow(b, ctx.clock);
   const rest = await vil(b, 'A'), spot = xz(await visitor(b));
   // the guest's phone goes to the background for 2 minutes; B's watches A's outings and Daisy Mae's strolls
   await hide(g, true);

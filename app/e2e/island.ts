@@ -838,12 +838,13 @@ export async function watchComings(page: Page, things: Record<string, Coming>) {
     }, [k, typeof t !== 'string' && 'fx' in t ? t : null, t0] as const);
   };
 }
-/** The page's installed clock paused about now: a moment ahead of the page's time, which runs on during the round
- *  trip (pauseAt can't go back: again further ahead if the page got there first). */
-export async function pauseNow(page: Page) {
+/** The page's installed clock (or its context's, `clock`: every page of it) paused about now: a moment ahead of the
+ *  page's time, which runs on during the round trip (pauseAt can't go back: again further ahead if the page got there
+ *  first). */
+export async function pauseNow(page: Page, clock: Pick<Page['clock'], 'pauseAt'> = page.clock) {
   for (let ahead = 250; ; ahead *= 2) {
     const at = await page.evaluate((ms) => Date.now() + ms, ahead);
-    if (await page.clock.pauseAt(at).then(() => true, (e: Error) => (/to the past/.test(e.message) && ahead < 8000 ? false : Promise.reject(e)))) return;
+    if (await clock.pauseAt(at).then(() => true, (e: Error) => (/to the past/.test(e.message) && ahead < 8000 ? false : Promise.reject(e)))) return;
   }
 }
 /** The popup's box (or ''), read once. */
