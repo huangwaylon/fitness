@@ -94,6 +94,35 @@ export interface Out {
   busy: boolean;
 }
 
+/** The kept intents whose ack is overdue at `now` (live.ts acks): nothing heard since one went (`heardAt`), the socket is
+ *  asked (a probe: only no answer gives it up; a slow link's late ack or a frozen tab isn't a dead socket), it looked at
+ *  again after the verdict; else (alive, and the room said nothing: over its limit, or it couldn't read it) each goes
+ *  again, `burst` at most (`capped`: the rest later), each such miss a try: `triesMax` and it's given up. One the room
+ *  turned away (`busy`) is no try. Changes the entries' due, tries and busy; the caller sends and tells. */
+export function overdue(outbox: ReadonlyMap<number, Out>, now: number, heardAt: number, o: { ackMs: number; burst: number; triesMax: number }): { again: Out[]; gone: [number, Out][]; ask: boolean; capped: boolean } {
+  const again: Out[] = [], gone: [number, Out][] = [];
+  let ask = false, capped = false;
+  for (const [c, x] of outbox) {
+    if (!x.at || x.due > now) continue;
+    if (heardAt < x.at) {
+      ask = true;
+      x.due = now + o.ackMs + 100;
+      continue;
+    }
+    if (again.length >= o.burst) {
+      capped = true;
+      break;
+    }
+    if (x.busy) x.busy = false;
+    else if (++x.tries >= o.triesMax) {
+      gone.push([c, x]);
+      continue;
+    }
+    again.push(x);
+  }
+  return { again, gone, ask, capped };
+}
+
 /** A new outbox entry for `m`, made on Tokyo day `d`, not yet sent (`tries`: its overdue acks so far, a kept one's). */
 export const newOut = (m: Sent, d: number, tries = 0): Out => ({ m, d, at: 0, due: Infinity, n: 0, tries, off: false, busy: false });
 const kept = (e: KeptOut): Out => newOut(e.m, e.d, typeof e.n === 'number' ? e.n : 0);

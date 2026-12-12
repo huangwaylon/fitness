@@ -14,7 +14,7 @@ import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, SERVER_BYTES, dayStart, is
 import { backoffMs } from '../math.ts';
 import { emitter } from '../emitter.ts';
 import { atWelcome, keptOffset, withPong } from './liveClock.ts';
-import { OUTBOX_MAX, Outbox, newOut, storedOutbox, storedSince, type OutboxStore, type Out, type Sent, type SinceStore } from './liveOutbox.ts';
+import { OUTBOX_MAX, Outbox, newOut, overdue, storedOutbox, storedSince, type OutboxStore, type Out, type Sent, type SinceStore } from './liveOutbox.ts';
 
 /** This build (`2026-11-22.ab12cd3`: vite.config.ts appVersion) and its seat tables' version (a hash of
  *  villager3d/seats3d.json and tent/seats-more.json), said in the hello: a partner on a newer one is told to update
@@ -416,39 +416,20 @@ export function createLive(o: LiveOptions): Live {
     if (next === Infinity) return;
     ackTimer = setTimeout(acks, Math.max(0, Math.max(next, floor) - Date.now()));
   };
-  /** The overdue acks: nothing heard since one went, the socket is asked (a probe: only no answer gives it up; a slow
-   *  link's late ack or a frozen tab isn't a dead socket); else (alive, and the room said nothing: over its limit, or it
-   *  couldn't read it) they go again, each one's wait doubling, each such miss a try: TRIES_MAX and it's dropped. One
-   *  the room turned away (`busy`) is no try. */
+  /** The overdue acks (liveOutbox.ts overdue): a probe when nothing was heard since one went, the given-up told, the
+   *  rest again (a burst, the others a gap later, as after a reconnect: R9c SY-L1). */
   const acks = () => {
     ackTimer = null;
     const now = Date.now();
-    let n = 0, ask = false, capped = false;
-    for (const [c, o] of outbox) {
-      if (!o.at || o.due > now) continue;
-      if (heardAt < o.at) {
-        ask = true;
-        o.due = now + ACK_MS + 100; // looked at again after the probe's verdict
-        continue;
-      }
-      if (n >= RESEND_BURST) {
-        capped = true;
-        break;
-      }
-      if (o.busy) o.busy = false;
-      else if (++o.tries >= TRIES_MAX) {
-        giveUp(c);
-        mx.unacked++;
-        log('ws.unacked', { kind: o.m.kind, tries: o.tries }, 2);
-        save();
-        continue;
-      }
-      save();
-      n++;
-      again(o, now);
+    const { again: go, gone, ask, capped } = overdue(outbox, now, heardAt, { ackMs: ACK_MS, burst: RESEND_BURST, triesMax: TRIES_MAX });
+    for (const [c, o] of gone) {
+      giveUp(c);
+      mx.unacked++;
+      log('ws.unacked', { kind: o.m.kind, tries: o.tries }, 2);
     }
+    if (gone.length || go.length) save();
+    for (const o of go) again(o, now);
     if (ask) probe(ACK_MS);
-    // (past the burst, the rest a gap later, as after a reconnect: not the next tick, all at once: R9c SY-L1)
     armAcks(capped ? now + RESEND_GAP_MS : 0);
   };
   /** Send a kept intent again on this socket, its next wait doubled. */
