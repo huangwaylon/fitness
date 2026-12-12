@@ -62,6 +62,19 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
 - **Traps**: headless Chromium compiles shaders in software (`--use-angle=metal --enable-gpu --ignore-gpu-blocklist`);
   test mode's shader checks add ~350 ms (measure with `&checks=0`); the island as seen is `perf.boot`'s `shown`.
 
+## Scale and networks (12-12)
+A paired phone's launches (WebKit as an iPhone 15; the e2e's record behind its proxy, its first snapshot page given a
+production-shaped record: 1× = 5.4k metrics + 3.9k events, 1.4 MB; 3× = 16.2k + 11.4k, 4.1 MB), median of 5:
+- **Warm** (the cache, the worker): `shown` 405 → 424 ms at 3×, the data in at 108 → 118, IndexedDB and caches 31.6 →
+  37 MB: sublinear. On flaky LTE (300 ms a round trip, one request in ten held 5 s more) and on lie-fi (the relay
+  connected, never answering) the same as on a good network (431, 425 ms), and no relay request ends before `shown`:
+  nothing before it waits on the relay.
+- **First** (nothing cached: the snapshot fetched, parsed, folded and written): `shown` 719 → 754 ms, but its one long
+  task grows with the record (the longest frame gap 55 → 115 ms; ~4× on a phone), once per empty cache: kept, as the
+  record is the phones' own copy and a launch after it reads the cache.
+- **First on flaky LTE**: each file held past ANSWER_MS is given up (fetchBytes; 15–33 textures a launch, `txFail`),
+  drawn from its WebP and asked for again at its next use; the island shows, nothing hangs, `held` never fires.
+
 ## Rooms by size
 120 pieces against 60 (`ios:indoor --room 120 --size 16 --varied`) about double the draw calls (235) and `drawMs`
 (1.45); entry ~1 s. Moving switched pieces capped (`ACTIVE_MAX` 4); a room with a fan on draws 12 fps. **Uses:** a use's loop
