@@ -5,7 +5,7 @@ import { WORLD_X, WORLD_Z } from '../../app/src/lib/contract/layout.ts';
  *  last row is its ring of sea) and its last chunk row. */
 const LAST_LAND: [number, number] = [495, 4545];
 const LAST_CHUNK_ROW = 19;
-import { HELLO_MS, MAX_PENDING, RING_MAX, RoomCore, SILENT_MS, type Held, type Meta, type RoomIO } from '../src/room.ts';
+import { HELLO_MS, RING_MAX, RoomCore, SILENT_MS, type Held, type Meta, type RoomIO } from '../src/room.ts';
 
 const KEY_A = 'a1'.repeat(16);
 const KEY_B = 'b2'.repeat(16);
@@ -483,7 +483,6 @@ describe('the island room', () => {
     room.open(t, 'A');
     for (let i = 0; i < 8; i++) {
       now += 10;
-      room.makeRoom();
       join();
     }
     expect(t.closed).toBeNull();
@@ -502,34 +501,6 @@ describe('the island room', () => {
     now += HELLO_MS;
     room.sweep();
     expect(late.closed?.code).toBe(CLOSE.timeout);
-  });
-
-  it('silent sockets never lock the phones out: at most 4 wait for their hello, the oldest let go for a new one', () => {
-    // 2026-11-05 review: 8 sockets that never said hello filled the room (MAX 8 counted them) and both phones got 503
-    const enter = (key?: string) => {
-      room.makeRoom();
-      return join(key);
-    };
-    const silent: FakeSock[] = [];
-    for (let i = 0; i < 8; i++) {
-      now += 10;
-      silent.push(enter());
-    }
-    expect(silent.filter((s) => !s.closed)).toHaveLength(MAX_PENDING);
-    expect(silent.slice(0, 4).every((s) => s.closed?.code === CLOSE.timeout)).toBe(true);
-    // a hello on a socket already let go (it was closing) is no welcome
-    silent[0].closed = null;
-    say(silent[0], { kind: 'hello', key: KEY_A });
-    expect(silent[0].sent).toEqual([]);
-    silent[0].closed = { code: CLOSE.timeout };
-    const a = enter(KEY_A), b = enter(KEY_B), g = enter(KEY_C);
-    expect(a.sent[0]).toMatchObject({ kind: 'welcome', me: 'A' });
-    expect(b.sent[0]).toMatchObject({ kind: 'welcome', me: 'B', peer: true });
-    expect(g.sent[0]).toMatchObject({ kind: 'welcome', me: 'G' });
-    // more silent ones push out only silent ones, never a welcomed socket
-    for (let i = 0; i < 6; i++) enter();
-    expect([a, b, g].every((s) => s.closed === null)).toBe(true);
-    expect(socks.filter((s) => !s.closed && !s.meta?.who)).toHaveLength(MAX_PENDING);
   });
 
   it('a phrase (`say`) goes live to the partner, cleaned, at most one a second, and is never kept', () => {

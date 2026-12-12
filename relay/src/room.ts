@@ -163,8 +163,8 @@ const DROP_LOG_MS = 60_000;
 const HEARD_EVERY_MS = 10_000;
 
 /** A socket must say hello within this long: one round trip and the phone's onopen (at boot a 1.5 s long task; a 3–5 s
- *  round trip on a poor line). 3 s locked such a phone out (2026-11-05: 3.2 s RTT, every hello closed 4003); MAX_PENDING
- *  keeps the silent sockets few however long this is. */
+ *  round trip on a poor line). 3 s locked such a phone out (2026-11-05: 3.2 s RTT, every hello closed 4003); every socket
+ *  comes with a key-proved ticket (auth.ts admission), so the silent ones are few. */
 export const HELLO_MS = 12_000;
 /** The day's world kept for a phone that opens later (docs/backend.md#shared-world): today's (Tokyo) changes, the
  *  last RING_MAX, and each person's last walk (never trimmed, carried into each new day). */
@@ -172,9 +172,6 @@ export const RING_MAX = 400;
 /** Per connection: a burst of 20, 20 a second after that. */
 const BURST = 20;
 const PER_SEC = 20;
-/** At most this many sockets waiting for their hello: a new one lets the oldest go. Welcomed sockets have no cap of
- *  their own and never count here: a person's hello replaces their earlier socket, so there are at most three. */
-export const MAX_PENDING = 4;
 /** How many acked-but-not-kept intents the room remembers for resends (room.ts acked). */
 const ACKED_MAX = 64;
 /** A person's phrases (`say`) at most one this often (ms): a newer one within it goes nowhere (the phone waits 1.5 s). */
@@ -686,26 +683,6 @@ export class RoomCore<S extends Sock> {
       } else next = next === null ? due : Math.min(next, due);
     }
     return next;
-  }
-
-  /** Room for one more socket: the silent ones past their time swept out, then the oldest still waiting for a hello
-   *  let go until fewer than MAX_PENDING wait (so a few silent sockets can never keep a phone out). Returns how many
-   *  were let go to make room. */
-  makeRoom(): number {
-    this.sweep();
-    // (a ticketed one never: it proved a key before it got here, and has its hello's time like any)
-    const waiting = this.io.sockets().filter((s) => {
-      const m = this.io.meta(s);
-      return m && !m.who && m.opened !== 0 && !m.gone && !m.tk;
-    }).sort((x, y) => this.io.meta(x)!.opened - this.io.meta(y)!.opened);
-    let n = 0;
-    while (waiting.length - n >= MAX_PENDING) {
-      const s = waiting[n++];
-      const m = this.io.meta(s);
-      this.io.setMeta(s, { who: null, opened: 0 });
-      this.shut(s, CLOSE.timeout, 'no hello', m);
-    }
-    return n;
   }
 
   /** Today's world (a new Tokyo day starts empty but for each person's last walk: where their villager stands, however

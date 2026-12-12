@@ -12,7 +12,6 @@ const RELAY_EVENTS = {
   // dv (2026-11-24): the socket's hello `dev` (this device and tab), as the phone's ws.close says it: one socket joined
   // across the two (with the time)
   "room.close": { src: 'r', f: { code: 'n', secs: 'n', socks: 'n', dv: 't' } },
-  "room.full": { src: 'r', f: { socks: 'n' } },
   // (2026-11-22) a socket the room closed itself (room.ts shut: these never reach webSocketClose's room.close): its code
   // (4001 unauthorized, 4002 replaced, 4003 no hello or silent, 4004 version), its seconds open, why
   "room.shut": { src: 'r', f: { code: 'n', secs: 'n', why: ['unauthorized', 'replaced', 'nohello', 'silent', 'version', 'other'], dv: 't' } },
