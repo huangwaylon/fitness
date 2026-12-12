@@ -682,14 +682,8 @@ export function createLive(o: LiveOptions): Live {
           return;
         }
         case 'presence': {
-          // (mine: whether another device of mine is here)
-          if (m.who === st.me) return setStatus({ mine: m.on });
-          // (back while the room still held them: here already, nothing changes but what their page has of mine)
-          const back = m.re === true && st.here.includes(m.who);
-          const here = [...new Set([...st.here.filter((w) => w !== m.who), ...(m.on ? [m.who] : [])])].sort();
-          // (when they left: the relay's clock, the same on every phone)
-          const { [m.who]: _was, ...gone } = st.gone ?? {};
-          setStatus({ here, peer: peerOf(st.me, here), gone: m.on ? gone : { ...gone, [m.who]: m.t } });
+          const { next, back } = presenceIn(st, m);
+          setStatus(next);
           if (back) rejoins.emit(m.who);
           return;
         }
@@ -877,6 +871,16 @@ type CloseWhy = 'hidden' | 'offline' | 'stale' | 'late' | 'stuck' | 'rekey' | 's
 /** Whether two `gone`s say the same. */
 const sameGone = (a: Gone | undefined, b: Gone | undefined): boolean =>
   a === b || (!!a && !!b && (['A', 'B', 'G'] as const).every((w) => a[w] === b[w]));
+
+/** A `presence` heard, folded into the status: mine says whether another device of mine is here; another's who is
+ *  here now (sorted), whether the partner is, and when they left (the relay's clock, the same on every phone); `back`:
+ *  they said hello again while the room still held them (here already: only their page lacks what's mine). */
+export function presenceIn(st: LiveStatus, m: { who: Who; on: boolean; re?: boolean; t: number }): { next: Partial<LiveStatus>; back: boolean } {
+  if (m.who === st.me) return { next: { mine: m.on }, back: false };
+  const here = [...new Set([...st.here.filter((w) => w !== m.who), ...(m.on ? [m.who] : [])])].sort();
+  const { [m.who]: _was, ...gone } = st.gone ?? {};
+  return { next: { here, peer: peerOf(st.me, here), gone: m.on ? gone : { ...gone, [m.who]: m.t } }, back: m.re === true && st.here.includes(m.who) };
+}
 
 /** Whether `me`'s partner is among `here`: a member's the other member (never the guest), the guest's either member. */
 export function peerOf(me: Who | null, here: readonly Who[]): boolean {

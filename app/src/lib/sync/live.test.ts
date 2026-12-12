@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LIVE_URL, backoff, createLive, deviceId, type Live, type LiveEnv, type LiveStatus } from './live.ts';
+import { LIVE_URL, backoff, createLive, deviceId, presenceIn, type Live, type LiveEnv, type LiveStatus } from './live.ts';
 import type { KeptOut, OutboxStore, SinceStore } from './liveOutbox.ts';
 import { dayStart, LIVE_REV, LIVE_V, MAX_BYTES, SERVER_BYTES, tokyoDayNum, type Relayed } from '../contract/live-protocol.ts';
 import { configureStorage, LIVE, type KV } from './storage.ts';
@@ -1410,5 +1410,16 @@ describe('live: rejoins, pages and what it couldn\'t read (2026-11-22)', () => {
     } finally {
       configureLog({ on: false });
     }
+  });
+});
+
+describe('a presence folded into the status (presenceIn)', () => {
+  const st = { connected: true, me: 'A', peer: false, here: ['G'], gone: { B: 5 } } as LiveStatus;
+  it('mine: another device of mine here or not; another\'s: here sorted, the partner, when they left; back only while held', () => {
+    expect(presenceIn(st, { who: 'A', on: true, t: 1 })).toEqual({ next: { mine: true }, back: false });
+    expect(presenceIn(st, { who: 'B', on: true, t: 9 })).toEqual({ next: { here: ['B', 'G'], peer: true, gone: {} }, back: false });
+    expect(presenceIn(st, { who: 'G', on: false, t: 9 })).toEqual({ next: { here: [], peer: false, gone: { B: 5, G: 9 } }, back: false });
+    expect(presenceIn(st, { who: 'G', on: true, re: true, t: 9 }).back).toBe(true);
+    expect(presenceIn(st, { who: 'B', on: true, re: true, t: 9 }).back, 'not held: an arrival, no rejoin').toBe(false);
   });
 });
