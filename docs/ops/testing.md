@@ -98,7 +98,8 @@ WebGL after a test with sound: one worker per test.
      `BIG_PUSH=1`), plus the push's e2e (`scripts/verifyE2e.ts`: changed specs and those named after changed files,
      ~3 min, logic mode, Chromium and WebKit, no retry; `SKIP_E2E=1` skips). Not the viewer's (`npm run e2e:pub`, ~10 s
      after its build): the gate runs it; run it by hand when touching `src/pub/` or a component it shares.
-   - The heavy steps go to mbp3 when `~/.local/bin/mbp3-run` answers; mbp3 is off, so all of it runs on this Mac.
+   - The heavy steps go to mbp3 when `~/.local/bin/mbp3-run` answers, else they run here. On a Mac the Playwright configs
+     keep the display awake for the run (`scripts/e2e-awake.ts`): macOS WebKit takes no input while it sleeps.
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
 3. `npm run push`: rebases and pushes, again if main moved; refused while main's newest finished gate is red (fix it,
    or push the fix with `-- --red-ok`). Past ~30 commits on main in an hour (or the gh token under 500) it says to
