@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIVE_URL, backoff, createLive, deviceId, type Live, type LiveEnv, type LiveStatus } from './live.ts';
-import { bestOffset } from './liveClock.ts';
 import type { KeptOut, OutboxStore, SinceStore } from './liveOutbox.ts';
 import { dayStart, LIVE_REV, LIVE_V, MAX_BYTES, SERVER_BYTES, tokyoDayNum, type Relayed } from '../contract/live-protocol.ts';
 import { configureStorage, LIVE, type KV } from './storage.ts';
@@ -577,8 +576,6 @@ describe('live: the relay clock', () => {
     expect(backoff(20, 0.5)).toBe(15_000); // (on screen only: a game waits at most this for a link back)
     expect(backoff(0, 0)).toBe(750);
     expect(backoff(0, 0.999)).toBe(1250);
-    expect(bestOffset([])).toBe(0);
-    expect(bestOffset([{ rtt: 90, off: 1 }, { rtt: 30, off: 2 }, { rtt: 60, off: 3 }])).toBe(2);
   });
 });
 

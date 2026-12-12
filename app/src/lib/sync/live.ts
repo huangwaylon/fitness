@@ -13,7 +13,7 @@ import { partnerOf, type Who } from '#lib/types.ts';
 import { CLOSE, HB_PING, LIVE_REV, LIVE_V, MAX_BYTES, SERVER_BYTES, dayStart, isAcked, isLayoutIntent, isStored, parseClient, parseServer, scopeMaySend, tokyoDayNum, type Gone, type Intent, type Notice, type PageVer, type RecordMark, type Relayed, type SgAt } from '../contract/live-protocol.ts';
 import { backoffMs } from '../math.ts';
 import { emitter } from '../emitter.ts';
-import { bestOffset, keptOffset } from './liveClock.ts';
+import { atWelcome, keptOffset, withPong } from './liveClock.ts';
 import { OUTBOX_MAX, Outbox, newOut, storedOutbox, storedSince, type OutboxStore, type Out, type Sent, type SinceStore } from './liveOutbox.ts';
 
 /** This build (`2026-11-22.ab12cd3`: vite.config.ts appVersion) and its seat tables' version (a hash of
@@ -198,11 +198,6 @@ const WELCOME_MS = 10_000;
 const STUCK_MS = 4000;
 /** A kept intent the socket's buffer turned away goes as it drains: looked at again this often while any wait. */
 const DRAIN_MS = 30;
-/** Offset samples kept (across sockets: the clocks don't move with a reconnect); the one with the shortest round trip
- *  wins. */
-const SAMPLES = 8;
-/** A measured offset still holds at a welcome when it is within this much of the welcome's own bounds (welcome). */
-const OFFSET_SLACK_MS = 250;
 /** Beyond this much unsent, send() drops (a stalled socket never piles up). */
 const MAX_BUFFERED = 4096;
 /** After a reconnect the waiting ones go again, this many at once, then one every RESEND_GAP_MS (the relay's bucket). */
@@ -649,15 +644,8 @@ export function createLive(o: LiveOptions): Live {
           // (the backoff starts over only once the socket lived STABLE_MS: onclose)
           openRetries = fails;
           if (fails) log('ws.open', { ms: welcomedAt - madeAt, retries: fails });
-          // the welcome left the relay at m.t: the offset is between `guess` (no time on the way) and guess + this
-          // socket's age. The pings' measure from before (an earlier socket's) holds while it's within that, so a
-          // reconnect never moves the clock a game runs on; none, or outside it (the device's clock moved since): the
-          // welcome's guess until the pings measure again
-          const guess = m.t - welcomedAt, was = samples.length ? bestOffset(samples) : null;
-          if (was === null || was < guess - OFFSET_SLACK_MS || was > guess + (welcomedAt - madeAt) + OFFSET_SLACK_MS) {
-            offset = guess;
-            samples = [];
-          } else offset = was;
+          // (a reconnect never moves the clock a game runs on: liveClock.ts atWelcome)
+          ({ offset, samples } = atWelcome(samples, m.t, welcomedAt, madeAt));
           hbOk = m.hb === true;
           keepOffset();
           welcomedShow = true;
@@ -708,8 +696,7 @@ export function createLive(o: LiveOptions): Live {
           if (!sent.delete(m.c)) return;
           const rtt = Date.now() - m.c;
           sockRtt = Math.min(sockRtt, rtt);
-          samples = [...samples, { rtt, off: m.t - (m.c + rtt / 2) }].slice(-SAMPLES);
-          offset = bestOffset(samples);
+          ({ offset, samples } = withPong(samples, rtt, m.t - (m.c + rtt / 2)));
           keepOffset();
           return;
         }
