@@ -117,6 +117,8 @@ export const S = {
   hikeGoal: { ja: 'ゴール', en: 'Finish' },
   hikeArrive: { ja: '{goal}到着', en: '{goal} at' },
   hikeAbout: { ja: 'ごろ', en: '' },
+  /** The arrival's unit when the track has no heights (its time by distance alone: H-06). */
+  hikeByDist: { ja: '距離から', en: 'by distance' },
   /** (before the first fix: the plan's finish, its start moved too) */
   hikePlanned: { ja: '予定', en: 'plan' },
   wake: { ja: '画面をつけたままにする', en: 'Keep the screen on' },

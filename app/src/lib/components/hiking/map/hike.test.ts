@@ -403,5 +403,12 @@ describe('the strip: standard time, climb left, the ETA', () => {
     expect(strip(pr, pr.total, 120, now).eta).toBe(now);
     expect(strip(pr, 0, null, now).eta).toBeNull();
     expect(climbLeft(pr, 500)).toBeCloseTo(100, 0);
+    expect(s0.noEle).toBe(false);
+  });
+
+  it('a GPX without elevations (every point 0 m: H-06): the strip says so (noEle), no summit; its time spread by distance alone', () => {
+    const pr = toTrack('<gpx><trk><trkseg><trkpt lat="35.0" lon="139.0"></trkpt><trkpt lat="35.005" lon="139.0"></trkpt><trkpt lat="35.01" lon="139.0"></trkpt></trkseg></trk></gpx>');
+    const s = strip(prepare(pr), 0, 120, Date.UTC(2026, 10, 21));
+    expect([s.noEle, s.goal, s.up]).toEqual([true, 'goal', 0]);
   });
 });

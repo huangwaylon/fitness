@@ -4,6 +4,7 @@
 import { pointAt, segAt, type Prepared } from '#lib/hiking/track.ts';
 import type { Trail } from '#lib/hiking/types.ts';
 import { M_LAT, flatM, mLon } from '#lib/contract/geo.ts';
+import { hasEle } from '#lib/contract/hikeTrack.ts';
 
 type P = { lon: number; lat: number };
 
@@ -293,6 +294,16 @@ export interface Strip {
   /** 山頂 while the summit is ahead (not at either end), else ゴール; its clock time (epoch ms), null without a standard time. */
   goal: 'summit' | 'goal';
   eta: number | null;
+  /** The track says no heights (contract/hikeTrack.ts hasEle): its climb unknown, its time spread by distance alone. */
+  noEle: boolean;
+}
+
+/** Whether a track says its heights (found once a track). */
+const eleOf = new WeakMap<Prepared, boolean>();
+function elevated(pr: Prepared): boolean {
+  let e = eleOf.get(pr);
+  if (e === undefined) eleOf.set(pr, (e = hasEle(pr.pts.map((p) => p[2]))));
+  return e;
 }
 
 /** The highest point's distance along (found once a track: the strip asks each fix). */
@@ -314,5 +325,5 @@ export function strip(pr: Prepared, D: number, std: number | null, now: number, 
   const target = summit ? summitD : pr.total;
   const total = e.at(-1)!;
   const eta = std === null || total <= 0 ? null : now + ((along(pr, e, target) - along(pr, e, D)) / total) * std * 60_000;
-  return { walked: D, left: Math.max(0, pr.total - D), up: climbLeft(pr, D), goal: summit ? 'summit' : 'goal', eta };
+  return { walked: D, left: Math.max(0, pr.total - D), up: climbLeft(pr, D), goal: summit ? 'summit' : 'goal', eta, noEle: !elevated(pr) };
 }

@@ -14,7 +14,7 @@
   import { hikes, importYamap, type HikeFields, type ImportError, type SaveWhy } from './hikes.svelte.ts';
   import { HIKE_AREA, HIKE_NAME, HIKE_NOTES, hikeTrkOf, newHikeId, type HikeSrc, type HikeStatus, type HikeView } from '#lib/contract/hike.ts';
   import { cleanLine } from '#lib/contract/text.ts';
-  import { fitTrack, parseGpx, type TrackFile } from '#lib/contract/hikeTrack.ts';
+  import { fitTrack, hasEle, parseGpx, type TrackFile } from '#lib/contract/hikeTrack.ts';
   import { yamapLink } from '#lib/contract/yamap.ts';
   import { prepare } from '#lib/hiking/track.ts';
   import { gpxGain } from '#lib/hiking/user.ts';
@@ -148,7 +148,7 @@
     const input = e.currentTarget as HTMLInputElement, f = input.files?.[0];
     err = null;
     if (!f) return;
-    let t: TrackFile | null = null, text = '', up = 0;
+    let t: TrackFile | null = null, text = '', up: number | null = 0;
     try {
       // (a phone's day out is a few MB at most)
       if (f.size > 30_000_000) throw new Error('big');
@@ -156,7 +156,8 @@
       const g = parseGpx(text);
       if (g.pts.length < 2) throw new Error('empty');
       // (the climb from every raw point: the thinned track's misses the rises between them)
-      up = gpxGain(g.pts);
+      // (none when the file says no heights: left blank, never a climb of 0 m: H-06)
+      up = hasEle(g.pts.map((p) => p.ele)) ? gpxGain(g.pts) : null;
       // the waypoints as the record takes them: a number for each coordinate, a name of one clean line
       const wpts = g.wpts.filter((w) => Number.isFinite(w.lat) && Number.isFinite(w.lon) && Math.abs(w.lat) <= 90 && Math.abs(w.lon) <= 180).slice(0, 30)
         .map((w) => ({ ...w, name: cleanLine(w.name, HIKE_NAME) }));
@@ -179,7 +180,7 @@
     if (!date || date === fromFile.date) date = d;
     fromFile = { name: n, date: d };
     km = String(Math.round(t.len / 100) / 10);
-    gain = String(up);
+    gain = up === null ? '' : String(up);
     read = true;
   }
 

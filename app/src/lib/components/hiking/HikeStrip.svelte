@@ -34,8 +34,9 @@
     return [
       { label: pick(S.hikeWalked, L), ...(st ? dist(st.walked) : none) },
       { label: pick(S.hikeLeft, L), ...(st ? dist(st.left) : prep ? dist(prep.total) : none) },
-      { label: pick(S.hikeUp, L), ...(st ? height(st.up) : none) },
-      { label: fill(pick(S.hikeArrive, L), 'goal', goal), ...(st?.eta ? { value: clock(st.eta), unit: pick(S.hikeAbout, L) } : !st && sched?.end ? { value: clock(sched.end), unit: pick(S.hikePlanned, L) } : none) }
+      // (a track without heights: its climb unknown, its arrival reckoned by distance alone, said so)
+      { label: pick(S.hikeUp, L), ...(st && !st.noEle ? height(st.up) : none) },
+      { label: fill(pick(S.hikeArrive, L), 'goal', goal), ...(st?.eta ? { value: clock(st.eta), unit: pick(st.noEle ? S.hikeByDist : S.hikeAbout, L) } : !st && sched?.end ? { value: clock(sched.end), unit: pick(S.hikePlanned, L) } : none) }
     ];
   });
   /** The finish after the sunset: the live arrival once it's the finish's, else the plan's. */
