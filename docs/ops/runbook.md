@@ -150,7 +150,9 @@ every command.
 What to know before running one:
 - `counts` (rows per table, `rev`, newest `at`, `schema_v`); `rev` a new epoch (§4).
 - `bookmark [ms]`, `restore <bookmark>`: PITR, 30 days (`rev` only if the reply's `note` asks).
-- `dump > file.json` (never in the repo), `load <file>` (into an empty record only), `backup`, `verify-dump` (§6).
+- `dump > file.json` (never in the repo), `load <file>` (into an empty record only: a dump's ledger over one the
+  record holds is refused `ledger held`, its rows alone recover as ever; `--force` for a restore drill, logged),
+  `backup`, `verify-dump` (§6).
 - `shopcheck`, `decorcheck`, `ledgercheck`: running counts vs a full fold (`fix` takes the fold's); [the
   ledger](../backend.md#the-ledger).
 - **Only when asked:** `adjust <A|B|G> <v> <note>` (a かいがら correction, [backend](../backend.md#shop-adjust)),

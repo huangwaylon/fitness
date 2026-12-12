@@ -558,7 +558,9 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       this.bg.rr += rows.rr;
       if (quiet && st === 'ok') return;
       const rej = (r?.refused && typeof r.refused === 'object' ? Object.values(r.refused) : []).reduce((n: number, x) => n + (Number(x) || 0), 0);
-      this.log([{ e: 'admin', l: st === 'ok' ? 1 : 2, d: { op: isToken(op) ? op : 'other', st, ...(v.by === 'places' ? { by: 'places' } : {}), rw: rows.rw, rr: rows.rr, ms: Date.now() - t0, ...(rej ? { rej } : {}), ...(isToken(via) ? { via } : {}) } }]);
+      // (a forced op, a load over a held ledger: a warning, said as such)
+      const force = v.op.force === true;
+      this.log([{ e: 'admin', l: st === 'ok' && !force ? 1 : 2, d: { op: isToken(op) ? op : 'other', st, ...(v.by === 'places' ? { by: 'places' } : {}), rw: rows.rw, rr: rows.rr, ms: Date.now() - t0, ...(rej ? { rej } : {}), ...(isToken(via) ? { via } : {}), ...(force ? { force: true } : {}) } }]);
     };
     try {
       const r = await this.admin(v.op);

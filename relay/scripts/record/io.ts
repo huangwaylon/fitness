@@ -83,7 +83,7 @@ const HPH_LOAD_CHARS = 3_000_000;
  *  chunk that carries an event (the record seeds an empty record's ledgers from its rows otherwise: 2026-12-07, a
  *  restore lost every かいがら), else with the last. Returns the record's counts after it (`counts`, asked once at the
  *  end: a count(*) a table reads every row, so a load's chunks never count: 2026-12-10, R9c H3). */
-export async function loadVia(call: Call, rows: DumpRows, say: (s: string) => void = () => {}, chunk = CHUNK): Promise<unknown> {
+export async function loadVia(call: Call, rows: DumpRows, say: (s: string) => void = () => {}, chunk = CHUNK, force = false): Promise<unknown> {
   // the pictures first (an op naming one shows it at once), IMG_CHUNK a request (~87 kB each as base64)
   for (let i = 0; i < (rows.img ?? []).length; i += IMG_CHUNK) {
     const r = (await call({ op: 'imgload', img: rows.img.slice(i, i + IMG_CHUNK) })) as { ok: boolean; added: number; had: number; skipped: number };
@@ -107,7 +107,9 @@ export async function loadVia(call: Call, rows: DumpRows, say: (s: string) => vo
     }
     const withLedger = !ledgerSent && (part.events.length > 0 || i >= all.length);
     if (withLedger) ledgerSent = true;
-    const r = (await call({ op: 'load', rows: { ...part, ...(withLedger ? ledger : {}) } })) as typeof sum & { ok: boolean };
+    const r = (await call({ op: 'load', rows: { ...part, ...(withLedger ? ledger : {}) }, ...(withLedger && force ? { force: true } : {}) })) as typeof sum & { ok: boolean; detail?: string };
+    // (a ledger the record holds already: an older dump would put its balances back; --force for a restore drill)
+    if (!r.ok && r.detail === 'ledger held') throw new Error('load: the record holds its own ledger: refused (an empty record only; a restore drill: --force)');
     if (!r.ok) throw new Error(`load: ${JSON.stringify(r)}`);
     sum = { metrics: sum.metrics + r.metrics, events: sum.events + r.events, uploads: sum.uploads + r.uploads, skipped: sum.skipped + r.skipped };
   }

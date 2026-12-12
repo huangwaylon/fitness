@@ -298,11 +298,22 @@ export class StoreCore {
   load(o: Rec): Record<string, unknown> {
     const rows = o.rows;
     if (!isRec(rows) || !LOAD_TABLES.every((k) => rows[k] === undefined || Array.isArray(rows[k]))) return { ok: false, error: 'bad_request' };
+    // a dump's ledger rows over a ledger the record holds (LM-01): refused whole, nothing written (an older dump's
+    // would put every balance, seq and piece back, the phones' higher seqs hiding it, a blank part zeroing one); the
+    // same rows again (a chunk retried) taken, and a ledger of seeds alone (every part empty: a fresh record's after
+    // its nightly check) is none held; `force` (a restore drill) takes any. (The log's rows go once each; ledger_only
+    // is a one-way mark.)
+    const blank = (v: unknown): boolean => v === '[]' || v === '{"h":0,"p":[]}';
+    const held = this.ledger.rows(), sent = Array.isArray(rows.ledger) ? (rows.ledger as unknown[]) : [];
+    const key = (r: unknown) => JSON.stringify(r);
+    const same = sent.length === held.length && held.every((h) => sent.some((r) => key(r) === key(h)));
+    const ledgerPart = sent.length > 0 && held.some((r) => !blank(r[4])) && !same;
+    if (ledgerPart && o.force !== true) return { ok: false, error: 'bad_request', detail: 'ledger held' };
     const r = this.dumper.import(rows as ImportRows);
     if (r.metrics + r.events) this.base.tellAll();
     // (rows that never went through keep(): the held snapshots built again when next asked)
     if (r.events) this.share.loaded();
-    return { ok: true, ...r };
+    return { ok: true, ...r, ...(ledgerPart && o.force === true ? { forced: true } : {}) };
   }
 
   private route(body: unknown, bytes: number): Reply {

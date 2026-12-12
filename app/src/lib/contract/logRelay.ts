@@ -71,7 +71,7 @@ const RELAY_EVENTS = {
   "ledger.drift": { src: 'r', f: { who: ['A', 'B', 'G'], part: ['h', 'p', 'w', 'g', 'z', 'field', 'chain', 'refused'], stored: 'n', fold: 'n', keys: 'n' } },
   // a signed op's audit (storeObject.ts adminSigned): the reads only when they fail; rw, rr the record's rows written and
   // read by it, ms its time, rej a load's rows refused, via the tool that sent it (scripts/admin.ts: its script and command)
-  admin: { src: 'r', f: { op: 't', st: 't', by: ['places'], rw: 'n', rr: 'n', ms: 'n', rej: 'n', via: 't' } },
+  admin: { src: 'r', f: { op: 't', st: 't', by: ['places'], rw: 'n', rr: 'n', ms: 'n', rej: 'n', via: 't', force: 'b' } },
   "log.cap": { src: 'r', f: { bucket: 't' } },
   // `POST /stt` (relay/src/sttRoute.ts): sizes and times, never the audio or its text
   stt: { src: 'r', f: { ms: 'n', inB: 'n', model: ['turbo'], ok: 'b', err: ['off', 'too_large', 'bad_request', 'capped', 'ai'] } },

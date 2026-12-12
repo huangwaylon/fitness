@@ -146,6 +146,36 @@ describe('the stored ledger', () => {
     expect((t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>).ledgers.A.hp.v.h).toBe(K);
   });
 
+  it('a load into a record that holds its ledger (LM-01): its ledger part refused whole, nothing written (an older dump would roll every balance back); `force` takes it, said', () => {
+    const t = setup();
+    expect(t.store.shop.ledgerRetire({ confirm: 'retire-ledger-rows' }).ok).toBe(true);
+    t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 50 } });
+    t.send('A', 'sell', { species: 'fish:koi', n: 10, v: 10 * K });
+    const dump = t.store.dumper.dump();
+    t.send('A', 'sell', { species: 'fish:koi', n: 30, v: 30 * K });
+    const held = JSON.stringify(t.read());
+    const events = t.db.db.prepare('SELECT count(*) AS n FROM events').get();
+    expect(t.store.load({ rows: dump.rows })).toEqual({ ok: false, error: 'bad_request', detail: 'ledger held' });
+    expect(JSON.stringify(t.read())).toBe(held);
+    expect(t.db.db.prepare('SELECT count(*) AS n FROM events').get()).toEqual(events);
+    // the rows alone (no ledger part): recovered as ever
+    const { ledger: _l, ledger_log: _g, ledger_only: _o, ...rows } = dump.rows as Record<string, unknown>;
+    expect(t.store.load({ rows })).toMatchObject({ ok: true });
+    expect(JSON.stringify(t.read())).toBe(held);
+    // a restore drill, said so: the dump's ledger taken
+    expect(t.store.load({ rows: dump.rows, force: true })).toMatchObject({ ok: true, forced: true });
+    expect(t.read().A.hp.v.h).toBe(10 * K);
+    // an older dump where a person had nothing (blank parts) over one who has: refused too
+    const blankA = (dump.rows.ledger as unknown[][]).map((r) => (r[0] === 'A' && r[1] === 'hp' ? [r[0], r[1], r[2], r[3], '{"h":0,"p":[]}'] : r));
+    expect(t.store.load({ rows: { ledger: blankA } })).toMatchObject({ ok: false, detail: 'ledger held' });
+    // a fresh record whose nightly check seeded everyone empty: none held, the dump's taken
+    const u = setup();
+    u.store.shop.ledgerCheck();
+    expect(u.read().A.hp.v).toEqual({ h: 0, p: [] });
+    expect(u.store.load({ rows: dump.rows })).toMatchObject({ ok: true });
+    expect(u.read().A.hp.v.h).toBe(10 * K);
+  });
+
   it('a dump’s ledger loads as it was; a load into an empty record without one seeds again from the loaded rows', () => {
     const t = setup();
     t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 2 } });

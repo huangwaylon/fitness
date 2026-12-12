@@ -278,7 +278,8 @@ switch (cmd) {
     await verifyDump(arg);
     break;
   case 'load':
-    await loadVia(signed, (await readDump(readFileSync(arg))).rows, (x) => console.log(x));
+    // (`--force`: its ledger over one the record holds, a restore drill: refused otherwise, LM-01)
+    await loadVia(signed, (await readDump(readFileSync(arg))).rows, (x) => console.log(x), undefined, process.argv.includes('--force'));
     break;
   case 'photos-load':
     for (const f of args.slice(1)) {
@@ -293,6 +294,6 @@ switch (cmd) {
     console.log(JSON.stringify(await signed({ op: 'fincheck', ...(arg === 'ack' ? { ack: true } : {}) })));
     break;
   default:
-    console.error('commands: counts | backup | bookmark [ms] | restore <bookmark> | rev | dump | load <file> | photos-load <file>… | verify-dump [date] | held [person] | promote <person> <date> <metric> [value] | shopcheck [fix] | decorcheck [fix] | adjust <who> <v> <note> | img-set <who> <custom> <file> [--ig] [--dry-run] | island-prune [dry] | ledger [who] | ledgercheck | ledger-retire [dry] | wallet | walletset <who> <h> <note> | inbody <person> <date> <muscle_kg> <smm_kg> | places | places-pull [--recent] [--force] | places-details <file> | places-ids <file> | tomb-prune [dry] | todo-migrate [dry] | fincheck [ack]  [--test]');
+    console.error('commands: counts | backup | bookmark [ms] | restore <bookmark> | rev | dump | load <file> [--force] | photos-load <file>… | verify-dump [date] | held [person] | promote <person> <date> <metric> [value] | shopcheck [fix] | decorcheck [fix] | adjust <who> <v> <note> | img-set <who> <custom> <file> [--ig] [--dry-run] | island-prune [dry] | ledger [who] | ledgercheck | ledger-retire [dry] | wallet | walletset <who> <h> <note> | inbody <person> <date> <muscle_kg> <smm_kg> | places | places-pull [--recent] [--force] | places-details <file> | places-ids <file> | tomb-prune [dry] | todo-migrate [dry] | fincheck [ack]  [--test]');
     process.exit(1);
 }
