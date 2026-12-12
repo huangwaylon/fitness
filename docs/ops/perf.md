@@ -64,8 +64,8 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
 
 ## Scale and networks (12-12)
 A paired phone's launches (WebKit as an iPhone 15; the e2e's record behind its proxy, its first snapshot page given a
-record in the live one's mix (the 12-11 backup's counts: decor 1,899 on the user's island of 11-03, find 614, food 461,
-fin_e 414, buy 120, tally 84, the health metrics 5.4k); 1× 0.9 MB, 3× 2.6 MB), median of 5:
+record in the live one's mix (~9k rows: mostly decor and health metrics, then finds, meals and money entries, the
+island's own layout of 11-03; 1× ~0.9 MB, 3× ~2.6 MB), median of 5:
 - **Warm** (the cache, the worker): `shown` 402 → 441 ms at 3×, the data in 107 → 125, the ground's fields from the
   cache: sublinear. On flaky LTE (300 ms a round trip, one request in ten held 5 s more) and on lie-fi (the relay
   connected, never answering) no slower (414, 419 ms at 3×), and no relay request ends before `shown`: nothing before
