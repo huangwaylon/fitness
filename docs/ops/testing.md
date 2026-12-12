@@ -58,8 +58,11 @@ By hand, *e2e WebKit* with `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts thos
 - **Flakes**: CI `retries: 1`; passing on retry is flaky (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:
   auto-quarantined out of the gate (max 5) till its spec changes or 48 h pass without a flake. Locally no retry. A
   WebKit failure that passes in macOS WebKit (the phones' engine) is Linux WebKit's own (no mic, slowness,
-  fonts): an entry in `e2e/quarantine-webkit.txt` under a `# owner: …, why` line (`e2e-quarantine.ts` checks; only the
-  gate's Linux lane leaves them out), never a retry or a longer timeout; else fix the app.
+  fonts): an entry in `e2e/quarantine-webkit.txt` under a `# owner: …, why` line (only the gate's Linux lane leaves
+  them out), never a retry or a longer timeout; else fix the app. Two sections: `## structural` (what Linux WebKit
+  can't run: the fake mic or camera, system fonts; kept by design, its header naming the macOS tier run that passed
+  them) and `## flaky, re-test by <date>` (re-run by hand, runner linux, repeat 5, by then; out once 5/5).
+  `e2e-quarantine.ts` is red on an entry with no owner, in no section or past its date.
 - **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of the gate (annotation: owner, why; over 7 days, the
   nightly hunt's `Ops: quarantine` issue hands it back to its owner, `scripts/quarantine-age.ts`, and closes itself);
   `@logic` never draws; `@chromium` not on WebKit (say why). WebKit's contexts are ephemeral, where IndexedDB refuses a

@@ -2,6 +2,12 @@
 # docs/ops/testing.md "Flakes"). Each fails in CI's Linux WebKit and passes in macOS WebKit, the phones' engine: the
 # twice-daily WebKit tier (macOS) and the nightly hunt run them all. An entry's reason is the comment above it; out once
 # it passes on Linux (e2e-webkit.yml by hand, runner linux).
+# Two sections: structural entries stay by design (Linux WebKit lacks what they need: a fake mic or camera that works, the
+# system fonts), never re-tested on a date, each green in the latest macOS WebKit tier run named in its header; flaky
+# entries fail Linux WebKit now and then, each to be re-tested (e2e-webkit.yml by hand, runner linux, repeat 5) by its
+# section's date, out once 5/5. scripts/e2e-quarantine.ts checks both (owner lines, the run named, the date not past).
+
+## structural: Linux WebKit lacks the fake mic, camera or system fonts, or always runs past the waits; covered by the macOS WebKit tier twice daily (green in run 48884713057, 12-11 22:00 UTC)
 
 # owner: English (speech, すごろく speaking), since 2026-12-09: Linux WebKit's fake mic records nothing (no WAV bytes,
 # 録音中… never shown) (re-tested 12-12 (run 48930626597, Linux ×5): all 0/5, kept)
@@ -14,24 +20,29 @@
 [webkit] › sugoroku-speak.spec.ts › left mid-take (the game’s 「‹ 英語」): the mic closed, nothing sent; a double tap asks the mic once
 [webkit] › sugoroku-watch.spec.ts › the speaking step: B sees 録音中…, 聞こえた文 and the feedback (the recast, the tip); then its own turn
 
-# owner: island 3D and /editor, since 2026-12-09: Linux WebKit runs a test ~2× Chromium's time (3× at p90): two phones
-# and the world's late start run out of the 30 s (or a 10 s wait) (re-tested 12-12 ×5: celeste 0/5, jack 4/5, editor-river 4/5 kept; visitor-spot and editor:270 5/5 out)
-[webkit] › editor-river.spec.ts › ✓ saves the river to the east coast: one burst, the partner has it, the bridge moved; reloaded, the same river
+# owner: island 3D, since 2026-12-09: Linux WebKit runs a test ~2× Chromium's time; celeste's fly-in outruns its
+# waits there every time (12-12 Linux ×5: 0/5)
 [webkit] › visitor-life.spec.ts › celeste arrives and leaves by fly
-[webkit] › visitor-life.spec.ts › jack arrives and leaves by spook
 
 # owner: トレイル, since 2026-12-09: Linux's fonts set the sheet's lines taller: a 1 px sliver of the chart shows at the peek
 # (re-tested 12-12 ×5: 0/5, kept)
 [webkit] › hiking.spec.ts › hike mode: 歩きはじめる (a row under the chart, the sheet opened to it); the strip is the peek (歩いた · のこり · のぼり · 山頂到着 ごろ), fresh fixes; off the route after 3 fixes over 20 s, back on it; the wake switch; 終了 and its 取り消す
 
-# owner: トレイル, since 2026-12-10: Linux WebKit decodes and resizes the added photos past the 30 s (run 48459374153,
-# both tries); passes ×2 in macOS WebKit (re-tested 12-12 ×5: 1/5, kept)
-[webkit] › hiking-photos.spec.ts › 写真を追加 → the strip → full screen → リストの写真 on the list → 削除, 取り消す, 削除
-
 # owner: ジム bot page, since 2026-12-10: Linux's system fonts lack glyphs the page draws, so WebKit falls back to the
 # app's own Zen Maru subsets too (the "no app font files" check, run 48459374153, both tries); passes ×2 in macOS WebKit
 # (re-tested 12-12 ×5: 0/5, kept)
 [webkit] › bare-pages.spec.ts › /gym: its own title and the paper's theme-color, its own font files, no app shell
+
+## flaky, re-test by 2026-12-19: Linux WebKit's slowness or decoding, green in the macOS tier (run 48884713057)
+
+# owner: island 3D and /editor, since 2026-12-09: Linux WebKit's slowness: two phones and the world's late start run
+# out of the 30 s now and then (12-12 Linux ×5: jack 4/5, editor-river 4/5)
+[webkit] › editor-river.spec.ts › ✓ saves the river to the east coast: one burst, the partner has it, the bridge moved; reloaded, the same river
+[webkit] › visitor-life.spec.ts › jack arrives and leaves by spook
+
+# owner: トレイル, since 2026-12-10: Linux WebKit decodes and resizes the added photos past the 30 s (run 48459374153,
+# both tries); passes ×2 in macOS WebKit (re-tested 12-12 ×5: 1/5, kept)
+[webkit] › hiking-photos.spec.ts › 写真を追加 → the strip → full screen → リストの写真 on the list → 削除, 取り消す, 削除
 
 # owner: ごはん scan, since 2026-12-10: the whole file in Linux WebKit: its fake camera stream often never plays or never
 # hands the decoder a frame (the scanner held at 'start', or 「バーコードを枠に入れてください」 with the code never read):
