@@ -55,7 +55,7 @@ export function critterBugs(w: World, d: Bugged) {
     flowersOf(w).map((f) => ({ fid: f.id, x: f.x, z: f.z, lift: Math.max(6, f.h * 0.68), white: f.white }));
   /** A trunk spot for a percher, on screen and clear of the tree's own buttons (the canopy, the fruit row): up the
    *  trunk, then a little lower or higher where a button covers it. */
-  function perchSpot(palm: boolean, keep: Box[], pinned: boolean): P3 | null {
+  function perchSpot(palm: boolean, keep: Box[], pinned: boolean, r: () => number = d.rand): P3 | null {
     const all = perches(palm), spots: P3[] = [];
     for (const p of all)
       for (const f of [1, 0.85, 1.15, 0.7]) {
@@ -66,7 +66,7 @@ export function critterBugs(w: World, d: Bugged) {
           break;
         }
       }
-    if (spots.length) return pickOne(spots, d.rand);
+    if (spots.length) return pickOne(spots, r);
     if (!pinned) return null;
     // nowhere on screen: the nearest trunk ahead of the camera all the same
     const p = [...all].sort((a, b) => Math.abs(a.z - w.view.camZ - 150) - Math.abs(b.z - w.view.camZ - 150))[0];
@@ -76,8 +76,10 @@ export function critterBugs(w: World, d: Bugged) {
   /** A bug comes on where NH keeps it and the camera can see it (`pinned`: or at its place anyway); false when there's
    *  nowhere clear for it right now. `from`: it flies (or hops) in from there (a shaken bush, my villager, the rock),
    *  keeping to `area`. */
-  function spawnBug(id: BugId | null, o: { from?: P3; area?: Patch; avoid?: Patch[]; taken?: P3[]; stay?: boolean | number; pinned?: boolean; keep?: BugOpts['keep'] } & Shared = {}): boolean {
+  function spawnBug(id: BugId | null, o: { from?: P3; area?: Patch; avoid?: Patch[]; taken?: P3[]; stay?: boolean | number; pinned?: boolean; keep?: BugOpts['keep']; place?: () => number } & Shared = {}): boolean {
     const { area, stay = true, pinned = false } = o;
+    // (`place`: a seeded spot, a hook's bug's: the same spot and moves each run, as a hook's fish's)
+    const r = o.place ?? d.rand;
     if (!id || bugs.length >= MAX_BUGS) return bugs.length > 0;
     d.preload(critterArt(id));
     void loadLines().catch(() => {});
@@ -86,7 +88,7 @@ export function critterBugs(w: World, d: Bugged) {
     let spot: P3 | null = null, patch: Patch | null = null;
     const keep = d.guards(flight === 'perch' || flight === 'flower' ? 4 : 10);
     const ok = (p: P3) => groundOk(place, p.x, p.z) && d.seen(p.x, p.z, p.lift, keep);
-    if (flight === 'perch') spot = perchSpot(BUGS[id].tree === 'palm', keep, pinned);
+    if (flight === 'perch') spot = perchSpot(BUGS[id].tree === 'palm', keep, pinned, r);
     else if (flight === 'flower') {
       // a ladybug or a mantis sits on a flower's head (the orchid mantis on a white one if there are any)
       let heads = flowerHeads();
@@ -101,13 +103,13 @@ export function critterBugs(w: World, d: Bugged) {
         return Math.min(Infinity, ...vils.map((r) => Math.hypot(q.sx - (r.left + r.width / 2 - w.view.left), q.sy - (r.top + r.height / 2 - w.view.top))));
       };
       if (vils.length && heads.length > 1) heads = [...heads].sort((a, b) => far(b) - far(a)).slice(0, Math.ceil(heads.length / 2));
-      spot = heads.length ? pickOne(heads, d.rand) : null;
+      spot = heads.length ? pickOne(heads, r) : null;
     } else {
       let list = area ? [area] : patches(place);
       // the moth round a lamp; where there's none on screen, round a bush
       if (place === 'lights' && !list.some((a) => d.seen((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2, a.l0, null))) list = patches('bush').map((a) => ({ ...a, l0: a.l0 + 6, l1: a.l1 + 30 }));
-      for (const a of shuffle([...list], d.rand)) {
-        const p = freeIn(a, ok, d.rand);
+      for (const a of shuffle([...list], r)) {
+        const p = freeIn(a, ok, r);
         if (p) {
           spot = p;
           patch = a;
@@ -118,7 +120,7 @@ export function critterBugs(w: World, d: Bugged) {
         // (one in view first; on its own ground where a patch has any, off screen or not: a bench may stand in front of
         // the campfire)
         const seenFirst = [...list].sort((a, b) => +w.inView((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) - +w.inView((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2));
-        for (const a of seenFirst) if ((spot = freeIn(a, (p) => groundOk(place, p.x, p.z), d.rand))) { patch = a; break; }
+        for (const a of seenFirst) if ((spot = freeIn(a, (p) => groundOk(place, p.x, p.z), r))) { patch = a; break; }
         if (!spot) {
           patch = seenFirst[0];
           spot = { x: (patch.x0 + patch.x1) / 2, z: (patch.z0 + patch.z1) / 2, lift: patch.l0 };
@@ -132,7 +134,7 @@ export function critterBugs(w: World, d: Bugged) {
     // this phone's own itinerary from there (critterPath.ts, as a shared one's), kept on screen and clear of the
     // controls when its spot is
     const total = typeof stay === 'number' ? stay : stay ? STAY_MS.bug : KEPT_MS;
-    return placeBug(id, { ...o, at: { spot, patch: oneSpot ? null : patch }, keep: shown && !oneSpot ? ok : undefined }, { seed: (d.rand() * 2 ** 32) >>> 0, t0: shared.now(), total });
+    return placeBug(id, { ...o, at: { spot, patch: oneSpot ? null : patch }, keep: shown && !oneSpot ? ok : undefined }, { seed: (r() * 2 ** 32) >>> 0, t0: shared.now(), total });
   }
   /** How long a bug kept until it's caught (a dev hook's) has moves for. */
   const KEPT_MS = 30 * 60_000;

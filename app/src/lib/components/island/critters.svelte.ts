@@ -375,7 +375,7 @@ export function useCritters(w: World, o: {
         if (!(await spawnFish(water, false, id, tries >= 4, hookRand, { cid, place: hookRand })) && ++tries < 10) later(() => void fishFor(water, id), 400);
       };
       const bugFor = (id: BugId) => {
-        if (!spawnBug(id, { stay: false, pinned: tries >= 4, cid }) && ++tries < 10) later(() => bugFor(id), 400);
+        if (!spawnBug(id, { stay: false, pinned: tries >= 4, cid, place: hookRand }) && ++tries < 10) later(() => bugFor(id), 400);
       };
       // (and for the 3D island's camera a poll before, a few seconds at most: till it's up and has placed the nodes
       // through it, every control is hidden and a guard skips a hidden one: on a slow CPU a percher sat behind a goal
