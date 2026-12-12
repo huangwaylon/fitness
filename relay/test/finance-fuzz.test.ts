@@ -8,7 +8,7 @@ import { memSql } from './sqlite.ts';
 import { keyOf, storeOf } from './fixtures.ts';
 
 type P = 'A' | 'B';
-type Op = { id: string; type: string; data: Record<string, unknown>; group?: string };
+type Op = { id: string; type: string; data: Record<string, unknown>; group?: string; base?: Record<string, unknown> };
 const T0 = Date.parse('2026-11-28T03:00:00.000Z');
 const CATS = ['Dining', 'Rent', 'Travel'];
 
@@ -36,6 +36,8 @@ function run(seed: number, steps: number) {
   const send = (who: P | 'G', body: Record<string, unknown>) => store.handle({ key: keyOf[who], ...body }, 100) as Record<string, any>;
   // the record's entries as the model expects them (the last kept op of each), and each entry id's kind (fixed)
   const model = new Map<string, FinEntry>();
+  // each entry's versions kept, oldest first (a stale copy's base: LM-04)
+  const versions = new Map<string, FinEntry[]>();
   const kinds = new Map<string, 'x' | 's'>();
   const acked: { who: P; op: Op }[] = [];
   expect(send('A', { action: 'event', id: id(), type: 'fin_c', data: { id: 'cfg', cats: CATS, split: { A: 5000, B: 5000 }, notes: [] } }).ok).toBe(true);
@@ -53,7 +55,11 @@ function run(seed: number, steps: number) {
       const amt = (1 + Math.floor(r() * 50_000)) * (k === 'x' && r() < 0.2 ? -1 : 1);
       data = { id: eid, k, d: '2026-11-28', amt, payer: pick(['A', 'B']), ps: k === 's' ? 0 : Math.floor(r() * 10_001), desc: 'made up', cat: pick([...CATS, '']) };
     }
-    return { id: id(), type: 'fin_e', data };
+    // an edit's base: the entry as kept now (a fresh copy), or an older version (a stale copy: refused), or none
+    const vs = versions.get(eid) ?? [], y = r();
+    const older = vs.slice(0, -1).filter((v) => JSON.stringify(v) !== JSON.stringify(held));
+    const base = held && y < 0.4 ? held : held && older.length && y < 0.55 ? pick(older) : undefined;
+    return { id: id(), type: 'fin_e', data, ...(base ? { base: base as unknown as Record<string, unknown> } : {}) };
   };
   const lineOp = (who: P): Op => {
     const yen = (r() < 0.5 ? -1 : 1) * (1 + Math.floor(r() * 5) * 1000);
@@ -73,6 +79,7 @@ function run(seed: number, steps: number) {
     acked.push({ who, op });
     if (op.type === 'fin_e') {
       model.set(String(op.data.id), op.data as unknown as FinEntry);
+      versions.set(String(op.data.id), [...(versions.get(String(op.data.id)) ?? []), op.data as unknown as FinEntry]);
       kinds.set(String(op.data.id), op.data.k as 'x' | 's');
     }
   };
@@ -107,7 +114,11 @@ function run(seed: number, steps: number) {
       ops.forEach((o, i) => kept(who, o, res[i]));
     } else {
       const op = r() < 0.6 ? entryOp() : lineOp(who);
+      const held = op.type === 'fin_e' ? model.get(String(op.data.id)) : undefined;
       const res = send(who, { action: 'event', ...op });
+      // a stale base (not the entry as kept): refused `stale`, whatever else; a fresh one never refused for it
+      if (op.base && held && JSON.stringify(op.base) !== JSON.stringify(held)) expect(res, `${at} stale`).toMatchObject({ ok: false, detail: 'stale' });
+      else expect(res.detail, `${at} not stale`).not.toBe('stale');
       kept(who, op, res);
       // a refusal writes nothing
       if (!res.ok) expect(count('SELECT count(*) AS n FROM fin_log'), at).toBe(logN0);

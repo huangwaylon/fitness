@@ -154,6 +154,25 @@ describe('the record: members only (the second layer, behind the gate)', () => {
     expect(a('event', ev('r2', 'fin_e', entry('x2', { k: 's', ps: 0, amt: -5 })))).toEqual({ ok: false, error: 'bad_request' });
   });
 
+  it('an edit from a stale copy (LM-04): its `base` (the entry it was made over) not the slot now: refused `stale`, nothing kept; the slot\'s own, kept; none (an older app\'s), kept as before', () => {
+    const e1 = entry('e1');
+    expect(a('event', ev('s1', 'fin_e', e1)).ok).toBe(true);
+    // A changes the amount
+    expect(a('event', { ...ev('s2', 'fin_e', { ...e1, amt: 1500 }), base: e1 }).ok).toBe(true);
+    // B's phone, offline from its copy of e1, fixes the memo: stale
+    const logN = finLog().length;
+    expect(b('event', { ...ev('s3', 'fin_e', { ...e1, desc: 'rent (Dec)' }), base: e1 })).toEqual({ ok: false, error: 'bad_request', detail: 'stale' });
+    expect(finLog().length).toBe(logN);
+    expect(JSON.parse(db.sql.exec<{ data: string }>("SELECT data FROM events WHERE slot = 'fin_e|e1'").toArray()[0].data).amt).toBe(1500);
+    // from the entry as it is now: kept
+    expect(b('event', { ...ev('s4', 'fin_e', { ...e1, amt: 1500, desc: 'rent (Dec)' }), base: { ...e1, amt: 1500 } }).ok).toBe(true);
+    // an older app's edit, no base: kept, as before
+    expect(b('event', ev('s5', 'fin_e', { ...e1, amt: 1700, desc: 'rent (Dec)' })).ok).toBe(true);
+    // a recurring cost the same way; a batch too
+    expect(a('event', ev('t1', 'fin_t', tpl)).ok).toBe(true);
+    expect(a('events', { events: [{ ...ev('t2', 'fin_t', { ...tpl, amt: 95000 }), base: { ...tpl, amt: 1 } }] }).results[0]).toMatchObject({ ok: false, detail: 'stale' });
+  });
+
   it('an entry\'s kind never changes (an expense stays one, a settlement too)', () => {
     expect(a('event', ev('k1', 'fin_e', entry('e1')))).toEqual({ ok: true });
     expect(a('event', ev('k2', 'fin_e', entry('e1', { k: 's', ps: 0 })))).toEqual({ ok: false, error: 'bad_request', detail: 'kind fixed' });

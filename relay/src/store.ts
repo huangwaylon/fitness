@@ -23,8 +23,9 @@ import { parseShortcut } from './parse.ts';
 import { auditNotes, auditRow } from './audit.ts';
 import { eventSlot } from '../../app/src/lib/contract/record.ts';
 import { validEvent } from '../../app/src/lib/contract/shopCheck.ts';
-import { eventSubject, EVENTS_MAX, EVENT_TYPES, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, type Fail, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
+import { eventSubject, EVENTS_MAX, EVENT_TYPES, FIN_BASE_KEY, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, type Fail, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
+import { sameData } from '../../app/src/lib/contract/sameData.ts';
 import { localDateAt, prevDay } from '../../app/src/lib/contract/tokyo.ts';
 import { isRoomScope, scopeMayWrite } from '../../app/src/lib/contract/layout.ts';
 import { isIslandDay } from '../../app/src/lib/contract/island.ts';
@@ -677,6 +678,9 @@ export class StoreCore {
       // (finance.ts note) the slot's data before this op
       prior: (c, slot) => {
         const was = slot ? base.slotRow(slot)?.data ?? null : null;
+        // an edit made over a copy the slot has moved on from (`base`: the entry or cost it was made over, LM-04):
+        // refused, never a silent revert of another phone's change; without one (an older app's) as before
+        if ((c.type === 'fin_e' || c.type === 'fin_t') && isRec(c.base) && was !== null && !sameData(this.base.rowRec(was, 'fin'), finClean(c.type as Parameters<typeof finClean>[0], c.base))) return { refuse: fail('bad_request', 'stale') };
         const why = this.finRefusal(c.me, c.type, c.data, was);
         return why ? { refuse: fail(why === 'not yours' ? 'forbidden' : 'bad_request', why) } : { was };
       },
@@ -836,7 +840,7 @@ export class StoreCore {
     if (!subject || !validEvent(type, data, this.io.now())) return fail('bad_request');
     // each person sets only their own goals (the user, 2026-11-24): a goal naming another (`person`) is refused
     if (subject !== me) return fail('forbidden', 'not your goal');
-    const c: KeepCtx = { me, id, type, data, sent, json };
+    const c: KeepCtx = { me, id, type, data, sent, json, ...(body[FIN_BASE_KEY] !== undefined ? { base: body[FIN_BASE_KEY] } : {}) };
     try {
       return tx((): Reply & { at?: string } => {
         if (this.base.known(id)) return { ok: true, duplicate: true };
@@ -1143,7 +1147,7 @@ export class StoreCore {
 }
 
 /** An event as keep judges it: its sender, id, type, data as kept (cleaned) and as sent, and that data's JSON. */
-type KeepCtx = { me: Who; id: string; type: string; data: Rec; sent: Rec; json: string };
+type KeepCtx = { me: Who; id: string; type: string; data: Rec; sent: Rec; json: string; base?: unknown };
 /** A judgement that keeps the op (KeepRule judge): the row's data (else its JSON), who it is kept under (else the
  *  sender), the slots it drops, the field it moves (its `at` the row's), the reward's recipients. */
 type Judged = { kept?: string; by?: Who; drop?: readonly string[]; farm?: Extract<ReturnType<StoreShop['farmKept']>, { ok: true }>; rewardTo?: readonly Who[] };

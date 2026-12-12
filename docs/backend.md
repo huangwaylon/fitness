@@ -79,7 +79,7 @@ relay first. **The look** ([players.md](players.md), `contract/look.ts`): `look`
 | `action` | Request | Reply |
 |---|---|---|
 | `ingest` | Shortcut fields ([Ingest](#ingest)) | `{ok, metrics, skipped?, warnings?}` |
-| `event` | `id, type, data` | `{ok, duplicate?, ledgers?, field?}` (a repeated `id` is a duplicate) |
+| `event` | `id, type, data, base?` | `{ok, duplicate?, ledgers?, field?}` (a repeated `id` is a duplicate; a `fin_e` / `fin_t` edit's `base`, the data it was made over, not the slot's now: `stale`) |
 | `events` | `events: [{id, type, data, group?}]` (≤ `EVENTS_MAX`, group ≤ `GROUP_MAX`) | `{ok, results, ledgers?, field?}` |
 | `snapshot` | `since?`, `fseq?`, `rev?` (the cache's epoch: another, the head alone), `page?` (≤ `SNAPSHOT_PAGE_MAX`), `after?` | `{ok, me, now, rev, rows, next?, ledgers?, field?}` |
 | `uploads` / `whoami` / `health` | (`health`: no key) | last 20 audit rows / `{me, build}` / `{build}` |

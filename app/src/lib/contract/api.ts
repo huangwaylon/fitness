@@ -196,6 +196,10 @@ export const isIsoAt = (v: unknown): v is string => typeof v === 'string' && ISO
 export const MAX_BODY_CHARS = 1_000_000;
 /** @public (relay/src/store.ts) */
 export const EVENTS_MAX = 50;
+/** A money edit's base (an `event`'s, or one of `events`', beside its `data`): the entry's or recurring cost's data the
+ *  edit was made over (`fin_e`, `fin_t`); the record refuses it `stale` when its slot holds other data now (2026-12-12,
+ *  LM-04: never a silent revert of the other phone's change). None: taken as before (an older app). @public (relay/src/store.ts, the money's senders) */
+export const FIN_BASE_KEY = 'base';
 /** A batch that is one `group` alone may hold this many (a room's whole change at once, all or none: up to TENT_MAX
  *  removals, TENT_MAX placements, the wallpaper, the floor and the size, 243 at TENT_MAX 120; 128 till 2026-11-22).
  *  @public (relay/src/store.ts) */
