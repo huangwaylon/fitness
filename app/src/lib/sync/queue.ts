@@ -1,6 +1,6 @@
 // The write queue (docs/backend.md#write-queue): events persisted in localStorage and replayed in order, with backoff,
 // until the server acks them. Undo windows (`holdMs`) are decided here.
-import { EVENTS_MAX, GROUP_MAX, MAX_BODY_CHARS, type EventType } from '#lib/contract/api.ts';
+import { EVENTS_MAX, FIN_BASE_KEY, GROUP_MAX, MAX_BODY_CHARS, type EventType } from '#lib/contract/api.ts';
 import { isLedgerEvent } from '#lib/contract/shopEvents.ts';
 import type { Who } from '#lib/types.ts';
 import { LIVE, getKey, localKV, readJson, remove, writeJson, writeRaw, type KV } from './storage.ts';
@@ -39,6 +39,9 @@ export interface QueuedEvent {
   /** Kept all or none with the queue's other events of this id (the shop's ぜんぶ かう: relay store.ts group): sent side
    *  by side in one request, none of them before all of them may go. Absent: on its own. */
   group?: string;
+  /** お金's edit: the entry's data it was made over (contract/api.ts FIN_BASE_KEY), sent beside `data`: the record refuses
+   *  a stale one (bad_request 'stale', dropped with its detail), never a silent revert (review LM-04). */
+  base?: Record<string, unknown>;
 }
 
 export function newId(): string {
@@ -148,8 +151,8 @@ const dayRow = (ev: Pick<QueuedEvent, 'type' | 'data' | 'person'>): string | nul
  * day, not dozens of 12-20k ones, and nothing queued after the first (a sell of what it counted) passes it. One tried
  * already may have reached the record: the newer row holds all it did (a new id: never taken for a duplicate).
  */
-export function enqueue(type: EventType, data: Record<string, unknown>, now = Date.now(), holdMs = 0, group?: string): QueuedEvent {
-  const ev: QueuedEvent = { id: newId(), type, data, queuedAt: now, tries: 0, nextAt: now + holdMs, ...(group ? { group } : {}) };
+export function enqueue(type: EventType, data: Record<string, unknown>, now = Date.now(), holdMs = 0, group?: string, base?: Record<string, unknown>): QueuedEvent {
+  const ev: QueuedEvent = { id: newId(), type, data, queuedAt: now, tries: 0, nextAt: now + holdMs, ...(group ? { group } : {}), ...(base ? { base } : {}) };
   const q = queued();
   const row = dayRow(ev);
   const stale = (x: QueuedEvent) => dayRow(x) === row && !inFlight(x.id);
@@ -165,8 +168,8 @@ export function enqueue(type: EventType, data: Record<string, unknown>, now = Da
 }
 
 /** Several events at once (one write of the queue). */
-export function enqueueAll(events: readonly { type: EventType; data: Record<string, unknown> }[], now = Date.now(), group?: string): QueuedEvent[] {
-  const evs = events.map(({ type, data }): QueuedEvent => ({ id: newId(), type, data, queuedAt: now, tries: 0, nextAt: now, ...(group ? { group } : {}) }));
+export function enqueueAll(events: readonly { type: EventType; data: Record<string, unknown>; base?: Record<string, unknown> }[], now = Date.now(), group?: string): QueuedEvent[] {
+  const evs = events.map(({ type, data, base }): QueuedEvent => ({ id: newId(), type, data, queuedAt: now, tries: 0, nextAt: now, ...(group ? { group } : {}), ...(base ? { base } : {}) }));
   if (!evs.length) return evs;
   saveQueue([...queued(), ...evs]);
   return evs;
@@ -367,7 +370,7 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
   const run = async (): Promise<FlushResult> => {
     flights.add(mine);
     const out: FlushResult = { sent: 0, acked: [], stored: [], dropped: [], remaining: 0 };
-    const body = (ev: QueuedEvent) => ({ id: ev.id, type: ev.type, data: ev.data, ...(ev.group ? { group: ev.group } : {}) });
+    const body = (ev: QueuedEvent) => ({ id: ev.id, type: ev.type, data: ev.data, ...(ev.group ? { group: ev.group } : {}), ...(ev.base ? { [FIN_BASE_KEY]: ev.base } : {}) });
     const tried = new Set<string>();
     /** Passed over by a batch: in it already, or not this flush's (`only`). */
     const skip = (ev: QueuedEvent) => tried.has(ev.id) || other(ev);

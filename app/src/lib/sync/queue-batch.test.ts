@@ -490,3 +490,15 @@ describe('a batch sent twice (the hide\'s keepalive beside the flush under way: 
   });
 });
 
+
+describe('お金\'s edit carries the data it was made over (review LM-04)', () => {
+  it('base beside data in the posted event (enqueue and enqueueAll); none, no key', async () => {
+    const e1 = enqueue('pref', { key: 'moveGoal', value: 450 }, T, 0, undefined, { amt: 100 });
+    const [e2, e3] = enqueueAll([{ type: 'pref', data: { key: 'stepsGoal', value: 1 }, base: { amt: 7 } }, { type: 'pref', data: { key: 'x', value: 2 } }], T);
+    expect(queued().find((e) => e.id === e1.id)?.base).toEqual({ amt: 100 });
+    await flush(() => T);
+    const sentEv = bodies.flatMap((b) => b.body.events as { id: string; base?: unknown }[]);
+    expect(sentEv.map((e) => [e.id, e.base])).toEqual([[e1.id, { amt: 100 }], [e2.id, { amt: 7 }], [e3.id, undefined]]);
+    expect('base' in sentEv[2]).toBe(false);
+  });
+});
