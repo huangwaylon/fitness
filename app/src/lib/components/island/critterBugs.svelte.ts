@@ -149,7 +149,10 @@ export function critterBugs(w: World, d: Bugged) {
       ...(path.flight === 'stalk' && { stalk: 'calm' as const }), cid: o.cid, legs: path.legs, start: path.start, t0: p.t0
     });
     const b = bugs.at(-1)!; // (the state's proxy: the timers compare against it)
-    d.later(() => fly(b), 60);
+    // (`&hop=still`, the e2e's: a hopper or a crawler holds the spot it came to, off its itinerary, so a spec stands my
+    // villager in front of it once and taps once, never chasing it on a slow runner)
+    if (hook('hop') === 'still' && (b.flight === 'hop' || b.flight === 'crawl')) offLegs(b);
+    else d.later(() => fly(b), 60);
     const stay = o.stay ?? true;
     if (stay) d.later(() => bugLeave(b), stay === true ? STAY_MS.bug : stay);
     return true;
