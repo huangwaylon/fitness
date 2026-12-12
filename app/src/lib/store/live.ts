@@ -54,9 +54,9 @@ const CURRENT_MAX_MS = 15 * 60_000;
 /** A record mark's identity. */
 const markOf = (r: RecordMark): string => `${r.rev}|${r.at}`;
 
-/** The words for refused お金 ops, in お金's own language: set by the island's お金 (components/finance/island.svelte.ts)
+/** The words for refused お金 ops (given them: a stale edit's own word), in お金's own language: set by the island's お金 (components/finance/island.svelte.ts)
  *  when it loads; until then (or with any other op refused alongside), the island's. */
-export const finRefused: { say: (() => string) | null } = { say: null };
+export const finRefused: { say: ((evs: readonly { detail?: string }[]) => string) | null } = { say: null };
 
 export class LiveBackend implements Backend {
   #host: Host;
@@ -488,7 +488,9 @@ export class LiveBackend implements Backend {
       // any other refused: the island's word, or お金's in its language when they were all お金's (fin_*)
       const failed = r.dropped.filter((ev) => !short(ev) && ev.type !== 'farm' && ev.type !== 'listen' && ev.type !== 'sg_reward' && !(ev.type === 'buy' && ev.detail === 'owned'));
       const fin = finRefused.say && failed.every((ev) => isFinType(ev.type)) ? finRefused.say : null;
-      if (failed.length) toasts.show(fin ? fin() : t('state.saveFailed'), undefined, { code: 'save-failed', reaction: 'sheepishness' });
+      if (failed.length) toasts.show(fin ? fin(failed) : t('state.saveFailed'), undefined, { code: 'save-failed', reaction: 'sheepishness' });
+      // (a money edit made over data since changed, review LM-04: read again, the sheet shows the entry as it stands)
+      if (failed.some((ev) => isFinType(ev.type) && ev.detail === 'stale')) void this.refresh({ fresh: true });
       this.#host.changed();
     }
     if (r.error === 'unauthorized') {
