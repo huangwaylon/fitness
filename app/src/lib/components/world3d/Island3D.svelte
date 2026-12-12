@@ -15,7 +15,6 @@
   import type { VillagerActor } from '#lib/ui-state/cast.ts';
   import type { Season } from '#lib/ui-state/theme.svelte.ts';
   import { actors, livePos } from '../motion/director.svelte.ts';
-  import { FX_MS } from '../motion/reactions.ts';
   import type { World } from '../island/camera.svelte.ts';
   import type { Proj3 } from './types.ts';
   import { eachV3, model3, models3 } from './mirror3.ts';
@@ -35,9 +34,7 @@
   import PLACES from '#lib/world/models.json' with { type: 'json' };
   import { createIsland, islandRenderer, type At, type Island3 } from './engine.ts';
   import { endZooms, fitZoomEnds } from './islandCam.ts';
-  import { assetFor } from './assets.ts';
   import { keyModel, modelBounds } from './models3d.ts';
-  import { floats as floatsNow, floatAt, type Float } from './floats3d.ts';
   import { attachGestures } from './gestures.ts';
   import { gymPose, idlePose, motionPose, pullLift } from './motion3d.ts';
   import type { GymUse } from '../villager3d/poses.ts';
@@ -78,6 +75,8 @@
   import { TILE } from '#lib/layout/grid.ts';
   import { drawOff, testHooks } from '#lib/ui-state/testMode.ts';
   import { softwareGL } from './glProbe.ts';
+  import { createActorFx } from './actorFx3.ts';
+  import { createAmbience3 } from './ambience3.ts';
   import { releaseWorker } from '#lib/ui-state/swLate.ts';
   import { timers } from '../island/timers.ts';
   import { logError, setDrawnFps } from '#lib/sync/log.ts';
@@ -451,61 +450,8 @@
     return moving;
   }
 
-  // ---- the characters' flourishes (the director's fx: sparkles, hearts, notes, confetti, a puff, a sleeper's zzz; a
-  // visitor's sweat drop) ----
-  const FX3: Record<string, FxKind> = { sparkles: 'sparkle', hearts: 'hearts', notes: 'notes', confetti: 'confetti', puff: 'dust', glint: 'sparkle', zzz: 'zzz' };
-  /** The fx played (or passed off screen), by their number (the director's, page-wide): each plays once while it's in
-   *  its actor's list (the director drops it after its FX_MS), the gone ones forgotten. */
-  const fxSeen = new Set<number>(), zzzAt: Record<string, number> = {};
-  /** A character's small in-place flourishes, drawn at the ambient rate (effects.ts calm); confetti and a walk's dust
-   *  as before. */
-  const CALM_FX: Partial<Record<FxKind, true>> = { sparkle: true, hearts: true, notes: true };
-  /** How far toward the camera a character's sparkles start (u): clear of its head. */
-  const SPARKLE_NEAR = 12;
-  const FX_ACTORS = ['mine', 'partner', 'third', 'visitor', 'kk'] as const;
-  function actorFx(e: Island3, t: number) {
-    for (const id of FX_ACTORS) {
-      const a = actors[id];
-      if (!a.fx.length) continue;
-      const [x, z] = livePos(id);
-      // (one off screen: nothing to see, and each of a walk's dust puffs held the full rate a while: seen, not played)
-      const shown = onScreen(e, x, z);
-      for (const f of a.fx) {
-        if (f.kind === 'sweat' && shown && !fxSeen.has(f.n)) {
-          fxSeen.add(f.n);
-          e.fx('mark', x + 7, z, VILLAGER.h * 0.85, { v: 'sweat', ms: FX_MS.sweat, size: 0.7 });
-          continue;
-        }
-        const k = FX3[f.kind];
-        if (!k) continue;
-        if (!shown) {
-          if (f.kind !== 'zzz') fxSeen.add(f.n);
-          continue;
-        }
-        if (f.kind === 'zzz') {
-          // a sleeper's zzz: one every couple of seconds while it sleeps
-          if (t - (zzzAt[id] ?? -Infinity) < 1900) continue;
-          zzzAt[id] = t;
-          e.fx('zzz', x + 8, z, VILLAGER.h * 0.75, { tag: 'zzz' });
-          continue;
-        }
-        if (fxSeen.has(f.n)) continue;
-        fxSeen.add(f.n);
-        const lift = VILLAGER.h * (f.kind === 'confetti' ? 0.6 : f.kind === 'puff' ? 0 : 0.7);
-        if (k === 'sparkle') {
-          // round the top of the head (as its marks: villagerFrame.ts), a step toward the camera, a little bigger: from
-          // the head's middle the 3D head hid them (depth tested), but for one now and then
-          const ht = over.headTop(id, x, z), top = ht !== null ? ht - 6 : lift;
-          const near = e.at(x, z - 1, top).depth < e.at(x, z + 1, top).depth ? -1 : 1;
-          e.fx(k, x, z + near * SPARKLE_NEAR, Math.max(lift, top), { size: 1.25, calm: true });
-        } else e.fx(k, x, z, lift, { calm: CALM_FX[k] });
-      }
-    }
-    if (fxSeen.size > 40) {
-      const now = new Set(FX_ACTORS.flatMap((id) => actors[id].fx.map((f) => f.n)));
-      for (const n of fxSeen) if (!now.has(n)) fxSeen.delete(n);
-    }
-  }
+  // ---- a character's flourishes (actorFx3.ts) ----
+  const actorFx = createActorFx({ onScreen, headTop: (id, x, z) => over.headTop(id, x, z) });
 
   // ---- what comes and goes (a find, a weed, a decoration, a fallen fruit): the DOM nodes with an `m3` key ----
   interface Live3 {
@@ -731,38 +677,8 @@
     return moving;
   }
 
-  // ---- the season's fall (Particles' rules: to3d.svelte.ts ambient3): that many falling round the camera ----
-  let fallNext = 0;
-  function fall(e: Island3, t: number) {
-    const { kind, count } = ambient3;
-    if (!kind || t < fallNext || e.fxCount('fall') >= count) return;
-    fallNext = t + 900;
-    const z = e.view().camZ + rnd(40, 420), drop = rnd(90, 140);
-    e.fx('fall', site.midX + rnd(-190, 190), z, drop, { v: kind, tag: 'fall', ms: (drop / 18) * 1000, size: kind === 'snowflake' ? 1.1 : 1.3 });
-  }
-  const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-
-  // ---- petals or maple leaves on the stream in their weeks (floats3d.ts) ----
-  let floatsOn: string | null = null, floatList: readonly Float[] = [];
-  function floats(e: Island3, t: number) {
-    const key = floating ? `season/${floating === 'petal' ? 'petal' : 'maple-leaf'}` : null;
-    const a = key ? assetFor(key) : null;
-    // (on the layout its river and pond: a new list when the layout changes)
-    const list = key ? floatsNow() : floatList;
-    if (key !== floatsOn || list !== floatList) {
-      void e.things.remove(floatList.map((f) => f.id));
-      floatsOn = key;
-      floatList = list;
-      if (a) void e.things.set(list.map((f) => ({ id: f.id, model: a.m, x: f.x, z: f.z, scale: a.s * 1.4, pitch: -Math.PI / 2 })));
-    }
-    if (!a) return;
-    for (const f of floatList) {
-      const p = floatAt(f, t);
-      // (the water's surface there: the layout's levels on the layout)
-      const y = waterY(p.x, p.z) + 0.2;
-      e.things.over(f.id, { x: p.x, z: p.z, yaw: p.yaw, lift: y - heightOf(p.x, p.z), size: Math.max(0.01, p.show) }, false);
-    }
-  }
+  // ---- the season's fall and the stream's floats (ambience3.ts) ----
+  const amb3 = createAmbience3({ floating: () => floating, waterY, heightOf });
 
   // ---- the balloon present flying over the island (balloon3d.ts: its flight is world/balloonFlight.ts') ----
   let b3: Balloon3 | null = null;
@@ -1094,8 +1010,8 @@
       const camMoved = e.rev() !== revWas;
       revWas = e.rev();
       const moving = mirror(e, t);
-      floats(e, t);
-      fall(e, t);
+      amb3.floats(e, t);
+      amb3.fall(e, t);
       b3?.frame(performance.now());
       actorFx(e, t);
       const posed = villagerCards(t, camMoved || more === true);
@@ -1120,7 +1036,7 @@
       e.wake(vilWake);
       // the ambience (the ambient rate): a slow move, the season's fall, the stream's floats, an emitter, a gym
       // piece's loop or a card's breathing, the balloon drifting over, someone walking off screen
-      return more || moving || fl || falling || ambient3.kind || floatsOn || emitting || vilAmbient || b3?.shown() ? 'ambient' : false;
+      return more || moving || fl || falling || ambient3.kind || amb3.floatsOn() || emitting || vilAmbient || b3?.shown() ? 'ambient' : false;
     });
     // the island's reactions (fx3d): the e2e's log of them (__world3d.fxLog)
     fxFired = testHooks() ? fxLog() : null;
