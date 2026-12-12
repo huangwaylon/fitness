@@ -232,11 +232,8 @@ async function baited(page: Page): Promise<boolean> {
   }), id);
   const nibbles = await page.evaluate(() => (window as unknown as { __fx3: Fx3 }).__fx3.log().filter((e) => e.kind === 'ripple' && e.size === 0.7).map((e) => e.t));
   if (!nibbles.length) return false;
-  // each nibble: the nose at the float (within a unit) in the ~200 ms round its dip
-  for (const n of nibbles) {
-    const near = s.filter((p) => p.t >= n - 30 && p.t <= n + 250).map((p) => p.d);
-    expect(Math.min(...near), `the nibble at ${Math.round(n)}`).toBeLessThan(1);
-  }
+  // (each nibble's nose on the float a quarter into its NIBBLE_MS: island/critterMotion3d.nibble.test.ts, a function of
+  // time; read here from drawn frames it hung on the page's cadence, review T3-15)
   // and between them backed off a little (not glued to it), never far (it stays with the float)
   const settled = s.filter((p) => p.t > nibbles[0] + 450 && nibbles.every((n) => p.t < n - 30 || p.t > n + 450)).map((p) => p.d);
   if (settled.length) {
