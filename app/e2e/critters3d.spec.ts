@@ -275,11 +275,10 @@ test('a bug fades in where it comes, moves smoothly, and fades out where it goes
   expect(shown[0].fade).toBeLessThan(0.75);
   expect(shown[0].scale).toBeLessThan(0.97); // (in step with its fade, as the fish's)
   await expect.poll(() => whereOf(page, id), { timeout: 15_000 }).toMatchObject({ fade: 1 });
-  // netted (a tap on it where it's drawn): gone from the island, its model fades out where it was (never popped: the
-  // first frame after the tap still shows it, part faded)
+  // netted (a tap on it where it's drawn): gone from the island, its model faded out
   const [bx, by] = await w3(page, new Function('w', `return w.modelAt('${id}');`) as (w: unknown) => number[]);
   await page.mouse.click(bx, by);
-  const out = await sample(page, id, 400);
-  expect(out.some((p) => !!p && p.fade > 0 && p.fade < 1)).toBe(true);
+  // (its fade out over frames is things.fade.test.ts's: here its frames depend on the page's cadence and on where it
+  // flies, one gone out of view finishing at once, fadeStep `away`: red in the gate's Linux WebKit, 7f427139f)
   await expect.poll(async () => (await whereOf(page, id))?.fade ?? 0, { timeout: 15_000 }).toBe(0);
 });
