@@ -131,10 +131,10 @@ class StandaloneMoney implements MoneySource {
     void this.sync().finally(() => (this.loading = false));
   }
 
-  send(type: FinType, data: Record<string, unknown>): boolean {
+  send(type: FinType, data: Record<string, unknown>, base?: Record<string, unknown>): boolean {
     if (this.state !== 'ready') return false;
     if (this.#demo) this.#demoEvents = [...this.#demoEvents, { id: `demo-${this.#demoEvents.length}`, type, data }];
-    else enqueue(type, data);
+    else enqueue(type, data, Date.now(), 0, undefined, base);
     this.#tick++;
     if (!this.#demo) void this.#flush();
     return true;

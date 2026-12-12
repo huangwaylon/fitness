@@ -12,13 +12,13 @@ const h = vi.hoisted(() => ({ toasts: [] as string[] }));
 vi.mock('#lib/ui-state/toast.svelte.ts', () => ({ toasts: { show: (text: string) => void h.toasts.push(text) } }));
 beforeEach(() => void (h.toasts = []));
 
-function fakeSource(ok = true, rows: FinRow[] = []): MoneySource & { sent: { type: FinType; data: Record<string, unknown> }[] } {
-  const sent: { type: FinType; data: Record<string, unknown> }[] = [];
+function fakeSource(ok = true, rows: FinRow[] = []): MoneySource & { sent: { type: FinType; data: Record<string, unknown>; base?: Record<string, unknown> }[] } {
+  const sent: { type: FinType; data: Record<string, unknown>; base?: Record<string, unknown> }[] = [];
   return {
     me: 'A', names: { A: 'ウェイ', B: 'うめ' }, today: '2026-11-28', ledger: ledgerOf(rows), pending: new Set(), offline: true, sent,
-    send(type, data) {
+    send(type, data, base) {
       if (!ok) return false;
-      sent.push({ type, data });
+      sent.push({ type, data, ...(base ? { base } : {}) });
       return true;
     },
     refresh: () => Promise.resolve()
@@ -46,6 +46,25 @@ describe('a phone’s money writes', () => {
     const { ledger } = finFold([], src.sent.map((s, i) => ({ id: `q${i}`, ...s })));
     expect(ledger.bad).toBe(0);
     expect(ledger.templates.map((x) => x.desc)).toEqual(['家賃 （サンプル）']);
+  });
+});
+
+describe('a write over the entry as this phone has it (its base: the record refuses it stale if the other phone changed it meanwhile, LM-04)', () => {
+  const tpl: FinTemplate = { id: 't1', desc: '家賃', cat: '住居', payer: 'B', amt: 120000, ps: null, months: [], day: 27, from: '2026-01', to: null };
+  it('an edit, a delete, a restore and a cost\'s edit carry the slot as the ledger holds it; an add none', () => {
+    const held = e({ amt: 1500 });
+    const src = fakeSource(true, [{ type: 'fin_e', d: { ...held } }, { type: 'fin_t', d: { ...tpl } }]);
+    saveEntry(src, e({ id: 'new1' }));
+    saveEntry(src, e({ amt: 1500, desc: 'メモ' }), e());
+    removeEntry(src, e());
+    saveTemplate(src, { ...tpl, amt: 130000 }, 'fin.toast.saved', tpl);
+    expect(src.sent.map((x) => x.base ?? null)).toEqual([null, held, held, tpl]);
+  });
+  it('a restore\'s base is the deleted entry (its del with it)', () => {
+    const gone = e({ del: Date.parse('2026-11-20T00:00:00Z') });
+    const src = fakeSource(true, [{ type: 'fin_e', d: { ...gone } }]);
+    restoreEntry(src, gone);
+    expect(src.sent[0].base).toEqual(gone);
   });
 });
 
@@ -117,7 +136,8 @@ describe('a write from a form opened before another phone’s change', () => {
   it('an entry edited: only the fields the form changed, over the entry as it is now (うめ’s amount and note stay)', () => {
     const src = fakeSource(true, now);
     saveEntry(src, e({ cat: '日用品' }), e());
-    expect(src.sent).toEqual([{ type: 'fin_e', data: e({ amt: 2000, desc: 'スーパー（うめ）', cat: '日用品' }) }]);
+    // (its base the entry as the ledger has it: LM-04)
+    expect(src.sent).toEqual([{ type: 'fin_e', data: e({ amt: 2000, desc: 'スーパー（うめ）', cat: '日用品' }), base: e({ amt: 2000, desc: 'スーパー（うめ）' }) }]);
     expect(h.toasts).toEqual(['保存しました']);
   });
   it('an edit of an entry another phone deleted since: nothing sent (never revived), said', () => {
