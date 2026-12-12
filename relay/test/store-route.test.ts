@@ -39,6 +39,17 @@ const req = (body: string, headers: Record<string, string> = {}, method = 'POST'
   new Request('https://relay.example/api', { method, body: method === 'POST' ? body : undefined, headers: { 'Content-Type': 'text/plain', ...headers } });
 
 describe('/api', () => {
+  it('the record object failing (a reset for a deploy, overloaded, the day\'s rows out): HTTP 200 `unavailable`, the queue\'s transient (retried, never dropped: sync/queue-batch.test.ts), its class in the log', async () => {
+    for (const msg of ['Durable Object reset because its code was updated.', 'Durable Object is overloaded. Too many requests queued.', 'Exceeded allowed rows read in Durable Objects free tier.']) {
+      const metas: ReqMeta[] = [];
+      const down: StoreRoom = { ...room, apiMeta: () => Promise.reject(new Error(msg)) };
+      const r = await apiRoute(req(JSON.stringify({ key: KEY_A, action: 'events', events: [{ id: 'q1', type: 'todo', data: { t: 'x' } }] })), ALLOWED, () => down, (m) => void metas.push(m));
+      expect([r.status, await r.json()]).toEqual([200, { ok: false, error: 'unavailable' }]);
+      expect(metas[0]).toMatchObject({ st: 'unavailable' });
+      expect(JSON.stringify(metas[0])).not.toContain('Durable Object');
+    }
+  });
+
   it('answers a page on an allowed origin with CORS, a request without an Origin (a Shortcut) without; another site 403', async () => {
     const page = await apiRoute(req(JSON.stringify({ key: KEY_A, action: 'whoami' }), { Origin: ALLOWED }), ALLOWED, () => room, () => NOW);
     expect(page.headers.get('Access-Control-Allow-Origin')).toBe(ALLOWED);

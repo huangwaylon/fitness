@@ -177,6 +177,27 @@ describe('IslandStore', () => {
     expect(added().filter((e) => e.e === 'do.error')).toEqual([{ e: 'do.error', l: 2, d: { where: 'budget', name: 'Error', msg: 'Exceeded allowed rows read' } }]);
   });
 
+  it('every budget tripped at once (reads past SHED_PCT, writes past 80 %): each optional op 429 `budget`, never a 500; the essential ones never refused; the phones\' /api (ingest, a batch, a snapshot) served', async () => {
+    const s = make();
+    reads = { n: 4_000_000, pct: 80, shed: true, rshed: true, logsShed: true };
+    log.writes = () => Promise.resolve({ n: 85_000, pct: 85, shed: true });
+    const ops = (s as unknown as { ops: Record<string, { gate: string }> }).ops;
+    const optional = Object.keys(ops).filter((k) => ops[k].gate !== 'essential');
+    expect(optional.length).toBeGreaterThan(10);
+    for (const op of optional) {
+      const r = await s.adminSigned(...(await sign({ op })));
+      expect([op, r.status, (JSON.parse(r.body) as { error?: string }).error]).toEqual([op, 429, 'budget']);
+    }
+    for (const op of Object.keys(ops).filter((k) => ops[k].gate === 'essential')) {
+      const r = await s.adminSigned(...(await sign({ op })));
+      expect([op, r.status === 429 || r.status >= 500]).toEqual([op, false]);
+    }
+    const api = async (o: object) => JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, ...o }))).body) as Record<string, unknown>;
+    expect(await api({ action: 'ingest', dates: 'Nov 1, 2026', steps: '4321' })).toMatchObject({ ok: true });
+    expect(await api({ action: 'events', events: Array.from({ length: 50 }, (_, i) => ({ id: `shed${i}`, type: 'todo', data: { t: 'x' } })) })).toMatchObject({ ok: true });
+    expect(await api({ action: 'snapshot' })).toMatchObject({ ok: true });
+  });
+
   it('the money\'s history feed asks the read budget: over it `budget`, one row\'s history still served, the log down counts as over; other bodies never ask', async () => {
     const s = make();
     const api = async (o: object) => JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'finlog', ...o }))).body);
