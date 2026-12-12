@@ -71,7 +71,6 @@ stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CPU p95 2 ms).
 | # | Change | Why | Where |
 |---|---|---|---|
 | P1 | Before the island's mount (phones 12-08..11: mount p50 705, chunkEnd 592, fieldsMs 375 with `fields: main` on every launch) | the launch's biggest share now | layout/fieldsPrime.ts, the entry's chunks |
-| B5 | `content-visibility: auto` on long sheet bodies | layout and paint | food, travel, hiking |
 
 Done: L1, the late wave (phones 12-08..11: shown − loaded p50 83 / p95 195 ms, the last model 6 ms after `loaded`). G1: mirror() keeps its sets frame to frame (e305d2436), roundedIn allocates nothing.
 
@@ -86,4 +85,7 @@ A1, timing a sheet's first sound tap (sounds are off by default and the one Audi
 one is turned on, a page's, not a sheet's: it would take a new log field). C3 and W2, packing the launch's models and
 the tent's tray icons for a cold worker: every /room/ file is in IndexedDB since 11-23 (service-worker/blobCache.ts), no
 Cache API entry to count (the phones' `ents` p50 1,111), and a launch's ~70 models are one transaction; a pack would be
-fetched whole again for any one model's change (Pages ignores Range).
+fetched whole again for any one model's change (Pages ignores Range). B5, `content-visibility: auto` on long sheet
+bodies: perf.sheet's `content` p95 (12-09..11) is travel 22, hiking 41 ms, and ごはん's 240 is its data and pictures
+arriving, not layout (its opening at 4× CPU in Chromium: no long frame but one 62 ms of script, no style or layout);
+and it broke WebKit's taps before (see お金 above).
