@@ -77,9 +77,9 @@
   import { extentOf, midXOf, type Layout } from '#lib/layout/model.ts';
   import { TILE } from '#lib/layout/grid.ts';
   import { drawOff, testHooks } from '#lib/ui-state/testMode.ts';
+  import { softwareGL } from './glProbe.ts';
   import { releaseWorker } from '#lib/ui-state/swLate.ts';
   import { timers } from '../island/timers.ts';
-  import { DEVICE, localKV } from '#lib/sync/storage.ts';
   import { logError, setDrawnFps } from '#lib/sync/log.ts';
   import { weather } from '../island/weatherNow.svelte.ts';
   import { createPrecip, type Precip } from './precip.ts';
@@ -564,7 +564,7 @@
   let emitting = false;
   /** A model's move slower on screen than SLOW_PX (pace.ts) or off it is ambience (the ambient rate: a fish's shadow
    *  drifting); the canvas's size from the ResizeObserver (a read in the frame forced a layout each frame). */
-  let cw = 0, ch = 0, slowAmbient = true;
+  let cw = 0, ch = 0;
   /** The models the things draw now (their `m3` keys') and the day's finds and weeds will (dayModels.ts: their
    *  things come later). */
   function nodeModels(): Set<string> {
@@ -634,7 +634,7 @@
       if (k < 1 && moving !== true) {
         const p = e.at(x, z, lf, AT), on = p.visible && p.sx > -80 && p.sx < cw + 80 && p.sy > -80 && p.sy < ch + 80;
         const px = (Math.hypot(L.to[0] - L.from[0], L.to[1] - L.from[1], L.to[2] - L.from[2]) / L.ms) * 1000 * p.k;
-        moving = (on && px >= SLOW_PX) || !slowAmbient ? true : 'ambient';
+        moving = (on && px >= SLOW_PX) || !pace.slow ? true : 'ambient';
       }
       let yaw = (n.m3.yaw ?? 0) + ((a.yaw ?? 0) * Math.PI) / 180;
       if (n.m3.face === 'move') {
@@ -921,38 +921,6 @@
     e.go(v.camZ, v.zoom);
   }
 
-  /** A software renderer (no GPU: headless CI's SwiftShader, llvmpipe), asked of a throwaway context before the
-   *  island's own is made (its antialiasing is fixed at its making). */
-  function softwareGL(): boolean {
-    // (asked once a device: a throwaway context costs seconds under SwiftShader; the e2e's logic mode draws nothing)
-    if (drawOff()) return true;
-    try {
-      const was = localKV()?.getItem(DEVICE.softGL);
-      if (was === '1' || was === '0') return was === '1';
-    } catch {
-      // (private mode: asked each time)
-    }
-    const soft = askGL();
-    try {
-      localKV()?.setItem(DEVICE.softGL, soft ? '1' : '0');
-    } catch {
-      // (as above)
-    }
-    return soft;
-  }
-  function askGL(): boolean {
-    try {
-      const c = document.createElement('canvas'), gl = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext | null;
-      if (!gl) return false;
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return /swiftshader|llvmpipe|software/i.test(name);
-    } catch {
-      return false;
-    }
-  }
-
   /** The launch's clock (boot.ts: the page's first mount only), the mount's timed (that, or the first return's), and
    *  how long the mount waited for the fields. */
   let boot: BootClock | null = null, timed: BootClock | null = null, fieldsMs = 0;
@@ -1087,7 +1055,7 @@
     const amb = num('ambient') ?? (o.soft && !drawOff() ? 2 : null);
     if (amb !== null) e.options({ ambient: Math.max(0, amb) });
     // (a slow move as ambience only where the ambience runs near the full rate: not on a software renderer's 2)
-    slowAmbient = pace.slow = (amb ?? 30) >= 24;
+    pace.slow = (amb ?? 30) >= 24;
     fitEnds(e);
     e.go(start ?? e.limits().min);
     const proj: Proj3 = {
