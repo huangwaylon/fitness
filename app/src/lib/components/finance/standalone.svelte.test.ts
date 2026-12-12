@@ -259,6 +259,20 @@ describe('お金 (/money): pairing', () => {
     expect(await m.pairKey('b'.repeat(64), () => true)).toBe('ok');
     expect(ids()).toEqual([]);
   });
+  it('an edit the record refused stale (the other phone changed the entry meanwhile, LM-04): said, never silent, and the money read again', async () => {
+    const money = { id: 'f1', type: 'fin_e', data: JSON.parse(ent('x')), queuedAt: 2, tries: 0, nextAt: 0 };
+    const local = kv({ ...paired(), [LIVE.queue]: JSON.stringify([money]) });
+    h.replies.push({ ok: true, now: '2026-11-29T00:00:00.000Z', results: [{ id: 'f1', ok: false, error: 'bad_request', detail: 'stale' }] }, reply('2026-11-29T00:00:00.000Z', []), reply('2026-11-29T00:00:01.000Z', []));
+    const m = await fresh(local);
+    // (the page's own toast module: fresh() loads it anew)
+    const { toasts } = await import('#lib/ui-state/toast.svelte.ts');
+    await m.start();
+    await vi.waitUntil(() => h.posts.some((p) => p.action === 'events'));
+    await vi.waitUntil(() => toasts.current !== null);
+    expect(toasts.current?.text).toBe('ほかの端末で変更されていたため、保存できませんでした。内容を確認して、もう一度編集してください。');
+    const at = h.posts.findIndex((p) => p.action === 'events');
+    await vi.waitUntil(() => h.posts.slice(at + 1).some((p) => p.action === 'snapshot'));
+  });
   it('a key: the guest’s is メンバー専用 and never kept; an unknown one wrong; unreachable offline, busy wait', async () => {
     const local = kv();
     const m = await fresh(local);

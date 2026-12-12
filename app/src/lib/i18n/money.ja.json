@@ -170,6 +170,7 @@
   "fin.toast.restored": "元に戻しました",
   "fin.toast.retired": "停止しました",
   "fin.toast.failed": "保存できませんでした。",
+  "fin.stale": "ほかの端末で変更されていたため、保存できませんでした。内容を確認して、もう一度編集してください。",
   "fin.toast.tplGone": "この定期の支出はほかの端末で削除されています。",
   "fin.toast.entryGone": "この記録はほかの端末で削除されています。",
   "fin.err.name": "「家賃」のように名前を入力してください。",

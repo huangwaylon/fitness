@@ -161,8 +161,12 @@ class StandaloneMoney implements MoneySource {
     else if (r.sent) this.#unreached = false;
     // an op the record refused (left the queue: it would be refused every time) is said, as the island's are
     // (store/live.ts state.saveFailed): its 追加しました was only the queue's
-    if (r.dropped.some(isFin)) toasts.show(t('fin.toast.failed'), 4000);
-    if (r.sent) void this.#read();
+    // (an edit made over a copy the other phone had changed meanwhile, `stale` (LM-04): said, never silent, and the
+    // entry read again, so the form shows it as it now stands)
+    const stale = r.dropped.some((e) => isFin(e) && e.detail === 'stale');
+    if (stale) toasts.show(t('fin.stale'), 6000);
+    else if (r.dropped.some(isFin)) toasts.show(t('fin.toast.failed'), 4000);
+    if (r.sent || stale) void this.#read();
     // the next try when the queue says (a backoff), never a loop of our own
     if (this.#retry) clearTimeout(this.#retry);
     const at = nextRetryAt(Date.now(), isFin);

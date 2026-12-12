@@ -170,6 +170,7 @@
   "fin.toast.restored": "Restored",
   "fin.toast.retired": "Stopped",
   "fin.toast.failed": "Could not save that.",
+  "fin.stale": "Changed on the other phone, so your edit wasn’t saved. Check the entry and edit again.",
   "fin.toast.tplGone": "This recurring cost was deleted on another device.",
   "fin.toast.entryGone": "This entry was deleted on another device.",
   "fin.err.name": "Enter a name, like Rent.",
