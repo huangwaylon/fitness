@@ -1,10 +1,10 @@
 // The island's ambience in 3D: the season's fall round the camera (Particles' rules: to3d.svelte.ts ambient3) and the
 // petals or maple leaves on the stream in their weeks (floats3d.ts), on the water's surface.
-import { ambient3 } from '../island/to3d.svelte.ts';
-import { site } from '../island/site.svelte.ts';
-import { assetFor } from './assets.ts';
-import { floats as floatsNow, floatAt, type Float } from './floats3d.ts';
-import type { Island3 } from './engine.ts';
+import { ambient3 } from './to3d.svelte.ts';
+import { site } from './site.svelte.ts';
+import { assetFor } from '../world3d/assets.ts';
+import { floats as floatsNow, floatAt, type Float } from '../world3d/floats3d.ts';
+import type { Island3 } from '../world3d/engine.ts';
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 

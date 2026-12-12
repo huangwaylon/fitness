@@ -1,7 +1,7 @@
 <script lang="ts">
   // The island in 3D, IslandScene's drawing (docs/design.md "World", docs/decisions.md "The island in 3D"): a canvas
   // under the overlays with NH's models, ground, water, lights (engine.ts) and villagers; taps by tap areas (pick3d.ts),
-  // things through the models' registry (things3.ts), the finger by gestures.ts; its test hooks in hooks3d.ts.
+  // things through the models' registry (things3.ts), the finger by gestures.ts; its test hooks in island/hooks3d.ts.
   import { onMount, tick, untrack } from 'svelte';
   import { art, artUrl, villagerArt } from '#lib/art.ts';
   import { withImg } from './fxArt.ts';
@@ -56,7 +56,7 @@
   import { diffLayouts } from '#lib/layout/diff.ts';
   import { meshKeyOf } from '#lib/layout/mesh.ts';
   import { lateCards, lateModels, progsOf, watchBoot, type BootClock, type BootReport } from './boot.ts';
-  import { island3dHooks } from './hooks3d.ts';
+  import { island3dHooks } from '../island/hooks3d.ts';
   import { watchRest } from './rest.ts';
   import { NoWebGL, endRenderer } from './stage.ts';
   import { ktx2Stats } from './ktx2.ts';
@@ -76,7 +76,7 @@
   import { drawOff, testHooks } from '#lib/ui-state/testMode.ts';
   import { softwareGL } from './glProbe.ts';
   import { createActorFx } from './actorFx3.ts';
-  import { createAmbience3 } from './ambience3.ts';
+  import { createAmbience3 } from '../island/ambience3.ts';
   import { releaseWorker } from '#lib/ui-state/swLate.ts';
   import { timers } from '../island/timers.ts';
   import { logError, setDrawnFps } from '#lib/sync/log.ts';
