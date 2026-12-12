@@ -30,6 +30,12 @@ interface Motion3Deps {
 }
 
 /** The critters' 3D moves: each one's glide and heading (`mos`, by its id), and the frame's readers. */
+/** Backed off from the float between nibbles (u, nose to float). */
+export const NOSE_GAP = 2.4;
+/** A nibble's bump of the nose onto the float at `n` (0 … 1 of NIBBLE_MS from the nibble): 0 … 1 of NOSE_GAP, on it a
+ *  quarter in (with the float's dip: fishing3d.ts floatLift), back off by 60 %. */
+export const nibbleBump = (n: number): number => (n < 0.25 ? EASE.smooth(n / 0.25) : n < 0.6 ? 1 - EASE.smooth((n - 0.25) / 0.35) : 0);
+
 export function critterMotion3d(d: Motion3Deps) {
   interface Mo { g: Glide; yaw: number; out: number; t: number; off: number; xyz: [number, number, number]; ph: number; flap: number }
   const mos = new Map<string, Mo>();
@@ -42,8 +48,6 @@ export function critterMotion3d(d: Motion3Deps) {
   const bugId = (b: Bug) => `bug-${b.n}`;
   /** Its 3D shadow's length (u: the model's, as assets.json scales shadow/*). */
   const len3 = (f: Fish) => (f.shape === 'fin' ? 64 : shadowLen(f.size, f.shape));
-  /** Backed off from the float between nibbles (u, nose to float). */
-  const NOSE_GAP = 2.4;
   /** A 3D model's fade out at the end of its leave (world3d/things.ts FADE_OUT_MS). */
   const FADE3_MS = 600;
   /** The shadow's middle now (the 2D sprite's, by its transition's curve). */
@@ -79,8 +83,6 @@ export function critterMotion3d(d: Motion3Deps) {
   // (before its attachment has run: read once, untracked, so the reader's own effect doesn't follow its fields)
   const srcFish = (f: Fish) => fishSrc.get(f) ?? untrack(() => mirrorFishNow(f));
   const srcBug = (b: Bug) => bugSrc.get(b) ?? untrack(() => mirrorBugNow(b));
-  /** A nibble's bump of the nose on the float (0 … 1, at its height with the float's dip, a quarter in). */
-  const bump = (n: number) => (n < 0.25 ? EASE.smooth(n / 0.25) : n < 0.6 ? 1 - EASE.smooth((n - 0.25) / 0.35) : 0);
   /** The 3D shadow's spot this frame (its nose: world x, z, lift) and its yaw (`out`). */
   function fish3(f: Fish): [number, number, number] {
     const s = srcFish(f), t = performance.now(), m = moOf(s.id, yawOf(s.flip ? 1 : -1, 0)), g = fishGlide(s.id, s, t);
@@ -100,7 +102,7 @@ export function critterMotion3d(d: Motion3Deps) {
       const gap = Math.hypot(c.x - g.x, c.z - g.z) - half;
       let off = (gap - NOSE_GAP) * EASE.smooth(Math.min(1, (t - nose.at) / 300));
       const n = (t - angling.nibble) / NIBBLE_MS;
-      if (angling.nibble >= nose.at && n >= 0 && n < 1) off += NOSE_GAP * bump(n);
+      if (angling.nibble >= nose.at && n >= 0 && n < 1) off += NOSE_GAP * nibbleBump(n);
       if (c.phase === 'bite') off += (gap + half * 0.35 - off) * EASE.smooth(Math.min(1, (t - angling.bite) / PLUNGE_MS));
       m.off = off;
     } else m.off *= Math.exp(-dt / 140);
