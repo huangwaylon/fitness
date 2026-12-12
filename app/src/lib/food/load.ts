@@ -154,7 +154,7 @@ export async function janItem(db: FoodDb, code: string): Promise<Item | null> {
 }
 
 /** The lazy datasets of `sources` (kalori's, the products') fetched ahead at a quiet moment, never parsed: the service
- *  worker keeps each (caches.ts foodFetch), so a phone that searches ごはん most days reads them from its cache at the
+ *  worker keeps each (food.ts foodFetch), so a phone that searches ごはん most days reads them from its cache at the
  *  first search (ui-state/featureUse.ts, island/sheetChunks.ts). */
 export async function fetchFoodAhead(sources: readonly string[]): Promise<void> {
   const index = await json<FoodIndex>(url('index.json'), { cache: 'no-cache', signal: AbortSignal.timeout(SMALL_TIMEOUT_MS) });

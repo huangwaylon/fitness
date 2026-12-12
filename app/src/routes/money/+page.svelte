@@ -20,7 +20,7 @@
   /** The desk shows: wide, and a fine pointer that hovers. */
   const desk = $derived(wide.current && fine.current);
   // the worker's mark while the desk shows (service-worker/money.ts moneyNav): a desk's reload is the network's page,
-  // the deployed build; the phone's launch its cached shell. Its name caches.ts MONEY_DESK's, written out (an import
+  // the deployed build; the phone's launch its cached shell. Its name paths.ts MONEY_DESK's, written out (an import
   // was a shared chunk more in /money's first load; money.test.ts holds them equal).
   const MONEY_DESK = 'island-money-desk';
   $effect(() => {

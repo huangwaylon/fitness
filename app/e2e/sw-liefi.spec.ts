@@ -56,7 +56,7 @@ test('lie-fi: the cached shell, the HUD and every sheet seen before, with its da
   // lie-fi: every request the routes see (the relay, version.json, 保存した場所's, a file no cache holds) hangs, let go
   // only after the last check; the navigation's own page (the navigation preload: no route sees it) the server holds
   // 3 s (serve-build `?e2eSlow=`). The worker's record that the network named this build lately dropped, so the launch
-  // asks for the page (caches.ts FRESH_KEY: else `skip`, no ask).
+  // asks for the page (launch.ts FRESH_KEY: else `skip`, no ask).
   await page.evaluate(async () => {
     const key = (await caches.keys()).filter((k) => k.startsWith('island-shell-')).at(-1)!;
     await (await caches.open(key)).delete('__fresh');

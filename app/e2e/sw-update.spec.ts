@@ -276,12 +276,12 @@ async function deployAway(page: Page, context: import('@playwright/test').Browse
   await page.evaluate(() => fetch('_app/version.json', { cache: 'no-store' }).then((r) => r.json()));
 }
 /** The page's own version checks kept from the worker until a test's deploy (deployAway's route then answers them),
- *  from before its first load. Each names this build the deployed one (caches.ts FRESH_KEY), and the worker drops that
+ *  from before its first load. Each names this build the deployed one (launch.ts FRESH_KEY), and the worker drops that
  *  record for deployAway's `next` only in its waitUntil, after the page has its answer: under CI load the deploy's
  *  launch read the record first (or the claim's own check wrote it again late) and was a `skip`, the old build's
  *  cached shell (gate runs 44294831000, 44336128728: 「skip」 for 「net」/「cache」). Before the first goto. */
 const noOwnChecks = (context: import('@playwright/test').BrowserContext) => context.route('**/_app/version.json', (route) => route.abort());
-/** The worker's record that the network named this build the deployed one (caches.ts FRESH_KEY) dropped: the next
+/** The worker's record that the network named this build the deployed one (launch.ts FRESH_KEY) dropped: the next
  *  launch races. */
 const unfresh = (page: Page) => page.evaluate(async () => {
   const key = (await caches.keys()).filter((k) => k.startsWith('island-shell-')).at(-1)!;
@@ -296,7 +296,7 @@ const fresh = (page: Page) => page.evaluate(async () => {
 // (the phones, 11-11..11-14: a cold open into a waiting deploy showed the old build's HUD ~3 s, then reloaded under the
 // player; 11-14..11-21 the deploy's page booted under the older worker, which missed its cache for each new chunk: 48 %
 // of launches, ~650 ms slower; now the cached shell, every chunk its own, the deploy taken at the next hide)
-test('a launch after a deploy is the cached shell (`new`), its lazy sheets from its own cache, no reload in front; no deploy: the cached shell (same, then skip); slow or offline: the cached shell (service-worker/caches.ts checkShell)', { tag: '@chromium' }, async ({ page, context }) => {
+test('a launch after a deploy is the cached shell (`new`), its lazy sheets from its own cache, no reload in front; no deploy: the cached shell (same, then skip); slow or offline: the cached shell (service-worker/launch.ts checkShell)', { tag: '@chromium' }, async ({ page, context }) => {
   // (a first install, its ~500 files, then six launches: the budget its siblings with an install have)
   test.setTimeout(90_000);
   // (the page's own version checks kept from the worker from the start: noOwnChecks; here unfresh() too would lose
@@ -645,7 +645,7 @@ test('a slow install is waited for (no reload before its worker is in); a static
   expect(Number(reloadAt)).toBeGreaterThanOrEqual(Number(changed));
 });
 
-// The features a phone may never open (caches.ts carried: the English catalogs, the wedding board) aren't
+// The features a phone may never open (paths.ts carried: the English catalogs, the wedding board) aren't
 // precached: kept in the shell when first used, carried by a deploy's install, there offline after it. The font cache
 // (FONTS) let go of the slices the new build's style sheets no longer name (a re-subset's), at its activation.
 test('the wedding board kept once opened and carried by a deploy (offline after); the font cache trimmed at activation', { tag: '@chromium' }, async ({ page, context }) => {

@@ -1,4 +1,4 @@
-// A cache bounded by bytes (the room's, caches.ts roomEvict; the art's, the photos', the
+// A cache bounded by bytes (the room's, evict.ts roomEvict; the art's, the photos', the
 // tiles', ごはん's pictures'): its index (each file's bytes and last use) in memory while the worker runs, written to the
 // cache itself a moment after a change (one write for a burst of files), with the files it lets go deleted then. Read
 // back the first time the cache is asked for, and matched to the cache's files: one put as the worker was stopped, or a
@@ -7,7 +7,7 @@
 // A use resolves once it is marked in memory, not at the write: a fetch event waiting on the write held the worker
 // busy for TIDY_MS after its last fetch, and a deploy's new worker activates only once the old one is idle (its
 // skipWaiting waits for the events in flight): a launch's reload came ~2 s late, under the player (launch 2026-11-14).
-import type { RoomIndex } from './caches.ts';
+import type { RoomIndex } from './evict.ts';
 import type { FileStore } from './blobCache.ts';
 
 /** The index written and the bound applied this long after the first use of a burst (ms). */

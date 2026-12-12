@@ -1,6 +1,6 @@
 // This phone's most opened features made ready at the launch's quiet moment (ui-state/featureUse.ts, island/sheetChunks.ts
 // prefetchSheets: DECISIONS L4): a phone that logs ごはん most days has kalori's and the products' data fetched by the
-// worker (kept: caches.ts foodFetch), and one that opens 保存した場所 has its chunks (not precached: vite.config.ts
+// worker (kept: food.ts foodFetch), and one that opens 保存した場所 has its chunks (not precached: vite.config.ts
 // feature-names) kept in the shell, so the first opening reads them from the cache (a phone that never opens them: unit-tested,
 // featureUse.test.ts). Chromium only: the worker runs (e2e-lint).
 import { expect, test, type Page } from './fixtures.ts';

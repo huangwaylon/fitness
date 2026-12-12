@@ -1,5 +1,5 @@
 // When a deployed build is taken (docs/backend.md "Service worker" › Updates). A launch is always the cached shell of
-// the worker in control, every chunk of it cached (service-worker/caches.ts checkShell: a deploy's page booted under the
+// the worker in control, every chunk of it cached (service-worker/launch.ts checkShell: a deploy's page booted under the
 // older worker missed its cache for each new chunk, 48 % of launches ~650 ms slower, the launch review 11-21); the
 // deploy's worker installs meanwhile and claims the page (watchClaims: Kit's check then), so the next cold launch is
 // the new build's own shell. A page left open takes it only at a safe moment (review 11-24 R2: 15 reloads a day, three

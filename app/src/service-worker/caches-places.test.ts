@@ -2,7 +2,10 @@
 // a store of their own (blobCache placePic), bounded on their own, offline with none kept a quiet 504.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { foodImgEvict, foodImgFetch, isPlacePic, PLACE_PIC_CAP_BYTES, PLACE_PIC_CAP_N, placePicEvict, placePicFetch, type RoomIndex } from './caches.ts';
+import { foodImgEvict, PLACE_PIC_CAP_BYTES, PLACE_PIC_CAP_N, placePicEvict, type RoomIndex } from './evict.ts';
+import { foodImgFetch } from './food.ts';
+import { isPlacePic } from './paths.ts';
+import { placePicFetch } from './fetches.ts';
 import { blobCache, configureFiles, STORES } from './blobCache.ts';
 import { boundedCache } from './bounded.ts';
 

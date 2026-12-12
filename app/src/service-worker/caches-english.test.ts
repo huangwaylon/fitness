@@ -1,7 +1,9 @@
-// English Study's banks in the service worker (caches.ts ENGLISH_CACHE): never precached, cache first, a clip's older
+// English Study's banks in the service worker (paths.ts ENGLISH_CACHE): never precached, cache first, a clip's older
 // versions and the first stored past the bound let go.
 import { describe, expect, it } from 'vitest';
-import { englishEvict, englishFetch, isEnglishData, precachable } from './caches.ts';
+import { englishEvict } from './evict.ts';
+import { englishFetch } from './food.ts';
+import { isEnglishData, precachable } from './paths.ts';
 
 const url = (id: string, v: string) => `https://x.test/fitness/english/c/${id}.${v}.json`;
 

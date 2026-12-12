@@ -119,7 +119,7 @@ export const LOG_EVENTS = {
   // `swi` a deploy's new worker beside the launch (installing or waiting at its start, or found during it at `swiMs`),
   // `chunkEnd` / `chunkN` the last of the app's files begun before the mount, its arrival, and their count
   // (ui-state/launchSw.ts); `swBig` / `swBigKB` the worker's biggest fetch meanwhile when 64 KB or more (its path's last
-  // two parts: service-worker/caches.ts netLog)
+  // two parts: service-worker/launch.ts netLog)
   "perf.boot": { src: 'c', f: { mount: 'n', first: 'n', loaded: 'n', shown: 'n', long: 'n', draw: 'n', appear: 'n', steps: 'n', progs: 'n', fieldsMs: 'n', fields: ['cache', 'worker', 'main'], sw: ['ctl', 'none', 'no'], warm: 'b', net: 'n', sLink: 'n', msLink: 'n', sModels: 'n', msModels: 'n', sCards: 'n', msCards: 'n', stepMs: 'n', late: 'n', lastM: 't', data: 'n', garden: ['first', 'late', 'none'], farm: ['first', 'late'], ask: 'n', held: 'n', shell: ['new', 'net', 'same', 'skip', 'cache'], raceMs: 'n', pre: 'n', swCold: 'b', swNet: 'n', swRoom: 'n', swKB: 'n', tx: 'n', txFail: 'n', txWebp: 'n', txOff: 'b', lateF: 'n', lateA: 'n', swUp: 'n', swOwn: 'n', swFresh: 'n', swAns: 'n', lastC: 't', cardF: 'n', cardA: 'n', hid: 'b', ents: 'n',
     progPre: 'n', progHit: 'n', prog: 'n',
     swi: ['inst', 'wait', 'found'], swiMs: 'n', chunkEnd: 'n', chunkN: 'n', swBig: 't', swBigKB: 'n', crashed: 'b' } },

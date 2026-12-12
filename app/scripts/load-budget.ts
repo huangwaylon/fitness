@@ -1,7 +1,7 @@
 // The first load's budget, after scripts/headers.ts (npm run build runs it): what build-pages/index.html loads before
 // the island can paint (its scripts, modulepreloads and stylesheets: the root layout's and the island page's, the
 // static imports of each) ≤ FIRST_JS / FIRST_CSS gzipped; none of it three.js, MapLibre nor a feature's sheet (each
-// lazy: imported when opened); and the service worker's install-time precache (service-worker/caches.ts precachable)
+// lazy: imported when opened); and the service worker's install-time precache (service-worker/paths.ts precachable)
 // ≤ PRECACHE_FILES files and PRECACHE bytes. Bytes only, no timing (docs/ops/testing.md): deterministic per build. Over a
 // cap the build fails: make what grew lazy, or raise the cap here with the reason. Each hard cap sits ≥ 4 % over what
 // the build measures (a few KB of drift is no red gate); the island's first JS has a soft target too (FIRST_JS_SOFT, a
@@ -14,7 +14,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { gzipSync } from 'fflate';
-import { precachable } from '../src/service-worker/caches.ts';
+import { precachable } from '../src/service-worker/paths.ts';
 import { SHARDS } from '../src/lib/english/catalog.ts';
 
 const APP = join(import.meta.dirname, '..');
@@ -184,7 +184,7 @@ for (const [what, mark] of [["the places' store", '/places/sync'], ["the basemap
 const feats = readdirSync(join(BUILD, '_app/immutable/chunks')).filter((f) => /^(en|en-[\w-]+|wedding|scan|sg|fin|museum|editor)\./.test(f)).map((f) => `_app/immutable/chunks/${f}`);
 for (const f of feats) if (first.has(f) || precachable(f)) fail.push(`${f} (a feature carried once used) is in the first load or the precache`);
 
-// English Study: its banks are files fetched on use (caches.ts isEnglishData), never precached; its sheet's chunk holds
+// English Study: its banks are files fetched on use (paths.ts isEnglishData), never precached; its sheet's chunk holds
 // the library's index, which grows with the clips (~41 KB gzipped at 1,000), so it's capped
 const banks = readdirSync(join(BUILD, 'english/c'));
 if (!banks.length) fail.push('no English Study banks in build-pages/english/c/');

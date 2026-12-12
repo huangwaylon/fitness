@@ -1,7 +1,8 @@
 // お金's own app's worker (docs/finance.md "The /money app"): the same service-worker.js registered by /money/ alone
 // (`?entry=money`, scope /money/), so the home-screen app caches お金's few files, never the island's precache.
 // The decisions are pure (moneyRoute, moneyNav, moneyFiles, staleMoneyCaches, heldDone: money.test.ts); startMoney wires them.
-import { MONEY_DESK, MONEY_PREFIX, copyChunks, isMoneyCache, isShellOf } from './caches.ts';
+import { MONEY_DESK, MONEY_PREFIX, isMoneyCache } from './paths.ts';
+import { copyChunks, isShellOf } from './caches.ts';
 import { netOrSaved } from './netFallback.ts';
 
 /** The registration's query naming this worker (`?entry=money`). */

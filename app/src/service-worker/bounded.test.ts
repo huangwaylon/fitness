@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { boundedCache, EVICT_MAX, TIDY_MS } from './bounded.ts';
-import type { RoomIndex } from './caches.ts';
+import type { RoomIndex } from './evict.ts';
 
 const INDEX = 'https://x/__idx';
 /** An in-memory Cache: the calls the bounded cache makes. */

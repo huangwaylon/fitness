@@ -27,7 +27,7 @@ export const STORES = ['room', 'art', 'tiles', 'photos', 'foodImg', 'placePic'] 
 export type StoreName = (typeof STORES)[number];
 
 /** A file: its body, type and status, and our own headers (`h`, `x-island-*`, since V 2: the tiles' and photos'
- *  stored-at stamp, caches.ts swrFetch; a host's are never read back). */
+ *  stored-at stamp, fetches.ts swrFetch; a host's are never read back). */
 type Row = { b: Blob; t: string; s: number; h?: [string, string][] };
 const headersOf = (r: Row): HeadersInit => {
   const h: [string, string][] = r.h ? [...r.h] : [];

@@ -236,7 +236,7 @@ const preloadSkipLoaded = (): Plugin => {
  *  lists every file of the build (~11,700: the art, the rooms, the fonts' subsets), which the worker filtered as it
  *  started, 560 KB of script (56 KB gzipped) fetched with each update check that finds a deploy. The lists are Kit's
  *  defines, set on the worker's environment just before its build; its manifest module names them, and here they're
- *  written in already filtered. The chunks kept on first use (caches.ts carried: MapLibre, the features) stay listed:
+ *  written in already filtered. The chunks kept on first use (paths.ts carried: MapLibre, the features) stay listed:
  *  each install carries them on. The static files' entries carry their content hash. */
 const swPrecacheOnly: Plugin = {
   name: 'sw-precache-only',
@@ -272,14 +272,14 @@ const globsUncached: Plugin = {
 
 /** The maps' MapLibre chunk and its CSS under a stable name (`_app/immutable/chunks/maplibre.<hash>.js`,
  *  `assets/maplibre.<hash>.css`; its worker is `workers/maplibre-gl-worker-<hash>.js` already), so the service worker
- *  leaves them out of its precache (caches.ts isMapLibre: kept once a map draws). So are the maps' engines (travel's,
+ *  leaves them out of its precache (paths.ts isMapLibre: kept once a map draws). So are the maps' engines (travel's,
  *  トレイル's (its trail's and its overview's) and 保存した場所's map/engine.ts: their basemap, fonts and layers, ~40 KB gzipped) and any chunk of the
  *  shared GL modules (MAP_CORE), which import MapLibre and run only with it; the bundle's check keeps any other chunk
  *  from importing MapLibre. Kit enforces its own file names in the client build; this wraps them. */
 /** English Study's data (docs/english.md "Data"): clips/'s files stay the source; `clips/index.ts?english-index` is
  *  the library's index (lib/english/catalog.ts ClipMeta, in the sheet's chunk, in the shared plan's order: plan.ts),
  *  and each bank a file of its own (catalog.ts bankOf: its retired questions cut to what この動画のフレーズ shows), `english/c/<id>.<v>.json` (catalog.ts bankPath), written into the build (served by
- *  the dev server), never bundled nor precached (caches.ts isEnglishData). A clip with scenes/<video>.json (場面のあらすじ)
+ *  the dev server), never bundled nor precached (paths.ts isEnglishData). A clip with scenes/<video>.json (場面のあらすじ)
  *  has them in its bank (`scenes`, and `beats` when the file has them), their version in the file's name. A clip with
  *  transcripts/<video>.en.json (セリフ) has its lines in its bank too, each with the ja file's translation when in,
  *  held to the clip's length, their version in the file's name as well. フレーズ's deck (catalog.ts deckOf) is SHARDS
@@ -407,7 +407,7 @@ const mapLibreNames: Plugin = {
  *  (`en`, `en-<part>`: lib/i18n's *.en.json, loaded only with English on), the wedding board's sheet (`wedding`),
  *  ごはん's barcode scanner and its decoder (`scan`), 英語すごろく (`sg`: its word lists, ~150 KB on the wire, and its code), お金
  *  (`fin`), the museum's inside (`museum`), the island's editor (`editor`), 保存した場所 (`places`) and the calendar (`cal`), so
- *  the service worker leaves them out of its precache (caches.ts carried: kept once used, an install carrying a changed
+ *  the service worker leaves them out of its precache (paths.ts carried: kept once used, an install carrying a changed
  *  one by its name). Not トレイル's: a trail never opened works offline on the mountain
  *  (offline.spec). A chunk is named only if all of it is the feature's; nothing outside the feature imports one
  *  statically (the bundle's check). */
@@ -427,7 +427,7 @@ const FEATURE_CHUNK: [RegExp, (m: RegExpExecArray) => string][] = [
   // app's code)
   [/\/src\/lib\/(?:components\/finance|finance)\/|\/src\/lib\/contract\/(?:(?:table|bankKey|bankMemo|fold|finBank|finRules|statement|chain|sameData)\.ts$|sources\/)|\/src\/lib\/i18n\/money\.(?:ts|ja\.json)$|\/src\/routes\/money\//, () => 'fin'],
   // はくぶつかん's inside (routes/museum loads MuseumRoom lazily): drawn only with its models, which are the room cache's
-  // on first use (caches.ts isRoomAsset), never precached, so its code is kept once used too (~85 KB on the wire)
+  // on first use (paths.ts isRoomAsset), never precached, so its code is kept once used too (~85 KB on the wire)
   // (but artIds.ts: the island's catalog and finds name its pictures)
   [/\/src\/lib\/components\/museum\/(?!artIds\.ts$)/, () => 'museum'],
   // しまの エディター (routes/editor loads its page lazily: a big screen's or the phone's preview, online with the relay)
@@ -546,7 +546,7 @@ export default defineConfig({
           // Topo, GSI 地理院タイル; fetched, then decoded from blob:); ボット's メニュー reads the Kalori scraper's status.json
           // raw from GitHub (lib/kalori/status.ts KALORI_STATUS_URL: that one file, nothing else on the host); ごはん's barcode
           // scan asks Open Food Facts' product API for a code our data lacks (lib/scan/off.ts OFF_API: that path only);
-          // the service worker keeps 保存した場所's photos (caches.ts isPlacePic: Google's lh3 grass-cs path only)
+          // the service worker keeps 保存した場所's photos (paths.ts isPlacePic: Google's lh3 grass-cs path only)
           'connect-src': ['self', 'https://world.openfoodfacts.org/api/v2/product/', RELAY_SOCKET, RELAY_ORIGIN, GYM_ORIGIN, ITS_ORIGIN, 'https://raw.githubusercontent.com/huangwaylon/fitness/kalori-status/status.json', 'https://tiles.openfreemap.org', 'https://basemap.nationalmap.gov', 'https://cyberjapandata.gsi.go.jp', 'https://lh3.googleusercontent.com/grass-cs/', 'blob:'],
           // the tent's models carry their textures inside (three.js decodes them from blob: URLs); a member's chain
           // menus show Kalori's pictures hotlinked (lib/food/images.ts kaloriImg); English Study's thumbnails are YouTube's own

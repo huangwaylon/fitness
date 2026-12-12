@@ -1,7 +1,7 @@
-// What a launch learnt of the deployed build (service-worker/caches.ts checkShell), for the specs of the worker's
+// What a launch learnt of the deployed build (service-worker/launch.ts checkShell), for the specs of the worker's
 // navigations (sw-update, sw-liefi).
 import { expect, type Page } from './fixtures.ts';
-import { CHECK_MS } from '../src/service-worker/caches.ts';
+import { CHECK_MS } from '../src/service-worker/launch.ts';
 
 /** The worker's background check of this page's navigation, asked as the page's report asks it (service-worker/index.ts
  *  `net` with the Server-Timing `t0`; world3d/boot.ts swFetches): `new`, `same`, `skip` or `cache` (still on its way

@@ -8,7 +8,7 @@
 // and the guard's WebGL draw count at rest.
 import { gzipSync } from 'node:zlib';
 import { expect, type Page, type Route } from './fixtures.ts';
-import { precachable } from '../src/service-worker/caches.ts';
+import { precachable } from '../src/service-worker/paths.ts';
 
 export interface Net { rtt: number; kbps: number; drop?: number }
 /** ~3G on a ridge or a crowded train: 400 ms round trips, 400 kbit/s. */

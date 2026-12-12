@@ -3,7 +3,8 @@
 // caches only); the island's worker never deletes its cache (caches.ts staleCaches).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MONEY_DESK, MONEY_PREFIX, SHELL, staleCaches } from './caches.ts';
+import { MONEY_DESK, MONEY_PREFIX, SHELL } from './paths.ts';
+import { staleCaches } from './caches.ts';
 import { heldDone, installMoney, isMoneyWorker, moneyCacheName, moneyFiles, moneyNav, moneyRoute, moneyShell, staleMoneyCaches } from './money.ts';
 
 const ROOT = 'https://island.example/';

@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { topUpStatics, onPutFail, artEvict, ART_CAP_BYTES, ART_CAP_N, ART_KEEP_MS, copyChunks, dedupeShells, fetchKeep, SHELLS_KEPT, SHELLS_UNSURE, liveShells, FOOD_IMG_CAP_N, TILE_CAP_N, TILE_CAP_BYTES, marked, netLog, bigFetchName, BIG_FETCH, checkShell, checkLog, CHECK_MS, FRESH_MS, freshNow, fromOlder, contentHash, installStatics, STATIC_HASHES, MAP_META_CACHE, saveFetch, PRECACHED_FONTS, bytesEvict, carried, carryPlan, isGuidePhoto, isTileJson, carriedNameOf, keepable, PAK_UNUSED_MS, ROOM_UNUSED_MS, ROOM_CAP_N, staleFonts, swrFetch, tileJsonFetch, tileKey, AUDIO_CACHE, ROOM_CAP_BYTES, ROOM_KEEP_MS, foodFetch, FOOD_CACHE, foodImgEvict, foodImgFetch, foodImgStale, FOOD_IMG_CAP_BYTES, isDecorArt, isFoodImg, isAudio, isFoodData, fetchShared, isMusic, isShellOf, keepShell, lruEvict, olderDroppable, olderShells, precachable, roomEvict, roomFiles, staleCaches, staleFood, staleUse, warmable, WARM_MAX, type RoomIndex } from './caches.ts';
+import { topUpStatics, copyChunks, dedupeShells, SHELLS_KEPT, SHELLS_UNSURE, liveShells, fromOlder, contentHash, installStatics, STATIC_HASHES, carryPlan, staleFonts, isShellOf, keepShell, olderDroppable, olderShells, staleCaches } from './caches.ts';
+import { onPutFail, fetchKeep, saveFetch, keepable, swrFetch, tileJsonFetch, fetchShared } from './fetches.ts';
+import { artEvict, ART_CAP_BYTES, ART_CAP_N, ART_KEEP_MS, FOOD_IMG_CAP_N, TILE_CAP_N, TILE_CAP_BYTES, bytesEvict, PAK_UNUSED_MS, ROOM_UNUSED_MS, ROOM_CAP_N, ROOM_CAP_BYTES, ROOM_KEEP_MS, foodImgEvict, FOOD_IMG_CAP_BYTES, lruEvict, roomEvict, staleUse, type RoomIndex } from './evict.ts';
+import { marked, netLog, bigFetchName, BIG_FETCH, checkShell, checkLog, CHECK_MS, FRESH_MS, freshNow, roomFiles, warmable, WARM_MAX } from './launch.ts';
+import { MAP_META_CACHE, PRECACHED_FONTS, carried, isGuidePhoto, isTileJson, carriedNameOf, tileKey, AUDIO_CACHE, FOOD_CACHE, isDecorArt, isFoodImg, isAudio, isFoodData, isMusic, precachable } from './paths.ts';
+import { foodFetch, foodImgFetch, foodImgStale, staleFood } from './food.ts';
 
 describe('service worker cache generations', () => {
   const keep = ['island-fonts-v1', 'island-villagers-v1'];

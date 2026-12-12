@@ -1,7 +1,10 @@
-// マイ食品's own pictures in the service worker (caches.ts ownPhotoFetch, OWN_PHOTO_*): the relay's /img/<id> only, the
+// マイ食品's own pictures in the service worker (fetches.ts ownPhotoFetch, OWN_PHOTO_*): the relay's /img/<id> only, the
 // one waiting to upload first, then the kept one, else the network's (kept when ok); at most OWN_PHOTO_MAX kept.
 import { describe, expect, it } from 'vitest';
-import { isOwnPhotoUrl, OWN_PHOTO_CACHE, OWN_PHOTO_MAX, OWN_PHOTO_PENDING, ownPhotoEvict, ownPhotoFetch, staleCaches } from './caches.ts';
+import { isOwnPhotoUrl, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING } from './paths.ts';
+import { OWN_PHOTO_MAX, ownPhotoEvict } from './evict.ts';
+import { ownPhotoFetch } from './fetches.ts';
+import { staleCaches } from './caches.ts';
 
 const SELF = 'https://island-fund.pages.dev';
 const RELAY = 'https://relay.example';

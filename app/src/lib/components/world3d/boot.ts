@@ -99,7 +99,7 @@ export interface BootReport {
   farm?: 'first' | 'late';
   /** What the launch learnt of the deployed build (service-worker/caches.ts ShellFrom: the page always the cache;
    *  `new` the network's page another build's, taken at the next safe moment; `same` the network's this build's; `skip` no
-   *  check; `cache` the network late or offline), and the check's ms from the navigation's fetch event (caches.ts Checked: since 11-23 in the
+   *  check; `cache` the network late or offline), and the check's ms from the navigation's fetch event (launch.ts Checked: since 11-23 in the
    *  background, a worker before then raced it before its answer); none: not the worker's (a first visit, no worker). */
   shell?: 'new' | 'same' | 'skip' | 'cache';
   raceMs?: number;
@@ -108,7 +108,7 @@ export interface BootReport {
    *  as on Chromium); the worker started for this navigation (`swCold`: its own start is before even that). */
   pre?: number;
   swCold?: boolean;
-  /** The worker's steps before its answer (its Server-Timing `sw`: service-worker/caches.ts marked), ms: from its start
+  /** The worker's steps before its answer (its Server-Timing `sw`: service-worker/launch.ts marked), ms: from its start
    *  to the fetch event (`swUp`, a worker started for it only), from the event to the shell's lookup (`swOwn`), to
    *  FRESH_KEY's (`swFresh`), to the answer made (`swAns`); `pre` less `swAns` is iOS's own, from the answer to the page. */
   swUp?: number;
@@ -116,12 +116,12 @@ export interface BootReport {
   swFresh?: number;
   swAns?: number;
   /** The worker's own network fetches from its fetch event to the report, of them room files, and their KB
-   *  (service-worker/caches.ts netLog: the page's transfer sizes read 0 for everything the worker answers, `net` above
+   *  (service-worker/launch.ts netLog: the page's transfer sizes read 0 for everything the worker answers, `net` above
    *  only counts what went past it). */
   swNet?: number;
   swRoom?: number;
   swKB?: number;
-  /** The biggest of those (64 KB or more): its path's last two parts and KB (caches.ts netLog). */
+  /** The biggest of those (64 KB or more): its path's last two parts and KB (launch.ts netLog). */
   swBig?: string;
   swBigKB?: number;
 }
@@ -155,7 +155,7 @@ const SHELLS = ['new', 'same', 'skip', 'cache'] as const;
 const SW_STEPS = { up: 'swUp', own: 'swOwn', fresh: 'swFresh', ans: 'swAns' } as const;
 type SwStep = (typeof SW_STEPS)[keyof typeof SW_STEPS];
 /** Where the launch's page came from and the race's ms, and the page's clock start (`origin`: ms since the epoch) less
- *  the worker's fetch event (the worker's Server-Timing `shell` and `t0`: service-worker/caches.ts marked); {} when the
+ *  the worker's fetch event (the worker's Server-Timing `shell` and `t0`: service-worker/launch.ts marked); {} when the
  *  worker didn't say. */
 export function shellFrom(nav: readonly PerformanceEntry[] = globalThis.performance?.getEntriesByType?.('navigation') ?? [], origin = globalThis.performance?.timeOrigin ?? 0): Pick<BootReport, 'shell' | 'raceMs' | 'pre' | 'swCold' | SwStep> {
   const st = (nav[0] as PerformanceNavigationTiming | undefined)?.serverTiming;
