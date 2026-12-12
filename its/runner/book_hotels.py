@@ -702,7 +702,9 @@ def _is_session_dead(status, location):
 
 
 def book_one_hotel(tag, c, target_date, s_param, auth, hotel_id, hotel_name, guests=None):
-    """Book a single hotel for a date. Steps 3-9. Returns True on success.
+    """Book a single hotel for a date. Steps 3-9. Returns True on success, False when it can't proceed, and 'retry'
+    when the session died before the hold (steps 3-6: SITE.md's dead session, a 302 to /service_category/index): the
+    date's loop runs the hotel again on a fresh session (ITS-01, 12-11: a wanted date lost to "No services").
 
     `guests` is the chain's guest count, read once (`book_all_hotels_for_date`): steps 6 and 7 must send the same one
     even if the settings change between them."""
@@ -715,13 +717,22 @@ def book_one_hotel(tag, c, target_date, s_param, auth, hotel_id, hotel_name, gue
         _dump_debug(label, step, s, body, via)
         return False
 
+    def dead(step, s, body, loc=None):
+        """The session died before the hold: dumped, said as such, the hotel run again on a fresh one."""
+        log(f"{tag}   {Y}session expired at {step} for {hotel_name}, will retry on a fresh session{X}")
+        _dump_debug(label, step, s, body, loc)
+        return 'retry'
+
     # STEP 3: Select hotel
     log(f"{tag} {C}Booking: {hotel_name}{X}")
-    s, body, _ = c('POST', BASE + '/calendar_apply/apply_service_select',
+    s, body, loc = c('POST', BASE + '/calendar_apply/apply_service_select',
         {'utf8': '\u2713', 'authenticity_token': auth, 'empty': '',
          'join_time': target_date, 's': s_param, 'service_group_id': hotel_id})
+    if _is_session_dead(s, loc):
+        return dead('step3_service_select', s, body, loc)
     services = re.findall(r'data-apply-service-id="(\d+)".*?>(.*?)</a>', body)
     if not services:
+        # (a 200 without one: the site really offers no service for it now)
         return fail(f'No services for {hotel_name}', 'step3_service_select', s, body)
     auth = ex(body, _AUTH_RE)
 
@@ -730,12 +741,16 @@ def book_one_hotel(tag, c, target_date, s_param, auth, hotel_id, hotel_name, gue
     s, body, loc = c('POST', BASE + '/calendar_apply/check_apply_service_coma',
         {'utf8': '\u2713', 'authenticity_token': auth,
          'join_time': target_date, 's': s_param, 'apply_service_id': service_id})
+    if _is_session_dead(s, loc):
+        return dead('step4_check_coma', s, body, loc)
     if not loc or 'empty_new' not in loc:
         return fail('Step 4 redirect failed', 'step4_check_coma', s, body)
 
     # STEP 5: Load booking form
     referer_url = loc
-    s, body, _ = c('GET', loc)
+    s, body, loc5 = c('GET', loc)
+    if _is_session_dead(s, loc5):
+        return dead('step5_booking_form', s, body, loc5)
     csrf = ex(body, _CSRF_RE)
     auth = ex(body, _AUTH_RE)
     form_action = ex(body, r'action="(/apply/empty_create\?s=[^"]+)"')
@@ -765,7 +780,7 @@ def book_one_hotel(tag, c, target_date, s_param, auth, hotel_id, hotel_name, gue
          'apply[stay_persons]': guests, 'apply[hope_rooms]': '1'},
         _ajax(csrf, referer_url))
     if 'service_category' in body:
-        return fail('Session expired at room search', 'step6_room_search', s, body)
+        return dead('step6_room_search', s, body)
     rooms = re.findall(r'name=\\"apply\[coma\[(\d+)\]\]\\".*?value=\\"(\d+)\\"', body)
     guid = ex(body, r'apply_session_guid.*?value=\\"([^"\\]+)\\"')
     if not rooms:
@@ -1071,8 +1086,12 @@ def _book_date_once(target_date, label, tag, booked, attempted, guests=None):
                     return outcome
 
             attempted.add(hotel_name)
-            if book_one_hotel(tag, c, target_date, s_param, auth,
-                              hotel_id, hotel_name, guests):
+            got = book_one_hotel(tag, c, target_date, s_param, auth, hotel_id, hotel_name, guests)
+            if got == 'retry':
+                # (died before its hold: not tried, so the date's next pass, on a fresh session, runs it again)
+                attempted.discard(hotel_name)
+                return 'retry'
+            if got:
                 booked.append(hotel_name)
                 log(f"{tag} {B}{G}=== Total HELD for {target_date}: "
                     f"{len(booked)} ({', '.join(booked)}){X}")
