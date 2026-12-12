@@ -15,6 +15,8 @@ export interface SendOptions {
   holdMs?: number;
   /** Kept all or none with the other sends of this id (sync/queue.ts `group`): the shop's ぜんぶ かう. */
   group?: string;
+  /** A money edit's base: the data it was made over (contract/api.ts FIN_BASE_KEY; a stale one refused, review LM-04). */
+  base?: Record<string, unknown>;
 }
 
 /** A tap's outcome, known at once (the queue retries until the server acks). */

@@ -242,6 +242,12 @@ describe('the write queue when the app comes back', () => {
     finRefused.say = null;
   });
 
+  it('a send with a base (お金\'s edit) queues it with the event', () => {
+    const b = new LiveBackend(host());
+    b.send('fin_e', { id: 'e2' }, { base: { amt: 1 } });
+    expect(queued().at(-1)?.base).toEqual({ amt: 1 });
+  });
+
   it('hidden: a row the record refuses says so, as any flush does (2026-11-21: never read, no toast)', async () => {
     const b = new LiveBackend(host());
     const opening = b.refresh({});

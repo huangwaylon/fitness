@@ -376,7 +376,7 @@ export class LiveBackend implements Backend {
    */
   send(type: EventType, data: Record<string, unknown>, opts: SendOptions): SendResult {
     const holdMs = opts.holdMs ?? 0;
-    const ev = enqueue(type, data, Date.now(), holdMs, opts.group);
+    const ev = enqueue(type, data, Date.now(), holdMs, opts.group, opts.base);
     this.#host.changed();
     this.#paced();
     if (holdMs <= 0) return { ok: true };
