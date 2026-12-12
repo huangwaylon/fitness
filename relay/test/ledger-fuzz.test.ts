@@ -31,11 +31,12 @@ function run(seed: number, steps: number) {
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   const box = { now: T0 };
   const db = memSql();
-  const store = storeOf(db, () => box.now);
+  let store = storeOf(db, () => box.now);
   // production's mode (since 2026-11-27): the shop's rows retired, the stored ledger the record's alone, its rows
   // pruned nightly; fed the same ops, it must answer and keep its ledgers exactly as the record with every row
   // (both seeded alike first: the retire seeds every person, so the record does too, by its daily check)
-  const twinDb = memSql(), twin = storeOf(twinDb, () => box.now);
+  const twinDb = memSql();
+  let twin = storeOf(twinDb, () => box.now);
   expect(store.shop.ledgerCheck().drift).toEqual([]);
   expect(twin.shop.ledgerRetire({ confirm: 'retire-ledger-rows' }).ok).toBe(true);
   const both = (body: Record<string, unknown>, at: string): Record<string, unknown> => {
@@ -55,8 +56,13 @@ function run(seed: number, steps: number) {
   let n = 0;
   const id = () => `f${seed}-${++n}`;
 
-  const make = (): Op[] => {
+  const make = (who: W): Op[] => {
     const today = tokyo(box.now), x = r();
+    // a give-back (a claim race lost after the tally): some of a day's catch, up to what it holds (else `tally short`)
+    if (x < 0.05) {
+      const day = tallySent.get(`${who}|${today}`), s = day ? pick(Object.keys(day)) : undefined;
+      if (s) return [{ id: id(), type: 'tally_back', data: { date: today, counts: { [s]: 1 + Math.floor(r() * day![s]) } } }];
+    }
     if (x < 0.3) {
       const s = pick(species), c: Record<string, number> = {};
       // (a device's count of the day: either phone may send a higher or a lower one than the other)
@@ -94,14 +100,21 @@ function run(seed: number, steps: number) {
   };
 
   // a poller per person: `since` its newest row's `at`, every row it was sent, by id
-  const polled = new Map<W, { since: string; ids: Set<string> }>(WHO.map((w) => [w, { since: '', ids: new Set() }]));
+  // (its `since` the newest `at` it got, the ledgers' too, as the phones take it: app sync/cache.ts; the parts it holds
+  // each the highest seq it heard)
+  const polled = new Map<W, { since: string; ids: Set<string>; parts: Map<string, { seq: number; v: unknown }> }>(WHO.map((w) => [w, { since: '', ids: new Set(), parts: new Map() }]));
   const poll = (w: W) => {
     const p = polled.get(w)!;
-    const s = store.handle({ key: keyOf[w], action: 'snapshot', ...(p.since ? { since: p.since } : {}) }, 100) as { ok: boolean; rows: { events: string[][]; metrics: string[][] } };
+    const s = store.handle({ key: keyOf[w], action: 'snapshot', ...(p.since ? { since: p.since } : {}) }, 100) as { ok: boolean; rows: { events: string[][]; metrics: string[][] }; ledgers?: Record<string, Record<string, { seq: number; at: string; v: unknown }>> };
     expect(s.ok).toBe(true);
     for (const e of s.rows.events) {
       p.ids.add(e[2]);
       if (e[0] > p.since) p.since = e[0];
+    }
+    for (const [who, parts] of Object.entries(s.ledgers ?? {})) for (const [part, x] of Object.entries(parts)) {
+      const k = `${who}|${part}`, had = p.parts.get(k);
+      if (!had || x.seq > had.seq) p.parts.set(k, { seq: x.seq, v: x.v });
+      if (x.at > p.since) p.since = x.at;
     }
   };
 
@@ -109,11 +122,26 @@ function run(seed: number, steps: number) {
     const at = `seed ${seed} step ${step}`;
     // the record's clock: on, a day now and then, or back up to 90 s (another machine's clock)
     const c = r();
-    box.now += c < 0.08 ? -Math.floor(r() * 90_000) : c < 0.12 ? DAY : 1000 + Math.floor(r() * 20_000);
+    // (2-day jumps: a run crosses the 35/36-day tally and games prunes)
+    box.now += c < 0.08 ? -Math.floor(r() * 90_000) : c < 0.14 ? 2 * DAY : 1000 + Math.floor(r() * 20_000);
+    // the object let go and made again (a restart: the clock and the ledger read back from the record), both copies
+    if (r() < 0.04) {
+      store = storeOf(db, () => box.now);
+      twin = storeOf(twinDb, () => box.now);
+    }
+    // an admin correction or a balance set, on both copies alike, the same answer (an adjust never below 0: LM-02)
+    if (r() < 0.04) {
+      const w = pick(WHO), aid = id(), adj = r() < 0.7;
+      const v = (r() < 0.5 ? -1 : 1) * (1 + Math.floor(r() * 3000)), h = Math.floor(r() * 5000);
+      const run = (x: typeof store) => (adj ? x.shop.adjust({ id: aid, who: w, v, note: 'fuzz' }) : x.shop.walletSet({ id: aid, who: w, h, note: 'fuzz' }));
+      const a = run(store);
+      expect(run(twin), `${`seed ${seed} step ${step}`} admin twin`).toEqual(a);
+      if (adj && a.ok === false) expect(a.detail, 'only a floor refuses an adjust').toBe('below 0');
+    }
     const who = pick(WHO), dev = `${who}${pick(['1', '2'])}`;
     const x = r();
     if (x < 0.45) {
-      queues.get(dev)!.push(...make());
+      queues.get(dev)!.push(...make(who));
       continue;
     }
     if (x < 0.55 && acked.length) {
@@ -198,6 +226,12 @@ function run(seed: number, steps: number) {
     const full = store.handle({ key: keyOf[w], action: 'snapshot' }, 100) as unknown as { rows: { events: string[][] } };
     const missed = full.rows.events.filter((e) => !polled.get(w)!.ids.has(e[2])).map((e) => e[2]);
     expect(missed, `seed ${seed} ${w}`).toEqual([]);
+    // and the ledgers as the record has them now: each part the poller holds the full snapshot's (none missed by the
+    // `since` it took from them, restarts and the clock's steps back included: LM-03)
+    const fl = (full as unknown as { ledgers: Record<string, Record<string, { seq: number; v: unknown }>> }).ledgers;
+    for (const [who, parts] of Object.entries(fl)) for (const [part, x] of Object.entries(parts)) {
+      expect(polled.get(w)!.parts.get(`${who}|${part}`), `seed ${seed} ${w} ${who}|${part}`).toEqual({ seq: x.seq, v: x.v });
+    }
   }
   return { acked: acked.length, events: q<{ n: number }>('SELECT count(*) AS n FROM events')[0].n };
 }

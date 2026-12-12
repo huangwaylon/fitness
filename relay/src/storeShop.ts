@@ -115,8 +115,9 @@ export class StoreShop {
 
   /** `who`'s stored ledger as their rows say it (shopFold): the かいがら (never below 0), the pocket (their tallies' and the field's goods less sold, of a pocket's kind), the pieces (each its first
    *  buy's time), the games (each its day), the ずかん totals (their tallies less their give-backs). The seed's, and the
-   *  daily check's other side. */
-  ledgerFold(who: Who): Stored {
+   *  daily check's other side. `hi`, when given: each pocket kind's most (the give-backs not taken: the daily check's
+   *  bound, since a give-back after a sale floors at 0, the pocket somewhere from the fold up to it). */
+  ledgerFold(who: Who, hi?: Map<string, number>): Stored {
     // (the field folded from its rows too, never its running copy: farmFold)
     const st = this.shopFold(who, this.farmFold()), sql = this.b.io.sql;
     const l = emptyLedger();
@@ -125,6 +126,12 @@ export class StoreShop {
       const n = (st.caught.get(k) ?? 0) - (st.l.sold.get(k) ?? 0);
       if (n > 0 && isPocketKey(k)) l.p.set(k, n);
     }
+    if (hi)
+      for (const [k, b] of st.back) {
+        const n = (st.caught.get(k) ?? 0) + b - (st.l.sold.get(k) ?? 0);
+        if (n > 0 && isPocketKey(k)) hi.set(k, n);
+      }
+    for (const [k, n] of l.p) if (hi && !hi.has(k)) hi.set(k, n);
     const bought = new Map<string, number>();
     for (const r of sql.exec<{ at: string; data: string }>("SELECT at, data FROM events WHERE type = 'buy' AND person = ? ORDER BY at, seq", who).toArray()) {
       const x = this.b.rowRec(r.data, 'shop'), row = x ? shopRowOf('buy', x) : null;
@@ -233,7 +240,7 @@ export class StoreShop {
   /**
    * The daily check of the stored ledgers (the 03:00 cron's and the admin's `ledgercheck`): each person's log's chain
    * (each op's かいがら before its last one's after, the last one's after the stored value) and, while the rows are kept
-   * (ledgerOnly), its pocket, pieces, games and totals against their fold (ledgerFold); one not seeded yet seeded first
+   * (ledgerOnly), its pocket within its fold's bounds and its pieces, games and totals against their fold (ledgerFold); one not seeded yet seeded first
    * (ledgerReady). Each part that differs a `ledger.drift` (its keys apart: `keys`); never fixed by itself. The log's
    * rows past LOG_KEEP_DAYS let go.
    */
@@ -248,12 +255,15 @@ export class StoreShop {
     for (const [who, l] of held) {
       if (!l) continue;
       if (!chains[who]?.ok) drift.push({ who, part: 'chain', stored: l.h, fold: 0, keys: [] });
-      // (the rows' fold, while they're kept: the pocket, the pieces, the games, the totals; never the かいがら, which a
-      // floor at 0, a walletset or a give-back after a sale may leave apart from the rows' sum by the rules)
+      // (the rows' fold, while they're kept: the pieces, the games, the totals; never the かいがら, which a floor at 0, a
+      // walletset or a give-back after a sale may leave apart from the rows' sum. The pocket each kind between the fold and
+      // the fold with no give-back taken: a give-back after a sale floors at 0 (owes nothing: the user, 2026-11-24) and a
+      // later day's catch adds on top, while the fold nets every day; the tallies are slots, so when it fell is gone)
       if (this.ledgerOnly()) continue;
-      const f = this.ledgerFold(who);
-      const p = mapDiff(l.p, f.p), z = mapDiff(l.z, f.z);
+      const hi = new Map<string, number>(), f = this.ledgerFold(who, hi);
+      const p = [...new Set([...l.p.keys(), ...hi.keys()])].filter((k) => { const n = l.p.get(k) ?? 0; return n < (f.p.get(k) ?? 0) || n > (hi.get(k) ?? 0); }).sort();
       if (p.length) drift.push({ who, part: 'p', stored: sum(l.p), fold: sum(f.p), keys: p });
+      const z = mapDiff(l.z, f.z);
       if (z.length) drift.push({ who, part: 'z', stored: sum(l.z), fold: sum(f.z), keys: z });
       const w = l.w.map(([c]) => c), fw = f.w.map(([c]) => c);
       if (w.join() !== fw.join()) drift.push({ who, part: 'w', stored: w.length, fold: fw.length, keys: [...w.filter((c) => !fw.includes(c)), ...fw.filter((c) => !w.includes(c))] });

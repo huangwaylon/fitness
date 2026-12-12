@@ -271,7 +271,7 @@ describe('the shop’s running ledger (O5)', () => {
     expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 
-  it('stays the rows’ fold through tallies, sells and buys; a give-back after a sale owes nothing, the check’s one difference', () => {
+  it('stays the rows’ fold through tallies, sells and buys; a give-back after a sale owes nothing, a pocket within the fold’s bounds, never a drift', () => {
     const item = stockOf(D)[0];
     batch([{ type: 'tally', data: { date: D, counts: { 'fish:whale-shark': 4, 'fish:koi': 1 } } }]);
     batch([{ type: 'sell', data: { species: 'fish:whale-shark', n: 3, v: 3 * W } }]);
@@ -279,10 +279,11 @@ describe('the shop’s running ledger (O5)', () => {
     batch([{ type: 'buy', data: { item, price: buyPrice(item)!, d: D } }, { type: 'buy', data: { item, price: buyPrice(item)!, d: D } }]);
     expect(store.shop.ledgerCheck().drift).toEqual([]);
     // (1 of the 3 sold given back: the rows' fold says it's owed, the stored ledger, by the user's rule, not; a later
-    // catch fills the pocket again where the fold says it repays)
+    // catch fills the pocket again where the fold says it repays: the pocket floors when it falls, the fold nets every
+    // day; the check holds it between the fold and the fold with no give-back taken, so the rule itself is no drift)
     batch([{ type: 'tally_back', data: { date: D, counts: { 'fish:whale-shark': 3 } } }]);
     batch([{ type: 'tally', data: { date: day(1), counts: { 'fish:whale-shark': 2 } } }]);
-    expect(store.shop.ledgerCheck().drift).toMatchObject([{ who: 'A', part: 'p', keys: ['fish:whale-shark'] }]);
+    expect(store.shop.ledgerCheck().drift).toEqual([]);
   });
 });
 

@@ -134,6 +134,24 @@ describe('the stored ledger', () => {
     expect(t.store.shop.ledgerCheck().drift).toEqual([]);
   });
 
+  it('a give-back after a sale floors the pocket, and a later day\'s catch adds to it: the daily check takes the pocket between the fold and the fold with no give-back (no drift), outside it a drift', () => {
+    const t = setup();
+    t.send('G', 'tally', { date: '2026-11-04', counts: { 'fish:whale-shark': 3 } });
+    t.send('G', 'sell', { species: 'fish:whale-shark', n: 1, v: sellPrice('fish:whale-shark')! });
+    t.send('G', 'tally_back', { date: '2026-11-04', counts: { 'fish:whale-shark': 3 } });
+    t.box.now += 2 * DAY;
+    t.send('G', 'tally', { date: tokyo(t.box.now), counts: { 'fish:whale-shark': 2 } });
+    expect(t.read().G.hp.v.p).toEqual([['fish:whale-shark', 2]]);
+    expect(t.store.shop.ledgerCheck().drift).toEqual([]);
+    // (the fold: 5 caught, 3 given back, 1 sold, 1; with no give-back taken, 4: the pocket held anywhere in 1..4 is no
+    // drift, 0 or 5 is)
+    const pocket = (n: number) => t.db.db.exec(`UPDATE ledger SET v = json_set(v, '$.p', json('${n ? `[["fish:whale-shark",${n}]]` : '[]'}')) WHERE who = 'G' AND part = 'hp'`);
+    for (const [n, drift] of [[1, false], [4, false], [0, true], [5, true]] as const) {
+      pocket(n);
+      expect(t.store.shop.ledgerCheck().drift, `pocket ${n}`).toEqual(drift ? [{ who: 'G', part: 'p', stored: n, fold: 1, keys: ['fish:whale-shark'] }] : []);
+    }
+  });
+
   it('a give-back after the sale owes nothing: the pocket stays empty, the かいがら stay (the user, 2026-11-24)', () => {
     const t = setup();
     t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 1 } });
