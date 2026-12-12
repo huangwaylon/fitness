@@ -41,8 +41,8 @@ class IslandMoney implements MoneySource {
   get offline(): boolean {
     return week.offline;
   }
-  send(type: FinType, data: Record<string, unknown>): boolean {
-    return week.send(type, data).ok;
+  send(type: FinType, data: Record<string, unknown>, base?: Record<string, unknown>): boolean {
+    return week.send(type, data, base ? { base } : {}).ok;
   }
   refresh(): Promise<void> {
     return week.refresh();
@@ -50,5 +50,6 @@ class IslandMoney implements MoneySource {
 }
 
 export const islandMoney = new IslandMoney();
-// (an お金 op the record refused says so in お金's language, as /money's own queue does: standalone.svelte.ts)
-finRefused.say = () => t('fin.toast.failed');
+// (an お金 op the record refused says so in お金's language, as /money's own queue does: standalone.svelte.ts; one made
+// over a copy the other phone had changed, `stale`, says that, and the sheet reads the entry again: store/live.ts)
+finRefused.say = (evs) => t(evs.some((e) => e.detail === 'stale') ? 'fin.stale' : 'fin.toast.failed');
