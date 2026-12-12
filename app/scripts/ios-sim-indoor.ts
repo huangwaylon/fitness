@@ -16,6 +16,9 @@
 //             repeated: the room's cap is 120), so a full room is measured against a lighter one
 //   --varied  with --room: every piece a different one (the catalogue's small things), each its own model
 //   --size S  with --room: both rooms that size first (contract/tent.ts ROOM_SIZES: 10, the long room 16)
+//   --cycles N  only N visits of the tent and B's home in turn, each room's memory after (the web content's resident and
+//             physical footprint MB, the engine's geometries/textures/programs): does a long session's memory settle?
+//             (--cycles with --museum: the museum's hall after each home too)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -82,7 +85,25 @@ const webMem = () => {
   }
   return best ? Math.round(best / 1024) : null;
 };
+/** The page's web content process's physical footprint (MB, `footprint`: what the memory limit counts), or null. */
+const webFootprint = () => {
+  const rows = execFileSync('ps', ['-axo', 'pid=,rss=,command='], { encoding: 'utf8' }).split('\n').filter((l) => l.includes('WebContent'));
+  let best: [number, number] = [0, 0];
+  for (const l of rows) {
+    const [pid, rss] = l.trim().split(/\s+/);
+    const env = (() => { try { return execFileSync('ps', ['eww', '-p', pid], { encoding: 'utf8' }); } catch { return ''; } })();
+    if (env.includes(dev!.udid) && Number(rss) > best[1]) best = [Number(pid), Number(rss)];
+  }
+  if (!best[0]) return null;
+  try {
+    const m = /Footprint:\s*([\d.]+)\s*([KMG])B/.exec(execFileSync('footprint', ['-p', String(best[0])], { encoding: 'utf8' }));
+    return m ? Math.round(Number(m[1]) * ({ K: 1 / 1024, M: 1, G: 1024 } as const)[m[2] as 'K' | 'M' | 'G']) : null;
+  } catch {
+    return null;
+  }
+};
 const ROOM_N = Number(opt('--room', '0')), ROOM_SIZE = Number(opt('--size', '8'));
+const CYCLES = Number(opt('--cycles', '0')), CYCLES_DONE = Symbol('cycles done');
 const SMALL = ['f1432', 'f4039', 'f4038', 'f1558', 'f3436', 'f4053', 'f4046', 'f4050', 'f1103', 'f4129', 'f3064', 'f889', 'f1433', 'f724', 'f3467', 'f669', 'f1792', 'f4014', 'f4037', 'f915', 'f4106', 'f3275', 'f3559', 'f3562', 'f4727', 'f4726'];
 const CATALOGUE = Object.entries((JSON.parse(readFileSync(join(import.meta.dirname, '..', 'src', 'lib', 'components', 'tent', 'items.json'), 'utf8')) as { items: Record<string, { w: number; d: number; rug?: 1; wall?: unknown }> }).items)
   .filter(([, m]) => m.w === 1 && m.d === 1 && !m.rug && !m.wall).map(([c]) => c);
@@ -127,6 +148,19 @@ try {
   report.island = await quiet(null);
   const tentReady = 'window.__tent && window.__tent.stats().frames > 0 && window.__tent.loading() === 0';
   const museumReady = 'window.__museum && window.__museum.stats().frames > 0 && window.__museum.stats().loading === 0';
+  if (CYCLES) {
+    const rows: Record<string, unknown>[] = [{ at: 'island', rss: webMem(), fp: webFootprint() }];
+    for (let i = 1; i <= CYCLES; i++)
+      for (const [name, home] of [['tent', ''], ['home', '&home=B'], ...(flag('--museum') ? [['museum', '']] : [])]) {
+        const hook = name === 'museum' ? '__museum' : '__tent';
+        await enter(name === 'museum' ? `museum/?${Q}` : `tent/?${Q}${home}`, hook, name === 'museum' ? museumReady : tentReady);
+        await sleep(1500);
+        rows.push({ at: `${name}#${i}`, rss: webMem(), fp: webFootprint(), mem: await run(`return ${hook}.stats().mem;`) });
+        console.log(JSON.stringify(rows.at(-1)));
+      }
+    report.cycles = rows;
+    throw CYCLES_DONE;
+  }
   const shopReady = '!!document.querySelector("[data-shop-say]")';
   const out = async () => {
     await enter(`shop/?${Q}`, null, shopReady);
@@ -197,7 +231,7 @@ try {
   report.scenes = scenes;
   report.errors = await run('return window.__iosErrs || [];');
 } catch (e) {
-  report.failure = String(e);
+  if (e !== CYCLES_DONE) report.failure = String(e);
 } finally {
   await end();
 }
