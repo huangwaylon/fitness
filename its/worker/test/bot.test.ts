@@ -472,19 +472,6 @@ describe('storage', () => {
     expect(again.rec.lease).toMatchObject({ holder: RUN, until: NOW + 7 * 30_000 + 1000 + LEASE_SEC * 1000 });
   });
 
-  it('a record from before BEAT (its own keys): read as it was, and the old keys gone once BEAT is written', async () => {
-    await bot.claim({ runId: RUN, host: 'actions' });
-    await bot.report(report());
-    const beat = state.kv.get('beat') as Record<string, unknown>;
-    // (as a relay before 2026-12-12 kept it: each part its own key, the day's counts under daycount)
-    const old = new Map<string, unknown>([...[...state.kv].filter(([k]) => k !== 'beat'), ['runner', beat.runner], ['lease', beat.lease], ['scanned', beat.scanned], ['minutes', beat.minutes], ['daycount', { cur: { d: (beat.days as { cur: { d: string } }).cur.d, rep: 7 }, prev: null }]]);
-    const st = fakeState(old);
-    const b = await start(st);
-    expect([b.rec.lease?.holder, b.rec.runner?.lastSeen, b.days.cur.rep]).toEqual([RUN, (beat.runner as { lastSeen: number }).lastSeen, 7]);
-    await b.report(report());
-    expect(['runner', 'lease', 'scanned', 'minutes', 'daycount'].filter((k) => st.kv.has(k))).toEqual([]);
-    expect((st.kv.get('beat') as { days: { cur: { rep: number } } }).days.cur.rep).toBe(8);
-  });
   it('keeps everything across an eviction', async () => {
     await bot.claim({ runId: RUN, host: 'actions' });
     await bot.report(report({ events: [ev(1, 'hold', { date: '2026-11-22', hotel: 'A' })], seen: ['A'] }));

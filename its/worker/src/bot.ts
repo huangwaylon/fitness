@@ -39,8 +39,7 @@ const empty = (): ItsRecord => ({
 });
 
 /** The day's counts (the relay's 03:00 backup line reads them: GET /its/status?day=1's X-Bot-Day header): today's and
- *  the Tokyo day before's, in the heartbeat's key (BEAT). DAY_KEY: their key before 2026-12-12, read once, then deleted. */
-const DAY_KEY = 'daycount';
+ *  the Tokyo day before's, in the heartbeat's key (BEAT). */
 /** What is counted: runner reports (rep), those with a scan error (runErr), dispatches (disp: 開始's and the
  *  watchdog's) and those GitHub refused (dispFail), watchdog incidents (inc) and alerts (alert), pushes sent (push) and
  *  failed for good (pushFail). */
@@ -50,7 +49,7 @@ type Days = { cur: DayCounts; prev: DayCounts | null };
 /** A report's parts that change every 30 s (the runner shown, the lease's renewal, the scans' marks) and the day's
  *  counts: one storage key, BEAT, written with every change (a key is a row written: four a report were the account's
  *  biggest writer while the booker ran, 2026-12-11; the object is let go between reports, so nothing is held in memory
- *  for later). Their own keys before 2026-12-12: read at load when BEAT isn't there, deleted once it is written. */
+ *  for later; their own keys before 2026-12-12, gone once BEAT was first written). */
 const BEAT = 'beat';
 const BEAT_KEYS = ['runner', 'lease', 'scanned', 'minutes'] as const satisfies readonly (keyof ItsRecord)[];
 type Beat = Pick<ItsRecord, (typeof BEAT_KEYS)[number]> & { days: Days };
@@ -62,8 +61,6 @@ export class ItsBot extends DurableObject<Env> {
   rec: ItsRecord = empty();
   days: Days = { cur: { d: '' }, prev: null };
   private dayDirty = false;
-  /** The record came from the keys before BEAT (load): they go once BEAT is written. */
-  private legacy = false;
   /** The alarm as stored, read once an instance (arm): a report's arm then writes one only when it moves. */
   private alarmKnown = false;
 
@@ -73,17 +70,13 @@ export class ItsBot extends DurableObject<Env> {
   }
 
   private async load(): Promise<void> {
-    const saved = await this.ctx.storage.get<unknown>([...KEYS, ...BEAT_KEYS, DAY_KEY, BEAT]);
+    const saved = await this.ctx.storage.get<unknown>([...KEYS, BEAT]);
     const beat = saved.get(BEAT) as Partial<Beat> | undefined;
-    const days = (beat ? beat.days : saved.get(DAY_KEY)) as Days | undefined;
+    const days = beat?.days;
     if (days?.cur && typeof days.cur.d === 'string') this.days = days;
     const rec = empty() as unknown as Record<string, unknown>;
     for (const k of KEYS) if (saved.get(k) !== undefined) rec[k] = saved.get(k);
-    for (const k of BEAT_KEYS) {
-      const v = beat ? beat[k] : saved.get(k);
-      if (v !== undefined) rec[k] = v;
-    }
-    this.legacy = [...BEAT_KEYS, DAY_KEY].some((k) => saved.get(k) !== undefined);
+    for (const k of BEAT_KEYS) if (beat?.[k] !== undefined) rec[k] = beat[k];
     this.rec = rec as unknown as ItsRecord;
   }
 
@@ -100,11 +93,6 @@ export class ItsBot extends DurableObject<Env> {
     await this.ctx.storage.put({ ...rest, ...(beat ? { [BEAT]: beat } : {}) });
     if (beat) this.dayDirty = false;
     Object.assign(this.rec, patch);
-    // (the keys before BEAT: gone once it holds them, so a stale one is never read again)
-    if (beat && this.legacy) {
-      this.legacy = false;
-      await this.ctx.storage.delete([...BEAT_KEYS, DAY_KEY]);
-    }
   }
 
   /** `k` counted on today's (Tokyo) counts; a new day moves today's to the day before's, and saves them soon. */

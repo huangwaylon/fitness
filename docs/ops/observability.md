@@ -129,6 +129,12 @@ run.
   the guard too, or when the log doesn't answer; a phone's batch of 50 never asks. A keyed `{"action":"health"}` says
   `rows {n, cap, shedPct}`: the desk's import confirm and `fin-rules.ts` warn when ops × 12 (`ROWS_PER_OP`) would pass
   it.
+- **Measured and kept as they are** (2026-12-12, GraphQL and `logs stats`; don't re-propose them without new numbers):
+  the log's `log_ev` index costs one row an insert and one a prune, ~0.3–0.8k a day. A partial (warn+) one would save
+  <0.5 % of the cap, but an `--event` lookup of an info event (`req`, `perf.*`, `api.*`, `cron.backup`) would then scan
+  the 30-day window. The room's ghost watch (room.ts `sweepSilent`: an alarm every 25–45 s while anyone is in) writes
+  ~25–70 rows an hour connected, 1.8k on 12-11 with games (1.8 %). A coarser watch would give up the 45 s ghost
+  latency.
 
 ### Request budget
 Free plan, daily: 100k Worker requests; 100k DO requests (a WebSocket connect is one, incoming messages 20:1), 13,000
