@@ -243,14 +243,17 @@
     {:else if ctx}
       {@const live = stage === 'play'}
       {@const over = stage === 'over'}
-      {#if on.id === 'market'}<Market s={on.s} {ctx} {seat} {live} {nameOf} {play} />
-      {:else if on.id === 'spell'}<Spell s={on.s} {seat} {live} {mode} {nameOf} {play} {views} {onview} {seatIdx} roundMs={lenRound} />
-      {:else if on.id === 'together'}<Together s={on.s} {seat} {live} {mode} {nameOf} {play} {here} {me} />
-      {:else if on.id === 'sort'}<Sort s={on.s} {seat} {live} {over} {play} {views} {onview} />
-      {:else if on.id === 'chain'}<Chain s={on.s} {ctx} {seat} {live} {mode} {nameOf} {play} {seatIdx} turnMs={lenOf(CHAIN_TURN_MS)} />
-      {:else if on.id === 'numbers'}<Numbers s={on.s} {seat} {live} {over} {play} {views} {onview} />
-      {:else if on.id === 'shopping'}<Shopping s={on.s} {seat} {live} {mode} {nameOf} {play} {seatIdx} askMs={lenOf(SHOP_ASK_MS)} fillMs={lenOf(SHOP_FILL_MS)} />
-      {:else if on.id === 'reply'}<Reply s={on.s} {seat} {live} {mode} {nameOf} {play} {seatIdx} turnMs={lenOf(REPLY_TURN_MS)} />{/if}
+      <!-- (a new seat at the phone: each game mounted again, its own state from the start) -->
+      {#key seat}
+        {#if on.id === 'market'}<Market s={on.s} {ctx} {seat} {live} {nameOf} {play} />
+        {:else if on.id === 'spell'}<Spell s={on.s} {seat} {live} {mode} {nameOf} {play} {views} {onview} {seatIdx} roundMs={lenRound} />
+        {:else if on.id === 'together'}<Together s={on.s} {seat} {live} {mode} {nameOf} {play} {here} {me} />
+        {:else if on.id === 'sort'}<Sort s={on.s} {seat} {live} {over} {play} {views} {onview} />
+        {:else if on.id === 'chain'}<Chain s={on.s} {ctx} {seat} {live} {mode} {nameOf} {play} {seatIdx} turnMs={lenOf(CHAIN_TURN_MS)} />
+        {:else if on.id === 'numbers'}<Numbers s={on.s} {seat} {live} {over} {play} {views} {onview} />
+        {:else if on.id === 'shopping'}<Shopping s={on.s} {seat} {live} {mode} {nameOf} {play} {seatIdx} askMs={lenOf(SHOP_ASK_MS)} fillMs={lenOf(SHOP_FILL_MS)} />
+        {:else if on.id === 'reply'}<Reply s={on.s} {seat} {live} {mode} {nameOf} {play} {seatIdx} turnMs={lenOf(REPLY_TURN_MS)} />{/if}
+      {/key}
     {:else}<p class="note">{s('loading')}</p>{/if}
   {/if}
 </section>

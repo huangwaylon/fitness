@@ -25,12 +25,6 @@
   let okAt = $state<number | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(timer));
-  // (a new seat at the phone: its own stream from the start)
-  $effect(() => {
-    void seat;
-    at = 0;
-    missed = null;
-  });
   const item = $derived(stream.length ? stream[at % stream.length] : null);
   function pick(k: number) {
     if (!live || !item || missed !== null) return;

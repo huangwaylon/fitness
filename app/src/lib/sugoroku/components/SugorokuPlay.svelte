@@ -280,13 +280,11 @@
 
   // the play screen's overlays (the top bar and pills, the turn's sheet): their heights the board's insets
   let hudH = $state(88), sheetH = $state(140);
-  /** The sheet folded to its bar (the board seen); every new phase opens it again. */
-  let folded = $state(false);
+  /** The sheet folded to its bar (the board seen): the phase it was folded in; every new phase opens it again. */
   const phaseKey = $derived(g && ph ? `${g.n}:${g.turn}:${ph.k}:${moving}:${myTurn}:${miniResult}` : '');
-  $effect(() => {
-    void phaseKey;
-    folded = false;
-  });
+  let foldedIn = $state<string | null>(null);
+  const folded = $derived(foldedIn === phaseKey);
+  const setFold = (on: boolean) => void (foldedIn = on ? phaseKey : null);
   let menuOpen = $state(false), howOpen = $state(false), endOpen = $state(false);
   /** The folded bar's name: the phase's, or whose turn it is. */
   const phaseName = $derived.by(() => {
@@ -303,7 +301,7 @@
     if (dragY === null) return;
     const dy = e.clientY - dragY;
     dragY = null;
-    if (Math.abs(dy) < 8 || (fold ? dy > 24 : dy < -24)) folded = fold;
+    if (Math.abs(dy) < 8 || (fold ? dy > 24 : dy < -24)) setFold(fold);
   }
 
   /** A letter just picked up on the way (this turn's walk): 「Zを拾った！」 till the next turn. */
@@ -390,12 +388,12 @@
           {:else}
             {#if folded}
               <button type="button" class="bar unfold" data-sfx="open" aria-label={s('unfold')} data-sg-unfold
-                onpointerdown={down} onpointerup={(e) => up(e, false)} onclick={(e) => e.detail === 0 && (folded = false)}>
+                onpointerdown={down} onpointerup={(e) => up(e, false)} onclick={(e) => e.detail === 0 && setFold(false)}>
                 <b>{phaseName}</b><Icon name="chevron-up" size={20} />
               </button>
             {:else}
               <button type="button" class="handle" data-sfx="tick" aria-label={s('fold')} data-sg-fold
-                onpointerdown={down} onpointerup={(e) => up(e, true)} onclick={(e) => e.detail === 0 && (folded = true)}></button>
+                onpointerdown={down} onpointerup={(e) => up(e, true)} onclick={(e) => e.detail === 0 && setFold(true)}></button>
             {/if}
             <div class="sbody" hidden={folded}>
               {#if miniResult && Mini}

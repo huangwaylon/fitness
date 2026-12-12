@@ -28,11 +28,6 @@
   let flash = $state<{ bin: number; right: boolean } | null>(null);
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(flashTimer));
-  // (a new seat at the phone: its own stream from the start)
-  $effect(() => {
-    void seat;
-    at = 0;
-  });
   const item = $derived(stream.length ? stream[at % stream.length] : null);
   function sortTo(bin: number) {
     if (!live || !pair || item === null || flash?.right === false) return;
