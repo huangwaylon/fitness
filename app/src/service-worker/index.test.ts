@@ -59,9 +59,10 @@ const fire = async (type: string) => {
 /** The worker in control's side of the launch channel: answers `over?` once `over()` is called. */
 function launchChannel() {
   const ch = new BroadcastChannel('island-launch');
-  let done = false;
-  ch.onmessage = (e) => void (e.data === 'over?' && done && ch.postMessage('over'));
-  return { over: () => ((done = true), ch.postMessage('over')), close: () => ch.close() };
+  let done = false, heard = () => {};
+  const asked = new Promise<void>((ok) => (heard = ok));
+  ch.onmessage = (e) => void (e.data === 'over?' && (heard(), done && ch.postMessage('over')));
+  return { asked, over: () => ((done = true), ch.postMessage('over')), close: () => ch.close() };
 }
 
 beforeEach(async () => {
@@ -81,7 +82,7 @@ describe('the island worker: a deploy', () => {
     self.registration.active = {}; // a worker in control: a launch under way
     const old = launchChannel();
     const installed = fire('install');
-    await new Promise((ok) => setTimeout(ok, 50));
+    await old.asked; // (the install asking whether the launch is over: it waits)
     expect(stores.has('island-shell-v2'), 'nothing before the launch is over').toBe(false);
     expect(self.skipWaiting).not.toHaveBeenCalled();
     old.over();

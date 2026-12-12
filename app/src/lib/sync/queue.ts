@@ -516,8 +516,12 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
       if (r.ledgers) out.ledgers = newestLedgers(out.ledgers, r.ledgers);
       if (r.field && (!out.field || r.field.seq >= out.field.seq)) out.field = r.field;
       let stop = false;
+      // (one gone from the queue meanwhile was answered in the other request of the same batch, the hide's keepalive
+      // beside a flush under way: never dropped or logged twice, review X-06; a second ack is harmless, keepAcked)
+      const still = new Set(queued().map((x) => x.id));
       for (const [i, ev] of batch.entries()) {
         const x = results[i];
+        if (!x?.ok && !still.has(ev.id)) continue;
         if (x?.ok) ack(ev, x.at);
         // (`forbidden`: the guest's phone asked for what only a member may: never again)
         else if (x && (x.error === 'bad_request' || x.error === 'too_large' || x.error === 'forbidden')) drop(ev, x.error, x.detail);

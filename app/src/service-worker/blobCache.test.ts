@@ -66,10 +66,10 @@ describe("the room's and the art's files in IndexedDB (blobCache.ts)", () => {
     expect(await (await room.match('https://x.example/__idx'))!.json()).toMatchObject({ [U]: [4, expect.any(Number)] });
   });
 
-  it('with no IndexedDB: every match a miss, every put dropped, nothing thrown', async () => {
+  it('with no IndexedDB: every match a miss, every put refused (its caller counts it, marks no bytes kept), nothing else thrown', async () => {
     configureFiles(null);
     const room = blobCache('room');
-    await room.put(U, new Response('x'));
+    await expect(room.put(U, new Response('x'))).rejects.toThrow('not kept');
     expect(await room.match(U)).toBeUndefined();
     expect(await room.keys()).toEqual([]);
   });

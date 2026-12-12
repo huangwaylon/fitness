@@ -105,10 +105,10 @@ export function blobCache(store: StoreName): FileStore {
       const h = [...res.headers].filter(([k]) => k.startsWith('x-island-'));
       const row: Row = { b: await res.blob(), t: res.headers.get('content-type') ?? '', s: res.status, ...(h.length ? { h } : {}) };
       const d = await open();
-      if (!d) return;
       let ok = false;
       try {
-        const t = d.transaction(store, 'readwrite');
+        // (no store at all (it wouldn't open): not kept either, review X-07)
+        const t = d!.transaction(store, 'readwrite');
         t.objectStore(store).put(row, keyOf(req));
         ok = await done(t);
       } catch {

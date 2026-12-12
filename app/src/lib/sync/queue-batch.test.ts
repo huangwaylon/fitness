@@ -477,3 +477,16 @@ describe('a group (the shop’s ぜんぶ かう: relay store.ts group)', () => 
     ]);
   });
 });
+describe('a batch sent twice (the hide\'s keepalive beside the flush under way: store/live.ts #hidden)', () => {
+  it('one the record refuses is dropped and reported once, not by both replies (review X-06: its log and toast twice)', async () => {
+    const before = logged.filter(([e]) => e === 'queue.drop').length;
+    enqueue('pref', { key: 'moveGoal', value: 450 }, T);
+    answer = (b) => ({ ok: true, results: b.events.map((e: { id: string }) => ({ id: e.id, ok: false, error: 'bad_request', detail: 'nope' })) });
+    const [a, b] = await Promise.all([flush(() => T), flush(() => T, { keepalive: true })]);
+    expect(bodies).toHaveLength(2);
+    expect(a.dropped.length + b.dropped.length).toBe(1);
+    expect(logged.filter(([e]) => e === 'queue.drop').length - before).toBe(1);
+    expect(queued()).toEqual([]);
+  });
+});
+

@@ -1156,21 +1156,35 @@ describe('a background cache write that fails is counted (swallow:sw.put), never
 });
 
 describe('a static file the install missed (topUpStatics)', () => {
-  it('fetched and recorded later: the record whole (its older shell may go); still failing: false, the record as it was plus what came', async () => {
+  it('fetched and recorded later, the record whole (its older shell may go); still short: tried again only a day on, a failed keep counted', async () => {
     const m = new Map<string, Response>();
-    const cache = { match: async (k: string) => m.get(k)?.clone(), put: async (k: string, r: Response) => void m.set(k, r) };
+    let full = false, failed = 0;
+    onPutFail(() => failed++);
+    const cache = { match: async (k: string) => m.get(k)?.clone(), put: async (k: string, r: Response) => { if (full && k !== KEY) throw new DOMException('full', 'QuotaExceededError'); m.set(k, r); } };
     const KEY = 'https://x/__statics';
     m.set(KEY, new Response(JSON.stringify({ 'a.webp': 'ha' })));
     const files = [{ path: 'a.webp', hash: 'ha' }, { path: 'b.webp', hash: 'hb' }, { path: 'c.webp', hash: 'hc' }];
     let up = { 'b.webp': true, 'c.webp': false } as Record<string, boolean>;
-    const net = async (p: string) => (up[p] ? new Response(`body ${p}`) : new Response('', { status: 503 }));
-    expect(await topUpStatics(files, cache, net, KEY)).toBe(false);
-    expect(Object.keys(await m.get(KEY)!.clone().json())).toEqual(['a.webp', 'b.webp']);
+    const asked: string[] = [];
+    const net = async (p: string) => (asked.push(p), up[p] ? new Response(`body ${p}`) : new Response('', { status: 503 }));
+    const T = 1_800_000_000_000, DAY = 24 * 3600_000;
+    expect(await topUpStatics(files, cache, net, KEY, T)).toBe(false);
+    expect(Object.keys(await m.get(KEY)!.clone().json()).filter((k) => !k.startsWith('__'))).toEqual(['a.webp', 'b.webp']);
     up = { 'c.webp': true };
-    expect(await topUpStatics(files, cache, net, KEY)).toBe(true);
+    asked.length = 0;
+    expect(await topUpStatics(files, cache, net, KEY, T + DAY - 1), 'within the day: nothing asked').toBe(false);
+    expect(asked).toEqual([]);
+    expect(await topUpStatics(files, cache, net, KEY, T + DAY)).toBe(true);
     expect(await m.get('c.webp')!.clone().text()).toBe('body c.webp');
-    expect(await topUpStatics(files, cache, async () => { throw new Error('not asked'); }, KEY), 'whole: nothing fetched').toBe(true);
+    expect(await topUpStatics(files, cache, async () => { throw new Error('not asked'); }, KEY, T + DAY), 'whole: nothing fetched').toBe(true);
+    // storage full: fetched, not kept, counted; a day's wait before the next try
+    m.set(KEY, new Response(JSON.stringify({ 'a.webp': 'ha' })));
+    full = true;
+    up = { 'b.webp': true, 'c.webp': true };
+    expect(await topUpStatics(files, cache, net, KEY, T)).toBe(false);
+    expect(failed).toBe(2);
     m.delete(KEY);
-    expect(await topUpStatics(files, cache, net, KEY), 'no record (no shell at the install): not whole').toBe(false);
+    expect(await topUpStatics(files, cache, net, KEY, T), 'no record (no shell at the install): not whole').toBe(false);
+    onPutFail(() => {});
   });
 });

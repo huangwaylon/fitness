@@ -199,6 +199,10 @@ may see); the phone refreshes after `PUSH_GATHER_MS`. Web Push for やること:
   tiles, photos; the saved map areas have their own (`lib/offline/store.ts`).
 - What was shown once reads offline (`e2e/offline.spec.ts`); a chunk with no copy gives up after 10 s
   (`netFallback.ts`).
+- Known gap, left: a page left open across two deploys (v1 under v3) that opens a never-opened view offline may miss
+  its lazy chunk: v2's dedupe left that chunk only in v2's shell, and v3's dropOlder drops v2's (no page runs it; it
+  compares features, not chunks). Online the network serves it (deploys keep older files 3 days); keeping duplicates
+  in every open page's shell would double their entries for this rare case (review X-03).
 
 ## Tests
 `relay/test/` (node:sqlite); the app's queue, cache, sync and store tests; `GOLDEN_UPDATE=1`; `npm run bench`
