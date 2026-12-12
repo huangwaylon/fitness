@@ -199,3 +199,31 @@ describe('how the bugs move (NH: a butterfly is easy to walk up to)', () => {
     }
   });
 });
+
+// The e2e sampled these frame by frame and failed on a loaded Mac's cadence (review T3-15): a glide is a function of
+// time, so a frame's step is its speed by the frame's time: here at the slowest the phones draw it (the rest rate, 12 a
+// second: idle-12fps), under the e2e's old bounds.
+describe('the glides at the rest rate: never a jump between frames', () => {
+  const steps = (legs: Parameters<typeof legAt>[0], start: Parameters<typeof legAt>[1], stayMs: number, frameMs: number) => {
+    let at = legAt(legs, start, 0).at, most = 0;
+    for (let t = frameMs; t < stayMs; t += frameMs) {
+      const p = legAt(legs, start, t).at;
+      most = Math.max(most, Math.hypot(p.x - at.x, p.z - at.z));
+      at = p;
+    }
+    return most;
+  };
+  it('a sea shadow: under 8 units a frame', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const f = fishPath(seed, 'sea', 60_000)!;
+      const start = { ...f.start, lift: 0 };
+      expect(steps(f.legs, start, 60_000, 1000 / 12), `seed ${seed}`).toBeLessThan(8);
+    }
+  });
+  it('a butterfly: under 12 units a frame', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const b = bugPath('common-butterfly', seed, 30_000)!;
+      expect(steps(b.legs, b.start, 30_000, 1000 / 12), `seed ${seed}`).toBeLessThan(12);
+    }
+  });
+});
