@@ -22,6 +22,7 @@
 // page's first paint they're simply there.
 // `?arrive` (dev or test mode): the arrival plays on load; `?leave=<ms>`: the visit ends that long after they're here; `?stroll`: a
 // stroll now; `?meet`: the partner comes over now.
+import type { Who } from '#lib/types.ts';
 import { dayRecord } from '#lib/world/dayRecord.ts';
 import { untrack, type Component } from 'svelte';
 import { tall3d } from '../villager3d/manifest.ts';
@@ -668,8 +669,9 @@ export function useVisitor(w: World, o_: {
         shop.open = true;
       }, () => {});
     }
-    /** The piece a giver gives today (the same on every phone), whether the island has it already, its name. */
-    async function giftNow(id: SpecialId): Promise<{ item: string; given: boolean; name: string } | null> {
+    /** A piece of today's for the island (`pick`: from the trees' furniture of the date, none found before today; the same
+     *  on every phone), whether the island has it already, its name. */
+    async function pieceToday(pick: (date: string, ids: string[], before: Set<string>, seed: string, me: Who) => string | null | undefined): Promise<{ item: string; given: boolean; name: string } | null> {
       const m = week.model;
       if (!m) return null;
       const C = await import('./catalog.ts');
@@ -677,15 +679,16 @@ export function useVisitor(w: World, o_: {
       await loadCatalogNames(i18n.locale);
       const date = today(), start = dateMs(date) - ZONE_OFFSET_MS;
       const before = new Set(m.state.finds.filter((f) => f.kind === 'item' && f.at < start).map((f) => f.id));
-      const item = giftOf(id, date, C.treeFurniture(date).map((i) => i.id), before, islandSeed());
+      const item = pick(date, C.treeFurniture(date).map((i) => i.id), before, islandSeed(), m.me);
       if (!item) return null;
       return { item, given: findsView(m.state).has(findKey('item', item)), name: t(C.catalogName({ kind: 'item', id: item })) };
     }
+    /** The piece a giver gives today. */
+    const giftNow = (id: SpecialId) => pieceToday((date, ids, before, seed) => giftOf(id, date, ids, before, seed));
     /** Their gift handed over (a present's find: in the ずかん's みつけた, the もようがえ's), their line, a word on it. */
     async function give(id: SpecialId, name: string, target: SaySpeaker, colour: string, key = 'gift') {
       const g = await giftNow(id);
-      if (!g) return say(name, t(`chat.sp.${id}.given`), target, { colour });
-      if (g.given) return say(name, t(`chat.sp.${id}.given`), target, { colour });
+      if (!g || g.given) return say(name, t(`chat.sp.${id}.given`), target, { colour });
       recordFind('item', g.item);
       cue('emote-joy');
       const got = () => toasts.show(t('world.visitorGift.got', { item: g.name }), 3600, { reaction: 'joy', npc: npcIcon(id) });
@@ -809,18 +812,10 @@ export function useVisitor(w: World, o_: {
       thanksTimer = setTimeout(() => say(name, pages, target, { colour, ondone: g ? () => toasts.show(t('world.visitorGift.got', { item: g.name }), 3600, { reaction: 'joy', npc: npcIcon(id) }) : undefined }), THANKS_MS);
     }
     const THANKS_MS = 1100;
-    /** The ask's piece today (vegRequest.ts vegGift: the same on every phone), null: none left, or the island has it. */
+    /** The ask's piece today (vegRequest.ts vegGift), null: none left, or the island has it. */
     async function vegGiftNow(): Promise<{ item: string; name: string } | null> {
-      const m = week.model;
-      if (!m) return null;
-      const C = await import('./catalog.ts');
-      const { loadCatalogNames } = await import('#lib/i18n/catalog.ts');
-      await loadCatalogNames(i18n.locale);
-      const date = today(), start = dateMs(date) - ZONE_OFFSET_MS;
-      const before = new Set(m.state.finds.filter((f) => f.kind === 'item' && f.at < start).map((f) => f.id));
-      const item = vegGift(date, m.me, C.treeFurniture(date).map((i) => i.id), before, islandSeed());
-      if (!item || findsView(m.state).has(findKey('item', item))) return null;
-      return { item, name: t(C.catalogName({ kind: 'item', id: item })) };
+      const g = await pieceToday((date, ids, before, seed, me) => vegGift(date, me, ids, before, seed));
+      return g && !g.given ? { item: g.item, name: g.name } : null;
     }
 
     /** A tap on the scene (client px): true when the visitor took it. `body`: only a tap on its figure itself (what's
