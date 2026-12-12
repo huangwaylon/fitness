@@ -11,7 +11,6 @@
   // bottom edge. Read back data-horizon (on .if-scene: the camera's horizon, px down it) to place overlays in the sky.
   // Life (islandLife.svelte.ts): the motion bus (emit('highfive-sent') etc.), reactions to the `view` diff (partner
   // data, fruit stages, a received high-five), naps, the balloon; idle life runs while not `paused`.
-  import { ISLAND_SLOP, TAP_MS } from '#lib/touch.ts';
   import Lazy from '#lib/components/ui/Lazy.svelte';
   import { lazyComponent } from '#lib/ui-state/lazyComponent.svelte.ts';
   import { islandDay, relayOffset } from './ambientClock.ts';
@@ -33,7 +32,7 @@
   import { useFlowers } from './flowers.svelte.ts';
   import Particles from './Particles.svelte';
   import { raining, weather } from './weatherNow.svelte.ts';
-  import { WET, isSnow } from '#lib/world/weather.ts';
+  import { isSnow } from '#lib/world/weather.ts';
   import type SceneTaps from './SceneTaps.svelte';
   import type Talk from './Talk.svelte';
   import type Says from './Says.svelte';
@@ -59,13 +58,10 @@
   import { IslandLife } from './islandLife.svelte.ts';
   import { VILLAGER, charInView, eventsAt, wildFlower, type Tod } from '#lib/world/scene.ts';
   import type { At } from '../world3d/engine.ts';
-  import { ARCH, CENTRE_STAGE, DECOR_SLOTS, FLOWERS, GOAL_TREES, HOMES, SCENERY, flowerById, seatAt, surfaceAt, worldGen, BUILDINGS, type BuildingId } from '#lib/world/world.ts';
-  import { guestSpot, doorAt, partnerOnline } from '#lib/world/buildings.ts';
+  import { ARCH, CENTRE_STAGE, DECOR_SLOTS, FLOWERS, GOAL_TREES, HOMES, SCENERY, flowerById, seatAt, surfaceAt, worldGen } from '#lib/world/world.ts';
+  import { guestSpot, partnerOnline } from '#lib/world/buildings.ts';
   import { site } from './site.svelte.ts';
   import { nextChance } from '#lib/ui-state/retry.ts';
-  import { provideDoor } from '#lib/ui-state/doorTransition.ts';
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { stepCue } from './tapWalk.ts';
   import { buildingAt, walkNav } from '#lib/world/nav.ts';
   import { clear as walkClear } from '#lib/layout/nav.ts';
@@ -82,7 +78,6 @@
   import { hybridFor, hybridsOf } from '#lib/world/care.ts';
   import { actors, addFx, applyStep, busy, inMotion, react, livePos, onMove, onStep, place, setEmote, setHome, setMotion, wake } from '../motion/director.svelte.ts';
   import { cue, hearFrom } from '#lib/sound/cues.ts';
-  import { prefetchPlace } from '#lib/sound/sound.svelte.ts';
   import { enterStage } from '#lib/sound/stage.svelte.ts';
   import { walkGeo } from '#lib/world/walkGraph.ts';
   import { attachAvatar, keepPos, partnerRestsAt, partnerTo, presence, freeze, sendTo, setInside, setPartnerRest, sitTo, snapHome, startAt, startFace, stepOut, steered, thaw, turnTo, SNAP_HOME_MS } from './avatar.ts';
@@ -97,6 +92,8 @@
   import type { SceneHit } from './sceneTaps.ts';
   import { clearAt, guardsU, stageGeo } from './placement.ts';
   import { things3 } from '../world3d/things3.ts';
+  import { useDoorWalk } from './doorWalk.svelte.ts';
+  import { useWetEase } from './wetEase.svelte.ts';
   import { worldHooks } from './worldHooks.ts';
   import { onMount, untrack } from 'svelte';
   import type { ActorId } from '../motion/reactions.ts';
@@ -949,88 +946,8 @@
     });
     return offShared;
   });
-  // The campsite's door (docs/design.md "Buildings", "The tent"): a tap goes into the tent, its own screen (the door's
-  // iris closes on it: ui-state/doorTransition.ts); the camera is kept for the way back out. The one exception to "a
-  // tap on something acts in place" (the user: "we have to walk up to it before we enter it"): my villager walks up to
-  // the door first (the walk goes over the relay like any), unless it's there already; a tap on anything else on the
-  // way (it steers my villager anew) is the end of going in.
-  function building(id: BuildingId) {
-    if (covered || entering || (id !== 'campsite' && !BUILDINGS.some((b) => b.id === id))) return;
-    const door = doorAt(id), at = livePos('mine');
-    const goIn = () => goInto(id);
-    // the room's music fetched on the way (sound/places.ts; the door's black covers what's left)
-    if (id === 'museum' || id === 'shop') prefetchPlace(id === 'shop' ? 'shop' : 'museum-hall');
-    clearTimeout(walkingIn);
-    if (Math.hypot(at[0] - door[0], at[1] - door[1]) <= TENT_NEAR_U) return goIn();
-    const p = sendTo(door[0], door[1]);
-    if (!p) return goIn();
-    const token = (goingIn = {});
-    const check = () => {
-      // another tap since (anywhere but the tent): no going in
-      if (goingIn !== token) return;
-      const [x, z] = livePos('mine');
-      if (actors.mine.walking || inMotion('mine')) return void (walkingIn = setTimeout(check, 80));
-      if (Math.hypot(x - door[0], z - door[1]) <= TENT_NEAR_U) return goIn();
-      // stopped short (something on the island held my villager a moment, a reaction): on up to the door
-      const again = tries++ < 3 && sendTo(door[0], door[1]);
-      if (again) walkingIn = setTimeout(check, Math.min(CHECK_MS, Math.max(80, again.ms - 40)));
-    };
-    let tries = 0;
-    // (looked at often: on the long island a walk up is seconds long, and stopped short it goes on at once)
-    walkingIn = setTimeout(check, Math.min(CHECK_MS, Math.max(0, p.ms - 40)));
-  }
-  /** How often the walk up to a door is looked at (ms). */
-  const CHECK_MS = 400;
-  /** My villager this near the tent's door (u) goes straight in. */
-  const TENT_NEAR_U = 36;
-  let walkingIn: ReturnType<typeof setTimeout> | undefined;
-  /** The walk up to the tent under way (null: none, or a tap elsewhere ended it). */
-  let goingIn: object | null = null;
-  $effect(() => {
-    const el = sceneEl;
-    if (!el) return;
-    // (a TAP anywhere but on a building, by the 3D tap areas: the router's. A drag to watch the walk, a pinch or a
-    // held press goes on in: the camera never follows, so scrolling after my villager is the natural move)
-    let down: { x: number; y: number; t: number; id: number } | null = null;
-    const pressed = (e: PointerEvent) => (down = e.isPrimary ? { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId } : null);
-    const lifted = (e: PointerEvent) => {
-      const d = down;
-      down = null;
-      if (!goingIn || !d || d.id !== e.pointerId) return;
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= ISLAND_SLOP || e.timeStamp - d.t >= TAP_MS) return;
-      const r = things3(world).route?.(e.clientX, e.clientY);
-      if ((typeof r === 'object' && r.under?.kind) !== 'building') goingIn = null;
-    };
-    el.addEventListener('pointerdown', pressed, true);
-    el.addEventListener('pointerup', lifted, true);
-    return () => (el.removeEventListener('pointerdown', pressed, true), el.removeEventListener('pointerup', lifted, true), clearTimeout(walkingIn));
-  });
-  /** Through a home's door: the tent (ウェイ's, the campsite) or うめ's or the guest's home on the layout (its room:
-   *  `/tent?home=B|G`). */
-  function goInto(id: BuildingId) {
-    if (entering) return;
-    turnTo(doorAt(id)[0]);
-    entering = true;
-    doorOn = id;
-    ui.islandZ = world.view.camZ;
-    cue('scene-bench');
-    const q = new URLSearchParams(location.search);
-    q.delete('home');
-    if (id !== 'campsite' && id !== 'museum' && id !== 'shop') q.set('home', id.slice(-1));
-    const qs = q.toString();
-    // the museum and the shop are their own screens (routes/museum, routes/shop); a home's the room's
-    void goto((id === 'museum' ? resolve('/museum') : id === 'shop' ? resolve('/shop') : resolve('/tent')) + (qs ? `?${qs}` : '')).finally(() => (entering = false));
-  }
-  let entering = false;
-  /** The door going in through (the iris closes on it). */
-  let doorOn: BuildingId = 'campsite';
-  // the tent's door for the iris (its body's tap area's middle on screen: Island3D's things3 boxes)
-  onMount(() =>
-    provideDoor(() => {
-      const r = things3(world).boxes.get('building')?.(doorOn);
-      return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height * 0.7 } : null;
-    })
-  );
+  // the doors: my villager walks up and goes in (doorWalk.svelte.ts)
+  const { building } = useDoorWalk({ covered: () => covered, sceneEl: () => sceneEl, world });
   // Fireworks (design.md "Fireworks"): our volley when both of us met all four today; a villager cheers at a burst now
   // and then (awake and not busy with something else); a tap in the sky during a show sends one more (SceneTaps).
   let fireworks = $state<{ tap(px: number, py: number): boolean }>();
@@ -1042,30 +959,8 @@
   }
   /* both villagers asleep: the zzz loops join the idle budget, so particles thin out to one */
   const asleepNow = $derived(actors.mine.asleep && actors.partner.asleep);
-  // A wet day's darkening (docs/decisions.md "Lights in depth": the 3D island's lights, Island3D `wet`). A change of sky
-  // on screen (the real weather's hour turning) eases it over about a minute, in steps of WET_STEP every WET_STEP_MS, as
-  // the grey sky and the rain fade (Weather.svelte); the sky the page opens to is there at once.
-  const WET_STEP = 0.06, WET_STEP_MS = 5000, WET_OPENING_MS = 20_000;
-  const wetTarget = $derived(weather.sky !== 'clear' ? WET[weather.sky] : null);
-  /** The darkening now: the last grey sky's colour and how strong (eased toward wetTarget's). */
-  let wetNow = $state<{ c: string; a: number }>(untrack(() => ({ c: wetTarget?.[0] ?? '#FFFFFF', a: wetTarget?.[1] ?? 0 })));
-  $effect(() => {
-    const to = wetTarget;
-    let t: ReturnType<typeof setTimeout> | undefined;
-    untrack(() => {
-      if (to) wetNow = { c: to[0], a: wetNow.a };
-      const goal = to?.[1] ?? 0;
-      // the page's first seconds: the sky it opens to, at once
-      if (performance.now() < WET_OPENING_MS) return void (wetNow = { c: wetNow.c, a: goal });
-      const step = () => {
-        const d = goal - wetNow.a;
-        wetNow = { c: wetNow.c, a: Math.abs(d) <= WET_STEP ? goal : wetNow.a + Math.sign(d) * WET_STEP };
-        if (wetNow.a !== goal) t = setTimeout(step, WET_STEP_MS);
-      };
-      if (wetNow.a !== goal) step();
-    });
-    return () => clearTimeout(t);
-  });
+  // a wet day's darkening, eased (wetEase.svelte.ts)
+  const wetNow = useWetEase();
   // The scenery that comes only on its days (the weather, the fireworks, an event's decorations): loaded the first time
   // it's due, then kept, so its code stays out of the first load.
   const weatherC = lazyComponent(() => import('./Weather.svelte')), fireworksC = lazyComponent(() => import('./Fireworks.svelte'));
@@ -1136,7 +1031,7 @@
       {#if WeatherC}<WeatherC where="sky" skyH={horizonPx + 6} />{/if}
       {#if up3d && Island3DC && sceneEl}
         <Island3DC bind:this={island3d} {world} scene={sceneEl} {season} {foliage} {month} date={today} {tod} spooky={nhEvent?.id === 'halloween' && nhEvent.night} scenery={scenery3} pieces={pieces3} {hybrid} floating={ev.cherry ? 'petal' : ev.maple ? 'maple' : null}
-          wet={wetNow.a} cast={cast3} enabled={() => !covered && !life.hidden}
+          wet={wetNow().a} cast={cast3} enabled={() => !covered && !life.hidden}
           start={start3} onscroll={onScroll} onhorizon={(px) => (horizonPx = px)} onfail={() => ((failed3 = true), releaseWorker())} onready={() => (measure(), islandIn())} />
       {:else if failed3}
         <!-- no WebGL (never on the users' iPhones): a line instead of the island; the rest of the app works as ever -->
