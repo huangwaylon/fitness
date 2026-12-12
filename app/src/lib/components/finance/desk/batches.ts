@@ -2,6 +2,7 @@
 // config) is a list of ops, each a slot's data before and after, sent as ONE `events` group (all or none: the record's
 // `group`, relay/src/store.ts) under a batch id, so ⌘Z can send the inverse as another. A bulk change is previewed
 // first: its row count and what it moves the balance by. Pure.
+import { FIN_BASE_KEY } from '#lib/contract/api.ts';
 import { finClean, finNet, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
 import { pendingOf } from '#lib/contract/finBank.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
@@ -32,9 +33,11 @@ export const gridBatch = (b: Pick<Batch, 'id'>): boolean => {
  *  space otherwise reads as changed by someone else, and its undo is skipped. */
 export const cleanBatch = (b: Batch): Batch => ({ ...b, ops: b.ops.map((op) => ({ ...op, after: finClean(op.type, op.after) })) });
 
-/** A batch's events for `events`: one group, each event's id the batch's and its index. */
-export function eventsOf(b: Batch): { id: string; type: FinType; data: Data; group: string }[] {
-  return b.ops.map((op, i) => ({ id: `${b.id}-${i}`, type: op.type, data: op.after, group: b.id }));
+/** A batch's events for `events`: one group, each event's id the batch's and its index; an entry's or a recurring
+ *  cost's edit with the slot it was made over (`base`, contract/api.ts FIN_BASE_KEY: the record refuses the group
+ *  `stale` when it moved meanwhile, never a silent revert of the other phone's change, LM-04). */
+export function eventsOf(b: Batch): { id: string; type: FinType; data: Data; group: string; base?: Data }[] {
+  return b.ops.map((op, i) => ({ id: `${b.id}-${i}`, type: op.type, data: op.after, group: b.id, ...(op.before && (op.type === 'fin_e' || op.type === 'fin_t') ? { [FIN_BASE_KEY]: op.before } : {}) }));
 }
 
 /** A bulk change of the selected entries. */

@@ -58,6 +58,17 @@ describe('the events and the undo', () => {
     const b: Batch = { id: 'dkb1', label: 'x', ops: [{ type: 'fin_e', before: null, after: e('a') as unknown as Data }, { type: 'fin_e', before: null, after: e('b') as unknown as Data }] };
     const ev = eventsOf(b);
     expect(ev.map((x) => [x.id, x.group])).toEqual([['dkb1-0', 'dkb1'], ['dkb1-1', 'dkb1']]);
+    expect(ev.every((x) => !('base' in x))).toBe(true);
+  });
+  it('an edit of an entry or a recurring cost carries the slot it was made over (`base`: the record refuses it stale when that moved, LM-04); a line or a new slot none', () => {
+    const was = e('a') as unknown as Data, tpl = { id: 'trent', desc: 'rent', cat: 'Rent', payer: 'B', amt: 90000, ps: 5000, months: [], day: 27, from: '2026-01', to: null };
+    const b: Batch = { id: 'dkb2', label: 'x', ops: [
+      { type: 'fin_e', before: was, after: { ...was, desc: 'lunch!' } },
+      { type: 'fin_t', before: tpl, after: { ...tpl, amt: 95000 } },
+      { type: 'fin_e', before: null, after: e('c') as unknown as Data },
+      { type: 'fin_b', before: { id: 'A:sony:2026-11-28:-1000:0' }, after: { id: 'A:sony:2026-11-28:-1000:0', v: 'p' } }
+    ] };
+    expect(eventsOf(b).map((x) => x.base ?? null)).toEqual([was, tpl, null, null]);
   });
   it('compares slot data whatever the key order', () => {
     expect(sameData({ a: 1, b: [1] }, { b: [1], a: 1 })).toBe(true);
