@@ -33,6 +33,7 @@
     "holidays.spec.ts": 1,
     "island.ts": 2,
     "kk-sync.spec.ts": 3,
+    "launch.ts": 1,
     "layout-island.spec.ts": 2,
     "live-sync.spec.ts": 9,
     "look.spec.ts": 4,
@@ -73,6 +74,7 @@
     "world-perf.spec.ts": 4,
     "world3d.spec.ts": 6,
     "zukan.spec.ts": 2,
+    "zz-scale-probe.spec.ts": 1,
     "zz-sync-probe.spec.ts": 22
   },
   "wallClock": {
@@ -95,6 +97,7 @@
     "tent-shelf-perf.spec.ts": 4,
     "world-perf.spec.ts": 2,
     "zukan.spec.ts": 2,
+    "zz-scale-probe.spec.ts": 3,
     "zz-sync-probe.spec.ts": 2
   },
   "longTests": {
@@ -151,6 +154,7 @@
     "tree-gifts.spec.ts": 2,
     "weather.spec.ts": 2,
     "world3d.spec.ts": 9,
+    "zz-scale-probe.spec.ts": 1,
     "zz-sync-probe.spec.ts": 10
   },
   "textSelectors": {

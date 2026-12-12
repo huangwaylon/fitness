@@ -28,7 +28,8 @@ const code = (text: string) => text.split('\n').filter((l) => !comment(l));
 // a relay URL that every spec naming it routes (page.route / context.route: fulfilled in the test, never fetched), or
 // the real relay's harness (RELAY_E2E=1, its own opt-in)
 const PROXIED: Record<string, string> = {
-  'launch-timeline.spec.ts': "its browser's proxy (launch.ts relayProxy) answers the relay from record.ts and refuses every other host"
+  'launch-timeline.spec.ts': "its browser's proxy (launch.ts relayProxy) answers the relay from record.ts and refuses every other host",
+  'zz-scale-probe.spec.ts': "launch-timeline's proxy (launch.ts relayProxy): the relay from record.ts, every other host refused"
 };
 const ROUTED: Record<string, string> = {
   'board.spec.ts': 'the record routed (pairedWithPost)',
