@@ -62,11 +62,14 @@ export class StoreBase {
 
   /** The newest `at` the record holds, in ms (each table's max read by its `at` index: a row each). */
   private storedLastAt(): number {
-    const r = this.io.sql.exec<{ e: string | null; m: string | null; u: string | null }>(
-      'SELECT (SELECT max(at) FROM events) AS e, (SELECT max(at) FROM metrics) AS m, (SELECT max(at) FROM uploads) AS u'
+    // (and the writes with no events row: a walletset, a seed, the field (the ledger: a row a part); the ledger's and
+    // the money's logs by their newest seq, a row each: LM-03)
+    const r = this.io.sql.exec<{ e: string | null; m: string | null; u: string | null; l: string | null; ll: string | null; f: string | null }>(
+      `SELECT (SELECT max(at) FROM events) AS e, (SELECT max(at) FROM metrics) AS m, (SELECT max(at) FROM uploads) AS u, (SELECT max(at) FROM ledger) AS l,
+        (SELECT at FROM ledger_log ORDER BY seq DESC LIMIT 1) AS ll, (SELECT at FROM fin_log ORDER BY seq DESC LIMIT 1) AS f`
     ).toArray()[0];
     let ms = Number(this.meta('last_at') ?? 0) || 0;
-    for (const at of [r?.e, r?.m, r?.u]) {
+    for (const at of [r?.e, r?.m, r?.u, r?.l, r?.ll, r?.f]) {
       const t = at ? Date.parse(at) : NaN;
       if (t > ms) ms = t;
     }

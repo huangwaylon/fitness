@@ -98,7 +98,7 @@ const RELAY_EVENTS = {
   // the shared money (relay/src/finance.ts; docs/finance.md), counts only, never an amount, a description or a
   // category: the nightly check (n live entries, drift: the slots' balance or live count not the log's replay; error
   // when it drifts; the links' counts: multi and disagree drift, amt never), the admin's import (rows added, duplicates, refused; dry: counted only), a pairing code minted or redeemed (why: the refusal's)
-  "fin.check": { src: 'r', f: { n: 'n', drift: 'b', logN: 'n', ms: 'n', slots: 'n', digest: 'b', head: 't', multi: 'n', disagree: 'n', amt: 'n', uncat: 'n' } },
+  "fin.check": { src: 'r', f: { n: 'n', drift: 'b', logN: 'n', ms: 'n', slots: 'n', digest: 'b', head: 't', multi: 'n', disagree: 'n', amt: 'n', uncat: 'n', bad: 'n' } },
   "fin.import": { src: 'r', f: { dry: 'b', added: 'n', dup: 'n', bad: 'n', ms: 'n' } },
   "fin.pair": { src: 'r', f: { op: ['mint', 'redeem'], ok: 'b', why: ['code', 'busy', 'many'] } },
   // やること's reminders and the phones' subscriptions (relay/src/pusher.ts): a push's outcome, a subscription kept,

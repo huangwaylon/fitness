@@ -146,6 +146,20 @@ describe('the stored ledger', () => {
     expect((t.store.handle({ key: KEY_A, action: 'snapshot' }, 100) as Record<string, any>).ledgers.A.hp.v.h).toBe(K);
   });
 
+  it('the clock at start reads the ledger and its log (LM-03): a walletset the newest write, a restart on a slower clock, a later sale still after it', () => {
+    const t = setup();
+    t.send('B', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 3 } });
+    t.box.now += 1000;
+    const ws = t.store.shop.walletSet({ id: 'ws-1', who: 'A', h: 500, note: 'fix' }) as { at: string };
+    // a restart, 60 s behind
+    t.box.now -= 60_000;
+    const again = storeOf(t.db, () => t.box.now);
+    const r = again.handle({ key: keyOf.B, action: 'event', id: 'lm3-sell', type: 'sell', data: { species: 'fish:koi', n: 3, v: 3 * K } }, 100) as { ok: boolean };
+    expect(r.ok).toBe(true);
+    const sold = (t.db.db.prepare("SELECT at FROM events WHERE id = 'lm3-sell'").get() as { at: string }).at;
+    expect(sold > ws.at).toBe(true);
+  });
+
   it('an adjust that would take more than the balance is refused (LM-02): nothing floors, so its documented undo (−v) is exact', () => {
     const t = setup();
     t.send('A', 'tally', { date: '2026-11-04', counts: { 'fish:koi': 3 } });

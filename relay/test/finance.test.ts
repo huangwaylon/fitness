@@ -574,6 +574,16 @@ describe('the nightly check (fincheck)', () => {
     // (counts only: never an amount)
     expect(JSON.stringify(logged)).not.toMatch(/3000|1200|lunch|Dining/);
   });
+
+  it('an entry that stops reading (slot and log alike: a contract tightened) is a drift and in the line (LM-05), never a quiet net', () => {
+    a('event', ev('a1', 'fin_e', entry('e1', { amt: 1000, ps: 5000 })));
+    const bad = JSON.stringify({ ...entry('e1'), amt: 'x' });
+    db.sql.exec("UPDATE events SET data = ? WHERE id = 'a1'", bad);
+    db.sql.exec("UPDATE fin_log SET after = ? WHERE id = 'e1'", bad);
+    expect(store.fin.check(true)).toMatchObject({ bad: 1, drift: true });
+    expect(store.nightlyStatus().finDrift).toBeGreaterThan(0);
+    expect(logged.filter(([e]) => e === 'fin.check').at(-1)?.[1]).toMatchObject({ bad: 1, drift: true });
+  });
 });
 
 describe('the history (finlog: the desktop’s)', () => {

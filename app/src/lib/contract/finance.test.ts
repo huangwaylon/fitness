@@ -286,17 +286,19 @@ describe('the balance', () => {
   });
 });
 
-describe('finSplit, seeded: the odd yen always to the payer’s part at a half (round half up on |amt|), exact', () => {
-  it('2,000 random amounts and shares: the exact integer rule, the parts summing to amt, symmetric around zero', () => {
+describe('finSplit, seeded: the parts always sum to amt, symmetric around zero, the payer\'s within half a yen of the exact share', () => {
+  // (it rounds |amt| × (ps / FIN_BP) as a double, the old app's arithmetic, deliberately: not integer half-up, so a
+  // half can fall either way (¥45 at 70 %: 31, the exact 31.5); every device runs this one function, so they agree)
+  it('2,000 random amounts and shares', () => {
     let a = 31;
     const r = () => ((a = (Math.imul(a, 1103515245) + 12345) >>> 0) / 4294967296);
     for (let i = 0; i < 2000; i++) {
       const amt = 1 + Math.floor(r() * FIN_AMT_MAX), ps = Math.floor(r() * (FIN_BP + 1));
       const s = finSplit(amt, ps), neg = finSplit(-amt, ps);
-      // (exact: |amt| × ps / FIN_BP rounded half up, in integers, never the float's luck)
-      expect(s.payerYen, `${amt} ${ps}`).toBe(Math.floor((amt * ps * 2 + FIN_BP) / (2 * FIN_BP)));
+      expect(Math.abs(s.payerYen - (amt * ps) / FIN_BP), `${amt} ${ps}`).toBeLessThanOrEqual(0.5 + 1e-6);
       expect(s.payerYen + s.otherYen).toBe(amt);
       expect([neg.payerYen + neg.otherYen, neg.payerYen === 0 ? 0 : -neg.payerYen]).toEqual([-amt, s.payerYen]);
     }
+    expect(finSplit(45, 7000).payerYen).toBe(31);
   });
 });

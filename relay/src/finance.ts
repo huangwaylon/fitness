@@ -306,11 +306,12 @@ export class FinCore {
     const cats = cfgRec ? finConfigOf(cfgRec)?.cats : undefined;
     const uncat = cats ? slots.filter((e) => e.cat !== '' && !cats.includes(e.cat)).length : 0;
     const out = { n: live(slots), logN: live(logged), net: finNet(slots), logNet: finNet(logged), bad, uncat, links };
-    const drift = drifted.length > 0 || (!digest && !ack) || links.multi > 0 || links.disagree > 0;
+    // (an entry neither slot nor log can read: out of every balance, so a drift, never a quiet net: LM-05)
+    const drift = drifted.length > 0 || (!digest && !ack) || links.multi > 0 || links.disagree > 0 || bad > 0;
     const head = { seq, h: hash.hex() };
     if (digest || ack) this.b.setMeta(DIGEST_META, JSON.stringify(head));
-    this.b.setMeta(CHECK_META, JSON.stringify({ at: this.b.io.now(), n: out.n, drift, slots: drifted.length, digest }));
-    this.b.io.log?.('fin.check', { n: out.n, drift, logN: out.logN, slots: drifted.length, digest, multi: links.multi, disagree: links.disagree, amt: links.amt, uncat, head: head.h.slice(0, 8), ms: this.b.io.now() - t0 });
+    this.b.setMeta(CHECK_META, JSON.stringify({ at: this.b.io.now(), n: out.n, drift, slots: drifted.length + bad, digest }));
+    this.b.io.log?.('fin.check', { n: out.n, drift, logN: out.logN, slots: drifted.length, digest, multi: links.multi, disagree: links.disagree, amt: links.amt, uncat, bad, head: head.h.slice(0, 8), ms: this.b.io.now() - t0 });
     return { ...out, drift, slots: drifted.length, ids: drifted.slice(0, DRIFT_IDS_MAX), digest, head: { seq, h: head.h.slice(0, 8) } };
   }
 
