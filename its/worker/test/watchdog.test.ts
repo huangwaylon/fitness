@@ -455,14 +455,15 @@ describe('the alarm: the push outbox and the fast watchdog, one alarm', () => {
     expect(gh).not.toHaveBeenCalled();
   });
 
-  it('a restart with heartbeats held (≤ BEAT_SAVE_MS): the alarm right after it opens no incident; the runner silent 90 s past the load, missing as ever', async () => {
+  it('a restart mid-run: the alarm right after it opens no incident; the runner silent 90 s past its last report, missing as ever', async () => {
     // (reports every 30 s for 3 min 30 s: written at 2 min, the last three held in memory, the stored runner 90 s older)
     for (let i = 1; i <= 7; i++) {
       vi.setSystemTime(NOW + i * 30_000);
       await bot.report(report());
     }
-    const stored = state.kv.get('runner') as { lastSeen: number };
-    expect(stored.lastSeen).toBe(NOW + 4 * 30_000);
+    // (each report writes its heartbeat: the stored one is the last's, T1-14)
+    const stored = (state.kv.get('beat') as { runner: { lastSeen: number } }).runner;
+    expect(stored.lastSeen).toBe(NOW + 7 * 30_000);
     // the instance goes; a new one loads 10 s on, its alarm fires with the stored heartbeat > 90 s old
     vi.setSystemTime(NOW + 7 * 30_000 + 10_000);
     const again = await start(fakeState(new Map(state.kv)), { ...APP });
