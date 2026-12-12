@@ -113,6 +113,12 @@ const ARRIVALS = 400;
 /** A frame's step of a fade at most (ms): a slow frame never jumps it (a fade is never 0 → 1 in one frame); over the
  *  ambient rate's 83 ms at rest, so a fish's shadow fades in its time there. */
 const FADE_STEP_MS = 90;
+/** A critter's opacity after `dt` ms of its fade toward `to` (1 shown, 0 hidden): FADE_IN_MS in, FADE_OUT_MS out, a
+ *  frame's step at most FADE_STEP_MS (a long gap goes on smoothly, never jumps); `away` (out of view) at its end at once. */
+export const fadeStep = (a: number, to: number, dt: number, away = false): number => {
+  const d = Math.min(FADE_STEP_MS, Math.max(0, dt));
+  return away ? to : to ? Math.min(1, a + d / FADE_IN_MS) : Math.max(0, a - d / FADE_OUT_MS);
+};
 
 /** An instance's change in place; `fade`: its opacity, the caller's own (a find washing in: finds.svelte.ts), drawn
  *  through the critters' per-instance fade (its model's group rebuilds to take one the first time). */
@@ -684,9 +690,9 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
       // (out of view, its shadow too: at its end now, no frames for it; 45 of the night's 130 fade frames were for
       // fish off screen)
       const away = !!on && !!seen && !seen(tmpBox.copy(boxOf(on.g)).applyMatrix4(on.g.base[on.i]));
-      const dt = Math.min(FADE_STEP_MS, Math.max(0, t - f.t)), was = f.a;
+      const was = f.a;
+      f.a = fadeStep(f.a, f.to, t - f.t, away);
       f.t = t;
-      f.a = away ? f.to : f.to ? Math.min(1, f.a + dt / FADE_IN_MS) : Math.max(0, f.a - dt / FADE_OUT_MS);
       if (f.a === 0 && f.dying) {
         // faded out: gone now
         fades.delete(id);
