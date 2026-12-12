@@ -100,6 +100,20 @@ describe('the relay’s events, the query, retention', () => {
     expect(log.stats()).toMatchObject({ rowsStore: 25 * 7, readStore: 28 * 5 });
   });
 
+  it('a phone\'s request (its rid) is picked by its id: the same ones whatever instance hears them, about 1 in REQ_SAMPLE (XT-01)', () => {
+    const rids = Array.from({ length: 2000 }, (_, i) => `rq${i.toString(36).padStart(8, '0')}`);
+    const send = (lg: LogCore, rid: string) => lg.add([{ e: 'req', l: 1, rid, d: { action: 'snapshot', st: 'ok', ms: 30 } }]);
+    for (const rid of rids.slice(0, 1000)) send(log, rid);
+    const kept1 = rows().filter((r) => r.ev === 'req').map((r) => r.rid);
+    // (another instance, a restart: its picks are the same ids', not its own first)
+    const again = make();
+    for (const rid of rids.slice(0, 1000)) send(again, rid);
+    const all = rows().filter((r) => r.ev === 'req').map((r) => r.rid);
+    expect(all).toEqual([...kept1, ...kept1]);
+    expect(kept1.length).toBeGreaterThan(60);
+    expect(kept1.length).toBeLessThan(140);
+  });
+
   it('capsPct scales every day cap (the test copy’s 15 %): the relay’s 600, then capped', () => {
     const lg = new LogCore({ sql: db.sql, tx: db.tx, keys, now: () => now, capsPct: 15 });
     for (let i = 0; i < 650; i++) lg.add([{ e: 'cron.wx', l: 1, d: { ok: true } }]);

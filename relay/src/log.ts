@@ -330,8 +330,15 @@ export class LogCore {
   }
 
   /** A `req`'s weight: REQ_SAMPLE for the kept one of a fast ok run, 0 for the others, 1 for any other (REQ_SAMPLE). */
-  private reqSample(d: Record<string, unknown> | undefined): number {
+  private reqSample(d: Record<string, unknown> | undefined, rid?: unknown): number {
     if (!d || !REQ_SAMPLED.has(String(d.action)) || d.st !== 'ok' || d.k !== undefined || d.rej !== undefined || d.why !== undefined || d.exc !== undefined || !(Number(d.ms) < API_SLOW_MS)) return 1;
+    // (by its request id where it has one: the same 1 in REQ_SAMPLE whatever instance hears it, so a new one's first
+    // isn't weighed ×10 again after every eviction or deploy; else, a Shortcut's, its action's counter)
+    if (isLogId(rid)) {
+      let h = 0;
+      for (let i = 0; i < rid.length; i++) h = (Math.imul(h, 31) + rid.charCodeAt(i)) >>> 0;
+      return h % REQ_SAMPLE === 0 ? REQ_SAMPLE : 0;
+    }
     const a = String(d.action), n = this.reqSeen.get(a) ?? 0;
     this.reqSeen.set(a, n + 1);
     return n % REQ_SAMPLE === 0 ? REQ_SAMPLE : 0;
@@ -408,7 +415,7 @@ export class LogCore {
         }
         // (a clean close, 1000, is the phone's ws.close's twin: only the others kept, ~60 rows a day less)
         if (ev.e === 'room.close' && Number(ev.d?.code) === 1000) continue;
-        const sw = ev.e === 'req' && l === 1 ? this.reqSample(ev.d) : 1;
+        const sw = ev.e === 'req' && l === 1 ? this.reqSample(ev.d, ev.rid) : 1;
         if (sw === 0 || (wshed && l !== 3) || !this.take(`r:${l === 3 ? 'e' : 'i'}`)) continue;
         const role = ev.role === 'A' || ev.role === 'B' || ev.role === 'G' ? ev.role : null;
         const id = this.nextId(), d = cleanAnyData(ev.e, ev.d);

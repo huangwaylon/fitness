@@ -234,9 +234,11 @@ function report(rows: Row[], since: number, cut: number | null): void {
   // the other perf lines, the app's only (`phone`): a sheet's open (perf.sheet: its chunk, its content, the opening's
   // animation, the longest frame; ms), the island at rest (perf.rest: its fps, wake-ups and what kept it awake), a room's
   // open (perf.room) and the food data's (perf.food), each p50/p95 by its kind
+  // (a -1 is the mark's timeout, a room's models or a sheet's animation not in by the cap: never averaged in as -1 ms,
+  // counted apart: XT-02)
   const pp = (xs: Row[], f: string) => {
-    const v = xs.map((x) => Number(x.d[f])).filter(Number.isFinite);
-    return [ms(pct(v, 0.5)), ms(pct(v, 0.95))].join(' / ');
+    const all = xs.map((x) => Number(x.d[f])).filter(Number.isFinite), v = all.filter((x) => x >= 0), out = all.length - v.length;
+    return [ms(pct(v, 0.5)), ms(pct(v, 0.95))].join(' / ') + (out ? ` (+${out} timed out)` : '');
   };
   table('Sheets opening (perf.sheet; p50 / p95 ms)', ['sheet', 'n', 'chunk', 'content', 'anim', 'long'], countBy(phone('perf.sheet'), (r) => String(r.d.sheet ?? '?')).slice(0, 12).map(([k, xs]) => [k, xs.length, pp(xs, 'chunk'), pp(xs, 'content'), pp(xs, 'anim'), pp(xs, 'long')]));
   const rest = phone('perf.rest');
