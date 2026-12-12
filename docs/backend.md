@@ -130,13 +130,17 @@ Retries and the socket's backoff: `store/live.ts`, `sync/live.ts`. One socket pe
 - **Where:** `relay/src/store.ts` (`StoreCore`) in `IslandStore` (`storeObject.ts`), split into `store*.ts`; tables
   `storeSchema.ts SCHEMA`, `MIGRATIONS` only append.
 - **Rules** (`contract/record.ts`): an event id once, forever; slots (`eventSlot`, …); shop prices
-  `contract/shopCheck.ts`; out-of-order rows `late` (`LATE_MARGIN_MS`).
+  `contract/shopCheck.ts`; out-of-order rows `late` (`LATE_MARGIN_MS`), a loaded one stamped on the record's clock
+  (`max(now, lastAt)`: `storedLastAt` reads every table that sets it, the ledger's and the money's logs too).
 - **Admin:** `POST /admin`, signed with a secret derived from `KEY_A:KEY_B` (`sign.ts`, 5-minute window, `restore` /
   `rev` / `logpurge` once per signature); `PLACES_KEY` signs `PLACES_OPS` only. Ops: [runbook §9](ops/runbook.md#9-the-record).
 - **Health rows** are kept forever (`keepMetrics` refuses any statement that would drop one).
 - <a id="the-ledger"></a><a id="the-wallet"></a>**The stored ledger** (`relay/src/ledger.ts`, `contract/ledger.ts`):
   rows per person and part (`hp` かいがら + pocket, `w` pieces, `g` games, `z` ずかん; `F|field` plots) with `seq`,
-  stepped by each op in its transaction, never below 0 (`hp`'s `h` is the phones' かいがら); `ledger_log` 60 days; `ledgercheck` at 03:00. `F|field` folds
+  stepped by each op in its transaction, never below 0 (`hp`'s `h` is the phones' かいがら; an `adjust` past the balance is
+  refused `below 0`, so its undo never mints); `ledger_log` 60 days; `ledgercheck` at 03:00: the log's chain, and while
+  the rows are kept each part against their fold, the pocket between the fold and the fold with no give-back taken (a
+  give-back after a sale floors at 0). A load never rolls a held ledger back (`ledger held`: [runbook §9](ops/runbook.md#9-the-record)). `F|field` folds
   the `farm` rows (meta `farm|t6h` names the rules), sent when changed or `seq` ≠ the phone's `fseq`, and with every
   `farm` ack. A refused `farm` says its first op's reason; dropped ops log `farm.refused`.
 - **Snapshot size:** a year of three is ~50–100k rows (3–6 MB), so it is paged.
@@ -147,13 +151,17 @@ Presence while the app is open; intents only, never the record. `IslandRoom` (`r
 `GET /health` → `{ok, v, versions, sha, t, wx, cronAt}`.
 - **Admission:** `ALLOWED_ORIGINS`, subprotocol `island-v1` plus an HMAC ticket (`contract/ticket.ts`); `hello {key,
   since?, beat?, dev?, …}` → `welcome {me, peer, t, rec?, here, gone?, …}`.
-- **Close codes:** 4001 bad key, 4002 replaced, 4003 no hello, 4004 unknown `v`
+- **Close codes:** 4001 bad key, 4002 replaced (by the device's newer socket; an older socket's late hello is the one let
+  go), 4003 no hello, 4004 unknown `v`
   ([decisions](decisions.md#relay-versions-side-by-side)); the phone's 4000 ping lost, 4010 no welcome.
 - **Before the next protocol version** (review R-06): the room stamps every message with its newest `v` and answers
   only that version's heartbeat text, so two versions in `LIVE_VS` don't yet work side by side: each socket's own `v`
   (its attachment's) must go on what it is sent, and its heartbeat answered in its text, before a bump.
 - **Protocol:** `contract/live-protocol.ts`; shared-world intents kept for the day, the rest presence; an intent with
-  `c` gets `ack {c, t, ok}` after its write. Heartbeat auto-answered without waking the room (`SILENT_MS`); per-socket
+  `c` gets `ack {c, t, ok}` after its write. A sender's message ≤ `MAX_BYTES`, the room's ≤ `SERVER_BYTES` (its `who`
+  and `t` added). Where a person is inside (`te`) and their line (`fi`) ride the socket's attachment, never storage, gone
+  with it; a hello hears each other person's newest. Heartbeat auto-answered without waking the room; a `beat` socket
+  silent `SILENT_MS` is a ghost, closed (`sweepSilent`, the alarm's cost: [costs](ops/observability.md#costs)); per-socket
   token bucket. Client `sync/live.ts`.
 - **Measured:** [perf.md](ops/perf.md) "Measuring". Cost: [budget](ops/observability.md#request-budget).
 

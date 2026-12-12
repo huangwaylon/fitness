@@ -181,5 +181,5 @@ it when healthy. The watchdog's `runner_silent` push is the faster alert. The ve
 ## Quotas
 
 Workers Free, account-wide: [observability "Account-wide"](../docs/ops/observability.md#account-wide). A runner all
-day: ~3,200 Worker requests, ~7,300 DO requests (the watchdog's alarm fires every ~90 s), ~3,000 rows written (a
+day: ~3,200 Worker requests, ~7,300 DO requests (the watchdog's alarm fires every ~90 s), ~3,000 rows written (122 in a measured hour, ~479 before; a
 report's heartbeat and the day's counts one key, `bot.ts` BEAT), ~1,000 alarm writes; the cron 288 a day.

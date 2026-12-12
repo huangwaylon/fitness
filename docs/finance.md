@@ -59,6 +59,7 @@ Five event types (audience: [above](#members-only)). Each id is one slot; the re
 | An entry's `k` never changes, nor its payer or sign while a live line links it | `finRefusal` |
 | A category set is one of Settings' `cats`; a row's own unchanged one is kept (`finCats.ts unknownCat`) | `finRefusal`; `uncat` count (nightly); Settings' move (desk) |
 | Every slot equals its last fin_log `after`; the log's past is unchanged | [`fincheck`](#the-nightly-check) (nightly) |
+| An entry's or a recurring cost's edit made over a copy the other phone changed since is refused `stale`, never a silent revert: the phone, the desk and the island's sheet send `base` (the data the edit was made over, `FIN_BASE_KEY`); the phone says お金's `fin.stale` and reads the entry again | `store.ts` (the fin rows' prior); `components/finance/source.ts`, `desk/batches.ts` |
 | A new import line never double-counts an entry (`differs` waits for a relink or delete) | the import (desk) |
 
 Nothing real is in the (public) repo: demo rows are made up (`store/demo/fin.ts`), statements stay on the owner's
@@ -194,7 +195,8 @@ On `/api`, members only:
 - a `fin_*` slot differs from its last fin_log `after`, or a slot or log row lacks the other;
 - fin_log up to the last check's head (`fin_digest`) hashes otherwise (a past row changed, deleted or rolled back; an
   append does not);
-- an entry is linked twice by one owner, or a link's sign or payer disagrees.
+- an entry is linked twice by one owner, or a link's sign or payer disagrees;
+- a fin_log row can't be read (`bad`).
 
  Counted, never a drift: `uncat` (entries of a category Settings lacks), `links.amt` (a
 link's yen differs from its entry's). A drift logs `fin.check` as an error (counts only) and sets `/health/log`
