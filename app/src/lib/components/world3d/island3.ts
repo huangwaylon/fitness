@@ -220,9 +220,6 @@ export interface Island3 {
   onDrawn(fn: ((t0: number, t1: number, wait: BootWait, island: boolean) => void) | null): void;
   /** Whether `obj` is drawn as it is (none of its materials new or held back by the warm-up: hold), or waits. */
   ready(obj: Object3D): boolean;
-  /** Each pixel-ratio swap a gesture makes (light: down as the camera starts moving, back once it's still): the ms of
-   *  setPixelRatio and setSize, and the first frame's own after it (its CPU: the buffers made again as it draws). */
-  onSwap(fn: ((on: boolean, setMs: number, frameMs: number) => void) | null): void;
   options(o: Partial<Options>): void;
   stats(): Stats;
   dispose(): void;

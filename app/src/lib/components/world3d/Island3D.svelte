@@ -1,11 +1,7 @@
 <script lang="ts">
-  // The island in 3D (docs/design.md "World", docs/decisions.md "The island in 3D"): IslandScene's drawing. A canvas
-  // under the island's overlays: NH's models, the ground and the water, the lights (engine.ts), the villagers and the
-  // day's visitor (NH's models), their marks and flourishes. The island has no DOM of its own (R4 steps 7–8): its things
-  // come from the models' registry (things3.ts), its taps go by their tap areas (pick3d.ts, the canvas router); over it
-  // only the overlays (balloons, popups, captions), placed through this camera (camera.svelte.ts Proj3). The finger is
-  // gestures.ts': one finger scrolls along the island (z only, a free fling), two pinch the zoom; nothing else moves the
-  // camera. Its own chunk with three.js.
+  // The island in 3D, IslandScene's drawing (docs/design.md "World", docs/decisions.md "The island in 3D"): a canvas
+  // under the overlays with NH's models, ground, water, lights (engine.ts) and villagers; taps by tap areas (pick3d.ts),
+  // things through the models' registry (things3.ts), the finger by gestures.ts; its test hooks in hooks3d.ts.
   import { onMount, tick, untrack } from 'svelte';
   import { art, artUrl, villagerArt } from '#lib/art.ts';
   import { withImg } from './fxArt.ts';
@@ -22,20 +18,13 @@
   import { FX_MS } from '../motion/reactions.ts';
   import type { World } from '../island/camera.svelte.ts';
   import type { Proj3 } from './types.ts';
-  import { eachV3, figShown3, model3, models3, shown3 } from './mirror3.ts';
-  import type { FindRow } from '../island/finds.svelte.ts';
-  import type { CareRow } from '../island/care.svelte.ts';
-  import type { ShakesRows } from '../island/treeShakes.svelte.ts';
+  import { eachV3, model3, models3 } from './mirror3.ts';
   import { tap as tap3, things3, type Tap3, type V3 } from './things3.ts';
-  import { provideAreaGuards, uiBoxes } from '../island/placement.ts';
-  import { ISLAND_CONTROLS, PICKED, areaGuards, boxTaps, claimAt, controlTaps, pick3dAt, route3d, tapsNow } from './pick3d.ts';
+  import { provideAreaGuards } from '../island/placement.ts';
+  import { areaGuards, boxTaps, route3d, tapsNow } from './pick3d.ts';
   import { drawn3 } from '../island/hitbox.ts';
-  import { flowersOf } from '../island/flowers.svelte.ts';
-  import { sceneryOf } from '../island/scenery.svelte.ts';
-  import { sitLook } from '../island/sitting.ts';
-  import { decorOf } from '../island/decor.svelte.ts';
   import { CAMPSITE, GOAL_TREES, SEAT_DROP, TREE_H } from '#lib/world/world.ts';
-  import { charInView, FIRE_AT, GLOW_AT, PUMPKIN_U, VILLAGER, type Tod } from '#lib/world/scene.ts';
+  import { charInView, GLOW_AT, VILLAGER, type Tod } from '#lib/world/scene.ts';
   import { stepHeld } from '../island/clouds.ts';
   import { dayFindKeys } from '#lib/world/dayModels.ts';
   import { islandSeed } from '#lib/world/devHooks.ts';
@@ -57,24 +46,20 @@
   import { createVillagers, type VSpec, type Villagers3 } from './villagers.ts';
   import { createBalloon3, type Balloon3 } from './balloon3d.ts';
   import { LINE_MAX, blocksOf, liftOf, linePoints, pointsFor, type Block } from './fishLine.ts';
-  import { BufferGeometry, CircleGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, Vector3, type Object3D, type WebGLRenderer } from 'three';
+  import { BufferGeometry, CircleGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, type Object3D, type WebGLRenderer } from 'three';
   import type { FxKind } from './effects.ts';
   import { pace, SLOW_PX, walkFast } from './pace.ts';
   import { floatWants, onAngle } from './fishing3d.ts';
-  import { OVER_U } from './biteMark.ts';
   import { site } from '../island/site.svelte.ts';
-  import { boxOf, controlsOf, fxLog, type Actor, type GoalRow, type BoxKind, type Critter, type Dive } from '../island/probe.ts';
-  import type { VisitorRow } from '../island/visitor.svelte.ts';
-  import type { KKRow } from '../island/kk.svelte.ts';
-  import type { CakeRow } from '../island/cake.svelte.ts';
-  import type { DeckRow } from '../island/deck.svelte.ts';
+  import { fxLog } from '../island/probe.ts';
   import { layout as layoutStore } from '#lib/store/layout.svelte.ts';
   import { buildGround, groundSteps, type Ground as LayoutGround, type Look } from './terrain.ts';
   import { fieldsFrom, primeFields } from '#lib/layout/fieldsPrime.ts';
   import { hasFields } from '#lib/layout/fields.ts';
   import { diffLayouts } from '#lib/layout/diff.ts';
   import { meshKeyOf } from '#lib/layout/mesh.ts';
-  import { bootReport, lateCards, lateModels, progsOf, watchBoot, type BootClock, type BootReport } from './boot.ts';
+  import { lateCards, lateModels, progsOf, watchBoot, type BootClock, type BootReport } from './boot.ts';
+  import { island3dHooks } from './hooks3d.ts';
   import { watchRest } from './rest.ts';
   import { NoWebGL, endRenderer } from './stage.ts';
   import { ktx2Stats } from './ktx2.ts';
@@ -106,7 +91,7 @@
   const dirs: Dirs = { villagers: staticUrl('room/villagers3d/'), player: staticUrl('room/player/') };
 
   /** A villager on this island now (IslandScene's cast). */
-  export interface Cast {
+  interface Cast {
     id: VillagerActor;
     person: Who;
     villager: string | null;
@@ -580,8 +565,6 @@
   /** A model's move slower on screen than SLOW_PX (pace.ts) or off it is ambience (the ambient rate: a fish's shadow
    *  drifting); the canvas's size from the ResizeObserver (a read in the frame forced a layout each frame). */
   let cw = 0, ch = 0, slowAmbient = true;
-  /** The last pixel-ratio swaps (on, the set's ms, its first frame's ms): the e2e's. */
-  const swaps: [boolean, number, number][] = [];
   /** The models the things draw now (their `m3` keys') and the day's finds and weeds will (dayModels.ts: their
    *  things come later). */
   function nodeModels(): Set<string> {
@@ -1099,7 +1082,6 @@
     };
     reg3.boxes.set('arch', archBox);
     provideAreaGuards(() => areaGuards(world));
-    e.onSwap((on, set, frame) => void (swaps.push([on, set, frame]) > 20 && swaps.shift()));
     // (?ambient= the frames a second of the ambience, anywhere)
     // (not in the e2e's logic mode: nothing's drawn, a frame costs nothing, and the island's life runs in its frames)
     const amb = num('ambient') ?? (o.soft && !drawOff() ? 2 : null);
@@ -1228,175 +1210,7 @@
     });
     ro.observe(canvas);
     // the e2e's and the console's hooks (testMode.ts testHooks: never on a live phone, a hook holds the engine)
-    /** A goal tree's row (FruitTree's probe `goal:<tree>`: its popup open, glints, fruit), or null (no such tree). */
-    const goalNow = (tree: string) => (reg3.probes.get(`goal:${tree}`)?.() ?? null) as GoalRow | null;
-    /** A goal tree's fruit `tree:f` (`A:apple`): its model's silhouette, till it's built 24 u round its spot (client px). */
-    const fruitBox = (id: string) => {
-      const [tree, f] = id.split(':'), r = goalNow(tree)?.fruit.find((g) => g.f === f);
-      if (!r) return null;
-      const d = drawn3(world, r.id3);
-      if (d?.width && d.height) return { left: d.left, top: d.top, width: d.right - d.left, height: d.bottom - d.top };
-      const [cx, cy] = world.clientAt(r.at[0], r.at[1], r.at[2]), s = 24 * world.scaleAt(r.at[0], r.at[1]) * world.view.s;
-      return { left: cx - s / 2, top: cy - s, width: s, height: s };
-    };
-    /** A figure kind's box from the 3D island (things3 boxes: its model's silhouette or its spot), as probe.ts' Box. */
-    const box3 = (kind: string, id = '') => {
-      const b = things3(world).boxes, own = b.get(kind === 'visitor' ? 'visitor:visitor' : kind);
-      const r = kind === 'fruit' ? fruitBox(id) : kind === 'toy' ? (toysNow().find((t) => !id || t.id3 === id)?.box ?? null) : own?.(id);
-      return r ? { left: r.left, top: r.top, width: r.width, height: r.height, foot: ('foot' in r && r.foot) || null } : null;
-    };
-    /** The scenery's pieces as shown (scenery.svelte.ts: the trees, bushes, props; the fixed decor; the buildings). */
-    const sceneryPieces = () => {
-      const s = sceneryOf(world), off = { sit: null, fixture: null, tipped: false, lit: false, watered: false };
-      if (!s) return [];
-      return [
-        ...s.scenery.map((x) => ((look) => ({ ...off, id: x.id, kind: x.kind, look, sit: sitLook(look) ? x.id : null, lit: s.lit && !!FIRE_AT[x.key] }))(s.keyOf(x))),
-        ...s.fixtures.map((f) => ({ ...off, id: f.id, kind: 'fixture', look: f.key, sit: sitLook(f.key) && f.fixture !== 'shishi' ? f.id : null, fixture: f.fixture, tipped: f.fixture === 'shishi' && s.tipped })),
-        ...s.buildings.map((b) => ({ ...off, id: b.id, kind: 'building', look: s.buildingLook(b.key) }))
-      ];
-    };
-    /** The day's finds lying out (finds.svelte.ts: no node), each shown by the anchor rule (mirror3 shown3). */
-    const findsNow = () => ((reg3.probes.get('finds')?.() ?? []) as FindRow[]).map(({ id3, ...f }) => ({ ...f, shown: shown3(world, id3) }));
-    /** A tree shake's leavings (treeShakes.svelte.ts: no node), each drop's box its tap area's. */
-    const shakesNow = () => {
-      const s = (reg3.probes.get('shakes')?.() ?? { drops: [], nests: [], swarms: [], dangles: [] }) as ShakesRows, taps = tapsNow(world);
-      return { ...s, drops: s.drops.map((d) => ({ ...d, box: ((r) => (r ? { left: r.left, top: r.top, width: r.width, height: r.height } : { left: 0, top: 0, width: 0, height: 0 }))(boxTaps(world, taps, 'drop', d.id)) })) };
-    };
-    /** The visitors out and K.K. (visitor.svelte.ts, kk.svelte.ts: no node), each shown by the anchor rule. */
-    const visitorsNow = () => (['visitor:visitor', 'kk'] as const).flatMap((k) => {
-      const r = reg3.probes.get(k)?.() as (VisitorRow | KKRow | null | undefined);
-      return r ? [{ ...r, shown: figShown3(world, r.slot ?? 'kk') }] : [];
-    });
-    /** Toy Day's presents (Particles' probe 'toys'): each's model's silhouette, till it's in its art's size at its spot
-     *  (the 2D present's 18 u). */
-    const TOY_U = 18;
-    const toysNow = () => ((reg3.probes.get('toys')?.() ?? []) as { x: number; z: number; id3: string }[]).map((t) => ({
-      id3: t.id3, shown: shown3(world, t.id3),
-      box: ((d) => (d?.width && d.height ? { left: d.left, top: d.top, width: d.width, height: d.height } : spotBox(t.x, t.z, TOY_U)))(drawn3(world, t.id3))
-    }));
-    /** The day's props: the toys, the cake, the tape deck, Halloween's pumpkins, the arch (Particles, cake/deck.svelte.ts,
-     *  Halloween.svelte, Wedding.svelte: no node). */
-    const propsNow = () => {
-      const c = reg3.probes.get('cake')?.() as CakeRow | null | undefined, d = reg3.probes.get('deck')?.() as DeckRow | undefined;
-      const hw = reg3.probes.get('halloween')?.() as { when: 'day' | 'night'; pumpkins: { x: number; z: number; id3: string; lit: boolean }[] } | undefined;
-      return {
-        toys: toysNow().map(({ shown, box }) => ({ shown, box })),
-        arch: ((a) => a && { shown: shown3(world, 'arch'), box: { left: a.left, top: a.top, width: a.width, height: a.height } })(reg3.boxes.get('arch')?.('') ?? null),
-        halloween: hw?.when ?? null,
-        pumpkins: (hw?.pumpkins ?? []).map((p) => ({ lit: p.lit, shown: shown3(world, p.id3), box: spotBox(p.x, p.z, PUMPKIN_U) })),
-        cake: c ? { out: c.out, shown: shown3(world, c.id3), box: c.box } : null,
-        deck: d ? { state: d.state, hint: d.hint, shown: shown3(world, d.id3), box: d.box } : null
-      };
-    };
-    /** The weeds and the rock (care.svelte.ts: no node), as the finds. */
-    const careNow = () => ((reg3.probes.get('care')?.() ?? []) as CareRow[]).map(({ id3, ...c }) => ({ ...c, shown: shown3(world, id3) }));
-    if (testHooks()) window.__world3d = {
-      stats: () => e.stats(), swaps: () => swaps.slice(), view: () => e.view(), limits: () => e.limits(), loaded: () => loaded && !e.stats().loading,
-      go: (z: number, k?: number, x?: number) => e.go(z, k, false, x), pan: (dy: number, dx?: number) => (e.touching(true), e.pan(dy, dx), e.touching(false)), xRoom: (k?: number) => e.xRoom(k), zoomRange: () => e.zoomRange(),
-      zoom: (f: number) => e.zoom(f), fling: (vy: number, vx?: number) => e.fling(vy, vx),
-      /** A world point on screen (client px), `lift` above the ground. */
-      client: (x: number, z: number, lift = 0) => {
-        const p = e.at(x, z, lift), r = canvas!.getBoundingClientRect();
-        return [r.left + p.sx, r.top + p.sy];
-      },
-      /** Where model `id` is drawn (client px), `lift` above its base (`where`'s y is world height: the ground's under
-       *  it, 43 on the museum's tier, plus its perch); null: not in, or hidden. */
-      modelAt: (id: string, lift = 0): [number, number] | null => {
-        const p = e.things.where(id);
-        if (!p || p.hidden) return null;
-        const at = e.at(p.x, -p.z, p.y - feetOf(p.x, -p.z) + lift), r = canvas!.getBoundingClientRect();
-        return [r.left + at.sx, r.top + at.sy];
-      },
-      ground: (cx: number, cy: number) => {
-        const r = canvas!.getBoundingClientRect();
-        return e.groundAt(cx - r.left, cy - r.top);
-      },
-      away: (x: number, z: number) => inFocusWay(x, z), camStill: () => e.camStill(), idle: () => e.idle(), fxWarmed: () => e.fxWarmed(), fx: (kind: FxKind, x: number, z: number, lift?: number, o?: Parameters<typeof e.fx>[4]) => e.fx(kind, x, z, lift, o), strays: (reach?: number) => e.strays(reach), alphaBlends: () => e.alphaBlends(),
-      things: (id: string) => e.things.has(id), where: (id: string) => e.things.where(id), size: (id: string) => { let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity; if (!e.things.outlineEach(id, (v) => ((y0 = Math.min(y0, v.y)), (y1 = Math.max(y1, v.y)), (x0 = Math.min(x0, v.x)), (x1 = Math.max(x1, v.x))))) return null; return { h: y1 - y0, w: x1 - x0 }; }, part: (id: string, name: string) => e.things.part(id, name), groups: () => e.things.groups(), over: (id: string, o: Parameters<typeof e.things.over>[1]) => e.things.over(id, o), head: (slot: string) => { const h = vil3?.head(slot); if (!h) return null; const p = h.getWorldPosition(new Vector3()); return [p.x, p.y, p.z]; },
-      focus: (x: number, z: number, lift?: number) => e.focusOn({ x, z, lift }), restore: () => e.restore(),
-      /** The water's surface and what's under it at world (x, z) (a fish's shadow is drawn between them). */
-      water: (x: number, z: number) => [waterY(x, z), bedY(x, z)],
-      /** The ids of the lamps lit now (a model's id; a stand-in's `s:` prefixed). */
-      lamps: () => e.lamps(),
-      /** A villager's bite 「！」 as drawn (biteMark.ts MarkState: canvas px), with its head's: the head bone's spot and
-       *  the head's top (the ball's highest point, overHead's anchor less OVER_U) on screen; null: none yet. */
-      bite: (slot = 'mine') => {
-        const st = e.biteState(slot), hb = vil3?.head(slot), o = new Vector3();
-        if (!st) return null;
-        const r = canvas!.getBoundingClientRect(), px = (p: Vector3) => {
-          const q = e.at(p.x, -p.z, p.y - feetOf(p.x, -p.z));
-          return [q.sx, q.sy];
-        };
-        const head = hb ? px(hb.getWorldPosition(new Vector3())) : null, top = vil3?.overHead(slot, o) ? px(o.setY(o.y - OVER_U)) : null;
-        return { ...st, head, crown: top, canvas: [r.left, r.top] };
-      },
-      /** Hold a villager's 「！」 up (the e2e's: zoom and seat it without a fish's timing), or let it go (null). */
-      pinBite: (slot: string | null) => ((over.pinned = slot), e.kick()),
-      /** My angler's line up: its facing, its rod and its line's headings in plan (degrees), or null. */
-      angler: (slot = 'mine') => vil3?.angler(slot) ?? null,
-      /** A line as drawn (a bobber's, by its node's id): its points (three's space), or null. */
-      line: (id = 'bobber') => {
-        const ln = lines.get(id), pos = ln?.obj.geometry.getAttribute('position');
-        if (!ln || !pos) return null;
-        const out: number[][] = [];
-        for (let i = 0; i < ln.obj.geometry.drawRange.count && i < pos.count; i++) out.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
-        return { visible: ln.obj.visible, bent: !!(ln.obj.material as LineBasicMaterial).userData.bent, pts: out };
-      },
-      /** On the layout: its ground built (the layout's); the homes, bridges and stairs placed. */
-      onLayout: () => !!lground,
-      /** The ground's rebuilds after a layout change (its new fields and bands from the worker, then swapped in). */
-      groundRev: () => groundRev,
-      placedGroups: () => e.placedGroups(),
-      /** The balloon present drawn now (world space: its balloon's middle, the present's top, its shadow), or null. */
-      balloon: () => b3?.state() ?? null,
-      /** The rain or the snow now (precip.ts PrecipState), and its draw calls in the last frame drawn. */
-      precip: () => p3?.state() ?? null,
-      precipCalls: () => p3?.calls() ?? 0,
-      /** The launch timed (boot.ts), once its watch is over; null before (or not the page's first mount). */
-      boot: () => bootReport(),
-      /** The models' textures: from the KTX2 cache, transcoded, from their WebP; the GPU format (ktx2.ts). */
-      ktx2: () => ({ ...ktx2Stats }),
-      /** What a tap at client (cx, cy) goes to: { kind, id, also } or null (the ground or the sky: `ground`); the box
-       *  of thing (kind, id) on screen (client px, its foot) or null, and of what it draws; a villager as shown; the
-       *  scenery's pieces (one by id, or all: look, seat, fixture, tipped, lit, watered); the critters, the dive spot, finds, care things, the day's dig spots and weeds,
-       *  visitors, the day's props (the cake, the arch, the pumpkins, the tape deck…), a tree shake's leavings, the board (its 「！」), a goal tree's fruit and state (popup open, glints); the effects as they fired (island/probe.ts: the
-       *  tap areas' (pick3d.ts) and the registry's (things3 probes and boxes); the HUD and the speech balloon the DOM's). */
-      pick: (cx: number, cy: number) => pick3dAt(world, document, cx, cy),
-      box: (kind: BoxKind, id?: string) => (PICKED.has(kind) ? boxTaps(world, tapsNow(world), kind, id) : box3(kind, id) ?? boxOf(document, kind)),
-      drawn: (kind: BoxKind, id = '') => {
-        // (a tree's trunk: its model's silhouette within the trunk's tap area across, down to its foot; a goal tree's
-        // instance is goal-<tree>)
-        if (kind === 'trunk') {
-          const d = drawn3(world, id in GOAL_TREES ? `goal-${id}` : id), t = boxTaps(world, tapsNow(world), 'trunk', id);
-          if (!d || !t) return null;
-          const l = Math.max(d.left, t.left), r = Math.min(d.right, t.left + t.width), tp = Math.max(d.top, t.top);
-          return l < r && tp < d.bottom ? { left: l, top: tp, width: r - l, height: d.bottom - tp } : null;
-        }
-        const own = reg3.boxes.get(`drawn:${kind}`);
-        if (own) return own(id);
-        const r = PICKED.has(kind) ? drawn3(world, id) : boxOf(document, kind, true);
-        return r && { left: r.left, top: r.top, width: r.width, height: r.height };
-      },
-      scenery: (id?: string) => {
-        const off = { sit: null, fixture: null, tipped: false, lit: false, watered: false };
-        const fl = [...flowersOf(world).map((f) => ({ ...off, id: f.id, kind: 'flower', look: f.key, watered: f.watered })), ...decorOf(world).map((d) => ({ ...off, id: d.id, kind: 'decor', look: d.item }))];
-        const all = [...sceneryPieces(), ...fl];
-        return id === undefined ? all : (all.find((p) => p.id === id) ?? null);
-      },
-      actor: (slot = 'mine') => ((r) => (r ? { ...r, v3: !!v3Now.get(slot) } : null))((reg3.probes.get('actors')?.() as Record<string, Omit<Actor, 'v3'>> | undefined)?.[slot]),
-      controls: () => [...controlsOf(document), ...controlTaps(world, tapsNow(world), ISLAND_CONTROLS)],
-      /** What the scene's own chain takes a tap at client (cx, cy) for, before the scenery and the ground (SceneTaps
-       *  claims: plot, visitor, kk, reel, critter, chase, bubbles, deck, cake, find, care, fish), or null. */
-      claim: (cx: number, cy: number) => claimAt(world, document, cx, cy),
-      /** What an overlay or a figure keeps clear of (placement.ts' guards, client px: the island's controls by their
-       *  tap areas, standsClear's and the balloon's present's). */
-      guards: () => uiBoxes(),
-      critters: () => (reg3.probes.get('critters')?.() ?? []) as Critter[], dive: () => (reg3.probes.get('dive')?.() ?? { bubbles: null, dive: null }) as Dive, finds: () => findsNow(), care: () => careNow(), snowballs: () => ((reg3.probes.get('snowballs')?.() ?? []) as { id3: string }[]).map(({ id3, ...b }) => ({ ...b, shown: shown3(world, id3) })), throws: () => reg3.probes.get('throws')?.() ?? [], snowboys: () => ((reg3.probes.get('snowboys')?.() ?? []) as { id3: string }[]).map(({ id3, ...b }) => ({ ...b, shown: shown3(world, id3) })), spots: () => ({ digs: (reg3.probes.get('digs')?.() ?? []) as [number, number][], weeds: (reg3.probes.get('weeds')?.() ?? []) as [number, number][] }), visitors: () => visitorsNow(), props: () => propsNow(), leave: (slot = 'visitor') => void reg3.probes.get(`leave:${slot}`)?.(), shakes: () => shakesNow(), board: () => (reg3.probes.get('board')?.() ?? null) as { unseen: boolean } | null,
-      fruit: (tree: string) => (goalNow(tree)?.fruit ?? []).map(({ id3: _i, at: _a, ...f }) => f), goal: (tree: string) => ((g) => g && { open: g.open, glints: g.glints })(goalNow(tree)), fxLog: () => fxFired?.list() ?? [],
-      /** The GPU programs (three's): each one's shader, cache key and how many materials use it (the perf plan's
-       *  program count, docs/ops/perf.md). */
-      programs: () => ((e.renderer().info.programs ?? []) as unknown as { name: string; cacheKey: string; usedTimes: number }[]).map((p) => ({ name: p.name, key: p.cacheKey, used: p.usedTimes }))
-    };
+    if (testHooks()) window.__world3d = island3dHooks({ e, canvas: canvas!, world, reg3, feetOf, inFocusWay, waterY, bedY, spotBox, over, lines, v3Now, loaded: () => loaded, vil3: () => vil3, lground: () => lground, groundRev: () => groundRev, b3: () => b3, p3: () => p3, fxFired: () => fxFired });
     setDrawnFps(() => e.stats().fps);
     return () => {
       pending.clear();

@@ -226,18 +226,11 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   const clampZ = (z: number) => (z < lim.min ? lim.min - rubber(lim.min - z) : z > lim.max ? lim.max + rubber(z - lim.max) : z);
   /** A lighter pixel ratio while the camera moves (the tent's way), back once it's still; never for a tap. */
   let lightened = false;
-  /** A swap made, its first frame not yet drawn: when, the set's ms, which way (onSwap). */
-  let swapAt = 0, swapSet = 0, swapOn = false;
-  let swapHook: ((on: boolean, setMs: number, frameMs: number) => void) | null = null;
   function light(on: boolean) {
     if (on === lightened || opts.dpr <= DPR_MOVING) return;
     lightened = on;
-    const t0 = now();
     renderer.setPixelRatio(on ? DPR_MOVING : opts.dpr);
     renderer.setSize(W, H, false);
-    swapAt = t0;
-    swapSet = now() - t0;
-    swapOn = on;
   }
   /** The sideways room at a zoom (u either side of the middle): none at the default or wider; zoomed in, as far as
    *  keeps the view over the land and SEA_X of sea, growing in over X_RAMP of zoom. */
@@ -669,10 +662,6 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     const wait = held ? 'link' : things.holding() ? 'models' : cards.pending() ? 'cards' : null;
     hold.drawn(island, wait);
     drawnHook?.(t, t1, wait, island);
-    if (swapAt && !noDraw && !compileOnly) {
-      swapHook?.(swapOn, swapSet, t1 - t);
-      swapAt = 0;
-    }
     cpu.push(t1 - t);
     if (lastFrame) gaps.push(t - lastFrame);
     lastFrame = t;
@@ -821,9 +810,6 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       drawnHook = fn;
     },
     ready: (obj) => hold.ready(obj),
-    onSwap(fn) {
-      swapHook = fn;
-    },
     stats: () => {
       const l = lights.stats();
       return {
