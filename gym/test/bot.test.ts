@@ -983,6 +983,9 @@ describe('the away gym', () => {
     expect([back.changed, back.config.away, back.reply]).toEqual([true, null, messages.AWAY_CLEARED]);
     expect(back.config.changes.filter((c: { a: string }) => c.a === 'away' || c.a === 'home').map((c: { a: string }) => c.a)).toEqual(['home']); // the latest only
     expect((await act({ a: 'away', clear: true })).changed).toBe(false);
+    // a period under way changed (ended a day early): its from re-sent as it was, kept; its past days never checked
+    const under = await act({ a: 'away', gym: 'chikusa', from: inDays(-3), to: inDays(2), kind: 'any' });
+    expect([under.ok, under.config.away.from, under.config.rows[0].gym]).toEqual([true, inDays(-3), 'chikusa']);
   });
 
   it('none set: config\'s rows all at home, 📋 as it was (no period line)', async () => {

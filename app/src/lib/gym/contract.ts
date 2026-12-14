@@ -60,7 +60,7 @@ export const AWAY_GYMS: readonly AwayGym[] = ['chikusa'];
 export interface GymInfo {
   /** `ELEMENT 戸越銀座店`, `名古屋・千種店` */
   label: string;
-  /** The calendar's tag: `千種` */
+  /** The calendar's tag: `名古屋` */
   short: string;
   /** The booth checked (千種: its lessons are per booth), or null (戸越: the gym's 自由枠). */
   booth: string | null;
@@ -69,7 +69,7 @@ export interface GymInfo {
 }
 export const GYMS: Readonly<Record<GymId, GymInfo>> = {
   togoshi: { label: 'ELEMENT 戸越銀座店', short: '戸越', booth: null, book: BOOK_URL },
-  chikusa: { label: '名古屋・千種店', short: '千種', booth: 'Aブース', book: 'https://element-gym.hacomono.jp/reserve/schedule/69/69/' }
+  chikusa: { label: '名古屋・千種店', short: '名古屋', booth: 'Aブース', book: 'https://element-gym.hacomono.jp/reserve/schedule/69/69/' }
 };
 /** An away period's 種類: どちらでも, ウェイト, マシンピラティス. */
 export type AwayKind = 'any' | 'weight' | 'pilates';
@@ -90,7 +90,8 @@ export const gymOn = (away: Away | null | undefined, day: Day): GymId => (away &
 
 /** Why an away period from `from` to `to` can't be set at `today`, or null: it has ended (`day_passed`), ends before it
  *  starts or is longer than AWAY_MAX_NIGHTS (`bad_away`), or ends past the days shown (`day_too_far`). A `from` before
- *  today is fine (a period under way: its kind changed). */
+ *  today is fine and kept as sent (a period under way changed, e.g. ended a day early, re-sends its `from`: its past days are
+ *  simply never checked). */
 export function awayRefusal(from: Day, to: Day, today: Day): 'day_passed' | 'bad_away' | 'day_too_far' | null {
   if (to < today) return 'day_passed';
   if (to < from || to > addDays(from, AWAY_MAX_NIGHTS)) return 'bad_away';
