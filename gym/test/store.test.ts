@@ -160,14 +160,53 @@ describe('Store', () => {
   });
 
   it('loads a saved state (float interval, spaced JSON) and saves the same content', () => {
-    const saved = '{"version": 3, "interval_minutes": 15.0, "paused": false, "days": {"2026-11-12": ["12:00", "13:00"]}, '
-      + '"check_from": {}, "notified": ["2026-11-12T11:30:00+09:00"]}';
+    const saved = '{"version": 4, "interval_minutes": 15.0, "paused": false, "days": {"2026-11-12": ["12:00", "13:00"]}, '
+      + '"check_from": {}, "notified": ["2026-11-12T11:30:00+09:00"], "away": null}';
     const s = new Store(JSON.parse(saved));
     expect(s.toJSON()).toEqual(JSON.parse(saved));
     expect(JSON.stringify(s)).toBe(
-      '{"version":3,"interval_minutes":15,"paused":false,"days":{"2026-11-12":["12:00","13:00"]},'
-        + '"check_from":{},"notified":["2026-11-12T11:30:00+09:00"]}',
+      '{"version":4,"interval_minutes":15,"paused":false,"days":{"2026-11-12":["12:00","13:00"]},'
+        + '"check_from":{},"notified":["2026-11-12T11:30:00+09:00"],"away":null}',
     );
+  });
+
+  it('reads a version 3 state as version 4 with no away period (the migration), and marks it to save', () => {
+    const v3 = { version: 3, interval_minutes: 30, paused: false, days: { '2026-11-12': 'any' }, check_from: {}, notified: ['2026-11-12T11:30:00+09:00'] };
+    const s = new Store(v3);
+    expect(s.toJSON()).toEqual({ ...v3, version: 4, away: null });
+    expect(s.away).toBeNull();
+    expect(s.dirty).toBe(true);
+    expect(new Store(s.toJSON()).dirty).toBe(false);
+  });
+
+  it('keeps an away period, its announced times by gym, and saves them', () => {
+    const s = new Store();
+    const away = { gym: 'chikusa', from: '2026-10-05', to: '2026-10-09', kind: 'weight' } as const;
+    expect(s.setAway(away)).toBe(true);
+    expect(s.setAway({ ...away })).toBe(false);
+    s.markNotified([oct(6, '10:15')], 'chikusa');
+    s.markNotified([oct(6, '12:00')]);
+    expect([s.isNotified(oct(6, '10:15'), 'chikusa'), s.isNotified(oct(6, '10:15')), s.isNotified(oct(6, '12:00')), s.isNotified(oct(6, '12:00'), 'chikusa')])
+      .toEqual([true, false, true, false]);
+    const json = s.toJSON();
+    expect(json.away).toEqual(away);
+    expect(json.notified).toEqual(['chikusa@2026-10-06T10:15:00+09:00', '2026-10-06T12:00:00+09:00']);
+    const back = new Store(JSON.parse(JSON.stringify(json)));
+    expect([back.away, back.isNotified(oct(6, '10:15'), 'chikusa'), back.notified()]).toEqual([away, true, [oct(6, '10:15'), oct(6, '12:00')]]);
+    expect(back.gymOn('2026-10-04')).toBe('togoshi');
+    expect(back.gymOn('2026-10-05')).toBe('chikusa');
+    expect(s.setAway(null)).toBe(true);
+    expect(s.gymOn('2026-10-05')).toBe('togoshi');
+  });
+
+  it('drops an away period once its last day has passed (purge), not before', () => {
+    const s = new Store();
+    s.setAway({ gym: 'chikusa', from: '2026-09-28', to: '2026-10-03', kind: 'any' });
+    s.dirty = false;
+    s.purge(at('2026-10-03', '23:59'));
+    expect([s.away?.to, s.dirty]).toEqual(['2026-10-03', false]);
+    s.purge(at('2026-10-04', '00:00'));
+    expect([s.away, s.dirty]).toEqual([null, true]);
   });
 
   it('saves instants in Tokyo time whatever offset they were read with', () => {
@@ -175,7 +214,7 @@ describe('Store', () => {
     expect(s.toJSON().check_from).toEqual({ '2026-10-06': '2026-10-05T16:00:00+09:00' });
   });
 
-  it.each([{ version: 2 }, {}, [], 'x', null])('refuses an unknown state version (%j)', (data) => {
+  it.each([{ version: 2 }, { version: 5 }, {}, [], 'x', null])('refuses an unknown state version (%j)', (data) => {
     expect(() => new Store(data)).toThrow('unsupported state');
   });
 
@@ -193,8 +232,13 @@ describe('Store', () => {
     { interval_minutes: 0 },
     { interval_minutes: -5 },
     { paused: 'no' },
+    { notified: ['togoshi@2026-10-06T12:00:00+09:00'] }, // only an away gym names itself
+    { away: { gym: 'togoshi', from: '2026-10-05', to: '2026-10-06', kind: 'any' } },
+    { away: { gym: 'chikusa', from: '2026-10-07', to: '2026-10-06', kind: 'any' } },
+    { away: { gym: 'chikusa', from: '2026-10-05', to: '2026-10-06', kind: 'both' } },
+    { away: 'chikusa' },
   ])('refuses bad values (%j)', (bad) => {
-    expect(() => new Store({ version: 3, ...bad })).toThrow();
+    expect(() => new Store({ version: 4, ...bad })).toThrow();
   });
 
   it('has check settings', () => {

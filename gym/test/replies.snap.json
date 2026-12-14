@@ -58,7 +58,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -67,7 +67,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "help": {
@@ -92,7 +93,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -101,7 +102,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "status": {
@@ -126,7 +128,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -135,7 +137,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "settings": {
@@ -227,7 +230,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -236,7 +239,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "days": {
@@ -620,7 +624,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -629,7 +633,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "day today": {
@@ -719,7 +724,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -728,7 +733,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "day +2 (old date picker)": {
@@ -818,7 +824,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -827,7 +833,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "day with settings": {
@@ -937,7 +944,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -946,7 +953,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "start 14:00": {
@@ -995,7 +1003,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1004,7 +1012,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "start 21:30": {
@@ -1053,7 +1062,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1062,7 +1071,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "range 14–16": {
@@ -1087,7 +1097,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1100,7 +1110,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "range again (unchanged)": {
@@ -1125,7 +1136,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1138,7 +1149,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "range odd minutes": {
@@ -1163,7 +1175,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1180,7 +1192,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "range backwards": {
@@ -1205,7 +1218,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1222,7 +1235,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "range default (usual)": {
@@ -1247,7 +1261,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1264,7 +1278,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "any +10": {
@@ -1289,7 +1304,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1307,7 +1322,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "any +10 again": {
@@ -1332,7 +1348,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1350,7 +1366,8 @@
    "check_from": {
     "2026-10-13": "2026-10-13T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "skip +1": {
@@ -1375,7 +1392,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1388,7 +1405,8 @@
     "2026-10-22": "any"
    },
    "check_from": {},
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "skip +11": {
@@ -1413,7 +1431,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1427,7 +1445,8 @@
     "2026-10-23": "skip"
    },
    "check_from": {},
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "from +10 ok": {
@@ -1452,7 +1471,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1468,7 +1487,8 @@
    "check_from": {
     "2026-10-22": "2026-10-21T18:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "from passed": {
@@ -1493,7 +1513,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1509,7 +1529,8 @@
    "check_from": {
     "2026-10-22": "2026-10-21T18:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "from after day": {
@@ -1534,7 +1555,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1550,7 +1571,8 @@
    "check_from": {
     "2026-10-22": "2026-10-21T18:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "from after window (usual)": {
@@ -1575,7 +1597,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1591,7 +1613,8 @@
    "check_from": {
     "2026-10-22": "2026-10-21T18:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "from on 🔕 day": {
@@ -1616,7 +1639,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1636,7 +1659,8 @@
     "2026-10-22": "2026-10-21T18:00:00+09:00",
     "2026-10-23": "2026-10-23T09:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "from on 💤 day": {
@@ -1661,7 +1685,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1686,7 +1710,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "unfrom": {
@@ -1711,7 +1736,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1735,7 +1760,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "unfrom again": {
@@ -1760,7 +1786,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1784,7 +1810,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "reset with announced": {
@@ -1809,7 +1836,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1833,7 +1860,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "reset nothing": {
@@ -1858,7 +1886,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1882,7 +1910,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "reset rule": {
@@ -1907,7 +1936,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1930,7 +1959,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "past day": {
@@ -1955,7 +1985,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -1978,7 +2008,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "past day range": {
@@ -2003,7 +2034,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -2026,7 +2057,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "past day card": {
@@ -2051,7 +2083,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 15,
    "paused": false,
    "days": {
@@ -2074,7 +2106,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "interval 30": {
@@ -2099,7 +2132,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2122,7 +2155,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "interval 30 again": {
@@ -2147,7 +2181,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2170,7 +2204,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "interval 7": {
@@ -2195,7 +2230,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2218,7 +2253,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "pause": {
@@ -2243,7 +2279,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": true,
    "days": {
@@ -2266,7 +2302,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "pause again": {
@@ -2291,7 +2328,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": true,
    "days": {
@@ -2314,7 +2351,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "check while paused": {
@@ -2339,7 +2377,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": true,
    "days": {
@@ -2362,7 +2400,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "menu while paused": {
@@ -2424,7 +2463,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": true,
    "days": {
@@ -2447,7 +2486,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "status while paused": {
@@ -2472,7 +2512,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": true,
    "days": {
@@ -2495,7 +2535,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "resume": {
@@ -2520,7 +2561,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2543,7 +2584,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "check: none open": {
@@ -2568,7 +2610,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2591,7 +2633,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "check: cooldown": {
@@ -2616,7 +2659,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2639,7 +2682,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "check: open slots": {
@@ -2664,7 +2708,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2687,7 +2731,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "check: partial": {
@@ -2712,7 +2757,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2735,7 +2780,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "check: site down": {
@@ -2760,7 +2806,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2783,7 +2829,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "check: running": {
@@ -2808,7 +2855,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2831,7 +2878,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "unknown": {
@@ -2856,7 +2904,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2879,7 +2927,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "garbled day": {
@@ -2904,7 +2953,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2927,7 +2976,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "garbled time": {
@@ -2952,7 +3002,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -2975,7 +3025,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  },
  "status at the end": {
@@ -3000,7 +3051,7 @@
    ]
   ],
   "state": {
-   "version": 3,
+   "version": 4,
    "interval_minutes": 30,
    "paused": false,
    "days": {
@@ -3023,7 +3074,8 @@
     "2026-10-23": "2026-10-23T09:00:00+09:00",
     "2026-10-24": "2026-10-24T11:00:00+09:00"
    },
-   "notified": []
+   "notified": [],
+   "away": null
   }
  }
 }

@@ -102,8 +102,8 @@ describe('messages', () => {
       '15分ごとにチェック・前回 08:45・次回 —',
     ]);
     // the parts: each day's rule and ⏳ apart, as daySetting words them
-    expect(view.days[2]).toEqual({ day: '2026-10-05', date: '10/5（月）', rule: '⏰ 12:00〜14:00', from: '⏳ 10/4（日）16:00から', soft: false });
-    expect(view.days[1]).toEqual({ day: '2026-10-04', date: '10/4（日）', rule: '🔕 通知オフ（ふだん）', from: null, soft: true });
+    expect(view.days[2]).toEqual({ day: '2026-10-05', date: '10/5（月）', rule: '⏰ 12:00〜14:00', from: '⏳ 10/4（日）16:00から', soft: false, gym: 'togoshi' });
+    expect(view.days[1]).toEqual({ day: '2026-10-04', date: '10/4（日）', rule: '🔕 通知オフ（ふだん）', from: null, soft: true, gym: 'togoshi' });
     // soft: nothing announced that day (🔕, or 💤 not checked yet)
     expect(view.days.map((d) => d.soft)).toEqual([true, true, false, false, false]);
     const z = new Store(); // a default day's ⏳ alone, seen from a week before: 💤

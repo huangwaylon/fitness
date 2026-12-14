@@ -1,5 +1,5 @@
 // Client for the ELEMENT gym's hacomono reservation API (the JSON the booking page itself uses).
-import { BOOK_URL } from '../../app/src/lib/gym/contract.ts';
+import { BOOK_URL, GYMS, type AwayGym, type LessonKind } from '../../app/src/lib/gym/contract.ts';
 import { at, clockAt, localDateAt, type Day } from './time.ts';
 import type { Window } from './store.ts';
 
@@ -23,13 +23,25 @@ export const PROGRAMS: readonly Program[] = [
   { key: 'pilates', id: 46, label: '🧘 マシンピラティス', minutes: 30 }, // マシンピラティス (30分)【会員様専用：パーソナル】
 ];
 
-export interface Slot {
+/** A slot at the home gym (戸越銀座店's 自由枠: a program open at a time). */
+interface HomeSlot {
   program: Program;
   start: number;
+  gym?: undefined;
 }
 
+/** A lesson at an away gym (千種店's booth: a fixed schedule), open: its kind, its own end. */
+export interface LessonSlot {
+  gym: AwayGym;
+  kind: LessonKind;
+  start: number;
+  end: number;
+}
+
+export type Slot = HomeSlot | LessonSlot;
+
 /** When the slot finishes. */
-export const slotEnd = (s: Slot): number => s.start + s.program.minutes * 60_000;
+export const slotEnd = (s: Slot): number => (s.gym ? s.end : s.start + s.program.minutes * 60_000);
 
 /** True if the slot starts and finishes inside the window (null = any time of day). */
 export function matches(slot: Slot, window: Window): boolean {
@@ -109,4 +121,72 @@ export async function fetchOpenSlots(program: Program, from: Day, to: Day): Prom
   return dates.flatMap((day) =>
     day.times.filter((entry) => entry.is_reservable).map((entry) => ({ program, start: Date.parse(entry.start_at) })),
   );
+}
+
+// ---- an away gym's lessons (千種店: fixed lessons per booth, not 自由枠) ----
+
+export const LESSONS_PATH = '/api/master/studio-lessons/schedule';
+/** One lessons call answers about this many days (the site's page): an away check asks for no more. */
+export const LESSON_DAYS = 7;
+/** Each away gym's studio and booth (room), and its programs' kinds (the user, 12-14: Aブース is weight or machine
+ *  pilates by trainer; 114 is either). A program not here: その他 (どちらでも only), logged once. 151 (the new-member
+ *  trial) is never one. */
+const AWAY_SITES: Readonly<Record<AwayGym, { studio: number; room: number; kinds: Readonly<Record<number, LessonKind>>; never: readonly number[] }>> = {
+  chikusa: { studio: 69, room: 69, kinds: { 152: 'weight', 71: 'pilates', 72: 'pilates', 114: 'both' }, never: [151] }
+};
+
+interface LessonItem {
+  studio_room_id?: unknown; studio_room_space_id?: unknown; program_id?: unknown; start_at?: unknown; end_at?: unknown;
+  is_reservable?: unknown; reservation_count?: unknown; is_experience?: unknown;
+}
+interface LessonsResponse {
+  errors?: unknown;
+  data?: { studio_lessons?: { studio_room_spaces?: { id?: unknown; space_num?: unknown }[]; items?: LessonItem[] } };
+}
+
+/** The open lessons in a lessons answer, in the away gym's booth only: reservable, a place left (reservation_count
+ *  under its space's space_num), not a trial (is_experience, or a `never` program). `unknown` gets each program id not
+ *  in the site's kinds. Throws HacomonoError on errors, a missing list, or no lesson at all in the booth. */
+export function openLessons(gym: AwayGym, body: unknown, unknown: Set<number> = new Set()): LessonSlot[] {
+  const site = AWAY_SITES[gym];
+  const data = body as LessonsResponse;
+  if (data?.errors && (typeof data.errors !== 'object' || Object.keys(data.errors).length)) {
+    throw new HacomonoError(`API errors: ${JSON.stringify(data.errors).slice(0, 200)}`);
+  }
+  const lessons = data?.data?.studio_lessons;
+  if (!lessons || !Array.isArray(lessons.items)) throw new HacomonoError('no lessons in the answer');
+  const spaces = new Map((lessons.studio_room_spaces ?? []).map((x) => [x.id, x.space_num]));
+  const inRoom = lessons.items.filter((i) => i.studio_room_id === site.room);
+  if (!inRoom.length) throw new HacomonoError('empty schedule');
+  const out: LessonSlot[] = [];
+  for (const i of inRoom) {
+    const start = typeof i.start_at === 'string' ? Date.parse(i.start_at) : NaN;
+    const end = typeof i.end_at === 'string' ? Date.parse(i.end_at) : NaN;
+    const cap = spaces.get(i.studio_room_space_id);
+    const program = typeof i.program_id === 'number' ? i.program_id : NaN;
+    if (Number.isNaN(start) || Number.isNaN(end) || end <= start) continue;
+    if (i.is_reservable !== true || i.is_experience === true || site.never.includes(program)) continue;
+    if (typeof cap !== 'number' || typeof i.reservation_count !== 'number' || i.reservation_count >= cap) continue;
+    const kind = site.kinds[program];
+    if (!kind) unknown.add(program);
+    out.push({ gym, kind: kind ?? 'other', start, end });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/** An away gym's open lessons from `from` to `to` (one request: at most LESSON_DAYS days, the caller's to say), its
+ *  booking page the Referer. */
+export async function fetchOpenLessons(gym: AwayGym, from: Day, to: Day, unknown?: Set<number>): Promise<LessonSlot[]> {
+  const site = AWAY_SITES[gym];
+  const query = { studio_id: site.studio, studio_room_id: site.room, date_from: from, date_to: to, page: 1 };
+  const resp = await fetch(`${BASE_URL}${LESSONS_PATH}?${new URLSearchParams({ query: JSON.stringify(query) })}`, {
+    headers: { 'User-Agent': USER_AGENT, Referer: GYMS[gym].book, Accept: 'application/json' },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (resp.status === 429) {
+    const retryAfter = resp.headers.get('Retry-After');
+    throw new RateLimited(retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null);
+  }
+  if (resp.status !== 200) throw new HacomonoError(`HTTP ${resp.status}`);
+  return openLessons(gym, await resp.json(), unknown).filter((x) => localDateAt(x.start) >= from && localDateAt(x.start) <= to);
 }

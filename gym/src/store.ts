@@ -1,4 +1,4 @@
-// The bot's state, saved as JSON (version 3).
+// The bot's state, saved as JSON (version 4; a version 3 state reads as one with no away period).
 //
 // Each date has at most one saved rule:
 //   - ANY          → alert for any open slot that day (🔔 終日)
@@ -14,13 +14,17 @@
 // Each slot time (day + start, whichever program) is announced at most once, even if it's booked and freed again
 // later. Records are dropped once the time has passed.
 //
+// The away period (version 4): its days, both included, are checked at another gym (the contract's Away) for its
+// kind of lessons; every other day at the home gym. Dropped once its last day has passed. An announced time at an
+// away gym is kept with its gym (`chikusa@<time>`), so the same time at the other gym is another slot.
+//
 // Also the bot-wide check settings: the interval between checks and whether checks are paused.
 // Mutations set `dirty`; the bot then saves the state.
 import { CHECK_INTERVAL_MINUTES, DAYS_TO_CHECK, DEFAULT_WINDOW } from './config.ts';
 import { addDays, localDateAt, isoJst, type Clock, type Day } from './time.ts';
-import { fromLimit, isWeekend } from '../../app/src/lib/gym/contract.ts';
+import { AWAY_GYMS, AWAY_KINDS, gymOn, fromLimit, isWeekend, type Away, type AwayGym, type GymId } from '../../app/src/lib/gym/contract.ts';
 
-export const VERSION = 3;
+export const VERSION = 4;
 export const ANY = 'any';
 export const SKIP = 'skip';
 export type Rule = 'any' | 'skip' | [Clock, Clock];
@@ -28,13 +32,18 @@ export type Rule = 'any' | 'skip' | [Clock, Clock];
 export type Window = [Clock, Clock] | null;
 
 export interface StateJson {
-  version: 3;
+  version: 4;
   interval_minutes: number;
   paused: boolean;
   days: Record<Day, 'any' | 'skip' | [Clock, Clock]>;
   check_from: Record<Day, string>;
+  /** An announced time: its instant (the home gym), or `<gym>@<instant>` (an away gym). */
   notified: string[];
+  away: Away | null;
 }
+
+/** An announced time's key: its instant (the home gym's) or `<gym>@<instant>`. */
+const noteKey = (start: number, gym?: AwayGym): string => (gym ? `${gym}@${start}` : String(start));
 
 /** Days checked (for DEFAULT_WINDOW) unless set otherwise; a weekend day among them isn't (usualRule). */
 export function defaultDays(today: Day): Day[] {
@@ -80,6 +89,25 @@ function parseRule(value: unknown): Rule {
   return [parseClock(value[0]), parseClock(value[1])];
 }
 
+/** An announced time as saved: `<instant>` or `<away gym>@<instant>`. */
+function parseNotified(value: unknown): [number, AwayGym | undefined] {
+  const m = typeof value === 'string' ? /^([a-z]+)@(.+)$/.exec(value) : null;
+  if (!m) return [parseInstant(value), undefined];
+  if (!(AWAY_GYMS as readonly string[]).includes(m[1]!)) throw new Error(`bad gym: ${JSON.stringify(value)}`);
+  return [parseInstant(m[2]), m[1] as AwayGym];
+}
+
+function parseAway(value: unknown): Away | null {
+  if (value === undefined || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v !== 'object' || Array.isArray(v) || !(AWAY_GYMS as readonly unknown[]).includes(v.gym) || !(AWAY_KINDS as readonly unknown[]).includes(v.kind)) {
+    throw new Error(`bad away: ${JSON.stringify(value)}`);
+  }
+  const from = parseDay(v.from), to = parseDay(v.to);
+  if (to < from) throw new Error(`bad away: ${JSON.stringify(value)}`);
+  return { gym: v.gym as AwayGym, from, to, kind: v.kind as Away['kind'] };
+}
+
 function entries(value: unknown): [string, unknown][] {
   if (value === undefined) return [];
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -96,17 +124,22 @@ export class Store {
   dirty = false;
   private rulesByDay: Map<Day, Rule>;
   private checkFromByDay: Map<Day, number>;
-  private notifiedStarts: Set<number>;
+  /** Announced times by key (noteKey): the instant, and the away gym's when it was there. */
+  private notifiedStarts: Map<string, number>;
+  /** The away period, or null. */
+  away: Away | null;
 
   constructor(data?: unknown) {
     const d = (data === undefined ? { version: VERSION } : data) as Record<string, unknown>;
-    if (typeof d !== 'object' || d === null || Array.isArray(d) || d.version !== VERSION) {
-      throw new Error('unsupported state (version 3 expected)');
+    if (typeof d !== 'object' || d === null || Array.isArray(d) || (d.version !== VERSION && d.version !== 3)) {
+      throw new Error('unsupported state (version 4 or 3 expected)');
     }
     this.rulesByDay = new Map(entries(d.days).map(([day, v]) => [parseDay(day), parseRule(v)]));
     this.checkFromByDay = new Map(entries(d.check_from).map(([day, v]) => [parseDay(day), parseInstant(v)]));
     if (d.notified !== undefined && !Array.isArray(d.notified)) throw new Error('bad state: notified');
-    this.notifiedStarts = new Set(((d.notified ?? []) as unknown[]).map(parseInstant));
+    this.notifiedStarts = new Map(((d.notified ?? []) as unknown[]).map(parseNotified).map(([t, gym]) => [noteKey(t, gym), t]));
+    // (version 3: no away period; saved as version 4 at the next save)
+    this.away = d.version === 3 ? null : parseAway(d.away);
     const interval = d.interval_minutes ?? CHECK_INTERVAL_MINUTES;
     // at least a minute: 0 or less would check again at once, over and over (a hand-edited restore)
     if (typeof interval !== 'number' || !Number.isFinite(interval) || interval < 1) {
@@ -116,6 +149,7 @@ export class Store {
     if (typeof paused !== 'boolean') throw new Error('bad state: paused');
     this.intervalMinutes = interval;
     this.paused = paused;
+    if (d.version === 3 && data !== undefined) this.dirty = true;
   }
 
   /** The state as saved. */
@@ -126,8 +160,24 @@ export class Store {
       paused: this.paused,
       days: Object.fromEntries(this.rules().map(([day, r]) => [day, typeof r === 'string' ? r : [r[0], r[1]]])),
       check_from: Object.fromEntries(byKey(this.checkFromByDay).map(([day, t]) => [day, isoJst(t)])),
-      notified: this.notified().map(isoJst),
+      notified: [...this.notifiedStarts].sort(([, a], [, b]) => a - b).map(([k, t]) => (k.includes('@') ? `${k.slice(0, k.indexOf('@'))}@${isoJst(t)}` : isoJst(t))),
+      away: this.away === null ? null : { ...this.away },
     };
+  }
+
+  // --- the away period ---
+
+  /** The gym a day is checked at (the contract's gymOn). */
+  gymOn(day: Day): GymId {
+    return gymOn(this.away, day);
+  }
+
+  /** Set (or clear, null) the away period. Returns false if that's what it already was. */
+  setAway(away: Away | null): boolean {
+    if (JSON.stringify(away) === JSON.stringify(this.away)) return false;
+    this.away = away === null ? null : { gym: away.gym, from: away.from, to: away.to, kind: away.kind };
+    this.dirty = true;
+    return true;
   }
 
   // --- day rules ---
@@ -177,14 +227,14 @@ export class Store {
     if (!this.hasAnything(day)) return false;
     this.rulesByDay.delete(day);
     this.checkFromByDay.delete(day);
-    for (const t of this.notifiedStarts) if (localDateAt(t) === day) this.notifiedStarts.delete(t);
+    for (const [k, t] of this.notifiedStarts) if (localDateAt(t) === day) this.notifiedStarts.delete(k);
     this.dirty = true;
     return true;
   }
 
   /** True if `reset` would clear something for the day. */
   hasAnything(day: Day): boolean {
-    return this.rulesByDay.has(day) || this.checkFromByDay.has(day) || [...this.notifiedStarts].some((t) => localDateAt(t) === day);
+    return this.rulesByDay.has(day) || this.checkFromByDay.has(day) || [...this.notifiedStarts.values()].some((t) => localDateAt(t) === day);
   }
 
   /** When checking the day starts, if set. */
@@ -243,30 +293,32 @@ export class Store {
       if (t <= now || d < today) changed = this.checkFromByDay.delete(d) || changed;
       else changed = this.dropLateFrom(d, today) || changed;
     }
-    for (const t of this.notifiedStarts) {
-      if (t <= now) changed = this.notifiedStarts.delete(t) || changed;
+    for (const [k, t] of this.notifiedStarts) {
+      if (t <= now) changed = this.notifiedStarts.delete(k) || changed;
     }
+    if (this.away && this.away.to < today) [this.away, changed] = [null, true];
     if (changed) this.dirty = true;
   }
 
   // --- notifications ---
 
-  isNotified(start: number): boolean {
-    return this.notifiedStarts.has(start);
+  /** Whether the time was announced (at the home gym, or at `gym`). */
+  isNotified(start: number, gym?: AwayGym): boolean {
+    return this.notifiedStarts.has(noteKey(start, gym));
   }
 
-  markNotified(starts: Iterable<number>): void {
+  markNotified(starts: Iterable<number>, gym?: AwayGym): void {
     for (const t of starts) {
-      if (!this.notifiedStarts.has(t)) {
-        this.notifiedStarts.add(t);
+      if (!this.notifiedStarts.has(noteKey(t, gym))) {
+        this.notifiedStarts.set(noteKey(t, gym), t);
         this.dirty = true;
       }
     }
   }
 
-  /** The announced slot starts, in time order. */
+  /** The announced slot starts (any gym), in time order. */
   notified(): number[] {
-    return [...this.notifiedStarts].sort((a, b) => a - b);
+    return [...this.notifiedStarts.values()].sort((a, b) => a - b);
   }
 
   // --- check settings ---
