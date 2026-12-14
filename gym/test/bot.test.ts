@@ -687,18 +687,21 @@ describe('state', () => {
     });
 
   it('imports a valid state (and starts the checks), refuses an invalid one', async () => {
-    expect(await gym.putState({ version: 2 })).toEqual({ ok: false, error: 'unsupported state (version 4 or 3 expected)' });
+    expect(await gym.putState({ version: 2 })).toEqual({ ok: false, error: 'unsupported state (version 5, 4 or 3 expected)' });
     const json = { version: 3, interval_minutes: 30, paused: false, days: { [inDays(20)]: 'skip' }, check_from: {}, notified: [] };
     expect(await gym.putState(json)).toEqual({ ok: true });
     expect(saved()).toEqual(json);
     expect(await gym.getState()).toEqual(json);
     expect(state.alarm()).toBe(NOW);
-    // a version 4 backup (the 03:00 dump while away): restored as it was, its period and an away gym's time kept
-    const v4 = { ...json, version: 4, notified: [`chikusa@${isoJst(tomorrowAt('12:00'))}`], away: { gym: 'chikusa', from: inDays(1), to: inDays(3), kind: 'weight' } };
-    expect(await gym.putState(v4)).toEqual({ ok: true });
-    expect([saved(), await gym.getState(), gym.store.isNotified(tomorrowAt('12:00'), 'chikusa')]).toEqual([v4, v4, true]);
-    // none set (v4 without a period): saved as version 3 again
-    expect(await gym.putState({ ...json, version: 4, away: null })).toEqual({ ok: true });
+    // a version 5 backup (days at 千種店): restored as it was, an away gym's time kept
+    const v5 = { ...json, version: 5, notified: [`chikusa@${isoJst(tomorrowAt('12:00'))}`], gyms: { [inDays(1)]: 'chikusa', [inDays(2)]: 'chikusa' } };
+    expect(await gym.putState(v5)).toEqual({ ok: true });
+    expect([saved(), await gym.getState(), gym.store.isNotified(tomorrowAt('12:00'), 'chikusa')]).toEqual([v5, v5, true]);
+    // a version 4 one (v1's away period): its days' gyms, saved as version 5
+    expect(await gym.putState({ ...json, version: 4, away: { gym: 'chikusa', from: inDays(1), to: inDays(2), kind: 'weight' } })).toEqual({ ok: true });
+    expect(saved()).toEqual({ ...json, version: 5, gyms: { [inDays(1)]: 'chikusa', [inDays(2)]: 'chikusa' } });
+    // none set: saved as version 3 again
+    expect(await gym.putState({ ...json, version: 5, gyms: {} })).toEqual({ ok: true });
     expect(saved()).toEqual(json);
   });
 
@@ -869,7 +872,7 @@ describe('/status', () => {
   });
 });
 
-// ---- the away gym (千種店 Aブース, 12-14): its days checked there only, by one lessons call ----
+// ---- a day's gym (千種店 Aブース, 12-14; v2: part of each day's setting): checked there only, by lessons calls ----
 
 /** A lessons answer for Aブース: each lesson [start, program id] open (none booked), plus one booked lesson. */
 function lessons(...open: [number, number][]): object {
@@ -880,7 +883,8 @@ function lessons(...open: [number, number][]): object {
 }
 const WEIGHT = 152, BOTH = 114, PILATES = 72;
 const CHIKUSA_BOOK = 'https://element-gym.hacomono.jp/reserve/schedule/69/69/';
-const awayFor = (from: number, to: number, kind: 'any' | 'weight' | 'pilates' = 'any') => gym.store.setAway({ gym: 'chikusa', from: inDays(from), to: inDays(to), kind });
+/** Days `from`..`to` (from today) at 千種店. */
+const awayFor = (from: number, to: number) => { for (let i = from; i <= to; i++) gym.store.setGym(inDays(i), 'chikusa'); };
 
 describe('the away gym', () => {
   it('checks the away days at the away gym only (one lessons call), the other days at home as ever', async () => {
@@ -915,20 +919,13 @@ describe('the away gym', () => {
     expect(pushes()[0]).toEqual(['🟢 空きが出ました！', '📍千種店 Aブース', messages.dayLabel(today()), '・12:30〜13:00　💪 ウェイト', `予約はこちら👉 ${CHIKUSA_BOOK}`]);
   });
 
-  it('the period\'s 種類: ウェイト takes weight and both, マシンピラティス pilates and both, どちらでも every lesson (その他 too)', async () => {
+  it('a day at the away gym alerts on any open lesson, each naming its kind (その他 too, logged once)', async () => {
     const t = (c: string) => tomorrowAt(c);
     up();
-    responses.lessons = lessons([t('12:00'), WEIGHT], [t('12:30'), BOTH]);
-    for (const [kind, want] of [['weight', 2], ['pilates', 1], ['any', 2]] as const) {
-      awayFor(1, 1, kind);
-      expect((await gym.runCheck(false, true)).length, kind).toBe(want);
-    }
-    responses.lessons = lessons([t('12:00'), 999], [t('12:30'), PILATES]);
-    awayFor(1, 1, 'weight');
-    expect(await gym.runCheck(false, true)).toEqual([]);
-    awayFor(1, 1, 'any');
-    expect((await gym.runCheck(false, true)).map((s) => s.gym && s.kind)).toEqual(['other', 'pilates']);
-    expect(vi.mocked(console.warn).mock.calls.filter((c) => String(c[0]).startsWith('unknown_program')).length).toBe(1);
+    responses.lessons = lessons([t('12:00'), WEIGHT], [t('12:30'), BOTH], [t('15:00'), 999], [t('16:00'), PILATES]);
+    awayFor(1, 1);
+    setRule(inDays(1), ANY);
+    expect((await gym.runCheck(false, true)).map((s) => s.gym && s.kind)).toEqual(['weight', 'both', 'other', 'pilates']);
     await gym.runCheck(false, true);
     expect(vi.mocked(console.warn).mock.calls.filter((c) => String(c[0]).startsWith('unknown_program')).length).toBe(1); // once
   });
@@ -958,16 +955,11 @@ describe('the away gym', () => {
     expect([e.allFailed, e.found.length, lessonRanges.length, gym.checks[0]!.r]).toEqual([false, 1, 2, { lessons: 'http_5xx' }]);
   });
 
-  it('config and 📋 drop an ended period at once (a paused bot runs no check), and its times on days at home again', async () => {
-    gym.store.setAway({ gym: 'chikusa', from: inDays(-3), to: inDays(-1), kind: 'any' });
-    gym.store.setPaused(true);
-    const cfg = (await gym.getConfig()) as unknown as Record<string, any>;
-    expect([cfg.away, cfg.text.includes('📍'), saved().version]).toEqual([null, false, 3]);
-    // a cleared period's announced time: not shown on a day that's at home again
-    gym.store.setAway({ gym: 'chikusa', from: inDays(1), to: inDays(2), kind: 'any' });
+  it('a cleared day\'s announced time at the away gym isn\'t shown on it once it\'s at home again', async () => {
+    gym.store.setGym(inDays(1), 'chikusa');
     gym.store.markNotified([tomorrowAt('12:00')], 'chikusa');
     expect(((await gym.getConfig()) as unknown as Record<string, any>).rows[1].announced).toEqual(['12:00']);
-    gym.store.setAway(null);
+    gym.store.setGym(inDays(1), 'togoshi');
     expect(((await gym.getConfig()) as unknown as Record<string, any>).rows[1].announced).toEqual([]);
   });
 
@@ -984,46 +976,75 @@ describe('the away gym', () => {
     expect([e2.allFailed, ranges.length, lessonRanges.length]).toEqual([true, 2, 1]);
   });
 
-  it('a period whose last day has passed is dropped at the next check: home again, saved', async () => {
-    gym.store.setAway({ gym: 'chikusa', from: inDays(-5), to: inDays(-1), kind: 'any' });
-    up();
-    await gym.runCheck();
-    expect([gym.store.away, saved().version, lessonRanges.length]).toEqual([null, 3, 0]);
-  });
-
-  it('the app sets, changes and clears it (one act, its base: stale when it moved); its bounds; config and 📋 show it', async () => {
-    const act = async (body: object) => (await gym.act(body, 'A', 'r1')).body as Record<string, any>;
+  it('a passed day\'s gym is dropped (a check\'s purge, and config at once: a paused bot runs none)', async () => {
+    gym.store.setGym(inDays(-1), 'chikusa');
+    gym.store.setPaused(true);
     const cfg = (await gym.getConfig()) as unknown as Record<string, any>;
-    expect([cfg.away, typeof cfg.awayBase]).toEqual([null, 'string']);
-    const set = { a: 'away', gym: 'chikusa', from: inDays(1), to: inDays(3), kind: 'weight', base: cfg.awayBase };
-    const r = await act(set);
-    expect([r.ok, r.changed, r.config.away]).toEqual([true, true, { gym: 'chikusa', from: inDays(1), to: inDays(3), kind: 'weight' }]);
-    expect(r.reply).toBe(`👍 ${messages.dayLabel(inDays(1))}〜${messages.dayLabel(inDays(3))}は、名古屋・千種店 Aブースのウェイトの空きをチェックします。`);
-    expect(r.config.rows.slice(0, 5).map((x: { gym: string }) => x.gym)).toEqual(['togoshi', 'chikusa', 'chikusa', 'chikusa', 'togoshi']);
-    expect(r.config.days.find((d: { day: Day }) => d.day === inDays(1)).gym).toBe('chikusa');
-    expect(r.config.text.split('\n')[1]).toBe(`📍 ${messages.dayLabel(inDays(1))}〜${messages.dayLabel(inDays(3))}は 名古屋・千種店 Aブース（ウェイト）`);
-    expect(r.config.changes[0]).toMatchObject({ a: 'away', d: null, away: { kind: 'weight' }, text: expect.stringContaining('📍') });
-    // the old base: someone changed it since
-    const stale = await gym.act({ ...set, kind: 'pilates' }, 'B', 'r2');
-    expect([stale.status, stale.body.ok, (stale.body as { error: string }).error, gym.store.away?.kind]).toEqual([409, false, 'stale', 'weight']);
-    // bounds
-    const bounds = async (from: number, to: number) => (await gym.act({ a: 'away', gym: 'chikusa', from: inDays(from), to: inDays(to), kind: 'any' }, 'A', 'r3'));
-    expect([(await bounds(3, 1)).status, (await bounds(0, 15)).status, (await bounds(20, 30)).status, (await bounds(-3, -1)).status]).toEqual([422, 422, 400, 422]);
-    expect(((await bounds(3, 1)).body as { error: string }).error).toBe('bad_away');
-    // cleared: home again
-    const back = await act({ a: 'away', clear: true, base: r.config.awayBase });
-    expect([back.changed, back.config.away, back.reply]).toEqual([true, null, messages.AWAY_CLEARED]);
-    expect(back.config.changes.filter((c: { a: string }) => c.a === 'away' || c.a === 'home').map((c: { a: string }) => c.a)).toEqual(['home']); // the latest only
-    expect((await act({ a: 'away', clear: true })).changed).toBe(false);
-    // a period under way changed (ended a day early): its from re-sent as it was, kept; its past days never checked
-    const under = await act({ a: 'away', gym: 'chikusa', from: inDays(-3), to: inDays(2), kind: 'any' });
-    expect([under.ok, under.config.away.from, under.config.rows[0].gym]).toEqual([true, inDays(-3), 'chikusa']);
+    expect([gym.store.gyms(), saved().version, cfg.away]).toEqual([[], 3, null]);
   });
 
-  it('none set: config\'s rows all at home, 📋 as it was (no period line)', async () => {
+  it('the gym act: a day or many, its base (stale), fill sets 🔔 終日 on the days with no saved rule only (filled), unset + the gym back undoes it', async () => {
+    const act = async (body: object, by: 'A' | 'B' = 'A') => (await gym.act(body, by, 'r1'));
+    const rowsOf = async () => ((await gym.getConfig()) as unknown as { rows: { day: Day; gym: string; rule: unknown; base: string; weekend: boolean }[] }).rows;
+    // today Mon 10-12: +1 Tue (default day, unset), +4 Fri (past the default days, unset), +5 Sat (an unset weekend),
+    // +6 Sun with an explicit... weekend オフ is never saved; +7 Mon with an explicit 通知オフ, +8 with ⏰ 18:00〜20:00
+    setRule(inDays(7), SKIP);
+    setRule(inDays(8), ['18:00', '20:00']);
+    let rows = await rowsOf();
+    const days = [1, 4, 5, 7, 8].map((n) => ({ d: inDays(n), base: rows.find((r) => r.day === inDays(n))!.base }));
+    const r = await act({ a: 'gym', days, gym: 'chikusa', fill: true });
+    const body = r.body as Record<string, any>;
+    expect([r.status, body.ok, body.changed, body.filled]).toEqual([200, true, true, [inDays(1), inDays(4), inDays(5)]]);
+    expect([1, 4, 5, 7, 8].map((n) => [gym.store.gymOn(inDays(n)), gym.store.rule(inDays(n))]))
+      .toEqual([['chikusa', ANY], ['chikusa', ANY], ['chikusa', ANY], ['chikusa', SKIP], ['chikusa', ['18:00', '20:00']]]);
+    expect(body.config.rows.filter((x: { gym: string }) => x.gym === 'chikusa').length).toBe(5);
+    expect(body.config.changes.filter((c: { a: string }) => c.a === 'gym').map((c: { d: Day; filled?: true; g: string }) => [c.d, c.g, c.filled ?? false]).sort())
+      .toEqual([[inDays(1), 'chikusa', true], [inDays(4), 'chikusa', true], [inDays(5), 'chikusa', true], [inDays(7), 'chikusa', false], [inDays(8), 'chikusa', false]]);
+    expect(body.config.text).toContain(`・${messages.dayLabel(inDays(1))}　${messages.ANY_LABEL}　📍千種店 Aブース`);
+    expect(body.reply.split('\n')[0]).toBe(`👍 ${messages.dayLabel(inDays(1))}を ${messages.ANY_LABEL}・名古屋・千種店 Aブース にしました。`);
+    // a stale base: nothing applied
+    const stale = await act({ a: 'gym', days: [days[3]!], gym: 'togoshi' }, 'B');
+    expect([stale.status, (stale.body as { error: string }).error, gym.store.gymOn(inDays(7))]).toEqual([409, 'stale', 'chikusa']);
+    // the undo: unset the filled days, the gym back; the explicit オフ and ⏰ days keep their rules
+    await act({ a: 'unset', days: body.filled.map((d: Day) => ({ d })) });
+    await act({ a: 'gym', days: [1, 4, 5, 7, 8].map((n) => ({ d: inDays(n) })), gym: 'togoshi' });
+    expect([1, 4, 5, 7, 8].map((n) => [gym.store.gymOn(inDays(n)), gym.store.rule(inDays(n)) ?? null]))
+      .toEqual([['togoshi', null], ['togoshi', null], ['togoshi', null], ['togoshi', SKIP], ['togoshi', ['18:00', '20:00']]]);
+    expect(saved().version).toBe(3);
+    // no fill for home, nothing to change: unchanged
+    const again = await act({ a: 'gym', d: inDays(1), gym: 'togoshi' });
+    expect([(again.body as { changed: boolean }).changed, (again.body as { filled: Day[] }).filled]).toEqual([false, []]);
+  });
+
+  it('a day act carries the gym too (one act, one base); 🧹 keeps the gym and its reply names it', async () => {
+    const d = inDays(2);
+    const r = await gym.act({ a: 'range', d, s: '12:00', e: '14:00', gym: 'chikusa' }, 'A', 'r1');
+    expect([r.status, gym.store.gymOn(d), gym.store.rule(d)]).toEqual([200, 'chikusa', ['12:00', '14:00']]);
+    const reset = await gym.act({ a: 'reset', d }, 'A', 'r2');
+    expect([gym.store.gymOn(d), gym.store.rule(d), (reset.body as { reply: string }).reply])
+      .toEqual(['chikusa', undefined, `👍 ${messages.dayLabel(d)}の設定をリセットしました。いまは ⏰ 12:00〜13:00（ふだん）・名古屋・千種店 Aブース です。`]);
+    expect((await gym.act({ a: 'any', d }, 'A', 'r3')).status).toBe(200);
+    expect(gym.store.gymOn(d)).toBe('chikusa'); // absent: kept
+  });
+
+  it('an older page\'s away act: its days\' gym (today..to, no fill), cleared: home on every away day; its base the days\' gyms', async () => {
+    const cfg = (await gym.getConfig()) as unknown as Record<string, any>;
+    const set = await gym.act({ a: 'away', gym: 'chikusa', from: inDays(-2), to: inDays(3), kind: 'weight', base: cfg.awayBase }, 'A', 'r1');
+    expect([set.status, gym.store.gyms().map(([d]) => d), gym.store.rule(inDays(3))]).toEqual([200, [0, 1, 2, 3].map(inDays), undefined]);
+    expect((set.body as { config: { away: null } }).config.away).toBeNull();
+    const stale = await gym.act({ a: 'away', clear: true, base: cfg.awayBase }, 'B', 'r2');
+    expect([stale.status, gym.store.gyms().length]).toEqual([409, 4]);
+    const fresh = ((await gym.getConfig()) as unknown as Record<string, any>).awayBase;
+    expect((await gym.act({ a: 'away', clear: true, base: fresh }, 'A', 'r3')).status).toBe(200);
+    expect(gym.store.gyms()).toEqual([]);
+    expect([(await gym.act({ a: 'away', gym: 'chikusa', from: inDays(3), to: inDays(1), kind: 'any' }, 'A', 'r4')).status,
+      (await gym.act({ a: 'away', gym: 'chikusa', from: inDays(-3), to: inDays(-1), kind: 'any' }, 'A', 'r5')).status]).toEqual([422, 422]);
+    expect((await gym.act({ a: 'away', clear: true }, 'A', 'r6')).body).toMatchObject({ ok: true, changed: false });
+  });
+
+  it('none set: config\'s rows all at home, 📋 as it was (no 📍), saved as version 3', async () => {
     const cfg = (await gym.getConfig()) as unknown as Record<string, any>;
     expect(cfg.rows.every((x: { gym: string }) => x.gym === 'togoshi')).toBe(true);
-    expect(cfg.text.split('\n')[1]).not.toContain('📍');
-    expect('place' in cfg).toBe(false);
+    expect([cfg.text.includes('📍'), cfg.away, saved()?.version ?? 3]).toEqual([false, null, 3]);
   });
 });

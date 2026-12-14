@@ -4,7 +4,7 @@ import { DAYS_TO_CHECK, DEFAULT_WINDOW } from './config.ts';
 import { PROGRAMS, slotEnd, type Slot } from './hacomono.ts';
 import { ANY, SKIP, defaultDays, type Rule, type Store } from './store.ts';
 import { clockAt, localDateAt, weekday, type Clock, type Day } from './time.ts';
-import { AWAY_GYMS, AWAY_MAX_NIGHTS, BOOK_URL, DAYS_SHOWN, GYMS, type Away, type AwayGym, type AwayKind, type ChangeKind, type LessonKind, type StatusDay } from '../../app/src/lib/gym/contract.ts';
+import { AWAY_GYMS, AWAY_MAX_NIGHTS, BOOK_URL, DAYS_SHOWN, GYMS, type AwayGym, type ChangeKind, type GymId, type LessonKind, type StatusDay } from '../../app/src/lib/gym/contract.ts';
 
 const WEEKDAYS = '月火水木金土日';
 
@@ -68,17 +68,17 @@ function daySettingParts(store: Store, day: Day, today: Day): [rule: string, fro
 
 const joinSetting = (rule: string, from: string | null): string => (from === null ? rule : `${rule}　${from}`);
 
-/** A day's full setting: its rule (marked when it's the default), plus when checking starts if that's set. */
+/** A day's full setting: its rule (marked when it's the default), plus when checking starts if that's set, and its gym
+ *  when it isn't the home gym (`・名古屋・千種店 Aブース`). */
 export function daySetting(store: Store, day: Day, today: Day): string {
-  return joinSetting(...daySettingParts(store, day, today));
+  const gym = store.gymOn(day);
+  return joinSetting(...daySettingParts(store, day, today)) + (gym === 'togoshi' ? '' : `・${gymName(gym)}`);
 }
 
 /** An away gym's lesson by its kind (the user, 12-14: Aブース is weight or machine pilates by trainer). */
 const KIND_LABEL: Readonly<Record<LessonKind, string>> = {
   weight: '💪 ウェイト', pilates: '🧘 マシンピラティス', both: '💪🧘 ウェイト／ピラティス', other: '❔ その他'
 };
-/** An away period's 種類, in words. */
-const AWAY_KIND_WORDS: Readonly<Record<AwayKind, string>> = { any: 'どちらでも', weight: 'ウェイト', pilates: 'マシンピラティス' };
 /** Where an away gym's slots are (the alert's line above them). */
 const PLACE: Readonly<Record<AwayGym, string>> = { chikusa: '📍千種店 Aブース' };
 /** An away gym in full: `名古屋・千種店 Aブース`. */
@@ -171,9 +171,9 @@ export function dayTooFar(day: Day): string {
 export const STALE = 'ほかの人が先に変更しました。いまの設定を確かめてください。';
 
 /** An app change in the bot's words (the app's list): `11/14（金）🔔 終日（ウェイ）`, `🔧 30分ごと（うめ）`. */
-export function changeText(c: { a: ChangeKind; d: Day | null; s?: Clock; e?: Clock; at?: number; m?: number; away?: Away }, name: string): string {
-  if (c.a === 'away' && c.away) return `${awayLine(c.away)}（${name}）`;
-  if (c.a === 'home') return `🏠 ${GYMS.togoshi.label}に戻す（${name}）`;
+export function changeText(c: { a: ChangeKind; d: Day | null; s?: Clock; e?: Clock; at?: number; m?: number; g?: GymId; filled?: true }, name: string): string {
+  const where = c.g === undefined ? '' : c.g === 'togoshi' ? `🏠 ${GYMS.togoshi.short}` : `📍${GYMS[c.g].short}`;
+  if (c.a === 'gym') return `${c.d === null ? '' : dayLabel(c.d)}${where}${c.filled ? `・${ANY_LABEL}` : ''}（${name}）`;
   const what = c.a === 'any' ? ANY_LABEL
     : c.a === 'skip' ? SKIP_LABEL
       : c.a === 'range' ? `⏰ ${timeRange(c.s!, c.e!)}`
@@ -183,7 +183,7 @@ export function changeText(c: { a: ChangeKind; d: Day | null; s?: Clock; e?: Clo
               : c.a === 'unset' ? '↩️ ふだんの設定'
               : c.a === 'interval' ? `🔧 ${intervalLabel(c.m!)}`
                 : c.a === 'pause' ? '⏸️ チェック停止' : '▶️ チェック再開';
-  return `${c.d === null ? '' : dayLabel(c.d)}${what}（${name}）`;
+  return `${c.d === null ? '' : dayLabel(c.d)}${what}${where ? `・${where}` : ''}（${name}）`;
 }
 
 // --- alerts and the check ---
@@ -220,25 +220,6 @@ export function openNow(slots: Slot[], partial: boolean): string[] {
   return ['🟢 いま空いている枠', ...slotsByGym(slots), ...note];
 }
 
-// --- the away period ---
-
-/** 📋's line for the away period: `📍 12/19（土）〜12/27（日）は 名古屋・千種店 Aブース（どちらでも）`. */
-function awayLine(away: Away): string {
-  return `📍 ${dayLabel(away.from)}〜${dayLabel(away.to)}は ${gymName(away.gym)}（${AWAY_KIND_WORDS[away.kind]}）`;
-}
-
-export function awaySet(away: Away): string {
-  return `👍 ${dayLabel(away.from)}〜${dayLabel(away.to)}は、${gymName(away.gym)}の${AWAY_KIND_WORDS[away.kind] === 'どちらでも' ? '' : `${AWAY_KIND_WORDS[away.kind]}の`}空きをチェックします。`;
-}
-export const AWAY_CLEARED = `👍 ジムを ${GYMS.togoshi.label} に戻しました。`;
-export function awayUnchanged(away: Away | null): string {
-  return away ? `すでに ${awayLine(away)} になっています。` : `すでに ${GYMS.togoshi.label} です。`;
-}
-export const BAD_AWAY = `期間は、開始から終了までの${AWAY_MAX_NIGHTS}泊以内にしてください。`;
-export function awayPassed(to: Day): string {
-  return `${dayLabel(to)}はもう過ぎています。`;
-}
-
 export function checkCooldown(seconds: number): string {
   return `⏱️ ${Math.ceil(seconds)}秒ほど待ってから、もう一度お試しください。`;
 }
@@ -249,6 +230,20 @@ export const CHECK_FAILED = '😕 ジムの予約サイトに接続できませ�
 export const SITE_DOWN = '⚠️ ジムの予約サイトに接続できません。自動で再試行を続けます。';
 export const SITE_BACK = '✅ ジムの予約サイトに再接続できました。通常どおりチェックしています。';
 
+// --- the days' gyms ---
+
+export const BAD_AWAY = `期間は、開始から終了までの${AWAY_MAX_NIGHTS}泊以内にしてください。`;
+/** v1's away act (an older page): its period has passed. */
+export function awayPassed(to: Day): string {
+  return `${dayLabel(to)}はもう過ぎています。`;
+}
+
+/** A gym act that changed nothing: `12/19（土）はすでに 名古屋・千種店 Aブース です。` */
+export function gymUnchanged(store: Store, day: Day, today: Day): string {
+  const gym = store.gymOn(day);
+  return `${dayLabel(day)}はすでに ${gym === 'togoshi' ? GYMS.togoshi.label : gymName(gym)} です（${daySetting(store, day, today)}）。`;
+}
+
 // --- settings ---
 
 /** 📋's answer in parts (GET /gym/config's too, for the app): the title, a row per day that's checked or has a
@@ -258,8 +253,6 @@ export const SITE_BACK = '✅ ジムの予約サイトに再接続できまし�
  *  text of it. */
 export interface StatusView {
   title: string;
-  /** The away period's line (awayLine), or null: LINE's text only (the app has `away`). */
-  place: string | null;
   /** soft: nothing announced that day (🔕 通知オフ, or 💤 not checked yet), which the app shows soft. */
   days: StatusDay[];
   notice: string | null;
@@ -286,13 +279,13 @@ export function statusView(
     check = `${intervalLabel(store.intervalMinutes)}にチェック・前回 ${shown}・次回 ${next}`;
   }
   const notice = havingTrouble ? '⚠️ 現在、ジムの予約サイトに接続しにくい状態です。' : null;
-  return { title: '📋 日ごとの設定', place: store.away ? awayLine(store.away) : null, days, notice, check };
+  return { title: '📋 日ごとの設定', days, notice, check };
 }
 
-/** The status as LINE shows it, a line each. */
+/** The status as LINE shows it, a line each (a day at an away gym: its 📍 after its setting). */
 export function statusLines(v: StatusView): string[] {
-  const days = v.days.map((d) => `・${d.date}　${joinSetting(d.rule, d.from)}`);
-  return [v.title, ...(v.place === null ? [] : [v.place]), ...days, ...(v.notice === null ? [] : [v.notice]), v.check];
+  const days = v.days.map((d) => `・${d.date}　${joinSetting(d.rule, d.from)}${d.gym && d.gym !== 'togoshi' ? `　${PLACE[d.gym]}` : ''}`);
+  return [v.title, ...days, ...(v.notice === null ? [] : [v.notice]), v.check];
 }
 
 // --- check settings ---

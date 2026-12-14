@@ -2,7 +2,7 @@
 // sets the next), pushing alerts and notices to the group, and answering the taps (ui.ts). The Worker calls it by RPC
 // (index.ts).
 import { DurableObject } from 'cloudflare:workers';
-import { HOME_GYM, kindMatches, type ActAnswer, type AwayGym, type CheckPart, type GymConfig, type LessonKind, type Member, type Outcome } from '../../app/src/lib/gym/contract.ts';
+import { AWAY_GYMS, HOME_GYM, type ActAnswer, type AwayGym, type CheckPart, type GymConfig, type LessonKind, type Member, type Outcome } from '../../app/src/lib/gym/contract.ts';
 import { config, webAct, type Bot, type StoredChange } from './actions.ts';
 import type { Env } from './env.ts';
 import { CheckFailed, fetchOpenLessons, fetchOpenSlots, LESSON_DAYS, matches, PROGRAMS, RateLimited, type Program, type Slot } from './hacomono.ts';
@@ -281,10 +281,8 @@ export class GymBot extends DurableObject<Env> implements Bot {
     const today = localDateAt(now);
     this.store.purge(now);
     let windows = this.store.windows(now);
-    // each day at its gym (store.gymOn): the home gym's programs for its days, the away gym's lessons for the away days
-    const away = this.store.away;
+    // each day at its gym (store.gymOn): the home gym's programs for its days, an away gym's lessons for its days
     const homeDays = [...windows.keys()].filter((d) => this.store.gymOn(d) === HOME_GYM);
-    const awayDays = away ? [...windows.keys()].filter((d) => this.store.gymOn(d) === away.gym) : [];
     const lastDay = homeDays.at(-1) ?? today; // windows are in date order
     const idle = !windows.size;
 
@@ -307,17 +305,17 @@ export class GymBot extends DurableObject<Env> implements Bot {
     for (const program of homeDays.length ? PROGRAMS : []) await ask(program.key, () => fetchOpenSlots(program, today, lastDay));
     // the away days by lessons calls, each LESSON_DAYS from its first day (the site answers no more a call; ≤ 3 for a
     // 14-night period), spaced as the others
-    const chunks: [Day, Day][] = [];
-    for (const d of awayDays) {
-      const last = chunks.at(-1);
-      if (last && d <= addDays(last[0], LESSON_DAYS - 1)) last[1] = d;
-      else chunks.push([d, d]);
+    const chunks: [AwayGym, Day, Day][] = [];
+    for (const gym of AWAY_GYMS) {
+      for (const d of [...windows.keys()].filter((x) => this.store.gymOn(x) === gym)) {
+        const last = chunks.at(-1);
+        if (last && last[0] === gym && d <= addDays(last[1], LESSON_DAYS - 1)) last[2] = d;
+        else chunks.push([gym, d, d]);
+      }
     }
-    if (away) {
-      const unknown = new Set<number>();
-      for (const [from, to] of chunks) await ask('lessons', () => fetchOpenLessons(away.gym, from, to, unknown));
-      for (const id of unknown) if (!this.unknownSeen.has(id) && this.unknownSeen.add(id)) console.warn(`unknown_program gym=${away.gym} id=${id}`);
-    }
+    const unknown = new Set<number>();
+    for (const [gym, from, to] of chunks) await ask('lessons', () => fetchOpenLessons(gym, from, to, unknown));
+    for (const id of unknown) if (!this.unknownSeen.has(id) && this.unknownSeen.add(id)) console.warn(`unknown_program id=${id}`);
     const failed = Object.values(r).find((o) => o !== 'ok');
     if (!idle) this.count('checks');
     if (errors.length) this.count(errors.length === asked ? 'down' : 'fail');
@@ -325,13 +323,11 @@ export class GymBot extends DurableObject<Env> implements Bot {
     else if (!idle) this.lastOk = now;
 
     windows = this.store.windows(now); // again: a tap may have changed a setting while fetching
-    const awayNow = this.store.away;
     const open = found.filter((s) => {
       const day = localDateAt(s.start);
       if (!(s.start > now && windows.has(day) && matches(s, windows.get(day)!))) return false;
-      // (the day's gym as it is now, and the away period's kind)
-      const gym = this.store.gymOn(day);
-      return s.gym ? gym === s.gym && !!awayNow && kindMatches(awayNow.kind, s.kind) : gym === HOME_GYM;
+      // (the day's gym as it is now: any open lesson there)
+      return (s.gym ?? HOME_GYM) === this.store.gymOn(day);
     });
 
     // Once per slot time (and gym): every program open at a new time is listed, later ones at that time aren't.
@@ -352,7 +348,7 @@ export class GymBot extends DurableObject<Env> implements Bot {
     if (!asked || errors.length < asked) [this.open, this.openAt] = [open, now];
     this.record({ t: now, by: alert ? 'alarm' : 'tap', ...(peek ? { web: true as const } : {}), ms: Date.now() - now, ...(idle ? { idle: true } : { r }),
       open: open.length, fresh: fresh.length, push });
-    console.log(`check: ${open.length} open, ${fresh.length} new, ${errors.length} errors (through ${lastDay})${chunks.length ? ` lessons ${away!.gym} ${chunks.map(([f, t]) => `${f}..${t}`).join(',')}` : ''}`);
+    console.log(`check: ${open.length} open, ${fresh.length} new, ${errors.length} errors (through ${lastDay})${chunks.length ? ` lessons ${chunks.map(([g, f, t]) => `${g} ${f}..${t}`).join(',')}` : ''}`);
     if (errors.length) throw new CheckFailed(errors, open, errors.length === asked);
     return open;
   }

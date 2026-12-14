@@ -37,14 +37,14 @@ Why 4 days: the gym allows 3 reservations at a time.
   record. Unset: no button. Rotating it breaks old cards' links (メニュー brings a new card).
 - **🔧 チェック設定**: interval (`INTERVALS` 10, 15, 30, 60 min; 15 at first) and stop/restart.
 - Days: 🗓️ cards, 25 days ahead.
-- **An away gym for a few days** (the app only: `{a:'away', …}`; 📋 shows the period): a period (`Away`: gym, from, to,
-  kind; ≤ `AWAY_MAX_NIGHTS` 14 nights, ending within the days shown: `awayRefusal`) whose days are checked at that gym
-  only, the rest at 戸越銀座店 as ever; dropped once its last day has passed. 名古屋・千種店 isn't 自由枠 but fixed lessons per
-  booth: Aブース (room 69) is checked, a lesson open when `is_reservable`, a place left (`reservation_count` under its
-  space's `space_num`) and no trial. Its kind by program (`hacomono.ts AWAY_SITES`: 152 💪 ウェイト, 71/72 🧘 マシンピラティス,
-  114 💪🧘 ウェイト／ピラティス, either choice; another その他, どちらでも only, logged once `unknown_program`); the period's 種類
-  (どちらでも, ウェイト, マシンピラティス) picks them. The day rules apply unchanged; alerts say 「📍千種店 Aブース」 and end
-  with that gym's page (`GYMS`).
+- **Each day's gym** (the app only; 📋 marks a day at another gym 「📍千種店 Aブース」): a day act may carry `gym`, and
+  `{a:'gym', d | days, gym, fill?}` sets it alone (`fill`: 🔔 終日 too on a day with no saved rule, the answer's
+  `filled`; `unset` undoes that). A day at 名古屋・千種店 is checked there only, any open lesson; every other day at
+  戸越銀座店 as ever. 🧹 and ふだんに戻す keep it; a passed day's goes. 千種店 isn't 自由枠 but fixed lessons per booth:
+  Aブース (room 69), a lesson open when `is_reservable`, a place left (`reservation_count` under its space's
+  `space_num`) and no trial. Its kind by program (`hacomono.ts AWAY_SITES`: 152 💪 ウェイト, 71/72 🧘 マシンピラティス, 114
+  💪🧘 ウェイト／ピラティス; another その他, logged once `unknown_program`) is named in alerts, which end with that gym's page
+  (`GYMS`). An older page's away act (v1's period) is applied as its days' gym, one release.
 
 ## How it works
 
@@ -61,20 +61,21 @@ Why 4 days: the gym allows 3 reservations at a time.
 | `GET`, `PUT /gym/state` | Export / import (Bearer `GYM_TOKEN`); PUT takes a valid version-3 or version-4 state |
 | `GET /health` | `{ok, mode, sha}` |
 
-- **Checks**: each alarm checks both programs, today to the last checked day at home, and an away period's checked
-  days by lessons calls (`/api/master/studio-lessons/schedule`: the site answers 7 days from a call's first,
+- **Checks**: each alarm checks both programs, today to the last checked day at home, and the checked days at an away gym
+  by lessons calls (`/api/master/studio-lessons/schedule`: the site answers 7 days from a call's first,
   `LESSON_DAYS`, so one call per 7 days, ≤ 3 for 14 nights, spaced like the others; a range wholly ahead with nothing
   published yet is none open, not a failure; 12-14: published through 12/27); one push for all that's new. Then it sets the next: the interval ±15%,
   or after a failed check a backoff (doubling, ≥ a 429's `Retry-After`, ≤ `MAX_BACKOFF_MINUTES` 120). `SITE_DOWN` is
   pushed after 3 failed checks, `SITE_BACK` on recovery. The hourly cron (`7 * * * *`), a tap or a `/gym/state` call
   sets a missing alarm.
-- **State** (DO): `state` (version 4 while an away period is set or an away gym's announced time `chikusa@<time>` is
-  kept: `away`; version 3, as before, otherwise: a rollback reads it), `runtime` (failures, retry key, recent checks, `changes`, the last check's `open`
+- **State** (DO): `state` (version 5 while a day has a gym or an away gym's announced time `chikusa@<time>` is kept:
+  `gyms`; version 3, as before, otherwise: a rollback reads it; a version 4 one's away period reads as its days'
+  gyms), `runtime` (failures, retry key, recent checks, `changes`, the last check's `open`
   slots: `/gym/config`'s `open`/`openAt`, the app's いま空いている枠); unreadable: kept as
   `state.bad`, the bot starts empty.
 - **The app** (`POST /gym/act`, the contract's `ActInput`, incl. a bulk `{a, days}`): parsed into the same actions
   as taps (`parseAction` → `apply`). Refusals `{ok: false, error, hint?}`, statuses in `ACT_STATUS` (409 `stale`:
-  the day's `base` hash changed, or the away act's `awayBase`; 422 `bad_away`; 429 `cooldown`). `runtime.changes`: the last `CHANGES_KEPT` (12), named `NAME_A` /
+  the day's `base` hash changed: its rule, ⏳ and gym; 429 `cooldown`). `runtime.changes`: the last `CHANGES_KEPT` (12), named `NAME_A` /
   `NAME_B`. Contract change: Worker first, then the app.
 - **Logs** (`npx wrangler tail`): a member is `u:` + 4 hex of their ID's hash, never a LINE ID or name. Daily counts
   ride `GET /gym/state`'s `X-Bot-Day` into the relay's 03:00 `cron.backup`.
@@ -103,9 +104,9 @@ curl -s https://gym-bot.island-fund-relay.workers.dev/health   # {"ok":true,"mod
 
 **Deploy** keeps the state and alarm. Tests mock `cloudflare:workers`. The Worker imports `app/src/lib/gym/contract.ts`, `app/src/lib/contract/` and `relay/src/{auth,body}.ts` (gym.yml's
 paths). Roll back: `npx wrangler deployments list`, `npx wrangler rollback <version-id>`. The state is saved as
-version 3 while no away period is set (and no away gym's time is kept), so a Worker from before version 4 reads it;
-**rolling back with a period set** starts it empty (the state kept as `state.bad`): `PUT /gym/state` with the last
-backup (`gym-YYYY-MM-DD.json.age`, docs/ops/runbook.md §6) once the period is cleared from it, or roll forward.
+version 3 while no day has a gym (and no away gym's time is kept), so a Worker from before the gyms reads it;
+**rolling back with a day at 千種店 set** starts it empty (the state kept as `state.bad`): `PUT /gym/state` with the last
+backup (`gym-YYYY-MM-DD.json.age`, docs/ops/runbook.md §6) once its `gyms` are cleared from it, or roll forward.
 
 ## Operations
 
@@ -145,7 +146,7 @@ The verdict is the first reason that applies (`/status`'s `reasons`, in this ord
   trigger). Every 15 min: ~100 alarms and ~100 rows a day, the cron 24 requests.
 - The gym site: 2 requests a check, plus one per 7 away days checked (none of home's when every checked day is away),
   backoff on failure.
-- While away (千種店, 12/19–27; the recorded week): Aブース is mostly open, so a day's lessons go out in one push when it
-  comes within the 4 days. Under the default rules (weekdays 12:00〜13:00) that's 0–2 lessons a weekday, ~3–5 pushes
-  over the period plus one per lesson freed again (10 at most). 🔔 終日 on a day: ~15 lessons, still one push, then
-  only the freed ones. Watch `quota_high`.
+- 千種店's days (12/19–27; the recorded week): Aブース is mostly open, ~15 lessons a day. The app sets the trip with
+  `fill` (🔔 終日), so the first check after it sends one push with every published day's open lessons, then one a
+  day as each new day is published or comes in, plus one per lesson freed again: ~1–3 pushes a day. Watch
+  `quota_high`.
