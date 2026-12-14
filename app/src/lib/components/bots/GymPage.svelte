@@ -11,7 +11,7 @@
   import { driver } from '#lib/gym/bot.ts';
   import { fetchConfig, openAt, postAct, settle, type GymConfig } from '#lib/gym/config.ts';
   import { linkKey } from '#lib/gym/linkKey.ts';
-  import { GYM_IDS, bulkAct, changeLine, fromWords, gymAct, gymWhat, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
+  import { GYM_IDS, bulkAct, pinBases, unpin, changeLine, fromWords, gymAct, gymWhat, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
   import { twoMonths } from '#lib/time/dates.ts';
   import { monthLabel } from '#lib/i18n/month.ts';
   import { GYMS, HOME_GYM, at, type ActInput, type Clock, type Day, type DayAct, type GymId, type OpenSlot } from '#lib/gym/contract.ts';
@@ -184,9 +184,10 @@
       const g = was.rows.find((r) => r.day === d)?.gym ?? HOME_GYM;
       if (g !== input.gym) back.set(g, [...(back.get(g) ?? []), d]);
     }
+    // the gym back first: a refusal after it leaves a day at home with 終日 (still checked), never at 名古屋 unchecked
     return [
-      ...(filled.length ? [{ a: 'unset' as const, days: filled.map((d) => ({ d })) }] : []),
-      ...[...back].map(([gym, ds]): ActInput => ({ a: 'gym', gym, days: ds.map((d) => ({ d })) }))
+      ...[...back].map(([gym, ds]): ActInput => ({ a: 'gym', gym, days: ds.map((d) => ({ d })) })),
+      ...(filled.length ? [{ a: 'unset' as const, days: filled.map((d) => ({ d })) }] : [])
     ];
   }
 
@@ -228,12 +229,20 @@
       if (was.rows.some((b) => b.from !== null && now.rows.find((a) => a.day === b.day)?.from === null)) text += t('gym.toast.fromDropped');
     }
     const setting = undoSetting(input, was);
-    const plan = setting ? [setting] : input.a === 'gym' ? undoGym(input, was, filled) : undoActs(was.rows, now.rows, now.defaultDays);
+    // pinned to this answer's bases: the other member's change since makes the undo a 409, not a silent clear of theirs
+    const plan = setting ? [setting] : pinBases(input.a === 'gym' ? undoGym(input, was, filled) : undoActs(was.rows, now.rows, now.defaultDays), now.rows);
     toasts.show(text, UNDO_MS, { action: { label: t('common.undo'), run: () => void undo(plan) } });
   }
 
   async function undo(plan: ActInput[]) {
-    for (const p of plan) if (!(await send(p, false))) return void toasts.show(t('gym.toast.undoFailed'));
+    for (const [i, p] of plan.entries()) {
+      if (await send(p, false)) continue;
+      if (i === 0) return void toasts.show(t('gym.toast.undoFailed'));
+      // half done (the gym back, its 終日 refused): the refusal's note gets もう一度 for the rest, and the settings are read
+      // again (what the day is now, not what the page guessed)
+      note = { text: note?.text ?? t('gym.err.failed'), retry: () => void undo(plan.slice(i).map(unpin)) };
+      return void loadConfig();
+    }
     toasts.show(t('gym.toast.undone'));
   }
 
@@ -313,7 +322,7 @@
 
   async function bulk(kind: DayAct | 'range', range?: readonly [Clock, Clock]) {
     if (!cfg || !picked.length) return void cue('boop');
-    await send(bulkAct(kind, picked, cfg.rows, range));
+    await send(bulkAct(kind, picked, range));
   }
 
   function bulkReset() {

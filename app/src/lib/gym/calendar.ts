@@ -252,19 +252,36 @@ export function undoActs(before: readonly DayRow[], after: readonly DayRow[], de
  *  is never sent nor counted). */
 export const pickedDays = (rows: readonly DayRow[], picked: ReadonlySet<Day>): Day[] => rows.filter((r) => picked.has(r.day)).map((r) => r.day);
 
-/** The select mode's act: one for every day picked, each with the base it was seen at. */
-export function bulkAct(kind: DayAct | 'range', days: readonly Day[], rows: readonly DayRow[], range?: readonly [Clock, Clock]): ActInput {
-  const list = days.map((d) => ({ d, base: rows.find((r) => r.day === d)?.base }));
+/** The select mode's act: one for every day picked (each day's base attached when it goes out: withBase). */
+export function bulkAct(kind: DayAct | 'range', days: readonly Day[], range?: readonly [Clock, Clock]): ActInput {
+  const list = days.map((d) => ({ d }));
   return (kind === 'range' ? { a: 'range', s: range![0], e: range![1], days: list } : { a: kind, days: list }) as ActInput;
 }
 
-/** An act with each day's current base (the page sends every act with the base of what it shows). */
+/** An act with each day's current base (the page sends every act with the base of what it shows); a base already
+ *  on it is kept (an undo's: pinBases). */
 export function withBase(input: ActInput, rows: readonly DayRow[]): ActInput {
   const base = (d: Day) => rows.find((r) => r.day === d)?.base;
-  if ('days' in input) return { ...input, days: input.days.map((x) => ({ d: x.d, base: base(x.d) })) } as ActInput;
-  if ('d' in input) return { ...input, base: base(input.d) } as ActInput;
+  if ('days' in input) return { ...input, days: input.days.map((x) => ({ d: x.d, base: x.base ?? base(x.d) })) } as ActInput;
+  if ('d' in input) return { ...input, base: input.base ?? base(input.d) } as ActInput;
   return input;
 }
+
+/** An undo's acts pinned to the bases its change's answer left (`rows`): each day at its first act in the plan, so a
+ *  change by the other member since is a 409 stale, never silently undone over (a later act on a day the plan already
+ *  touched goes with the base the earlier one leaves: withBase). */
+export function pinBases(plan: readonly ActInput[], rows: readonly DayRow[]): ActInput[] {
+  const seen = new Set<Day>();
+  const pin = (d: Day) => (seen.has(d) ? undefined : (seen.add(d), rows.find((r) => r.day === d)?.base));
+  return plan.map((p) => {
+    if ('days' in p) return { ...p, days: p.days.map((x) => ((b) => (b === undefined ? { d: x.d } : { d: x.d, base: b }))(pin(x.d))) } as ActInput;
+    if ('d' in p) return ((b) => (b === undefined ? p : { ...p, base: b }))(pin(p.d)) as ActInput;
+    return p;
+  });
+}
+/** An act's pinned bases dropped (a retry after a refusal goes with the bases the page now shows). */
+export const unpin = (p: ActInput): ActInput =>
+  ('days' in p ? { ...p, days: p.days.map((x) => ({ d: x.d })) } : 'd' in p ? (({ base: _b, ...rest }) => rest)(p as { base?: string }) : p) as ActInput;
 
 /** The days a poll's answer changed under the page (their base moved): highlighted a moment. */
 export const movedDays = (was: readonly DayRow[], now: readonly DayRow[]): Day[] =>

@@ -1,7 +1,7 @@
 // ジム's calendar model (calendar.ts): a month's weeks and each cell (the 4-day default, the fills, the marks, the
 // words), the slot picker's rules, the ⏳ dates and times allowed, the optimistic rows, the undo of a change and a bulk act.
 import { describe, expect, it } from 'vitest';
-import { GYM_IDS, bulkAct, changeLine, fromDates, gymAct, gymName, gymWhat, isUnset, fromText, fromTimes, movedDays, pickSlot, predict, predictAll, slotCount, SLOTS, undoActs, laterNote, monthCells, pickedDays, withBase, type SlotPick } from './calendar.ts';
+import { GYM_IDS, bulkAct, pinBases, unpin, changeLine, fromDates, gymAct, gymName, gymWhat, isUnset, fromText, fromTimes, movedDays, pickSlot, predict, predictAll, slotCount, SLOTS, undoActs, laterNote, monthCells, pickedDays, withBase, type SlotPick } from './calendar.ts';
 import { addDays, at, fromRefusal, type DayRow } from './contract.ts';
 
 /** Today: Thursday 2026-11-12, noon in Tokyo. */
@@ -206,7 +206,7 @@ describe('undo', () => {
 
   it('a bulk act: bulk where the days share one', () => {
     const was = rows({ 6: { rule: 'any', resettable: true } });
-    const done = after(was, bulkAct('skip', [day(5), day(6), day(7), day(8)], was));
+    const done = after(was, bulkAct('skip', [day(5), day(6), day(7), day(8)]));
     expect(undoActs(was, done, 4)).toEqual([{ a: 'reset', days: [{ d: day(5) }, { d: day(7) }, { d: day(8) }] }, { a: 'any', d: day(6) }]);
     expect(undoActs(was, was, 4)).toEqual([]);
   });
@@ -217,7 +217,10 @@ describe('bases', () => {
     // a pick the rows no longer have (passed overnight) is dropped before the act, and from the count
     const picks = pickedDays(rows(), new Set([day(4), day(-1), day(3)]));
     expect(picks).toEqual([day(3), day(4)]);
-    expect(bulkAct('range', picks, rows(), ['18:00', '19:00'])).toEqual({ a: 'range', s: '18:00', e: '19:00', days: [{ d: day(3), base: 'b3' }, { d: day(4), base: 'b4' }] });
+    expect(bulkAct('range', picks, ['18:00', '19:00'])).toEqual({ a: 'range', s: '18:00', e: '19:00', days: [{ d: day(3) }, { d: day(4) }] });
+    expect(withBase(bulkAct('range', picks, ['18:00', '19:00']), rows())).toEqual({ a: 'range', s: '18:00', e: '19:00', days: [{ d: day(3), base: 'b3' }, { d: day(4), base: 'b4' }] });
+    // a base already on an act is kept (an undo's, pinned to its change's answer)
+    expect(withBase({ a: 'unset', days: [{ d: day(3), base: 'old' }, { d: day(4) }] }, rows())).toEqual({ a: 'unset', days: [{ d: day(3), base: 'old' }, { d: day(4), base: 'b4' }] });
     expect(withBase({ a: 'any', d: day(2) }, rows())).toEqual({ a: 'any', d: day(2), base: 'b2' });
     expect(withBase({ a: 'reset', days: [{ d: day(1) }] }, rows())).toEqual({ a: 'reset', days: [{ d: day(1), base: 'b1' }] });
     expect(withBase({ a: 'interval', m: 30 }, rows())).toEqual({ a: 'interval', m: 30 });
@@ -259,6 +262,21 @@ describe('the day\'s gym (v2: 名古屋・千種店 Aブース a day at a time)'
     expect([unset.rule, unset.from, unset.gym]).toEqual([null, withFrom[8].from, 'chikusa']);
     // a home row without a gym stays without one (an older Worker's)
     expect('gym' in predictAll(rows(), { a: 'any', d: day(1) }, 4)[1]).toBe(false);
+  });
+  it('pinBases: an undo goes with its change\'s answer\'s bases, each day at its first act (V2-04: the other member\'s change since is a 409)', () => {
+    const answered = rows({ 5: { base: 'n5' }, 6: { base: 'n6' } });
+    const plan = pinBases([{ a: 'gym', gym: 'togoshi', days: [{ d: day(5) }, { d: day(6) }] }, { a: 'unset', days: [{ d: day(5) }] }, { a: 'interval', m: 30 }], answered);
+    expect(plan).toEqual([
+      { a: 'gym', gym: 'togoshi', days: [{ d: day(5), base: 'n5' }, { d: day(6), base: 'n6' }] },
+      { a: 'unset', days: [{ d: day(5) }] }, // (after the gym act: the base it leaves, attached when it goes out)
+      { a: 'interval', m: 30 }
+    ]);
+    // the other member set day 5 since (a poll moved its base): the pinned base goes out, not the page's new one
+    expect(withBase(plan[0], rows({ 5: { base: 'theirs' } }))).toEqual(plan[0]);
+    expect(pinBases([{ a: 'unfrom', d: day(2) }], answered)).toEqual([{ a: 'unfrom', d: day(2), base: 'b2' }]);
+    // a retry after a refusal: unpinned, the page's bases then
+    expect(unpin(plan[0])).toEqual({ a: 'gym', gym: 'togoshi', days: [{ d: day(5) }, { d: day(6) }] });
+    expect(unpin({ a: 'unfrom', d: day(2), base: 'b2' })).toEqual({ a: 'unfrom', d: day(2) });
   });
   it('withBase: the gym act carries each day\'s base', () => {
     expect(withBase({ a: 'gym', days: [{ d: day(2) }], gym: 'chikusa', fill: true }, rows())).toEqual({ a: 'gym', days: [{ d: day(2), base: 'b2' }], gym: 'chikusa', fill: true });

@@ -94,6 +94,26 @@ test('ふだんに戻す keeps the gym (ジムはそのまま); 戸越銀座 bri
   await expect.poll(() => fill(cell(d))).toBe('none');
 });
 
+test('V2-04: 取り消す after the other member set the filled day (seen by a poll) is a 409, never a clear of their window', async ({ page, context }) => {
+  const d = '2026-12-22';
+  const { gym, cell, editor } = await phone(page, context);
+  await cell(d).click();
+  await editor.locator('[data-gym-at="chikusa"]').click();
+  await expect.poll(() => fill(cell(d))).toBe('any'); // filled: 終日
+  await navBack(page);
+  gym.lineTap(d, ['10:00', '12:00']); // B's window, after A's change
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // A's page reads it
+  await expect.poll(() => fill(cell(d))).toBe('range');
+  const sent = gym.acts.length;
+  await page.locator('.banner').getByRole('button', { name: '取り消す' }).click();
+  // the undo's first act goes with the base A's change left: stale, nothing undone, B's window kept
+  await expect.poll(() => gym.acts.length).toBeGreaterThan(sent);
+  expect(gym.acts[sent]).toMatchObject({ a: 'gym', gym: 'togoshi', days: [{ d, base: 'v1' }] });
+  await expect(page.locator('.banner')).toContainText('取り消せませんでした');
+  expect(gym.acts.length).toBe(sent + 1);
+  await expect.poll(() => fill(cell(d))).toBe('range');
+  await expect(cell(d)).toHaveAttribute('data-gym', 'chikusa');
+});
 test('a day’s gym changed by the other member meanwhile: 409 stale shows theirs', async ({ page, context }) => {
   const d = '2026-12-22';
   const { gym, cell, editor } = await phone(page, context);
