@@ -220,6 +220,8 @@ describe('a hairstyle\'s colour (player3d.ts)', () => {
     const hair = meshMats(p.group).filter((m) => /^mHair/.test(m.name)) as MeshLambertMaterial[];
     expect(hair.map((m) => m.name).sort()).toEqual(['mHair', 'mHairSkin']);
     for (const m of hair) expect(m.color.getHexString(), m.name).toBe(new Color('#2f241d').getHexString());
+    // (drawn a hair in front of the scalp it lies on: a buzz cut's shell, PlayerHair31's, never z-fights the skin)
+    for (const m of hair) expect([m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits], m.name).toEqual([true, -1, -1]);
     p.dispose();
   });
 });

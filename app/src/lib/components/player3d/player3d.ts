@@ -417,6 +417,11 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
         // alpha says, the forehead strip under the bangs, the partings): the GLBs' skin tag and that alpha are the
         // conversion's mistake (the whole layer skin-coloured, a second hairstyle under the hair), till it's baked again
         mat = partMaterial(n, s.map, {}, hair);
+        // (a hair in front of the scalp it lies on: PlayerHair31's buzz-cut shell all but touches the head's skin, and
+        // the two interleaved in patches, the more so far off on the island)
+        mat.polygonOffset = true;
+        mat.polygonOffsetFactor = -1;
+        mat.polygonOffsetUnits = -1;
       } else {
         const spec: TexSpec = item.tex[n] ?? Object.values(item.tex)[0] ?? {};
         const map = spec.file ? await tex(texFile(spec, T)!, dir) : null;
