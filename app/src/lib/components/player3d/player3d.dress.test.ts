@@ -2,7 +2,7 @@
 // (each file's bytes its index in the table's files), the GLB parser and the texture loader answering with tiny skinned
 // models and plain textures, the animator and the face tuning stubbed (no WebGL, no real fetch).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Bone, BufferAttribute, BufferGeometry, Group, Material, MeshStandardMaterial, Skeleton, SkinnedMesh, Texture, type Object3D } from 'three';
+import { Bone, BufferAttribute, BufferGeometry, Color, Group, Material, MeshLambertMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh, Texture, type Object3D } from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DEFAULT_LOOKS, type PlayerLook } from '#lib/contract/look.ts';
 import { PARTS } from './parts.ts';
@@ -188,6 +188,26 @@ describe('a player dressed as it goes (player3d.ts)', () => {
     expect(texStats().cached).toBe(cached0);
     p.dispose();
     expect(texStats()).toEqual({ held: 0, refs: 0, cached: 0 });
+  });
+});
+
+describe('a hairstyle\'s colour (player3d.ts)', () => {
+  // (one no other test wears: the GLB cache's copy is this test's)
+  const HS = 'PlayerHair32';
+  it('every material of it takes the hair colour, its mHairSkin too (an undercut, cornrows: never the skin\'s)', async () => {
+    const parse = vi.mocked(GLTFLoader.prototype.parseAsync).getMockImplementation()!;
+    vi.mocked(GLTFLoader.prototype.parseAsync).mockImplementation(async function (this: GLTFLoader, b, path) {
+      if (!pathOf(b as ArrayBuffer).includes(`mesh/${HS}.glb`)) return parse.call(this, b, path);
+      // (as the GLB has it: the conversion's skin tag on mHairSkin)
+      const g = model(['mHair', 'mHairSkin']);
+      g.scene.traverse((n) => (n as SkinnedMesh).isSkinnedMesh && (((n as SkinnedMesh).material as Material).userData = { tint: /Skin$/.test(((n as SkinnedMesh).material as Material).name) ? 'skin' : 'hair' }));
+      return g;
+    });
+    const p = await createPlayer('t', { ...A, hair: HS, hairColor: '#2f241d', skin: '#f5d0b0' }, '/r');
+    const hair = meshMats(p.group).filter((m) => /^mHair/.test(m.name)) as MeshLambertMaterial[];
+    expect(hair.map((m) => m.name).sort()).toEqual(['mHair', 'mHairSkin']);
+    for (const m of hair) expect(m.color.getHexString(), m.name).toBe(new Color('#2f241d').getHexString());
+    p.dispose();
   });
 });
 

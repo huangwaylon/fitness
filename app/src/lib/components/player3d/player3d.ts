@@ -412,9 +412,11 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
       const s = m.material as MeshStandardMaterial, n = s.name;
       let mat: MeshLambertMaterial;
       if (!item) {
-        // a hairstyle: its greyscale texture in its mesh, tinted (its skin parts with the skin's)
-        const t = (s.userData?.tint as 'hair' | 'skin' | undefined) ?? (/HairSkin$/.test(n) ? 'skin' : 'hair');
-        mat = partMaterial(n, s.map, {}, t === 'skin' ? skin : hair);
+        // a hairstyle: its greyscale texture in its mesh, every material the hair's colour. Its mHairSkin too (an
+        // undercut's sides and nape, cornrows, buns: NH's stubble grey × the hair colour, skin only where its albedo's
+        // alpha says, the forehead strip under the bangs, the partings): the GLBs' skin tag and that alpha are the
+        // conversion's mistake (the whole layer skin-coloured, a second hairstyle under the hair), till it's baked again
+        mat = partMaterial(n, s.map, {}, hair);
       } else {
         const spec: TexSpec = item.tex[n] ?? Object.values(item.tex)[0] ?? {};
         const map = spec.file ? await tex(texFile(spec, T)!, dir) : null;

@@ -1,8 +1,9 @@
 // @ts-nocheck -- check.ts's page: the app's createPlayer on a plain stage.
 import * as THREE from 'three';
-import { createPlayer } from '/lib/components/player3d/player3d.ts';
-import { DEFAULT_LOOKS } from '/lib/contract/look.ts';
-import { portrait } from '/lib/components/player3d/portrait.ts';
+import { createPlayer } from '/src/lib/components/player3d/player3d.ts';
+import { DEFAULT_LOOKS } from '/src/lib/contract/look.ts';
+import { portrait } from '/src/lib/components/player3d/portrait.ts';
+import PARTS from '/src/lib/components/player3d/parts.json';
 
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.setSize(900, 900);
@@ -72,5 +73,32 @@ window.run = async () => {
   }
   out.sheet = c.toDataURL('image/png');
   return out;
+};
+/** Every hairstyle on A's look (its colour, its skin: or `over`), each from the front, the side and the back, on one
+ *  sheet a row a style (check.ts --hair): the hair's every material in its colour, the skin only where none is. */
+window.hairs = async (over = {}) => {
+  const T = PARTS;
+  const ids = Object.keys(T.hair).sort();
+  const look = { ...DEFAULT_LOOKS.A, ...over };
+  const a = await createPlayer('A', look, '/room/player', 1);
+  scene.add(a.group);
+  a.step(0); a.step(1000);
+  const W = 200, cols = 6, views = [0, -1.2, Math.PI - 0.6];
+  const c = document.createElement('canvas'); c.width = W * cols; c.height = W * Math.ceil((ids.length * views.length) / cols);
+  const g = c.getContext('2d');
+  let i = 0;
+  for (const id of ids) {
+    await a.dress({ ...look, hair: id });
+    a.step(2000);
+    for (const yaw of views) {
+      const im = new Image(); im.src = shot(70, 150, 0, yaw); await im.decode();
+      const x = (i % cols) * W, y = Math.floor(i / cols) * W;
+      g.drawImage(im, x, y, W, W);
+      g.fillStyle = '#000'; g.font = '13px sans-serif'; g.fillText(id.replace('PlayerHair', ''), x + 6, y + 16);
+      i++;
+    }
+  }
+  scene.remove(a.group);
+  return { hairs: c.toDataURL('image/png') };
 };
 window.ready = true;
