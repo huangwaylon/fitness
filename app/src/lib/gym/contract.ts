@@ -42,7 +42,7 @@ export const SLOT_MINUTES = 30;
 /** The last slot's start: a ⏰ starts by then, and a ⏳ is before it. */
 export const LAST_START = '21:30';
 /** The gym's booking page (hacomono: ELEMENT 戸越銀座店's schedule; the bot's Referer too): where a slot is booked. LINE's
- *  alert and 🔎 end with it, the app's いま空いている枠 opens it. */
+ *  alert and 🔎 end with it, the app's いま空いている枠 opens it (through GYMS.togoshi.book). @public (gym/src) */
 export const BOOK_URL = 'https://element-gym.hacomono.jp/reserve/schedule/56/44/';
 /** How far ahead a day can be set, today included (the gym publishes about 4 weeks ahead). */
 export const DAYS_SHOWN = 25;

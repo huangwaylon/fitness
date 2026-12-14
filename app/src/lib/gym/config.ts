@@ -10,9 +10,9 @@ import { isNum, isRec, isText } from '#lib/contract/guards.ts';
 import { GYM_URL } from './status.ts';
 import { takeEarly } from './early.ts';
 import {
-  CHANGE_KINDS,
-  INTERVALS, at, isDay, isSlotClock,
-  type ActInput, type Change, type ChangeKind, type DayRow, type GymConfig, type OpenSlot, type Rule, type StatusDay
+  AWAY_GYMS, AWAY_KINDS, CHANGE_KINDS, GYMS,
+  INTERVALS, at, isClock, isDay, isSlotClock,
+  type ActInput, type Away, type AwayGym, type AwayKind, type Change, type ChangeKind, type DayRow, type GymConfig, type GymId, type LessonKind, type OpenSlot, type Rule, type StatusDay
 } from './contract.ts';
 
 export type { GymConfig };
@@ -22,11 +22,18 @@ const optStr = (x: unknown): string | null | undefined => (x === null ? null : s
 const optNum = (x: unknown): number | null | undefined => (x === null || x === undefined ? null : isNum(x) ? x : undefined);
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+const isGym = (x: unknown): x is GymId => typeof x === 'string' && Object.hasOwn(GYMS, x);
+const LESSON_KINDS: readonly LessonKind[] = ['weight', 'pilates', 'both', 'other'];
+/** An away period, or null when there's none or it's garbled (read as none: every day at home). */
+function parseAway(x: unknown): Away | null {
+  if (!isRec(x) || !(AWAY_GYMS as readonly unknown[]).includes(x.gym) || !isDay(x.from) || !isDay(x.to) || !(AWAY_KINDS as readonly unknown[]).includes(x.kind)) return null;
+  return { gym: x.gym as AwayGym, from: x.from, to: x.to, kind: x.kind as AwayKind };
+}
 function parseDay(x: unknown): StatusDay | null {
   if (!isRec(x) || !isDay(x.day) || !str(x.date) || !str(x.rule)) return null;
   const from = optStr(x.from ?? null);
   const soft = x.soft ?? false;
-  return from === undefined || typeof soft !== 'boolean' ? null : { day: x.day, date: x.date, rule: x.rule, from, soft };
+  return from === undefined || typeof soft !== 'boolean' ? null : { day: x.day, date: x.date, rule: x.rule, from, soft, ...(isGym(x.gym) ? { gym: x.gym } : {}) };
 }
 
 function parseRule(x: unknown): Rule | null | undefined {
@@ -39,7 +46,7 @@ function parseRow(x: unknown): DayRow | null {
   const rule = parseRule(x.rule);
   const from = optNum(x.from);
   if (rule === undefined || from === undefined || !x.announced.every((c) => typeof c === 'string' && CLOCK.test(c))) return null;
-  return { day: x.day, rule, usual: x.usual, weekend: x.weekend === true, from, announced: [...(x.announced as string[])], resettable: x.resettable, base: x.base.slice(0, 12) };
+  return { day: x.day, rule, usual: x.usual, weekend: x.weekend === true, from, announced: [...(x.announced as string[])], resettable: x.resettable, base: x.base.slice(0, 12), ...(isGym(x.gym) ? { gym: x.gym } : {}) };
 }
 
 /** A change, or null when garbled (left out). */
@@ -48,15 +55,23 @@ function parseChange(x: unknown): Change | null {
   if (x.d !== null && !isDay(x.d)) return null;
   return {
     t: x.t, by: x.by, who: x.who.slice(0, 40), a: x.a as ChangeKind, d: x.d as string | null, text: x.text,
-    ...(isSlotClock(x.s) && isSlotClock(x.e) ? { s: x.s, e: x.e } : {}), ...(isNum(x.at) ? { at: x.at } : {}), ...(isNum(x.m) ? { m: x.m } : {})
+    ...(isSlotClock(x.s) && isSlotClock(x.e) ? { s: x.s, e: x.e } : {}), ...(isNum(x.at) ? { at: x.at } : {}), ...(isNum(x.m) ? { m: x.m } : {}),
+    ...((a) => (a ? { away: a } : {}))(parseAway(x.away))
   };
 }
 
 /** Open slots (🔎's, the config's `open`): the readable ones, at most 100. */
 function parseSlots(x: unknown): OpenSlot[] {
   if (!Array.isArray(x)) return [];
-  return x.filter((s): s is OpenSlot => isRec(s) && isDay(s.day) && isSlotClock(s.start) && isSlotClock(s.end) && Array.isArray(s.programs)).slice(0, 100)
-    .map((s) => ({ day: s.day, start: s.start, end: s.end, programs: s.programs.filter((p) => p === 'training' || p === 'pilates') }));
+  // (the away gym's lessons start on the quarter hour: any clock there; the home gym's are on the half hour)
+  return x.filter((s): s is OpenSlot => {
+    if (!isRec(s) || !isDay(s.day) || !Array.isArray(s.programs)) return false;
+    const clock = s.gym === 'chikusa' ? isClock : isSlotClock;
+    return clock(s.start) && clock(s.end);
+  }).slice(0, 100).map((s) => ({
+    day: s.day, start: s.start, end: s.end, programs: s.programs.filter((p) => p === 'training' || p === 'pilates'),
+    ...(isGym(s.gym) ? { gym: s.gym } : {}), ...((LESSON_KINDS as readonly unknown[]).includes(s.kind) ? { kind: s.kind as LessonKind } : {})
+  }));
 }
 
 /** A /gym/config answer as the page reads it, or null when it isn't one (another version, a proxy's page, garbage, an
@@ -76,7 +91,7 @@ export function parseConfig(x: unknown): GymConfig | null {
     intervalMin: x.intervalMin, lastCheck, nextCheck, rows: rows as DayRow[], defaultDays: isNum(x.defaultDays) ? x.defaultDays : 4,
     intervals: intervals.length ? intervals : [...INTERVALS], checkReadyAt, checking: x.checking === true,
     changes: Array.isArray(x.changes) ? x.changes.slice(0, 20).map(parseChange).filter((c): c is Change => c !== null) : [],
-    open: parseSlots(x.open), openAt: optNum(x.openAt) ?? null
+    open: parseSlots(x.open), openAt: optNum(x.openAt) ?? null, away: parseAway(x.away), ...(typeof x.awayBase === 'string' ? { awayBase: x.awayBase.slice(0, 40) } : {})
   };
 }
 

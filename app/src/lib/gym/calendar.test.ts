@@ -1,7 +1,7 @@
 // ジム's calendar model (calendar.ts): a month's weeks and each cell (the 4-day default, the fills, the marks, the
 // words), the slot picker's rules, the ⏳ dates and times allowed, the optimistic rows, the undo of a change and a bulk act.
 import { describe, expect, it } from 'vitest';
-import { bulkAct, changeLine, fromDates, isUnset, fromText, fromTimes, movedDays, pickSlot, predict, predictAll, slotCount, SLOTS, undoActs, laterNote, monthCells, pickedDays, withBase, type SlotPick } from './calendar.ts';
+import { awayPeriod, bulkAct, changeLine, fromDates, gymName, isUnset, fromText, fromTimes, movedDays, pickSlot, predict, predictAll, predictAway, slotCount, SLOTS, undoActs, laterNote, monthCells, pickedDays, withBase, type SlotPick } from './calendar.ts';
 import { addDays, at, fromRefusal, type DayRow } from './contract.ts';
 
 /** Today: Thursday 2026-11-12, noon in Tokyo. */
@@ -225,5 +225,37 @@ describe('bases', () => {
 
   it('a poll’s moved days are those whose base changed', () => {
     expect(movedDays(rows(), rows({ 3: { base: 'zz' }, 8: { base: 'yy' } }))).toEqual([day(3), day(8)]);
+  });
+});
+
+describe('the away gym (名古屋・千種店 Aブース)', () => {
+  const away = { gym: 'chikusa', from: day(2), to: day(4), kind: 'any' } as const;
+  it('an away day\'s cell: its gym (the 名古屋 tag), said in its name; the home gym\'s days none', () => {
+    const r = rows();
+    for (const i of [2, 3, 4]) r[i] = { ...r[i], gym: 'chikusa' };
+    r[1] = { ...r[1], gym: 'togoshi' };
+    const cells = live(r);
+    expect(cells.filter((c) => c.gym).map((c) => c.date)).toEqual([day(2), day(3), day(4)]);
+    expect(cells.find((c) => c.date === day(1))!.gym).toBeNull();
+    expect(cells.find((c) => c.date === day(3))!.label).toContain('名古屋・千種店で確認');
+  });
+  it('predictAway: the period set or cleared, each day\'s gym with it', () => {
+    const set = predictAway(rows(), { a: 'away', ...away });
+    expect(set.away).toEqual(away);
+    expect(set.rows.map((r) => r.gym).slice(0, 6)).toEqual(['togoshi', 'togoshi', 'chikusa', 'chikusa', 'chikusa', 'togoshi']);
+    const back = predictAway(set.rows, { a: 'away', clear: true });
+    expect(back.away).toBeNull();
+    expect(back.rows.every((r) => r.gym === 'togoshi')).toBe(true);
+  });
+  it('withBase: the away act carries the config\'s awayBase (none from an older Worker: sent without)', () => {
+    expect(withBase({ a: 'away', ...away }, rows(), 'ab7')).toEqual({ a: 'away', ...away, base: 'ab7' });
+    expect(withBase({ a: 'away', clear: true }, rows(), undefined)).toEqual({ a: 'away', clear: true });
+  });
+  it('the words: the whole gym name, the period, the change list\'s line', () => {
+    expect(gymName('chikusa')).toBe('名古屋・千種店 Aブース');
+    expect(gymName('togoshi')).toBe('ELEMENT 戸越銀座店');
+    expect(awayPeriod({ from: '2026-12-19', to: '2026-12-27' })).toBe('12/19（土）〜12/27（日）');
+    expect(changeLine({ t: 0, by: 'A', who: 'ウェイ', a: 'away', d: null, text: '', away: { gym: 'chikusa', from: '2026-12-19', to: '2026-12-27', kind: 'any' } })).toBe('12/19（土）〜12/27（日） 名古屋・千種店 Aブース');
+    expect(changeLine({ t: 0, by: 'A', who: 'ウェイ', a: 'home', d: null, text: '' })).toBe('戸越銀座に戻す');
   });
 });

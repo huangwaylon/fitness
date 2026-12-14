@@ -7,7 +7,7 @@
 import { t } from '#lib/i18n/index.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { parseConfig, postAct, type ActReply, type GymConfig } from '#lib/gym/config.ts';
-import { predictAll, withBase } from '#lib/gym/calendar.ts';
+import { predictAll, predictAway, withBase } from '#lib/gym/calendar.ts';
 import type { ActInput } from '#lib/gym/contract.ts';
 import { refresh } from './summary.svelte.ts';
 import { LIVE, localKV, readJson, remove, writeJson } from '#lib/sync/storage.ts';
@@ -49,7 +49,7 @@ export function attach(f: OnAnswer): () => void {
 }
 
 /** A config with an act predicted on it (the page shows it at once; the answer replaces it). */
-const predicted = (c: GymConfig, input: ActInput): GymConfig => ({
+const predicted = (c: GymConfig, input: ActInput): GymConfig => input.a === 'away' ? { ...c, ...predictAway(c.rows, input) } : ({
   ...c, rows: predictAll(c.rows, input, c.defaultDays),
   ...(input.a === 'pause' || input.a === 'resume' ? { paused: input.a === 'pause' } : input.a === 'interval' ? { intervalMin: input.m } : {})
 });
@@ -72,7 +72,7 @@ async function drain() {
   while (acts.queue.length && acts.confirmed) {
     const q = acts.queue[0];
     const was = acts.confirmed;
-    const r = await postAct(withBase(q.input, was.rows));
+    const r = await postAct(withBase(q.input, was.rows, was.awayBase));
     acts.answered++;
     acts.queue = acts.queue.slice(1);
     const resolve = done.shift();

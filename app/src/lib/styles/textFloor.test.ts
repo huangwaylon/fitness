@@ -10,7 +10,7 @@ const SRC = join(import.meta.dirname, '../..');
 const SMALL = /--fs-xs\b|font-size:\s*(?:1[0-2]|[0-9])(?:\.\d+)?px|font:[^;]*?\b(?:1[0-2]|[0-9])(?:\.\d+)?px\s*\//g;
 const OUT = /components\/(food|island|english|sugoroku)\//;
 const MICRO: Record<string, number> = {
-  'lib/components/bots/GymCalendar.svelte': 1,
+  'lib/components/bots/GymCalendar.svelte': 2, // (+ the away gym's day tag 名古屋, the lead's --fs-xs)
   'lib/components/bots/GymSlots.svelte': 1,
   'lib/components/bots/ItsCalendar.svelte': 1,
   'lib/components/bots/ScanStrip.svelte': 1,

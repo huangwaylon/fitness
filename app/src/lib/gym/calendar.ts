@@ -9,8 +9,8 @@ import { md } from '#lib/i18n/format.ts';
 import { monthWeeks, type MonthDay } from '#lib/contract/tokyo.ts';
 import '#lib/i18n/gym.ts';
 import {
-  CLOSES, DEFAULT_WINDOW, LAST_START, OPENS, SLOT_MINUTES, addDays, at, clockFrom, clockAt, localDateAt, fromLimit, fromRefusal, minutesOf,
-  type ActInput, type Change, type Clock, type Day, type DayAct, type DayRow, type Rule
+  CLOSES, DEFAULT_WINDOW, GYMS, HOME_GYM, LAST_START, gymOn, OPENS, SLOT_MINUTES, addDays, at, clockFrom, clockAt, localDateAt, fromLimit, fromRefusal, minutesOf,
+  type ActInput, type Away, type AwayGym, type Change, type Clock, type Day, type DayAct, type DayRow, type GymId, type Rule
 } from './contract.ts';
 
 /** A cell's fill: 終日 leaf, 時間指定 mint, ふだん mint dashed (the next DAYS_TO_CHECK weekdays), 確認しない paper, オフ
@@ -19,6 +19,8 @@ type Fill = 'any' | 'range' | 'usual' | 'none' | 'off';
 export interface Cell extends MonthDay {
   /** One of the 25 days, in the month shown (else faint or blank, inert). */
   row: DayRow | null;
+  /** The away gym checking it (its small tag: 名古屋), or null: the home gym's day. */
+  gym: AwayGym | null;
   live: boolean;
   today: boolean;
   fill: Fill;
@@ -75,6 +77,7 @@ function labelOf(row: DayRow, today: boolean): string {
   const from = fromText(row);
   if (from) parts.push(t('gym.cell.from', { time: from }));
   if (row.announced.length) parts.push(t('gym.cell.announced', { n: row.announced.length }));
+  if (row.gym && row.gym !== HOME_GYM) parts.push(t('gym.cell.away', { gym: GYMS[row.gym].label }));
   return parts.join(t('gym.cell.sep'));
 }
 
@@ -86,7 +89,7 @@ export function monthCells(rows: readonly DayRow[], month: string): Cell[][] {
   const byDay = new Map(rows.map((r) => [r.day, r]));
   return monthWeeks(month).map((w) => w.map((m): Cell => {
     const row = (m.inMonth && byDay.get(m.date)) || null;
-    const base = { ...m, row, live: !!row, today: m.date === today };
+    const base = { ...m, row, gym: row?.gym && row.gym !== HOME_GYM ? (row.gym as AwayGym) : null, live: !!row, today: m.date === today };
     if (!row) return { ...base, fill: 'none', time: null, from: false, announced: 0, label: shortDay(m.date) };
     return {
       ...base, fill: fillOf(row), time: Array.isArray(row.rule) ? [short(row.rule[0]), short(row.rule[1])] : null, from: row.from !== null,
@@ -249,8 +252,10 @@ export function bulkAct(kind: DayAct | 'range', days: readonly Day[], rows: read
   return (kind === 'range' ? { a: 'range', s: range![0], e: range![1], days: list } : { a: kind, days: list }) as ActInput;
 }
 
-/** An act with each day's current base (the page sends every act with the base of what it shows). */
-export function withBase(input: ActInput, rows: readonly DayRow[]): ActInput {
+/** An act with each day's current base (the page sends every act with the base of what it shows); the away period's
+ *  act with the config's awayBase. */
+export function withBase(input: ActInput, rows: readonly DayRow[], awayBase?: string): ActInput {
+  if (input.a === 'away') return awayBase === undefined ? input : { ...input, base: awayBase };
   const base = (d: Day) => rows.find((r) => r.day === d)?.base;
   if ('days' in input) return { ...input, days: input.days.map((x) => ({ d: x.d, base: base(x.d) })) } as ActInput;
   if ('d' in input) return { ...input, base: base(input.d) } as ActInput;
@@ -262,12 +267,25 @@ export const movedDays = (was: readonly DayRow[], now: readonly DayRow[]): Day[]
   now.filter((r) => { const w = was.find((x) => x.day === r.day); return !!w && w.base !== r.base; }).map((r) => r.day);
 
 /** What an act did, in a word (the 取り消す banner's line, the change list's). */
-function changeWhat(c: Pick<Change, 'a' | 's' | 'e' | 'at' | 'm' | 'd'>): string {
+function changeWhat(c: Pick<Change, 'a' | 's' | 'e' | 'at' | 'm' | 'd' | 'away'>): string {
   if (c.a === 'range') return longRange([c.s!, c.e!]);
   if (c.a === 'from') return t('gym.cell.from', { time: fromWords(c.d, c.at!) });
   if (c.a === 'interval') return t('gym.ctl.every', { n: c.m! });
+  if (c.a === 'away' && c.away) return `${awayPeriod(c.away)} ${gymName(c.away.gym)}`;
   return t(`gym.ch.${c.a}`);
 }
 
 /** A change list row: `11/14（金） 終日`, who and when. */
 export const changeLine = (c: Change): string => (c.d ? `${shortDay(c.d)} ${changeWhat(c)}` : changeWhat(c));
+
+// ---- the away gym ----
+
+/** A gym's whole name: 「名古屋・千種店 Aブース」, 「ELEMENT 戸越銀座店」. */
+export const gymName = (g: GymId): string => (GYMS[g].booth ? `${GYMS[g].label} ${GYMS[g].booth}` : GYMS[g].label);
+/** An away period's days: 「12/19（土）〜12/27（日）」. */
+export const awayPeriod = (a: Pick<Away, 'from' | 'to'>): string => `${shortDay(a.from)}〜${shortDay(a.to)}`;
+/** An away act predicted (the page shows it at once; the answer replaces it): the period, and each day's gym. */
+export function predictAway(rows: readonly DayRow[], input: Extract<ActInput, { a: 'away' }>): { away: Away | null; rows: DayRow[] } {
+  const away = 'clear' in input ? null : { gym: input.gym, from: input.from, to: input.to, kind: input.kind };
+  return { away, rows: rows.map((r) => ({ ...r, gym: gymOn(away, r.day) })) };
+}

@@ -19,14 +19,20 @@ export type { Check, GymStatus };
 /** The Worker's origin; VITE_GYM_URL overrides it (empty = ボット's ジム tab hidden). vite.config.ts's CSP allows it. */
 export const GYM_URL: string = (import.meta.env?.VITE_GYM_URL as string | undefined) ?? GYM_ORIGIN;
 
-const PROGRAMS = ['training', 'pilates'] as const;
+/** A check's parts: 戸越銀座's two programs and the away gym's one lessons call (each there only when fetched). */
+const PARTS = ['training', 'pilates', 'lessons'] as const;
+type Part = (typeof PARTS)[number];
+/** The parts a check fetched, in order. */
+const partsOf = (c: Check): Part[] => PARTS.filter((p) => c.r?.[p] !== undefined);
 
 /** At most this many checks read (the Worker keeps 150). */
 const CHECKS_MAX = 200;
 
 function parseCheck(x: unknown): Check | null {
   if (!isRec(x) || numOrNull(x.t) === null || (x.by !== 'alarm' && x.by !== 'tap')) return null;
-  const r = isRec(x.r) && PROGRAMS.every((p) => OUTCOMES.includes((x.r as Record<string, Outcome>)[p])) ? (x.r as Check['r']) : undefined;
+  // (each part optional: an away-only check has lessons alone; one at least, each a known outcome)
+  const rr = isRec(x.r) ? (x.r as Record<string, unknown>) : null;
+  const r = rr && PARTS.some((p) => rr[p] !== undefined) && PARTS.every((p) => rr[p] === undefined || OUTCOMES.includes(rr[p] as Outcome)) ? (rr as Check['r']) : undefined;
   if (x.idle !== true && !r) return null;
   const push = (['none', 'ok', 'held', 'failed'] as const).find((p) => p === x.push) ?? 'none';
   return { t: x.t as number, by: x.by, ms: numOrNull(x.ms) ?? 0, ...(x.idle === true ? { idle: true } : { r }), open: numOrNull(x.open) ?? 0, fresh: numOrNull(x.fresh) ?? 0, push };
@@ -141,19 +147,19 @@ export function factRows(s: GymStatus, now: number): Fact[] {
 /** The strip's cells: 24 intervals (15 minutes: 6 hours). */
 const CELLS = 24;
 
-const outcome = (c: Check, p: (typeof PROGRAMS)[number]): string =>
-  c.r![p] === 'ok' ? `${t(`gym.prog.${p}`)}○` : `${t(`gym.prog.${p}`)}✕（${t(`gym.outcome.${c.r![p]}`)}）`;
+const outcome = (c: Check, p: Part): string =>
+  c.r![p] === 'ok' ? `${t(`gym.part.${p}`)}○` : `${t(`gym.part.${p}`)}✕（${t(`gym.outcome.${c.r![p]}`)}）`;
 
 /** A check's part of its cell's line: 「14:15 · トレーニング○ ピラティス○ · 空き2」, 手動 for a 🔎, what failed in words,
  *  a failed push; an alarm with no day to check: 「14:15 · 確認する日なし」. */
 function checkText(c: Check): string {
   const when = c.by === 'tap' ? `${clockAt(c.t)} ${t('gym.by.tap')}` : clockAt(c.t);
   if (!c.r) return [when, t('gym.strip.idle')].join(' · ');
-  return [when, PROGRAMS.map((p) => outcome(c, p)).join(' '), ...(c.open > 0 ? [t('gym.strip.open', { n: c.open })] : []), ...(c.push === 'failed' ? [t('gym.pushFailed')] : [])].join(' · ');
+  return [when, partsOf(c).map((p) => outcome(c, p)).join(' '), ...(c.open > 0 ? [t('gym.strip.open', { n: c.open })] : []), ...(c.push === 'failed' ? [t('gym.pushFailed')] : [])].join(' · ');
 }
 
-const failed = (c: Check): boolean => !!c.r && PROGRAMS.some((p) => c.r![p] !== 'ok');
-const allFailed = (c: Check): boolean => !!c.r && PROGRAMS.every((p) => c.r![p] !== 'ok');
+const failed = (c: Check): boolean => !!c.r && partsOf(c).some((p) => c.r![p] !== 'ok');
+const allFailed = (c: Check): boolean => !!c.r && partsOf(c).every((p) => c.r![p] !== 'ok');
 
 /** The last 24 intervals (`intervalMin`; 15 min: 6 hours), oldest first, a cell each, the checks in turn (lib/strip.ts
  *  chain: a check's jitter leaves no false gap); fail when both programs failed, warn when one did, else avail when a

@@ -11,10 +11,10 @@
   import { driver } from '#lib/gym/bot.ts';
   import { fetchConfig, openAt, postAct, settle, type GymConfig } from '#lib/gym/config.ts';
   import { linkKey } from '#lib/gym/linkKey.ts';
-  import { bulkAct, changeLine, fromWords, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
+  import { awayPeriod, bulkAct, changeLine, fromWords, gymName, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
   import { twoMonths } from '#lib/time/dates.ts';
   import { monthLabel } from '#lib/i18n/month.ts';
-  import { BOOK_URL, at, type ActInput, type Clock, type Day, type DayAct } from '#lib/gym/contract.ts';
+  import { GYMS, HOME_GYM, at, type ActInput, type Clock, type Day, type DayAct, type GymId, type OpenSlot } from '#lib/gym/contract.ts';
   import { shortDay, timeOf } from '#lib/i18n/when.ts';
   import Sheet from '../ui/Sheet.svelte';
   import ConfirmSheet from '../ui/ConfirmSheet.svelte';
@@ -27,6 +27,7 @@
   import MonthSwitch from './MonthSwitch.svelte';
   import { monthPick } from './monthPick.svelte.ts';
   import GymDayEditor from './GymDayEditor.svelte';
+  import GymAwayEditor from './GymAwayEditor.svelte';
   import GymSlots from './GymSlots.svelte';
   import { useBot } from './useBot.svelte.ts';
   import { acts, attach, send as sendAct, shownConfig } from './gymActs.svelte.ts';
@@ -61,6 +62,7 @@
   let flash = $state<ReadonlySet<Day>>(new Set());
   let editDay = $state<Day | null>(null);
   let editOpen = $state(false);
+  let awayOpen = $state(false);
   let selecting = $state(false);
   let selected = $state<ReadonlySet<Day>>(new Set());
   let askStop = $state(false);
@@ -147,6 +149,14 @@
   const picked = $derived(cfg ? pickedDays(cfg.rows, selected) : []);
   /** いま空いている枠: the slots not started by this minute. */
   const open = $derived(cfg ? openAt(cfg, nowMs) : []);
+  /** The gyms いま空いている枠 spans, in order (home first): one 予約ページ each. */
+  const openGyms = $derived([...new Set(open.map((s) => s.gym ?? HOME_GYM))].sort((a, b) => (a === HOME_GYM ? -1 : b === HOME_GYM ? 1 : 0)));
+  /** A slot's small line: what it is (the away gym's lesson kind, else the home gym's programs), and where when away. */
+  const slotWhat = (s: OpenSlot): string => {
+    const what = s.kind ? t(`gym.lesson.${s.kind}`) : s.programs.map((p) => t(`gym.prog.${p}`)).join(' · ');
+    return s.gym && s.gym !== HOME_GYM ? `${what} · ${t('gym.open.where', { gym: GYMS[s.gym].label })}` : what;
+  };
+  const bookLabel = (g: GymId): string => (openGyms.length > 1 ? t('gym.open.bookAt', { gym: GYMS[g].label }) : t('gym.open.book'));
   const selAnnounced = $derived(cfg ? cfg.rows.filter((r) => selected.has(r.day)).reduce((n, r) => n + r.announced.length, 0) : 0);
   const intervals = $derived((cfg?.intervals ?? []).map((m) => ({ id: String(m), label: t('gym.ctl.every', { n: m }) })));
 
@@ -154,7 +164,7 @@
   function whatOf(input: ActInput): string {
     if (input.a === 'interval') return t('gym.ctl.every', { n: input.m });
     if (input.a === 'pause' || input.a === 'resume' || input.a === 'check') return input.a === 'check' ? '' : t(`gym.ch.${input.a}`);
-    if (input.a === 'away') return ''; // (the away period's words: fitness-9f's UI)
+    if (input.a === 'away') return 'clear' in input ? t('gym.ch.home') : t('gym.toast.away', { period: awayPeriod(input), gym: gymName(input.gym) });
     const what = input.a === 'range' ? longRange([input.s, input.e])
       : input.a === 'from' ? t('gym.cell.from', { time: fromWords(input.d, typeof input.at === 'number' ? input.at : at(input.d, input.at)) }) : t(`gym.ch.${input.a}`);
     return 'days' in input ? what : `${shortDay(input.d)} ${what}`;
@@ -164,6 +174,7 @@
   function undoSetting(input: ActInput, was: GymConfig): ActInput | null {
     if (input.a === 'interval') return { a: 'interval', m: was.intervalMin };
     if (input.a === 'pause' || input.a === 'resume') return { a: was.paused ? 'pause' : 'resume' };
+    if (input.a === 'away') return was.away ? { a: 'away', ...was.away } : { a: 'away', clear: true };
     return null;
   }
 
@@ -337,7 +348,7 @@
   {:else if result}
     <p class="rline" class:bad={result.bad} role="status" data-gym-result>{result.text}{#if wait > 0 && !result.bad}<span data-gym-wait> · {t('gym.result.next', { s: wait })}</span>{/if}</p>
   {/if}
-  {#if !editOpen}{@render noteRow()}{/if}
+  {#if !editOpen && !awayOpen}{@render noteRow()}{/if}
 {/snippet}
 
 <!-- アプリで変更: the last ones, one a day, at the bottom of くわしく -->
@@ -352,7 +363,7 @@
 <BotPage attr="gym" busy={poll.loading} {bot} onretry={() => void poll.refresh()} {verdict} vid={data?.verdict}
   head={{ title: t('gym.head'), bot: t('bots.gym'), jump: onjobs }}
   rootAttr={{ 'data-config': cfgLoading ? 'loading' : cfgState }} menu={cfg ? { label: t('gym.menu.label'), onopen: () => (menuOpen = true) } : null}
-  note={result || checking || cfg?.checking || (note && !editOpen) ? answer : undefined}
+  note={result || checking || cfg?.checking || (note && !editOpen && !awayOpen) ? answer : undefined}
   attention={reasons.length ? { lines: reasons } : null}
   more={cfg?.changes.length ? [{ id: 'changes', label: t('gym.changes.title'), n: Math.min(cfg.changes.length, CHANGES_SHOWN), body: changesRow }] : []}>
   {#if cfg && open.length}
@@ -361,11 +372,32 @@
       <div class="card pad open">
         <ul class="rows">
           {#each open as s (`${s.day} ${s.start}`)}
-            <li data-gym-open-slot><span class="txt"><b>{shortDay(s.day)} {s.start}〜{s.end}</b><small>{s.programs.map((p) => t(`gym.prog.${p}`)).join(' · ')}</small></span></li>
+            <li data-gym-open-slot data-gym={s.gym ?? HOME_GYM}><span class="txt"><b>{shortDay(s.day)} {s.start}〜{s.end}</b><small>{slotWhat(s)}</small></span></li>
           {/each}
         </ul>
-        <a class="btn small" href={BOOK_URL} target="_blank" rel="noopener noreferrer" data-sfx="open" data-gym-book><Icon name="arrow-up-right" size={18} />{t('gym.open.book')}</a>
+        {#each openGyms as g (g)}
+          <a class="btn small" href={GYMS[g].book} target="_blank" rel="noopener noreferrer" data-sfx="open" data-gym-book data-gym={g}><Icon name="arrow-up-right" size={18} />{bookLabel(g)}</a>
+        {/each}
         {#if cfg.openAt}<p class="hint at"><Phrases text={t('gym.open.at', { time: timeOf(cfg.openAt, nowMs) })} /></p>{/if}
+      </div>
+    </section>
+  {/if}
+
+  {#if cfg}
+    <!-- ジム: the home gym, or the away period set (変更 · 戸越銀座に戻す); its editor ジムの切り替え -->
+    <section class="sec" aria-labelledby="gym-away" data-gym-away data-state={cfg.away ? 'away' : 'home'}>
+      <h3 id="gym-away" class="sec-label">{t('gym.away.title')}</h3>
+      <div class="card pad gymrow">
+        {#if cfg.away}
+          <span class="txt"><b>{gymName(cfg.away.gym)}</b><small data-gym-away-line>{awayPeriod(cfg.away)} · {t(`gym.away.kind.${cfg.away.kind}`)}</small></span>
+          <span class="gacts">
+            <button type="button" class="chip s" data-gym-away-edit data-sfx="open" aria-haspopup="dialog" aria-disabled={viewOnly} onclick={() => ((note = null), (awayOpen = true))}>{t('gym.away.change')}</button>
+            <button type="button" class="chip s" data-gym-away-clear data-sfx="tick" aria-disabled={viewOnly} onclick={() => void send({ a: 'away', clear: true })}>{t('gym.away.clear')}</button>
+          </span>
+        {:else}
+          <span class="txt"><b>{t('gym.away.home')}</b></span>
+          <button type="button" class="btn small paper switch" data-gym-away-edit data-sfx="open" aria-haspopup="dialog" aria-disabled={viewOnly} onclick={() => ((note = null), (awayOpen = true))}>{t('gym.away.switch')}<Icon name="chevron-right" size={16} /></button>
+        {/if}
       </div>
     </section>
   {/if}
@@ -404,6 +436,10 @@
 
   {/if}
 </BotPage>
+
+{#if cfg}
+  <GymAwayEditor bind:open={awayOpen} away={cfg.away ?? null} today={cfg.rows[0].day} last={cfg.rows[cfg.rows.length - 1].day} {viewOnly} note={awayOpen ? note : null} onsave={(a) => void send(a)} />
+{/if}
 
 <GymDayEditor bind:open={editOpen} row={editRow} {usualDay} {viewOnly} now={pickNow} note={editOpen ? note : null} onact={(a) => void send(a)} />
 
@@ -466,6 +502,11 @@
   .txt b { display: block; line-height: 1.3; }
   .txt small { display: block; margin-top: 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
 
+  /* ジム: the gym (and the period) beside its two chips; at home the quiet switch under the name */
+  .gymrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .gymrow .txt { flex: 1 1 12em; min-width: 0; }
+  .gacts { display: flex; gap: 6px; }
+  .gymrow .switch { margin: 0; flex: 1 1 100%; justify-content: space-between; }
   .open { display: grid; gap: 10px; }
   .open .btn { margin: 0; }
   .open .at { margin: 0 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
