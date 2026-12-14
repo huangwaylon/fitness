@@ -46,6 +46,17 @@ function remapped(src: BufferGeometry, map: readonly number[]): BufferGeometry {
   g.userData = src.userData;
   return g;
 }
+/** A remap of this player's own let go of: only its joint numbers. Its index, other attributes and morphs are its
+ *  GLB's, shared with every other remap of it (another player's wearing the same part): three's dispose takes a
+ *  geometry's buffers off the renderer, and a mesh of the other player then drew from a deleted one (its vertex array
+ *  still bound to it: WebGL's "no buffer is bound to enabled attribute", the part not drawn). */
+function release(g: BufferGeometry) {
+  const own = g.attributes.skinIndex;
+  g.setIndex(null);
+  g.attributes = own ? { skinIndex: own } : {};
+  g.morphAttributes = {};
+  g.dispose();
+}
 function writeJoints(g: BufferGeometry, src: BufferGeometry, map: readonly number[]) {
   const from = src.attributes.skinIndex, to = g.attributes.skinIndex as BufferAttribute, a = to.array as Uint16Array;
   for (let i = 0; i < from.count; i++) for (let k = 0; k < 4; k++) a[i * 4 + k] = map[from.getComponent(i, k)] ?? 0;
@@ -167,7 +178,7 @@ export function sharedSkin(model: Object3D): SharedSkin {
     drop(m) {
       // (only this player's own remap: a common one is every player's, the island's too, and its GLB's the cache's;
       // disposed, they went off every renderer and were uploaded again on its next frame, a stall at each top changed)
-      if (own.delete(m.geometry)) m.geometry.dispose();
+      if (own.delete(m.geometry)) release(m.geometry);
       // (its skeleton's bone texture, three's float texture kept on the GPU till the skeleton goes)
       if (!bound.get(m)?.shared) m.skeleton.dispose();
       bound.delete(m);
@@ -194,7 +205,7 @@ export function sharedSkin(model: Object3D): SharedSkin {
     dispose(meshes) {
       skeleton.dispose();
       for (const m of meshes) if (!bound.get(m)?.shared) m.skeleton.dispose();
-      for (const g of own) g.dispose();
+      for (const g of own) release(g);
       own.clear();
     }
   };

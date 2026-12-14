@@ -15,6 +15,8 @@
   import LookStage from './LookStage.svelte';
   import LookPortrait from './LookPortrait.svelte';
   import ClosetGrid from './ClosetGrid.svelte';
+  import LookShot from './LookShot.svelte';
+  import { pickLook } from './shots.svelte.ts';
   import VillagerGrid from './VillagerGrid.svelte';
   import { roving } from '../ui/roving.ts';
   import { HUES, closet, itemKey, wear, wornIn, type ClosetItem, type ClosetKind, type Hue } from './closet.ts';
@@ -321,11 +323,16 @@
 {/snippet}
 
 {#snippet shapes(k: 'cheek' | 'nose')}
-  <div class="chips shapes" role="radiogroup" aria-label={t(`look.${k}`)} data-shape={k} {@attach roving}>
+  <!-- the three shapes as the face close up wearing each (LookShot; its name where nothing is drawn) -->
+  <div class="shapes" role="radiogroup" aria-label={t(`look.${k}`)} data-shape={k} {@attach roving}>
     {#each [0, 1, 2] as const as s (s)}
       {@const on = human[k] === s}
-      <button type="button" class="chip big" role="radio" aria-checked={on} tabindex={on ? 0 : -1} data-sfx={on ? 'none' : 'tick'}
-        onclick={() => set(k, s)}>{t(`look.${k}.${s}`)}</button>
+      <button type="button" class="shape" role="radio" aria-checked={on} aria-label={t(`look.${k}.${s}`)} tabindex={on ? 0 : -1} data-shape-n={s}
+        data-sfx={on ? 'none' : 'tick'} onclick={() => set(k, s)}>
+        <LookShot look={pickLook(human, k, s)} frame="face" px={240} order={s}>
+          {#snippet fallback()}<span class="sn">{t(`look.${k}.${s}`)}</span>{/snippet}
+        </LookShot>
+      </button>
     {/each}
   </div>
 {/snippet}
@@ -542,7 +549,15 @@
   .big .dot { width: 52px; height: 52px; }
   .dot[aria-checked='true']::before { box-shadow: inset 0 0 0 2px rgb(0 0 0 / .16), 0 0 0 3px var(--ctl-sel), 0 0 0 5px var(--c-edge); }
   .dot:focus-visible { outline-offset: -2px; }
-  .shapes { justify-content: center; padding: 8px 0; }
+  /* はな, ほお: three of the closet's tiles, bigger (a nose is small) */
+  .shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 4px 0; }
+  .shape {
+    appearance: none; cursor: pointer; border: 0; padding: 0; aspect-ratio: 1; min-height: 44px; display: grid; place-items: center;
+    border-radius: 22px; background: var(--ctl); color: var(--text); box-shadow: var(--sh-ctl); transition: transform var(--dur-base) var(--ease-bounce);
+  }
+  .shape:active { transform: scale(1.06, .92); transition-duration: var(--dur-tap); }
+  .shape[aria-checked='true'] { background: var(--ctl-sel); color: var(--c-ink); box-shadow: inset 0 0 0 3px var(--c-edge), 0 var(--lip-h) 0 var(--c-edge); }
+  .sn { font: 700 var(--fs-body)/1.2 var(--font-ui); }
 
   /* the コーデ: a 4-column grid of 64px portraits, names under them */
   .coords { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; }

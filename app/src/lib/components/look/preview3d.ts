@@ -9,8 +9,10 @@
 import { Box3, DirectionalLight, Group, HemisphereLight, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { wrapAngle } from '#lib/math.ts';
 import { createPlayer, createShooter } from '../player3d/player3d.ts';
+import { portraitAsync, type PortraitFrame } from '../player3d/portrait.ts';
 import type { PlayerLook } from '#lib/contract/look.ts';
 import { createStage } from '../world3d/stage.ts';
+import { resourcesOf, type Res } from '../world3d/release.ts';
 import { drawOff } from '#lib/ui-state/testMode.ts';
 
 export interface Preview3D {
@@ -26,11 +28,16 @@ export interface Preview3D {
   pause(on: boolean): void;
   /** A look's head as a PNG data URL (null: nothing drawn, the logic mode), through this renderer. */
   portrait(look: PlayerLook, size: number): Promise<string | null>;
+  /** A look framed by `frame` as a 2D canvas (null: nothing drawn, the logic mode), through this renderer: the
+   *  closet's pictures (look/shots.svelte.ts), by a player of their own. */
+  shot(look: PlayerLook, size: number, frame: PortraitFrame): Promise<HTMLCanvasElement | null>;
   dispose(): void;
 }
 
 /** Radians a CSS px of drag turns it. */
 const TURN = 0.014;
+/** When (ms after it's up) the pictures' player is made ready (preview3d's shot): the level settled. */
+const WARM_MS = 1200;
 /** How long (ms) it stays turned after a drag before easing back to the front. */
 const BACK_MS = 2500;
 
@@ -102,9 +109,23 @@ export async function createPreview(canvas: HTMLCanvasElement, look: PlayerLook,
   const shooter = createShooter('look-portrait', dir);
   let queue: Promise<unknown> = Promise.resolve();
   const redraw = () => ((dirty = true), stage.kick());
+  /** The closet pictures' player (the portraits' is dressed as the コーデ: one per picture would swap it back and forth). */
+  let picker: ReturnType<typeof createPlayer> | null = null;
+  /** What the pictures' player drew through this renderer: let go of with it. A part it took off that another player
+   *  still wears (the island's: the user's own hair, eyes) isn't disposed by it, and three's dispose listeners on it
+   *  held this renderer, its context and the page, a visit each. */
+  const drawnByPicker = new Set<Res>();
+  /** Shots queued and not drawn yet: the preview is drawn again once they're all done (not after each). */
+  let shots = 0;
 
-  return {
+  // the pictures' player made and its shaders compiled a moment after the stage is up, with a picture no one sees: the
+  // first picture's render target compiles its programs and uploads its textures, ~40 ms on the iOS Simulator, in the
+  // frame 髪 or 顔 then opened in (over 50 with the grid's own build)
+  let wearing = look;
+  const warm = setTimeout(() => !paused && void api.shot(wearing, 8, 'face').catch(() => null), WARM_MS);
+  const api: Preview3D = {
     async dress(next) {
+      wearing = next;
       await player.dress(next);
       redraw();
     },
@@ -139,13 +160,36 @@ export async function createPreview(canvas: HTMLCanvasElement, look: PlayerLook,
       queue = run.catch(() => null);
       return run;
     },
+    shot(l, px, frame) {
+      shots++;
+      const run = queue.then(async () => {
+        if (gone || drawOff()) return null;
+        picker ??= createPlayer('look-pick', l, dir, 0).then((p) => (p.step(0), p.step(1000), p), (e: unknown) => ((picker = null), Promise.reject(e)));
+        const p = await picker;
+        await p.dress(l);
+        p.face(null);
+        p.step(2000);
+        if (gone) return null;
+        resourcesOf(p.group, drawnByPicker);
+        // (read back without a GPU stall: the next picture is dressed meanwhile)
+        return portraitAsync(stage.renderer, p, px, null, frame);
+      }).finally(() => {
+        if (--shots === 0 && !gone) redraw();
+      });
+      queue = run.catch(() => null);
+      return run;
+    },
     dispose() {
       if (gone) return;
       gone = true;
+      clearTimeout(warm);
       scene.remove(pivot);
       player.dispose();
       shooter.dispose();
-      stage.dispose([scene]);
+      void picker?.then((p) => p.dispose(), () => {});
+      picker = null;
+      stage.dispose([scene], drawnByPicker);
     }
   };
+  return api;
 }

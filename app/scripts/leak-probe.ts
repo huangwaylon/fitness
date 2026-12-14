@@ -11,7 +11,7 @@
 // 設定 → 履歴, scrolled, hidden), lesson (English Study's day's clip over a stood-in embed, e2e/youtube.ts), session (a
 // long session: SESSION_IDLE ms untouched, default 4.5 min, then a sheet in turn; each cycle's wake-ups a second), trips okinawa wedding trails info (the info sheets, their maps drawn on
 // fixture tiles: NZ's pages, Okinawa's 地図, a task and メモ, three trails; info: all four), look (すがた: a villager's look, then いつもの), clothes (すがた: four
-// tops and their colours worn, then いつもの; the island's and the room's textures must not grow), picker (いえを かえる, as うめ), vis (hidden ⇄ visible), sim (the
+// tops and their colours worn, then いつもの; the island's and the room's textures must not grow), pickers (すがた: 髪's and 顔's pictures drawn, a hair colour: drawn again; their blob URLs let go of), picker (いえを かえる, as うめ), vis (hidden ⇄ visible), sim (the
 // page's clock 10 sim minutes a cycle from SIM_AT, default 23:00: the island's day running and rolling over; LOGIC=1:
 // not drawn), days (DAY_H sim hours a cycle, fast-forwarded: the visitors coming and going), idle (IDLE_MS of real
 // time; DWELL: ms in a room, default 1500), english (English Study's tabs, closed, hidden), sugoroku (a new game
@@ -454,6 +454,18 @@ const cycle = async () => {
     await sheet.locator('[data-look-chip="usual"]').click(); await page.waitForTimeout(500);
     await sheet.locator('[data-nav-back]:visible').first().click(); await page.waitForTimeout(300);
     await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10_000 }); await page.waitForTimeout(2000);
+  } else if (flow === 'pickers') {
+    // せってい → すがた: 髪's pictures drawn, another hair colour (drawn again), 顔's め and はな; closed: the pictures'
+    // blob URLs let go of with the stage (look/shots.svelte.ts), its context and the pictures' player. Taps by press.
+    const drawn = (k: string, n: number) => page.waitForFunction(([q, m]) => document.querySelectorAll(q).length >= m, [`dialog[open] ${k} [data-shot=on]`, n] as const, { timeout: 30_000 });
+    await SHEETS.settings(); await press('dialog[open] [data-push=look]'); await sel('[data-look-preview][data-look-3d=on]');
+    await press('dialog[open] [data-look-tab=hair]'); await drawn('[data-closet=hair]', 10);
+    await press(`dialog[open] [data-colour=hairColor] [data-hex]:nth-child(${2 + (looks++ % 6)})`); await page.waitForTimeout(1500);
+    await press('dialog[open] [data-look-tab=face]'); await drawn('[data-closet=eye]', 10);
+    await press('dialog[open] [data-look-sub=nose]'); await drawn('[data-shape=nose]', 3);
+    await press('dialog[open] [data-nav-back]'); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 10_000 }); await page.waitForTimeout(1500);
+    blobsBy.push(await page.evaluate(() => (window as unknown as { __blobs(): number }).__blobs()));
   } else if (flow === 'dressrace') {
     // せってい → すがた: a top not worn yet tapped and the page closed at once, while its mesh and texture still load
     // (held back 600 ms): the preview's queued dress must keep nothing once it lands (player3d.ts gone)
@@ -758,7 +770,7 @@ if (fpCats.length > 1) {
 // a look swapped (look, clothes): no WebGL context left (the すがた page's renderer let go of: a texture still holding it
 // held the whole page); clothes: the stage's textures no more after the fourth top than after the first (each top's
 // let go of; the island's own drift a texture a cycle or so, idle too: not counted)
-if (flow === 'look' || flow === 'clothes') {
+if (flow === 'look' || flow === 'clothes' || flow === 'pickers') {
   const [first, last] = [rows[0], rows[rows.length - 1]];
   const grown = stageTex.slice(1).map((s) => s[s.length - 1] - s[0]); // (the warm cycle's first portraits and the shots' own player made)
   console.log(`WebGL contexts ${first.gl} → ${last.gl}; stage textures by top, each cycle ${JSON.stringify(stageTex)}`);
@@ -768,6 +780,14 @@ if (flow === 'look' || flow === 'clothes') {
   }
 }
 if (flow === 'lookidle') console.log(`rAF callbacks in 3 s, すがた at rest ${JSON.stringify(idleRafs)}`);
+// pickers: none of the pictures' blob URLs alive once the level's closed
+if (flow === 'pickers') {
+  console.log(`blob URLs alive by cycle ${JSON.stringify(blobsBy)}`);
+  if (blobsBy.some((n) => n > blobsBy[0])) {
+    console.log('LEAK');
+    process.exitCode = 1;
+  }
+}
 // stereo: the blob URLs no more after the last list than after the first (the track's own and the two fetched ahead)
 if (flow === 'stereo') {
   console.log(`blob URLs alive by cycle ${JSON.stringify(blobsBy)}`);
