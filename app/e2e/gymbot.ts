@@ -73,7 +73,7 @@ export function fakeGym(now: () => number) {
     const a = announced.get(d) ?? [];
     return {
       day: d, rule: saved ?? (isWeekend(d) ? 'skip' : null), usual: saved === null && Array.isArray(usual(d)), weekend: isWeekend(d),
-      from: froms.get(d) ?? null, announced: a, resettable: saved !== null || froms.has(d) || a.length > 0, base: `v${versions.get(d) ?? 0}`
+      from: froms.get(d) ?? null, announced: a, resettable: saved !== null || froms.has(d) || a.length > 0, base: `v${versions.get(d) ?? 0}`, gym: gymOn(awayNow(), d)
     };
   }
 
@@ -145,7 +145,8 @@ export function fakeGym(now: () => number) {
       s.awayV++;
       const aw = s.away;
       const ch: Change = { t: now(), by: 'A', who: 'ウェイ', a: aw ? 'away' : 'home', d: null, ...(aw ? { away: aw } : {}), text: aw ? `${label(aw.from)}〜${label(aw.to)} 千種店（ウェイ）` : '戸越銀座店に戻す（ウェイ）' };
-      s.changes = [ch, ...s.changes].slice(0, 12);
+      // (the bot keeps one gym change, the latest: as a day keeps one)
+      s.changes = [ch, ...s.changes.filter((c) => c.a !== 'away' && c.a !== 'home')].slice(0, 12);
     }
     else {
       const list = 'days' in input ? input.days : [{ d: input.d, base: input.base }];
