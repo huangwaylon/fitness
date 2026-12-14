@@ -58,17 +58,18 @@ Why 4 days: the gym allows 3 reservations at a time.
 | `GET /status` | Health for ボット → ジム; public, codes and totals only |
 | `GET /gym/config` | 📋's content: Bearer KEY_A / KEY_B / KEY_C / `LINK_KEY` (else 401), `ALLOWED_ORIGINS` or localhost (else 403) |
 | `POST /gym/act` | The app's change or 🔎: a member key (guest 401), same origin, JSON ≤ 2 KB (else 413) |
-| `GET`, `PUT /gym/state` | Export / import (Bearer `GYM_TOKEN`); PUT takes a valid version-4 state (a version-3 backup: no away period) |
+| `GET`, `PUT /gym/state` | Export / import (Bearer `GYM_TOKEN`); PUT takes a valid version-3 or version-4 state |
 | `GET /health` | `{ok, mode, sha}` |
 
 - **Checks**: each alarm checks both programs, today to the last checked day at home, and an away period's checked
-  days with one lessons call (`/api/master/studio-lessons/schedule`, `LESSON_DAYS` 7 from the first: a later one
-  waits for a later check); one push for all that's new. Then it sets the next: the interval ±15%,
+  days by lessons calls (`/api/master/studio-lessons/schedule`: the site answers 7 days from a call's first,
+  `LESSON_DAYS`, so one call per 7 days, ≤ 3 for 14 nights, spaced like the others; a range wholly ahead with nothing
+  published yet is none open, not a failure; 12-14: published through 12/27); one push for all that's new. Then it sets the next: the interval ±15%,
   or after a failed check a backoff (doubling, ≥ a 429's `Retry-After`, ≤ `MAX_BACKOFF_MINUTES` 120). `SITE_DOWN` is
   pushed after 3 failed checks, `SITE_BACK` on recovery. The hourly cron (`7 * * * *`), a tap or a `/gym/state` call
   sets a missing alarm.
-- **State** (DO): `state` (version 4: `away`, an away gym's announced times `chikusa@<time>`; a version 3 one reads
-  with none and is saved as 4), `runtime` (failures, retry key, recent checks, `changes`, the last check's `open`
+- **State** (DO): `state` (version 4 while an away period is set or an away gym's announced time `chikusa@<time>` is
+  kept: `away`; version 3, as before, otherwise: a rollback reads it), `runtime` (failures, retry key, recent checks, `changes`, the last check's `open`
   slots: `/gym/config`'s `open`/`openAt`, the app's いま空いている枠); unreadable: kept as
   `state.bad`, the bot starts empty.
 - **The app** (`POST /gym/act`, the contract's `ActInput`, incl. a bulk `{a, days}`): parsed into the same actions
@@ -101,7 +102,10 @@ curl -s https://gym-bot.island-fund-relay.workers.dev/health   # {"ok":true,"mod
 ```
 
 **Deploy** keeps the state and alarm. Tests mock `cloudflare:workers`. The Worker imports `app/src/lib/gym/contract.ts`, `app/src/lib/contract/` and `relay/src/{auth,body}.ts` (gym.yml's
-paths). Roll back: `npx wrangler deployments list`, `npx wrangler rollback <version-id>`.
+paths). Roll back: `npx wrangler deployments list`, `npx wrangler rollback <version-id>`. The state is saved as
+version 3 while no away period is set (and no away gym's time is kept), so a Worker from before version 4 reads it;
+**rolling back with a period set** starts it empty (the state kept as `state.bad`): `PUT /gym/state` with the last
+backup (`gym-YYYY-MM-DD.json.age`, docs/ops/runbook.md §6) once the period is cleared from it, or roll forward.
 
 ## Operations
 
@@ -139,8 +143,8 @@ The verdict is the first reason that applies (`/status`'s `reasons`, in this ord
 - LINE free plan: 200 pushes a month, each counted per group member; replies are free.
 - Workers Free, account-wide: [observability "Account-wide"](../docs/ops/observability.md#account-wide) (1 cron
   trigger). Every 15 min: ~100 alarms and ~100 rows a day, the cron 24 requests.
-- The gym site: 2 requests a check (a third while an away period's days are checked; only one when every checked day
-  is away), backoff on failure.
+- The gym site: 2 requests a check, plus one per 7 away days checked (none of home's when every checked day is away),
+  backoff on failure.
 - While away (千種店, 12/19–27; the recorded week): Aブース is mostly open, so a day's lessons go out in one push when it
   comes within the 4 days. Under the default rules (weekdays 12:00〜13:00) that's 0–2 lessons a weekday, ~3–5 pushes
   over the period plus one per lesson freed again (10 at most). 🔔 終日 on a day: ~15 lessons, still one push, then

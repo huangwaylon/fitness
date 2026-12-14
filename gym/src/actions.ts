@@ -371,7 +371,6 @@ export async function status(bot: Bot, now = Date.now()): Promise<string[]> {
 /** The calendar's rows: today and the next DAYS_SHOWN - 1 days. */
 function rowsOf(store: Store, now: number): DayRow[] {
   const today = localDateAt(now);
-  const announced = store.notified();
   return Array.from({ length: DAYS_SHOWN }, (_, i) => {
     const day = addDays(today, i);
     const saved = store.rule(day);
@@ -384,7 +383,7 @@ function rowsOf(store: Store, now: number): DayRow[] {
       usual: saved === undefined && Array.isArray(usual),
       weekend: isWeekend(day),
       from: store.checkFrom(day) ?? null,
-      announced: announced.filter((t) => localDateAt(t) === day).map((t) => clockAt(t)),
+      announced: store.notifiedOn(day).map((t) => clockAt(t)),
       resettable: store.hasAnything(day),
       base: baseOf(store, day),
       gym: store.gymOn(day)
@@ -397,6 +396,7 @@ function rowsOf(store: Store, now: number): DayRow[] {
  *  cooldown, the app's changes and the last check's open slots (the contract's GymConfig). */
 export async function config(bot: Bot): Promise<GymConfig> {
   const now = Date.now();
+  bot.store.dropEnded(now); // an ended period gone at once, not at the next check (a paused bot runs none: G-08)
   const [view, nextCheck] = await statusViewOf(bot, now);
   const { paused, intervalMinutes: intervalMin } = bot.store;
   const ready = bot.lastManualCheck === null ? null : bot.lastManualCheck + CHECK_COOLDOWN_MS;

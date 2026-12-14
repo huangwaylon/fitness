@@ -10,7 +10,7 @@ import { Line } from './line.ts';
 import * as messages from './messages.ts';
 import { CHECKS_KEPT, CHECKS_MS, FAILURES_BEFORE_WARNING, outcomeOf, statusOf, type Check, type GymStatus } from './status.ts';
 import { Store, type StateJson } from './store.ts';
-import { addDays, localDateAt } from './time.ts';
+import { addDays, localDateAt, type Day } from './time.ts';
 import { handle } from './ui.ts';
 
 export const MAX_BACKOFF_MINUTES = 120;
@@ -185,8 +185,9 @@ export class GymBot extends DurableObject<Env> implements Bot {
    *  the LINE menu's link key), the day's counts saved (one small put: a few a day). */
   async getConfig(link = false): Promise<GymConfig> {
     this.count(link ? 'pageViews' : 'views');
+    const c = await config(this); // (before the save: an ended period it drops is saved too)
     await this.save();
-    return config(this);
+    return c;
   }
 
   /** POST /gym/act (index.ts: a member's, its body read): the app's change or 🔎, on the taps' path (actions.ts
@@ -295,20 +296,26 @@ export class GymBot extends DurableObject<Env> implements Bot {
       if (asked++) await this.sleep(2000 + Math.random() * 3000); // space out requests
       try {
         found.push(...(await get()));
-        r[part] = 'ok';
+        r[part] ??= 'ok';
       } catch (e) {
         console.warn(`fetch failed for ${part}: ${e}`);
         errors.push(e instanceof Error ? e : new Error(String(e)));
-        r[part] = outcomeOf(e);
+        r[part] = outcomeOf(e); // (a part of several calls: failed when one did)
       }
     };
     // Always from today, so the response is never legitimately empty.
     for (const program of homeDays.length ? PROGRAMS : []) await ask(program.key, () => fetchOpenSlots(program, today, lastDay));
-    // one lessons call: the away days from the first, LESSON_DAYS at most (a later one waits for a later check)
-    const lessonsTo = awayDays.length ? [awayDays.at(-1)!, addDays(awayDays[0]!, LESSON_DAYS - 1)].sort()[0]! : null;
-    if (away && lessonsTo) {
+    // the away days by lessons calls, each LESSON_DAYS from its first day (the site answers no more a call; ≤ 3 for a
+    // 14-night period), spaced as the others
+    const chunks: [Day, Day][] = [];
+    for (const d of awayDays) {
+      const last = chunks.at(-1);
+      if (last && d <= addDays(last[0], LESSON_DAYS - 1)) last[1] = d;
+      else chunks.push([d, d]);
+    }
+    if (away) {
       const unknown = new Set<number>();
-      await ask('lessons', () => fetchOpenLessons(away.gym, awayDays[0]!, lessonsTo, unknown));
+      for (const [from, to] of chunks) await ask('lessons', () => fetchOpenLessons(away.gym, from, to, unknown));
       for (const id of unknown) if (!this.unknownSeen.has(id) && this.unknownSeen.add(id)) console.warn(`unknown_program gym=${away.gym} id=${id}`);
     }
     const failed = Object.values(r).find((o) => o !== 'ok');
@@ -345,7 +352,7 @@ export class GymBot extends DurableObject<Env> implements Bot {
     if (!asked || errors.length < asked) [this.open, this.openAt] = [open, now];
     this.record({ t: now, by: alert ? 'alarm' : 'tap', ...(peek ? { web: true as const } : {}), ms: Date.now() - now, ...(idle ? { idle: true } : { r }),
       open: open.length, fresh: fresh.length, push });
-    console.log(`check: ${open.length} open, ${fresh.length} new, ${errors.length} errors (through ${lastDay})${lessonsTo ? ` lessons ${away!.gym} ${awayDays[0]}..${lessonsTo}` : ''}`);
+    console.log(`check: ${open.length} open, ${fresh.length} new, ${errors.length} errors (through ${lastDay})${chunks.length ? ` lessons ${away!.gym} ${chunks.map(([f, t]) => `${f}..${t}`).join(',')}` : ''}`);
     if (errors.length) throw new CheckFailed(errors, open, errors.length === asked);
     return open;
   }

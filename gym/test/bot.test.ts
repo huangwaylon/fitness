@@ -688,14 +688,17 @@ describe('state', () => {
 
   it('imports a valid state (and starts the checks), refuses an invalid one', async () => {
     expect(await gym.putState({ version: 2 })).toEqual({ ok: false, error: 'unsupported state (version 4 or 3 expected)' });
-    const json = { version: 4, interval_minutes: 30, paused: false, days: { [inDays(20)]: 'skip' }, check_from: {}, notified: [], away: null };
+    const json = { version: 3, interval_minutes: 30, paused: false, days: { [inDays(20)]: 'skip' }, check_from: {}, notified: [] };
     expect(await gym.putState(json)).toEqual({ ok: true });
     expect(saved()).toEqual(json);
     expect(await gym.getState()).toEqual(json);
     expect(state.alarm()).toBe(NOW);
-    // a backup from before version 4 (a restore): taken, saved as version 4 with no away period
-    const { away: _away, ...v3 } = { ...json, version: 3 };
-    expect(await gym.putState(v3)).toEqual({ ok: true });
+    // a version 4 backup (the 03:00 dump while away): restored as it was, its period and an away gym's time kept
+    const v4 = { ...json, version: 4, notified: [`chikusa@${isoJst(tomorrowAt('12:00'))}`], away: { gym: 'chikusa', from: inDays(1), to: inDays(3), kind: 'weight' } };
+    expect(await gym.putState(v4)).toEqual({ ok: true });
+    expect([saved(), await gym.getState(), gym.store.isNotified(tomorrowAt('12:00'), 'chikusa')]).toEqual([v4, v4, true]);
+    // none set (v4 without a period): saved as version 3 again
+    expect(await gym.putState({ ...json, version: 4, away: null })).toEqual({ ok: true });
     expect(saved()).toEqual(json);
   });
 
@@ -930,13 +933,42 @@ describe('the away gym', () => {
     expect(vi.mocked(console.warn).mock.calls.filter((c) => String(c[0]).startsWith('unknown_program')).length).toBe(1); // once
   });
 
-  it('one lessons call covers LESSON_DAYS: a later away day waits for a later check', async () => {
+  it('away days past LESSON_DAYS: one lessons call per 7 days (spaced), a lesson in the second alerted', async () => {
     awayFor(1, 10);
     for (let i = 1; i <= 10; i++) setRule(inDays(i), ANY);
-    responses.lessons = lessons();
+    responses.lessons = lessons([daysAhead(9, '15:00'), WEIGHT]);
     up();
-    await gym.runCheck();
-    expect(lessonRanges).toEqual([[inDays(1), inDays(7)]]);
+    const open = await gym.runCheck();
+    expect(lessonRanges).toEqual([[inDays(1), inDays(7)], [inDays(8), inDays(10)]]);
+    expect(slept).toHaveLength(3); // home's two, then two lessons calls: each spaced
+    expect(open.map((s) => [s.gym, s.start])).toEqual([['chikusa', daysAhead(9, '15:00')]]);
+    expect(gym.checks[0]!.r).toEqual({ training: 'ok', pilates: 'ok', lessons: 'ok' });
+  });
+
+  it('one of the lessons calls failing: the check is partial (lessons failed), the other\'s lessons kept', async () => {
+    awayFor(0, 10);
+    for (let i = 0; i <= 10; i++) setRule(inDays(i), ANY);
+    let n = 0;
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const q = JSON.parse(new URL(String(url)).searchParams.get('query')!);
+      lessonRanges.push([q.date_from, q.date_to]);
+      return n++ ? new Response('{}', { status: 500 }) : Response.json(lessons([daysAhead(2, '15:00'), WEIGHT]));
+    });
+    const e = await failed(gym.runCheck());
+    expect([e.allFailed, e.found.length, lessonRanges.length, gym.checks[0]!.r]).toEqual([false, 1, 2, { lessons: 'http_5xx' }]);
+  });
+
+  it('config and 📋 drop an ended period at once (a paused bot runs no check), and its times on days at home again', async () => {
+    gym.store.setAway({ gym: 'chikusa', from: inDays(-3), to: inDays(-1), kind: 'any' });
+    gym.store.setPaused(true);
+    const cfg = (await gym.getConfig()) as unknown as Record<string, any>;
+    expect([cfg.away, cfg.text.includes('📍'), saved().version]).toEqual([null, false, 3]);
+    // a cleared period's announced time: not shown on a day that's at home again
+    gym.store.setAway({ gym: 'chikusa', from: inDays(1), to: inDays(2), kind: 'any' });
+    gym.store.markNotified([tomorrowAt('12:00')], 'chikusa');
+    expect(((await gym.getConfig()) as unknown as Record<string, any>).rows[1].announced).toEqual(['12:00']);
+    gym.store.setAway(null);
+    expect(((await gym.getConfig()) as unknown as Record<string, any>).rows[1].announced).toEqual([]);
   });
 
   it('the lessons failing: a partial check (home\'s found); the away days alone failing: the site down', async () => {
@@ -956,7 +988,7 @@ describe('the away gym', () => {
     gym.store.setAway({ gym: 'chikusa', from: inDays(-5), to: inDays(-1), kind: 'any' });
     up();
     await gym.runCheck();
-    expect([gym.store.away, saved().away, lessonRanges.length]).toEqual([null, null, 0]);
+    expect([gym.store.away, saved().version, lessonRanges.length]).toEqual([null, 3, 0]);
   });
 
   it('the app sets, changes and clears it (one act, its base: stale when it moved); its bounds; config and 📋 show it', async () => {

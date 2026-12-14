@@ -152,7 +152,7 @@ async function verifyDump(day?: string): Promise<void> {
     const said = bot === 'its'
       ? { settings: !!x.settings && typeof x.settings === 'object', dates: (x.settings as { dates?: unknown[] } | undefined)?.dates?.length ?? 0, bookings: len('bookings'), events: len('events'), seen: len('seen') }
       : { version: x.version, days: Object.keys((x.days as object | undefined) ?? {}).length, interval: x.interval_minutes, paused: x.paused };
-    const good = bot === 'its' ? said.settings === true && len('bookings') >= 0 && len('events') >= 0 : x.version === 3;
+    const good = bot === 'its' ? said.settings === true && len('bookings') >= 0 && len('events') >= 0 : x.version === 3 || x.version === 4; // (gym: 4 while an away period is set)
     console.log(`${file} (${Math.round(b.length / 1024)} kB): ${JSON.stringify(said)}${good ? '' : ' CHECK: not its state'}`);
     if (!good) process.exitCode = 1;
   }

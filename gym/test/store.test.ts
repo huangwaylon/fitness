@@ -160,23 +160,29 @@ describe('Store', () => {
   });
 
   it('loads a saved state (float interval, spaced JSON) and saves the same content', () => {
-    const saved = '{"version": 4, "interval_minutes": 15.0, "paused": false, "days": {"2026-11-12": ["12:00", "13:00"]}, '
-      + '"check_from": {}, "notified": ["2026-11-12T11:30:00+09:00"], "away": null}';
+    const saved = '{"version": 3, "interval_minutes": 15.0, "paused": false, "days": {"2026-11-12": ["12:00", "13:00"]}, '
+      + '"check_from": {}, "notified": ["2026-11-12T11:30:00+09:00"]}';
     const s = new Store(JSON.parse(saved));
     expect(s.toJSON()).toEqual(JSON.parse(saved));
     expect(JSON.stringify(s)).toBe(
-      '{"version":4,"interval_minutes":15,"paused":false,"days":{"2026-11-12":["12:00","13:00"]},'
-        + '"check_from":{},"notified":["2026-11-12T11:30:00+09:00"],"away":null}',
+      '{"version":3,"interval_minutes":15,"paused":false,"days":{"2026-11-12":["12:00","13:00"]},'
+        + '"check_from":{},"notified":["2026-11-12T11:30:00+09:00"]}',
     );
+    expect(s.dirty).toBe(false);
   });
 
-  it('reads a version 3 state as version 4 with no away period (the migration), and marks it to save', () => {
+  it('saves version 3 while no away period is set and none of its times is kept (a rollback reads it), 4 once one is', () => {
     const v3 = { version: 3, interval_minutes: 30, paused: false, days: { '2026-11-12': 'any' }, check_from: {}, notified: ['2026-11-12T11:30:00+09:00'] };
     const s = new Store(v3);
-    expect(s.toJSON()).toEqual({ ...v3, version: 4, away: null });
-    expect(s.away).toBeNull();
-    expect(s.dirty).toBe(true);
-    expect(new Store(s.toJSON()).dirty).toBe(false);
+    expect([s.toJSON(), s.away, s.dirty]).toEqual([v3, null, false]);
+    s.setAway({ gym: 'chikusa', from: '2026-11-12', to: '2026-11-13', kind: 'any' });
+    expect(s.toJSON()).toEqual({ ...v3, version: 4, away: { gym: 'chikusa', from: '2026-11-12', to: '2026-11-13', kind: 'any' } });
+    s.markNotified([at('2026-11-12', '12:00')], 'chikusa');
+    s.setAway(null);
+    expect(s.toJSON().version).toBe(4); // an away gym's time still kept: 4 till it has passed
+    s.purge(at('2026-11-12', '12:00'));
+    expect(s.toJSON()).toEqual({ ...v3, notified: [] });
+    expect(new Store({ ...v3, version: 4, away: null }).toJSON()).toEqual(v3);
   });
 
   it('keeps an away period, its announced times by gym, and saves them', () => {
@@ -188,7 +194,7 @@ describe('Store', () => {
     s.markNotified([oct(6, '12:00')]);
     expect([s.isNotified(oct(6, '10:15'), 'chikusa'), s.isNotified(oct(6, '10:15')), s.isNotified(oct(6, '12:00')), s.isNotified(oct(6, '12:00'), 'chikusa')])
       .toEqual([true, false, true, false]);
-    const json = s.toJSON();
+    const json = s.toJSON() as Extract<ReturnType<Store['toJSON']>, { version: 4 }>;
     expect(json.away).toEqual(away);
     expect(json.notified).toEqual(['chikusa@2026-10-06T10:15:00+09:00', '2026-10-06T12:00:00+09:00']);
     const back = new Store(JSON.parse(JSON.stringify(json)));
