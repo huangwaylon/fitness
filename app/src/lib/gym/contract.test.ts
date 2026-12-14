@@ -2,7 +2,7 @@
 // (each form, and what isn't one), each refusal's status, and Tokyo's days and times (gym/test checks the rules
 // themselves).
 import { describe, expect, it } from 'vitest';
-import { ACT_STATUS, AWAY_MAX_NIGHTS, GYMS, addDays, at, awayRefusal, clockFrom, clockAt, gymOn, isClock, kindMatches, localDateAt, DAYS_SHOWN, isDay, isSlotClock, minutesOf, parseActInput, weekday, type Away } from './contract.ts';
+import { ACT_STATUS, AWAY_MAX_NIGHTS, fillsOn, GYMS, addDays, at, awayRefusal, clockFrom, clockAt, gymOn, isClock, kindMatches, localDateAt, DAYS_SHOWN, isDay, isSlotClock, minutesOf, parseActInput, weekday, type Away } from './contract.ts';
 
 describe('parseActInput', () => {
   it.each([
@@ -77,5 +77,32 @@ describe('the away period (contract: an away gym for some days)', () => {
       .toEqual([[true, true, false], [true, false, true], [true, true, true], [true, false, false]]);
     expect(GYMS.chikusa.book).toBe('https://element-gym.hacomono.jp/reserve/schedule/69/69/');
     expect([isClock('10:15'), isClock('21:45'), isClock('24:00'), isSlotClock('10:15')]).toEqual([true, true, false, false]);
+  });
+});
+
+describe('the day\'s gym (v2: part of each day\'s setting)', () => {
+  it('a day act may carry the day\'s gym (absent keeps it), single or bulk; the gym alone is `gym`', () => {
+    expect(parseActInput({ a: 'any', d: '2026-12-19', gym: 'chikusa', base: 'k1' })).toEqual({ a: 'any', d: '2026-12-19', gym: 'chikusa', base: 'k1' });
+    expect(parseActInput({ a: 'range', d: '2026-12-19', s: '12:00', e: '13:00', gym: 'togoshi' })).toEqual({ a: 'range', d: '2026-12-19', s: '12:00', e: '13:00', gym: 'togoshi' });
+    expect(parseActInput({ a: 'from', d: '2026-12-19', at: '09:00', gym: 'chikusa' })).toEqual({ a: 'from', d: '2026-12-19', at: '09:00', gym: 'chikusa' });
+    expect(parseActInput({ a: 'skip', days: [{ d: '2026-12-19' }, { d: '2026-12-20', base: 'b' }], gym: 'chikusa' }))
+      .toEqual({ a: 'skip', days: [{ d: '2026-12-19' }, { d: '2026-12-20', base: 'b' }], gym: 'chikusa' });
+    expect(parseActInput({ a: 'any', d: '2026-12-19' })).toEqual({ a: 'any', d: '2026-12-19' });
+    expect(parseActInput({ a: 'gym', d: '2026-12-19', gym: 'chikusa', base: 'x' })).toEqual({ a: 'gym', d: '2026-12-19', gym: 'chikusa', base: 'x' });
+    expect(parseActInput({ a: 'gym', days: [{ d: '2026-12-19' }], gym: 'togoshi' })).toEqual({ a: 'gym', days: [{ d: '2026-12-19' }], gym: 'togoshi' });
+    expect(parseActInput({ a: 'gym', days: [{ d: '2026-12-19' }], gym: 'chikusa', fill: true })).toEqual({ a: 'gym', days: [{ d: '2026-12-19' }], gym: 'chikusa', fill: true });
+    expect(parseActInput({ a: 'gym', d: '2026-12-19', gym: 'chikusa', fill: 1 })).toEqual({ a: 'gym', d: '2026-12-19', gym: 'chikusa' }); // only true
+    // (a kind, the draft's, is no part of it: ignored as any unknown key)
+    expect(parseActInput({ a: 'gym', d: '2026-12-19', gym: 'chikusa', kind: 'weight' })).toEqual({ a: 'gym', d: '2026-12-19', gym: 'chikusa' });
+    for (const bad of [{ a: 'gym', d: '2026-12-19' }, { a: 'gym', d: '2026-12-19', gym: 'osaka' }, { a: 'any', d: '2026-12-19', gym: 3 }, { a: 'gym', days: [], gym: 'chikusa' }])
+      expect(parseActInput(bad), JSON.stringify(bad)).toBeNull();
+  });
+});
+
+describe('fill and its undo', () => {
+  it('fillsOn: a day with no saved rule (an unset weekend\'s skip is its usual one), never a saved rule', () => {
+    expect([fillsOn({ rule: null, weekend: false }), fillsOn({ rule: 'skip', weekend: true }), fillsOn({ rule: 'skip', weekend: false }),
+      fillsOn({ rule: 'any', weekend: true }), fillsOn({ rule: ['12:00', '13:00'], weekend: false })]).toEqual([true, true, false, false, false]);
+    expect(parseActInput({ a: 'unset', days: [{ d: '2026-12-19' }] })).toEqual({ a: 'unset', days: [{ d: '2026-12-19' }] });
   });
 });

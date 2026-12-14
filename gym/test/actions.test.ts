@@ -364,3 +364,16 @@ describe('status (📋) and /gym/config', () => {
     expect(c).toMatchObject({ defaultDays: DAYS_TO_CHECK, intervals: [10, 15, 30, 60], checkReadyAt: NOW + 50_000, checking: false, changes: [] });
   });
 });
+
+describe('unset (a fill\'s undo: the saved rule cleared, the rest kept)', () => {
+  it('clears only the rule: its ⏳ and announced times stay', async () => {
+    const d = inDays(1);
+    bot.store.setCheckFrom(d, at(d, '09:00'), today());
+    bot.store.setRule(d, 'any', today());
+    bot.store.markNotified([at(d, '12:00')]);
+    const r = await actions.apply(bot, { a: 'unset', d });
+    expect([actions.refused(r) ? r.code : r.changed, bot.store.rule(d), bot.store.checkFrom(d), bot.store.notified()]).toEqual([true, undefined, at(d, '09:00'), [at(d, '12:00')]]);
+    const again = await actions.apply(bot, { a: 'unset', d });
+    expect(actions.refused(again) ? again.code : again.changed).toBe(false);
+  });
+});

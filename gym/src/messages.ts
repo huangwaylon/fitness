@@ -180,6 +180,7 @@ export function changeText(c: { a: ChangeKind; d: Day | null; s?: Clock; e?: Clo
         : c.a === 'reset' ? RESET
           : c.a === 'from' ? `⏳ ${c.d !== null && localDateAt(c.at!) === c.d ? '' : dayLabel(localDateAt(c.at!))}${clockAt(c.at!)}から`
             : c.a === 'unfrom' ? CLEAR_CHECK_FROM
+              : c.a === 'unset' ? '↩️ ふだんの設定'
               : c.a === 'interval' ? `🔧 ${intervalLabel(c.m!)}`
                 : c.a === 'pause' ? '⏸️ チェック停止' : '▶️ チェック再開';
   return `${c.d === null ? '' : dayLabel(c.d)}${what}（${name}）`;

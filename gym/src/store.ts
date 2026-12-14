@@ -226,6 +226,15 @@ export class Store {
     return from !== undefined && from >= fromLimit(day, this.effectiveRule(day, today)) && this.changeCheckFrom(day, null);
   }
 
+  /** The day's saved rule cleared (its usual one in force), its ⏳ kept unless it then leaves no slot. Returns false if
+   *  none was saved. */
+  clearRule(day: Day, today: Day): boolean {
+    if (!this.rulesByDay.delete(day)) return false;
+    this.dirty = true;
+    this.dropLateFrom(day, today);
+    return true;
+  }
+
   /** Clear everything for a day, including which of its times were announced, so they can alert again once the day
    *  is checked. Returns false if there was nothing to clear. */
   reset(day: Day): boolean {

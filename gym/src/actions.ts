@@ -66,7 +66,7 @@ export interface Bot {
 
 /** One action, from a LINE tap or the app. */
 export type GymAction =
-  | { a: 'any' | 'skip' | 'reset' | 'unfrom'; d: Day }
+  | { a: 'any' | 'skip' | 'reset' | 'unfrom' | 'unset'; d: Day }
   | { a: 'range'; d: Day; s: Clock; e: Clock }
   | { a: 'from'; d: Day; at: number }
   | { a: 'interval'; m: number }
@@ -106,6 +106,8 @@ export function parseAction(raw: unknown, now: number): { acts: { act: GymAction
   if (input.a === 'pause' || input.a === 'resume') return { acts: [{ act: { a: input.a } }], bulk: false };
   if (input.a === 'check') return { acts: [{ act: { a: 'check', peek: true } }], bulk: false };
   if (input.a === 'interval') return { acts: [{ act: { a: 'interval', m: input.m } }], bulk: false };
+  // (v2's per-day gym: refused until the Worker's next step lands, never dropped silently)
+  if (input.a === 'gym' || (input.a !== 'away' && 'gym' in input && input.gym !== undefined)) return { code: 'bad_action', hint: messages.OUTDATED };
   if (input.a === 'away') {
     const away = 'clear' in input ? null : { gym: input.gym, from: input.from, to: input.to, kind: input.kind };
     return { acts: [{ act: { a: 'away', away }, ...(input.base === undefined ? {} : { base: input.base }) }], bulk: false };
@@ -143,6 +145,7 @@ export async function apply(bot: Bot, act: GymAction, now = Date.now()): Promise
     return { changed: true, reply: messages.dayReset(bot.store, act.d, today) };
   }
   if (act.a === 'unfrom') return dayReply(bot, act.d, today, bot.store.setCheckFrom(act.d, null, today));
+  if (act.a === 'unset') return dayReply(bot, act.d, today, bot.store.clearRule(act.d, today));
   if (act.a === 'from') return setCheckFrom(bot, act.d, act.at, now);
   const rule: Rule = act.a === 'range' ? [act.s, act.e] : act.a === 'any' ? ANY : SKIP;
   const from = bot.store.checkFrom(act.d);

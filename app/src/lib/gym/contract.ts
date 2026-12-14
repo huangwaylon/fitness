@@ -53,6 +53,9 @@ export const DAYS_SHOWN = 25;
 export type GymId = 'togoshi' | 'chikusa';
 /** The gym every day is checked at, but an away period's. @public (gym/src, the app's GymPage) */
 export const HOME_GYM: GymId = 'togoshi';
+/** Whether a gym act's `fill` sets 🔔 終日 on the day: it has no saved rule (an unset day, or an unset weekend, whose
+ *  'skip' is its usual one and never saved: DayRow). An explicit 通知オフ, 時間指定 or 終日 is kept. @public (gym/src) */
+export const fillsOn = (row: Pick<DayRow, 'rule' | 'weekend'>): boolean => row.rule === null || (row.weekend && row.rule === 'skip');
 /** The gyms an away period can name. @public (gym/src, the app's GymPage) */
 export type AwayGym = Exclude<GymId, 'togoshi'>;
 /** @public (gym/src, the app's GymPage) */
@@ -68,7 +71,7 @@ export interface GymInfo {
   book: string;
 }
 export const GYMS: Readonly<Record<GymId, GymInfo>> = {
-  togoshi: { label: 'ELEMENT 戸越銀座店', short: '戸越', booth: null, book: BOOK_URL },
+  togoshi: { label: 'ELEMENT 戸越銀座店', short: '戸越銀座', booth: null, book: BOOK_URL },
   chikusa: { label: '名古屋・千種店', short: '名古屋', booth: 'Aブース', book: 'https://element-gym.hacomono.jp/reserve/schedule/69/69/' }
 };
 /** An away period's 種類: どちらでも, ウェイト, マシンピラティス. */
@@ -141,7 +144,7 @@ export interface StatusDay {
   from: string | null;
   /** Nothing announced that day (🔕, 💤). */
   soft: boolean;
-  /** The gym it's checked at (gymOn). Older Workers leave it out: HOME_GYM. */
+  /** The gym it's checked at. Older Workers leave it out: HOME_GYM. */
   gym?: GymId;
 }
 
@@ -165,12 +168,12 @@ export interface DayRow {
   /** The day's setting (rule and ⏳, not the announced times) as a short hash: sent back as `base`, a 409 `stale`
    *  when it moved since. */
   base: string;
-  /** The gym it's checked at (gymOn): its booking page is GYMS[gym].book. Older Workers leave it out: HOME_GYM. */
+  /** The gym it's checked at: its booking page is GYMS[gym].book. Older Workers leave it out: HOME_GYM. */
   gym?: GymId;
 }
 
 /** What an app change did (runtime.changes), worded by each side. */
-export const CHANGE_KINDS = ['any', 'skip', 'range', 'reset', 'from', 'unfrom', 'interval', 'pause', 'resume', 'away', 'home'] as const;
+export const CHANGE_KINDS = ['any', 'skip', 'range', 'reset', 'from', 'unfrom', 'interval', 'pause', 'resume', 'away', 'home', 'gym', 'unset'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export interface Change {
   t: number;
@@ -186,8 +189,12 @@ export interface Change {
   at?: number;
   /** interval: minutes */
   m?: number;
-  /** away: the period set (home: cleared, back to HOME_GYM) */
+  /** away: the period set (home: cleared, back to HOME_GYM): v1's, read one release */
   away?: Away;
+  /** gym: the day's gym set (HOME_GYM: back home); `filled`: 🔔 終日 set with it on a day with no rule (`fill`), so
+   *  its undo clears the rule too */
+  g?: GymId;
+  filled?: true;
   /** As LINE says it: `11/14（金）🔔 終日（ウェイ）` */
   text: string;
 }
@@ -220,32 +227,43 @@ export interface GymConfig {
    *  both out. */
   open?: OpenSlot[];
   openAt?: number | null;
-  /** The away period, or null (every day at HOME_GYM). Older Workers leave both out. */
+  /** v1's away period: always null from v2's Worker (each day has its gym: DayRow.gym), kept one release for a page
+   *  from before it (its `awayBase` too, the away act's base). */
   away?: Away | null;
-  /** The away period as a short hash (none too): sent back as the away act's `base`, a 409 `stale` when it moved since. */
   awayBase?: string;
 }
 
 // ---- POST /gym/act ----
 
-export type DayAct = 'any' | 'skip' | 'reset' | 'unfrom';
+/** `unset`: the day's saved rule cleared, back to its usual one (ふだん: the default window, a weekend off, else not
+ *  checked yet), its ⏳, announced times and gym kept: the undo of a gym act's `fill` (its `filled` days). */
+export type DayAct = 'any' | 'skip' | 'reset' | 'unfrom' | 'unset';
 /** A day in a bulk act, with the `base` it was seen at. */
 interface BulkDay { d: Day; base?: string }
+/** A day's gym in a day act (v2, 12-14: the gym is part of each day's setting; any open lesson there, each alert naming
+ *  its kind): absent keeps the day's, HOME_GYM sends it home. 🧹 and ふだんに戻す keep it. */
+interface DayGym { gym?: GymId }
 export type ActInput =
-  | { a: DayAct; d: Day; base?: string }
-  | { a: 'range'; d: Day; s: Clock; e: Clock; base?: string }
+  | ({ a: DayAct; d: Day; base?: string } & DayGym)
+  | ({ a: 'range'; d: Day; s: Clock; e: Clock; base?: string } & DayGym)
   /** `at`: a clock time on `d`, or an instant (the undo of a ⏳ set from LINE). */
-  | { a: 'from'; d: Day; at: Clock | number; base?: string }
+  | ({ a: 'from'; d: Day; at: Clock | number; base?: string } & DayGym)
+  /** The gym alone (a day, or the calendar's select mode), the rules as they are; `fill`: a day of them with no rule
+   *  saved also gets 🔔 終日 (any) in the same act and change (a trip never "set but checked for nothing": a day past
+   *  the default days, a weekend off; the app sends it for an away gym, never for HOME_GYM). */
+  | { a: 'gym'; d: Day; gym: GymId; fill?: true; base?: string }
+  | { a: 'gym'; days: BulkDay[]; gym: GymId; fill?: true }
   | { a: 'interval'; m: number }
   | { a: 'pause' }
   | { a: 'resume' }
   | { a: 'check' }
-  /** The away period set (or changed) / cleared. Its refusals: awayRefusal's, `stale`. */
+  /** v1's away period (one release, for a page from before v2; its `kind` ignored): set = `gym` on its days (today..`to`), cleared = home
+   *  on the days at an away gym. Its refusals: awayRefusal's, `stale` (against `awayBase`). */
   | { a: 'away'; gym: AwayGym; from: Day; to: Day; kind: AwayKind; base?: string }
   | { a: 'away'; clear: true; base?: string }
   /** The calendar's select mode: one act for every day, all or nothing. */
-  | { a: DayAct; days: BulkDay[] }
-  | { a: 'range'; s: Clock; e: Clock; days: BulkDay[] };
+  | ({ a: DayAct; days: BulkDay[] } & DayGym)
+  | ({ a: 'range'; s: Clock; e: Clock; days: BulkDay[] } & DayGym);
 
 export type ActError =
   | 'bad_action' | 'not_json' | 'too_large' | 'day_too_far'
@@ -268,7 +286,8 @@ export interface OpenSlot { day: Day; start: Clock; end: Clock; programs: ('trai
 
 /** @public (gym/src) */
 export type ActAnswer =
-  | { ok: true; changed: boolean; reply: string; config: GymConfig; lines?: string[]; partial?: boolean; slots?: OpenSlot[] }
+  /** `filled`: a gym act's days whose rule `fill` set to 🔔 終日 (none: empty), for its undo (`unset` them, the gym back). */
+  | { ok: true; changed: boolean; reply: string; config: GymConfig; lines?: string[]; partial?: boolean; slots?: OpenSlot[]; filled?: Day[] }
   /** `hint`: the bot's words (as LINE's 🤔); `config` with a 409 `stale` (and when known). */
   | { ok: false; error: ActError; hint?: string; config?: GymConfig };
 
@@ -280,7 +299,7 @@ export const isClock = (v: unknown): v is Clock => typeof v === 'string' && /^([
 /** A clock time on the half hour (or 24:00's stand-in, CLOSES, as an end). */
 export const isSlotClock = (v: unknown): v is Clock => typeof v === 'string' && (HALF_HOUR.test(v) || v === CLOSES);
 const isBase = (v: unknown): v is string | undefined => v === undefined || (typeof v === 'string' && /^[0-9a-z]{1,12}$/.test(v));
-const DAY_ACTS: readonly string[] = ['any', 'skip', 'reset', 'unfrom'];
+const DAY_ACTS: readonly string[] = ['any', 'skip', 'reset', 'unfrom', 'unset'];
 
 /** A POST /gym/act body as the Worker reads it, or null when it isn't one (the shape only: the days' and times' rules
  *  are the bot's). Unknown keys are ignored. */
@@ -289,6 +308,9 @@ export function parseActInput(x: unknown): ActInput | null {
   const a = x.a;
   if (a === 'pause' || a === 'resume' || a === 'check') return { a };
   if (a === 'interval') return (INTERVALS as readonly unknown[]).includes(x.m) ? { a, m: x.m as number } : null;
+  const GYM_IDS: readonly unknown[] = ['togoshi', ...AWAY_GYMS];
+  /** The day act's gym, or null when it's malformed (a `kind`, v2's draft, is ignored as any unknown key). */
+  const dayGym = (): DayGym | null => (x.gym === undefined ? {} : GYM_IDS.includes(x.gym) ? { gym: x.gym as GymId } : null);
   if (a === 'away') {
     if (!isBase(x.base)) return null;
     const base = x.base === undefined ? {} : { base: x.base };
@@ -297,7 +319,9 @@ export function parseActInput(x: unknown): ActInput | null {
     return { a, gym: x.gym as AwayGym, from: x.from, to: x.to, kind: x.kind as AwayKind, ...base };
   }
   const range = a === 'range';
-  if (!range && !DAY_ACTS.includes(a) && a !== 'from') return null;
+  if (!range && !DAY_ACTS.includes(a) && a !== 'from' && a !== 'gym') return null;
+  const g = dayGym();
+  if (!g || (a === 'gym' && !g.gym)) return null;
   if (range && (!isSlotClock(x.s) || !isSlotClock(x.e))) return null;
   if ('days' in x) {
     if (a === 'from' || !Array.isArray(x.days) || !x.days.length || x.days.length > DAYS_SHOWN) return null;
@@ -306,16 +330,18 @@ export function parseActInput(x: unknown): ActInput | null {
       if (!isRec(d) || !isDay(d.d) || !isBase(d.base) || days.some((y) => y.d === d.d)) return null;
       days.push(d.base === undefined ? { d: d.d } : { d: d.d, base: d.base });
     }
-    return range ? { a, s: x.s as Clock, e: x.e as Clock, days } : { a: a as DayAct, days };
+    if (a === 'gym') return { a, days, gym: g.gym!, ...(x.fill === true ? { fill: true as const } : {}) };
+    return range ? { a, s: x.s as Clock, e: x.e as Clock, days, ...g } : { a: a as DayAct, days, ...g };
   }
   if (!isDay(x.d) || !isBase(x.base)) return null;
   const base = x.base === undefined ? {} : { base: x.base };
-  if (range) return { a, d: x.d, s: x.s as Clock, e: x.e as Clock, ...base };
+  if (a === 'gym') return { a, d: x.d, gym: g.gym!, ...(x.fill === true ? { fill: true as const } : {}), ...base };
+  if (range) return { a, d: x.d, s: x.s as Clock, e: x.e as Clock, ...base, ...g };
   if (a === 'from') {
     const ok = (typeof x.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.at)) || (typeof x.at === 'number' && Number.isFinite(x.at));
-    return ok ? { a, d: x.d, at: x.at as Clock | number, ...base } : null;
+    return ok ? { a, d: x.d, at: x.at as Clock | number, ...base, ...g } : null;
   }
-  return { a: a as DayAct, d: x.d, ...base };
+  return { a: a as DayAct, d: x.d, ...base, ...g };
 }
 
 // ---- GET /status's payload (the Worker's gym/src/status.ts decides it; the app shows it: gym/status.ts) ----
