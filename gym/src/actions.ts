@@ -102,6 +102,7 @@ export function parseAction(raw: unknown, now: number): { acts: { act: GymAction
   if (input.a === 'pause' || input.a === 'resume') return { acts: [{ act: { a: input.a } }], bulk: false };
   if (input.a === 'check') return { acts: [{ act: { a: 'check', peek: true } }], bulk: false };
   if (input.a === 'interval') return { acts: [{ act: { a: 'interval', m: input.m } }], bulk: false };
+  if (input.a === 'away') return { code: 'bad_action', hint: messages.OUTDATED }; // (the away period: the next step)
   if (input.a === 'range' && (input.s < OPENS || input.e > CLOSES)) return { code: 'bad_range', hint: messages.BAD_RANGE };
   const last = addDays(localDateAt(now), DAYS_SHOWN - 1);
   const days = 'days' in input ? input.days : [{ d: input.d, base: input.base }];

@@ -2,7 +2,7 @@
 // (each form, and what isn't one), each refusal's status, and Tokyo's days and times (gym/test checks the rules
 // themselves).
 import { describe, expect, it } from 'vitest';
-import { ACT_STATUS, addDays, at, clockFrom, clockAt, localDateAt, DAYS_SHOWN, isDay, isSlotClock, minutesOf, parseActInput, weekday } from './contract.ts';
+import { ACT_STATUS, AWAY_MAX_NIGHTS, GYMS, addDays, at, awayRefusal, clockFrom, clockAt, gymOn, isClock, kindMatches, localDateAt, DAYS_SHOWN, isDay, isSlotClock, minutesOf, parseActInput, weekday, type Away } from './contract.ts';
 
 describe('parseActInput', () => {
   it.each([
@@ -46,5 +46,36 @@ describe('the rest', () => {
     expect([addDays('2026-11-30', 1), weekday('2026-11-16'), weekday('2026-11-15')]).toEqual(['2026-12-01', 0, 6]);
     expect([minutesOf('21:30'), clockFrom(22 * 60), clockFrom(99 * 60)]).toEqual([1290, '22:00', '23:59']);
     expect([isDay('2026-02-29'), isDay('2028-02-29'), isSlotClock('22:00'), isSlotClock('21:45')]).toEqual([false, true, true, false]);
+  });
+});
+
+describe('the away period (contract: an away gym for some days)', () => {
+  const away: Away = { gym: 'chikusa', from: '2026-12-19', to: '2026-12-27', kind: 'any' };
+  it('the away act: set (gym, from, to, kind, base?) or cleared; anything else is no act', () => {
+    expect(parseActInput({ a: 'away', gym: 'chikusa', from: '2026-12-19', to: '2026-12-27', kind: 'weight', base: 'x1' }))
+      .toEqual({ a: 'away', gym: 'chikusa', from: '2026-12-19', to: '2026-12-27', kind: 'weight', base: 'x1' });
+    expect(parseActInput({ a: 'away', clear: true })).toEqual({ a: 'away', clear: true });
+    for (const bad of [{ a: 'away', gym: 'togoshi', from: '2026-12-19', to: '2026-12-27', kind: 'any' }, { a: 'away', gym: 'chikusa', from: '2026-12-19', to: '2026-12-27', kind: 'both' },
+      { a: 'away', gym: 'chikusa', from: '2026-12-32', to: '2026-12-27', kind: 'any' }, { a: 'away', clear: 1 }, { a: 'away', clear: true, base: 'BAD!' }])
+      expect(parseActInput(bad), JSON.stringify(bad)).toBeNull();
+    expect(ACT_STATUS.bad_away).toBe(422);
+  });
+  it('its bounds: ended, backwards, over AWAY_MAX_NIGHTS, past the days shown; under way is fine', () => {
+    const today = '2026-12-14';
+    expect(awayRefusal('2026-12-19', '2026-12-27', today)).toBeNull();
+    expect(awayRefusal('2026-12-10', '2026-12-14', today)).toBeNull();
+    expect(awayRefusal('2026-12-10', '2026-12-13', today)).toBe('day_passed');
+    expect(awayRefusal('2026-12-20', '2026-12-19', today)).toBe('bad_away');
+    expect(awayRefusal('2026-12-15', addDays('2026-12-15', AWAY_MAX_NIGHTS), today)).toBeNull();
+    expect(awayRefusal('2026-12-15', addDays('2026-12-15', AWAY_MAX_NIGHTS + 1), today)).toBe('bad_away');
+    expect(awayRefusal('2027-01-05', addDays(today, DAYS_SHOWN), today)).toBe('day_too_far');
+  });
+  it('a day\'s gym, a lesson kind against the choice, the gyms\' pages, a quarter-hour clock', () => {
+    expect([gymOn(away, '2026-12-18'), gymOn(away, '2026-12-19'), gymOn(away, '2026-12-27'), gymOn(away, '2026-12-28'), gymOn(null, '2026-12-20')])
+      .toEqual(['togoshi', 'chikusa', 'chikusa', 'togoshi', 'togoshi']);
+    expect((['weight', 'pilates', 'both', 'other'] as const).map((k) => [kindMatches('any', k), kindMatches('weight', k), kindMatches('pilates', k)]))
+      .toEqual([[true, true, false], [true, false, true], [true, true, true], [true, false, false]]);
+    expect(GYMS.chikusa.book).toBe('https://element-gym.hacomono.jp/reserve/schedule/69/69/');
+    expect([isClock('10:15'), isClock('21:45'), isClock('24:00'), isSlotClock('10:15')]).toEqual([true, true, false, false]);
   });
 });

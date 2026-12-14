@@ -154,6 +154,7 @@
   function whatOf(input: ActInput): string {
     if (input.a === 'interval') return t('gym.ctl.every', { n: input.m });
     if (input.a === 'pause' || input.a === 'resume' || input.a === 'check') return input.a === 'check' ? '' : t(`gym.ch.${input.a}`);
+    if (input.a === 'away') return ''; // (the away period's words: fitness-9f's UI)
     const what = input.a === 'range' ? longRange([input.s, input.e])
       : input.a === 'from' ? t('gym.cell.from', { time: fromWords(input.d, typeof input.at === 'number' ? input.at : at(input.d, input.at)) }) : t(`gym.ch.${input.a}`);
     return 'days' in input ? what : `${shortDay(input.d)} ${what}`;

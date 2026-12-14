@@ -46,6 +46,56 @@ export const LAST_START = '21:30';
 export const BOOK_URL = 'https://element-gym.hacomono.jp/reserve/schedule/56/44/';
 /** How far ahead a day can be set, today included (the gym publishes about 4 weeks ahead). */
 export const DAYS_SHOWN = 25;
+
+// ---- The gyms: one home gym, and optionally an away period checked at another gym instead ----
+
+/** @public (gym/src) */
+export type GymId = 'togoshi' | 'chikusa';
+/** The gym every day is checked at, but an away period's. @public (gym/src, the app's GymPage) */
+export const HOME_GYM: GymId = 'togoshi';
+/** The gyms an away period can name. @public (gym/src, the app's GymPage) */
+export type AwayGym = Exclude<GymId, 'togoshi'>;
+/** @public (gym/src, the app's GymPage) */
+export const AWAY_GYMS: readonly AwayGym[] = ['chikusa'];
+export interface GymInfo {
+  /** `ELEMENT 戸越銀座店`, `名古屋・千種店` */
+  label: string;
+  /** The calendar's tag: `千種` */
+  short: string;
+  /** The booth checked (千種: its lessons are per booth), or null (戸越: the gym's 自由枠). */
+  booth: string | null;
+  /** Where a slot is booked (LINE's alert and 🔎, the app's 予約ページ). */
+  book: string;
+}
+export const GYMS: Readonly<Record<GymId, GymInfo>> = {
+  togoshi: { label: 'ELEMENT 戸越銀座店', short: '戸越', booth: null, book: BOOK_URL },
+  chikusa: { label: '名古屋・千種店', short: '千種', booth: 'Aブース', book: 'https://element-gym.hacomono.jp/reserve/schedule/69/69/' }
+};
+/** An away period's 種類: どちらでも, ウェイト, マシンピラティス. */
+export type AwayKind = 'any' | 'weight' | 'pilates';
+/** @public (gym/src, the app's GymPage) */
+export const AWAY_KINDS: readonly AwayKind[] = ['any', 'weight', 'pilates'];
+/** An away gym's lesson, by its program: 💪 ウェイト, 🧘 マシンピラティス, both (ウェイト／ピラティス: either choice), or
+ *  another program (その他: どちらでも only). */
+export type LessonKind = 'weight' | 'pilates' | 'both' | 'other';
+/** Whether a lesson of kind `k` is one the period's choice asks for. */
+export const kindMatches = (choice: AwayKind, k: LessonKind): boolean => choice === 'any' || k === 'both' || k === choice;
+/** The away period: its days (both included) are checked at `gym` only, for `kind`'s lessons; every other day at
+ *  HOME_GYM. Dropped by the Worker once `to` has passed. */
+export interface Away { gym: AwayGym; from: Day; to: Day; kind: AwayKind }
+/** An away period's nights at most (`to` − `from`). */
+export const AWAY_MAX_NIGHTS = 14;
+/** The gym a day is checked at. */
+export const gymOn = (away: Away | null | undefined, day: Day): GymId => (away && day >= away.from && day <= away.to ? away.gym : HOME_GYM);
+
+/** Why an away period from `from` to `to` can't be set at `today`, or null: it has ended (`day_passed`), ends before it
+ *  starts or is longer than AWAY_MAX_NIGHTS (`bad_away`), or ends past the days shown (`day_too_far`). A `from` before
+ *  today is fine (a period under way: its kind changed). */
+export function awayRefusal(from: Day, to: Day, today: Day): 'day_passed' | 'bad_away' | 'day_too_far' | null {
+  if (to < today) return 'day_passed';
+  if (to < from || to > addDays(from, AWAY_MAX_NIGHTS)) return 'bad_away';
+  return to > addDays(today, DAYS_SHOWN - 1) ? 'day_too_far' : null;
+}
 /** Minutes between checks; 15 at first. */
 export const INTERVALS = [10, 15, 30, 60] as const;
 /** 🔎: once a minute for everyone (LINE and the app share it). @public (gym/src) */
@@ -90,6 +140,8 @@ export interface StatusDay {
   from: string | null;
   /** Nothing announced that day (🔕, 💤). */
   soft: boolean;
+  /** The gym it's checked at (gymOn). Older Workers leave it out: HOME_GYM. */
+  gym?: GymId;
 }
 
 /** One of the 25 days the calendar shows (today first). */
@@ -112,10 +164,12 @@ export interface DayRow {
   /** The day's setting (rule and ⏳, not the announced times) as a short hash: sent back as `base`, a 409 `stale`
    *  when it moved since. */
   base: string;
+  /** The gym it's checked at (gymOn): its booking page is GYMS[gym].book. Older Workers leave it out: HOME_GYM. */
+  gym?: GymId;
 }
 
 /** What an app change did (runtime.changes), worded by each side. */
-export const CHANGE_KINDS = ['any', 'skip', 'range', 'reset', 'from', 'unfrom', 'interval', 'pause', 'resume'] as const;
+export const CHANGE_KINDS = ['any', 'skip', 'range', 'reset', 'from', 'unfrom', 'interval', 'pause', 'resume', 'away', 'home'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export interface Change {
   t: number;
@@ -131,6 +185,8 @@ export interface Change {
   at?: number;
   /** interval: minutes */
   m?: number;
+  /** away: the period set (home: cleared, back to HOME_GYM) */
+  away?: Away;
   /** As LINE says it: `11/14（金）🔔 終日（ウェイ）` */
   text: string;
 }
@@ -163,6 +219,10 @@ export interface GymConfig {
    *  both out. */
   open?: OpenSlot[];
   openAt?: number | null;
+  /** The away period, or null (every day at HOME_GYM). Older Workers leave both out. */
+  away?: Away | null;
+  /** The away period as a short hash (none too): sent back as the away act's `base`, a 409 `stale` when it moved since. */
+  awayBase?: string;
 }
 
 // ---- POST /gym/act ----
@@ -179,26 +239,31 @@ export type ActInput =
   | { a: 'pause' }
   | { a: 'resume' }
   | { a: 'check' }
+  /** The away period set (or changed) / cleared. Its refusals: awayRefusal's, `stale`. */
+  | { a: 'away'; gym: AwayGym; from: Day; to: Day; kind: AwayKind; base?: string }
+  | { a: 'away'; clear: true; base?: string }
   /** The calendar's select mode: one act for every day, all or nothing. */
   | { a: DayAct; days: BulkDay[] }
   | { a: 'range'; s: Clock; e: Clock; days: BulkDay[] };
 
 export type ActError =
   | 'bad_action' | 'not_json' | 'too_large' | 'day_too_far'
-  | 'day_passed' | 'bad_range' | 'from_passed' | 'from_after_day' | 'from_after_window'
+  | 'day_passed' | 'bad_range' | 'bad_away' | 'from_passed' | 'from_after_day' | 'from_after_window'
   | 'stale' | 'paused' | 'running' | 'cooldown' | 'site_failed' | 'failed'
   | 'unauthorized' | 'no_keys' | 'origin' | 'method' | 'mode_off';
 
 /** Each refusal's HTTP status. */
 export const ACT_STATUS: Record<ActError, number> = {
   bad_action: 400, not_json: 400, too_large: 413, day_too_far: 400,
-  day_passed: 422, bad_range: 422, from_passed: 422, from_after_day: 422, from_after_window: 422,
+  day_passed: 422, bad_range: 422, bad_away: 422, from_passed: 422, from_after_day: 422, from_after_window: 422,
   stale: 409, paused: 409, running: 429, cooldown: 429, site_failed: 502, failed: 500,
   unauthorized: 401, no_keys: 401, origin: 403, method: 405, mode_off: 503
 };
 
-/** An open slot, a row a time (🔎's answer, /gym/config's `open`). */
-export interface OpenSlot { day: Day; start: Clock; end: Clock; programs: ('training' | 'pilates')[] }
+/** An open slot, a row a time (🔎's answer, /gym/config's `open`). At an away gym: `gym`, and the lesson's `kind`
+ *  (its `programs`: weight training, pilates pilates, both both, other none), its `start` and `end` any clock time
+ *  (isClock: lessons on the quarter hour; HOME_GYM's are on the half hour). Older Workers leave both out: HOME_GYM. */
+export interface OpenSlot { day: Day; start: Clock; end: Clock; programs: ('training' | 'pilates')[]; gym?: GymId; kind?: LessonKind }
 
 /** @public (gym/src) */
 export type ActAnswer =
@@ -209,6 +274,8 @@ export type ActAnswer =
 const DAY_SHAPE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const HALF_HOUR = /^([01]\d|2[0-3]):(00|30)$/;
 export const isDay = (v: unknown): v is Day => typeof v === 'string' && DAY_SHAPE.test(v) && addDays(v, 0) === v;
+/** Any clock time (an away gym's lessons start and end on the quarter hour: OpenSlot's `start` and `end` there). */
+export const isClock = (v: unknown): v is Clock => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 /** A clock time on the half hour (or 24:00's stand-in, CLOSES, as an end). */
 export const isSlotClock = (v: unknown): v is Clock => typeof v === 'string' && (HALF_HOUR.test(v) || v === CLOSES);
 const isBase = (v: unknown): v is string | undefined => v === undefined || (typeof v === 'string' && /^[0-9a-z]{1,12}$/.test(v));
@@ -221,6 +288,13 @@ export function parseActInput(x: unknown): ActInput | null {
   const a = x.a;
   if (a === 'pause' || a === 'resume' || a === 'check') return { a };
   if (a === 'interval') return (INTERVALS as readonly unknown[]).includes(x.m) ? { a, m: x.m as number } : null;
+  if (a === 'away') {
+    if (!isBase(x.base)) return null;
+    const base = x.base === undefined ? {} : { base: x.base };
+    if (x.clear === true) return { a, clear: true, ...base };
+    if (!(AWAY_GYMS as readonly unknown[]).includes(x.gym) || !isDay(x.from) || !isDay(x.to) || !(AWAY_KINDS as readonly unknown[]).includes(x.kind)) return null;
+    return { a, gym: x.gym as AwayGym, from: x.from, to: x.to, kind: x.kind as AwayKind, ...base };
+  }
   const range = a === 'range';
   if (!range && !DAY_ACTS.includes(a) && a !== 'from') return null;
   if (range && (!isSlotClock(x.s) || !isSlotClock(x.e))) return null;
@@ -250,6 +324,8 @@ export type Reason =
   | 'mode_off' | 'paused' | 'no_alarm' | 'no_group' | 'webhook_wrong' | 'overdue'
   | 'site_failing' | 'program_failing' | 'push_retry' | 'quota_high';
 /** @public (gym/src) */
+/** What a check fetches: 戸越's two programs, an away gym's lessons. */
+export type CheckPart = 'training' | 'pilates' | 'lessons';
 export type Outcome = 'ok' | 'timeout' | 'rate_limited' | 'http_4xx' | 'http_5xx' | 'empty' | 'error';
 export interface Check {
   t: number;                 // start, ms since epoch
@@ -257,7 +333,7 @@ export interface Check {
   web?: true;                // the 🔎 was the app's (a peek: nothing marked announced)
   ms: number;                // duration
   idle?: true;               // an alarm with no day to check: nothing fetched
-  r?: Record<'training' | 'pilates', Outcome>;   // absent when idle
+  r?: Partial<Record<CheckPart, Outcome>>;   // what it fetched (戸越's programs for home days, `lessons` for away days); absent when idle
   open: number;              // matching open slots (total)
   fresh: number;             // of which new (announced now)
   push: 'none' | 'ok' | 'held' | 'failed';       // held = 🔎: marked announced, not pushed

@@ -119,6 +119,7 @@ export function fakeGym(now: () => number) {
     }
     if (input.a === 'pause' || input.a === 'resume') s.paused = input.a === 'pause';
     else if (input.a === 'interval') s.intervalMin = input.m;
+    else if (input.a === 'away') return { status: 400, body: { ok: false, error: 'bad_action' } }; // (the away period: fitness-cc's fake)
     else {
       const list = 'days' in input ? input.days : [{ d: input.d, base: input.base }];
       if (list.some((x) => x.base !== undefined && x.base !== row(x.d).base)) {
