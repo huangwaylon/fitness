@@ -5,6 +5,10 @@ import { PROGRAMS, type Slot } from '../src/hacomono.ts';
 import * as m from '../src/messages.ts';
 import { ANY, SKIP, Store } from '../src/store.ts';
 import { at } from '../src/time.ts';
+import { readFileSync } from 'node:fs';
+import { openLessons } from '../src/hacomono.ts';
+import { MAX_TEXT } from '../src/line.ts';
+import { MAX_TIME_LINES, newSlots, openNow } from '../src/messages.ts';
 
 const TODAY = '2026-10-03'; // a Saturday
 const TRAINING = PROGRAMS[0]!;
@@ -152,5 +156,28 @@ describe('messages', () => {
       '👍 10/7（水）の設定をリセットしました。いまは 💤 まだチェックしない（3日前から自動で12:00〜13:00をチェック） です。',
     );
     expect(m.dayUnchanged(s, '2026-10-04', TODAY)).toBe('10/4（日）はすでに 🔕 通知オフ（ふだん） になっています。');
+  });
+});
+
+describe('a big list (a trip\'s first alert: the recorded week at 千種店)', () => {
+  const recorded = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/chikusa-lessons.json`, 'utf8'));
+  const week = openLessons('chikusa', recorded);
+  it('past MAX_TIME_LINES times: a line a day (its first times, ほかN件), under one LINE text, the page at the end', () => {
+    expect(week.length).toBeGreaterThan(MAX_TIME_LINES);
+    const lines = newSlots(week);
+    const text = lines.join('\n');
+    expect(text.length).toBeLessThan(MAX_TEXT);
+    expect(lines.length).toBeLessThanOrEqual(2 + 7 + 1); // title, 📍, a line a day, the page
+    expect(lines.slice(0, 2)).toEqual(['🟢 空きが出ました！', '📍千種店 Aブース']);
+    expect(lines.at(-1)).toBe('予約はこちら👉 https://element-gym.hacomono.jp/reserve/schedule/69/69/');
+    expect(lines[2]).toMatch(/^・12\/19（土）　\d\d:\d\d(・\d\d:\d\d){0,4}( ほか\d+件)?$/);
+    const shown = lines.slice(2, -1).reduce((n, l) => n + l.split('　')[1]!.split(' ')[0]!.split('・').length + Number(/ほか(\d+)件/.exec(l)?.[1] ?? 0), 0);
+    expect(shown).toBe(week.length); // every lesson counted
+    const now = openNow(week, false);
+    expect([now[0], now.length <= 10, now.join('\n').length < MAX_TEXT]).toEqual(['🟢 いま空いている枠', true, true]);
+  });
+  it('up to MAX_TIME_LINES times: a line a time as ever', () => {
+    const few = week.slice(0, MAX_TIME_LINES);
+    expect(newSlots(few).filter((l) => l.startsWith('・')).length).toBe(MAX_TIME_LINES);
   });
 });

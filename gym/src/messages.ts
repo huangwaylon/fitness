@@ -191,21 +191,48 @@ export function changeText(c: { a: ChangeKind; d: Day | null; s?: Clock; e?: Clo
 /** The last line of a list of open slots: the booking page (LINE makes it a link), one tap to book. */
 export const BOOK_LINE = `予約はこちら👉 ${BOOK_URL}`;
 
+/** More time lines than this in one alert or 🔎 (all gyms): each day becomes one line (compactLines). */
+export const MAX_TIME_LINES = 20;
+/** A compact day line's times shown, the rest counted. */
+const TIMES_SHOWN = 5;
+
+/** The times open, one line a day: `・12/21（月）　10:00・10:30・11:00・11:30・12:00 ほか6件`. */
+function compactLines(slots: Iterable<Slot>): string[] {
+  const byDay = new Map<Day, number[]>();
+  for (const s of [...slots].sort((a, b) => a.start - b.start)) {
+    const day = localDateAt(s.start), starts = byDay.get(day) ?? [];
+    if (!starts.includes(s.start)) starts.push(s.start);
+    byDay.set(day, starts);
+  }
+  return [...byDay].map(([day, starts]) => {
+    const more = starts.length - TIMES_SHOWN;
+    return `・${dayLabel(day)}　${starts.slice(0, TIMES_SHOWN).map((t) => clockAt(t)).join('・')}${more > 0 ? ` ほか${more}件` : ''}`;
+  });
+}
+
+/** The distinct times of a gym's slots. */
+const timesOf = (slots: Slot[]): number => new Set(slots.map((s) => s.start)).size;
+
 /** An away gym's booking line. */
 const bookLine = (gym: AwayGym): string => `予約はこちら👉 ${GYMS[gym].book}`;
 
-/** Slots by gym: the home gym's (with BOOK_LINE) as ever, then each away gym's under its 📍 line with its own page. */
+/** Slots by gym: the home gym's (with BOOK_LINE) as ever, then each away gym's under its 📍 line with its own page;
+ *  past MAX_TIME_LINES times in all, a line a day (compactLines: a trip's first alert, ~15 lessons a day). */
 function slotsByGym(slots: Slot[]): string[] {
   const home = slots.filter((s) => !s.gym);
-  const lines = home.length ? [...slotLines(home), BOOK_LINE] : [];
-  for (const gym of AWAY_GYMS) {
-    const mine = slots.filter((s) => s.gym === gym);
-    if (mine.length) lines.push(PLACE[gym], ...slotLines(mine), bookLine(gym));
-  }
+  const groups = [home, ...AWAY_GYMS.map((g) => slots.filter((s) => s.gym === g))];
+  const compact = groups.reduce((n, g) => n + timesOf(g), 0) > MAX_TIME_LINES;
+  const list = compact ? compactLines : slotLines;
+  const lines = home.length ? [...list(home), BOOK_LINE] : [];
+  AWAY_GYMS.forEach((gym, i) => {
+    const mine = groups[i + 1]!;
+    if (mine.length) lines.push(PLACE[gym], ...list(mine), bookLine(gym));
+  });
   return lines;
 }
 
 export function newSlots(slots: Slot[]): string[] {
+  if (slots.every((s) => !s.gym) && timesOf(slots) <= MAX_TIME_LINES) return ['🟢 空きが出ました！', ...slotLines(slots), BOOK_LINE];
   return ['🟢 空きが出ました！', ...slotsByGym(slots)];
 }
 
@@ -216,7 +243,7 @@ export function openNow(slots: Slot[], partial: boolean): string[] {
     const none = partial ? '取得できた範囲では、いま空きはありません。' : 'いまは空きがありません。引き続きチェックします。';
     return [none, ...note];
   }
-  if (slots.every((s) => !s.gym)) return ['🟢 いま空いている枠', ...slotLines(slots), ...note, BOOK_LINE];
+  if (slots.every((s) => !s.gym) && timesOf(slots) <= MAX_TIME_LINES) return ['🟢 いま空いている枠', ...slotLines(slots), ...note, BOOK_LINE];
   return ['🟢 いま空いている枠', ...slotsByGym(slots), ...note];
 }
 
