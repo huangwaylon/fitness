@@ -193,6 +193,8 @@ export const BOOK_LINE = `予約はこちら👉 ${BOOK_URL}`;
 
 /** More time lines than this in one alert or 🔎 (all gyms): each day becomes one line (compactLines). */
 export const MAX_TIME_LINES = 20;
+/** The compact form's note: the kinds and the folded times aren't listed (they are announced with it). */
+const COMPACT_NOTE = '種類と残りの時間はアプリで確認できます';
 /** A compact day line's times shown, the rest counted. */
 const TIMES_SHOWN = 5;
 
@@ -228,6 +230,8 @@ function slotsByGym(slots: Slot[]): string[] {
     const mine = groups[i + 1]!;
     if (mine.length) lines.push(PLACE[gym], ...list(mine), bookLine(gym));
   });
+  // (the folded times are announced with it, never pushed later: said, before the last booking page)
+  if (compact) lines.splice(lines.length - 1, 0, COMPACT_NOTE);
   return lines;
 }
 

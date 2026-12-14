@@ -44,7 +44,9 @@ Why 4 days: the gym allows 3 reservations at a time.
   Aブース (room 69), a lesson open when `is_reservable`, a place left (`reservation_count` under its space's
   `space_num`) and no trial. Its kind by program (`hacomono.ts AWAY_SITES`: 152 💪 ウェイト, 71/72 🧘 マシンピラティス, 114
   💪🧘 ウェイト／ピラティス; another その他, logged once `unknown_program`) is named in alerts, which end with that gym's page
-  (`GYMS`). An older page's away act (v1's period) is applied as its days' gym, one release.
+  (`GYMS`); past 20 times, a line a day (its first 5, ほかN件, and 「種類と残りの時間はアプリで確認できます」: every
+  time announced with it, never pushed later). An older page's away act (v1's period) is applied as its days' gym, one
+  release (it can't clear a trip it didn't set: the app's 戸越銀座 does).
 
 ## How it works
 
@@ -68,9 +70,9 @@ Why 4 days: the gym allows 3 reservations at a time.
   or after a failed check a backoff (doubling, ≥ a 429's `Retry-After`, ≤ `MAX_BACKOFF_MINUTES` 120). `SITE_DOWN` is
   pushed after 3 failed checks, `SITE_BACK` on recovery. The hourly cron (`7 * * * *`), a tap or a `/gym/state` call
   sets a missing alarm.
-- **State** (DO): `state` (version 5 while a day has a gym or an away gym's announced time `chikusa@<time>` is kept:
-  `gyms`; version 3, as before, otherwise: a rollback reads it; a version 4 one's away period reads as its days'
-  gyms), `runtime` (failures, retry key, recent checks, `changes`, the last check's `open`
+- **State** (DO): `state` (version 3, as before, while no day has a gym and no away gym's announced time
+  `chikusa@<time>` is kept; version 4 while the days' `gyms` are one run at one gym, v1's `away` period written beside
+  them; version 5 otherwise; a version 4 one without `gyms` reads its period as its days' gyms), `runtime` (failures, retry key, recent checks, `changes`, the last check's `open`
   slots: `/gym/config`'s `open`/`openAt`, the app's いま空いている枠); unreadable: kept as
   `state.bad`, the bot starts empty.
 - **The app** (`POST /gym/act`, the contract's `ActInput`, incl. a bulk `{a, days}`): parsed into the same actions
@@ -104,8 +106,8 @@ curl -s https://gym-bot.island-fund-relay.workers.dev/health   # {"ok":true,"mod
 
 **Deploy** keeps the state and alarm. Tests mock `cloudflare:workers`. The Worker imports `app/src/lib/gym/contract.ts`, `app/src/lib/contract/` and `relay/src/{auth,body}.ts` (gym.yml's
 paths). Roll back: `npx wrangler deployments list`, `npx wrangler rollback <version-id>`. The state is saved as
-version 3 while no day has a gym (and no away gym's time is kept), so a Worker from before the gyms reads it;
-**rolling back with a day at 千種店 set** starts it empty (the state kept as `state.bad`): `PUT /gym/state` with the last
+version 3 while no day has a gym, and as version 4 with v1's period beside the gyms while they're one run (a trip),
+so a Worker from before the days' gyms reads either; **rolling back with two runs of 千種店 days** (version 5) starts it empty (the state kept as `state.bad`): `PUT /gym/state` with the last
 backup (`gym-YYYY-MM-DD.json.age`, docs/ops/runbook.md §6) once its `gyms` are cleared from it, or roll forward.
 
 ## Operations

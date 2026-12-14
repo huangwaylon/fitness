@@ -267,7 +267,7 @@ export function retryAt(s: ArchiveState, r: ArchiveRun): number | null {
 }
 
 // The bots' state beside the record's dump (docs/decisions.md "The bots' state in the nightly backup"): its-bot's
-// `GET /its/status` (the settings, the bookings, the events, the seen names) and gym-bot's `GET /gym/state` (version 3, or 4 while an away period is set),
+// `GET /its/status` (the settings, the bookings, the events, the seen names) and gym-bot's `GET /gym/state` (version 3, or 4/5 while a day has a gym),
 // read through a service binding (the relay's KEY_A for its-bot, the GYM_TOKEN copy for gym-bot), encrypted to the
 // same recipient, uploaded as `its-YYYY-MM-DD.json.age` and `gym-YYYY-MM-DD.json.age` to the same release, the last
 // ARCHIVE_KEEP of each kept. After the record's run, never instead of it: a bot's failure is its own field on the

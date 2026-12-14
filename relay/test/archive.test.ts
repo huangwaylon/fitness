@@ -348,6 +348,6 @@ describe('the bots’ state', () => {
   });
   it('what counts as each one’s state', () => {
     expect([botCount('its', ITS), botCount('its', { settings: {}, bookings: [] }), botCount('its', null)]).toEqual([2, null, null]);
-    expect([botCount('gym', GYM), botCount('gym', { version: 4, away: null }), botCount('gym', { version: '3' }), botCount('gym', [])]).toEqual([3, 4, null, null]);
+    expect([botCount('gym', GYM), botCount('gym', { version: 4, away: null }), botCount('gym', { version: 5, gyms: {} }), botCount('gym', { version: '3' }), botCount('gym', [])]).toEqual([3, 4, 5, null, null]);
   });
 });

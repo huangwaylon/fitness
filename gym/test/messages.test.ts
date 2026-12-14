@@ -167,17 +167,19 @@ describe('a big list (a trip\'s first alert: the recorded week at 千種店)', (
     const lines = newSlots(week);
     const text = lines.join('\n');
     expect(text.length).toBeLessThan(MAX_TEXT);
-    expect(lines.length).toBeLessThanOrEqual(2 + 7 + 1); // title, 📍, a line a day, the page
+    expect(lines.length).toBeLessThanOrEqual(2 + 7 + 2); // title, 📍, a line a day, the note, the page
+    expect(lines.at(-2)).toBe('種類と残りの時間はアプリで確認できます');
     expect(lines.slice(0, 2)).toEqual(['🟢 空きが出ました！', '📍千種店 Aブース']);
     expect(lines.at(-1)).toBe('予約はこちら👉 https://element-gym.hacomono.jp/reserve/schedule/69/69/');
     expect(lines[2]).toMatch(/^・12\/19（土）　\d\d:\d\d(・\d\d:\d\d){0,4}( ほか\d+件)?$/);
-    const shown = lines.slice(2, -1).reduce((n, l) => n + l.split('　')[1]!.split(' ')[0]!.split('・').length + Number(/ほか(\d+)件/.exec(l)?.[1] ?? 0), 0);
+    const shown = lines.slice(2, -2).reduce((n, l) => n + l.split('　')[1]!.split(' ')[0]!.split('・').length + Number(/ほか(\d+)件/.exec(l)?.[1] ?? 0), 0);
     expect(shown).toBe(week.length); // every lesson counted
     const now = openNow(week, false);
-    expect([now[0], now.length <= 10, now.join('\n').length < MAX_TEXT]).toEqual(['🟢 いま空いている枠', true, true]);
+    expect([now[0], now.length <= 11, now.join('\n').length < MAX_TEXT]).toEqual(['🟢 いま空いている枠', true, true]);
   });
   it('up to MAX_TIME_LINES times: a line a time as ever', () => {
     const few = week.slice(0, MAX_TIME_LINES);
     expect(newSlots(few).filter((l) => l.startsWith('・')).length).toBe(MAX_TIME_LINES);
+    expect(newSlots(few)).not.toContain('種類と残りの時間はアプリで確認できます');
   });
 });

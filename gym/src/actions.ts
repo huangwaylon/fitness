@@ -439,7 +439,8 @@ export async function config(bot: Bot): Promise<GymConfig> {
     v: 1, now, ...view, text: messages.statusLines(view).join('\n'), paused, intervalMin, lastCheck: bot.lastCheck, nextCheck,
     rows: rowsOf(bot.store, now), defaultDays: defaultDays(localDateAt(now)).length, intervals: INTERVALS,
     checkReadyAt: ready !== null && ready > now ? ready : null, checking: bot.checking, changes,
-    open: openSlots(bot.open.filter((s) => s.start > now)), openAt: bot.openAt,
+    // (a slot whose day has since moved to another gym isn't its day's: V2-05)
+    open: openSlots(bot.open.filter((s) => s.start > now && (s.gym ?? HOME_GYM) === bot.store.gymOn(localDateAt(s.start)))), openAt: bot.openAt,
     away: null, awayBase: awayBaseOf(bot.store)
   };
 }

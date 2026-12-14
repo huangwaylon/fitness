@@ -177,10 +177,18 @@ describe('Store', () => {
     expect([s.toJSON(), s.gymOn('2026-11-12'), s.dirty]).toEqual([v3, 'togoshi', false]);
     expect(s.setGym('2026-11-13', 'chikusa')).toBe(true);
     expect(s.setGym('2026-11-13', 'chikusa')).toBe(false);
-    expect(s.toJSON()).toEqual({ ...v3, version: 5, gyms: { '2026-11-13': 'chikusa' } });
+    // (one run of days at one gym: version 4, v1's period beside it, a rollback's; two runs: version 5)
+    expect(s.toJSON()).toEqual({ ...v3, version: 4, gyms: { '2026-11-13': 'chikusa' }, away: { gym: 'chikusa', from: '2026-11-13', to: '2026-11-13', kind: 'any' } });
+    s.setGym('2026-11-14', 'chikusa');
+    expect(s.toJSON()).toMatchObject({ version: 4, away: { from: '2026-11-13', to: '2026-11-14' } });
+    expect(new Store(s.toJSON()).gyms()).toEqual([['2026-11-13', 'chikusa'], ['2026-11-14', 'chikusa']]);
+    s.setGym('2026-11-16', 'chikusa');
+    expect(s.toJSON()).toEqual({ ...v3, version: 5, gyms: { '2026-11-13': 'chikusa', '2026-11-14': 'chikusa', '2026-11-16': 'chikusa' } });
+    s.setGym('2026-11-14', 'togoshi');
+    s.setGym('2026-11-16', 'togoshi');
     s.markNotified([at('2026-11-13', '12:00')], 'chikusa');
     s.setGym('2026-11-13', 'togoshi');
-    expect(s.toJSON().version).toBe(5); // an away gym's time still kept: 5 till it has passed
+    expect(s.toJSON()).toMatchObject({ version: 4, away: null }); // an away gym's time still kept: till it has passed
     s.purge(at('2026-11-13', '12:00'));
     expect(s.toJSON()).toEqual({ ...v3, days: {}, notified: [] }); // (11-12's rule passed too)
     expect(new Store({ ...v3, version: 5, gyms: {} }).toJSON()).toEqual(v3);
@@ -193,7 +201,7 @@ describe('Store', () => {
     s.markNotified([oct(6, '10:15')], 'chikusa');
     s.markNotified([oct(6, '12:00')]);
     expect([s.isNotified(oct(6, '10:15'), 'chikusa'), s.isNotified(oct(6, '10:15')), s.notifiedOn('2026-10-06')]).toEqual([true, false, [oct(6, '10:15')]]);
-    const json = s.toJSON() as Extract<ReturnType<Store['toJSON']>, { version: 5 }>;
+    const json = s.toJSON() as Extract<ReturnType<Store['toJSON']>, { version: 4 }>;
     expect([json.gyms, json.notified]).toEqual([{ '2026-10-06': 'chikusa' }, ['chikusa@2026-10-06T10:15:00+09:00', '2026-10-06T12:00:00+09:00']]);
     const back = new Store(JSON.parse(JSON.stringify(json)));
     expect([back.gymOn('2026-10-06'), back.gymOn('2026-10-05'), back.gyms(), back.daysWithSettings()]).toEqual(['chikusa', 'togoshi', [['2026-10-06', 'chikusa']], ['2026-10-06']]);

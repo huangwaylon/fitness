@@ -694,12 +694,12 @@ describe('state', () => {
     expect(await gym.getState()).toEqual(json);
     expect(state.alarm()).toBe(NOW);
     // a version 5 backup (days at 千種店): restored as it was, an away gym's time kept
-    const v5 = { ...json, version: 5, notified: [`chikusa@${isoJst(tomorrowAt('12:00'))}`], gyms: { [inDays(1)]: 'chikusa', [inDays(2)]: 'chikusa' } };
+    const v5 = { ...json, version: 5, notified: [`chikusa@${isoJst(tomorrowAt('12:00'))}`], gyms: { [inDays(1)]: 'chikusa', [inDays(3)]: 'chikusa' } };
     expect(await gym.putState(v5)).toEqual({ ok: true });
     expect([saved(), await gym.getState(), gym.store.isNotified(tomorrowAt('12:00'), 'chikusa')]).toEqual([v5, v5, true]);
     // a version 4 one (v1's away period): its days' gyms, saved as version 5
     expect(await gym.putState({ ...json, version: 4, away: { gym: 'chikusa', from: inDays(1), to: inDays(2), kind: 'weight' } })).toEqual({ ok: true });
-    expect(saved()).toEqual({ ...json, version: 5, gyms: { [inDays(1)]: 'chikusa', [inDays(2)]: 'chikusa' } });
+    expect(saved()).toEqual({ ...json, version: 4, gyms: { [inDays(1)]: 'chikusa', [inDays(2)]: 'chikusa' }, away: { gym: 'chikusa', from: inDays(1), to: inDays(2), kind: 'any' } });
     // none set: saved as version 3 again
     expect(await gym.putState({ ...json, version: 5, gyms: {} })).toEqual({ ok: true });
     expect(saved()).toEqual(json);
@@ -953,6 +953,18 @@ describe('the away gym', () => {
     });
     const e = await failed(gym.runCheck());
     expect([e.allFailed, e.found.length, lessonRanges.length, gym.checks[0]!.r]).toEqual([false, 1, 2, { lessons: 'http_5xx' }]);
+  });
+
+  it('config\'s open slots: a day moved to another gym since the check shows none of its old gym\'s (V2-05)', async () => {
+    awayFor(1, 1);
+    setRule(inDays(1), ANY);
+    up({ training: schedule(at(today(), '12:30')) });
+    responses.lessons = lessons([tomorrowAt('12:00'), WEIGHT]);
+    await gym.runCheck(false, true);
+    const open = async () => (((await gym.getConfig()) as unknown as { open: { day: Day; gym?: string }[] }).open).map((x) => [x.day, x.gym ?? 'togoshi']);
+    expect(await open()).toEqual([[today(), 'togoshi'], [inDays(1), 'chikusa']]);
+    gym.store.setGym(inDays(1), 'togoshi');
+    expect(await open()).toEqual([[today(), 'togoshi']]);
   });
 
   it('a cleared day\'s announced time at the away gym isn\'t shown on it once it\'s at home again', async () => {

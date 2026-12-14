@@ -35,7 +35,10 @@ export type Window = [Clock, Clock] | null;
 /** Version 3's shape: saved while no day has a gym and no away gym's time is kept, so a Worker from before the gyms
  *  (a rollback) reads it whole (review G-03). */
 type StateJsonV3 = Omit<StateJsonV5, 'version' | 'gyms'> & { version: 3 };
-export type StateJson = StateJsonV3 | StateJsonV5;
+/** Version 4's shape with the days' gyms beside it: saved while they are one run of days at one gym (a trip), so the
+ *  Worker before the days' gyms (v1's away period, a rollback) reads the trip as its period (review V2-01). */
+type StateJsonV4 = Omit<StateJsonV5, 'version'> & { version: 4; away: { gym: AwayGym; from: Day; to: Day; kind: 'any' } | null };
+export type StateJson = StateJsonV3 | StateJsonV4 | StateJsonV5;
 
 interface StateJsonV5 {
   version: 5;
@@ -149,7 +152,7 @@ export class Store {
     if (d.notified !== undefined && !Array.isArray(d.notified)) throw new Error('bad state: notified');
     this.notifiedStarts = new Map(((d.notified ?? []) as unknown[]).map(parseNotified).map(([t, gym]) => [noteKey(t, gym), t]));
     // (version 3: every day at home; 4: its away period's days at its gym)
-    this.gymByDay = new Map(d.version === 5 ? entries(d.gyms).map(([day, g]): [Day, AwayGym] => {
+    this.gymByDay = new Map(d.version === 5 || (d.version === 4 && d.gyms !== undefined) ? entries(d.gyms).map(([day, g]): [Day, AwayGym] => {
       if (!isAwayGym(g)) throw new Error(`bad gym: ${JSON.stringify(g)}`);
       return [parseDay(day), g];
     }) : d.version === 4 ? awayDays(d.away) : []);
@@ -175,7 +178,12 @@ export class Store {
       notified,
     };
     if (!this.gymByDay.size && !notified.some((n) => n.includes('@'))) return { version: 3, ...v3 };
-    return { version: VERSION, ...v3, gyms: Object.fromEntries(byKey(this.gymByDay)) };
+    const gyms = byKey(this.gymByDay), json = { ...v3, gyms: Object.fromEntries(gyms) };
+    // (one run of days at one gym: version 4 with it as v1's period too, a rollback's; else version 5)
+    const [first, last] = [gyms[0], gyms.at(-1)];
+    const run = !first || (gyms.every(([d, g], i) => g === first[1] && d === addDays(first[0], i)) && last![0] <= addDays(first[0], 30));
+    if (run) return { version: 4, ...json, away: first ? { gym: first[1], from: first[0], to: last![0], kind: 'any' } : null };
+    return { version: VERSION, ...json };
   }
 
   // --- the days' gyms ---
