@@ -220,8 +220,25 @@ describe('a hairstyle\'s colour (player3d.ts)', () => {
     const hair = meshMats(p.group).filter((m) => /^mHair/.test(m.name)) as MeshLambertMaterial[];
     expect(hair.map((m) => m.name).sort()).toEqual(['mHair', 'mHairSkin']);
     for (const m of hair) expect(m.color.getHexString(), m.name).toBe(new Color('#2f241d').getHexString());
-    // (drawn a hair in front of the scalp it lies on: a buzz cut's shell, PlayerHair31's, never z-fights the skin)
-    for (const m of hair) expect([m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits], m.name).toEqual([true, -1, -1]);
+    // (an undercut's shaved layer the hair colour whole: UNDERCUT_FADE off; no skin mask)
+    expect(hair.map((m) => m.customProgramCacheKey()).some((k) => k.startsWith('player-hair-skin'))).toBe(false);
+    // (drawn a little off the scalp it lies on: a buzz cut's shell, PlayerHair31's, never z-fights the skin)
+    for (const m of hair) expect(m.customProgramCacheKey(), m.name).toMatch(/-lifted$/);
+    p.dispose();
+  });
+});
+
+describe('a hairstyle that is its shaved layer alone (player3d.ts)', () => {
+  it('keeps the layer\'s skin mask (cornrows: the skin in the partings), in the hair colour', async () => {
+    const HS = 'PlayerHair34';
+    const parse = vi.mocked(GLTFLoader.prototype.parseAsync).getMockImplementation()!;
+    vi.mocked(GLTFLoader.prototype.parseAsync).mockImplementation(async function (this: GLTFLoader, b, path) {
+      return pathOf(b as ArrayBuffer).includes(`mesh/${HS}.glb`) ? model(['mHairSkin']) : parse.call(this, b, path);
+    });
+    const p = await createPlayer('t', { ...A, hair: HS, hairColor: '#2f241d' }, '/r');
+    const m = meshMats(p.group).find((x) => x.name === 'mHairSkin') as MeshLambertMaterial;
+    expect(m.customProgramCacheKey()).toBe('player-hair-skin-lifted');
+    expect(m.color.getHexString()).toBe(new Color('#2f241d').getHexString());
     p.dispose();
   });
 });

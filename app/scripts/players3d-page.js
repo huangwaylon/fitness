@@ -222,10 +222,11 @@ window.meshGltf = async (folder, file, textured, more) => {
     let mat = new THREE.MeshStandardMaterial({ name: n, roughness: 1, metalness: 0 });
     if (textured) {
       const skinPart = /HairSkin$/.test(n);
-      const b = skinPart ? await bake.tint(n, folder, n, '#ffffff', true) : await bake.hair(n, folder, '#ffffff', n === 'mHair' ? 'mHair' : n);
+      // (the shaved layer: its stubble grey, the skin's share in its alpha, player3d.ts's lerp)
+      const b = skinPart ? await bake.hairSkin(n, folder, n, '#ffffff', '#ffffff', true) : await bake.hair(n, folder, '#ffffff', n === 'mHair' ? 'mHair' : n);
       mat = b;
       mat.name = n;
-      mat.userData = { tint: skinPart ? 'skin' : 'hair' };
+      mat.userData = { tint: skinPart ? 'hairSkin' : 'hair' };
     }
     m.material = mat;
     mats[n] = true;

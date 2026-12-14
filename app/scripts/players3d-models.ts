@@ -17,7 +17,8 @@
 // scout curated), or --all (every item the closet sweep wore cleanly: ~19 MB). The sweep's
 // exclusions are kept (customs designs, underwater variants, NPC aprons, placeholders; umbrellas aren't worn).
 //
-// Usage (from app/): NH_MODELS=~/Downloads/Model node scripts/players3d-models.ts [--all] [--map]
+// Usage (from app/): NH_MODELS=~/Downloads/Model node scripts/players3d-models.ts [--all] [--map] [--hair]
+//   --hair: only the hairstyles' meshes the table has baked again, into the packs as they are (all else unchanged)
 // The model folder is untrusted input and never part of the repo: only the named folders' .dae and .png files are
 // copied into a scratch dir (three.js reads them in the page; nothing in them is run). Needs Google Chrome (Playwright's
 // channel 'chrome'), cwebp and dwebp; gltfpack from node_modules. --map refetches the community's item names (Norviah's
@@ -27,12 +28,15 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { WORK, packPlayer, writeTable } from './player-packs.ts';
+import { PLAYER as PACKS, TABLE as BUNDLED, WORK, packPlayer, writeTable } from './player-packs.ts';
 import { SUFFIX } from './nh-folders.ts';
 import { copyFolder, cwebp, F, gltfpack, nhRoot, openConverterPage, SAFE, sha8File } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
-const OUT = WORK;
+/** --hair: the hairstyles' meshes (and their under-a-hat cuts) baked again alone, the ones the table has, into the
+ *  packs as they are (player-packs.ts: every other file's bytes kept); the tables' mesh entries theirs. */
+const hairOnly = process.argv.includes('--hair');
+const OUT = hairOnly ? mkdtempSync(join(tmpdir(), 'nh-players3d-hair-')) : WORK;
 const TABLE = join(APP, 'src', 'lib', 'components', 'player3d', 'parts.json');
 const MAP = join(import.meta.dirname, 'players3d-map.json');
 const ICONS = join(APP, 'static', 'art', 'finds', 'items');
@@ -132,7 +136,7 @@ type W = Record<string, (...a: unknown[]) => Promise<unknown>>;
 const call = <T>(fn: string, ...a: unknown[]) => page.evaluate(([fn, a]) => (window as unknown as W)[fn as string](...(a as unknown[])), [fn, a] as const) as Promise<T>;
 
 // ---- writing ----
-rmSync(OUT, { recursive: true, force: true });
+if (!hairOnly) rmSync(OUT, { recursive: true, force: true });
 for (const d of ['face', 'mesh', 'tex']) mkdirSync(join(OUT, d), { recursive: true });
 const kb = (f: string) => +(statSync(f).size / 1024).toFixed(1);
 const webp = (dataUrl: string, out: string, q = 80) => {
@@ -171,23 +175,26 @@ for (const f of ['PlayerBody', 'PlayerEye00', 'PlayerMouth00']) copy(f);
 await call('init', files);
 const table: Record<string, unknown> = { _: 'scripts/players3d-models.ts: the player parts (packed in static/room/player/: KB, content hash v, place at [pack, offset, bytes] and a KTX2\'s k, scripts/player-packs.ts), and per item its slot, mesh, textures (material → file), colour line, icon (static/art/finds/items/<icon>.webp), swatch sw (its own colour); icons: each catalogue icon\'s own colour' };
 
-// the body
-const b = await call<{ gltf: string; tris: number }>('bodyGltf');
-table.body = { ...pack(b, join(OUT, 'body.glb')), tris: b.tris };
-const ch = await call<string[]>('cheeks');
-table.cheek = ch.map((u, i) => webp(u, join(OUT, 'face', `cheek${i}.webp`)));
-console.log(`body: ${(table.body as { kb: number }).kb} KB, ${b.tris} tris`);
+// the body and the faces (not with --hair: theirs stay as packed)
+if (!hairOnly) {
+  // the body
+  const b = await call<{ gltf: string; tris: number }>('bodyGltf');
+  table.body = { ...pack(b, join(OUT, 'body.glb')), tris: b.tris };
+  const ch = await call<string[]>('cheeks');
+  table.cheek = ch.map((u, i) => webp(u, join(OUT, 'face', `cheek${i}.webp`)));
+  console.log(`body: ${(table.body as { kb: number }).kb} KB, ${b.tris} tris`);
 
-// the faces
-const face: Record<string, unknown> = {};
-for (const [kind, list] of [['eye', eyes], ['mouth', mouths]] as const) {
-  for (const id of list) {
-    face[id] = webp(await call<string>('faceAtlas', kind, id, copy(id)), join(OUT, 'face', `${id}.webp`), 82);
-    // (an eye's iris mask: the eye colour's tint)
-    if (kind === 'eye') (face[id] as Record<string, unknown>).iris = webp(await call<string>('irisAtlas', id, copy(id)), join(OUT, 'face', `${id}.iris.webp`), 80);
+  // the faces
+  const face: Record<string, unknown> = {};
+  for (const [kind, list] of [['eye', eyes], ['mouth', mouths]] as const) {
+    for (const id of list) {
+      face[id] = webp(await call<string>('faceAtlas', kind, id, copy(id)), join(OUT, 'face', `${id}.webp`), 82);
+      // (an eye's iris mask: the eye colour's tint)
+      if (kind === 'eye') (face[id] as Record<string, unknown>).iris = webp(await call<string>('irisAtlas', id, copy(id)), join(OUT, 'face', `${id}.iris.webp`), 80);
+    }
   }
+  table.face = face;
 }
-table.face = face;
 
 // the meshes: hair (textured), the garments' shapes, the own-mesh items' geometries
 const meshes: Record<string, unknown> = {};
@@ -199,6 +206,21 @@ const doMesh = async (folder: string, textured: boolean) => {
   const r = await call<{ gltf: string; tris: number; joints: number; mats: string[] }>('meshGltf', folder, dae, textured, more);
   meshes[folder] = { ...pack(r, join(OUT, 'mesh', `${folder}.glb`)), tris: r.tris, rigid: r.joints <= 1, mats: r.mats };
 };
+if (hairOnly) {
+  const full = join(PACKS, 'parts.json');
+  const tables = [full, BUNDLED].map((p) => [p, JSON.parse(readFileSync(p, 'utf8'))] as const);
+  const known = Object.keys(tables[0][1].mesh).filter((k) => /^PlayerHair(Cap)?\d+$/.test(k));
+  for (const h of known) await doMesh(h, true);
+  for (const [p, t] of tables) {
+    for (const [k, m] of Object.entries(meshes)) if (t.mesh[k]) t.mesh[k] = { ...t.mesh[k], ...(m as object) };
+    writeTable(p, t);
+  }
+  await browser.close();
+  const packed = packPlayer({ from: OUT });
+  rmSync(OUT, { recursive: true, force: true });
+  console.log(`${known.length} hair meshes baked again; ${packed.packs} packs, ${(packed.bytes / 1e6).toFixed(2)} MB (${packed.written} written, ${packed.removed} removed)`);
+  process.exit(0);
+}
 for (const h of [...hairs, ...caps]) await doMesh(h, true);
 for (const k of new Set(meshKey.values())) await doMesh(k, false);
 table.mesh = meshes;

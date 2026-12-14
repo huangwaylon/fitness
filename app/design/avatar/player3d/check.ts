@@ -1,9 +1,9 @@
 // The runtime player (src/lib/components/player3d) drawn in headless Chrome off the app's own modules (type-stripped)
 // and the converted parts (static/room/player): A and B in their states, faces and a swap, as PNGs in /tmp/player3d/.
 // A look at it before the phone (rendering is judged on the iOS Simulator; this is the quick one).
-// Usage (from app/): [E2E_PORT=5196] node design/avatar/player3d/check.ts [--hair ['{"hairColor":"#d8b070"}']]
+// Usage (from app/): [E2E_PORT=5196] [CHECK_ENGINE=webkit] node design/avatar/player3d/check.ts [--hair ['{"hairColor":"#d8b070"}']]
 //   --hair: every hairstyle on A's look (or over it, a look's fields as JSON), front, side and back: /tmp/player3d/hairs.png
-import { chromium } from '@playwright/test';
+import { chromium, webkit } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +19,8 @@ if (vite) await new Promise<void>((ok, no) => {
   vite.stdout!.on('data', (d: Buffer) => d.toString().includes('Local:') && ok());
   vite.on('exit', (c) => no(new Error(`vite exited ${c}`)));
 });
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
+// (CHECK_ENGINE=webkit: Playwright's WebKit, the phones' engine, its KTX2s as a phone's)
+const browser = process.env.CHECK_ENGINE === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
 page.on('pageerror', (e) => console.error('[page]', e.message));
 page.on('console', (m) => console.log('[page]', m.text()));

@@ -71,6 +71,13 @@ Parts (`scripts/players3d-models.ts`; runtime [players.md](players.md)) ship as 
 `lib/packPlan.ts`), places in `parts.json`: `everyday` (body, いつもの), `face`, `hair`, first-closet garments per slot
 (≤ 256 KB), `more-<slot>`, `webp` (≤ 1.2 MB); cut by `lib/packStore.ts`; offline an unfetched part draws as いつもの.
 The only copy: `-- --unpack` → `app/.cache/player/`; `player3d/parts.test.ts` checks every place.
+Hair only: `NH_MODELS=… node scripts/players3d-models.ts --all --hair` bakes the 53 hair meshes again into the packs as
+they are (every other file byte-identical; the dump's PlayerHair37–47 not added). Source: release `sources-2026-11-10`,
+streamed (`gh release download … -O - | zstd -dc | tar -x --include '*/Model/Player*' …`): ~2.5 h on this uplink,
+nothing of the archive kept. A hairstyle's `mHairSkin` carries its skin share in the alpha (player3d.ts
+`hairSkinMaterial`; `UNDERCUT_FADE`). Open: at a UV island's edge the mask's filtering reads the texels outside it
+(skin share 0), a thin hair-coloured line where 34's sideburn fades to skin; the next bake should grow the mask past
+each island's edge (the mesh's UVs rasterised in players3d-page.js, the alpha dilated a few texels).
 
 ## The inventory
 Written by `npm run world3d:models` from assets.json.

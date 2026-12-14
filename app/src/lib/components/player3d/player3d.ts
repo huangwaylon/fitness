@@ -178,6 +178,58 @@ function partMaterial(name: string, map: Texture | null, spec: { color?: string;
   return withMaps(m);
 }
 
+/** Whether an undercut's shaved sides and nape fade to the skin as NH draws them (the layer's mask: the hair colour at
+ *  the cut's edge, the skin toward the nape and over the ears). Off: the user's call (12-14), the fade read as a second,
+ *  skin-coloured hairstyle under PlayerHair24's bowl; the shaved layer takes the hair colour whole. A style that is its
+ *  shaved layer alone (PlayerHair34's cornrows, 35's buns) keeps its mask either way: the skin in the partings only. */
+const UNDERCUT_FADE = false;
+
+/** How far a hairstyle stands off the head, along its normals: the player's model's units (its head ~20 across), at
+ *  the scale a scene draws it. */
+const HAIR_LIFT = 0.15;
+/** A hairstyle's mesh drawn a little off the scalp it lies on: PlayerHair31's buzz-cut shell all but touches the
+ *  head's skin, and the two interleaved in patches (the more so far off on the island). Pushed out in view space after
+ *  the skinning, by the scale `root` (the player's model) is drawn at, read as it's drawn: a GLB's own units are its
+ *  quantisation's (each mesh its own), and a depth offset by slope pulled the back hair through the chin edge-on. */
+function lifted(mesh: SkinnedMesh, m: MeshLambertMaterial, root: Object3D): void {
+  const before = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m), uLift = { value: 0 };
+  m.onBeforeCompile = (s, r) => {
+    before(s, r);
+    s.uniforms.uHairLift = uLift;
+    s.vertexShader = `uniform float uHairLift;\n${s.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
+  mvPosition.xyz += normalize( transformedNormal ) * uHairLift;
+  gl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => `${key()}-lifted`;
+  mesh.onBeforeRender = () => {
+    const e = root.matrixWorld.elements;
+    uLift.value = HAIR_LIFT * Math.hypot(e[0], e[1], e[2]);
+  };
+}
+
+/** A hairstyle's shaved layer (mHairSkin: an undercut's sides and nape, cornrows, buns), as NH draws it: its stubble
+ *  grey × the hair colour, the skin's where its texture's alpha says (the skin's share, 255 − 127 × it as maskMaterial's:
+ *  the forehead strip under the bangs, the partings); its self-light likewise. */
+function hairSkinMaterial(name: string, map: Texture | null, hair: Color, skin: Color): MeshLambertMaterial {
+  const m = partMaterial(name, map, {}, hair);
+  const uSkin = { value: skin };
+  m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
+    s.uniforms.uSkin = uSkin;
+    s.uniforms.uLift = { value: NH_LIFT };
+    s.fragmentShader = `uniform vec3 uSkin;\nuniform float uLift;\n${s.fragmentShader}`
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  diffuseColor.rgb = sampledDiffuseColor.rgb * mix( diffuseColor.rgb, uSkin, clamp( ( 1.0 - sampledDiffuseColor.a ) * 2.0, 0.0, 1.0 ) );
+#endif`)
+      .replace('#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP
+  vec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );
+  totalEmissiveRadiance = emissiveColor.rgb * mix( totalEmissiveRadiance, uSkin * uLift, clamp( ( 1.0 - emissiveColor.a ) * 2.0, 0.0, 1.0 ) );
+#endif`);
+  };
+  m.customProgramCacheKey = () => 'player-hair-skin';
+  return m;
+}
+
 /** A part worn: its mesh's key, its GLB's file key (null once let go of: unwear). */
 interface Worn { key: string; url: string | null; meshes: SkinnedMesh[]; bones: Bone[]; mats: Material[] }
 
@@ -408,20 +460,16 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
   async function dressPart(w: Worn, item: ItemSpec | null) {
     for (const m of w.mats) disposeMat(m);
     w.mats = [];
+    // (a hairstyle with hair besides its shaved layer: an undercut)
+    const undercut = !item && w.meshes.some((m) => (m.material as Material).name === 'mHair');
     for (const m of w.meshes) {
       const s = m.material as MeshStandardMaterial, n = s.name;
       let mat: MeshLambertMaterial;
       if (!item) {
-        // a hairstyle: its greyscale texture in its mesh, every material the hair's colour. Its mHairSkin too (an
-        // undercut's sides and nape, cornrows, buns: NH's stubble grey × the hair colour, skin only where its albedo's
-        // alpha says, the forehead strip under the bangs, the partings): the GLBs' skin tag and that alpha are the
-        // conversion's mistake (the whole layer skin-coloured, a second hairstyle under the hair), till it's baked again
-        mat = partMaterial(n, s.map, {}, hair);
-        // (a hair in front of the scalp it lies on: PlayerHair31's buzz-cut shell all but touches the head's skin, and
-        // the two interleaved in patches, the more so far off on the island)
-        mat.polygonOffset = true;
-        mat.polygonOffsetFactor = -1;
-        mat.polygonOffsetUnits = -1;
+        // a hairstyle: its greyscale texture in its mesh, the hair's colour; its shaved layer the hair's too, the skin
+        // only where its texture says (hairSkinMaterial)
+        mat = /HairSkin$/.test(n) && (UNDERCUT_FADE || !undercut) ? hairSkinMaterial(n, s.map, hair, skin) : partMaterial(n, s.map, {}, hair);
+        lifted(m, mat, model);
       } else {
         const spec: TexSpec = item.tex[n] ?? Object.values(item.tex)[0] ?? {};
         const map = spec.file ? await tex(texFile(spec, T)!, dir) : null;

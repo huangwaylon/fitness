@@ -80,10 +80,11 @@ export async function openConverterPage(script: string, o: { routes?: Record<str
   const page = await browser.newPage(o.viewport ? { viewport: o.viewport } : {});
   page.on('pageerror', (e) => console.error('[page]', e.message));
   if (o.consoleErrors) page.on('console', (m) => { if (m.type() === 'error') console.error('[console]', m.text()); });
-  const routes: Record<string, Route> = { '/page.js': script, '/kit.js': KIT, '/three/': THREE, ...o.routes };
+  // (#lib/: the app's src/lib, for an app module a page imports that imports one of its own: poses.ts's math.ts)
+  const routes: Record<string, Route> = { '/page.js': script, '/kit.js': KIT, '/three/': THREE, '/lib/': join(import.meta.dirname, '..', 'src', 'lib'), ...o.routes };
   await page.route('http://nh.local/**', (route) => {
     const u = decodeURIComponent(new URL(route.request().url()).pathname);
-    if (u === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>${o.style ? `<style>${o.style}</style>` : ''}<script type="module" src="/page.js"></script>` });
+    if (u === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/","#lib/":"/lib/"}}</script>${o.style ? `<style>${o.style}</style>` : ''}<script type="module" src="/page.js"></script>` });
     let f: string | null = null;
     for (const [k, r] of Object.entries(routes))
       if (k.endsWith('/') ? u.startsWith(k) : u === k) {

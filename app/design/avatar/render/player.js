@@ -162,7 +162,9 @@ async function hairMat(name, folder, color, base = 'mHair') {
   for (let i = 0; i < a.data.length; i += 4) {
     const shade = m ? 0.55 + 0.45 * (m.data[i] / 255) : 1;
     const spec = m ? 0.12 * (m.data[i + 2] / 255) : 0;
-    for (let c = 0; c < 3; c++) a.data[i + c] = Math.round(linToSrgb(Math.min(1, srgbToLin(a.data[i] / 255) * srgbToLin(h[c] / 255) * shade + spec * srgbToLin(h[c] / 255 + 0.3))) * 255);
+    // (each channel from the albedo's grey: R overwritten first, G and B came from it, every hair a little pink)
+    const g = srgbToLin(a.data[i] / 255);
+    for (let c = 0; c < 3; c++) a.data[i + c] = Math.round(linToSrgb(Math.min(1, g * srgbToLin(h[c] / 255) * shade + spec * srgbToLin(h[c] / 255 + 0.3))) * 255);
     a.data[i + 3] = op ? op.data[i + 1] : 255;
     if (op && op.data[i + 1] < 250) cut = true;
   }
@@ -170,19 +172,23 @@ async function hairMat(name, folder, color, base = 'mHair') {
   return std(name, { map: texOf(a), normalMap: await nrmTex(folder, base), ...(cut ? { alphaTest: 0.5, side: THREE.DoubleSide } : {}) });
 }
 
-/** An albedo × a tint where its _Mix's red (a hairstyle's skin: the shaved sides, the nape). */
-async function tintMat(name, folder, base, tint, all = false) {
+/** A hairstyle's mHairSkin (NH's shaved and stubble layer: an undercut's sides and nape, cornrows, buns): _Alb's grey
+ *  stubble × the hair colour, the skin's where its alpha is (the forehead strip under the bangs, the partings). With
+ *  `mask` (the app's GLBs) the grey alone, white-tinted, and the skin's share in its alpha (255 − 127 × the share, as
+ *  the body's skin mask: never 0), the runtime's lerp (player3d.ts hairSkinMaterial). */
+async function hairSkinMat(name, folder, base, hair, skin, mask = false) {
   const a = await px(folder, `${base}_Alb.png`);
-  if (!a) return std(name, { color: tint });
-  const m = await px(folder, `${base}_Mix.png`, a.width, a.height);
-  const op = await px(folder, `${base}_OP.png`, a.width, a.height);
-  const s = hex(tint);
+  if (!a) return std(name, { color: hair });
+  const h = hex(hair), k = hex(skin);
   for (let i = 0; i < a.data.length; i += 4) {
-    const r = all || !m ? 1 : m.data[i] / 255;
-    for (let c = 0; c < 3; c++) a.data[i + c] = Math.round(a.data[i + c] * (1 - r) + mul(a.data[i + c], s[c]) * r);
-    a.data[i + 3] = op ? op.data[i + 1] : 255;
+    const share = a.data[i + 3] / 255;
+    if (mask) a.data[i + 3] = Math.round(255 - 127 * share);
+    else {
+      for (let c = 0; c < 3; c++) a.data[i + c] = mul(a.data[i + c], Math.round(h[c] * (1 - share) + k[c] * share));
+      a.data[i + 3] = 255;
+    }
   }
-  return std(name, { map: texOf(a), ...(op ? { alphaTest: 0.5, side: THREE.DoubleSide } : {}) });
+  return std(name, { map: texOf(a) });
 }
 
 async function plainMat(name, folder, base, o = {}) {
@@ -406,8 +412,8 @@ async function assemble(o) {
       return std('mCheek', { map: texOf(a) });
     });
     else if (r.slot === 'mPaint') mat = await plainMat('mPaint', 'PlayerBody', 'mPaint');
-    // (a hairstyle's, a wig's or a hat's skin and hair: tinted as the hair is)
-    else if (/HairSkin$/.test(n)) mat = await once(`hairskin${r.folder}:${n}`, () => tintMat(n, r.folder, n, o.skin, true));
+    // (a hairstyle's, a wig's or a hat's shaved layer: the hair colour, the skin where its alpha says)
+    else if (/HairSkin$/.test(n)) mat = await once(`hairskin${r.folder}:${n}`, () => hairSkinMat(n, r.folder, n, o.hairColor ?? '#3b2a1e', o.skin));
     else if (r.slot === 'hair') mat = await once(`hair${r.folder}:${n}`, () => hairMat(n, r.folder, o.hairColor ?? '#3b2a1e'));
     else if (/Hair$/.test(n) && url(r.folder, `${n}_AlbGry.png`)) mat = await once(`${r.folder}:${n}`, () => hairMat(n, r.folder, o.hairColor ?? '#3b2a1e', n));
     else if (r.slot === 'top') mat = await once(`top${o.top.tex}`, () => clothMat('mTops', o.top.tex, 'mTops', o.top.detail ?? 1));
@@ -511,7 +517,7 @@ export { matName };
 
 /** The material bakers on their own (scripts/players3d-page.js, the 3D player's pipeline: each item's albedo as NH's
  *  files have it, its fabric detail and cavities baked in), with the files they read from. */
-export const bake = { cloth: clothMat, plain: plainMat, hair: hairMat, tint: tintMat };
+export const bake = { cloth: clothMat, plain: plainMat, hair: hairMat, hairSkin: hairSkinMat };
 export function useFiles(files, base = '/src/') {
   FILES = files;
   BASE = base;
