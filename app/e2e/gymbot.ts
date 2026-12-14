@@ -46,13 +46,17 @@ export function fakeGym(now: () => number) {
   const froms = new Map<string, number>();
   const announced = new Map<string, string[]>();
   const versions = new Map<string, number>();
-  const s = { paused: false, intervalMin: 15, checkAt: null as number | null, changes: [] as Change[], awayV: 0 };
+  const s = { paused: false, intervalMin: 15, checkAt: null as number | null, changes: [] as Change[] };
   /** Each day's gym, HOME_GYM's days absent (gym v2: the gym is part of the day's setting). */
   const gyms = new Map<string, GymId>();
   const gymOf = (d: string): GymId => gyms.get(d) ?? HOME_GYM;
   const setGym = (d: string, g: GymId) => void (g === HOME_GYM ? gyms.delete(d) : gyms.set(d, g));
-  /** An old page's away act still checks its base (v2: the period itself is gone, config.away null). */
-  const awayBase = () => `a${s.awayV}`;
+  /** An old page's away act still checks its base: the days' gyms, hashed (v2: the period itself is gone, config.away null). */
+  const awayBase = () => {
+    let h = 0;
+    for (const [d, g] of [...gyms].sort()) for (const c of `${d}${g}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return h.toString(36);
+  };
   const acts: ActInput[] = [];
   let next: Answer | null = null;
   let gate: Promise<void> | null = null;
@@ -140,7 +144,6 @@ export function fakeGym(now: () => number) {
       if (input.base !== undefined && input.base !== awayBase()) return { status: 409, body: { ok: false, error: 'stale', hint: 'ほかの人が先に変更しました。', config: config() } };
       if ('clear' in input) for (const d of days) { if (gymOf(d) === 'chikusa') (setGym(d, HOME_GYM), bump(d)); }
       else for (let d = localDateAt(now()); d <= input.to; d = addDays(d, 1)) if (days.includes(d)) (setGym(d, input.gym), bump(d));
-      s.awayV++;
       return { status: 200, body: { ok: true, changed: true, reply: '👍', config: config() } };
     } else if (input.a === 'gym') {
       const list = 'days' in input ? input.days : [{ d: input.d, base: input.base }];
