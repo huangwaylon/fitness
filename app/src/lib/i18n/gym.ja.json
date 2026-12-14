@@ -158,6 +158,7 @@
   "gym.away.period": "期間",
   "gym.away.from": "開始",
   "gym.away.to": "終了",
+  "gym.away.pick": "選んでください",
   "gym.away.periodNote": "この期間は千種店だけを確認します（戸越銀座は確認しません）。",
   "gym.away.tooLong": "期間は{n}泊までです。",
   "gym.away.save": "保存",

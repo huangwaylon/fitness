@@ -158,6 +158,7 @@
   "gym.away.period": "Dates",
   "gym.away.from": "From",
   "gym.away.to": "To",
+  "gym.away.pick": "Choose",
   "gym.away.periodNote": "Only Chikusa is checked in this period (not Togoshi-Ginza).",
   "gym.away.tooLong": "At most {n} nights.",
   "gym.away.save": "Save",

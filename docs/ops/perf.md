@@ -83,11 +83,12 @@ island's own layout of 11-03; 1× ~0.9 MB, 3× ~2.6 MB), median of 5:
 stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CPU p95 2 ms).
 
 ## Backlog (open)
-| # | Change | Why | Where |
-|---|---|---|---|
-| P1 | Before the island's mount (phones 12-08..11: mount p50 705, chunkEnd 592, fieldsMs 375 with `fields: main` on every launch) | the launch's biggest share now | layout/fieldsPrime.ts, the entry's chunks |
+None open.
 
-Done: L1, the late wave (phones 12-08..11: shown − loaded p50 83 / p95 195 ms, the last model 6 ms after `loaded`). G1: mirror() keeps its sets frame to frame (e305d2436), roundedIn allocates nothing.
+Done: P1, before the island's mount (888252ca3: the fields from the cache or a worker, never the main thread). Phones,
+p50 (ms), 12-08..11 (n 122) → builds with it (n 22, 12-12..14): `fields: main` 116/116 → 0/22 (cache 21, worker 1),
+fieldsMs 375 → 97, mount 705 → 579, shown 1,169 → 1,066; chunkEnd 592 → 560 is what's left before the mount, the
+entry's own chunks (merging them is not pursued, below), so no next lever (p95s: too few launches yet). L1, the late wave (phones 12-08..11: shown − loaded p50 83 / p95 195 ms, the last model 6 ms after `loaded`). G1: mirror() keeps its sets frame to frame (e305d2436), roundedIn allocates nothing.
 
 Not pursued: a launch snapshot; View Transitions; merging the small launch chunks; a processed-model IndexedDB cache.
 Not pursued, by the phones' perf.boot/perf.back (12-08..11, 122 launches, 13 returns): R3, one GL renderer across island

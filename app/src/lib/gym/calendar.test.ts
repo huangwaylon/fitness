@@ -247,6 +247,13 @@ describe('the away gym (名古屋・千種店 Aブース)', () => {
     expect(back.away).toBeNull();
     expect(back.rows.every((r) => r.gym === 'togoshi')).toBe(true);
   });
+  it('predictAway: いま空いている枠 keeps only slots at the gym their day goes to (戸越銀座に戻す drops 千種\'s at once)', () => {
+    const home = { day: day(3), start: '12:00', end: '12:30', programs: ['training' as const] };
+    const lesson = { day: day(3), start: '10:30', end: '11:00', programs: [], gym: 'chikusa' as const, kind: 'weight' as const };
+    expect(predictAway(rows(), { a: 'away', clear: true }, [home, lesson]).open).toEqual([home]);
+    expect(predictAway(rows(), { a: 'away', ...away }, [home, lesson]).open).toEqual([lesson]);
+    expect(predictAway(rows(), { a: 'away', clear: true }).open).toBeUndefined();
+  });
   it('withBase: the away act carries the config\'s awayBase (none from an older Worker: sent without)', () => {
     expect(withBase({ a: 'away', ...away }, rows(), 'ab7')).toEqual({ a: 'away', ...away, base: 'ab7' });
     expect(withBase({ a: 'away', clear: true }, rows(), undefined)).toEqual({ a: 'away', clear: true });

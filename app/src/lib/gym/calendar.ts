@@ -10,7 +10,7 @@ import { monthWeeks, type MonthDay } from '#lib/contract/tokyo.ts';
 import '#lib/i18n/gym.ts';
 import {
   CLOSES, DEFAULT_WINDOW, GYMS, HOME_GYM, LAST_START, gymOn, OPENS, SLOT_MINUTES, addDays, at, clockFrom, clockAt, localDateAt, fromLimit, fromRefusal, minutesOf,
-  type ActInput, type Away, type AwayGym, type Change, type Clock, type Day, type DayAct, type DayRow, type GymId, type Rule
+  type ActInput, type Away, type AwayGym, type Change, type Clock, type Day, type DayAct, type DayRow, type GymId, type OpenSlot, type Rule
 } from './contract.ts';
 
 /** A cell's fill: 終日 leaf, 時間指定 mint, ふだん mint dashed (the next DAYS_TO_CHECK weekdays), 確認しない paper, オフ
@@ -285,7 +285,8 @@ export const gymName = (g: GymId): string => (GYMS[g].booth ? `${GYMS[g].label} 
 /** An away period's days: 「12/19（土）〜12/27（日）」. */
 export const awayPeriod = (a: Pick<Away, 'from' | 'to'>): string => `${shortDay(a.from)}〜${shortDay(a.to)}`;
 /** An away act predicted (the page shows it at once; the answer replaces it): the period, and each day's gym. */
-export function predictAway(rows: readonly DayRow[], input: Extract<ActInput, { a: 'away' }>): { away: Away | null; rows: DayRow[] } {
+export function predictAway(rows: readonly DayRow[], input: Extract<ActInput, { a: 'away' }>, open?: readonly OpenSlot[]): { away: Away | null; rows: DayRow[]; open?: OpenSlot[] } {
   const away = 'clear' in input ? null : { gym: input.gym, from: input.from, to: input.to, kind: input.kind };
-  return { away, rows: rows.map((r) => ({ ...r, gym: gymOn(away, r.day) })) };
+  // (いま空いている枠 drops at once a slot at a gym its day no longer goes to: 戸越銀座に戻す takes 千種's away with it)
+  return { away, rows: rows.map((r) => ({ ...r, gym: gymOn(away, r.day) })), ...(open ? { open: open.filter((o) => (o.gym ?? HOME_GYM) === gymOn(away, o.day)) } : {}) };
 }

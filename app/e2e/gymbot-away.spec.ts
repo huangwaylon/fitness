@@ -55,6 +55,8 @@ test('home: 戸越銀座 on every day, no 名古屋 tag; the editor sets 12/19�
   await card.locator('[data-gym-away-edit]').click();
   await expect(page.locator('dialog[open] .navbar').last()).toContainText('ジムの切り替え');
   await expect(editor.locator('[data-gym-away-gym="chikusa"]')).toBeVisible();
+  for (const end of ['from', 'to']) await expect(editor.locator(`select[data-gym-away-${end}] option:checked`)).toHaveText('選んでください'); // U-01: no days yet, 保存 off
+  await expect(page.locator('dialog[open] [data-gym-away-save]')).toBeDisabled();
   await expect(editor.locator('[data-gym-away-kind="any"]')).toHaveAttribute('aria-pressed', 'true'); // どちらでも first
   await editor.locator('[data-gym-away-kind="weight"]').click();
   await expect(editor.locator('[data-gym-away-kind="weight"]')).toHaveAttribute('aria-pressed', 'true');

@@ -49,7 +49,7 @@ export function attach(f: OnAnswer): () => void {
 }
 
 /** A config with an act predicted on it (the page shows it at once; the answer replaces it). */
-const predicted = (c: GymConfig, input: ActInput): GymConfig => input.a === 'away' ? { ...c, ...predictAway(c.rows, input) } : ({
+const predicted = (c: GymConfig, input: ActInput): GymConfig => input.a === 'away' ? { ...c, ...predictAway(c.rows, input, c.open) } : ({
   ...c, rows: predictAll(c.rows, input, c.defaultDays),
   ...(input.a === 'pause' || input.a === 'resume' ? { paused: input.a === 'pause' } : input.a === 'interval' ? { intervalMin: input.m } : {})
 });

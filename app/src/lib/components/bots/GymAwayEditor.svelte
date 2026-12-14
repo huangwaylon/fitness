@@ -29,14 +29,15 @@
   let kind = $state<AwayKind>('any');
   let from = $state<Day>('');
   let to = $state<Day>('');
-  // opened: the choices start from the period set (else today, one day)
+  // opened: the choices start from the period set; a new one with no days picked (保存 off till both are: one tap never
+  // sets a one-day period by accident)
   let was = false;
   $effect(() => {
     if (open && !was) {
       gym = away?.gym ?? AWAY_GYMS[0];
       kind = away?.kind ?? 'any';
-      from = away?.from ?? today;
-      to = away?.to ?? from;
+      from = away?.from ?? '';
+      to = away?.to ?? '';
     }
     was = open;
   });
@@ -56,7 +57,8 @@
 
   function pickFrom(e: Event) {
     from = (e.currentTarget as HTMLSelectElement).value;
-    // (the end follows: never before the start, never past its nights)
+    // (an end picked follows: never before the start, never past its nights)
+    if (!to) return;
     if (to < from) to = from;
     if (to > addDays(from, AWAY_MAX_NIGHTS)) to = addDays(from, AWAY_MAX_NIGHTS);
     if (to > last) to = last;
@@ -90,9 +92,11 @@
         <label class="sec-label" for="gym-away-from">{t('gym.away.from')}</label>
         <label class="sec-label" for="gym-away-to">{t('gym.away.to')}</label>
         <select id="gym-away-from" class="input pick" data-gym-away-from data-sfx="none" value={from} onchange={pickFrom}>
+          {#if !from}<option value="" disabled>{t('gym.away.pick')}</option>{/if}
           {#each froms as d (d)}<option value={d}>{shortDay(d)}</option>{/each}
         </select>
         <select id="gym-away-to" class="input pick" data-gym-away-to data-sfx="none" value={to} onchange={(e) => (to = (e.currentTarget as HTMLSelectElement).value)}>
+          {#if !to}<option value="" disabled>{t('gym.away.pick')}</option>{/if}
           {#each tos as d (d)}<option value={d}>{shortDay(d)}</option>{/each}
         </select>
       </div>
