@@ -534,6 +534,10 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
       // swap it let go of the new image's, another player's face if it wore that one, and orphaned its own)
       t.dispose();
       t.source = src;
+      // (a KTX2 sheet, a phone's: its image is its mipmaps, and the clone's were the first face's; a swapped eye,
+      // mouth or blush uploaded the old picture)
+      t.mipmaps = sheet.mipmaps;
+      t.format = sheet.format;
       t.needsUpdate = true;
     }
     if (prev.eye !== cur.eye) {

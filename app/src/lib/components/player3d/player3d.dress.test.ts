@@ -36,7 +36,10 @@ vi.mock('../world3d/ktx2.ts', () => ({
   textureFrom: async (_id: string, o: { ktx2?: () => Promise<ArrayBuffer | null>; webp: () => Promise<ArrayBuffer | null> }) => {
     const b = (o.ktx2 && (await o.ktx2())) || (await o.webp());
     await gate(pathOf(b!));
-    return new Texture();
+    // (as a KTX2's: its image in its mipmaps, which file's said)
+    const t = new Texture();
+    t.mipmaps = [{ file: pathOf(b!) } as unknown as HTMLCanvasElement];
+    return t;
   }
 }));
 
@@ -177,6 +180,16 @@ describe('a player dressed as it goes (player3d.ts)', () => {
     expect(glbStats()).toMatchObject({ worn, idle: 16 });
     p.dispose();
     expect(glbStats().worn).toBe(0);
+  });
+
+  it('a face swapped shows the new sheet: its image and, a KTX2\'s, its mipmaps (not the first face\'s)', async () => {
+    const p = await createPlayer('t', A, '/r');
+    const map = () => (meshMats(p.group).find((m) => m.name === 'mEye') as MeshLambertMaterial).map!;
+    await p.dress({ ...A, eye: eyes[0] });
+    expect(map().mipmaps).toEqual([{ file: expect.stringContaining(`${eyes[0]}.`) }]);
+    await p.dress({ ...A, eye: eyes[1] });
+    expect(map().mipmaps).toEqual([{ file: expect.stringContaining(`${eyes[1]}.`) }]);
+    p.dispose();
   });
 
   it('lets a face sheet no one wears any more go (the cached atlas, not only its copy)', async () => {
