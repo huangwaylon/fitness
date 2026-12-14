@@ -11,7 +11,7 @@
   import { driver } from '#lib/gym/bot.ts';
   import { fetchConfig, openAt, postAct, settle, type GymConfig } from '#lib/gym/config.ts';
   import { linkKey } from '#lib/gym/linkKey.ts';
-  import { awayPeriod, bulkAct, changeLine, fromWords, gymName, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
+  import { GYM_IDS, bulkAct, changeLine, fromWords, gymAct, gymWhat, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
   import { twoMonths } from '#lib/time/dates.ts';
   import { monthLabel } from '#lib/i18n/month.ts';
   import { GYMS, HOME_GYM, at, type ActInput, type Clock, type Day, type DayAct, type GymId, type OpenSlot } from '#lib/gym/contract.ts';
@@ -27,7 +27,6 @@
   import MonthSwitch from './MonthSwitch.svelte';
   import { monthPick } from './monthPick.svelte.ts';
   import GymDayEditor from './GymDayEditor.svelte';
-  import GymAwayEditor from './GymAwayEditor.svelte';
   import GymSlots from './GymSlots.svelte';
   import { useBot } from './useBot.svelte.ts';
   import { acts, attach, send as sendAct, shownConfig } from './gymActs.svelte.ts';
@@ -62,7 +61,6 @@
   let flash = $state<ReadonlySet<Day>>(new Set());
   let editDay = $state<Day | null>(null);
   let editOpen = $state(false);
-  let awayOpen = $state(false);
   let selecting = $state(false);
   let selected = $state<ReadonlySet<Day>>(new Set());
   let askStop = $state(false);
@@ -161,11 +159,11 @@
   const intervals = $derived((cfg?.intervals ?? []).map((m) => ({ id: String(m), label: t('gym.ctl.every', { n: m }) })));
 
   /** What an act did, for its banner: `11/14（金） 終日`, `3日を オフ`, `30分ごと`. */
-  function whatOf(input: ActInput): string {
+  function whatOf(input: ActInput, filled: readonly Day[] = []): string {
     if (input.a === 'interval') return t('gym.ctl.every', { n: input.m });
     if (input.a === 'pause' || input.a === 'resume' || input.a === 'check') return input.a === 'check' ? '' : t(`gym.ch.${input.a}`);
-    if (input.a === 'away') return 'clear' in input ? t('gym.ch.home') : t('gym.toast.away', { period: awayPeriod(input), gym: gymName(input.gym) });
-    const what = input.a === 'range' ? longRange([input.s, input.e])
+    if (input.a === 'away') return t('gym.ch.away'); // (v1's act: this page never sends it)
+    const what = input.a === 'gym' ? gymWhat(input.gym, filled.length > 0) : input.a === 'range' ? longRange([input.s, input.e])
       : input.a === 'from' ? t('gym.cell.from', { time: fromWords(input.d, typeof input.at === 'number' ? input.at : at(input.d, input.at)) }) : t(`gym.ch.${input.a}`);
     return 'days' in input ? what : `${shortDay(input.d)} ${what}`;
   }
@@ -174,8 +172,22 @@
   function undoSetting(input: ActInput, was: GymConfig): ActInput | null {
     if (input.a === 'interval') return { a: 'interval', m: was.intervalMin };
     if (input.a === 'pause' || input.a === 'resume') return { a: was.paused ? 'pause' : 'resume' };
-    if (input.a === 'away') return was.away ? { a: 'away', ...was.away } : { a: 'away', clear: true };
     return null;
+  }
+
+  /** What undoes a gym act: each day back to the gym it had, and the days its fill set to 終日 (the answer's `filled`)
+   *  back to no saved rule (`unset`: their ⏳ and announced times untouched). */
+  function undoGym(input: Extract<ActInput, { a: 'gym' }>, was: GymConfig, filled: readonly Day[]): ActInput[] {
+    const days = 'days' in input ? input.days.map((x) => x.d) : [input.d];
+    const back = new Map<GymId, Day[]>();
+    for (const d of days) {
+      const g = was.rows.find((r) => r.day === d)?.gym ?? HOME_GYM;
+      if (g !== input.gym) back.set(g, [...(back.get(g) ?? []), d]);
+    }
+    return [
+      ...(filled.length ? [{ a: 'unset' as const, days: filled.map((d) => ({ d })) }] : []),
+      ...[...back].map(([gym, ds]): ActInput => ({ a: 'gym', gym, days: ds.map((d) => ({ d })) }))
+    ];
   }
 
   /** One change: shown at once, then sent after the ones before it (gymActs.svelte.ts: never cut off by a close).
@@ -194,7 +206,7 @@
   $effect(() => attach((q, r, was) => {
     if (r.ok) {
       take(r.config);
-      if (r.changed && q.undoable) offerUndo(q.input, was, r.config);
+      if (r.changed && q.undoable) offerUndo(q.input, was, r.config, r.filled ?? []);
       return;
     }
     if (r.http === 401 && linkKey()) return void ((acts.confirmed = null), onlink?.());
@@ -208,15 +220,15 @@
     }
   }));
 
-  function offerUndo(input: ActInput, was: GymConfig, now: GymConfig) {
+  function offerUndo(input: ActInput, was: GymConfig, now: GymConfig, filled: readonly Day[]) {
     const n = 'days' in input ? input.days.length : 1;
-    let text = n > 1 ? t('gym.toast.changedN', { n, what: whatOf(input) }) : t('gym.toast.changed', { what: whatOf(input) });
+    let text = n > 1 ? t('gym.toast.changedN', { n, what: whatOf(input, filled) }) : t('gym.toast.changed', { what: whatOf(input, filled) });
     // a 🔔 / ⏰ that left a ⏳ no slot: the bot cleared it (store.setRule), and says so
     if (input.a === 'any' || input.a === 'range') {
       if (was.rows.some((b) => b.from !== null && now.rows.find((a) => a.day === b.day)?.from === null)) text += t('gym.toast.fromDropped');
     }
     const setting = undoSetting(input, was);
-    const plan = setting ? [setting] : undoActs(was.rows, now.rows, now.defaultDays);
+    const plan = setting ? [setting] : input.a === 'gym' ? undoGym(input, was, filled) : undoActs(was.rows, now.rows, now.defaultDays);
     toasts.show(text, UNDO_MS, { action: { label: t('common.undo'), run: () => void undo(plan) } });
   }
 
@@ -348,7 +360,7 @@
   {:else if result}
     <p class="rline" class:bad={result.bad} role="status" data-gym-result>{result.text}{#if wait > 0 && !result.bad}<span data-gym-wait> · {t('gym.result.next', { s: wait })}</span>{/if}</p>
   {/if}
-  {#if !editOpen && !awayOpen}{@render noteRow()}{/if}
+  {#if !editOpen}{@render noteRow()}{/if}
 {/snippet}
 
 <!-- アプリで変更: the last ones, one a day, at the bottom of くわしく -->
@@ -363,7 +375,7 @@
 <BotPage attr="gym" busy={poll.loading} {bot} onretry={() => void poll.refresh()} {verdict} vid={data?.verdict}
   head={{ title: t('gym.head'), bot: t('bots.gym'), jump: onjobs }}
   rootAttr={{ 'data-config': cfgLoading ? 'loading' : cfgState }} menu={cfg ? { label: t('gym.menu.label'), onopen: () => (menuOpen = true) } : null}
-  note={result || checking || cfg?.checking || (note && !editOpen && !awayOpen) ? answer : undefined}
+  note={result || checking || cfg?.checking || (note && !editOpen) ? answer : undefined}
   attention={reasons.length ? { lines: reasons } : null}
   more={cfg?.changes.length ? [{ id: 'changes', label: t('gym.changes.title'), n: Math.min(cfg.changes.length, CHANGES_SHOWN), body: changesRow }] : []}>
   {#if cfg && open.length}
@@ -379,25 +391,6 @@
           <a class="btn small" href={GYMS[g].book} target="_blank" rel="noopener noreferrer" data-sfx="open" data-gym-book data-gym={g}><Icon name="arrow-up-right" size={18} />{bookLabel(g)}</a>
         {/each}
         {#if cfg.openAt}<p class="hint at"><Phrases text={t('gym.open.at', { time: timeOf(cfg.openAt, nowMs) })} /></p>{/if}
-      </div>
-    </section>
-  {/if}
-
-  {#if cfg}
-    <!-- ジム: the home gym, or the away period set (変更 · 戸越銀座に戻す); its editor ジムの切り替え -->
-    <section class="sec" aria-labelledby="gym-away" data-gym-away data-state={cfg.away ? 'away' : 'home'}>
-      <h3 id="gym-away" class="sec-label">{t('gym.away.title')}</h3>
-      <div class="card pad gymrow">
-        {#if cfg.away}
-          <span class="txt"><b>{gymName(cfg.away.gym)}</b><small data-gym-away-line>{awayPeriod(cfg.away)} · {t(`gym.away.kind.${cfg.away.kind}`)}</small></span>
-          <span class="gacts">
-            <button type="button" class="chip s" data-gym-away-edit data-sfx="open" aria-haspopup="dialog" aria-disabled={viewOnly} onclick={() => ((note = null), (awayOpen = true))}>{t('gym.away.change')}</button>
-            <button type="button" class="chip s" data-gym-away-clear data-sfx="tick" aria-disabled={viewOnly} onclick={() => void send({ a: 'away', clear: true })}>{t('gym.away.clear')}</button>
-          </span>
-        {:else}
-          <span class="txt"><b>{t('gym.away.home')}</b></span>
-          <button type="button" class="btn small paper switch" data-gym-away-edit data-sfx="open" aria-haspopup="dialog" aria-disabled={viewOnly} onclick={() => ((note = null), (awayOpen = true))}>{t('gym.away.switch')}<Icon name="chevron-right" size={16} /></button>
-        {/if}
       </div>
     </section>
   {/if}
@@ -429,6 +422,14 @@
               <button type="button" class="btn small paper" data-gym-bulk-act="skip" data-sfx="tick" aria-disabled={!picked.length} onclick={() => void bulk('skip')}>{t('gym.kind.off')}</button>
               <button type="button" class="btn small paper" data-gym-bulk-act="reset" data-sfx="tick" aria-disabled={!picked.length} onclick={bulkReset}>{t('gym.editor.reset')}</button>
             </div>
+            <!-- the gym of the days picked (名古屋 also sets 終日 on a day with no rule: gymAct's fill) -->
+            <div class="gyms">
+              <span class="sec-label">{t('gym.day.gym')}</span>
+              {#each GYM_IDS as g (g)}
+                <button type="button" class="chip s" data-gym-bulk-gym={g} data-sfx="tick" aria-disabled={!picked.length}
+                  onclick={() => (picked.length ? void send(gymAct(picked, g)) : cue('boop'))}>{t('gym.bulk.toGym', { gym: GYMS[g].short })}</button>
+              {/each}
+            </div>
           </div>
         {/if}
       {/if}
@@ -437,9 +438,6 @@
   {/if}
 </BotPage>
 
-{#if cfg}
-  <GymAwayEditor bind:open={awayOpen} away={cfg.away ?? null} today={cfg.rows[0].day} last={cfg.rows[cfg.rows.length - 1].day} {viewOnly} note={awayOpen ? note : null} onsave={(a) => void send(a)} />
-{/if}
 
 <GymDayEditor bind:open={editOpen} row={editRow} {usualDay} {viewOnly} now={pickNow} note={editOpen ? note : null} onact={(a) => void send(a)} />
 
@@ -495,6 +493,9 @@
   .bulkbar .count { font: 700 var(--fs-s)/1.2 var(--font-ui); margin: 0 4px; }
   .bulkbar .acts { display: flex; gap: 6px; }
   .bulkbar .btn { margin: 0; padding: 0 6px; flex: 1 1 0; min-width: 0; }
+  .bulkbar .gyms { display: flex; align-items: center; gap: 6px; }
+  .bulkbar .gyms .sec-label { margin: 0 4px; }
+  .bulkbar .gyms .chip { flex: 1 1 0; min-width: 0; }
 
   .rows { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
   .rows > li + li { padding-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--text-soft) 40%, transparent); }
@@ -502,11 +503,6 @@
   .txt b { display: block; line-height: 1.3; }
   .txt small { display: block; margin-top: 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
 
-  /* ジム: the gym (and the period) beside its two chips; at home the quiet switch under the name */
-  .gymrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .gymrow .txt { flex: 1 1 12em; min-width: 0; }
-  .gacts { display: flex; gap: 6px; }
-  .gymrow .switch { margin: 0; flex: 1 1 100%; justify-content: space-between; }
   .open { display: grid; gap: 10px; }
   .open .btn { margin: 0; }
   .open .at { margin: 0 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }

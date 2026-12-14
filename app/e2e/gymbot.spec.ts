@@ -101,7 +101,7 @@ test('a member’s ボット on ジム: the head (its dot inline, ⋯), the cale
   // the head, the calendar (this month); くわしく only with アプリで変更 (none yet)
   const current = gym.locator('[data-gym-config]');
   await expect(current.locator('[data-gym-day]')).toHaveCount(25);
-  await expect(gym.getByRole('heading', { level: 3 })).toHaveText(['空き枠の確認', 'ジム', '日ごとの設定']);
+  await expect(gym.getByRole('heading', { level: 3 })).toHaveText(['空き枠の確認', '日ごとの設定']);
   expect(db.y).toBeLessThan((await box(current)).y);
   await expect(gym.locator('[data-gym-more], [data-gym-foot]')).toHaveCount(0);
 

@@ -9,8 +9,8 @@ import { md } from '#lib/i18n/format.ts';
 import { monthWeeks, type MonthDay } from '#lib/contract/tokyo.ts';
 import '#lib/i18n/gym.ts';
 import {
-  CLOSES, DEFAULT_WINDOW, GYMS, HOME_GYM, LAST_START, gymOn, OPENS, SLOT_MINUTES, addDays, at, clockFrom, clockAt, localDateAt, fromLimit, fromRefusal, minutesOf,
-  type ActInput, type Away, type AwayGym, type Change, type Clock, type Day, type DayAct, type DayRow, type GymId, type OpenSlot, type Rule
+  CLOSES, DEFAULT_WINDOW, GYMS, HOME_GYM, LAST_START, fillsOn, OPENS, SLOT_MINUTES, addDays, at, clockFrom, clockAt, localDateAt, fromLimit, fromRefusal, minutesOf,
+  type ActInput, type AwayGym, type Change, type Clock, type Day, type DayAct, type DayRow, type GymId, type Rule
 } from './contract.ts';
 
 /** A cell's fill: 終日 leaf, 時間指定 mint, ふだん mint dashed (the next DAYS_TO_CHECK weekdays), 確認しない paper, オフ
@@ -179,6 +179,8 @@ const isDefault = (r: Rule | null) => sameRule(r, [DEFAULT_WINDOW[0], DEFAULT_WI
  *  default days (a weekend unset is オフ whichever: 'skip', its rule in force, and anything else is saved). */
 export function predict(row: DayRow, act: DayInput, usual: boolean): DayRow {
   let { rule, from, announced } = row;
+  // the day's gym: a gym act's, or a day act's when it carries one (absent keeps it; 🧹 and ふだんに戻す keep it)
+  const gym = 'gym' in act && act.gym ? act.gym : (row.gym ?? HOME_GYM);
   const setRule = (r: Rule | null) => {
     rule = usual && !row.weekend && isDefault(r) ? null : r;
     // a ⏳ the new window leaves no slot after is cleared (the bot's store.setRule)
@@ -188,11 +190,15 @@ export function predict(row: DayRow, act: DayInput, usual: boolean): DayRow {
   if (act.a === 'range') setRule([act.s, act.e]);
   if (act.a === 'skip' || act.a === 'unfrom') from = null;
   if (act.a === 'reset') [rule, from, announced] = [unsetRule(row), null, []];
+  // unset: the saved rule only (its ⏳ and announced times kept: a gym act's fill undone)
+  if (act.a === 'unset') rule = unsetRule(row);
+  // the gym alone; `fill`: a day with no saved rule gets 終日 with it (contract fillsOn)
+  if (act.a === 'gym' && act.fill && fillsOn(row)) setRule('any');
   if (act.a === 'from') {
     from = typeof act.at === 'number' ? act.at : at(row.day, act.at);
     if (rule === 'skip' || (rule === null && !usual)) setRule([DEFAULT_WINDOW[0], DEFAULT_WINDOW[1]]);
   }
-  return { ...row, rule, from, announced, usual: rule === null && usual, resettable: rule !== unsetRule(row) || from !== null || announced.length > 0 };
+  return { ...row, rule, from, announced, usual: rule === null && usual, resettable: rule !== unsetRule(row) || from !== null || announced.length > 0, ...(gym === HOME_GYM && !row.gym ? {} : { gym }) };
 }
 
 /** Rows after an act on some of them. */
@@ -252,10 +258,8 @@ export function bulkAct(kind: DayAct | 'range', days: readonly Day[], rows: read
   return (kind === 'range' ? { a: 'range', s: range![0], e: range![1], days: list } : { a: kind, days: list }) as ActInput;
 }
 
-/** An act with each day's current base (the page sends every act with the base of what it shows); the away period's
- *  act with the config's awayBase. */
-export function withBase(input: ActInput, rows: readonly DayRow[], awayBase?: string): ActInput {
-  if (input.a === 'away') return awayBase === undefined ? input : { ...input, base: awayBase };
+/** An act with each day's current base (the page sends every act with the base of what it shows). */
+export function withBase(input: ActInput, rows: readonly DayRow[]): ActInput {
   const base = (d: Day) => rows.find((r) => r.day === d)?.base;
   if ('days' in input) return { ...input, days: input.days.map((x) => ({ d: x.d, base: base(x.d) })) } as ActInput;
   if ('d' in input) return { ...input, base: base(input.d) } as ActInput;
@@ -267,26 +271,28 @@ export const movedDays = (was: readonly DayRow[], now: readonly DayRow[]): Day[]
   now.filter((r) => { const w = was.find((x) => x.day === r.day); return !!w && w.base !== r.base; }).map((r) => r.day);
 
 /** What an act did, in a word (the 取り消す banner's line, the change list's). */
-function changeWhat(c: Pick<Change, 'a' | 's' | 'e' | 'at' | 'm' | 'd' | 'away'>): string {
+function changeWhat(c: Pick<Change, 'a' | 's' | 'e' | 'at' | 'm' | 'd' | 'g' | 'filled'>): string {
   if (c.a === 'range') return longRange([c.s!, c.e!]);
   if (c.a === 'from') return t('gym.cell.from', { time: fromWords(c.d, c.at!) });
   if (c.a === 'interval') return t('gym.ctl.every', { n: c.m! });
-  if (c.a === 'away' && c.away) return `${awayPeriod(c.away)} ${gymName(c.away.gym)}`;
+  if (c.a === 'gym' && c.g) return gymWhat(c.g, !!c.filled);
   return t(`gym.ch.${c.a}`);
 }
 
 /** A change list row: `11/14（金） 終日`, who and when. */
 export const changeLine = (c: Change): string => (c.d ? `${shortDay(c.d)} ${changeWhat(c)}` : changeWhat(c));
 
-// ---- the away gym ----
+// ---- the day's gym ----
 
 /** A gym's whole name: 「名古屋・千種店 Aブース」, 「ELEMENT 戸越銀座店」. */
 export const gymName = (g: GymId): string => (GYMS[g].booth ? `${GYMS[g].label} ${GYMS[g].booth}` : GYMS[g].label);
-/** An away period's days: 「12/19（土）〜12/27（日）」. */
-export const awayPeriod = (a: Pick<Away, 'from' | 'to'>): string => `${shortDay(a.from)}〜${shortDay(a.to)}`;
-/** An away act predicted (the page shows it at once; the answer replaces it): the period, and each day's gym. */
-export function predictAway(rows: readonly DayRow[], input: Extract<ActInput, { a: 'away' }>, open?: readonly OpenSlot[]): { away: Away | null; rows: DayRow[]; open?: OpenSlot[] } {
-  const away = 'clear' in input ? null : { gym: input.gym, from: input.from, to: input.to, kind: input.kind };
-  // (いま空いている枠 drops at once a slot at a gym its day no longer goes to: 戸越銀座に戻す takes 千種's away with it)
-  return { away, rows: rows.map((r) => ({ ...r, gym: gymOn(away, r.day) })), ...(open ? { open: open.filter((o) => (o.gym ?? HOME_GYM) === gymOn(away, o.day)) } : {}) };
-}
+/** The gyms, home first (the day editor's ジム pills, the bulk bar's). */
+export const GYM_IDS = Object.keys(GYMS) as GymId[];
+/** The gym of some days (the day editor's ジム row, the bulk bar's): an away gym also fills (a day with no saved rule
+ *  gets 終日 with it: contract fillsOn), home never. */
+export const gymAct = (days: readonly Day[], gym: GymId): ActInput => {
+  const fill = gym !== HOME_GYM ? { fill: true as const } : {};
+  return days.length === 1 ? { a: 'gym', d: days[0], gym, ...fill } : { a: 'gym', days: days.map((d) => ({ d })), gym, ...fill };
+};
+/** A gym act in a word: 「名古屋」, 「名古屋（終日）」 when its fill set 終日 on a day, 「戸越銀座」. */
+export const gymWhat = (g: GymId, filled: boolean): string => (filled ? t('gym.ch.gymFilled', { gym: GYMS[g].short }) : GYMS[g].short);

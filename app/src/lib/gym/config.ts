@@ -10,9 +10,9 @@ import { isNum, isRec, isText } from '#lib/contract/guards.ts';
 import { GYM_URL } from './status.ts';
 import { takeEarly } from './early.ts';
 import {
-  AWAY_GYMS, AWAY_KINDS, CHANGE_KINDS, GYMS,
+  CHANGE_KINDS, GYMS,
   INTERVALS, at, isClock, isDay, isSlotClock,
-  type ActInput, type Away, type AwayGym, type AwayKind, type Change, type ChangeKind, type DayRow, type GymConfig, type GymId, type LessonKind, type OpenSlot, type Rule, type StatusDay
+  type ActInput, type Change, type ChangeKind, type Day, type DayRow, type GymConfig, type GymId, type LessonKind, type OpenSlot, type Rule, type StatusDay
 } from './contract.ts';
 
 export type { GymConfig };
@@ -24,11 +24,6 @@ const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const isGym = (x: unknown): x is GymId => typeof x === 'string' && Object.hasOwn(GYMS, x);
 const LESSON_KINDS: readonly LessonKind[] = ['weight', 'pilates', 'both', 'other'];
-/** An away period, or null when there's none or it's garbled (read as none: every day at home). */
-function parseAway(x: unknown): Away | null {
-  if (!isRec(x) || !(AWAY_GYMS as readonly unknown[]).includes(x.gym) || !isDay(x.from) || !isDay(x.to) || !(AWAY_KINDS as readonly unknown[]).includes(x.kind)) return null;
-  return { gym: x.gym as AwayGym, from: x.from, to: x.to, kind: x.kind as AwayKind };
-}
 function parseDay(x: unknown): StatusDay | null {
   if (!isRec(x) || !isDay(x.day) || !str(x.date) || !str(x.rule)) return null;
   const from = optStr(x.from ?? null);
@@ -56,7 +51,7 @@ function parseChange(x: unknown): Change | null {
   return {
     t: x.t, by: x.by, who: x.who.slice(0, 40), a: x.a as ChangeKind, d: x.d as string | null, text: x.text,
     ...(isSlotClock(x.s) && isSlotClock(x.e) ? { s: x.s, e: x.e } : {}), ...(isNum(x.at) ? { at: x.at } : {}), ...(isNum(x.m) ? { m: x.m } : {}),
-    ...((a) => (a ? { away: a } : {}))(parseAway(x.away))
+    ...(isGym(x.g) ? { g: x.g } : {}), ...(x.filled === true ? { filled: true as const } : {})
   };
 }
 
@@ -91,7 +86,7 @@ export function parseConfig(x: unknown): GymConfig | null {
     intervalMin: x.intervalMin, lastCheck, nextCheck, rows: rows as DayRow[], defaultDays: isNum(x.defaultDays) ? x.defaultDays : 4,
     intervals: intervals.length ? intervals : [...INTERVALS], checkReadyAt, checking: x.checking === true,
     changes: Array.isArray(x.changes) ? x.changes.slice(0, 20).map(parseChange).filter((c): c is Change => c !== null) : [],
-    open: parseSlots(x.open), openAt: optNum(x.openAt) ?? null, away: parseAway(x.away), ...(typeof x.awayBase === 'string' ? { awayBase: x.awayBase.slice(0, 40) } : {})
+    open: parseSlots(x.open), openAt: optNum(x.openAt) ?? null
   };
 }
 
@@ -137,7 +132,8 @@ export function settle(cfg: GymConfig | null, r: ConfigReply): { cfg: GymConfig 
 /** An act's outcome: the config after it (🔎: its lines and slots too), or why not: the Worker's code (`stale` with the
  *  config, `cooldown` with the seconds, the bot's `hint` in its words) or the phone's (offline, timeout, json, no_key). */
 export type ActReply =
-  | { ok: true; changed: boolean; config: GymConfig; lines?: string[]; partial?: boolean; slots?: OpenSlot[] }
+  /** `filled`: a gym act's days its `fill` set to 終日 (their undo `unset`s them). */
+  | { ok: true; changed: boolean; config: GymConfig; lines?: string[]; partial?: boolean; slots?: OpenSlot[]; filled?: Day[] }
   | { ok: false; err: string; http: number | null; hint?: string; config?: GymConfig; retryAfter?: number };
 
 /** The codes the page words itself (the bot's refusals): logged at info, the rest at warn. */
@@ -159,6 +155,7 @@ export async function postAct(input: ActInput, signal?: AbortSignal, url = GYM_U
     if (c.res.ok && o.ok === true && config) {
       r = {
         ok: true, changed: o.changed === true, config,
+        ...(Array.isArray(o.filled) ? { filled: o.filled.filter(isDay).slice(0, 25) } : {}),
         ...(Array.isArray(o.lines) ? { lines: o.lines.filter((l): l is string => typeof l === 'string').slice(0, 200), partial: o.partial === true, slots: parseSlots(o.slots) } : {})
       };
     } else {

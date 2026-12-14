@@ -8,15 +8,17 @@
   // when there is something to clear, naming the announced times that go with it. `note`: the last act's refusal or
   // failure (the bot's words, coral) with もう一度. `viewOnly` (the guest's phone): the same sheet, its controls
   // aria-disabled (a tap boops: sound/taps.ts), bots.viewOnly said under what it is now. Every choice is sent as it's
-  // made (its selects too): navNoDraft, nothing for a close to lose.
+  // made (its selects too): navNoDraft, nothing for a close to lose. ジム first: 戸越銀座 | 名古屋 (the day's gym, v2 12-14:
+  // gymAct, 名古屋 also setting 終日 on a day with no saved rule), on a 名古屋 day the hint of what's checked there and,
+  // by ふだんに戻す / リセット, 「ジムはそのまま」 (they keep the gym).
   import Sheet from '../ui/Sheet.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import LoadError from '../ui/LoadError.svelte';
   import GymSlots from './GymSlots.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { fromDates, fromText, fromTimes, fromWords, isUnset, longRange, pickSlot, ruleOf, ruleText, slotCount, type SlotPick } from '#lib/gym/calendar.ts';
+  import { GYM_IDS, fromDates, fromText, fromTimes, fromWords, gymAct, gymName, isUnset, longRange, pickSlot, ruleOf, ruleText, slotCount, type SlotPick } from '#lib/gym/calendar.ts';
   import { shortDay } from '#lib/i18n/when.ts';
-  import { DEFAULT_WINDOW, at, clockAt, localDateAt, fromRefusal, type ActInput, type Clock, type Day, type DayRow } from '#lib/gym/contract.ts';
+  import { DEFAULT_WINDOW, GYMS, HOME_GYM, at, clockAt, localDateAt, fromRefusal, type ActInput, type Clock, type Day, type DayRow, type GymId } from '#lib/gym/contract.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';
 
   type Kind = 'any' | 'range' | 'off';
@@ -82,6 +84,9 @@
     }
   });
 
+  /** The day's gym (an older Worker's row: home). */
+  const gym = $derived<GymId>(row?.gym ?? HOME_GYM);
+  const gyms = GYM_IDS.map((g) => ({ id: g, label: GYMS[g].short }));
   const kinds = $derived([
     { id: 'any' as const, label: t('gym.kind.any') },
     { id: 'range' as const, label: t('gym.kind.range') },
@@ -137,12 +142,16 @@
 <Sheet bind:open title={row ? shortDay(row.day) : ''} name="gym.day">
   {#if row}
     <div class="ed" data-gym-editor={row.day}>
-      <p class="now" data-gym-editor-now>{t('gym.editor.now', { rule: ruleText(row) })}{#if row.from !== null}<small>{t('gym.cell.from', { time: fromText(row) ?? '' })}</small>{/if}</p>
+      <p class="now" data-gym-editor-now>{t('gym.editor.now', { rule: ruleText(row) })}{#if gym !== HOME_GYM}{t('gym.day.at', { gym: gymName(gym) })}{/if}{#if row.from !== null}<small>{t('gym.cell.from', { time: fromText(row) ?? '' })}</small>{/if}</p>
       {#if note}
         <LoadError tone="bad" role="alert" data-gym-note text={note.text} onretry={note.retry} />
       {/if}
       {#if viewOnly}<p class="hint" data-gym-view-only><Phrases text={t('bots.viewOnly')} /></p>{/if}
       <div class="ctl" role={viewOnly ? 'group' : undefined} aria-disabled={viewOnly ? 'true' : undefined}>
+      <span class="sec-label">{t('gym.day.gym')}</span>
+      <Segmented items={gyms} value={gym} label={t('gym.day.gym')} attr="gym-at" onpick={(g) => g !== gym && onact(gymAct([row.day], g))} />
+      {#if gym !== HOME_GYM}<p class="hint" data-gym-at-hint><Phrases text={t('gym.day.hint')} /></p>{/if}
+      <span class="sec-label">{t('gym.kind.label')}</span>
       <Segmented items={kinds} value={kind as Kind} label={t('gym.kind.label')} attr="gym-kind" onpick={setKind} />
 
       {#if kind === 'range'}
@@ -180,6 +189,7 @@
       {#if row.resettable}
         <div class="reset">
           <button type="button" class="btn small paper" data-gym-reset data-sfx="tick" onclick={() => onact({ a: 'reset', d: row.day })}>{resetLabel}</button>
+          {#if gym !== HOME_GYM}<small data-gym-keep>{t('gym.day.keep')}</small>{/if}
           {#if row.announced.length}<small data-gym-reset-note>{t('gym.editor.resetNote', { n: row.announced.length })}</small>{/if}
         </div>
       {/if}

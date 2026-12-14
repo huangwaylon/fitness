@@ -7,8 +7,8 @@
 import { t } from '#lib/i18n/index.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { parseConfig, postAct, type ActReply, type GymConfig } from '#lib/gym/config.ts';
-import { predictAll, predictAway, withBase } from '#lib/gym/calendar.ts';
-import type { ActInput } from '#lib/gym/contract.ts';
+import { predictAll, withBase } from '#lib/gym/calendar.ts';
+import { HOME_GYM, type ActInput, type DayRow, type OpenSlot } from '#lib/gym/contract.ts';
 import { refresh } from './summary.svelte.ts';
 import { LIVE, localKV, readJson, remove, writeJson } from '#lib/sync/storage.ts';
 
@@ -49,10 +49,20 @@ export function attach(f: OnAnswer): () => void {
 }
 
 /** A config with an act predicted on it (the page shows it at once; the answer replaces it). */
-const predicted = (c: GymConfig, input: ActInput): GymConfig => input.a === 'away' ? { ...c, ...predictAway(c.rows, input, c.open) } : ({
-  ...c, rows: predictAll(c.rows, input, c.defaultDays),
-  ...(input.a === 'pause' || input.a === 'resume' ? { paused: input.a === 'pause' } : input.a === 'interval' ? { intervalMin: input.m } : {})
-});
+const predicted = (c: GymConfig, input: ActInput): GymConfig => {
+  const rows = predictAll(c.rows, input, c.defaultDays);
+  return {
+    ...c, rows,
+    // a day sent to another gym drops its open slots at once (戸越銀座 → 名古屋 and back: the answer brings the new gym's)
+    ...(input.a === 'gym' && c.open ? { open: c.open.filter((o) => atGym(rows, o)) } : {}),
+    ...(input.a === 'pause' || input.a === 'resume' ? { paused: input.a === 'pause' } : input.a === 'interval' ? { intervalMin: input.m } : {})
+  };
+};
+/** An open slot still at its day's gym (a day not shown: kept). */
+const atGym = (rows: readonly DayRow[], o: OpenSlot): boolean => {
+  const r = rows.find((x) => x.day === o.day);
+  return !r || (r.gym ?? HOME_GYM) === (o.gym ?? HOME_GYM);
+};
 
 /** The settings to show: the last answer with the acts still queued predicted on it. */
 export const shownConfig = (): GymConfig | null => acts.confirmed && acts.queue.reduce((c, q) => predicted(c, q.input), acts.confirmed);
@@ -72,7 +82,7 @@ async function drain() {
   while (acts.queue.length && acts.confirmed) {
     const q = acts.queue[0];
     const was = acts.confirmed;
-    const r = await postAct(withBase(q.input, was.rows, was.awayBase));
+    const r = await postAct(withBase(q.input, was.rows));
     acts.answered++;
     acts.queue = acts.queue.slice(1);
     const resolve = done.shift();

@@ -61,7 +61,6 @@ const NONE: Record<string, string> = {
   'lib/components/look/VillagerGrid.svelte': 'the search field (the system keyboard); the villager already worn does nothing',
   'lib/components/panel/SeasonSection.svelte': 'the choice already made does nothing',
   'lib/components/bots/GymDayEditor.svelte': 'the start time opens the system picker',
-  'lib/components/bots/GymAwayEditor.svelte': 'the start and end days open the system picker',
   'lib/components/travel/PackList.svelte': 'the add and rename fields: the system keyboard clicks',
   'lib/components/todo/TodoSheet.svelte': 'the add and edit fields: the system keyboard clicks',
   'lib/components/calendar/CalendarForm.svelte': 'the title field: the system keyboard clicks',

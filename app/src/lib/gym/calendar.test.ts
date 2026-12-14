@@ -1,7 +1,7 @@
 // ジム's calendar model (calendar.ts): a month's weeks and each cell (the 4-day default, the fills, the marks, the
 // words), the slot picker's rules, the ⏳ dates and times allowed, the optimistic rows, the undo of a change and a bulk act.
 import { describe, expect, it } from 'vitest';
-import { awayPeriod, bulkAct, changeLine, fromDates, gymName, isUnset, fromText, fromTimes, movedDays, pickSlot, predict, predictAll, predictAway, slotCount, SLOTS, undoActs, laterNote, monthCells, pickedDays, withBase, type SlotPick } from './calendar.ts';
+import { GYM_IDS, bulkAct, changeLine, fromDates, gymAct, gymName, gymWhat, isUnset, fromText, fromTimes, movedDays, pickSlot, predict, predictAll, slotCount, SLOTS, undoActs, laterNote, monthCells, pickedDays, withBase, type SlotPick } from './calendar.ts';
 import { addDays, at, fromRefusal, type DayRow } from './contract.ts';
 
 /** Today: Thursday 2026-11-12, noon in Tokyo. */
@@ -228,9 +228,8 @@ describe('bases', () => {
   });
 });
 
-describe('the away gym (名古屋・千種店 Aブース)', () => {
-  const away = { gym: 'chikusa', from: day(2), to: day(4), kind: 'any' } as const;
-  it('an away day\'s cell: its gym (the 名古屋 tag), said in its name; the home gym\'s days none', () => {
+describe('the day\'s gym (v2: 名古屋・千種店 Aブース a day at a time)', () => {
+  it('a 名古屋 day\'s cell: its gym (the pin), said in its name; the home gym\'s days none', () => {
     const r = rows();
     for (const i of [2, 3, 4]) r[i] = { ...r[i], gym: 'chikusa' };
     r[1] = { ...r[1], gym: 'togoshi' };
@@ -239,30 +238,39 @@ describe('the away gym (名古屋・千種店 Aブース)', () => {
     expect(cells.find((c) => c.date === day(1))!.gym).toBeNull();
     expect(cells.find((c) => c.date === day(3))!.label).toContain('名古屋・千種店で確認');
   });
-  it('predictAway: the period set or cleared, each day\'s gym with it', () => {
-    const set = predictAway(rows(), { a: 'away', ...away });
-    expect(set.away).toEqual(away);
-    expect(set.rows.map((r) => r.gym).slice(0, 6)).toEqual(['togoshi', 'togoshi', 'chikusa', 'chikusa', 'chikusa', 'togoshi']);
-    const back = predictAway(set.rows, { a: 'away', clear: true });
-    expect(back.away).toBeNull();
-    expect(back.rows.every((r) => r.gym === 'togoshi')).toBe(true);
+  it('gymAct: one day or many; an away gym fills, home never', () => {
+    expect(GYM_IDS).toEqual(['togoshi', 'chikusa']);
+    expect(gymAct([day(3)], 'chikusa')).toEqual({ a: 'gym', d: day(3), gym: 'chikusa', fill: true });
+    expect(gymAct([day(3), day(4)], 'togoshi')).toEqual({ a: 'gym', days: [{ d: day(3) }, { d: day(4) }], gym: 'togoshi' });
   });
-  it('predictAway: いま空いている枠 keeps only slots at the gym their day goes to (戸越銀座に戻す drops 千種\'s at once)', () => {
-    const home = { day: day(3), start: '12:00', end: '12:30', programs: ['training' as const] };
-    const lesson = { day: day(3), start: '10:30', end: '11:00', programs: [], gym: 'chikusa' as const, kind: 'weight' as const };
-    expect(predictAway(rows(), { a: 'away', clear: true }, [home, lesson]).open).toEqual([home]);
-    expect(predictAway(rows(), { a: 'away', ...away }, [home, lesson]).open).toEqual([lesson]);
-    expect(predictAway(rows(), { a: 'away', clear: true }).open).toBeUndefined();
+  it('predict: the gym act sets the gym; fill sets 終日 only on a day with no saved rule (an unset weekend too); unset keeps ⏳', () => {
+    const r = rows({ 5: { rule: ["10:00", "11:00"] }, 6: { rule: 'skip' } });
+    r[7] = weekend(7);
+    const after = predictAll(r, { a: 'gym', days: [5, 6, 7, 8].map((i) => ({ d: day(i) })), gym: 'chikusa', fill: true }, 4);
+    expect([5, 6, 7, 8].map((i) => after[i].gym)).toEqual(['chikusa', 'chikusa', 'chikusa', 'chikusa']);
+    expect([5, 6, 7, 8].map((i) => after[i].rule)).toEqual([['10:00', '11:00'], 'skip', 'any', 'any']);
+    // home: the gym alone, rules as they are; a day act keeps the gym (ふだんに戻す too)
+    const home = predictAll(after, { a: 'gym', d: day(8), gym: 'togoshi' }, 4);
+    expect([home[8].gym, home[8].rule]).toEqual(['togoshi', 'any']);
+    expect(predictAll(after, { a: 'reset', d: day(8) }, 4)[8].gym).toBe('chikusa');
+    // unset: the saved rule cleared, the ⏳ kept (the fill's undo)
+    const withFrom = predictAll(after, { a: 'from', d: day(8), at: '12:30' }, 4);
+    const unset = predictAll(withFrom, { a: 'unset', days: [{ d: day(8) }] }, 4)[8];
+    expect([unset.rule, unset.from, unset.gym]).toEqual([null, withFrom[8].from, 'chikusa']);
+    // a home row without a gym stays without one (an older Worker's)
+    expect('gym' in predictAll(rows(), { a: 'any', d: day(1) }, 4)[1]).toBe(false);
   });
-  it('withBase: the away act carries the config\'s awayBase (none from an older Worker: sent without)', () => {
-    expect(withBase({ a: 'away', ...away }, rows(), 'ab7')).toEqual({ a: 'away', ...away, base: 'ab7' });
-    expect(withBase({ a: 'away', clear: true }, rows(), undefined)).toEqual({ a: 'away', clear: true });
+  it('withBase: the gym act carries each day\'s base', () => {
+    expect(withBase({ a: 'gym', days: [{ d: day(2) }], gym: 'chikusa', fill: true }, rows())).toEqual({ a: 'gym', days: [{ d: day(2), base: 'b2' }], gym: 'chikusa', fill: true });
+    expect(withBase({ a: 'gym', d: day(3), gym: 'togoshi' }, rows())).toEqual({ a: 'gym', d: day(3), gym: 'togoshi', base: 'b3' });
   });
-  it('the words: the whole gym name, the period, the change list\'s line', () => {
+  it('the words: the whole gym name, the short one, the change list\'s line', () => {
     expect(gymName('chikusa')).toBe('名古屋・千種店 Aブース');
     expect(gymName('togoshi')).toBe('ELEMENT 戸越銀座店');
-    expect(awayPeriod({ from: '2026-12-19', to: '2026-12-27' })).toBe('12/19（土）〜12/27（日）');
-    expect(changeLine({ t: 0, by: 'A', who: 'ウェイ', a: 'away', d: null, text: '', away: { gym: 'chikusa', from: '2026-12-19', to: '2026-12-27', kind: 'any' } })).toBe('12/19（土）〜12/27（日） 名古屋・千種店 Aブース');
-    expect(changeLine({ t: 0, by: 'A', who: 'ウェイ', a: 'home', d: null, text: '' })).toBe('戸越銀座に戻す');
+    expect(gymWhat('chikusa', true)).toBe('名古屋（終日）');
+    expect(gymWhat('togoshi', false)).toBe('戸越銀座');
+    expect(changeLine({ t: 0, by: 'A', who: 'ウェイ', a: 'gym', d: '2026-12-19', g: 'chikusa', text: '' })).toBe('12/19（土） 名古屋');
+    expect(changeLine({ t: 0, by: 'A', who: 'ウェイ', a: 'gym', d: '2026-12-19', g: 'chikusa', filled: true, text: '' })).toBe('12/19（土） 名古屋（終日）');
+    expect(changeLine({ t: 0, by: 'A', who: 'ウェイ', a: 'unset', d: '2026-12-19', text: '' })).toBe('12/19（土） 設定を解除');
   });
 });
