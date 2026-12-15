@@ -21,8 +21,8 @@ const sizeOf = async (res: Response): Promise<number> => (await res.blob()).size
 export interface Bounded {
   /** A file used (and its bytes, when it was just stored): resolves once marked; the write follows on its own. */
   (url: string, bytes?: number): Promise<void>;
-  /** The pending write, if any (tests). */
-  pending(): Promise<void> | null;
+  /** Settles once every write scheduled or running has finished (a running one included: the worker's `flushed`). */
+  pending(): Promise<void>;
 }
 
 /** `hold`: no file let go before it settles (the launch's end, the island whole: index.ts launchEnd), the index still
@@ -54,8 +54,15 @@ export function boundedCache(open: () => Promise<FileStore>, indexUrl: string, e
       throw e;
     }));
   let tidy: Promise<void> | null = null;
+  /** Every write not finished yet: `tidy` alone forgets one the moment it starts running. */
+  const inflight = new Set<Promise<void>>();
+  const track = (p: Promise<void>): Promise<void> => {
+    inflight.add(p);
+    void p.finally(() => inflight.delete(p));
+    return p;
+  };
   const write = (cache: FileStore, idx: RoomIndex) =>
-    (tidy ??= new Promise((r) => setTimeout(r, tidyMs)).then(async () => {
+    (tidy ??= track(new Promise((r) => setTimeout(r, tidyMs)).then(async () => {
       tidy = null;
       if (free) {
         for (const u of evict(idx, now()).slice(0, EVICT_MAX)) {
@@ -71,13 +78,15 @@ export function boundedCache(open: () => Promise<FileStore>, indexUrl: string, e
       await cache.put(indexUrl, new Response(JSON.stringify(idx), { headers: { 'content-type': 'application/json' } }));
     }).catch(() => {
       tidy = null; // (kept on the next use's write; a lost one is counted again at the next read: above)
-    }));
+    })));
   const used = (async (url: string, bytes?: number) => {
     const cache = await open();
     const idx = await indexOf(cache);
     idx[url] = [bytes ?? idx[url]?.[0] ?? 0, now()];
     void write(cache, idx);
   }) as Bounded;
-  used.pending = () => tidy;
+  used.pending = async () => {
+    while (inflight.size) await Promise.all([...inflight]);
+  };
   return used;
 }

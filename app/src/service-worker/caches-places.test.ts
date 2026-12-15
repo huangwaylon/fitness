@@ -67,19 +67,15 @@ describe("the place photos' store is their own (blobCache placePic): browsing ca
     const picUsed = boundedCache(async () => pics, 'https://x.example/__place-pic-index', (i, n) => placePicEvict(i, n), opts);
     const foodUsed = boundedCache(async () => food, 'https://x.example/__food-img-index', (i, n) => foodImgEvict(i, n), opts);
     await foodImgFetch(new Request(FOOD), food, async () => new Response('food'), (p) => void p, undefined, (u, n) => void foodUsed(u, n));
-    await new Promise((r) => setTimeout(r, 5));
     await foodUsed.pending();
     for (let i = 0; i < 350; i++) {
       const bg: Promise<unknown>[] = [];
       await placePicFetch(new Request(`${PIC}${i}`), pics, async () => new Response('jpeg'), (p) => bg.push(p), (u, n) => void picUsed(u, n));
       await Promise.all(bg);
     }
-    // (EVICT_MAX a write: tidy till settled)
-    for (let k = 0; k < 4; k++) {
-      await picUsed(`${PIC}349`);
-      await new Promise((r) => setTimeout(r, 5));
-      await picUsed.pending();
-    }
+    // (one more use: a write after every photo's, then every write settled, a running one included)
+    await picUsed(`${PIC}349`);
+    await picUsed.pending();
     const kept = (await pics.keys()).map((k) => k.url).filter((u) => !u.endsWith('-index'));
     expect(kept.length).toBe(300);
     expect(kept).not.toContain(`${PIC}0`);
