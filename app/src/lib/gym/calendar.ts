@@ -19,7 +19,7 @@ type Fill = 'any' | 'range' | 'usual' | 'none' | 'off';
 export interface Cell extends MonthDay {
   /** One of the 25 days, in the month shown (else faint or blank, inert). */
   row: DayRow | null;
-  /** The away gym checking it (its small tag: 名古屋), or null: the home gym's day. */
+  /** The away gym checking it (its pin), or null: the home gym's day. */
   gym: AwayGym | null;
   live: boolean;
   today: boolean;
@@ -301,10 +301,6 @@ export const changeLine = (c: Change): string => (c.d ? `${shortDay(c.d)} ${chan
 
 // ---- the day's gym ----
 
-/** A gym's whole name: 「名古屋・千種店 Aブース」, 「ELEMENT 戸越銀座店」. */
-export const gymName = (g: GymId): string => (GYMS[g].booth ? `${GYMS[g].label} ${GYMS[g].booth}` : GYMS[g].label);
-/** The gyms, home first (the day editor's ジム pills, the bulk bar's). */
-export const GYM_IDS = Object.keys(GYMS) as GymId[];
 /** The gym of some days (the day editor's ジム row, the bulk bar's): an away gym also fills (a day with no saved rule
  *  gets 終日 with it: contract fillsOn), home never. */
 export const gymAct = (days: readonly Day[], gym: GymId): ActInput => {

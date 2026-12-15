@@ -49,7 +49,7 @@ test('the day editor’s ジム: 名古屋 on a day with no rule makes it 終日
   await editor.locator('[data-gym-at="chikusa"]').click();
   await expect.poll(() => gym.acts.at(-1)).toEqual({ a: 'gym', d, gym: 'chikusa', fill: true, base: 'v0' });
   await expect(cell(d)).toHaveAttribute('data-gym', 'chikusa');
-  await expect(cell(d).locator('[data-gym-tag]')).toBeVisible();
+  await expect(cell(d).locator('[data-gym-pin]')).toBeVisible();
   await expect.poll(() => fill(cell(d))).toBe('any');
   const toast = page.locator('.banner');
   await expect(toast).toContainText('名古屋');

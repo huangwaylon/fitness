@@ -152,18 +152,16 @@ describe('openLessons / fetchOpenLessons (千種店 Aブース)', () => {
     expect([...unknown]).toEqual([999]);
   });
 
-  it('errors, no list, nothing in the booth from today, no capacity: an error, never "nothing open"', () => {
+  it('errors, no list, no capacity: an error, never "nothing open"', () => {
     expect(() => openLessons('chikusa', { data: null, errors: [{ code: 'RSV_000306' }] })).toThrow(HacomonoError);
     expect(() => openLessons('chikusa', { data: {} })).toThrow('no lessons');
-    expect(() => openLessons('chikusa', withItems([lesson({ studio_room_id: 70 })]))).toThrow('empty schedule');
     const { studio_room_spaces: _spaces, ...noSpaces } = recorded.data.studio_lessons;
     expect(() => openLessons('chikusa', { ...recorded, data: { studio_lessons: noSpaces } })).toThrow('no capacity');
   });
 
-  it('a range wholly ahead with nothing published yet (12-14\'s probe: nothing after 12/27): none open, no error', () => {
-    expect(openLessons('chikusa', withItems([]), new Set(), true)).toEqual([]);
-    expect(openLessons('chikusa', withItems([lesson({ studio_room_id: 70 })]), new Set(), true)).toEqual([]);
-    expect(() => openLessons('chikusa', withItems([]), new Set(), false)).toThrow('empty schedule');
+  it('no lesson in the booth (a holiday, a closure, nothing published yet), today\'s range too: none open, no error', () => {
+    expect(openLessons('chikusa', withItems([]))).toEqual([]);
+    expect(openLessons('chikusa', withItems([lesson({ studio_room_id: 70 })]))).toEqual([]);
   });
 
   it('asks for one booth\'s lessons between two days, one request, its booking page the Referer; keeps those days only', async () => {

@@ -9,12 +9,12 @@
   import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
   import { reasonLines, verdictView, type GymStatus } from '#lib/gym/status.ts';
   import { driver } from '#lib/gym/bot.ts';
-  import { fetchConfig, openAt, postAct, settle, type GymConfig } from '#lib/gym/config.ts';
+  import { checkRan, fetchConfig, openAt, postAct, settle, type GymConfig } from '#lib/gym/config.ts';
   import { linkKey } from '#lib/gym/linkKey.ts';
-  import { GYM_IDS, bulkAct, pinBases, unpin, changeLine, fromWords, gymAct, gymWhat, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
+  import { bulkAct, pinBases, unpin, changeLine, fromWords, gymAct, gymWhat, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
   import { twoMonths } from '#lib/time/dates.ts';
   import { monthLabel } from '#lib/i18n/month.ts';
-  import { GYMS, HOME_GYM, at, type ActInput, type Clock, type Day, type DayAct, type GymId, type OpenSlot } from '#lib/gym/contract.ts';
+  import { GYMS, GYM_IDS, HOME_GYM, at, type ActInput, type Clock, type Day, type DayAct, type GymId, type OpenSlot } from '#lib/gym/contract.ts';
   import { shortDay, timeOf } from '#lib/i18n/when.ts';
   import Sheet from '../ui/Sheet.svelte';
   import ConfirmSheet from '../ui/ConfirmSheet.svelte';
@@ -147,6 +147,12 @@
   const picked = $derived(cfg ? pickedDays(cfg.rows, selected) : []);
   /** いま空いている枠: the slots not started by this minute. */
   const open = $derived(cfg ? openAt(cfg, nowMs) : []);
+  /** いま空いている枠 a day at a time (a trip's 8 or so a day: a heading each, the list never cut short). */
+  const openDays = $derived.by(() => {
+    const by = new Map<Day, OpenSlot[]>();
+    for (const s of open) by.set(s.day, [...(by.get(s.day) ?? []), s]);
+    return [...by];
+  });
   /** The gyms いま空いている枠 spans, in order (home first): one 予約ページ each. */
   const openGyms = $derived([...new Set(open.map((s) => s.gym ?? HOME_GYM))].sort((a, b) => (a === HOME_GYM ? -1 : b === HOME_GYM ? 1 : 0)));
   /** A slot's small line: what it is (the away gym's lesson kind, else the home gym's programs), and where when away. */
@@ -162,7 +168,6 @@
   function whatOf(input: ActInput, filled: readonly Day[] = []): string {
     if (input.a === 'interval') return t('gym.ctl.every', { n: input.m });
     if (input.a === 'pause' || input.a === 'resume' || input.a === 'check') return input.a === 'check' ? '' : t(`gym.ch.${input.a}`);
-    if (input.a === 'away') return t('gym.ch.away'); // (v1's act: this page never sends it)
     const what = input.a === 'gym' ? gymWhat(input.gym, filled.length > 0) : input.a === 'range' ? longRange([input.s, input.e])
       : input.a === 'from' ? t('gym.cell.from', { time: fromWords(input.d, typeof input.at === 'number' ? input.at : at(input.d, input.at)) }) : t(`gym.ch.${input.a}`);
     return 'days' in input ? what : `${shortDay(input.d)} ${what}`;
@@ -250,23 +255,40 @@
     if (checkOff || viewOnly) return;
     checking = true;
     result = null;
+    const before = acts.confirmed;
     const r = await postAct({ a: 'check' }, poll.life);
     acts.answered++; // a settings read begun before it is older than its config: read again instead (loadConfig)
+    // no word from the bot (a timeout, the network): the check may have run all the same, so the settings are read again
+    // before 失敗 is said
+    const ran = !r.ok && !r.hint ? await lostCheck(before) : null;
     checking = false;
     if (poll.life.aborted) return;
-    if (r.config) {
-      acts.confirmed = r.config;
-      take(r.config);
+    const config = ran ?? r.config;
+    if (config) {
+      acts.confirmed = config;
+      take(config);
     }
-    if (r.ok) {
-      const n = r.slots?.length ?? 0;
-      const what = [n ? t('gym.result.open', { n }) : t('gym.result.none'), ...(r.partial ? [t('gym.key.partial')] : [])].join(' · ');
+    if (r.ok || ran) {
+      const n = r.ok ? (r.slots?.length ?? 0) : openAt(ran!, Date.now()).length;
+      const what = [n ? t('gym.result.open', { n }) : t('gym.result.none'), ...(r.ok && r.partial ? [t('gym.key.partial')] : [])].join(' · ');
       result = { text: t('gym.result.line', { time: timeOf(Date.now(), Date.now()), what }), bad: false };
     } else {
       if (r.err === 'cooldown' && r.retryAfter) readyAt = Date.now() + r.retryAfter * 1000;
       result = { text: r.hint ?? t('gym.err.failed'), bad: true };
     }
     tickNow = Date.now();
+  }
+
+  /** The settings after a 今すぐ確認 whose answer was lost, when they show it ran (config.ts checkRan), read again a few
+   *  times while it still runs; else null (失敗). */
+  async function lostCheck(before: GymConfig | null): Promise<GymConfig | null> {
+    for (let i = 0; i < 4; i++) {
+      const c = await fetchConfig(poll.life);
+      if (!c.ok || poll.life.aborted) return null;
+      if (!c.config.checking) return checkRan(before, c.config) ? c.config : null;
+      await new Promise((ok) => setTimeout(ok, 5_000));
+    }
+    return null;
   }
 
   /** ⋯'s rows: 今すぐ確認 (its cooldown, 確認中… while it runs; off while stopped), 確認を停止 or 確認を再開 (first while
@@ -391,11 +413,16 @@
     <section class="sec" aria-labelledby="gym-open" data-gym-open>
       <h3 id="gym-open" class="sec-label">{t('gym.open.title')}</h3>
       <div class="card pad open">
-        <ul class="rows">
-          {#each open as s (`${s.day} ${s.start}`)}
-            <li data-gym-open-slot data-gym={s.gym ?? HOME_GYM}><span class="txt"><b>{shortDay(s.day)} {s.start}〜{s.end}</b><small>{slotWhat(s)}</small></span></li>
-          {/each}
-        </ul>
+        {#each openDays as [day, slots] (day)}
+          <div class="oday" data-gym-open-day={day}>
+            <h4 class="dlabel">{shortDay(day)}</h4>
+            <ul class="rows">
+              {#each slots as s (`${s.start} ${s.gym ?? HOME_GYM}`)}
+                <li data-gym-open-slot data-gym={s.gym ?? HOME_GYM}><span class="txt"><b>{s.start}〜{s.end}</b><small>{slotWhat(s)}</small></span></li>
+              {/each}
+            </ul>
+          </div>
+        {/each}
         {#each openGyms as g (g)}
           <a class="btn small" href={GYMS[g].book} target="_blank" rel="noopener noreferrer" data-sfx="open" data-gym-book data-gym={g}><Icon name="arrow-up-right" size={18} />{bookLabel(g)}</a>
         {/each}
@@ -488,8 +515,6 @@
   .rline { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); font-variant-numeric: tabular-nums; }
   .rline.bad { color: var(--coral-text); }
 
-
-
   /* 選択 (完了): in MonthSwitch's slot, before 11月 · 12月, 12px from them (the slot's 8 + 4) */
   .sel { margin: 0 4px 0 0; }
   .later { margin-bottom: 0; }
@@ -513,6 +538,9 @@
   .txt small { display: block; margin-top: 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
 
   .open { display: grid; gap: 10px; }
+  .oday { display: grid; gap: 6px; }
+  .oday + .oday { padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--text-soft) 30%, transparent); }
+  .dlabel { margin: 0; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }
   .open .btn { margin: 0; }
   .open .at { margin: 0 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
 

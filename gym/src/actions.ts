@@ -3,7 +3,7 @@
 // the bot's words, or refuses with a code and LINE's hint. Also the bot interface they and the cards need, 📋's
 // answer (status) and the app's /gym/config (config).
 import {
-  ACT_STATUS, CHANGES_KEPT, CHECK_COOLDOWN_MS, CLOSES, DAYS_SHOWN, HOME_GYM, INTERVALS, OPENS, awayRefusal, fromRefusal, fromWindow, isWeekend, parseActInput,
+  ACT_STATUS, CHANGES_KEPT, CHECK_COOLDOWN_MS, CLOSES, DAYS_SHOWN, HOME_GYM, INTERVALS, OPENS, awayRefusal, fillsOn, fromRefusal, fromWindow, isWeekend, parseActInput,
   type ActAnswer, type ActError, type Change, type ChangeKind, type DayRow, type GymConfig, type GymId, type Member, type OpenSlot
 } from '../../app/src/lib/gym/contract.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
@@ -112,8 +112,8 @@ export function parseAction(raw: unknown, now: number, store?: Store): { acts: {
   if (input.a === 'check') return { acts: [{ act: { a: 'check', peek: true } }], bulk: false };
   if (input.a === 'interval') return { acts: [{ act: { a: 'interval', m: input.m } }], bulk: false };
   if (input.a === 'away') {
-    // (v1's away period, from a page before the days' gyms: as the gym on its days, today..to; cleared: home on every
-    // day at an away gym; its base checked against awayBase, its kind dropped)
+    // (an old page's away period: as the gym on its days, today..to; cleared: home on every day at an away gym; its base
+    // checked against awayBase, its kind dropped)
     const today = localDateAt(now);
     const base = input.base === undefined ? {} : { awayBase: input.base };
     if ('clear' in input) {
@@ -211,7 +211,7 @@ function setCheckFrom(bot: Bot, day: Day, when: number, now: number): Applied | 
  *  unset weekend, whose オフ is its usual one), so a trip is never set but checked for nothing. */
 function setGym(bot: Bot, day: Day, gym: GymId, fill: boolean, today: Day): Applied {
   const moved = bot.store.setGym(day, gym);
-  const filled = fill && bot.store.rule(day) === undefined && bot.store.setRule(day, ANY, today);
+  const filled = fill && fillsOn({ rule: bot.store.rule(day) ?? null, weekend: isWeekend(day) }) && bot.store.setRule(day, ANY, today);
   if (!moved && !filled) return { changed: false, reply: messages.gymUnchanged(bot.store, day, today) };
   return { changed: true, reply: messages.dayChanged(bot.store, day, today), ...(filled ? { filled: true } : {}) };
 }
@@ -252,23 +252,22 @@ async function check(bot: Bot, peek: boolean, now: number): Promise<Applied | Re
 
 // --- the app (POST /gym/act) ---
 
-/** A day's setting (its saved rule, ⏳ and gym, not the announced times) as a short hash: FNV-1a, base 36. */
-export function baseOf(store: Store, day: Day): string {
-  // (its gym only when away: every home day's base as it was)
-  const gym = store.gymOn(day);
-  const text = JSON.stringify([store.rule(day) ?? null, store.checkFrom(day) ?? null, ...(gym === HOME_GYM ? [] : [gym])]);
+/** A text as a short hash: FNV-1a, base 36. */
+function hashOf(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36);
 }
 
-/** The days' gyms as a short hash: v1's away act's `base` (config's awayBase), for a page from before them. */
-function awayBaseOf(store: Store): string {
-  const text = JSON.stringify(store.gyms());
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return (h >>> 0).toString(36);
+/** A day's setting (its saved rule, ⏳ and gym, not the announced times) as a short hash. */
+export function baseOf(store: Store, day: Day): string {
+  // (its gym only when away: every home day's base as it was)
+  const gym = store.gymOn(day);
+  return hashOf(JSON.stringify([store.rule(day) ?? null, store.checkFrom(day) ?? null, ...(gym === HOME_GYM ? [] : [gym])]));
 }
+
+/** The days' gyms as a short hash: an old (v1) page's away act's `base` (config's awayBase). */
+const awayBaseOf = (store: Store): string => hashOf(JSON.stringify(store.gyms()));
 
 /** The app's act, start to end: read, the per-day `base` checked (409 `stale`, nothing applied, when any of its days
  *  changed since), applied all or nothing, kept in runtime.changes and saved. One log line per day (and per refusal),
@@ -346,7 +345,8 @@ function changeOf(act: Exclude<GymAction, { a: 'check' }>): Omit<StoredChange, '
 function latestChanges(changes: readonly StoredChange[]): StoredChange[] {
   const seen = new Set<string>();
   return changes.filter((c) => {
-    const key = c.d ?? (c.a === 'interval' ? 'interval' : 'run');
+    // (an old page's away period, set or cleared, its own: never one with stop/restart)
+    const key = c.d ?? (c.a === 'pause' || c.a === 'resume' ? 'run' : c.a);
     return !seen.has(key) && !!seen.add(key);
   }).slice(0, CHANGES_KEPT);
 }
@@ -427,7 +427,9 @@ function rowsOf(store: Store, now: number): DayRow[] {
  *  cooldown, the app's changes and the last check's open slots (the contract's GymConfig). */
 export async function config(bot: Bot): Promise<GymConfig> {
   const now = Date.now();
-  bot.store.dropPastGyms(localDateAt(now)); // a passed day's gym gone at once, not at the next check (a paused bot runs none: G-08)
+  // (what has passed gone at once, as at a check: a paused bot runs none; a day's gym, rule and ⏳, so the calendar never
+  // shows a ⏳ the editor has dropped, nor a base the next check moves)
+  bot.store.purge(now);
   const [view, nextCheck] = await statusViewOf(bot, now);
   const { paused, intervalMinutes: intervalMin } = bot.store;
   const ready = bot.lastManualCheck === null ? null : bot.lastManualCheck + CHECK_COOLDOWN_MS;
@@ -439,7 +441,7 @@ export async function config(bot: Bot): Promise<GymConfig> {
     v: 1, now, ...view, text: messages.statusLines(view).join('\n'), paused, intervalMin, lastCheck: bot.lastCheck, nextCheck,
     rows: rowsOf(bot.store, now), defaultDays: defaultDays(localDateAt(now)).length, intervals: INTERVALS,
     checkReadyAt: ready !== null && ready > now ? ready : null, checking: bot.checking, changes,
-    // (a slot whose day has since moved to another gym isn't its day's: V2-05)
+    // (a slot whose day has since moved to another gym isn't its day's)
     open: openSlots(bot.open.filter((s) => s.start > now && (s.gym ?? HOME_GYM) === bot.store.gymOn(localDateAt(s.start)))), openAt: bot.openAt,
     away: null, awayBase: awayBaseOf(bot.store)
   };

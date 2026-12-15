@@ -2,7 +2,7 @@
 // (each form, and what isn't one), each refusal's status, and Tokyo's days and times (gym/test checks the rules
 // themselves).
 import { describe, expect, it } from 'vitest';
-import { ACT_STATUS, AWAY_MAX_NIGHTS, fillsOn, GYMS, addDays, at, awayRefusal, clockFrom, clockAt, gymOn, isClock, kindMatches, localDateAt, DAYS_SHOWN, isDay, isSlotClock, minutesOf, parseActInput, weekday, type Away } from './contract.ts';
+import { ACT_STATUS, AWAY_MAX_NIGHTS, fillsOn, GYMS, GYM_IDS, addDays, at, awayRefusal, clockFrom, clockAt, gymName, isClock, isGymId, localDateAt, DAYS_SHOWN, isDay, isSlotClock, minutesOf, parseActInput, weekday } from './contract.ts';
 
 describe('parseActInput', () => {
   it.each([
@@ -49,8 +49,7 @@ describe('the rest', () => {
   });
 });
 
-describe('the away period (contract: an away gym for some days)', () => {
-  const away: Away = { gym: 'chikusa', from: '2026-12-19', to: '2026-12-27', kind: 'any' };
+describe('an old (v1) page\'s away period', () => {
   it('the away act: set (gym, from, to, kind, base?) or cleared; anything else is no act', () => {
     expect(parseActInput({ a: 'away', gym: 'chikusa', from: '2026-12-19', to: '2026-12-27', kind: 'weight', base: 'x1' }))
       .toEqual({ a: 'away', gym: 'chikusa', from: '2026-12-19', to: '2026-12-27', kind: 'weight', base: 'x1' });
@@ -70,11 +69,8 @@ describe('the away period (contract: an away gym for some days)', () => {
     expect(awayRefusal('2026-12-15', addDays('2026-12-15', AWAY_MAX_NIGHTS + 1), today)).toBe('bad_away');
     expect(awayRefusal('2027-01-05', addDays(today, DAYS_SHOWN), today)).toBe('day_too_far');
   });
-  it('a day\'s gym, a lesson kind against the choice, the gyms\' pages, a quarter-hour clock', () => {
-    expect([gymOn(away, '2026-12-18'), gymOn(away, '2026-12-19'), gymOn(away, '2026-12-27'), gymOn(away, '2026-12-28'), gymOn(null, '2026-12-20')])
-      .toEqual(['togoshi', 'chikusa', 'chikusa', 'togoshi', 'togoshi']);
-    expect((['weight', 'pilates', 'both', 'other'] as const).map((k) => [kindMatches('any', k), kindMatches('weight', k), kindMatches('pilates', k)]))
-      .toEqual([[true, true, false], [true, false, true], [true, true, true], [true, false, false]]);
+  it('the gyms (home first), their whole names and pages, a quarter-hour clock', () => {
+    expect([GYM_IDS, isGymId('chikusa'), isGymId('nope'), gymName('chikusa'), gymName('togoshi')]).toEqual([['togoshi', 'chikusa'], true, false, '名古屋・千種店 Aブース', 'ELEMENT 戸越銀座店']);
     expect(GYMS.chikusa.book).toBe('https://element-gym.hacomono.jp/reserve/schedule/69/69/');
     expect([isClock('10:15'), isClock('21:45'), isClock('24:00'), isSlotClock('10:15')]).toEqual([true, true, false, false]);
   });

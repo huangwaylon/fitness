@@ -4,7 +4,7 @@ import { DAYS_TO_CHECK, DEFAULT_WINDOW } from './config.ts';
 import { PROGRAMS, slotEnd, type Slot } from './hacomono.ts';
 import { ANY, SKIP, defaultDays, type Rule, type Store } from './store.ts';
 import { clockAt, localDateAt, weekday, type Clock, type Day } from './time.ts';
-import { AWAY_GYMS, AWAY_MAX_NIGHTS, BOOK_URL, DAYS_SHOWN, GYMS, type AwayGym, type ChangeKind, type GymId, type LessonKind, type StatusDay } from '../../app/src/lib/gym/contract.ts';
+import { AWAY_GYMS, AWAY_MAX_NIGHTS, BOOK_URL, DAYS_SHOWN, GYMS, HOME_GYM, type AwayGym, type ChangeKind, type GymId, type LessonKind, type StatusDay } from '../../app/src/lib/gym/contract.ts';
 
 const WEEKDAYS = '月火水木金土日';
 
@@ -69,20 +69,19 @@ function daySettingParts(store: Store, day: Day, today: Day): [rule: string, fro
 const joinSetting = (rule: string, from: string | null): string => (from === null ? rule : `${rule}　${from}`);
 
 /** A day's full setting: its rule (marked when it's the default), plus when checking starts if that's set, and its gym
- *  when it isn't the home gym (`・名古屋・千種店 Aブース`). */
+ *  when it isn't the home gym (`　📍千種店 Aブース`, as 📋 says it). */
 export function daySetting(store: Store, day: Day, today: Day): string {
   const gym = store.gymOn(day);
-  return joinSetting(...daySettingParts(store, day, today)) + (gym === 'togoshi' ? '' : `・${gymName(gym)}`);
+  return joinSetting(...daySettingParts(store, day, today)) + (gym === HOME_GYM ? '' : `　${PLACE[gym]}`);
 }
 
-/** An away gym's lesson by its kind (the user, 12-14: Aブース is weight or machine pilates by trainer). */
+/** An away gym's lesson by its kind (Aブース: weight or machine pilates, by trainer). */
 const KIND_LABEL: Readonly<Record<LessonKind, string>> = {
   weight: '💪 ウェイト', pilates: '🧘 マシンピラティス', both: '💪🧘 ウェイト／ピラティス', other: '❔ その他'
 };
-/** Where an away gym's slots are (the alert's line above them). */
+/** An away gym as LINE names it, everywhere (the alert's line above its slots, 📋, the replies; the app says
+ *  名古屋・千種店 Aブース: the contract's gymName). */
 const PLACE: Readonly<Record<AwayGym, string>> = { chikusa: '📍千種店 Aブース' };
-/** An away gym in full: `名古屋・千種店 Aブース`. */
-const gymName = (gym: AwayGym): string => `${GYMS[gym].label} ${GYMS[gym].booth ?? ''}`.trim();
 
 const slotLabel = (s: Slot): string => (s.gym ? KIND_LABEL[s.kind] : s.program.label);
 const slotOrder = (s: Slot): number => (s.gym ? 0 : PROGRAMS.indexOf(s.program));
@@ -172,7 +171,7 @@ export const STALE = 'ほかの人が先に変更しました。いまの設定�
 
 /** An app change in the bot's words (the app's list): `11/14（金）🔔 終日（ウェイ）`, `🔧 30分ごと（うめ）`. */
 export function changeText(c: { a: ChangeKind; d: Day | null; s?: Clock; e?: Clock; at?: number; m?: number; g?: GymId; filled?: true }, name: string): string {
-  const where = c.g === undefined ? '' : c.g === 'togoshi' ? `🏠 ${GYMS.togoshi.short}` : `📍${GYMS[c.g].short}`;
+  const where = c.g === undefined ? '' : c.g === HOME_GYM ? `🏠 ${GYMS[HOME_GYM].short}` : PLACE[c.g];
   if (c.a === 'gym') return `${c.d === null ? '' : dayLabel(c.d)}${where}${c.filled ? `・${ANY_LABEL}` : ''}（${name}）`;
   const what = c.a === 'any' ? ANY_LABEL
     : c.a === 'skip' ? SKIP_LABEL
@@ -182,7 +181,9 @@ export function changeText(c: { a: ChangeKind; d: Day | null; s?: Clock; e?: Clo
             : c.a === 'unfrom' ? CLEAR_CHECK_FROM
               : c.a === 'unset' ? '↩️ ふだんの設定'
               : c.a === 'interval' ? `🔧 ${intervalLabel(c.m!)}`
-                : c.a === 'pause' ? '⏸️ チェック停止' : '▶️ チェック再開';
+                : c.a === 'pause' ? '⏸️ チェック停止' : c.a === 'resume' ? '▶️ チェック再開'
+                  // (an old page's away period, set or cleared: kept in the list till newer changes push it out)
+                  : c.a === 'away' ? '📍 ジムを変更' : `🏠 ${GYMS[HOME_GYM].short}に戻す`;
   return `${c.d === null ? '' : dayLabel(c.d)}${what}${where ? `・${where}` : ''}（${name}）`;
 }
 
@@ -248,7 +249,10 @@ export function openNow(slots: Slot[], partial: boolean): string[] {
     return [none, ...note];
   }
   if (slots.every((s) => !s.gym) && timesOf(slots) <= MAX_TIME_LINES) return ['🟢 いま空いている枠', ...slotLines(slots), ...note, BOOK_LINE];
-  return ['🟢 いま空いている枠', ...slotsByGym(slots), ...note];
+  // (the note before the last booking page, as in the home form)
+  const lines = slotsByGym(slots);
+  lines.splice(lines.length - 1, 0, ...note);
+  return ['🟢 いま空いている枠', ...lines];
 }
 
 export function checkCooldown(seconds: number): string {
@@ -264,15 +268,15 @@ export const SITE_BACK = '✅ ジムの予約サイトに再接続できまし�
 // --- the days' gyms ---
 
 export const BAD_AWAY = `期間は、開始から終了までの${AWAY_MAX_NIGHTS}泊以内にしてください。`;
-/** v1's away act (an older page): its period has passed. */
+/** An old (v1) page's away act: its period has passed. */
 export function awayPassed(to: Day): string {
   return `${dayLabel(to)}はもう過ぎています。`;
 }
 
-/** A gym act that changed nothing: `12/19（土）はすでに 名古屋・千種店 Aブース です。` */
+/** A gym act that changed nothing: `12/19（土）はすでに 📍千種店 Aブース です（🔔 終日）。` */
 export function gymUnchanged(store: Store, day: Day, today: Day): string {
   const gym = store.gymOn(day);
-  return `${dayLabel(day)}はすでに ${gym === 'togoshi' ? GYMS.togoshi.label : gymName(gym)} です（${daySetting(store, day, today)}）。`;
+  return `${dayLabel(day)}はすでに ${gym === HOME_GYM ? GYMS[HOME_GYM].label : PLACE[gym]} です（${joinSetting(...daySettingParts(store, day, today))}）。`;
 }
 
 // --- settings ---
@@ -315,7 +319,7 @@ export function statusView(
 
 /** The status as LINE shows it, a line each (a day at an away gym: its 📍 after its setting). */
 export function statusLines(v: StatusView): string[] {
-  const days = v.days.map((d) => `・${d.date}　${joinSetting(d.rule, d.from)}${d.gym && d.gym !== 'togoshi' ? `　${PLACE[d.gym]}` : ''}`);
+  const days = v.days.map((d) => `・${d.date}　${joinSetting(d.rule, d.from)}${d.gym && d.gym !== HOME_GYM ? `　${PLACE[d.gym]}` : ''}`);
   return [v.title, ...days, ...(v.notice === null ? [] : [v.notice]), v.check];
 }
 
@@ -359,7 +363,7 @@ export function changedBy(text: string, name: string): string {
 export const BAD_RANGE = '「何時から」と、それより後の「何時まで」を選んでください。';
 
 export const PICK_DAY = '🗓️ 日付を選んでください';
-const DAY_MARKS = '🔔 終日・🔕 通知オフ・⏰ 時間指定・💤 まだ・⏳ 開始時刻あり';
+const DAY_MARKS = `🔔 終日・🔕 通知オフ・⏰ 時間指定・💤 まだ・⏳ 開始時刻あり・${PLACE.chikusa}`;
 
 /** A week of the day picker. */
 export function pickDay(first: Day, last: Day): string {
@@ -367,10 +371,10 @@ export function pickDay(first: Day, last: Day): string {
   return `🗓️ ${week}\n日付を選んでください\n${DAY_MARKS}`;
 }
 
-/** `10/5（月） 🔔⏳`: the day with marks for its setting. */
+/** `10/5（月） 🔔⏳📍`: the day with marks for its setting (📍: at an away gym). */
 export function dayButton(store: Store, day: Day, today: Day): string {
   const mark = [...ruleLabel(store.effectiveRule(day, today))][0]; // the emoji: a code point, not a UTF-16 unit
-  return `${dayLabel(day)} ${mark}${store.checkFrom(day) !== undefined ? '⏳' : ''}`;
+  return `${dayLabel(day)} ${mark}${store.checkFrom(day) !== undefined ? '⏳' : ''}${store.gymOn(day) === HOME_GYM ? '' : '📍'}`;
 }
 
 export function pickedDay(store: Store, day: Day, today: Day): string {

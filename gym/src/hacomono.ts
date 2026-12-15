@@ -126,12 +126,8 @@ export async function fetchOpenSlots(program: Program, from: Day, to: Day): Prom
 // ---- an away gym's lessons (千種店: fixed lessons per booth, not 自由枠) ----
 
 export const LESSONS_PATH = '/api/master/studio-lessons/schedule';
-/** One lessons call answers this many days from its `date_from`, whatever its `date_to` (12-14's probes: 12/19–01/02
- *  answered 12/19–25, 12/26– answered 12/26–27, the last published): an away check asks per this many days. */
-export const LESSON_DAYS = 7;
-/** Each away gym's studio and booth (room), and its programs' kinds (the user, 12-14: Aブース is weight or machine
- *  pilates by trainer; 114 is either). A program not here: その他 (どちらでも only), logged once. 151 (the new-member
- *  trial) is never one. */
+/** Each away gym's studio and booth (room), and its programs' kinds (Aブース: weight or machine pilates, by trainer; 114
+ *  is either). A program not here: その他, logged once. 151 (the new-member trial) is never one. */
 const AWAY_SITES: Readonly<Record<AwayGym, { studio: number; room: number; kinds: Readonly<Record<number, LessonKind>>; never: readonly number[] }>> = {
   chikusa: { studio: 69, room: 69, kinds: { 152: 'weight', 71: 'pilates', 72: 'pilates', 114: 'both' }, never: [151] }
 };
@@ -147,9 +143,9 @@ interface LessonsResponse {
 
 /** The open lessons in a lessons answer, in the away gym's booth only: reservable, a place left (reservation_count
  *  under its space's space_num), not a trial (is_experience, or a `never` program). `unknown` gets each program id not
- *  in the site's kinds. Throws HacomonoError on errors, a missing list, no capacity known, or no lesson at all in the
- *  booth unless the range is wholly `ahead` (nothing published there yet). */
-export function openLessons(gym: AwayGym, body: unknown, unknown: Set<number> = new Set(), ahead = false): LessonSlot[] {
+ *  in the site's kinds. Throws HacomonoError on errors, a missing list or no capacity known; no lesson at all in the
+ *  booth (a holiday, a closure, nothing published yet) is none open. */
+export function openLessons(gym: AwayGym, body: unknown, unknown: Set<number> = new Set()): LessonSlot[] {
   const site = AWAY_SITES[gym];
   const data = body as LessonsResponse;
   if (data?.errors && (typeof data.errors !== 'object' || Object.keys(data.errors).length)) {
@@ -159,11 +155,7 @@ export function openLessons(gym: AwayGym, body: unknown, unknown: Set<number> = 
   if (!lessons || !Array.isArray(lessons.items)) throw new HacomonoError('no lessons in the answer');
   const spaces = new Map((lessons.studio_room_spaces ?? []).map((x) => [x.id, x.space_num]));
   const inRoom = lessons.items.filter((i) => i.studio_room_id === site.room);
-  // (a range wholly ahead may have nothing published yet: none open, not a failure; from today the booth always has some)
-  if (!inRoom.length) {
-    if (ahead) return [];
-    throw new HacomonoError('empty schedule');
-  }
+  if (!inRoom.length) return [];
   // (no lesson's capacity known: the answer changed shape; never read as "all full")
   if (!inRoom.some((i) => typeof spaces.get(i.studio_room_space_id) === 'number')) throw new HacomonoError('no capacity in the answer');
   const out: LessonSlot[] = [];
@@ -196,5 +188,5 @@ export async function fetchOpenLessons(gym: AwayGym, from: Day, to: Day, unknown
     throw new RateLimited(retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null);
   }
   if (resp.status !== 200) throw new HacomonoError(`HTTP ${resp.status}`);
-  return openLessons(gym, await resp.json(), unknown, from > localDateAt(Date.now())).filter((x) => localDateAt(x.start) >= from && localDateAt(x.start) <= to);
+  return openLessons(gym, await resp.json(), unknown).filter((x) => localDateAt(x.start) >= from && localDateAt(x.start) <= to);
 }

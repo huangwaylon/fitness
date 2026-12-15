@@ -2,10 +2,10 @@
 // sets the next), pushing alerts and notices to the group, and answering the taps (ui.ts). The Worker calls it by RPC
 // (index.ts).
 import { DurableObject } from 'cloudflare:workers';
-import { AWAY_GYMS, HOME_GYM, type ActAnswer, type AwayGym, type CheckPart, type GymConfig, type LessonKind, type Member, type Outcome } from '../../app/src/lib/gym/contract.ts';
+import { ASK_GAP_MS, AWAY_GYMS, HOME_GYM, LESSON_DAYS, type ActAnswer, type AwayGym, type CheckPart, type GymConfig, type GymId, type LessonKind, type Member, type Outcome } from '../../app/src/lib/gym/contract.ts';
 import { config, webAct, type Bot, type StoredChange } from './actions.ts';
 import type { Env } from './env.ts';
-import { CheckFailed, fetchOpenLessons, fetchOpenSlots, LESSON_DAYS, matches, PROGRAMS, RateLimited, type Program, type Slot } from './hacomono.ts';
+import { CheckFailed, fetchOpenLessons, fetchOpenSlots, matches, PROGRAMS, RateLimited, type Program, type Slot } from './hacomono.ts';
 import { Line } from './line.ts';
 import * as messages from './messages.ts';
 import { CHECKS_KEPT, CHECKS_MS, FAILURES_BEFORE_WARNING, outcomeOf, statusOf, type Check, type GymStatus } from './status.ts';
@@ -50,6 +50,20 @@ type DayKey = 'checks' | 'fail' | 'down' | 'push' | 'pushFail' | 'acts' | 'views
 /** A home slot (its program), or an away gym's lesson (`L`: its gym, kind and end). */
 type OpenKept = ([start: number, program: Program['key']] | [start: number, lesson: 'L', gym: AwayGym, kind: LessonKind, end: number])[];
 type Days = { cur: { d: string } & Partial<Record<DayKey, number>>; prev: ({ d: string } & Partial<Record<DayKey, number>>) | null };
+
+/** An away gym's days (in date order) as its lessons calls: each from its first day to the last within LESSON_DAYS of
+ *  it (the site answers no more a call), a gym at a time. */
+export function chunksOf(days: readonly Day[], gymOn: (d: Day) => GymId): [AwayGym, Day, Day][] {
+  const chunks: [AwayGym, Day, Day][] = [];
+  for (const gym of AWAY_GYMS) {
+    for (const d of days.filter((x) => gymOn(x) === gym)) {
+      const last = chunks.at(-1);
+      if (last && last[0] === gym && d <= addDays(last[1], LESSON_DAYS - 1)) last[2] = d;
+      else chunks.push([gym, d, d]);
+    }
+  }
+  return chunks;
+}
 
 export class GymBot extends DurableObject<Env> implements Bot {
   store = new Store();
@@ -182,10 +196,11 @@ export class GymBot extends DurableObject<Env> implements Bot {
   }
 
   /** GET /gym/config: 📋 設定を見る's answer, for the app (actions.ts GymConfig); counted as a view (`link`: /gym's,
-   *  the LINE menu's link key), the day's counts saved (one small put: a few a day). */
+   *  the LINE menu's link key), the day's counts saved: one RUNTIME row written each read (an open page's 60 s poll,
+   *  about 60 an hour), and the state when config purged something. */
   async getConfig(link = false): Promise<GymConfig> {
     this.count(link ? 'pageViews' : 'views');
-    const c = await config(this); // (before the save: an ended period it drops is saved too)
+    const c = await config(this); // (before the save: what it purges is saved too)
     await this.save();
     return c;
   }
@@ -211,7 +226,7 @@ export class GymBot extends DurableObject<Env> implements Bot {
     return (who === 'A' ? this.env.NAME_A : this.env.NAME_B)?.trim() || `メンバー${who}`;
   }
 
-  /** Replace the state (a restore, or an edit by hand). Refused if it isn't a valid v3 state. */
+  /** Replace the state (a restore, or an edit by hand). Refused if Store can't read it (versions 3 to 5). */
   async putState(json: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
     try {
       this.store = new Store(json);
@@ -290,8 +305,10 @@ export class GymBot extends DurableObject<Env> implements Bot {
     const errors: Error[] = [];
     const r: Partial<Record<CheckPart, Outcome>> = {};
     let asked = 0;
+    // (requests spaced out: the app's 今すぐ確認 less, someone waits on it)
+    const [least, most] = ASK_GAP_MS[peek ? 'app' : 'alarm'];
     const ask = async (part: CheckPart, get: () => Promise<Slot[]>) => {
-      if (asked++) await this.sleep(2000 + Math.random() * 3000); // space out requests
+      if (asked++) await this.sleep(least + Math.random() * (most - least));
       try {
         found.push(...(await get()));
         r[part] ??= 'ok';
@@ -303,16 +320,8 @@ export class GymBot extends DurableObject<Env> implements Bot {
     };
     // Always from today, so the response is never legitimately empty.
     for (const program of homeDays.length ? PROGRAMS : []) await ask(program.key, () => fetchOpenSlots(program, today, lastDay));
-    // the away days by lessons calls, each LESSON_DAYS from its first day (the site answers no more a call; ≤ 3 for a
-    // 14-night period), spaced as the others
-    const chunks: [AwayGym, Day, Day][] = [];
-    for (const gym of AWAY_GYMS) {
-      for (const d of [...windows.keys()].filter((x) => this.store.gymOn(x) === gym)) {
-        const last = chunks.at(-1);
-        if (last && last[0] === gym && d <= addDays(last[1], LESSON_DAYS - 1)) last[2] = d;
-        else chunks.push([gym, d, d]);
-      }
-    }
+    // the away days by lessons calls (chunksOf), spaced as the others
+    const chunks = chunksOf([...windows.keys()], (d) => this.store.gymOn(d));
     const unknown = new Set<number>();
     for (const [gym, from, to] of chunks) await ask('lessons', () => fetchOpenLessons(gym, from, to, unknown));
     for (const id of unknown) if (!this.unknownSeen.has(id) && this.unknownSeen.add(id)) console.warn(`unknown_program id=${id}`);

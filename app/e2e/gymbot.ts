@@ -6,7 +6,7 @@
 // is 409 stale). No network.
 import type { Page } from './fixtures.ts';
 import type { GymStatus } from '../src/lib/gym/status.ts';
-import { at, addDays, fillsOn, localDateAt, fromLimit, fromRefusal, fromWindow, isWeekend, weekday, HOME_GYM, type ActInput, type Change, type DayRow, type GymConfig, type GymId, type OpenSlot, type Rule } from '../src/lib/gym/contract.ts';
+import { at, addDays, fillsOn, localDateAt, fromLimit, fromRefusal, fromWindow, isWeekend, weekday, HOME_GYM, type ActBody, type ActInput, type Change, type DayRow, type GymConfig, type GymId, type OpenSlot, type Rule } from '../src/lib/gym/contract.ts';
 import { fulfillJson } from './relay.ts';
 
 const ORIGIN = 'https://gym-bot.island-fund-relay.workers.dev';
@@ -57,7 +57,7 @@ export function fakeGym(now: () => number) {
     for (const [d, g] of [...gyms].sort()) for (const c of `${d}${g}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return h.toString(36);
   };
-  const acts: ActInput[] = [];
+  const acts: ActBody[] = [];
   let next: Answer | null = null;
   let gate: Promise<void> | null = null;
   const bump = (d: string) => versions.set(d, (versions.get(d) ?? 0) + 1);
@@ -120,7 +120,7 @@ export function fakeGym(now: () => number) {
     s.changes = [{ t: now(), by: 'A' as const, who: 'ウェイ', a: input.a, d, ...what, text: `${label(d)}（ウェイ）` }, ...kept].slice(0, 12);
   }
 
-  function act(input: ActInput): Answer {
+  function act(input: ActBody): Answer {
     acts.push(input);
     if (next) {
       const n = next;
@@ -225,7 +225,7 @@ export async function routeGym(page: Page, gym: FakeGym, now: () => number) {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     calls.act++;
     await gym.gate();
-    const a = gym.act(route.request().postDataJSON() as ActInput);
+    const a = gym.act(route.request().postDataJSON() as ActBody);
     return route.fulfill({ status: a.status, contentType: 'application/json', headers: { ...CORS, 'Access-Control-Expose-Headers': 'Retry-After', ...a.headers }, body: JSON.stringify(a.body) });
   });
   return calls;

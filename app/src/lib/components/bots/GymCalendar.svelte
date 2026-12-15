@@ -70,7 +70,7 @@
       onpointerdown={(e) => down(e, c.date)} onpointermove={moved} onpointerup={up} onpointercancel={up} onpointerleave={up}
       oncontextmenu={(e) => e.preventDefault()} onclick={() => click(c.date)}>
       <span class="top"><span class="d">{c.d}</span><span class="marks">
-        {#if c.gym}<span class="pin" data-gym-tag aria-hidden="true"><Icon name="pin" size={10} stroke={2.4} /></span>{/if}
+        {#if c.gym}<span class="pin" data-gym-pin aria-hidden="true"><Icon name="pin" size={10} stroke={2.4} /></span>{/if}
         {#if c.from}<span class="hg" data-gym-from><Icon name="hourglass" size={10} stroke={2.4} /></span>{/if}
         {#if c.announced}<span class="an" data-gym-announced={c.announced}>{c.announced}</span>{/if}
       </span></span>

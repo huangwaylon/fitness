@@ -13,7 +13,7 @@ vi.mock('cloudflare:workers', () => ({
   }
 }));
 
-import { GymBot, MAX_BACKOFF_MINUTES } from '../src/bot.ts';
+import { GymBot, MAX_BACKOFF_MINUTES, chunksOf } from '../src/bot.ts';
 import type { Env } from '../src/env.ts';
 import { CheckFailed, HacomonoError, LESSONS_PATH, PROGRAMS, RateLimited } from '../src/hacomono.ts';
 import { Line, LineError } from '../src/line.ts';
@@ -23,6 +23,7 @@ import { CHECKS_KEPT, CHECKS_MS, FAILURES_BEFORE_WARNING } from '../src/status.t
 import { at, isoJst, type Day } from '../src/time.ts';
 import { GROUP, NOON, NOW, fakeState, inDays, today } from './fakeBot.ts';
 import { DAYS_TO_CHECK } from '../src/config.ts';
+import { CHECK_ACT_MS, CHECK_ASKS_MAX, DAYS_SHOWN } from '../../app/src/lib/gym/contract.ts';
 
 const MIN = 60_000;
 const INTERVAL = 15 * MIN;
@@ -930,6 +931,14 @@ describe('the away gym', () => {
     expect(vi.mocked(console.warn).mock.calls.filter((c) => String(c[0]).startsWith('unknown_program')).length).toBe(1); // once
   });
 
+  it('chunksOf: an away gym\'s days as lessons calls, each its first day to the last within 7 days of it, home days between left out', () => {
+    const days = Array.from({ length: 25 }, (_, i) => inDays(i));
+    const at10 = new Set([inDays(8)]);
+    const chunks = chunksOf(days, (d) => (d === inDays(0) || at10.has(d) ? 'togoshi' : 'chikusa'));
+    expect(chunks).toEqual([['chikusa', inDays(1), inDays(7)], ['chikusa', inDays(9), inDays(15)], ['chikusa', inDays(16), inDays(22)], ['chikusa', inDays(23), inDays(24)]]);
+    expect(chunksOf(days, () => 'togoshi')).toEqual([]);
+  });
+
   it('away days past LESSON_DAYS: one lessons call per 7 days (spaced), a lesson in the second alerted', async () => {
     awayFor(1, 10);
     for (let i = 1; i <= 10; i++) setRule(inDays(i), ANY);
@@ -940,6 +949,22 @@ describe('the away gym', () => {
     expect(slept).toHaveLength(3); // home's two, then two lessons calls: each spaced
     expect(open.map((s) => [s.gym, s.start])).toEqual([['chikusa', daysAhead(9, '15:00')]]);
     expect(gym.checks[0]!.r).toEqual({ training: 'ok', pilates: 'ok', lessons: 'ok' });
+  });
+
+  it('the app’s 今すぐ確認 at its most (a home day, then 名古屋 to the last day shown: CHECK_ASKS_MAX requests): spaced 1 s at least, its sleeps and requests inside the app’s wait for it', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    up();
+    responses.lessons = lessons();
+    setRule(today(), ANY);
+    awayFor(1, DAYS_SHOWN - 1);
+    for (let i = 1; i < DAYS_SHOWN; i++) setRule(inDays(i), ANY);
+    const r = await gym.act({ a: 'check' }, 'A', 'r1');
+    expect(r.status).toBe(200);
+    expect(ranges.length + lessonRanges.length).toBe(CHECK_ASKS_MAX);
+    expect(Math.min(...slept)).toBeGreaterThanOrEqual(1000);
+    // (each request its typical few seconds on top: the app's wait never shorter than all of it)
+    expect(slept.reduce((x, y) => x + y, 0) + CHECK_ASKS_MAX * 3000).toBeLessThanOrEqual(CHECK_ACT_MS);
+    expect(CHECK_ACT_MS).toBeGreaterThanOrEqual(30_000);
   });
 
   it('one of the lessons calls failing: the check is partial (lessons failed), the other\'s lessons kept', async () => {
@@ -995,6 +1020,20 @@ describe('the away gym', () => {
     expect([gym.store.gyms(), saved().version, cfg.away]).toEqual([[], 3, null]);
   });
 
+  it('a ⏳ that has passed is cleared by config too, as by a check (a paused bot runs none): the calendar\'s ⏳ gone as the editor\'s, the day\'s base as after a check', async () => {
+    const d = inDays(1), from = daysAhead(1, '10:30');
+    setRule(d, ANY);
+    gym.store.setCheckFrom(d, from, today());
+    gym.store.setPaused(true);
+    const rowOf = async () => ((await gym.getConfig()) as unknown as { rows: { day: Day; from: number | null; base: string }[] }).rows.find((r) => r.day === d)!;
+    expect((await rowOf()).from).toBe(from);
+    vi.setSystemTime(at(d, '11:00'));
+    const row = await rowOf();
+    expect(row.from).toBeNull();
+    gym.store.purge(Date.now());
+    expect((await rowOf()).base).toBe(row.base);
+  });
+
   it('the gym act: a day or many, its base (stale), fill sets 🔔 終日 on the days with no saved rule only (filled), unset + the gym back undoes it', async () => {
     const act = async (body: object, by: 'A' | 'B' = 'A') => (await gym.act(body, by, 'r1'));
     const rowsOf = async () => ((await gym.getConfig()) as unknown as { rows: { day: Day; gym: string; rule: unknown; base: string; weekend: boolean }[] }).rows;
@@ -1013,7 +1052,7 @@ describe('the away gym', () => {
     expect(body.config.changes.filter((c: { a: string }) => c.a === 'gym').map((c: { d: Day; filled?: true; g: string }) => [c.d, c.g, c.filled ?? false]).sort())
       .toEqual([[inDays(1), 'chikusa', true], [inDays(4), 'chikusa', true], [inDays(5), 'chikusa', true], [inDays(7), 'chikusa', false], [inDays(8), 'chikusa', false]]);
     expect(body.config.text).toContain(`・${messages.dayLabel(inDays(1))}　${messages.ANY_LABEL}　📍千種店 Aブース`);
-    expect(body.reply.split('\n')[0]).toBe(`👍 ${messages.dayLabel(inDays(1))}を ${messages.ANY_LABEL}・名古屋・千種店 Aブース にしました。`);
+    expect(body.reply.split('\n')[0]).toBe(`👍 ${messages.dayLabel(inDays(1))}を ${messages.ANY_LABEL}　📍千種店 Aブース にしました。`);
     // a stale base: nothing applied
     const stale = await act({ a: 'gym', days: [days[3]!], gym: 'togoshi' }, 'B');
     expect([stale.status, (stale.body as { error: string }).error, gym.store.gymOn(inDays(7))]).toEqual([409, 'stale', 'chikusa']);
@@ -1034,7 +1073,7 @@ describe('the away gym', () => {
     expect([r.status, gym.store.gymOn(d), gym.store.rule(d)]).toEqual([200, 'chikusa', ['12:00', '14:00']]);
     const reset = await gym.act({ a: 'reset', d }, 'A', 'r2');
     expect([gym.store.gymOn(d), gym.store.rule(d), (reset.body as { reply: string }).reply])
-      .toEqual(['chikusa', undefined, `👍 ${messages.dayLabel(d)}の設定をリセットしました。いまは ⏰ 12:00〜13:00（ふだん）・名古屋・千種店 Aブース です。`]);
+      .toEqual(['chikusa', undefined, `👍 ${messages.dayLabel(d)}の設定をリセットしました。いまは ⏰ 12:00〜13:00（ふだん）　📍千種店 Aブース です。`]);
     expect((await gym.act({ a: 'any', d }, 'A', 'r3')).status).toBe(200);
     expect(gym.store.gymOn(d)).toBe('chikusa'); // absent: kept
   });

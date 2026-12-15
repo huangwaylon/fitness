@@ -1,7 +1,7 @@
 // ジム's calendar model (calendar.ts): a month's weeks and each cell (the 4-day default, the fills, the marks, the
 // words), the slot picker's rules, the ⏳ dates and times allowed, the optimistic rows, the undo of a change and a bulk act.
 import { describe, expect, it } from 'vitest';
-import { GYM_IDS, bulkAct, pinBases, unpin, changeLine, fromDates, gymAct, gymName, gymWhat, isUnset, fromText, fromTimes, movedDays, pickSlot, predict, predictAll, slotCount, SLOTS, undoActs, laterNote, monthCells, pickedDays, withBase, type SlotPick } from './calendar.ts';
+import { bulkAct, pinBases, unpin, changeLine, fromDates, gymAct, gymWhat, isUnset, fromText, fromTimes, movedDays, pickSlot, predict, predictAll, slotCount, SLOTS, undoActs, laterNote, monthCells, pickedDays, withBase, type SlotPick } from './calendar.ts';
 import { addDays, at, fromRefusal, type DayRow } from './contract.ts';
 
 /** Today: Thursday 2026-11-12, noon in Tokyo. */
@@ -242,7 +242,6 @@ describe('the day\'s gym (v2: 名古屋・千種店 Aブース a day at a time)'
     expect(cells.find((c) => c.date === day(3))!.label).toContain('名古屋・千種店で確認');
   });
   it('gymAct: one day or many; an away gym fills, home never', () => {
-    expect(GYM_IDS).toEqual(['togoshi', 'chikusa']);
     expect(gymAct([day(3)], 'chikusa')).toEqual({ a: 'gym', d: day(3), gym: 'chikusa', fill: true });
     expect(gymAct([day(3), day(4)], 'togoshi')).toEqual({ a: 'gym', days: [{ d: day(3) }, { d: day(4) }], gym: 'togoshi' });
   });
@@ -282,9 +281,7 @@ describe('the day\'s gym (v2: 名古屋・千種店 Aブース a day at a time)'
     expect(withBase({ a: 'gym', days: [{ d: day(2) }], gym: 'chikusa', fill: true }, rows())).toEqual({ a: 'gym', days: [{ d: day(2), base: 'b2' }], gym: 'chikusa', fill: true });
     expect(withBase({ a: 'gym', d: day(3), gym: 'togoshi' }, rows())).toEqual({ a: 'gym', d: day(3), gym: 'togoshi', base: 'b3' });
   });
-  it('the words: the whole gym name, the short one, the change list\'s line', () => {
-    expect(gymName('chikusa')).toBe('名古屋・千種店 Aブース');
-    expect(gymName('togoshi')).toBe('ELEMENT 戸越銀座店');
+  it('the words: the short gym name, the change list\'s line', () => {
     expect(gymWhat('chikusa', true)).toBe('名古屋（終日）');
     expect(gymWhat('togoshi', false)).toBe('戸越銀座');
     expect(changeLine({ t: 0, by: 'A', who: 'ウェイ', a: 'gym', d: '2026-12-19', g: 'chikusa', text: '' })).toBe('12/19（土） 名古屋');

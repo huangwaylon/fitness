@@ -64,9 +64,11 @@ Why 4 days: the gym allows 3 reservations at a time.
 | `GET /health` | `{ok, mode, sha}` |
 
 - **Checks**: each alarm checks both programs, today to the last checked day at home, and the checked days at an away gym
-  by lessons calls (`/api/master/studio-lessons/schedule`: the site answers 7 days from a call's first,
-  `LESSON_DAYS`, so one call per 7 days, ≤ 3 for 14 nights, spaced like the others; a range wholly ahead with nothing
-  published yet is none open, not a failure; 12-14: published through 12/27); one push for all that's new. Then it sets the next: the interval ±15%,
+  by lessons calls (`/api/master/studio-lessons/schedule`: the site answers 7 days from a call's first, the contract's
+  `LESSON_DAYS`, so one call per 7 days (`bot.ts chunksOf`), ≤ 4 over the days shown; no lesson in the booth (a holiday,
+  a closure, nothing published yet) is none open, not a failure). Requests are spaced `ASK_GAP_MS`: 2–5 s on an alarm,
+  1–1.5 s for the app's 今すぐ確認 (the app waits `CHECK_ACT_MS`, 30 s, for its `CHECK_ASKS_MAX` 6 requests at most;
+  a lost answer is checked against `/gym/config` before the page says 失敗). One push for all that's new. Then it sets the next: the interval ±15%,
   or after a failed check a backoff (doubling, ≥ a 429's `Retry-After`, ≤ `MAX_BACKOFF_MINUTES` 120). `SITE_DOWN` is
   pushed after 3 failed checks, `SITE_BACK` on recovery. The hourly cron (`7 * * * *`), a tap or a `/gym/state` call
   sets a missing alarm.

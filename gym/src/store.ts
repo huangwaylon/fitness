@@ -33,10 +33,10 @@ export type Rule = 'any' | 'skip' | [Clock, Clock];
 export type Window = [Clock, Clock] | null;
 
 /** Version 3's shape: saved while no day has a gym and no away gym's time is kept, so a Worker from before the gyms
- *  (a rollback) reads it whole (review G-03). */
+ *  (a rollback) reads it whole. */
 type StateJsonV3 = Omit<StateJsonV5, 'version' | 'gyms'> & { version: 3 };
-/** Version 4's shape with the days' gyms beside it: saved while they are one run of days at one gym (a trip), so the
- *  Worker before the days' gyms (v1's away period, a rollback) reads the trip as its period (review V2-01). */
+/** Version 4's shape with the days' gyms beside it: saved while they are one run of days at one gym (a trip), so a
+ *  Worker with one away period (a rollback) reads the trip as its period. */
 type StateJsonV4 = Omit<StateJsonV5, 'version'> & { version: 4; away: { gym: AwayGym; from: Day; to: Day; kind: 'any' } | null };
 export type StateJson = StateJsonV3 | StateJsonV4 | StateJsonV5;
 
@@ -179,7 +179,7 @@ export class Store {
     };
     if (!this.gymByDay.size && !notified.some((n) => n.includes('@'))) return { version: 3, ...v3 };
     const gyms = byKey(this.gymByDay), json = { ...v3, gyms: Object.fromEntries(gyms) };
-    // (one run of days at one gym: version 4 with it as v1's period too, a rollback's; else version 5)
+    // (one run of days at one gym: version 4 with it as the away period too, a rollback's; else version 5)
     const [first, last] = [gyms[0], gyms.at(-1)];
     const run = !first || (gyms.every(([d, g], i) => g === first[1] && d === addDays(first[0], i)) && last![0] <= addDays(first[0], 30));
     if (run) return { version: 4, ...json, away: first ? { gym: first[1], from: first[0], to: last![0], kind: 'any' } : null };
@@ -207,7 +207,7 @@ export class Store {
     return byKey(this.gymByDay);
   }
 
-  /** Days at an away gym from `today` on dropped when passed (a check's purge; config's too). */
+  /** The days at an away gym before `today` dropped (purge's). */
   dropPastGyms(today: Day): void {
     for (const d of this.gymByDay.keys()) if (d < today && this.gymByDay.delete(d)) this.dirty = true;
   }
@@ -357,10 +357,10 @@ export class Store {
     }
   }
 
-  /** A day's announced starts at its gym now (gymOn: a cleared period's times aren't the home gym's), in time order. */
+  /** A day's announced starts at its gym now (gymOn: an away gym's times aren't the home gym's), in time order. */
   notifiedOn(day: Day): number[] {
     const gym = this.gymOn(day);
-    return [...this.notifiedStarts].filter(([k, t]) => localDateAt(t) === day && (gym === 'togoshi' ? !k.includes('@') : k.startsWith(`${gym}@`)))
+    return [...this.notifiedStarts].filter(([k, t]) => localDateAt(t) === day && (gym === HOME_GYM ? !k.includes('@') : k.startsWith(`${gym}@`)))
       .map(([, t]) => t).sort((a, b) => a - b);
   }
 

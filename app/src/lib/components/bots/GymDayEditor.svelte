@@ -1,24 +1,16 @@
 <script lang="ts">
-  // ジム's day editor (docs/bots.md): a day's sheet from the calendar, applied at once (the page sends each
-  // choice: GymPage `send`, with 取り消す on its banner). The title 11/14（金）; what it is now; 終日 / 時間指定 / オフ;
-  // for 時間指定 the half-hour slot chips 10:00…21:30, 6 × 4 (■ watched, ✓ announced: lib/gym/calendar.ts pickSlot —
-  // a tap starts an hour, the next picks the last slot, a tap inside trims the end) and the line naming the slots; 通知の
-  // 開始 すぐ | 時刻 for 終日 and 時間指定, 時刻 a start day (today … the day, Tokyo) and time (lib/gym/calendar.ts fromDates /
-  // fromTimes: the times the bot would refuse disabled, never sent; a saved ⏳ moves with its day); ふだんに戻す / リセット
-  // when there is something to clear, naming the announced times that go with it. `note`: the last act's refusal or
-  // failure (the bot's words, coral) with もう一度. `viewOnly` (the guest's phone): the same sheet, its controls
-  // aria-disabled (a tap boops: sound/taps.ts), bots.viewOnly said under what it is now. Every choice is sent as it's
-  // made (its selects too): navNoDraft, nothing for a close to lose. ジム first: 戸越銀座 | 名古屋 (the day's gym, v2 12-14:
-  // gymAct, 名古屋 also setting 終日 on a day with no saved rule), on a 名古屋 day the hint of what's checked there and,
-  // by ふだんに戻す / リセット, 「ジムはそのまま」 (they keep the gym).
+  // ジム's day editor (docs/bots.md): a day's sheet from the calendar, each choice sent as it's made (GymPage `send`,
+  // 取り消す on its banner; navNoDraft: nothing for a close to lose): the day's gym, its rule, the slots and the ⏳
+  // (lib/gym/calendar.ts: what the bot would refuse is never offered), ふだんに戻す / リセット (they keep the gym).
+  // `viewOnly`: the guest's, the controls inert.
   import Sheet from '../ui/Sheet.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import LoadError from '../ui/LoadError.svelte';
   import GymSlots from './GymSlots.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { GYM_IDS, fromDates, fromText, fromTimes, fromWords, gymAct, gymName, isUnset, longRange, pickSlot, ruleOf, ruleText, slotCount, type SlotPick } from '#lib/gym/calendar.ts';
+  import { fromDates, fromText, fromTimes, fromWords, gymAct, isUnset, longRange, pickSlot, ruleOf, ruleText, slotCount, type SlotPick } from '#lib/gym/calendar.ts';
   import { shortDay } from '#lib/i18n/when.ts';
-  import { DEFAULT_WINDOW, GYMS, HOME_GYM, at, clockAt, localDateAt, fromRefusal, type ActInput, type Clock, type Day, type DayRow, type GymId } from '#lib/gym/contract.ts';
+  import { DEFAULT_WINDOW, GYMS, GYM_IDS, HOME_GYM, at, gymName, clockAt, localDateAt, fromRefusal, type ActInput, type Clock, type Day, type DayRow, type GymId } from '#lib/gym/contract.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';
 
   type Kind = 'any' | 'range' | 'off';

@@ -10,9 +10,8 @@ import { isNum, isRec, isText } from '#lib/contract/guards.ts';
 import { GYM_URL } from './status.ts';
 import { takeEarly } from './early.ts';
 import {
-  CHANGE_KINDS, GYMS,
-  INTERVALS, at, isClock, isDay, isSlotClock,
-  type ActInput, type Change, type ChangeKind, type Day, type DayRow, type GymConfig, type GymId, type LessonKind, type OpenSlot, type Rule, type StatusDay
+  CHANGE_KINDS, CHECK_ACT_MS, DAYS_SHOWN, HOME_GYM, INTERVALS, LESSON_KINDS, at, isClock, isDay, isGymId as isGym, isSlotClock,
+  type ActInput, type Change, type ChangeKind, type Day, type DayRow, type GymConfig, type LessonKind, type OpenSlot, type Rule, type StatusDay
 } from './contract.ts';
 
 export type { GymConfig };
@@ -22,8 +21,6 @@ const optStr = (x: unknown): string | null | undefined => (x === null ? null : s
 const optNum = (x: unknown): number | null | undefined => (x === null || x === undefined ? null : isNum(x) ? x : undefined);
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-const isGym = (x: unknown): x is GymId => typeof x === 'string' && Object.hasOwn(GYMS, x);
-const LESSON_KINDS: readonly LessonKind[] = ['weight', 'pilates', 'both', 'other'];
 function parseDay(x: unknown): StatusDay | null {
   if (!isRec(x) || !isDay(x.day) || !str(x.date) || !str(x.rule)) return null;
   const from = optStr(x.from ?? null);
@@ -55,15 +52,16 @@ function parseChange(x: unknown): Change | null {
   };
 }
 
-/** Open slots (🔎's, the config's `open`): the readable ones, at most 100. */
+/** Open slots (🔎's, the config's `open`): the readable ones (at most a half hour's each of every day shown: garbage
+ *  never unbounded; the page groups them by day). */
 function parseSlots(x: unknown): OpenSlot[] {
   if (!Array.isArray(x)) return [];
   // (the away gym's lessons start on the quarter hour: any clock there; the home gym's are on the half hour)
   return x.filter((s): s is OpenSlot => {
     if (!isRec(s) || !isDay(s.day) || !Array.isArray(s.programs)) return false;
-    const clock = s.gym === 'chikusa' ? isClock : isSlotClock;
+    const clock = isGym(s.gym) && s.gym !== HOME_GYM ? isClock : isSlotClock;
     return clock(s.start) && clock(s.end);
-  }).slice(0, 100).map((s) => ({
+  }).slice(0, DAYS_SHOWN * 48).map((s) => ({
     day: s.day, start: s.start, end: s.end, programs: s.programs.filter((p) => p === 'training' || p === 'pilates'),
     ...(isGym(s.gym) ? { gym: s.gym } : {}), ...((LESSON_KINDS as readonly unknown[]).includes(s.kind) ? { kind: s.kind as LessonKind } : {})
   }));
@@ -89,6 +87,11 @@ export function parseConfig(x: unknown): GymConfig | null {
     open: parseSlots(x.open), openAt: optNum(x.openAt) ?? null
   };
 }
+
+/** Whether `after`, the settings read again after a 今すぐ確認 whose answer was lost (a timeout, the network), show a
+ *  check that ran since `before`: its time past the last one before, and the 🔎 cooldown on (a 🔎 within the minute). */
+export const checkRan = (before: GymConfig | null, after: GymConfig): boolean =>
+  !after.checking && after.lastCheck !== null && after.checkReadyAt !== null && after.lastCheck > (before?.lastCheck ?? -Infinity);
 
 /** いま空いている枠: the last check's open slots that haven't started by `now` (an older Worker's config: none). */
 export const openAt = (cfg: GymConfig, now: number): OpenSlot[] => (cfg.open ?? []).filter((s) => at(s.day, s.start) > now);
@@ -139,14 +142,14 @@ export type ActReply =
 /** The codes the page words itself (the bot's refusals): logged at info, the rest at warn. */
 const EXPECTED = new Set(['stale', 'cooldown', 'running', 'paused', 'mode_off', 'offline', 'day_passed', 'bad_range', 'from_passed', 'from_after_day', 'from_after_window']);
 
-/** An act's whole answer waited for this long (`timeout`). */
+/** An act's whole answer waited for this long (`timeout`); 今すぐ確認's, the contract's CHECK_ACT_MS (its requests). */
 const ACT_MS = 20_000;
 
 /** POST /gym/act with this phone's key. Never throws; the caller's abort is no failure (an act passes none:
  *  components/bots/gymActs.svelte.ts; 今すぐ確認 the page's life). */
 export async function postAct(input: ActInput, signal?: AbortSignal, url = GYM_URL, key = linkKey() ?? getKey()): Promise<ActReply> {
   // (a dead signal sends nothing: aborted)
-  const c = await botCall(`${url}/gym/act`, key, { method: 'POST', json: input, signal }, ACT_MS);
+  const c = await botCall(`${url}/gym/act`, key, { method: 'POST', json: input, signal }, input.a === 'check' ? CHECK_ACT_MS : ACT_MS);
   let r: ActReply;
   if (!c.res) r = { ok: false, ...failOf(c)!, http: null };
   else {
