@@ -13,7 +13,7 @@ the phones.
 | Logic-mode e2e (Playwright) | the real app's wiring, gameplay and 3D tap areas live, nothing drawn; in the gate and after each deploy |
 | Drawn smoke (`@render`, `@smoke`) | advisory |
 
-With no frame drawn, the World steps itself every 90 ms (`simTick`); at rest the 12 fps frames step it.
+With no frame drawn, the World steps itself every 90 ms (`simTick`); while anything moves the island's frames step it.
 
 - **The test API.** Specs act and query by id through hooks (`__world3d`, `__world`, `__villagers3`, `__tent`,
   `__fish`; wrapped by e2e/island.ts), never pixels: `__world3d.pick(cx, cy)`, `box(kind, id)`, the rest in

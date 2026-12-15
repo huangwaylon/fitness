@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRIT_CALM_MS, critWant, moveFast, pace, pacer, SLOW_PX, walkFast, type PaceClock } from './pace.ts';
+import { moveFast, pacer, SLOW_PX, type PaceClock } from './pace.ts';
 
 /** A page's clock, simulated: timers fire on time (+ `late` ms), and a rAF asked for at `t` runs on the display's next
  *  vsync (60 Hz), or at once (`atOnce`: WebKit with nothing else drawing, its first rAF after an idle spell). */
@@ -195,28 +195,9 @@ describe('moveFast (a critter move at the full rate or the ambience)', () => {
     // (no model yet: judged from where its itinerary starts, the caller's; with none, the ambience)
     expect(moveFast(1000, false, null, at(101), view)).toBe(false);
   });
-  it('a distant walker slow on screen is ambience; at SLOW_PX or more, or not judged (a software renderer), the full rate', () => {
-    expect(walkFast(SLOW_PX - 1)).toBe(false);
-    expect(walkFast(SLOW_PX)).toBe(true);
-    pace.slow = false;
-    expect(walkFast(1)).toBe(true);
-    pace.slow = true;
-  });
   it('a fast move off screen (both ends past the margin, or behind the camera) is ambience', () => {
     expect(moveFast(100, false, at(-200), at(-100), view)).toBe(false);
     expect(moveFast(100, false, at(100, 300, false), at(200, 300, false), view)).toBe(false);
     expect(moveFast(100, false, at(-200), at(100), view)).toBe(true);
-  });
-});
-
-describe('critWant (a critter move: the full rate, the ambient rate once untouched CRIT_CALM_MS)', () => {
-  it('a dart 1 s, 14.9 s after a touch: the full rate; at 15 s and on: the ambient rate (12 fps at rest); none moving: nothing; a touch: the full rate again', () => {
-    expect(CRIT_CALM_MS).toBe(15_000);
-    // (a clock: the touch at 1000 ms, the frames at these times)
-    let touch = 1000;
-    const at = (t: number, n = 1) => critWant(n, t - touch);
-    expect([at(2000), at(15_900), at(16_000), at(60_000), at(60_000, 0)]).toEqual([true, true, 'ambient', 'ambient', false]);
-    touch = 60_000;
-    expect([at(60_016), at(74_999), at(75_000)]).toEqual([true, true, 'ambient']);
   });
 });

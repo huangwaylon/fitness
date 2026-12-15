@@ -32,7 +32,7 @@ interface NodeSpec {
   inv?: boolean;
 }
 /** The 3D island's game clock: the World steps itself at least this often (ms) while anything moves, drawn or not.
- *  Over the resting island's frame (12 a second: 83 ms), so its frames always step it first: at 33 ms the clock woke
+ *  Over the island's frame (30 a second: 33 ms), so its frames always step it first: at 33 ms the clock woke
  *  the page two or three times a frame at rest, for steps a frame would have done (perf review 12-07). */
 const SIM_MS = 90;
 

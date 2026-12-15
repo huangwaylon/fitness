@@ -77,15 +77,11 @@ function dip(k: number): number {
   return -0.2 * (1 - (k - 0.55) / 0.45);
 }
 
-/** The frames the float wants at `t` (ms, performance.now): the full rate through a nibble's dip and from the bite (its
- *  plunge, the rod's tug, the 「！」) till the reel; while it waits, only the ambience's (12 a second at rest: its bob is
- *  1.5 s, the user's idle rule; it held the island at 30 the whole wait: review 11/14 r2); none with no float out. */
-export function floatWants(t: number): boolean | 'ambient' {
+/** Whether the float wants frames: while it waits (its bob, a nibble's dip) and from the bite (its plunge, the rod's
+ *  tug, the 「！」) till the reel; none with no float out. */
+export function floatWants(): boolean {
   const a = anglerOf('mine');
-  if (a.phase === 'bite') return true;
-  if (a.phase !== 'wait') return false;
-  const n = t - a.nibble;
-  return n >= 0 && n < NIBBLE_MS ? true : 'ambient';
+  return a.phase === 'bite' || a.phase === 'wait';
 }
 
 /** The float's height over the water at `t` (ms): bobbing gently while it waits, a quick dip at each nibble; at the bite

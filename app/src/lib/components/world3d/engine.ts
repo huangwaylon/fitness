@@ -12,7 +12,7 @@
 //   default.
 //   The frames: the frame rate (30: ui-state/frameRate.ts) while anything moves; while only the
 //   ambience does (the water, the season's fall, a fire's flicker, a sleeper's zzz, a blink) `ambient` a second (30 at
-//   most; a software renderer's few; REST_FPS at rest: REST_MS), the water's only while some
+//   most; a software renderer's few), the water's only while some
 //   is on screen; none when nothing does, none hidden or paused (a sheet over the island). The
 //   World's step runs in each frame before it draws, so the DOM moves with the picture.
 //   Its parts: island3.ts (its shapes), project.ts (world ↔ screen), cull.ts (what's in view), hold.ts (what's new made
@@ -35,8 +35,8 @@ import { drawOff } from '#lib/ui-state/testMode.ts';
 import { DPR_MOVING, endRenderer, makeRenderer, watchContext } from './stage.ts';
 import { DECAY_MS, DECAY_OUT_MS, STOP_V, rubber } from '#lib/touch.ts';
 import { releaseAll, resourcesOf } from './release.ts';
-import { FPS, REST_FPS, REST_MS } from '#lib/ui-state/frameRate.ts';
-import { critWant, pace as critters, pacer } from './pace.ts';
+import { FPS, REST_MS } from '#lib/ui-state/frameRate.ts';
+import { pace as critters, pacer } from './pace.ts';
 import type { BootWait } from './boot.ts';
 import type { LOG_ACTIVE_TAGS } from '#lib/contract/log.ts';
 import { ktx2Target } from './ktx2.ts';
@@ -59,11 +59,9 @@ const X_RAMP = 0.3;
 const CAM_Z = { min: 30, max: 1000 } as const;
 /** The cards lean back this share of the camera's pitch. */
 const LEAN = 0.42;
-/** At rest the ambience draws REST_FPS a second (the battery and the phone's heat: the water, the fall, the weather and
- *  a slow critter still move, at a calm rate; the user's call, 2026-11-07). At rest: no finger on the island for REST_MS,
- *  and the last frame wanted only the ambience (no camera move under way: a fling, a spring back, a focus; nothing
- *  moving at the full rate: a walk, a fast critter, a flourish, a jiggle); either of those draws at the full rate at
- *  once. At rest the shadow map redraws at most every REST_SHADOW_MS whatever moves (a walking villager's frames, its
+/** At rest (no finger on the island for REST_MS, and the last frame wanted only the ambience: no camera move under way,
+ *  nothing moving at the full rate) the ambience still draws a steady 30 a second while anything moves (the user,
+ *  2026-12-15: no 12 fps tier), none when nothing does. At rest the shadow map redraws at most every REST_SHADOW_MS whatever moves (a walking villager's frames, its
  *  shadow a blob, redrew it for a crawling bug's), once more after the last change; else a slow caster's move (a bug's,
  *  a thing shown or hidden: things.ts) at most every SLOW_SHADOW_MS, while a finger or a fling moves the camera every
  *  MOVING_SHADOW_MS (a crawling bug's speck, a thing at the view's edge: 13 of a pinch's 18 redraws a second), the
@@ -566,7 +564,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   /** A frame as soon as the display has one (a change from outside: a model in, a tap, the camera). A kick from inside
    *  a frame is that frame's own (what it changed is drawn in it): its parts' wants say whether another follows. At
    *  rest (no finger for REST_MS) with a frame already coming, it waits for that one (a critter's node, a falling
-   *  leaf's model in: ~35 kicks a second on the demo, each a frame at once, held the ambience at 30, not REST_FPS).
+   *  leaf's model in: ~35 kicks a second on the demo, each a frame at once: a wake-up each).
    *  Paused or hidden, none: the frame would draw nothing (an animation frame asked for under a sheet, ~1 a second
    *  from a model in or a critter's tick); pause(false) and the page shown again kick. */
   function kick(changed = true) {
@@ -612,8 +610,9 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       pace.kick();
     } else {
       if (groundAmb && !ambience && waterSeen()) (ambience = true), why.add('~ground');
-      const fps = resting(now()) ? Math.min(opts.ambient, REST_FPS) : opts.ambient;
-      if (ambience && fps > 0) pace.later(Math.min(fps, FPS));
+      // (what keeps the ambience going, for perf.rest's reasons: its frames are the rest's)
+      if (ambience) for (const w of why) if (w[0] === '~') counted(w.slice(1));
+      if (ambience && opts.ambient > 0) pace.later(Math.min(opts.ambient, FPS));
       // (a shadow held back, at rest or a slow caster's, with no frame coming to draw it: one of its own)
       if (shadowDue < Infinity && opts.shadows && !pace.queued()) wake(Math.max(0, shadowBy(now()) - now()));
     }
@@ -659,12 +658,10 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     framedRev = rev;
     want(cards.frame(pitch * LEAN, proj.stretch, src.feet), 'cards');
     want(effects.frame(t, camera), 'fx');
-    // (a critter's dart or move on screen, or the tarantula rearing: critters.svelte.ts, pace.ts; by kind for perf.rest;
-    // the ambient rate once untouched CRIT_CALM_MS)
-    const idle = t - lastInput;
-    want(critWant(critters.full.fish, idle), 'crit-fish');
-    want(critWant(critters.full.bug, idle), 'crit-bug');
-    want(critWant(critters.full.rear, idle), 'crit-rear');
+    // (a critter's dart or move on screen, or the tarantula rearing: critters.svelte.ts, pace.ts; by kind for perf.rest)
+    want(critters.full.fish > 0, 'crit-fish');
+    want(critters.full.bug > 0, 'crit-bug');
+    want(critters.full.rear > 0, 'crit-rear');
     want(marks.frame(t, camera, focal, W, H), 'bite');
     if (ground.update) {
       // (its water's ambience: whether it's in view is asked once nothing else wants a frame: frame())

@@ -15,7 +15,7 @@
 // warm.ts (the warm-up); types.ts the shapes.
 import { Color, Frustum, Matrix4, PerspectiveCamera, Scene, Vector3, type Mesh, type Sphere } from 'three';
 import { DPR_MOVING, endRenderer, makeRenderer } from '../world3d/stage.ts';
-import { FPS, REST_FPS, REST_MS } from '#lib/ui-state/frameRate.ts';
+import { FPS } from '#lib/ui-state/frameRate.ts';
 import { along, boxCorners, orbitAt, roomScreen, roomView, type Insets } from '../rooms/view.ts';
 import { orbitCam } from '../rooms/orbitCam.ts';
 import { blinkTimer, fpvOf, gpuMem, hopNow } from '../rooms/roomCore.ts';
@@ -34,8 +34,7 @@ import { museumCutaway } from './cutaway.ts';
 import { museumTaps } from './taps.ts';
 import { museumWarmup } from './warm.ts';
 import type { Ctx, Exhibit, Museum, Who } from './types.ts';
-/** The exhibits' rate (a second) while only they move; no finger on the room for REST_MS, REST_FPS (the island's rest:
- *  ui-state/frameRate.ts). */
+/** The exhibits' rate (a second) while only they move, a finger on the room or not (ui-state/frameRate.ts). */
 const AMBIENT = 30;
 
 const now = () => performance.now();
@@ -131,9 +130,6 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
   let goal: Pt = [...ENTRANCE];
   let baseD = 400, shiftY = 0;
   let gesturing = false;
-  /** A finger's last on the room (a drag, a pinch, a tap, the first person's look): the exhibits' rest after REST_MS. */
-  let lastInput = now();
-  const touched = () => void (lastInput = now());
   /** The camera's tuning (the dev hook's): a view width a room, a pitch for all. */
   const camTune: { viewW: Partial<Record<RoomId, number>>; pitch?: number } = { viewW: {} };
   /** The room drawn's framing on this screen. */
@@ -372,7 +368,7 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     log.drew(c);
     // (one ambient timer at a time, and a frame for anything else in between — a tap, a load — brings it forward: two
     // chains side by side ran on together at 60 a second)
-    return { more: full, ambient: ambient ? Math.min(t - lastInput > REST_MS ? REST_FPS : AMBIENT, FPS) : 0 };
+    return { more: full, ambient: ambient ? Math.min(AMBIENT, FPS) : 0 };
   }
 
   fit();
@@ -445,11 +441,9 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
       invalidate();
     },
     firstPerson(on, snap) {
-      touched();
       firstPerson(on, snap);
     },
     look(dx, dy) {
-      touched();
       fp.look(dx, dy, canvas.clientWidth);
       invalidate();
     },
@@ -464,20 +458,16 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     fpv: () => fpvOf(fp, camera),
     inView,
     orbit(dAz, dPitch) {
-      touched();
       cam.orbit(dAz, dPitch);
     },
     zoom(f) {
-      touched();
       cam.zoom(f);
     },
     pinch(scale, dx, dy, mx, my) {
-      touched();
       cam.pinch(scale, dx, dy, mx, my);
     },
     fling: cam.fling,
     resetView() {
-      touched();
       cam.resetView();
     },
     isDefault: cam.isDefault,
@@ -485,7 +475,6 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
       drawn = fn;
     },
     moving(on) {
-      touched();
       gesturing = on;
       rview.hold(on);
       invalidate();
@@ -494,7 +483,7 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     exhibit,
     drop,
     exhibits: () => exhibits,
-    hit: (cx, cy) => (touched(), taps.hit(cx, cy)),
+    hit: (cx, cy) => taps.hit(cx, cy),
     client,
     nav: () => standing.nav,
     walls: () => walls.map((w) => (w.cut ? 1 : 0)).join(''),

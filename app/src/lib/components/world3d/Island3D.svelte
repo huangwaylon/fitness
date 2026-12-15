@@ -46,7 +46,7 @@
   import { LINE_MAX, blocksOf, liftOf, linePoints, pointsFor, type Block } from './fishLine.ts';
   import { BufferGeometry, CircleGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, type Object3D, type WebGLRenderer } from 'three';
   import type { FxKind } from './effects.ts';
-  import { pace, SLOW_PX, walkFast } from './pace.ts';
+  import { pace, SLOW_PX } from './pace.ts';
   import { floatWants, onAngle } from './fishing3d.ts';
   import { site } from '../island/site.svelte.ts';
   import { fxLog } from '../island/probe.ts';
@@ -278,10 +278,6 @@
   }
   /** A character on screen or near it (scene.ts charInView); off it, it's hidden and not posed (villagers.ts VSpec seen). */
   const onScreen = (e: Island3, x: number, z: number) => charInView(e, x, z, cw, ch, AT);
-  /** Whether an actor's walk asks for the full rate (villagers.ts VSpec `fast`): its segment's speed on screen at its
-   *  feet (`k`: px a unit there) at least SLOW_PX a second (pace.ts walkFast); not walking, yes (not judged). */
-  const walkFastAt = (e: Island3, a: { walking: boolean; walkMs: number; x: number; y: number; from: readonly [number, number] }, x: number, z: number) =>
-    !a.walking || !a.walkMs || walkFast((Math.hypot(a.x - a.from[0], a.y - a.from[1]) / a.walkMs) * 1000 * e.at(x, z, 0, AT).k);
   function visSpec(s: VSpec, id: string, x: number, z: number, v: V3, shown: boolean) {
     const a = actors[v.actor ?? 'visitor'];
     s.id = id;
@@ -290,7 +286,6 @@
     // (seated, K.K.: on the ground his stool stands on, the things' heightAt, not the walk's feet: a bridge's deck)
     s.y = v.seat !== undefined ? heightOf(x, z) : feetOf(x, z);
     s.walking = a.walking;
-    s.fast = !eng || walkFastAt(eng, a, x, z);
     s.face = a.face === 'in' ? 'home' : a.face;
     s.prone = v.prone();
     s.lift = v.lift();
@@ -399,8 +394,6 @@
       s.tool = c.id === 'mine' && fishing ? 'tools/rod' : null;
       s.play = playOf(c.id, a.walking);
       s.seen = onScreen(eng, x, z);
-      // (my own villager's walk, the one I'm watching, always at the full rate)
-      s.fast = c.id === 'mine' || walkFastAt(eng, a, x, z);
       specs.push(s);
     }
     if (!vil3) {
@@ -1029,7 +1022,7 @@
         falling = p3.frame(t, cv.camX, z, cv.zoom, e.at(cv.camX, z, 0, AT).depth, ch);
       }
       // my float: bobbing the ambience's frames, a nibble's dip and the bite the full rate (fishing3d.ts)
-      const fl = floatWants(performance.now());
+      const fl = floatWants();
       if (posed || more === true || moving === true || fl === true) {
         // (what of it, for perf.rest)
         if (fl === true) e.tag('nodes:float');

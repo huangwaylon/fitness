@@ -709,7 +709,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
         // (a fish's shadow casts none; a bug's shadow is there past half, and its scale-up done at the end)
         if (!FLAT.has(a.g.name) && ((was < 0.5) !== (f.a < 0.5) || f.a === f.to)) cast = true;
         if (away) continue;
-        // (a fish's shadow or a bug: the ambient rate, a few frames more of a 600 ms fade at rest's 12 fps)
+        // (a fish's shadow or a bug: the ambient rate)
         if (FLAT.has(a.g.name) || BUGS.has(a.g.name)) soft = true;
         else more = true;
       } else more = true;

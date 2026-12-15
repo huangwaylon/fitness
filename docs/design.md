@@ -224,7 +224,8 @@ newer build once a session (`ui-state/reload.ts`). Cache rules `scripts/headers.
 
 ### Frame rate
 ≤ **30** fps (`ui-state/frameRate.ts` FPS) while anything moves, nothing when still; one pacer (`world3d/pace.ts`).
-**At rest** **12** fps (`REST_FPS`, the island and the museum); critters drop to 12 after 15 s (CRIT_CALM_MS). One
+**At rest** a steady 30 too while anything moves (the island and the museum: the user, 12-15), none when nothing does,
+under a sheet or hidden; the shadow map redraws slower at rest (`REST_SHADOW_MS`). One
 renderer (`world3d/stage.ts`), models cached page-wide (`world3d/modelCache.ts`); the rooms' let go in the background
 (`rooms/roomCaches.ts`), the museum's also as it's left.
 

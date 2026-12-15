@@ -121,7 +121,7 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - **Light chrome only;** the 3D world keeps day and night. **Always animated:** reduced motion only turns the sheets'
   and levels' moves into a crossfade ([design](design.md#navigation)), and お金's spinner and swipe.
 - **No launch snapshot;** async shaders and fewer materials instead ([perf](ops/perf.md)).
-- **The island is arranged only in /editor;** the game draws ≤ 30 fps, 12 idle. Why: fewer controls, a cooler phone.
+- **The island is arranged only in /editor;** the game draws ≤ 30 fps; a steady 30 while anything moves, none when nothing does (user 12-15). Why: fewer controls; smooth at rest, a still or hidden island costs nothing.
 
 ## The island world
 - <a id="the-island-in-3d-threejs-only"></a>**The island in 3D: three.js only,** taps by projected areas, no 2D

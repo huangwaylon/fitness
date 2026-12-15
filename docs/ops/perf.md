@@ -36,16 +36,15 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
 - **The model**: `npm run bench`, year 3 compacted ≤ 15 ms (`BENCH_YEARS=5`: 3.6 ms with food, 12-11).
 - **The island's length**: a band (8 tile rows) is 4 draws and a ~2 MB bake target, ≤ 12 baked (terrain.ts
   `BAND_BUDGET`); draws per frame don't grow with length.
-- **Frames**: ≤ 30 fps ([design](../design.md#frame-rate)), 12 at rest (`calm`), critters calm after 15 s
-  (`CRIT_CALM_MS`), a float bobs at the rest rate but for a bite (`floatWants`), a villager's mark (♪ ♥ zzz) too.
-  Nothing runs per frame in the log, sync, clouds or sheets. `perf.rest`'s `why1`-`why3`, `fx1`, `nd1` name what kept
-  the island awake.
+- **Frames**: ≤ 30 fps ([design](../design.md#frame-rate)), a steady 30 at rest too while anything moves, none when
+  nothing does (12-15: the 12 fps tier, `CRIT_CALM_MS` and the slow walkers' and small moments' ambience gone; the
+  Simulator's rest frame 3–6 ms CPU p50, 11–12 p95, ~240 calls). Nothing runs per frame in the log, sync, clouds or
+  sheets. `perf.rest` (s, fps, calls, tris, dpr, `why1`-`why3`: the ambience's reasons too) names what keeps it drawing.
 - **Idle wake-ups** (measured in Playwright WebKit as an iPhone 15, 12 s untouched after 20 s):
   - the critters' flee check runs only while my villager moves; each frame's step puts off the game clock
     (camera.svelte.ts `SIM_MS` 90); perf.rest samples in the island's frames (a 5 s timer with none);
   - a snackbar's placement runs every 150 ms its first second, then 500 ms;
-  - a bug's spawn, a move with no start to judge and another's slow walker (under `SLOW_PX`) step at the ambience rate
-    (pace.ts moveFast, `walkFast`);
+  - a bug's spawn and a move with no start to judge step at the ambience rate (pace.ts moveFast);
   - the KTX2 worker stays till the page hides (or 5 min idle): one wasm fetch a page;
   - a room left clears the resource timings (swLate.ts `roomLeft`, after the launch's 31 s).
 - **The museum**: ~100–230 draw calls a room; every texture and program warmed up (a room change compiles nothing);

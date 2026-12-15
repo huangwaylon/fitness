@@ -75,9 +75,6 @@ export interface VSpec {
   /** On screen or near it (Island3D's view test, with a margin for the log's bend): off it, it's hidden and not
    *  posed (undefined: on). */
   seen?: boolean;
-  /** Its walk asks for the full rate (pace.ts walkFast: fast on screen; undefined: yes); false, a distant walker slow
-   *  on screen, it's the ambience (12 a second at rest), as a slow critter is. */
-  fast?: boolean;
 }
 
 /** A frame's outcome (one object, written over each frame): the slots drawn as cards, whether one moves (the full
@@ -134,18 +131,15 @@ const ACT: Partial<Record<Motion, Action>> = {
   // a throw that can't go (snowThrow.svelte.ts): a little sway, no
   headshake: 'wiggle'
 };
-/** The small moments in place (a nod, a bow, a wave: K.K.'s beat, the visitors'; a surprise, Gulliver's sleeping
- *  twitch: the user's call 2026-11-13; a hop, a twirl, a dance stay at the full rate), stepped at the ambient rate. */
-const SMALL: ReadonlySet<Action> = new Set(['wave', 'surprise', 'twitch', 'nod', 'bow', 'proud', 'point']);
 /** A director's motion as a moment: the action it plays (the sting's fright for a stung surprise), how long it keeps
  *  the villager busy (its own length: a flat 1.8 s held a 720 ms hop at the full rate a second past its pose, the
- *  island's rest at ~15 fps, review 2026-11-13; the pose's crossfade after it is `going`'s) and whether it's a small
- *  one in place; null for a motion with no moment. */
-export function momentOf(motion: Motion | null, stung: boolean): { a: Action; ms: number; small: boolean } | null {
+ *  island's rest at ~15 fps, review 2026-11-13; the pose's crossfade after it is `going`'s); null for a motion with no
+ *  moment. */
+export function momentOf(motion: Motion | null, stung: boolean): { a: Action; ms: number } | null {
   const m = motion ? ACT[motion] : undefined;
   if (!m) return null;
   const a: Action = stung && motion === 'surprise' ? 'sting' : m;
-  return { a, ms: ACTION_MS[a], small: SMALL.has(m) && !stung };
+  return { a, ms: ACTION_MS[a] };
 }
 /** How fast a villager standing turns to where it looks (per second: ~0.4 s for a look aside), and how close (rad, 2°)
  *  is there. */
@@ -223,9 +217,6 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
     yaw: number;
     motionN: number;
     busyUntil: number;
-    /** Its moment's a small one in place (a nod, a wave: SMALL), stepped at the ambient rate, not the full one; false
-     *  for a big one (a hop) and a change of state (sitting down) till its pose has settled. */
-    small: boolean;
     alpha: number;
     posing: boolean;
     hat: { key: string; obj: Object3D | null } | null;
@@ -380,7 +371,7 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       w = undefined;
     } else if (w && w.key === key) w.next = null;
     if (!w) {
-      const nw: W = { key, next: null, v: null, drawn: false, loading: false, off: () => {}, x: s.x, z: s.z, yaw: 0, motionN: s.motionN, busyUntil: 0, small: true, alpha: 1, posing: true, hat: null, tool: null, angleN: anglerOf(s.slot).n, rodUntil: 0, bar: null, stall: 0, play: null, ride: null, carry: null };
+      const nw: W = { key, next: null, v: null, drawn: false, loading: false, off: () => {}, x: s.x, z: s.z, yaw: 0, motionN: s.motionN, busyUntil: 0, alpha: 1, posing: true, hat: null, tool: null, angleN: anglerOf(s.slot).n, rodUntil: 0, bar: null, stall: 0, play: null, ride: null, carry: null };
       ws.set(s.slot, nw);
       const p = make(s);
       if (p) {
@@ -474,7 +465,6 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
         if (a) {
           v.act(a);
           w.busyUntil = t + ACTION_MS[a];
-          w.small = false;
           if (a === 'reel') w.rodUntil = t + ACTION_MS.reel;
         }
       }
@@ -524,7 +514,7 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       const state: State = anchor
         ? anchor.use && !s.asleep ? anchor.use : anchor.lie ? (s.asleep ? 'nap' : 'lie') : anchor.stand ? 'doze' : 'sit'
         : s.prone ? 'prone' : s.asleep ? (s.seat !== null ? 'nap' : 'doze') : s.seat !== null ? 'sit' : s.walking ? 'walk' : rod ? 'fish' : 'idle';
-      if (v.state() !== state) (w.posing = true), (w.small = false);
+      if (v.state() !== state) w.posing = true;
       v.set(state);
       if (s.motionN !== w.motionN) {
         w.motionN = s.motionN;
@@ -533,7 +523,6 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
         if (m) {
           v.act(m.a);
           w.busyUntil = t + m.ms;
-          w.small = m.small;
         }
       }
       v.face(faceOf(s.emote, s.stung) ?? (s.seat !== null && s.asleep ? 'sleepy' : null));
@@ -567,16 +556,8 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       v.aim(at ? aimP.set(at.x, 0, at.z) : null);
       const walks = s.walking || Math.abs(dx) + Math.abs(dz) > 0.01, acting = t < w.busyUntil;
       const busy = walks || acting || turning;
-      // (in place, a turn or a small moment: the ambient rate, 12 a second at rest, the user's call 2026-11-11; a walk
-      // or a big moment, a hop, the full rate)
-      const inPlace = !walks && (!acting || w.small) && !aiming;
-      // (a distant walk, slow on screen, the ambient rate too: walkFast; perf review 12-07, `vil` 38-53 % of the phones'
-      // resting frames)
-      const slowWalk = walks && s.fast === false && !acting && !aiming;
-      if (busy && inView) {
-        if (inPlace || slowWalk) ambient = true;
-        else moving = true;
-      }
+      // (a walk, a turn, a moment: the frame rate, 30 at rest too: the user, 2026-12-15)
+      if (busy && inView) moving = true;
       // posed (its breathing, its moment, its walk) while anything moves; still, it holds its pose and only its face
       // changes (a blink: a texture's offset and one redraw), so the island idles as it did
       // (out of view it isn't posed, but for an angler with its line out: the float in view draws its line from the
@@ -588,9 +569,8 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
         w.posing = active || busy || going;
         // (a gym piece's loop alone is the island's ambience: its ambient rate, the frames it draws anyway while a
         // villager shows, not the full one)
-        if (going && !v.looping() && !(inPlace && w.small && !active) && !(slowWalk && !active)) moving = true;
+        if (going && !v.looping()) moving = true;
         else if (going) ambient = true;
-        if (!going && !acting) w.small = true;
       } else {
         // still: only its face changes (a blink, a snore), one frame when it does: its next change asked for, not the
         // ambient rate's frames for as long as it stands there

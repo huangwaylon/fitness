@@ -40,7 +40,7 @@ export interface FxOpts {
   /** An ambient one's kind (count() counts them). */
   tag?: string;
   /** A small in-place flourish (a villager's sparkles, hearts, notes): a flourish as any (shown() counts it) drawn at
-   *  the ambient rate, 12 fps at rest (r3 L6: the user's small in-place moves at 12, 2026-11-11). */
+   *  the ambient rate, not counted as the full rate's. */
   calm?: boolean;
   /** Which way (a swing's side: −1 left). */
   dir?: number;
@@ -518,8 +518,7 @@ export function createEffects(scene: Scene, ground: (x: number, z: number) => nu
         return;
       case 'mark': {
         // a villager's floating mark: pops in over its head, bobs a little, fades (Emote.svelte's float). A small
-        // in-place move, drawn at the rest's 12 fps as a reaction's picture is (`calm`): the villagers' ambient emotes
-        // kept the resting island at 30 fps for 2.2 s each (perf.rest's top `fx1` on the phones, 11-26..29)
+        // in-place move, drawn at the ambient rate as a reaction's picture is (`calm`)
         const m = o.v && MODEL[o.v] ? o.v : 'sparkle', src = m === 'sparkle' ? 'star' : m, s = (MARK_U[m] ?? 14) / ((SCALE[src] ?? 5) * 2) * k;
         part(src, x, y, z, { life: o.ms ?? 2200, s0: s * 0.4, s1: s, vy: 2, sway: 0.6, face: true, calm: true });
         return;
