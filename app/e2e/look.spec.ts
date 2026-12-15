@@ -7,6 +7,7 @@
 // the partner's, have it. The guest has its own look and コーデ, the same closet; its いつもの is its villager.
 import { expect, test, type Browser, type Page } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
+import { tapSettled } from './dresser.ts';
 import { newRecord, phone as pairedPhone } from './record.ts';
 import { DEFAULT_LOOKS } from '../src/lib/contract/look.ts';
 import { ROSTER } from '../src/lib/villagers/roster.ts';
@@ -256,6 +257,9 @@ test('髪: each hairstyle a picture of my look wearing it (another hair colour: 
   else await expect(hair.locator('.n').first()).toHaveText('0');
   await settings(a).locator('[data-colour=hairColor] [data-hex="#9a6a43"]').click();
   if (drawing) await expect.poll(() => worn.locator('img').getAttribute('src'), { timeout: 15_000 }).not.toBe(before);
+  // away and back (the panel kept, content-visibility: hidden meanwhile): a tile's tap lands at once
+  await tab(a, 'face');
+  await tab(a, 'hair');
   await hair.locator('[data-part=PlayerHair03]').click();
   await expect(hair.locator('[data-part=PlayerHair03]')).toHaveAttribute('aria-checked', 'true');
   await back(a);
@@ -326,7 +330,7 @@ test('the round trip: a villager, then a top wears the player again with this vi
   await tab(a, 'acc');
   await settings(a).locator('[data-closet=glasses] [data-item=none]').click();
   await tab(a, 'villager');
-  await settings(a).locator('[data-villager=raymond]').click();
+  await tapSettled(settings(a).locator('[data-villager=raymond]'));
   await expect(settings(a).locator('[data-look-preview=villager]')).toBeVisible();
   await tab(a, 'wear');
   await expect(settings(a).locator('[data-look-villager-note]')).toBeVisible();
@@ -379,7 +383,7 @@ test('the guest: its villager is its いつもの; the same closet; its own look
   const before = lookKeys(rec, 'G').length;
   await openLook(g);
   await tab(g, 'villager');
-  await settings(g).locator('[data-villager=raymond]').click();
+  await tapSettled(settings(g).locator('[data-villager=raymond]'));
   await expect(status(g)).toHaveText(`★いつもの · ${ROSTER.raymond.nameJa}`);
   await back(g);
   await expect.poll(() => lookKeys(rec, 'G').slice(before)).toEqual(['villager', 'look']);

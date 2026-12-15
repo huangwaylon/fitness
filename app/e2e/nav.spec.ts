@@ -5,6 +5,7 @@
 import { PINNED_DATE, expect, test } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu, openFood } from './hud.ts';
+import { tapSettled } from './dresser.ts';
 import { campDoor, camTo, geo } from './island.ts';
 import { roomUp, tapTent } from './rooms.ts';
 import { back, close, expectLands, navState } from './nav.ts';
@@ -255,7 +256,7 @@ test('7 an undo banner (姿) outlives ✕ (WP1)', async ({ page }) => {
   await page.locator('dialog[open] [data-push="look"]').click();
   await expectLands(page, { title: '姿', canBack: true });
   await page.locator('dialog[open] [data-look-tab=villager]').click();
-  await page.locator('dialog[open] [data-villager=raymond]').click();
+  await tapSettled(page.locator('dialog[open] [data-villager=raymond]'));
   // ✕ from the level: the sheet goes, 「姿を変えました」 and its 取り消す stay
   await close(page, 'x');
   await expectLands(page, { sheets: 0 });
