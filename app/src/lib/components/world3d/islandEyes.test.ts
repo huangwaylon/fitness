@@ -7,7 +7,7 @@ import type { Cam } from './gestures.ts';
 
 const R0 = 1300;
 
-function rig(start: Mine = { x: 100, z: 300, yaw: 0, walking: false }) {
+function rig(start: Mine = { x: 100, z: 300, y: 0, yaw: 0, walking: false }) {
   bendU.uBendR.value = R0;
   let mine: Mine | null = { ...start };
   const shown: boolean[] = [], followed: number[] = [];

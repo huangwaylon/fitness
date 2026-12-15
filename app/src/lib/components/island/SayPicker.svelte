@@ -8,7 +8,8 @@
   // that tap only closes: it walks nobody; on the button again it only closes). It stands above the button, its right edge at the button's (inside the screen, EDGE
   // from its sides), above the keyboard while one is up; it sits outside the scroller, so focusing its field never
   // scrolls the island. Big targets (≥ 44 px), one column of thumbs.
-  //   <SayPicker scene={el} anchor={buttonEl} onpick={(text) => …} onclose={(e) => …} />
+  // On the island, a switch row at its foot for the first person (`eye`: one state with the rooms' eye button).
+  //   <SayPicker scene={el} anchor={buttonEl} onpick={(text) => …} onclose={(e) => …} eye={…} />
   import { flushSync, onMount } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import { cleanSay, SAY_MAX } from '#lib/contract/live-protocol.ts';
@@ -16,8 +17,12 @@
   import { EDGE } from './placement.ts';
   import { recentSays } from '#lib/world/say.ts';
   import NavButton from '../ui/NavButton.svelte';
+  import { cue } from '#lib/sound/cues.ts';
 
-  let { scene, anchor, onpick, onclose }: { scene: HTMLElement; anchor: Element; onpick: (text: string) => void; onclose: (e?: Event) => void } = $props();
+  /** The island's first person at the picker's foot (ui-state/firstPerson.svelte.ts: one switch for the island and
+   *  every building); none in the rooms (their eye button). */
+  type Eye = { on: boolean; set(on: boolean): void };
+  let { scene, anchor, onpick, onclose, eye }: { scene: HTMLElement; anchor: Element; onpick: (text: string) => void; onclose: (e?: Event) => void; eye?: Eye } = $props();
 
   let el = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
@@ -129,6 +134,17 @@
       </div>
     </form>
   {/if}
+  {#if eye}
+    <!-- the island's first person: on or off, then the picker closes (the switch's own note, as the rooms' eye button) -->
+    <button type="button" class="prow eye" role="switch" aria-checked={eye.on} data-say-fpv data-fpv={eye.on ? 'on' : 'off'} data-sfx="self"
+      onclick={() => {
+        eye.set(!eye.on);
+        cue(eye.on ? 'toggle-on' : 'toggle-off');
+        onclose();
+      }}>
+      <span class="prl">{t('room.fpv')}</span><span class="sw s" aria-hidden="true"><i></i></span>
+    </button>
+  {/if}
 </div>
 
 <style>
@@ -161,6 +177,8 @@
   .count { justify-self: end; margin-top: -4px; font: 700 var(--fs-s)/1 var(--font-num); color: var(--c-ink-soft); }
   .count.full { color: var(--c-ink); }
   .row { display: grid; }
+  /* the first person's row: the app's switch row (theme.css .prow, .sw), a hairline over it */
+  .eye { width: 100%; margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--c-ink-soft) 25%, transparent); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @keyframes pop { from { transform: scale(.7); opacity: 0; } }
 </style>

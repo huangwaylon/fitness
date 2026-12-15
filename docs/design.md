@@ -356,8 +356,12 @@ person's tally ([backend](backend.md#tally)).
 `visitors.ts`; NEW tags `newTags.ts`.
 
 ### First person
-`rooms/firstPerson.ts`, `rooms/gesture.ts`: the eye button in rooms and the museum (`island.fpv`); a drag turns the
-head, a walk never does; a pinch is the lens (`rooms/lens.svelte.ts`).
+One state on this phone (`ui-state/firstPerson.svelte.ts`, `island.fpv`), off by default, through every door: the eye
+button in rooms and the museum (`rooms/firstPerson.ts`, `rooms/gesture.ts`), and on the island the say picker's last
+row 「じぶんの めせんで みる」 (`world3d/islandEyes.ts`, its own chunk). A drag turns the head, a walk never does; a pinch
+is the lens (`rooms/lens.svelte.ts`). On the island: the log flat and haze 520–1300 u at the eyes, my body hidden, a
+tap by what's drawn under it (`pick3d.ts`: one pixel of depth), my balloon at the bottom middle, no partner's edge face
+or fling; the board's focus eases out of the eyes and back; out again it lands over my villager.
 
 ### The shop
 `shop/`, `contract/shop.ts` (`npm run shop:prices`): タヌキ商店, money かいがら, never ベル

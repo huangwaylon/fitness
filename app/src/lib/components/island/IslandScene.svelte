@@ -101,6 +101,7 @@
   import { emptySpots, piecesOn, swapsOn } from '#lib/world/fixedDecor.ts';
   import { SNOW_RING, SNOW_RING_PARTNER, echo3d, fx3d } from './to3d.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
+  import { firstPerson, setFirstPerson } from '#lib/ui-state/firstPerson.svelte.ts';
 
   interface Props {
     view: WeekView;
@@ -166,6 +167,8 @@
   // the DOM only the overlays over its canvas. No WebGL (failed3): the island's message instead (never on the users' iPhones).
   let failed3 = $state(false);
   const up3d = $derived(!failed3);
+  /** The first person's switch in the say picker (one state with the rooms' eye button: ui-state/firstPerson). */
+  const eyeSwitch = { get on() { return firstPerson.on; }, set: (on: boolean) => setFirstPerson(on) };
   // the island on its layout (site.svelte.ts): world.ts's geometry is the layout's from here on (before anything below
   // reads it)
   site.sync();
@@ -930,7 +933,7 @@
   data-covered={ui.overlay || (covered && up) || undefined} data-sheet={(paused && up) || undefined} data-live="true" data-horizon={horizonPx}>
   {#if picking && sceneEl && SayPickerC}
     <!-- what my villager says: outside the viewport (its field's focus never moves the island), over the stage -->
-    <SayPickerC scene={sceneEl} anchor={picking} onpick={pickSay} onclose={(e) => {
+    <SayPickerC scene={sceneEl} anchor={picking} onpick={pickSay} eye={up3d ? eyeSwitch : undefined} onclose={(e) => {
       closePicker(e);
       if (!e) sayBtn?.focus({ preventScroll: true }); // ✕ or Esc: the focus back on its button
     }} />

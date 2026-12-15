@@ -1,7 +1,8 @@
 // The island's first person (docs/design.md "First person"): `?fpv=1` glides the island's camera to my villager's eyes
 // (world3d/islandEyes.ts, its own chunk); a drag looks, the scroll stays; switched off, the island's camera is back over me.
 import { expect, test } from './fixtures.ts';
-import { islandUp } from './island.ts';
+import { campDoor, geo, islandUp } from './island.ts';
+import { roomUp } from './rooms.ts';
 
 type Fpv = { on: boolean; mix: number; inside: boolean; yaw: number; pitch: number; eye: [number, number, number] } | null;
 type W = Window & { __world3d: { fpv(): Fpv; fpvTo(on: boolean): Promise<void>; view(): { camZ: number }; limits(): { min: number; max: number } } };
@@ -73,9 +74,53 @@ test('at my eyes a tap goes to what it’s on: the partner’s villager by its b
   }, before);
   expect(spot).not.toBeNull();
   await page.evaluate(([x, z]) => (window as unknown as { __world3d: Hooks }).__world3d.fpvAim(x, z, 0), spot!);
-  await expect.poll(() => page.evaluate(() => Math.abs((window as unknown as W).__world3d.fpv()!.pitch + Math.atan2(68, 120)) < 0.08)).toBe(true);
   const box = (await page.locator('[data-w3d]').boundingBox())!, c = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  // (looked at: the ground under the screen's middle is the spot)
+  await expect.poll(() => page.evaluate(([cx, cy, x, z]) => {
+    const g = (window as unknown as { __world3d: { ground(cx: number, cy: number): { x: number; z: number } | null } }).__world3d.ground(cx, cy);
+    return !!g && Math.hypot(g.x - x, g.z - z) < 25;
+  }, [c[0], c[1], spot![0], spot![1]] as const)).toBe(true);
   expect(await page.evaluate(([x, y]) => (window as unknown as { __world3d: Hooks }).__world3d.pick(x, y), c)).toBeNull();
   await page.mouse.click(c[0], c[1]);
   await expect.poll(() => page.evaluate(([x, z]) => Math.hypot((window as unknown as WW).__world.mine()[0] - x, (window as unknown as WW).__world.mine()[1] - z), before)).toBeGreaterThan(60);
+});
+
+test('the say picker’s row switches it (kept on this phone); in by the tent’s door at my eyes, the tent at them too; back out, at my eyes at once; off', async ({ page }) => {
+  type Geo = Awaited<ReturnType<typeof geo>>;
+  type Tent = { __tent: { fpv(): { on: boolean } | null } };
+  await page.goto('?demo');
+  await islandUp(page);
+  await page.locator('[data-say-open]').click();
+  const row = page.locator('[data-say-fpv]');
+  await expect(row).toHaveAttribute('aria-checked', 'false');
+  await row.click();
+  await expect(page.locator('[data-say-picker]')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()?.inside ?? false)).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('island.fpv'))).toBe('1');
+  // my villager by the campsite's door, the eyes on it: a tap on the door goes in (the eyes' pick)
+  const g: Geo = await geo(page), door = campDoor(g);
+  await page.evaluate(([x, z]) => (window as unknown as { __world: { put(x: number, z: number): void } }).__world.put(x, z), [door[0], door[1] - 120] as const);
+  // (the eyes at my villager's new spot, then turned to the door: the door's what's under the click)
+  await expect.poll(() => page.evaluate((z) => Math.abs(-(window as unknown as W).__world3d.fpv()!.eye[2] - z) < 25, door[1] - 120)).toBe(true);
+  await page.evaluate(([x, z]) => (window as unknown as { __world3d: Hooks }).__world3d.fpvAim(x, z, 30), door);
+  const doorAt = () => page.evaluate(() => {
+    const h = (window as unknown as { __world3d: Hooks }).__world3d, b = h.box('building', 'campsite');
+    const at = b && ([b.left + b.width / 2, b.top + b.height * 0.7] as const);
+    return at && h.pick(at[0], at[1])?.id === 'campsite' ? at : null;
+  });
+  await expect.poll(doorAt).not.toBeNull();
+  const at = (await doorAt())!;
+  await page.mouse.click(at[0], at[1]);
+  await expect(page).toHaveURL(/\/tent\?/, { timeout: 30_000 });
+  await roomUp(page, 'tent');
+  await expect.poll(() => page.evaluate(() => (window as unknown as Tent).__tent.fpv()?.on ?? false)).toBe(true);
+  await page.getByRole('button', { name: 'しまに戻る' }).click();
+  await islandUp(page);
+  // (at my eyes from the mount: no glide from the island's camera)
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()?.mix ?? 0)).toBe(1);
+  await page.locator('[data-say-open]').click();
+  await expect(row).toHaveAttribute('aria-checked', 'true');
+  await row.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()!.mix)).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('island.fpv'))).toBe('0');
 });

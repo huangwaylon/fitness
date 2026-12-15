@@ -37,6 +37,7 @@
   import { keyModel, modelBounds } from './models3d.ts';
   import { attachGestures, type Cam } from './gestures.ts';
   import type { IslandEyes } from './islandEyes.ts';
+  import { firstPerson } from '#lib/ui-state/firstPerson.svelte.ts';
   import { gymPose, idlePose, motionPose, pullLift } from './motion3d.ts';
   import type { GymUse } from '../villager3d/poses.ts';
   import { prefetchArt, type CardSpec } from './cards.ts';
@@ -214,8 +215,13 @@
   const seatTop = (name: string) => (name.startsWith('stool') ? 9 : 13);
   let vil3: Villagers3 | null = null;
   /** The first person (islandEyes.ts: its chunk loaded on the first switch) and the finger's camera it gives. */
-  let eyes: IslandEyes | null = null, fingerCam: Cam | null = null;
-  let eyesTo: (on: boolean) => Promise<void> = async () => {};
+  let eyes: IslandEyes | null = null, fingerCam: Cam | null = null, eyesOut = false;
+  let eyesTo: (on: boolean, snap?: boolean) => Promise<void> = async () => {};
+  // switched while the island's up (the say picker's row): the glide in or out (at the mount, its own: snapped)
+  $effect(() => {
+    const on = firstPerson.on;
+    untrack(() => void eyesTo(on));
+  });
   let painter: ReturnType<typeof createPainter> | null = null;
 
   // ---- the rain and the snow (precip.ts: in the world, one draw call each, the motion in the shader) ----
@@ -393,7 +399,8 @@
       s.hat = c.hat;
       s.tool = c.id === 'mine' && fishing ? 'tools/rod' : null;
       s.play = playOf(c.id, a.walking);
-      s.seen = onScreen(eng, x, z);
+      // (mine at my eyes is under the camera, never on screen: still posed, its eyes the camera's)
+      s.seen = onScreen(eng, x, z) || (c.id === 'mine' && !!eyes?.on);
       specs.push(s);
     }
     if (!vil3) {
@@ -976,7 +983,9 @@
     const proj: Proj3 = {
       at: (x, z, lift, out) => e.at(x, z, lift, out), outline: (id) => e.outline(id), ground: (sx, sy) => e.groundAt(sx, sy), feet: (x, z) => feetOf(x, z), blocks: blocksNow, over: overOf, height: heightOf, horizon: () => e.horizon(), eyes: () => (eyes?.blend() ?? 0) > 0.5, depthAt: (sx, sy) => e.depthAt(sx, sy),
       rev: () => e.rev(), rushing: () => e.rushing(), kick: () => e.kick(false), idle: () => e.idle(), paused: () => e.isPaused(),
-      focus: (f, ms) => ((focusAt = { x: f.x, z: f.z }), e.frame(f, ms)), unfocus: (ms) => ((focusAt = null), e.restore(ms)), attach: (id, obj) => e.things.attach(id, obj as Object3D | null)
+      // (the board's focus at my eyes: they ease out for it and back after, the setting left as it is)
+      focus: (f, ms) => ((focusAt = { x: f.x, z: f.z }), eyes?.on && ((eyesOut = true), eyes.set(false, performance.now())), e.frame(f, ms)),
+      unfocus: (ms) => ((focusAt = null), eyesOut && ((eyesOut = false), firstPerson.on && eyes?.set(true, performance.now())), e.restore(ms)), attach: (id, obj) => e.things.attach(id, obj as Object3D | null)
     };
     world.useThree(proj);
     let camWas = NaN, horizonWas = NaN, revWas = -1;
@@ -1097,14 +1106,14 @@
     // the e2e's and the console's hooks (testMode.ts testHooks: never on a live phone, a hook holds the engine)
     if (testHooks()) window.__world3d = island3dHooks({ e, canvas: canvas!, world, reg3, feetOf, inFocusWay, waterY, bedY, spotBox, over, lines, v3Now, loaded: () => loaded, vil3: () => vil3, lground: () => lground, groundRev: () => groundRev, b3: () => b3, p3: () => p3, fxFired: () => fxFired, fpv: () => eyes?.state() ?? null, fpvTo: (on) => eyesTo(on), fpvAim: (x, z, y) => eyes?.aimAt(x, z, y) });
     /** The first person on or off (islandEyes.ts, its own chunk: loaded on the first on). */
-    eyesTo = async (on: boolean) => {
+    eyesTo = async (on: boolean, snap = false) => {
       if (on && !eyes) {
         const { createIslandEyes } = await import('./islandEyes.ts');
         if (eng !== e || eyes) return;
         eyes = createIslandEyes({
           mine: () => {
             const m = personSpecs.get('mine');
-            return m && m.shown ? { x: m.x, z: m.z, yaw: vil3?.yaw('mine') ?? 0, walking: !!m.walking } : null;
+            return m && m.shown ? { x: m.x, z: m.z, y: m.y, yaw: vil3?.yaw('mine') ?? 0, walking: !!m.walking } : null;
           },
           eyes: (out) => vil3?.eyes('mine', out) ?? null,
           body: (shown) => vil3?.body('mine', shown),
@@ -1115,10 +1124,10 @@
         e.setEyes(eyes);
         fingerCam = eyes.finger(e);
       }
-      eyes?.set(on, performance.now());
+      eyes?.set(on, performance.now(), snap);
     };
-    // (`?fpv=1` for now: docs/ops/testing.md)
-    if (new URLSearchParams(location.search).get('fpv') === '1') void eyesTo(true);
+    // (on at the mount, a launch's or a door's way back: at the eyes at once, no glide from the island's camera)
+    if (untrack(() => firstPerson.on)) void eyesTo(true, true);
     setDrawnFps(() => e.stats().fps);
     return () => {
       pending.clear();

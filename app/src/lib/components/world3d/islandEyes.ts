@@ -14,14 +14,15 @@ export const FLAT_R = 1e7;
 /** The haze at the eyes (u from the eye): it starts at FOG_NEAR and is the sky's horizon colour by FOG_FAR, where the
  *  ground's bands stop (P0: flat, the far sea the island's own, fog 520–1300). */
 export const FOG_NEAR = 520, FOG_FAR = 1300;
-/** The near plane at the eyes and how far ahead the glide looks (u: a villager is 80). */
-const EYE_NEAR = 3, LOOK_AHEAD = 90;
+/** The near plane at the eyes and how far ahead the glide looks (u: a villager is 80); the eyes over the feet with no
+ *  model posed there. */
+const EYE_NEAR = 3, LOOK_AHEAD = 90, EYE_H = 66;
 /** How far behind my villager the island's own camera is kept while at the eyes (u: doorOut's), so the glide out lands
  *  over it and what follows the camera's pivot (the shadow's box, the lights, the bakes) follows me. */
 export const BEHIND = 120;
 
 /** My villager as the island stands it: where (world x, z) and its yaw (three's), null before it's in. */
-export interface Mine { x: number; z: number; yaw: number; walking: boolean }
+export interface Mine { x: number; z: number; y: number; yaw: number; walking: boolean }
 
 export interface IslandEyes extends EyesHook {
   /** Wanted on (the glide may be under way). */
@@ -75,7 +76,11 @@ export function createIslandEyes(o: {
   function eyeNow(t: number): Vector3 | null {
     const m = o.mine();
     if (!m) return null;
-    return anchor(t, m.walking ? null : [m.x, m.z, m.yaw], () => o.eyes(guess) ?? guess.set(m.x, 66, -m.z));
+    // (the model's eyes, where it stands: else, as it's put elsewhere and not posed there yet, an eye over its feet)
+    return anchor(t, m.walking ? null : [m.x, m.z, m.yaw], () => {
+      const e = o.eyes(guess);
+      return e && Math.hypot(e.x - m.x, e.z + m.z) < 30 ? e : guess.set(m.x, m.y + EYE_H, -m.z);
+    });
   }
   function showBody(shown: boolean) {
     if (shown === !hidden) return;
