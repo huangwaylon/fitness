@@ -382,15 +382,14 @@ if (KEY_C) {
 }
 
 // 行きたい場所 (docs/backend.md "Saved places"): /places/status answers a key, refuses a stranger; POST /places/sync
-// (older app builds) the status, nothing fetched; /places is columnar, the guest's the same. Counts only, never a place.
+// is gone; /places is columnar, the guest's the same. Counts only, never a place.
 {
   const get = (path: string, key: string, method = 'GET') => fetch(new URL(path, http), { method, headers: { Origin: ORIGIN, Authorization: `Bearer ${key}` } });
   const st = await get('/places/status', KEY_C ?? KEY_A);
   const sj = (await st.json()) as Record<string, unknown>;
   check(st.status === 200 && sj.ok === true && typeof sj.count === 'number', `/places/status answers (${sj.count} places, synced ${sj.syncedAt ? new Date(sj.syncedAt as number).toISOString() : 'never'}${sj.lastError ? `, last error ${JSON.stringify(sj.lastError)}` : ''})`);
   check((await get('/places/status', 'c3'.repeat(32))).status === 401, '/places/status refuses a stranger');
-  const sy = (await (await get('/places/sync', KEY_A, 'POST')).json()) as Record<string, unknown>;
-  check(sy.ok === true && sy.syncedAt === sj.syncedAt && sy.count === sj.count, 'POST /places/sync is the status, nothing fetched');
+  check((await get('/places/sync', KEY_A, 'POST')).status === 404, 'POST /places/sync is gone (404)');
   // (a delta since the list's version, as the app reads it: the whole list read every row, ~6.7k a smoke on the test
   // copy, the object new after each deploy; the list's contents are places.test's)
   const delta = `/places?since=${String(sj.ver)}`;

@@ -165,9 +165,9 @@ for (const src of LAZY_SOURCES) {
 }
 for (const f of first) if (/\/maplibre\./.test(f)) fail.push(`${f} (MapLibre) is in the first load`);
 // nor the maps' data (vite.config.ts names every map engine's chunk maplibre.*, above): by what only it holds, the
-// places' store (its '/places/sync') and the basemap's style (its tile host); chunks shared with the island would
+// places' store (its IndexedDB, 'island-places') and the basemap's style (its tile host); chunks shared with the island would
 // carry them in unnamed
-for (const [what, mark] of [["the places' store", '/places/sync'], ["the basemap's style", 'tiles.openfreemap.org']]) {
+for (const [what, mark] of [["the places' store", 'island-places'], ["the basemap's style", 'tiles.openfreemap.org']]) {
   for (const f of first) if (f.endsWith('.js') && readFileSync(join(BUILD, f), 'utf8').includes(mark)) fail.push(`${f} (${what}) is in the first load`);
 }
 
