@@ -38,7 +38,8 @@ all let go of when すがた closes. No 3D (and the logic tier): the old numbers
 - **The tabs** (`look/tabs.ts`): コーデ · 顔 · 髪 · 服 · 小物 · 住民 (`look/VillagerGrid.svelte`); opens on コーデ if any,
   else 服.
 - **Villagers**: worn like a piece; the first human pick returns to the player with this visit's edits.
-- **Saving**: `look` sent once on leaving (‹, ✕, Esc, hide) with 取り消す; コーデ edits go out as made.
+- **Saving**: `look` sent once on leaving (‹, ✕, Esc, hide) with 取り消す, `villager` first when one was picked (the
+  guest's villager is its いつもの: `villager`, then `look: null`); コーデ edits go out as made.
 
 ## Assets
 Body, joints, head anchors: `player3d/player3d.ts`; poses and the 16 eye / 9 mouth frames: `player3d/tune.ts`;

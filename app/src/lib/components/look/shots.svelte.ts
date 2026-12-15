@@ -1,10 +1,5 @@
-// The closet's pictures (docs/players.md "The closet"): each hairstyle, eye, mouth, nose and blush drawn on the user's
-// own look as it is now (its face, skin and colours), so a tile shows what tapping it gives. Drawn through the すがた
-// stage's renderer (look/preview3d.ts shot: never a second WebGL context) while the level is open, only for the
-// tiles on screen (or about to be: one IntersectionObserver per scroller), those higher up first, one at a time with
-// a frame between batches (no long task while a grid fills), and kept for the visit as PNG blob URLs (by what
-// shows in the frame: a new hair colour draws the hairstyles again; KEEP at most, the least recently asked for let
-// go of). The level closing (the stage gone) lets them all go. Nothing is drawn per frame at rest.
+// The closet's pictures: each hairstyle, eye, mouth, nose and blush on the user's own look, drawn through the すがた
+// stage's renderer for the tiles near view and kept for the visit as blob URLs (docs/players.md "The closet").
 import type { PartId, PlayerLook } from '#lib/contract/look.ts';
 import type { PortraitFrame } from '../player3d/portrait.ts';
 

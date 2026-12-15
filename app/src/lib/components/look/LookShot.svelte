@@ -1,8 +1,6 @@
 <script lang="ts">
-  // A closet tile's picture (look/shots.svelte.ts): the look given (the user's own with the tile's option worn) as
-  // the stage's renderer draws it, once the tile comes near view. A plain disc while it's on its way, the last
-  // picture meanwhile when the look changes (a new hair colour: the old one till the new one's drawn), the
-  // `fallback` (a number, a name) where nothing will be drawn (no 3D, the logic mode).
+  // A closet tile's picture (shots.svelte.ts): a disc while it's drawn, the last picture while a new look's is, the
+  // `fallback` where none will be (no 3D, the logic mode).
   import type { Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import type { PlayerLook } from '#lib/contract/look.ts';

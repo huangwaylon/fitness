@@ -1,12 +1,5 @@
-// A player's one skeleton (player3d.ts): the body's ten meshes and every part's bound to a single Skeleton, so a
-// frame computes the player's bone matrices once and uploads one bone texture (three's per skeleton), not one per mesh
-// (a dressed player had 16-18). Each mesh's own skeleton (its GLB's: the same joints as the body's, or a subset, each
-// joint's inverse bind with the mesh's dequantisation folded in, gltfpack's) is mapped onto it by joint: the shared
-// skeleton's inverse binds are the player's rest, and the mesh's bind matrix takes the difference (the same for every
-// joint of a mesh whose rest is the body's: checked, else the mesh keeps a skeleton of its own as before). Its joint
-// numbers are rewritten to the shared skeleton's: the joints the player had when it was made come first, in the same
-// order for every player, so a mesh using only those has the same numbers on every player (one copy, kept by its GLB's
-// geometry); a part's own joints (a skirt's, a ponytail's) are added after, per player.
+// A player's one skeleton (player3d.ts, docs/players.md "Assets"): the body and every part bound to a single Skeleton,
+// one bone texture a frame, not one a mesh; a part's own joints added after the body's, per player.
 import { BufferAttribute, BufferGeometry, Matrix4, Skeleton, type Bone, type Object3D, type SkinnedMesh } from 'three';
 
 /** How far apart (of its largest entry) two joints' bind differences may be and still be one mesh's. */
@@ -82,7 +75,10 @@ interface SharedSkin {
   dispose(meshes: Iterable<SkinnedMesh>): void;
 }
 
-/** `model` at its rest, every joint it has now (the body's, the anchors on its head) the shared skeleton's first. */
+/** `model` at its rest, every joint it has now (the body's, the anchors on its head) the shared skeleton's first. A
+ *  mesh is mapped onto it by joint: the shared inverse binds are the player's rest and the mesh's bind matrix takes
+ *  the difference (one for all its joints when its rest is the body's, checked: else it keeps a skeleton of its own);
+ *  a mesh using only the first joints has the same numbers on every player (one copy, kept by its GLB's geometry). */
 export function sharedSkin(model: Object3D): SharedSkin {
   model.updateMatrixWorld(true);
   const rest = new Map<Bone, Matrix4>();

@@ -1,12 +1,6 @@
 <script lang="ts">
-  // One grid of the すがた level's closet (docs/players.md "The closet"), NH's wardrobe way: a tile per item (in the variant
-  // worn, else the one last chosen, else the first; the colour filter's when one is set), a tap wears it and shows its
-  // colours on the stage (the level's dots, never in the grid: the grid doesn't move). A なし tile first where the slot
-  // may be empty. Built a slice per frame (a few
-  // hundred tops at once is a long task on a phone); a garment's tile is its catalogue icon, loaded lazily and tinted to
-  // the colour shown (closet.ts Variant.tint); a hairstyle's, eye's or mouth's a picture of the user's own look wearing
-  // it (LookShot: drawn as it comes near view; its number where nothing is drawn). The closet's items have no
-  // names: a tile is named 「トップス 3、いろ 4しゅるい」.
+  // One grid of すがた's closet (docs/players.md "The closet"): a tile per item, a tap wears it; built a slice a frame;
+  // a garment's tile its catalogue icon, a hairstyle's, eye's or mouth's a picture (LookShot).
   import { untrack } from 'svelte';
   import type { PartId, PlayerLook } from '#lib/contract/look.ts';
   import { progressive } from '#lib/ui-state/progressive.svelte.ts';

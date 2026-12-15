@@ -31,7 +31,7 @@ export { portrait };
 import { DEFAULT_LOOKS, isOnepiece, type PlayerLook } from '#lib/contract/look.ts';
 import { glbLoader } from '../world3d/gltf.ts';
 
-interface Player3D extends Villager3D {
+export interface Player3D extends Villager3D {
   /** Wear another look: what changed is swapped in place (a texture, a tint, a mesh); resolves once it's on. */
   dress(look: PlayerLook): Promise<void>;
   /** The look it wears now. */
@@ -724,20 +724,25 @@ export async function wearable(look: PlayerLook, t: PartTable, dir: string, base
   return out;
 }
 
-/** The portraits' own player (a scene's on screen stays as it is): made on the first shot, dressed in each look in
- *  turn, its head drawn through `renderer` (player3d portrait: a render target, never another context) as a PNG data
- *  URL (null: `gone()` by then). One shot at a time is the caller's (a queue). */
+/** A player of its own for stills (a scene's on screen stays as it is): made on the first, dressed in each look in
+ *  turn, posed at rest (`pose`); `shoot` draws its head through `renderer` (player3d portrait: a render target, never
+ *  another context) as a PNG data URL (null: `gone()` by then). One at a time is the caller's (a queue). */
 export type Shooter = ReturnType<typeof createShooter>;
 export function createShooter(name: string, dir: string) {
   let made: Promise<Player3D> | null = null;
+  const pose = async (look: PlayerLook): Promise<Player3D> => {
+    // (a failed one let go of: the next tries again)
+    made ??= createPlayer(name, look, dir, 0).then((p) => (p.step(0), p.step(1000), p), (e: unknown) => ((made = null), Promise.reject(e)));
+    const p = await made;
+    await p.dress(look);
+    p.face(null);
+    p.step(2000);
+    return p;
+  };
   return {
+    pose,
     async shoot(renderer: WebGLRenderer, look: PlayerLook, px: number, gone: () => boolean): Promise<string | null> {
-      // (a failed one let go of: the next shot tries again)
-      made ??= createPlayer(name, look, dir, 0).then((p) => (p.step(0), p.step(1000), p), (e: unknown) => ((made = null), Promise.reject(e)));
-      const p = await made;
-      await p.dress(look);
-      p.face(null);
-      p.step(2000);
+      const p = await pose(look);
       return gone() ? null : portrait(renderer, p, px, null).toDataURL('image/png');
     },
     /** Its player let go of (made again on the next shot). */

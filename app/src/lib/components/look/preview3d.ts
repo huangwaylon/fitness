@@ -1,15 +1,9 @@
-// The すがた level's live 3D preview (docs/players.md "The stage"; docs/design.md "すがた"): the look being edited as NH's
-// human player (components/player3d createPlayer), idling and blinking on a canvas of its own (the stage's size), a drag turning
-// it, a tap hopping it, every edit dressed on in place. Its renderer is the level's one WebGL context: the closet's
-// portraits (the コーデ chips, the せってい row) are drawn through it too (player3d portrait: a render target, a
-// second player kept for the shots), never another context. Frames on demand: only while the player moves (a step or
-// a blink says so) or turns, at most 30 a second, none while the page is hidden or the canvas is (pause: a villager's
-// look); at rest no frame is even asked for till its next blink (a timer); everything let go of on dispose
-// (world3d/stage.ts: one renderer lifecycle).
+// すがた's live 3D preview (docs/players.md "The stage"): the look being edited, drawn on demand on the level's one
+// WebGL context, which also draws the コーデ portraits and the closet's pictures (world3d/stage.ts lifecycle).
 import { Box3, DirectionalLight, Group, HemisphereLight, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { wrapAngle } from '#lib/math.ts';
-import { createPlayer, createShooter } from '../player3d/player3d.ts';
-import { portraitAsync, type PortraitFrame } from '../player3d/portrait.ts';
+import { createPlayer, createShooter, type Player3D, type Shooter } from '../player3d/player3d.ts';
+import { portrait, portraitAsync, type PortraitFrame } from '../player3d/portrait.ts';
 import type { PlayerLook } from '#lib/contract/look.ts';
 import { createStage } from '../world3d/stage.ts';
 import { resourcesOf, type Res } from '../world3d/release.ts';
@@ -103,18 +97,33 @@ export async function createPreview(canvas: HTMLCanvasElement, look: PlayerLook,
     throw e;
   }
 
-  // the portraits' own player (the preview's stays as it is on screen), made on the first shot, one shot at a time
-  const shooter = createShooter('look-portrait', dir);
+  // the stills' players (the preview's stays as it is on screen), one still at a time: the コーデ portraits' and the
+  // closet pictures' (one per kind: the portraits' is dressed as the コーデ, a picture's as its option)
+  const portraits = createShooter('look-portrait', dir), picks = createShooter('look-pick', dir);
   let queue: Promise<unknown> = Promise.resolve();
   const redraw = () => ((dirty = true), stage.kick());
-  /** The closet pictures' player (the portraits' is dressed as the コーデ: one per picture would swap it back and forth). */
-  let picker: ReturnType<typeof createPlayer> | null = null;
-  /** What the pictures' player drew through this renderer: let go of with it. A part it took off that another player
+  /** What the stills' players drew through this renderer: let go of with it. A part one took off that another player
    *  still wears (the island's: the user's own hair, eyes) isn't disposed by it, and three's dispose listeners on it
    *  held this renderer, its context and the page, a visit each. */
-  const drawnByPicker = new Set<Res>();
-  /** Shots queued and not drawn yet: the preview is drawn again once they're all done (not after each). */
-  let shots = 0;
+  const drawn = new Set<Res>();
+  /** Stills queued and not drawn yet: the preview is drawn again once they're all done (not after each). */
+  let pending = 0;
+  /** `draw` with `who` posed in `l`, in the queue (null: closed, or the logic mode); the preview drawn again after. */
+  function still<T>(who: Shooter, l: PlayerLook, draw: (p: Player3D) => T | Promise<T>): Promise<T | null> {
+    pending++;
+    const run = queue.then(async () => {
+      if (gone || drawOff()) return null;
+      const p = await who.pose(l);
+      if (gone) return null;
+      resourcesOf(p.group, drawn);
+      return draw(p);
+    }).finally(() => {
+      // (a still's render target came and went)
+      if (--pending === 0 && !gone) redraw();
+    });
+    queue = run.catch(() => null);
+    return run;
+  }
 
   const api: Preview3D = {
     async dress(next) {
@@ -141,45 +150,17 @@ export async function createPreview(canvas: HTMLCanvasElement, look: PlayerLook,
       paused = on;
       if (!on) redraw();
     },
-    portrait(l, px) {
-      const run = queue.then(async () => {
-        if (gone || drawOff()) return null;
-        const url = await shooter.shoot(stage.renderer, l, px, () => gone);
-        // (the shot's render target came and went: draw the preview again)
-        if (url) redraw();
-        return url;
-      });
-      queue = run.catch(() => null);
-      return run;
-    },
-    shot(l, px, frame) {
-      shots++;
-      const run = queue.then(async () => {
-        if (gone || drawOff()) return null;
-        picker ??= createPlayer('look-pick', l, dir, 0).then((p) => (p.step(0), p.step(1000), p), (e: unknown) => ((picker = null), Promise.reject(e)));
-        const p = await picker;
-        await p.dress(l);
-        p.face(null);
-        p.step(2000);
-        if (gone) return null;
-        resourcesOf(p.group, drawnByPicker);
-        // (read back without a GPU stall: the next picture is dressed meanwhile)
-        return portraitAsync(stage.renderer, p, px, null, frame);
-      }).finally(() => {
-        if (--shots === 0 && !gone) redraw();
-      });
-      queue = run.catch(() => null);
-      return run;
-    },
+    portrait: (l, px) => still(portraits, l, (p) => portrait(stage.renderer, p, px, null).toDataURL('image/png')),
+    // (read back without a GPU stall: the next picture is dressed meanwhile)
+    shot: (l, px, frame) => still(picks, l, (p) => portraitAsync(stage.renderer, p, px, null, frame)),
     dispose() {
       if (gone) return;
       gone = true;
       scene.remove(pivot);
       player.dispose();
-      shooter.dispose();
-      void picker?.then((p) => p.dispose(), () => {});
-      picker = null;
-      stage.dispose([scene], drawnByPicker);
+      portraits.dispose();
+      picks.dispose();
+      stage.dispose([scene], drawn);
     }
   };
   return api;

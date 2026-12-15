@@ -1,12 +1,6 @@
 <script lang="ts">
-  // せってい → すがた (docs/players.md "The dresser"; docs/design.md "すがた"): one dresser. The stage on top (LookStage:
-  // the final form, its status in words, もどす, the nameplate, the tapped item's colours), six tabs (コーデ · かお · かみ
-  // · ふく · こもの · むらびと), a sub-row where a tab has one, then the panel (a grid, the コーデ, the villagers), which
-  // scrolls to the screen's foot. What's tapped is worn on the stage (the draft: a villager too); leaving the level (‹,
-  // ✕, Esc, the backdrop, the app hidden) keeps it, sent once: `look`, and `villager` first when a villager was picked
-  // (the guest's villager is its いつもの: `villager`, then `look: null`). Leaving with a change shows 「すがたを
-  // かえたよ」 with とりけす (it re-sends what was worn when the level opened). コーデ edits (ほぞん, うわがき, なまえ, けす)
-  // go out as they're made (store/look.ts). The guest has the same level, its own look and コーデ.
+  // せってい → すがた, the dresser (docs/players.md "The dresser", docs/design.md "すがた"): the stage, six tabs, a
+  // panel; what's tapped is the draft, sent once on leaving (store/look.ts); コーデ edits go out as they're made.
   import { tick, untrack } from 'svelte';
   import type { WeekView } from '#lib/types.ts';
   import Sheet from '../ui/Sheet.svelte';
