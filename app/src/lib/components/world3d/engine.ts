@@ -59,9 +59,9 @@ const CAM_Z = { min: 30, max: 1000 } as const;
 /** The cards lean back this share of the camera's pitch. */
 const LEAN = 0.42;
 /** At rest (no finger on the island for REST_MS, and the last frame wanted only the ambience: no camera move under way,
- *  nothing moving at the full rate) the ambience still draws a steady 30 a second while anything moves (the user,
- *  2026-12-15: no 12 fps tier), none when nothing does. At rest the shadow map redraws at most every REST_SHADOW_MS whatever moves (a walking villager's frames, its
- *  shadow a blob, redrew it for a crawling bug's), once more after the last change; else a slow caster's move (a bug's,
+ *  nothing moving at the full rate) the ambience still draws a steady 30 a second while anything moves (no lower
+ *  tier), none when nothing does. At rest the shadow map redraws at most every REST_SHADOW_MS whatever moves (a walking
+ *  villager's frames, its shadow a blob, redrew it for a crawling bug's), once more after the last change; else a slow caster's move (a bug's,
  *  a thing shown or hidden: things.ts) at most every SLOW_SHADOW_MS, while a finger or a fling moves the camera every
  *  MOVING_SHADOW_MS (a crawling bug's speck, a thing at the view's edge: 13 of a pinch's 18 redraws a second), the
  *  rest's in their frame. */
@@ -112,7 +112,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   sun.shadow.normalBias = 1.2;
   // the map made now, as three's pass would make it in the first shadowed frame (WebGLShadowMap: its size, nearest
   // filtering), so the first prepare compiles the casters' depth programs ahead (hold.ts shadowsAhead): with none yet,
-  // each mount's first frame linked 1-3 of them in the frame (review 11/13 r3 O2)
+  // each mount's first frame linked 1-3 of them in the frame
   if (opts.shadows) sun.shadow.map = new WebGLRenderTarget(sun.shadow.mapSize.x, sun.shadow.mapSize.y, { minFilter: NearestFilter, magFilter: NearestFilter });
   scene.add(hemi, sun, sun.target);
   let todLook = TOD.day;
@@ -769,9 +769,9 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     biteState: (slot) => marks.state(slot),
     fx(kind, x, z, lift, o) {
       // (an ambient one, tagged: the fall, a sleeper's zzz, an emitter's, plays at the ambient rate; a calm one, a
-      // villager's sparkles, hearts and notes, too: activity's 400 ms at 30 drew ~12 full frames for each, review 11/13
-      // r2; and one whose parts are all ambient, as a watered flower's or a star fragment's glint, every few seconds
-      // each: untagged, it held the full rate 400 ms every time, perf.rest's `active` at rest since 2026-11-20)
+      // villager's sparkles, hearts and notes, too: activity's 400 ms at 30 drew ~12 full frames for each; and one whose
+      // parts are all ambient, as a watered flower's or a star fragment's glint, every few seconds each: untagged, it
+      // held the full rate 400 ms every time)
       if (effects.spawn(kind, x, z, lift, o)) activity('fx', 400);
       else kick();
     },

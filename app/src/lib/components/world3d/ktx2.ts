@@ -31,8 +31,7 @@ const CAPS: Partial<Record<string, number>> = meta.caps;
 /** `path` under the site. */
 const site = (path: string) => new URL(path, new URL(document.baseURI)).href;
 /** The transcoder's worker is let go of as the page hides, or this long after its last answer (ms): its wasm's memory
- *  back. It was 10 s: a critter's texture each minute or so made the worker and fetched its 527 KB wasm again each time
- *  (perf review 12-07). */
+ *  back (shorter, a critter's texture each minute or so made the worker and fetched its 527 KB wasm again each time). */
 const IDLE_MS = 300_000;
 
 const FORMATS: Record<Target, [PixelFormat | CompressedPixelFormat, PixelFormat | CompressedPixelFormat]> = {
@@ -172,7 +171,7 @@ const ktx2Url = (path: string): string => site(`${path}${path.includes('?') ? '&
 /** The KTX2 files whose textures were read back from the cache (texCache.ts), told to the service worker (its room
  *  cache's index, service-worker/index.ts `used`) a moment after a burst, each once a page: a warm launch fetches none,
  *  so else the island's own (~3.4 MB) looked least recently used and were the first let go past the room's cap, then
- *  fetched again at the next pipeline's bump (review 11-13 r2 N-B). */
+ *  fetched again at the next pipeline's bump. */
 const toTell = new Set<string>(), told = new Set<string>();
 let telling: ReturnType<typeof setTimeout> | 0 = 0;
 function usedFile(url: string): void {

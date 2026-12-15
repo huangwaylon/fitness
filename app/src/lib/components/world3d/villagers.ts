@@ -112,8 +112,7 @@ export interface Villagers3 {
   dispose(): void;
 }
 
-/** The director's motions as the 3D villagers' moments (each reaction its own: a dance, a laugh, a bow all played as a
- *  hop or a wave once, review 2026-11-22). */
+/** The director's motions as the 3D villagers' moments (each reaction its own, never one hop or wave for them all). */
 const ACT: Partial<Record<Motion, Action>> = {
   hop: 'hop', hop2: 'hop', flap: 'hop', squish: 'hop', twirl: 'twirl', dance: 'dance', samba: 'dance', laugh: 'laugh',
   surprise: 'surprise', twitch: 'twitch', nod: 'nod', bow: 'bow', proud: 'proud', wiggle: 'wiggle',
@@ -127,9 +126,8 @@ const ACT: Partial<Record<Motion, Action>> = {
   headshake: 'wiggle'
 };
 /** A director's motion as a moment: the action it plays (the sting's fright for a stung surprise), how long it keeps
- *  the villager busy (its own length: a flat 1.8 s held a 720 ms hop at the full rate a second past its pose, the
- *  island's rest at ~15 fps, review 2026-11-13; the pose's crossfade after it is `going`'s); null for a motion with no
- *  moment. */
+ *  the villager busy (its own length, not a flat one past its pose; the pose's crossfade after it is `going`'s); null
+ *  for a motion with no moment. */
 export function momentOf(motion: Motion | null, stung: boolean): { a: Action; ms: number } | null {
   const m = motion ? ACT[motion] : undefined;
   if (!m) return null;
@@ -551,7 +549,7 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       v.aim(at ? aimP.set(at.x, 0, at.z) : null);
       const walks = s.walking || Math.abs(dx) + Math.abs(dz) > 0.01, acting = t < w.busyUntil;
       const busy = walks || acting || turning;
-      // (a walk, a turn, a moment: the frame rate, 30 at rest too: the user, 2026-12-15)
+      // (a walk, a turn, a moment: the frame rate, at rest too)
       if (busy && inView) moving = true;
       // posed (its breathing, its moment, its walk) while anything moves; still, it holds its pose and only its face
       // changes (a blink: a texture's offset and one redraw), so the island idles as it did

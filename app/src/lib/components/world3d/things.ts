@@ -54,7 +54,7 @@ export const LAMP: Partial<Record<string, { at: number; e?: readonly [number, nu
 };
 
 /** The models that cast no shadow (assets.json `shadow`: the flat things, a fish's shadow, a dig spot, the
- *  flourishes; and a field's tilled soil, a hand high: 80 casters for nothing, review 11/10 r1): no caster in the
+ *  flourishes; and a field's tilled soil, a hand high: 80 casters for nothing): no caster in the
  *  shadow map, and a move of one doesn't redraw it (a fish swimming redrew the whole island's map every frame). */
 const FLAT = (() => {
   const casts = new Map<string, boolean>([['garden/crop-soil', false]]);
@@ -180,11 +180,11 @@ export interface Things {
   pending(): number;
   /** pending() less the effects' models (fx/: the flourishes, the season's floats on the stream): what the launch's
    *  `shown` waits for (engine.ts drawnHook, boot.ts). The maple leaf, ambience, was the last model in 73 of 111
-   *  phone launches and held `shown` for it (perf.boot lastM, review 2026-11-18 P3). */
+   *  phone launches and held `shown` for it (perf.boot lastM). */
   holding(): number;
   /** Models asked for ahead of their instances (fetched and decoded with the first wave: Island3D's node models, a
    *  find's or a weed's, which mirror() asks for only from the first frame; the phones' launches waited ~0.6 s past
-   *  `loaded` for them, perf.boot lastM, review 2026-11-13 perf #3). Kept as any asked-for model is. */
+   *  `loaded` for them, perf.boot lastM). Kept as any asked-for model is. */
   prefetch(names: Iterable<ModelName>): void;
   /** The models in so far, in order, when (performance.now) and their file, the first ARRIVALS a mount. */
   arrivals(): readonly (readonly [string, number, string])[];
@@ -228,7 +228,7 @@ const LAZY_KEEP = 12;
 const models = modelCache(LAZY_KEEP, (url) => (url.startsWith('room:') ? loadRoomModel(url.slice(5)) : glbLoader({ ktx2: true }).loadAsync(url)), 'world3d: model');
 /** `changed(shadows, added)`: draw again; `shadows` a caster's shadow changed (true), a slow caster's ('slow': a bug's),
  *  none; `added` false: only moved, nothing new in the scene (no material for the engine to look for: over()'s, ~170 a
- *  second on the demo, each a walk of the whole scene, review 11/13 r2). */
+ *  second on the demo, each a walk of the whole scene). */
 export function createThings(scene: Scene, height: (x: number, z: number) => number, changed: (shadows?: boolean | 'slow', added?: boolean) => void, o: { cull?: boolean } = {}): Things {
   /** The still models' instances nearest the camera left undrawn while out of view (cull; the editor's preview orbits
    *  the whole island: all drawn). */
@@ -341,7 +341,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
     const s = src as MeshStandardMaterial;
     const own = !!s.emissiveMap;
     // (a fading critter's with no cut-out of its own: one that drops only what's all but clear, its program the cut-out
-    // ones' (the colour, blended, the same; the shadow's the same program too), 3 fewer programs, review 11/13 r2)
+    // ones' (the colour, blended, the same; the shadow's the same program too), 3 fewer programs)
     const m = new MeshLambertMaterial({
       map: s.map, color: s.color, transparent: s.transparent || soft, opacity: s.opacity, alphaTest: grey ? 0 : s.alphaTest || (soft ? 0.01 : 0), side, depthWrite: s.depthWrite,
       emissive: own ? new Color(0xffe2a8) : s.map ? new Color(0xffffff) : s.color.clone(), emissiveMap: own ? s.emissiveMap : s.map

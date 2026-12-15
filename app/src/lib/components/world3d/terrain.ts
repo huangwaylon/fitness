@@ -732,7 +732,7 @@ export function* groundSteps(layout: Layout, opts: GroundOptions): Generator<voi
     g.setAttribute('aPath', new Float32BufferAttribute(p.path, 4));
     return g;
   }
-  // (no depth buffer: the bake is one quad; its ~1.5 MB each a band went unused, review 11/10 r1 C4)
+  // (no depth buffer: the bake is one quad; its ~1.5 MB a band would go unused)
   function bandRt(): WebGLRenderTarget {
     const rt = new WebGLRenderTarget(Math.round(GW * px), Math.round(BAND_D * px), { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, colorSpace: SRGBColorSpace, depthBuffer: false });
     rt.texture.anisotropy = 4;
@@ -877,10 +877,10 @@ export function* groundSteps(layout: Layout, opts: GroundOptions): Generator<voi
   deepGeo.translate(GRID.x0 + GW / 2, DEEP_Y - 0.1, -(GRID.z0 + GD / 2));
   // (lit as the ground's top is, the bed's deep blue under its tint: seen through the shallows' see-through water, the
   // grid's edge never shows, day or night. Flat and facing up, its light is the same all over: worked out here, not per
-  // pixel by six point lights and the sun under most of the sea, review 11/10 r1 C3; `light`)
+  // pixel by six point lights and the sun under most of the sea; `light`)
   const DEEP = new Color(0x2f74b8).multiply(new Color(0xf4f4f4));
   // (whole, but drawn as the see-through Basics are, first of them: the cards' and the labels' program, not one of its
-  // own, review 11/13 r2)
+  // own)
   const deepMat = bend(withMaps(new MeshBasicMaterial({ color: DEEP.clone(), transparent: true })));
   const deep = new Mesh(deepGeo, deepMat);
   deep.renderOrder = -1;
