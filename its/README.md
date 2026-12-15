@@ -33,7 +33,7 @@ Contract: `app/src/lib/its/contract.ts`; both languages test against `its/contra
 
 `its/worker/src/`: `index.ts` (routes, auth, CORS, 64 KB body cap, the cron's `scheduled`), `bot.ts` (`ItsBot`: record
 in memory, one put per change, a report's heartbeat one key), `rules.ts` (lease, events, bookings, verdict, the
-watchdog's decision), `validate.ts`, `dispatch.ts` (GitHub dispatch, run lists, cancel), `env.ts`, `ghApp.ts` (the relay keeps a copy), `push.ts`,
+watchdog's decision), `validate.ts`, `dispatch.ts` (GitHub dispatch, run lists, cancel), `env.ts`, `ghApp.ts` (the relay imports it too), `push.ts`,
 `webpush.ts` (RFC 8291/8292).
 
 | Route | Who | |
@@ -53,8 +53,10 @@ Page auth: relay/src/auth.ts's check, CORS for `ALLOWED_ORIGINS` and localhost, 
 echoed and logged as `rid=`. Tokens compared in constant time. Run ids `${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}`.
 
 - **Record** (one DO key each): `settings`, `bookings` (pruned `BOOKINGS_KEEP_DAYS` = 60 after the stay; 500 max),
-  `runner`, `lease`, `dispatch`, `control`, `events` (two rings of `EVENTS_KEPT` = 40: routine, and important),
-  `seen` (300 names), `acks`, `scanned`, `restarts`, `preflight`, `minutes`, `subs`, `pushq`, `pushlog`, `watch`.
+  `dispatch`, `control`, `events` (two rings of `EVENTS_KEPT` = 40: routine, and important), `seen` (300 names),
+  `acks`, `restarts`, `preflight`, `subs`, `pushq`, `pushlog`, `watch`, `gh` (the Actions dispatches' last answers),
+  `ghtoken` (the App's minted token, cached); `beat`: a report's heartbeat parts (`runner`, `lease`, `scanned`,
+  `minutes`) and the day's counts, one key written with every report.
 - **開始's dispatch**: `workflow_dispatch` of its-runner.yml on main, recorded before asking (204 ok, 0 no answer).
   None while MODE is off, with no date, while a lease's run works, or within 2 min of an unanswered one.
 - **The cron's dispatches** (`dispatch.ts` `dueHealth`): health.yml, its-health.yml, places-pull.yml at :15/:45;

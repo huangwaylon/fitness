@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import example from '../../contract-example.json';
 import type { ItsSettingsInput } from '../../../app/src/lib/its/contract.ts';
 import type { ItsBot } from '../src/bot.ts';
-import { FLAKE_DISPATCH_URL, WEBKIT_DISPATCH_URL, dispatchFlake, dispatchWebkit, flakeSlot, flakeTodayUrl, flakeUnfinishedUrl, healthDispatchUrl, tokyoDayStart, webkitRanUrl, webkitSlot, webkitUnfinishedUrl } from '../src/dispatch.ts';
+import { tickDue, FLAKE_DISPATCH_URL, WEBKIT_DISPATCH_URL, dispatchFlake, dispatchWebkit, flakeSlot, flakeTodayUrl, flakeUnfinishedUrl, healthDispatchUrl, tokyoDayStart, webkitRanUrl, webkitSlot, webkitUnfinishedUrl } from '../src/dispatch.ts';
 import { forgetTokens } from '../src/ghApp.ts';
 import { GH_BEAT_MS, ghFailing, noteDispatch, type GhDispatch } from '../src/rules.ts';
 import worker from '../src/index.ts';
@@ -285,5 +285,16 @@ describe('index.ts scheduled', () => {
     expect(posted()).toEqual(['health', 'its-health', 'places-pull']);
     expect(authOf('health')).toBe('Bearer ghs_app');
     expect(logs.error.mock.calls.map((c) => c[0])).toContain('its dispatch tick failed err=RangeError fallback=app');
+    expect(logs.error.mock.calls.every((c) => c.length === 1)).toBe(true); // (the error's name only, never the object)
+  });
+
+  it('the object failing on a tick with nothing due: no token minted, nothing asked of GitHub', async () => {
+    const env = envOf(bot, app);
+    bot.dispatchTick = () => Promise.reject(new RangeError('boom'));
+    const idle = T + 5 * MIN;
+    expect(tickDue(idle, false)).toBe(false);
+    await worker.scheduled({ cron: '*/5 * * * *', scheduledTime: idle, noRetry() {} } as ScheduledController, env);
+    expect(gh).not.toHaveBeenCalled();
+    expect(logs.error.mock.calls.map((c) => c[0])).toContain('its dispatch tick failed err=RangeError fallback=idle');
   });
 });

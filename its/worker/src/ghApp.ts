@@ -1,6 +1,6 @@
 // A GitHub App's installation token for a Worker (its/README.md "GitHub App"): a short-lived token of the App's own
 // identity (its own rate limit, not a person's 5,000/h), narrowed per caller to the repositories and permissions it
-// needs. Self-contained (WebCrypto and fetch only, no import): the relay keeps a copy for its backup.
+// needs. Self-contained (WebCrypto and fetch only, no import): the relay imports it too (jobsKeeper, deadman).
 //
 // The JWT: RS256 over {iat: now − 60 s, exp: now + 9 min, iss: the App's ID}, signed with the App's private key as a
 // PKCS#8 PEM (GitHub hands out PKCS#1: `openssl pkcs8 -topk8 -nocrypt`). The token: POST

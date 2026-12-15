@@ -10,7 +10,7 @@ import { LIMITS, PUSH_ROUTES, isId, parseSettingsInput } from '../../../app/src/
 import { isRec } from '../../../app/src/lib/contract/guards.ts';
 import { jsonCapped, requestId } from '../../../relay/src/body.ts';
 import type { PushAnswer } from './bot.ts';
-import { dispatchDue } from './dispatch.ts';
+import { dispatchDue, tickDue } from './dispatch.ts';
 import { errName, GH_NARROW, ghConfigOf, type Env } from './env.ts';
 import { ghAuth } from './ghApp.ts';
 import { parseBookings, parseClaim, parsePushEndpoint, parsePushSubscribe, parseReport, parseRunInput } from './validate.ts';
@@ -51,7 +51,7 @@ export default {
       if (pathname in RUNNER_ROUTES) return await runner(req, env, pathname);
       return new Response('not found', { status: 404 });
     } catch (e) {
-      console.error(`its request failed method=${req.method} path=${pathname} err=${errName(e)}`, e);
+      console.error(`its request failed method=${req.method} path=${pathname} err=${errName(e)}`);
       return Response.json({ ok: false, error: 'internal' }, { status: 500 });
     }
   },
@@ -63,14 +63,16 @@ export default {
    *  object's store). A throw is logged; the next tick tries again. */
   async scheduled(c: ScheduledController, env: Env): Promise<void> {
     const sent = bot(env).dispatchTick(c.scheduledTime).catch(async (e: unknown) => {
+      // (a token minted only on a tick with something due: never every 5 min while the object fails)
+      if (!tickDue(c.scheduledTime, false)) return void console.error(`its dispatch tick failed err=${errName(e)} fallback=idle`);
       const auth = await ghAuth(ghConfigOf(env), GH_NARROW, { now: Date.now() });
-      console.error(`its dispatch tick failed err=${errName(e)} fallback=${auth?.by ?? 'none'}`, e);
+      console.error(`its dispatch tick failed err=${errName(e)} fallback=${auth?.by ?? 'none'}`);
       return dispatchDue(auth?.token, c.scheduledTime, { active: false, flakeDone: false, webkitDone: false });
     });
     try {
       await bot(env).watch();
     } catch (e) {
-      console.error(`its watchdog failed err=${errName(e)}`, e);
+      console.error(`its watchdog failed err=${errName(e)}`);
     }
     await sent;
   }

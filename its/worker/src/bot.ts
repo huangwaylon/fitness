@@ -24,7 +24,7 @@ import {
 } from './rules.ts';
 import { pushRequest } from './webpush.ts';
 
-const KEYS = ['settings', 'bookings', 'runner', 'lease', 'dispatch', 'control', 'events', 'seen', 'acks', 'preflight', 'scanned', 'minutes', 'subs', 'pushq', 'pushlog', 'watch', 'restarts', 'gh'] as const satisfies readonly (keyof ItsRecord)[];
+const KEYS = ['settings', 'bookings', 'dispatch', 'control', 'events', 'seen', 'acks', 'preflight', 'subs', 'pushq', 'pushlog', 'watch', 'restarts', 'gh'] as const satisfies readonly (keyof ItsRecord)[];
 
 /** A second 開始 this soon after a dispatch that no report has followed yet sends nothing (one run is on its way; the
  *  dispatch is recorded before GitHub is asked, so a double tap while it's asked is one too), unless a 停止 came after
@@ -49,7 +49,7 @@ type Days = { cur: DayCounts; prev: DayCounts | null };
 /** A report's parts that change every 30 s (the runner shown, the lease's renewal, the scans' marks) and the day's
  *  counts: one storage key, BEAT, written with every change (a key is a row written: four a report were the account's
  *  biggest writer while the booker ran, 2026-12-11; the object is let go between reports, so nothing is held in memory
- *  for later; their own keys before 2026-12-12, gone once BEAT was first written). */
+ *  for later). */
 const BEAT = 'beat';
 const BEAT_KEYS = ['runner', 'lease', 'scanned', 'minutes'] as const satisfies readonly (keyof ItsRecord)[];
 type Beat = Pick<ItsRecord, (typeof BEAT_KEYS)[number]> & { days: Days };
@@ -199,7 +199,7 @@ export class ItsBot extends DurableObject<Env> {
       try {
         await this.watch();
       } catch (e) {
-        console.error(`its watchdog failed err=${errName(e)}`, e);
+        console.error(`its watchdog failed err=${errName(e)}`);
       }
     }
     return { ok: true, status: await this.status() };
@@ -536,7 +536,7 @@ export class ItsBot extends DurableObject<Env> {
       for (const n of r.notices) console.log(`its push queued kind=${n.kind} id=${n.id} urgency=${n.urgency} ttl=${Math.round((n.until - now) / 1000)}s subs=${jobs.filter((j) => j.id === n.id).length}`);
       return { pushq: [...this.rec.pushq, ...jobs].slice(-PUSHQ_KEPT), pushlog: { ...this.rec.pushlog, done: r.done }, n: jobs.length };
     } catch (e) {
-      console.error(`its push queue failed err=${errName(e)}`, e);
+      console.error(`its push queue failed err=${errName(e)}`);
       return null;
     }
   }
@@ -563,7 +563,7 @@ export class ItsBot extends DurableObject<Env> {
       await this.ctx.storage.setAlarm(at);
       this.armed = at;
     } catch (e) {
-      console.error(`its alarm failed err=${errName(e)}`, e);
+      console.error(`its alarm failed err=${errName(e)}`);
     }
   }
 
@@ -574,13 +574,13 @@ export class ItsBot extends DurableObject<Env> {
     try {
       await this.sendDue();
     } catch (e) {
-      console.error(`its push alarm failed err=${errName(e)}`, e);
+      console.error(`its push alarm failed err=${errName(e)}`);
     }
     if (hasGitHub(this.env)) {
       try {
         await this.watch(true);
       } catch (e) {
-        console.error(`its watchdog failed fast=1 err=${errName(e)}`, e);
+        console.error(`its watchdog failed fast=1 err=${errName(e)}`);
       }
     }
     await this.arm(Date.now());
