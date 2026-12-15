@@ -193,6 +193,8 @@ export interface Island3 {
   /** The view depth (u) of what's drawn at canvas px (sx, sy): Infinity where nothing is (the sky), null where it can't
    *  tell (nothing drawn). One pixel of the scene's depth, rendered on a tap (the first person's pick). */
   depthAt(sx: number, sy: number): number | null;
+  /** The world point (x, z) drawn at canvas px (sx, sy) by its depth; 'sky' where nothing is, null where it can't tell. */
+  surfaceAt(sx: number, sy: number): { x: number; z: number } | 'sky' | null;
   horizon(): number;
   /** The island's first person (islandEyes.ts, a lazy chunk; null: none): it takes the camera toward my eyes. */
   setEyes(h: EyesHook | null): void;
@@ -242,3 +244,8 @@ export interface EyesHook {
  *  and kept (world z, ± far u: alone once `inside`, else besides the island's), the sky's horizon at the eyes (px from
  *  the top: the island's eased to it by k). */
 export interface EyesView { k: number; pivot: number; z: number; far: number; inside: boolean; horizon: number }
+/** The first person's view for the sky (Island3D oneyes): the blend (0 the island's camera, 1 the eyes), where the head
+ *  looks (a villager's yaw: forward (sin, cos) in three's x, z, so π faces the world's +z, into the island; pitch up +;
+ *  radians), the lens as drawn (vertical, degrees), the horizon (px down the scene, onhorizon's) and the canvas' full
+ *  size (CSS px: the camera's view). */
+export interface EyesSky { mix: number; yaw: number; pitch: number; fovY: number; horizonPx: number; w: number; h: number }

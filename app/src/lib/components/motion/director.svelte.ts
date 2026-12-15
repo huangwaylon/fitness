@@ -358,6 +358,7 @@ export function place(id: ActorId, x: number, y: number, fromRemote = false) {
   if (remote[id] && !fromRemote) return;
   const a = actors[id];
   bump(id);
+  delete steering[id];
   for (const c of walks[id]) c();
   walks[id].clear();
   Object.assign(a, { x, y, from: [x, y], t0: 0, walkMs: 0, walking: false });
@@ -388,6 +389,8 @@ export function onStep(fn: (id: ActorId, x: number, y: number) => void): () => v
 export const STEP_GAP_MS = 320;
 /** Walk timers per actor (a new walk drops the last one's; so do cancel() and place()). */
 const walks: Record<ActorId, Set<() => void>> = { mine: new Set(), partner: new Set(), third: new Set(), host: new Set(), visitor: new Set(), kk: new Set() };
+/** The steered walks under way (the stick's: island/stick.ts), by actor: when its last footstep was. */
+const steering: Partial<Record<ActorId, { step: number }>> = {};
 
 interface WalkOpts {
   /** Total duration (ms), shared between the segments by length; else from `speed`. */
@@ -427,6 +430,7 @@ export function walkTo(id: ActorId, pts: readonly Pt[], o: WalkOpts = {}): numbe
   if (remote[id] && !o.remote) return 0;
   const a = actors[id];
   bump(id);
+  delete steering[id];
   for (const c of walks[id]) c();
   walks[id].clear();
   const from: Pt = o.from ?? [a.x, a.y];
@@ -489,6 +493,45 @@ export function walkTo(id: ActorId, pts: readonly Pt[], o: WalkOpts = {}): numbe
     o.then?.();
   });
   return total;
+}
+
+/** A steered walk's step (the stick: island/stick.ts): from where the feet are now toward `to` over `ms` (a short
+ *  look ahead, renewed each frame), walking and facing its way, a puff and a footstep every STEP_GAP_MS. Replaces a
+ *  walk under way; nothing is shared from here (shareSteer, at the stick's own rate). */
+export function steer(id: ActorId, to: Pt, ms: number, now = clock()): void {
+  if (remote[id]) return;
+  const a = actors[id], from = livePos(id, now);
+  let s = steering[id];
+  if (!s) {
+    bump(id);
+    for (const c of walks[id]) c();
+    walks[id].clear();
+    delete remoteWalk[id];
+    steering[id] = s = { step: now };
+  }
+  if (Math.abs(to[0] - from[0]) >= 1) a.face = to[0] < from[0] ? 'l' : 'r';
+  Object.assign(a, { from, t0: now, walkMs: Math.max(1, Math.round(ms)), x: to[0], y: to[1], walking: true, stepMs: 360 });
+  a.busyUntil = Math.max(a.busyUntil, Date.now() + ms + 200);
+  if (now - s.step >= STEP_GAP_MS) {
+    s.step = now;
+    addFx(id, 'puff');
+    stepHook?.(id, a.x, a.y);
+  }
+  moved?.(id);
+}
+/** The steered walk over: standing where the feet are (returned). */
+export function steerStop(id: ActorId): Pt {
+  const p = livePos(id);
+  delete steering[id];
+  Object.assign(actors[id], { x: p[0], y: p[1], from: p, t0: 0, walkMs: 0, walking: false });
+  moved?.(id);
+  return p;
+}
+export const steeringNow = (id: ActorId): boolean => !!steering[id];
+/** My steered walk told to the other phones as a walk (villagerSync: the relay's `walk`): from `from` to `to` in `ms`
+ *  (0: a put), the stick's own rate (island/stickWalk.ts shareWhen). */
+export function shareSteer(from: Pt, to: Pt, ms: number): void {
+  ownMove?.({ id: 'mine', from, pts: ms > 0 ? [to] : [], ms, face: actors.mine.face });
 }
 
 /** Turn to face stage x. */

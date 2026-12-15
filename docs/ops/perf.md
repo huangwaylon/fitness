@@ -90,7 +90,13 @@ changes nothing measurable: flat, chosen for its look (the log bends only along 
 is the island's own (4200 u wide, 1800 u past either end). **P1**, median of 5: first-load JS 361.8 KB either way;
 `perf:start` WebKit cold `shown` 631 vs 633 ms (main), warm 385 vs 401; at rest 12.0 frames/s in third person (main
 and this) and at the eyes; a switch in or out a ~0.51 s glide, its longest frame 23–30 ms (WebKit) / 18–20 (Simulator),
-none > 50; the first switch's chunk 1–7 ms.
+none > 50; the first switch's chunk 1–7 ms. **P4, the stick** (`island/stick.ts`, its own chunk, 2.4 KB gzipped,
+loaded only at the eyes): input to motion within a frame of 30 (the push's next rAF or the one after moves my villager:
+Chromium 1 rAF, 2–31 ms, one 49 under load; WebKit 17–34); the iOS Simulator, real touches, 5 runs of a 5 s run: the
+engine's gap p50 33 / p95 34–35 ms, rAF p95 17, none > 50, cpu ≤ 4 ms, no long task. The live room: ~98 walk messages a
+minute while walking with the partner here (one each 600 ms, at most 150 with turns; the relay's bucket 20 a second),
+only the stop when away; the TEST relay, a minute at that rate: 0 store rows written (walks are kept in memory), log
+rows as idle.
 
 ## Backlog (open)
 None open.

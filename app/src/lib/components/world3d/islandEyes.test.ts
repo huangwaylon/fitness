@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Fog, PerspectiveCamera, Vector3 } from 'three';
 import { bendU } from './bend.ts';
 import { FOV, NEAR } from './islandCam.ts';
-import { BEHIND, FLAT_R, FOG_FAR, FOG_NEAR, ISLAND_YAW, createIslandEyes, flatHorizon, radiusAt, type Mine } from './islandEyes.ts';
+import { BEHIND, EYE_PITCH, FLAT_R, FOG_FAR, FOG_NEAR, ISLAND_YAW, createIslandEyes, flatHorizon, radiusAt, type Mine } from './islandEyes.ts';
 import type { Cam } from './gestures.ts';
 
 const R0 = 1300;
@@ -103,6 +103,29 @@ describe('islandEyes: the glide to my eyes and back', () => {
     expect([r.camera.fov, r.camera.near]).toEqual([FOV, NEAR]);
     expect(bendU.uBendR.value).toBe(R0);
     expect(r.shown.at(-1)).toBe(true);
+  });
+
+  it('looks the way it’s told (out of a door: my villager’s facing), else the island’s camera’s (no turn)', () => {
+    const r = rig();
+    r.eyes.set(true, 0, true, 1.1);
+    r.frame(16);
+    expect(r.eyes.state()).toMatchObject({ mix: 1, inside: true });
+    expect(r.eyes.state().yaw).toBeCloseTo(1.1);
+    const o = rig();
+    o.eyes.set(true, 0);
+    o.frame(16);
+    expect(o.eyes.state().yaw).toBeCloseTo(ISLAND_YAW);
+  });
+
+  it('the sky’s view: off none; at the eyes the blend, the head and the lens as drawn; none again once out', () => {
+    const r = rig();
+    expect(r.eyes.sky()).toBeNull();
+    r.eyes.set(true, 0, true);
+    r.frame(16);
+    expect(r.eyes.sky()).toMatchObject({ mix: 1, yaw: ISLAND_YAW, pitch: EYE_PITCH, fovY: r.camera.fov });
+    r.eyes.set(false, 100, true);
+    r.frame(116);
+    expect(r.eyes.sky()).toBeNull();
   });
 
   it('waits for my villager (no model yet: no glide, nothing taken)', () => {

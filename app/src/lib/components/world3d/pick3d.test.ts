@@ -3,7 +3,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { World } from '../island/camera.svelte.ts';
 import type { Proj3 } from './types.ts';
-import { REACH, areaOf, boxTaps, controlTaps, onArea, pickTaps, tapsNow } from './pick3d.ts';
+import { areaOf, boxTaps, controlTaps, onArea, pickTaps, tapsNow } from './pick3d.ts';
+import { REACH } from '#lib/layout/grid.ts';
 import { tap, type Tap3 } from './things3.ts';
 import type { At } from './engine.ts';
 

@@ -144,6 +144,9 @@ export function momentOf(motion: Motion | null, stung: boolean): { a: Action; ms
 /** How fast a villager standing turns to where it looks (per second: ~0.4 s for a look aside), and how close (rad, 2°)
  *  is there. */
 const FACE_K = 9, SNAP = 0.035;
+/** A standing villager's yaw for the director's facing (left, right, inward), else toward the camera (or `yaw`). */
+export const faceYaw = (face: VSpec['face'], side: VSpec['side'], yaw?: number): number =>
+  face === 'l' ? -1.1 : face === 'r' ? 1.1 : face === 'in' ? (side === 'left' ? 0.6 : -0.6) : (yaw ?? 0);
 /** The island's seats (world.ts SEATS) on their pieces: which piece, its model (villager3d/seats3d.json) and which of
  *  its seats (left to right). */
 const SEAT_ON: Record<string, [piece: string, model: string, n: number]> = {
@@ -489,7 +492,7 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       // (playing an instrument: turned to it, island/islandPlay.ts)
       const pl = s.play && !s.walking && s.seat === null ? s.play : null;
       let want = s.prone ? -Math.PI / 2 : s.walking && moved > 0.05 ? Math.atan2(dx, -dz) : pl ? pl.yaw
-        : s.face === 'l' ? -1.1 : s.face === 'r' ? 1.1 : s.face === 'in' ? (s.side === 'left' ? 0.6 : -0.6) : (s.yaw ?? 0);
+        : faceYaw(s.face, s.side, s.yaw);
       // (fishing, standing: straight at the float, NH's quick smooth turn as the cast goes out, and kept on it; square
       // on from the rod's hand, so the facing, the rod and the line are one line in plan. Seated or lying: no body
       // turn, the rod the way it faces: facing.ts)

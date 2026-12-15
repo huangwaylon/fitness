@@ -357,11 +357,28 @@ person's tally ([backend](backend.md#tally)).
 
 ### First person
 One state on this phone (`ui-state/firstPerson.svelte.ts`, `island.fpv2`: reset to off once on 12-15), off by default, through every door: the eye
-button in rooms and the museum (`rooms/firstPerson.ts`, `rooms/gesture.ts`), and on the island the say picker's last
-row 「じぶんの めせんで みる」 (`world3d/islandEyes.ts`, its own chunk). A drag turns the head, a walk never does; a pinch
+button in rooms and the museum (`rooms/firstPerson.ts`, `rooms/gesture.ts`), and on the island the say picker's settings
+card 「じぶんの めせんで みる」 (`world3d/islandEyes.ts`, its own chunk). A drag turns the head, a walk never does; a pinch
 is the lens (`rooms/lens.svelte.ts`). On the island: the log flat and haze 520–1300 u at the eyes, my body hidden, a
 tap by what's drawn under it (`pick3d.ts`: one pixel of depth; a thing within reach, REACH 60 u on the ground from my feet, never dropped as too near or too big), the head tilted −22° as they come on (the ground from ~43 u: what's in reach in view; the rooms −12°), my balloon at the bottom middle, no partner's edge face
-or fling; the board's focus eases out of the eyes and back; out again it lands over my villager.
+or fling; the board's focus eases out of the eyes and back; out again it lands over my villager. Switched on in the
+open the eyes keep the camera's heading; back out of a door (the mount just after `doorOut.ts`), they look out of it,
+my villager's way.
+**At the eyes the stick walks, a tap never does** (the user, 12-15; ux-controls): the stick (`island/stick.ts`, its own
+chunk, made while `firstPerson.at`: past half the glide, never the saved choice alone; the numbers
+`island/stickWalk.ts`) starts on a touch in the lower left 45 % × 55 % down to the floor (above the home bar and
+しずえ's box), on nothing the DOM keeps (`route3d` 'dom'). A ghost at rest (30 %), under the thumb held (90 %): a cream
+base 112 px and the switch's knob 52 px, by transforms only; dead zone 8 px, a walk eased up to 42 px, the run past it
+(48 full). Up is where the eyes look; each frame steers my villager 120 ms ahead (the director's `steer`) along
+tap-walk's passability, slid along what blocks it; pushed square into a door (36 u, ±45°), in. A still touch lifted
+under TAP_MS is a tap; a push's, a long press's or a dead thumb's click is swallowed. A sheet, the picker, the board's
+focus or the eyes' glide out releases and hides it (the thumb dead till it lifts). Its finger never counts in a pinch:
+stick and look at once. A tap acts on a thing within reach (REACH 60 u on the ground from my feet: what's drawn under
+the finger by its depth; a building by its door); out of reach a ring and 「とどかない」; the ground and the sea do
+nothing but nod the resting knob; the sun, the moon, the clouds and my line's reel at any distance. A tap is told by
+where it began; the look's slop at the eyes is the rooms' 10 px. Walks told to the other phones every 600 ms or on a
+turn past 25° (400 ms apart) and where it stops; the partner away, only the stop. A one-time hint (`island.stickHint`):
+「ひだりで あるく」 under the ghost, 「ドラッグで みまわす」 at the right, each gone on its first use, both after 8 s.
 
 ### The shop
 `shop/`, `contract/shop.ts` (`npm run shop:prices`): タヌキ商店, money かいがら, never ベル

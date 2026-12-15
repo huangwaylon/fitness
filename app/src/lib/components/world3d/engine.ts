@@ -19,7 +19,7 @@
 //   ready ahead), look.ts (the time of day), sceneChecks.ts (the test hooks' checks).
 // Plain TS; world3d/Island3D.svelte drives it.
 import { Box3, Color, DirectionalLight, Fog, HemisphereLight, MeshDepthMaterial, NearestFilter, PerspectiveCamera, RGBADepthPacking, Scene, Sphere, Texture, Vector4, WebGLRenderTarget, PCFSoftShadowMap, type Material, type Mesh, type Object3D, type WebGLRenderer } from 'three';
-import { perspectiveDepthToViewZ, unpackRGBAToDepth } from './depthPack.ts';
+import { perspectiveDepthToViewZ, surfaceOf, unpackRGBAToDepth } from './depthPack.ts';
 import { cubicInOut, cubicOut } from '#lib/math.ts';
 import { bend, bendTree, bendU } from './bend.ts';
 import { waterFog } from './water.ts';
@@ -186,6 +186,12 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     return d >= 0.9999 ? Infinity : -perspectiveDepthToViewZ(d, camera.near, camera.far);
   }
   const pickV = new Vector4();
+  /** The world point (x, z: the island's) of what's drawn at canvas px (sx, sy), by its depth there: 'sky' where nothing
+   *  is, null where it can't tell (nothing drawn). */
+  function surfaceAt(sx: number, sy: number): { x: number; z: number } | 'sky' | null {
+    const d = depthAt(sx, sy);
+    return d === null ? null : d === Infinity ? 'sky' : surfaceOf(camera, sx, sy, d, W, H);
+  }
 
   // ---- the camera ----
   /** The scroll's ends at each fitted zoom (setLimits), and at the zoom now (`lim`: again as the zoom changes, aim). */
@@ -823,6 +829,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     progStats: hold.progStats,
     at: proj.at, outline: proj.outline, groundAt, horizon: () => (eyesView ? horizon() + (eyesView.horizon - horizon()) * eyesView.k : horizon()),
     depthAt,
+    surfaceAt,
     setEyes(h) {
       eyes = h;
       if (!h) eyesView = null;

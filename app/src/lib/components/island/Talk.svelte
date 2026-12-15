@@ -51,6 +51,8 @@
     sized = undefined;
   };
   $effect(() => halt);
+  /** A box is open (a line being said: at my eyes the stick lets go meanwhile, IslandScene). */
+  export const open = (): boolean => !!said;
   /** Close the box and run its `ondone`. */
   function close() {
     halt();

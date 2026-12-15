@@ -130,7 +130,7 @@ export function island3dHooks(c: HookCtx) {
   /** The weeds and the rock (care.svelte.ts: no node), as the finds. */
   const careNow = () => shownRows((reg3.probes.get('care')?.() ?? []) as CareRow[]);
   return {
-    stats: () => e.stats(), fpv: () => c.fpv(), fpvTo: (on: boolean) => c.fpvTo(on), fpvAim: (x: number, z: number, y = 40) => c.fpvAim(x, z, y), depthAt: (cx: number, cy: number) => ((r) => e.depthAt(cx - r.left, cy - r.top))(canvas.getBoundingClientRect()), view: () => e.view(), limits: () => e.limits(), loaded: () => c.loaded() && !e.stats().loading,
+    stats: () => e.stats(), fpv: () => c.fpv(), fpvTo: (on: boolean) => c.fpvTo(on), fpvAim: (x: number, z: number, y = 40) => c.fpvAim(x, z, y), depthAt: (cx: number, cy: number) => ((r) => e.depthAt(cx - r.left, cy - r.top))(canvas.getBoundingClientRect()), surfaceAt: (cx: number, cy: number) => ((r) => e.surfaceAt(cx - r.left, cy - r.top))(canvas.getBoundingClientRect()), view: () => e.view(), limits: () => e.limits(), loaded: () => c.loaded() && !e.stats().loading,
     go: (z: number, k?: number, x?: number) => e.go(z, k, false, x), pan: (dy: number, dx?: number) => (e.touching(true), e.pan(dy, dx), e.touching(false)), xRoom: (k?: number) => e.xRoom(k), zoomRange: () => e.zoomRange(),
     /** A world point on screen (client px), `lift` above the ground. */
     client: (x: number, z: number, lift = 0) => {

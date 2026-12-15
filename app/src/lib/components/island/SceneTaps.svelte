@@ -35,9 +35,11 @@
   import { OVER, useWorld } from './camera.svelte.ts';
   import type { Critters } from './critters.svelte.ts';
   import { CONTROLS, OVERLAYS, pickOf } from './probe.ts';
-  import { things3, type Claim } from '../world3d/things3.ts';
+  import { things3, type Claim, type Route } from '../world3d/things3.ts';
   import { SHOWN, notBehind, type Seen } from './hitbox.ts';
   import { footprint } from '#lib/world/nav.ts';
+  import { doorAt } from '#lib/world/buildings.ts';
+  import { livePos } from '../motion/director.svelte.ts';
   import type { Finds } from './finds.svelte.ts';
   import type { Care } from './care.svelte.ts';
   import type { Snow } from './snowballs.svelte.ts';
@@ -58,7 +60,7 @@
   import { usePresentDrop } from './presentDrop.svelte.ts';
   import { useStarShower } from './starShower.svelte.ts';
   import { plotAt } from '#lib/layout/field.ts';
-  import { tileAt } from '#lib/layout/grid.ts';
+  import { REACH, tileAt } from '#lib/layout/grid.ts';
   import { layout as layoutStore } from '#lib/store/layout.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
 
@@ -89,8 +91,11 @@
     /** A tap on a seat (scenery.svelte.ts' `sit` tap areas, its piece's id: a bench, a stool, the hammock): my villager walks up to it and
      *  sits or lies on it (IslandScene sitOn; true when it took the tap). */
     sit?: (piece: string) => boolean;
+    /** At my eyes (the island's first person: the stick walks, a tap never does): a tap on the ground or the sea (`ground`:
+     *  the stick's nudge), on a thing out of reach (`miss`, client px: 「とどかない」). */
+    eyesTap?: { ground(): void; miss(cx: number, cy: number): void };
   }
-  let { scene, season, tod, enabled, swallowed, say, ontrick, exercise = false, skyTap, cake = false, walk, tree, sit }: Props = $props();
+  let { scene, season, tod, enabled, swallowed, say, ontrick, exercise = false, skyTap, cake = false, walk, tree, sit, eyesTap }: Props = $props();
   const w = useWorld();
 
   type Kind = 'bush' | 'fire' | 'flower' | 'cloud' | 'sun' | 'moon' | 'star' | 'shoot' | 'wish' | 'splash' | 'sand' | 'grass';
@@ -310,9 +315,15 @@
   /** Whether the click comes from the pointerdown that closed a tree's popup (IslandScene marks it in the capture phase,
    *  before this sees the pointerdown): that tap only closes it. */
   let downSwallowed = false;
+  /** The last touch's start (client px, its time): at my eyes a tap goes by where it began (the head may still ease
+   *  after a look). */
+  let down0: { x: number; y: number; t: number } | null = null;
   function onDown(e: PointerEvent) {
     downSwallowed = !!swallowed && e === swallowed();
+    down0 = { x: e.clientX, y: e.clientY, t: e.timeStamp };
   }
+  /** At my eyes (the island's camera there: Proj3 eyes). */
+  const atEyes = () => !!w.three?.eyes?.();
 
   /** The plot under world (x, z) that farmAt farms (its tile's), or null. */
   function plotUnder(x: number, z: number): string | null {
@@ -444,7 +455,8 @@
   function onRoute(e: MouseEvent) {
     const route = things3(w).route;
     if (!route || e.button > 0 || (!e.detail && !e.clientX && !e.clientY)) return;
-    const cx = e.clientX, cy = e.clientY, r = route(cx, cy);
+    const eyes = atEyes(), from = eyes && down0 && e.timeStamp - down0.t < TAP_HOLD_MS ? down0 : null;
+    const cx = from?.x ?? e.clientX, cy = from?.y ?? e.clientY, r = route(cx, cy);
     if (r === 'dom') return;
     e.stopPropagation();
     e.preventDefault();
@@ -454,9 +466,26 @@
     const control = !!r.under && CONTROL_KINDS.has(r.under.kind), act = () => void (control && r.tap?.act?.(cx, cy, r.area!, e));
     // (the touch that closed a tree's popup only closes it, as onClick, but on a control: its button's own, as the DOM's)
     if (swallowed || !enabled()) return act();
+    if (eyes && outOfReach(cx, cy, r, control)) return eyesTap?.miss(cx, cy);
     if (chain(cx, cy, r.under, r.onHouse, true)) return;
     if (control) return act();
     scenery(cx, cy, r.under);
+  }
+
+  /** A touch's click this long after its start is still told by where it began (ms: a tap's, TAP_MS, and the click's
+   *  own lag). */
+  const TAP_HOLD_MS = 700;
+  /** At my eyes, whether a tap at (cx, cy) is on a thing (the chain's, a control, the scenery's) out of reach: what's
+   *  drawn there farther than REACH on the ground (Proj3 inReach); my line's reel, the sun, the moon and the clouds at
+   *  any distance; the ground's and the sky's left to the scenery (nothing, the stick's nudge). */
+  function outOfReach(cx: number, cy: number, r: Exclude<Route, string>, control: boolean): boolean {
+    const under = r.under, c = claims(cx, cy, under, r.onHouse);
+    if (c?.kind === 'reel' || (!c && !control && !under)) return false;
+    const top = scene!.querySelector<HTMLElement>('.stage')!.getBoundingClientRect().top;
+    if (cy - top < w.view.horizon && inSky(cx, cy)) return false;
+    // (a building by its door: what's drawn of it may be well behind the door)
+    if (under?.kind === 'building') return ((d, m) => Math.hypot(d[0] - m[0], d[1] - m[1]) > REACH)(doorAt(under.id as BuildingId), livePos('mine'));
+    return w.three?.inReach?.(cx - w.view.left, cy - w.view.top, c ? null : r.tap) === false;
   }
 
   /** A tap the chain and the controls left: the scenery thing `under` is (by its id: a tree, a bush, the campfire, a
@@ -481,6 +510,8 @@
     // the sky: above the horizon (where the ground's inverse projection finds nothing)
     const at = cy - r.top < w.view.horizon ? null : w.worldAtClient(cx, cy);
     if (!at) return sky(cx, cy, r);
+    // (at my eyes the stick walks: the ground and the water only point at it)
+    if (atEyes()) return eyesTap?.ground();
     const { x, z } = at;
     const hit = hitWorld(x, z);
     // tap-to-walk (spec §4): my villager sets off there (to the nearest bank for water); on land its tap ring is the

@@ -57,8 +57,8 @@
   import { IslandLife } from './islandLife.svelte.ts';
   import { VILLAGER, charInView, eventsAt, wildFlower, type Tod } from '#lib/world/scene.ts';
   import type { At } from '../world3d/engine.ts';
-  import { ARCH, CENTRE_STAGE, DECOR_SLOTS, FLOWERS, GOAL_TREES, HOMES, SCENERY, flowerById, seatAt, surfaceAt, worldGen } from '#lib/world/world.ts';
-  import { guestSpot, partnerOnline } from '#lib/world/buildings.ts';
+  import { ARCH, BUILDINGS, CENTRE_STAGE, DECOR_SLOTS, FLOWERS, GOAL_TREES, HOMES, SCENERY, flowerById, seatAt, surfaceAt, worldGen, type BuildingId } from '#lib/world/world.ts';
+  import { doorAt, guestSpot, partnerOnline } from '#lib/world/buildings.ts';
   import { site } from './site.svelte.ts';
   import { nextChance } from '#lib/ui-state/retry.ts';
   import { stepCue } from './tapWalk.ts';
@@ -102,6 +102,7 @@
   import { SNOW_RING, SNOW_RING_PARTNER, echo3d, fx3d } from './to3d.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
   import { firstPerson, setFirstPerson } from '#lib/ui-state/firstPerson.svelte.ts';
+  import { DEVICE, localKV, writeRaw } from '#lib/sync/storage.ts';
 
   interface Props {
     view: WeekView;
@@ -878,6 +879,48 @@
   });
   // the doors: my villager walks up and goes in (doorWalk.svelte.ts)
   const { building } = useDoorWalk({ covered: () => covered, sceneEl: () => sceneEl, world });
+
+  // the stick (island/stick.ts, its own chunk): at my eyes (firstPerson.at: the island's camera there, not the choice
+  // alone), a touch at the lower left walks my villager; a tap on the ground nudges it, one out of reach is 「とどかない」
+  let stick = $state.raw<import('./stick.ts').Stick | null>(null);
+  $effect(() => {
+    if (!firstPerson.at || !up3d || !sceneEl) return;
+    const el = sceneEl;
+    let made: import('./stick.ts').Stick | null = null, gone = false;
+    void import('./stick.ts').then(({ createStick }) => {
+      if (gone) return;
+      made = stick = createStick({
+        scene: el,
+        enabled: () => !covered && !life.hidden && !picking && !ui.sheets.length && !talk?.open() && !actors.mine.asleep && firstPerson.at,
+        yaw: () => world.three?.eyesYaw?.() ?? null,
+        clear: (a, b) => walkClear(geo().lnav, a, b, geo().extra),
+        buildingAt: (x, z) => buildingAt(x, z),
+        door: (id) => {
+          const b = BUILDINGS.find((o) => o.id === id);
+          if (!b) return null;
+          const at = doorAt(b.id), l = Math.hypot(b.x - at[0], b.z - at[1]) || 1;
+          return { at, inward: [(b.x - at[0]) / l, (b.z - at[1]) / l] };
+        },
+        enter: (id) => building(id as BuildingId),
+        partnerHere: () => partnerHere,
+        domKeeps: (x, y) => things3(world).route?.(x, y) === 'dom',
+        hint: () => {
+          const kv = localKV();
+          if (kv?.getItem(DEVICE.stickHint)) return null;
+          writeRaw(kv, DEVICE.stickHint, '1');
+          return { walk: t('room.stickWalk'), look: t('room.stickLook') };
+        },
+        missWord: t('room.reachMiss')
+      });
+      things3(world).claim = (e) => made?.claim(e) ?? false;
+    });
+    return () => {
+      gone = true;
+      if (things3(world).claim) things3(world).claim = undefined;
+      made?.dispose();
+      if (stick === made) stick = null;
+    };
+  });
   // Fireworks (design.md "Fireworks"): our volley when both of us met all four today; a villager cheers at a burst now
   // and then (awake and not busy with something else); a tap in the sky during a show sends one more (SceneTaps).
   let fireworks = $state<{ tap(px: number, py: number): boolean }>();
@@ -990,6 +1033,7 @@
       <Particles {season} {foliage} {tod} quiet={asleepNow} mode="fireflies" raining={raining()} />
       <!-- scenery taps (bushes, flowers, clouds, sun / moon, sea, sand, grass): a short flourish, nothing else -->
       {#if SceneTapsC}<SceneTapsC bind:this={sceneTaps} scene={sceneEl} {season} {tod} enabled={() => !covered && !life.hidden} swallowed={() => closedBy} walk={walkThere} sit={sitOn}
+        eyesTap={{ ground: () => stick?.nudge(), miss: (x, y) => stick?.miss(x, y) }}
         exercise={view.people.A.rings.peach.met || view.people.B.rings.peach.met} cake={bday.length > 0}
         skyTap={(x, y) => !!fireworks?.tap(x, y)}
         say={(name, parts, from, o) => talk?.say(name, parts, from, o)} ontrick={faces.trick} tree={treeTap} />{/if}
@@ -1060,4 +1104,38 @@
   }
   .edge.top { top: calc(var(--hud-bottom, 0px) + 8px); }
   .edge.bottom { bottom: calc(var(--safe-bottom) + 12px); }
+  /* the stick (island/stick.ts: its DOM made there, moved by transforms only): a ghost at rest (30 %), under the thumb
+     held (90 %), back in 200 ms; the base the cream at 60 % with a soft edge, the knob the app's switch knob (.sw) */
+  .scene :global(.stick) { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .scene :global(.stick-floor) { position: absolute; left: 0; bottom: calc(var(--pad-bottom, 8px) + 8px + var(--news-lift, 0px)); width: 0; height: 0; }
+  .scene :global(.stick-base), .scene :global(.stick-knob) { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: .3; transition: opacity .2s; }
+  .scene :global(.stick:not([data-state='idle']) :is(.stick-base, .stick-knob)) { opacity: .9; transition: none; }
+  .scene :global(.stick-base) {
+    width: 112px; height: 112px; margin: -56px 0 0 -56px; background: color-mix(in srgb, var(--c-cream, #FFF9E3) 60%, transparent);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c-edge, #E8D9B8) 35%, transparent);
+  }
+  .scene :global(.stick-knob) {
+    width: 52px; height: 52px; margin: -26px 0 0 -26px; background: var(--c-card, #FFFDF5);
+    box-shadow: inset 0 0 0 2px var(--c-edge, #E8D9B8), 0 2px 0 color-mix(in srgb, var(--c-edge, #E8D9B8) 90%, #000 10%);
+  }
+  /* a ground tap at my eyes: the resting knob nods up once (no words) */
+  .scene :global(.stick.nudge .stick-knob) { animation: stick-nod .45s ease-out; }
+  @keyframes stick-nod { 40% { translate: 0 -12px; opacity: .8; } }
+  .scene :global(.stick-hint) {
+    position: absolute; left: 0; top: 0; padding: 4px 10px; border-radius: 12px; background: color-mix(in srgb, var(--c-cream, #FFF9E3) 85%, transparent);
+    color: var(--c-ink-soft); font: 700 var(--fs-s)/1.3 var(--font-ui); white-space: nowrap;
+  }
+  .scene :global(.stick-hint.look) { left: auto; right: calc(var(--safe-right, 0px) + 16px); top: 50%; }
+  /* 「とどかない」: a cream ring at the finger (300 ms), its words under it (1 s) */
+  .scene :global(.stick-miss) { position: absolute; left: 0; top: 0; }
+  .scene :global(.stick-miss i) {
+    position: absolute; width: 24px; height: 24px; margin: -12px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--c-cream, #FFF9E3), 0 0 0 1px rgba(60, 40, 20, .15);
+    animation: stick-ring .3s ease-out both;
+  }
+  .scene :global(.stick-miss b) {
+    position: absolute; top: 18px; translate: -50% 0; padding: 2px 8px; border-radius: 10px; background: var(--c-cream, #FFF9E3); color: var(--c-ink-soft);
+    font: 700 var(--fs-s)/1.3 var(--font-ui); white-space: nowrap; animation: stick-word 1s ease-in both;
+  }
+  @keyframes stick-ring { from { scale: .5; } to { scale: 1.4; opacity: 0; } }
+  @keyframes stick-word { 70% { opacity: 1; } to { opacity: 0; } }
 </style>

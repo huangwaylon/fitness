@@ -7,6 +7,9 @@ import { CHUNK, GRID_X0, GRID_Z0, TILE } from '#lib/contract/layout.ts';
 
 /** A tile's side (world units). */
 export { TILE };
+/** At my eyes, within reach (u on the ground, my feet to a thing's nearest point, a door's for a building: two tiles):
+ *  what a tap acts on (world3d/pick3d.ts, island/SceneTaps.svelte). */
+export const REACH = 2 * TILE;
 /** The grid: 20 × 156 tiles, x −90…510, z −90…4590 (the long island: まえ, the homes' middle, おく; a ring of sea, and
  *  sea behind it for the island to grow back into: 152 rows of land at most, twice the 80-row grid's 76, 2026-11-10). */
 export const GRID = { cols: 20, rows: 156, x0: GRID_X0, z0: GRID_Z0 } as const;

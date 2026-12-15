@@ -8,6 +8,7 @@ import type { At } from './engine.ts';
 import { things3, type Claim, type Route, type Tap3 } from './things3.ts';
 import { hull, zIndexAt } from '#lib/world/geom.ts';
 import { PLAN } from '#lib/world/world.ts';
+import { REACH } from '#lib/layout/grid.ts';
 
 /** A tap area on screen (client px): its box, or a body's outline; rounded corners (px radii, the top's and bottom's). */
 export interface Area {
@@ -61,11 +62,10 @@ const DEPTH_SLACK = (d: number) => 60 + 0.3 * d;
 /** At my eyes, the nearest a thing's tap area is (u from the eye): nearer, it's a wall across the view, no target (a
  *  building's body excepted: its door is tapped from in front of it); a thing within reach excepted. */
 const EYES_NEAR = 40;
-/** At my eyes, within reach (u on the ground, my feet to the thing's nearest point: two tiles): what I'd act on, never
- *  dropped as too near or too big on screen (the one right in front was, and the tap went to what's behind it). */
-export const REACH = 60;
-/** How far tap area `t` (not a building's body) is from my feet on the ground (u: its middle less half its width). */
-function reachOf(w: World3, t: Tap3): number {
+/** How far tap area `t` (not a building's body) is from my feet on the ground (u: its middle less half its width): at
+ *  my eyes one within REACH (layout/grid.ts) is what I'd act on, never dropped as too near or too big on screen (the
+ *  one right in front was, and the tap went to what's behind it). */
+export function reachOf(w: World3, t: Tap3): number {
   const f = w.three?.mine?.();
   if (!f) return Infinity;
   const live = t.live?.(), x = live ? live[0] : t.x, z = live ? live[1] : t.z;

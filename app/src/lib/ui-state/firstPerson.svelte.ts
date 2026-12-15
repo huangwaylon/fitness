@@ -22,7 +22,9 @@ function initial(): boolean {
   return q ?? storedFirstPerson(localKV());
 }
 
-export const firstPerson = $state<{ on: boolean }>({ on: initial() });
+/** `on` the choice; `at`: the island's camera at my eyes now (past half its glide: Island3D), what the island's first
+ *  person's controls key off (the stick, the reach rule), never the choice alone. */
+export const firstPerson = $state<{ on: boolean; at: boolean }>({ on: initial(), at: false });
 
 export function setFirstPerson(on: boolean): void {
   firstPerson.on = on;
