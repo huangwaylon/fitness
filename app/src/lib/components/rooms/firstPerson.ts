@@ -133,11 +133,11 @@ export interface FirstPerson {
 /** How far ahead of the eyes the glide's camera looks (model units: about the room's middle from a wall). */
 const LOOK_AT = 30;
 
-/** `near` the near plane at the eyes and `lookAt` how far ahead the glide looks (the rooms' NEAR and LOOK_AT; the
- *  island's, its own units: world3d/islandEyes.ts). */
-export function firstPerson(o: { near?: number; lookAt?: number } = {}): FirstPerson {
-  const near1 = o.near ?? NEAR, ahead = o.lookAt ?? LOOK_AT;
-  let on = false, mix = 0, from = 0, t0 = 0, yaw = 0, pitch = START_PITCH, wantYaw = 0, wantPitch = START_PITCH;
+/** `near` the near plane at the eyes, `lookAt` how far ahead the glide looks and `pitch` the head's tilt as it comes
+ *  on (the rooms' NEAR, LOOK_AT and START_PITCH; the island's, its own: world3d/islandEyes.ts). */
+export function firstPerson(o: { near?: number; lookAt?: number; pitch?: number } = {}): FirstPerson {
+  const near1 = o.near ?? NEAR, ahead = o.lookAt ?? LOOK_AT, pitch0 = o.pitch ?? START_PITCH;
+  let on = false, mix = 0, from = 0, t0 = 0, yaw = 0, pitch = pitch0, wantYaw = 0, wantPitch = pitch0;
   let fov = FOV, wantFov = FOV, placed = false, easing = false, gliding = false;
   const eye = new Vector3();
   const e = new Euler(0, 0, 0, 'YXZ'), at = new Vector3();
@@ -166,7 +166,7 @@ export function firstPerson(o: { near?: number; lookAt?: number } = {}): FirstPe
     set(v, now, y, snap = false) {
       if (v && !on) {
         yaw = wantYaw = wrapAngle(y);
-        pitch = wantPitch = START_PITCH;
+        pitch = wantPitch = pitch0;
         if (mix === 0) placed = false;
       }
       on = v;

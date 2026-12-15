@@ -17,6 +17,9 @@ export const FOG_NEAR = 520, FOG_FAR = 1300;
 /** The near plane at the eyes and how far ahead the glide looks (u: a villager is 80); the eyes over the feet with no
  *  model posed there. */
 const EYE_NEAR = 3, LOOK_AHEAD = 90, EYE_H = 66;
+/** The head's tilt as the eyes come on (radians, down −): the ground in view from ~43 u, what's within reach (pick3d
+ *  REACH) on screen (the rooms' −12° shows it from ~62 u: all of it below the screen). */
+export const EYE_PITCH = (-22 * Math.PI) / 180;
 /** How far behind my villager the island's own camera is kept while at the eyes (u: doorOut's), so the glide out lands
  *  over it and what follows the camera's pivot (the shadow's box, the lights, the bakes) follows me. */
 export const BEHIND = 120;
@@ -66,7 +69,7 @@ export function createIslandEyes(o: {
   /** Made ready once at the eyes, after the glide (the pick's depth programs: their first compile ~25 ms, never in a tap). */
   warm?: () => void;
 }): IslandEyes {
-  const fp: FirstPerson = firstPerson({ near: EYE_NEAR, lookAt: LOOK_AHEAD });
+  const fp: FirstPerson = firstPerson({ near: EYE_NEAR, lookAt: LOOK_AHEAD, pitch: EYE_PITCH });
   const anchor = headAnchor(), eye = new Vector3(), guess = new Vector3(), target = new Vector3(), tmp = new Vector3();
   const r0 = bendU.uBendR.value;
   /** The camera was taken this frame or the last (put back once the glide is out). */

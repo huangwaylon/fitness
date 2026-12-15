@@ -59,8 +59,18 @@ function byDepth(w: World3, list: Tap3[]): Tap3[] {
  *  (u: a canopy's or a building's own depth across it). */
 const DEPTH_SLACK = (d: number) => 60 + 0.3 * d;
 /** At my eyes, the nearest a thing's tap area is (u from the eye): nearer, it's a wall across the view, no target (a
- *  building's body excepted: its door is tapped from in front of it). */
+ *  building's body excepted: its door is tapped from in front of it); a thing within reach excepted. */
 const EYES_NEAR = 40;
+/** At my eyes, within reach (u on the ground, my feet to the thing's nearest point: two tiles): what I'd act on, never
+ *  dropped as too near or too big on screen (the one right in front was, and the tap went to what's behind it). */
+export const REACH = 60;
+/** How far tap area `t` (not a building's body) is from my feet on the ground (u: its middle less half its width). */
+function reachOf(w: World3, t: Tap3): number {
+  const f = w.three?.mine?.();
+  if (!f) return Infinity;
+  const live = t.live?.(), x = live ? live[0] : t.x, z = live ? live[1] : t.z;
+  return Math.max(0, Math.hypot(x - f[0], z - f[1]) - (t.r - t.l) / 2);
+}
 
 export function areaOf(w: World3, t: Tap3): Area | null {
   const p = w.three, v = w.view;
@@ -68,8 +78,8 @@ export function areaOf(w: World3, t: Tap3): Area | null {
   if (t.body) return bodyOf(w, t);
   const live = t.live?.(), x = live ? live[0] : t.x, z = live ? live[1] : t.z, lift = live?.[2] ?? t.lift ?? 0;
   const q = p.at(x, z, lift, Q), h = t.h ?? 80;
-  const eyes = !!p.eyes?.();
-  if (eyes && q.depth < EYES_NEAR) return null;
+  const eyes = !!p.eyes?.(), far = eyes && reachOf(w, t) > REACH;
+  if (far && q.depth < EYES_NEAR) return null;
   if (q.sy - (h + lift) * q.k > v.vh + 40 || q.sy < -60 || q.sx < -400 || q.sx > v.vw + 400) return null;
   if (!q.visible && !p.at(x, z, lift + h, TOP).visible) return null;
   const k = q.k, ky = t.model ? q.k * q.up : q.k, sx = q.sx + v.left, sy = q.sy + v.top;
@@ -85,8 +95,8 @@ export function areaOf(w: World3, t: Tap3): Area | null {
     if (r - l < mw) [l, r] = [(l + r - mw) / 2, (l + r + mw) / 2];
     if (b - tp < mh) [tp, b] = how === 'mid' ? [(tp + b - mh) / 2, (tp + b + mh) / 2] : [b - mh, b];
   }
-  // (at my eyes, one bigger than the screen is in the way, not a target)
-  if (eyes && (r - l > v.vw || b - tp > v.vh)) return null;
+  // (at my eyes, one out of reach bigger than the screen is in the way, not a target)
+  if (far && (r - l > v.vw || b - tp > v.vh)) return null;
   const c = t.clip;
   const rd = t.round ?? [0, 0], px = t.radius === undefined ? null : Math.min(t.radius, (r - l) / 2, (b - tp) / 2);
   return {

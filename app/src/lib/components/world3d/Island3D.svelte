@@ -981,7 +981,7 @@
     fitEnds(e);
     e.go(start ?? e.limits().min);
     const proj: Proj3 = {
-      at: (x, z, lift, out) => e.at(x, z, lift, out), outline: (id) => e.outline(id), ground: (sx, sy) => e.groundAt(sx, sy), feet: (x, z) => feetOf(x, z), blocks: blocksNow, over: overOf, height: heightOf, horizon: () => e.horizon(), eyes: () => (eyes?.blend() ?? 0) > 0.5, depthAt: (sx, sy) => e.depthAt(sx, sy),
+      at: (x, z, lift, out) => e.at(x, z, lift, out), outline: (id) => e.outline(id), ground: (sx, sy) => e.groundAt(sx, sy), feet: (x, z) => feetOf(x, z), blocks: blocksNow, over: overOf, height: heightOf, horizon: () => e.horizon(), eyes: () => (eyes?.blend() ?? 0) > 0.5, mine: () => livePos('mine'), depthAt: (sx, sy) => e.depthAt(sx, sy),
       rev: () => e.rev(), rushing: () => e.rushing(), kick: () => e.kick(false), idle: () => e.idle(), paused: () => e.isPaused(),
       // (the board's focus at my eyes: they ease out for it and back after, the setting left as it is)
       focus: (f, ms) => ((focusAt = { x: f.x, z: f.z }), eyes?.on && ((eyesOut = true), eyes.set(false, performance.now())), e.frame(f, ms)),

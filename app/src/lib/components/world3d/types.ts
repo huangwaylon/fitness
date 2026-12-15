@@ -26,6 +26,8 @@ export interface Proj3 {
   horizon(): number;
   /** At my eyes (the island's first person, past half its glide): what's tapped goes by its depth, mine is no target. */
   eyes?(): boolean;
+  /** My villager's feet (world x, z): where reach is measured from at my eyes (pick3d REACH). */
+  mine?(): readonly [number, number] | null;
   /** The view depth (u) of what's drawn at canvas px (sx, sy): Infinity where nothing is (the sky), null where it can't
    *  tell (nothing drawn). */
   depthAt?(sx: number, sy: number): number | null;

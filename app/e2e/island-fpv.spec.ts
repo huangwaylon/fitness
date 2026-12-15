@@ -127,3 +127,40 @@ test('the say picker’s row switches it (kept on this phone); in by the tent’
   await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()!.mix)).toBe(0);
   expect(await page.evaluate(() => localStorage.getItem('island.fpv2'))).toBe('0');
 });
+
+test('at my eyes a thing within reach is what a tap on it gets: a tree, the partner, a flower, a tile off', async ({ page }) => {
+  await page.goto('?demo&fpv=1');
+  await islandUp(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()?.inside ?? false)).toBe(true);
+  type Free = { free(x: number, z: number): boolean; put(x: number, z: number): void };
+  const box = (await page.locator('[data-w3d]').boundingBox())!, c = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  /** My villager put `d` u (feet to its middle) from (x, z) on open ground, the eyes settled there and turned to it at
+   *  `y` (the head eased there): what a tap at the screen's middle gets. */
+  const lookFrom = async (x: number, z: number, d: number, y: number, want: { kind: string; id: string }) => {
+    const at = await page.evaluate(([x, z, d]) => {
+      const w = (window as unknown as { __world: Free }).__world;
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+        if (w.free(px, pz)) return (w.put(px, pz), [px, pz]);
+      }
+      return null;
+    }, [x, z, d] as const);
+    expect(at).not.toBeNull();
+    await expect.poll(() => page.evaluate(([px, pz]) => {
+      const e = (window as unknown as W).__world3d.fpv()!.eye;
+      return Math.hypot(e[0] - px, -e[2] - pz) < 20;
+    }, at!)).toBe(true);
+    await page.evaluate(([x, z, y]) => (window as unknown as { __world3d: Hooks }).__world3d.fpvAim(x, z, y), [x, z, y] as const);
+    await expect.poll(() => page.evaluate(([cx, cy]) => (window as unknown as { __world3d: Hooks }).__world3d.pick(cx, cy), c), { message: `a tap on ${want.kind} ${want.id}` }).toMatchObject(want);
+  };
+  const g = await geo(page), tree = g.SCENERY.find((s) => s.kind === 'oak')!;
+  await lookFrom(tree.x, tree.z, 32, 40, { kind: 'tree', id: tree.id });
+  const [px, pz] = await page.evaluate(() => (window as unknown as WW).__world.partner());
+  await lookFrom(px, pz, 30, 40, { kind: 'villager', id: 'partner' });
+  // (a flower with open ground a tile from its clump's edge: free() keeps clear of the flowers' own areas)
+  const fl = (await page.evaluate((fls) => {
+    const w = (window as unknown as { __world: Free }).__world;
+    return fls.find((f) => Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2).some((a) => w.free(f.x + Math.sin(a) * 36, f.z + Math.cos(a) * 36)));
+  }, g.FLOWERS))!;
+  await lookFrom(fl.x, fl.z, 36, 0, { kind: 'flower', id: fl.id });
+});

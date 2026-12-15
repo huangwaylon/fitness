@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { World } from '../island/camera.svelte.ts';
 import type { Proj3 } from './types.ts';
-import { areaOf, boxTaps, controlTaps, onArea, pickTaps, tapsNow } from './pick3d.ts';
+import { REACH, areaOf, boxTaps, controlTaps, onArea, pickTaps, tapsNow } from './pick3d.ts';
 import { tap, type Tap3 } from './things3.ts';
 import type { At } from './engine.ts';
 
@@ -92,10 +92,10 @@ describe('pick3d', () => {
 
 describe('pick3d at my eyes (the island’s first person)', () => {
   /** The flat camera at my eyes: a point's depth its z, the surface under a tap `surface` (a function of the px). */
-  const eyes = (surface: (x: number, y: number) => number | null) => {
+  const eyes = (surface: (x: number, y: number) => number | null, feet: readonly [number, number] | null = null) => {
     const w = new World();
     w.fit(390, 844);
-    w.useThree({ ...flat(), at: (x, z, lift, out) => Object.assign(out ?? ({} as At), { sx: x, sy: 600 - 2 * lift, k: 2, up: 0.5, ground: 1, depth: z, visible: z > 1 }), eyes: () => true, depthAt: surface });
+    w.useThree({ ...flat(), at: (x, z, lift, out) => Object.assign(out ?? ({} as At), { sx: x, sy: 600 - 2 * lift, k: 2, up: 0.5, ground: 1, depth: z, visible: z > 1 }), eyes: () => true, mine: () => feet, depthAt: surface });
     w.step(0);
     return w;
   };
@@ -106,6 +106,19 @@ describe('pick3d at my eyes (the island’s first person)', () => {
     expect(pickTaps(w, mine(w), 100, 580)?.id).toBe('there');
     expect(areaOf(w, at(100, 20))).toBeNull();
     expect(areaOf(w, at(300, 200, { l: -200, r: 200 }))).toBeNull();
+  });
+  it('within reach (REACH u from my feet to its nearest point) neither too near nor too big: the one I meant', () => {
+    const w = eyes(() => null, [100, 0]);
+    expect(areaOf(w, at(100, 20))).not.toBeNull();
+    expect(areaOf(w, at(100, 20, { l: -300, r: 300 }))).not.toBeNull();
+    // (its middle 95 u off, half its width 40: its edge 55 off, in reach; 114 off: its edge 74, out, too near the eye)
+    expect(areaOf(w, at(190, 30, { l: -40, r: 40 }))).not.toBeNull();
+    expect(areaOf(w, at(210, 30, { l: -40, r: 40 }))).toBeNull();
+    // (out of reach: too near the eye, or taller than the screen)
+    const far = eyes(() => null, [100, -REACH - 31]);
+    expect(areaOf(far, at(100, 30))).toBeNull();
+    expect(areaOf(far, at(100, 100, { t: 1000 }))).toBeNull();
+    expect(areaOf(far, at(100, 100))).not.toBeNull();
   });
   it('of the areas under the finger, the one at the surface’s depth there; none on the ground behind them or the sky', () => {
     tap(eyes(() => null), [])();
