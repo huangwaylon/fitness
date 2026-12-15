@@ -127,6 +127,13 @@ jobs:
           files=$(node "$(git rev-parse --show-toplevel)/relay/scripts/bundled.ts")
           # shellcheck disable=SC2086
           if ! git diff --quiet HEAD origin/main -- . $files; then echo "::notice::main changed the Worker since: its own run deploys"; exit 0; fi
+          # (a push whose Worker and bundled files are the live one's commit's: nothing to deploy, a contract change elsewhere;
+          # a dispatch always deploys)
+          live=$(curl -fsS --max-time 10 https://its-bot.island-fund-relay.workers.dev/health | jq -r .sha 2>/dev/null || true)
+          # shellcheck disable=SC2086
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$live" ] && git cat-file -e "$live^{commit}" 2>/dev/null && git diff --quiet "$live" HEAD -- . $files; then
+            echo "::notice::the live Worker ($live) bundles the same files: not redeployed" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
           npm run deploy
           for _ in 1 2 3 4 5 6; do
             got=$(curl -fsS --max-time 10 https://its-bot.island-fund-relay.workers.dev/health | jq -r .sha 2>/dev/null || true)
