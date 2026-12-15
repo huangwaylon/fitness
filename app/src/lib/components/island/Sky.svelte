@@ -7,6 +7,8 @@
   // container named `sky`. Two layers in the stage (IslandScene): `sky`, the gradient, the bank and the clouds;
   // `lights`, the sun or moon and the stars over it, high in the band (above the time-of-day tint's reach); both behind
   // every world thing. (The balloon present flies over the island in 3D: balloon.svelte.ts.)
+  // In first person the sky is a skybox's (SkyEyes.svelte, its own chunk, over each layer: IslandScene): these sun,
+  // moon, stars and clouds fade out as the eyes come in (`fade`).
   import Clouds from './Clouds.svelte';
   import { holdLoop } from './clouds.ts';
   import type { Tod } from '#lib/world/scene.ts';
@@ -18,8 +20,11 @@
     /** Its height (px: the camera's horizon and a little), on its own box: as a custom property on the scene it
      *  restyled every node under it each frame a pinch moved the horizon. */
     h: number;
+    /** How much of the sun, moon, stars and clouds is drawn as the first person's eyes come in (1 … 0), null: all
+     *  (third person). */
+    fade?: number | null;
   }
-  let { tod, layer = 'sky', h }: Props = $props();
+  let { tod, layer = 'sky', h, fade = null }: Props = $props();
   const uid = $props.id();
   const night = $derived(tod === 'night');
   const low = $derived(tod === 'dawn' || tod === 'dusk');
@@ -31,7 +36,7 @@
 
 {#if layer === 'lights'}
 <div class="sky lights" aria-hidden="true" style:--sky-h="{h}px">
-  <div class="band">
+  <div class="band" style:--sky-fade={fade}>
     {#if night}
       {#each STARS as [x, y], i (i)}
         <svg class="star" class:still={i !== 2 && i !== 7} {@attach i === 2 || i === 7 ? holdLoop : undefined} viewBox="0 0 24 24" style:left="{x}%" style:top="{y}%" style:width="{6 + (i % 3) * 2}px"
@@ -49,7 +54,7 @@
 </div>
 {:else}
 <div class="sky" aria-hidden="true" style:--sky-h="{h}px">
-  <div class="band">
+  <div class="band" style:--sky-fade={fade}>
     <!-- NH's distant cloud bank resting on the horizon (static): fills the low sky on tall phones -->
     <svg class="bank" viewBox="0 0 400 40" preserveAspectRatio="none">
       <defs>
@@ -72,6 +77,7 @@
   }
   /* the lights: the sun or moon and the stars, over the sky and behind every world thing */
   .sky.lights { background: none; pointer-events: none; }
+  .sky.lights .band { opacity: var(--sky-fade, 1); }
   .bank {
     position: absolute; left: 0; bottom: -8px; width: 100%; height: clamp(16px, 18cqh, 54px);
     opacity: calc(.9 * var(--cloud-op, 1)); pointer-events: none;

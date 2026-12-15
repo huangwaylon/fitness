@@ -28,6 +28,7 @@
   import { ui } from '#lib/ui-state/ui.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import Sky from './Sky.svelte';
+  import type { EyesSky } from './skyDirs.ts';
   import FruitTree from './FruitTree.svelte';
   import { useFlowers } from './flowers.svelte.ts';
   import Particles from './Particles.svelte';
@@ -180,7 +181,7 @@
   // before it draws, the island answering no tap until it does), so out of the first load (scripts/load-budget.ts).
   const sceneTapsC = lazyComponent(() => import('./SceneTaps.svelte')), talkC = lazyComponent(() => import('./Talk.svelte'));
   const saysC = lazyComponent(() => import('./Says.svelte')), boardC = lazyComponent(() => import('../board/Board.svelte'));
-  const sayPickerC = lazyComponent(() => import('./SayPicker.svelte'));
+  const sayPickerC = lazyComponent(() => import('./SayPicker.svelte')), skyEyesC = lazyComponent(() => import('./SkyEyes.svelte'));
   const SceneTapsC = $derived(sceneTapsC.get(true)), TalkC = $derived(talkC.get(true)), SaysC = $derived(saysC.get(true));
   const BoardC = $derived(boardC.get(true)), SayPickerC = $derived(sayPickerC.get(true));
   let island3d = $state<{ go(z: number, k?: number): void; limits(): { min: number; max: number } }>();
@@ -347,6 +348,13 @@
   });
   let scroller = $state<HTMLElement>();
   let vh = $state(844), horizonPx = $state(135);
+  /** The eyes' view (first person: Island3D's oneyes), null in third person (and with no 3D island
+   *  mounted: it says nothing as it goes); the sky's skybox and the fireworks follow it (SkyEyes, Fireworks). */
+  let eyesView = $state.raw<EyesSky | null>(null);
+  $effect(() => {
+    if (!(up3d && Island3DC && sceneEl)) eyesView = null;
+  });
+  const SkyEyesC = $derived(skyEyesC.get(!!eyesView));
 
   // Where each villager lives (the director walks them from there and back; design.md "Walking").
   // svelte-ignore state_referenced_locally
@@ -993,19 +1001,22 @@
   {/if}
   <!-- every catch's plate: a stack at the bottom centre, outside the viewport (the newest at the bottom) -->
   <CatchStack scene={sceneEl} />
-  {#if FireworksC}<FireworksC bind:this={fireworks} enabled={() => !covered && !life.hidden} forced={life.devFireworks || wedding.fireworks} {allMet} {cheer} horizon={horizonPx} />{/if}
+  {#if FireworksC}<FireworksC bind:this={fireworks} enabled={() => !covered && !life.hidden} forced={life.devFireworks || wedding.fireworks} {allMet} {cheer} horizon={horizonPx} eyes={eyesView} />{/if}
 
   <div class="scroller" bind:this={scroller}>
     <div class="stage" data-exact-taps style:height="{vh}px">
       <!-- the sky is the stage's backdrop, behind the 3D island and every world thing (a tree top rising over the horizon
            stands in front of the sun or moon); the sun or moon and the stars sit high in the sky -->
-      <Sky {tod} h={horizonPx + 6} />
-      <Sky {tod} layer="lights" h={horizonPx + 6} />
+      <!-- (in first person a skybox's over each: SkyEyes, its own chunk) -->
+      <Sky {tod} h={horizonPx + 6} fade={eyesView && 1 - eyesView.mix} />
+      {#if SkyEyesC && eyesView}<SkyEyesC layer="sky" {tod} eyes={eyesView} />{/if}
+      <Sky {tod} layer="lights" h={horizonPx + 6} fade={eyesView && 1 - eyesView.mix} />
+      {#if SkyEyesC && eyesView}<SkyEyesC layer="lights" {tod} eyes={eyesView} />{/if}
       {#if WeatherC}<WeatherC where="sky" skyH={horizonPx + 6} />{/if}
       {#if up3d && Island3DC && sceneEl}
         <Island3DC bind:this={island3d} {world} scene={sceneEl} {season} {foliage} {month} date={today} {tod} spooky={nhEvent?.id === 'halloween' && nhEvent.night} scenery={scenery3} pieces={pieces3} {hybrid} floating={ev.cherry ? 'petal' : ev.maple ? 'maple' : null}
           wet={wetNow().a} cast={cast3} enabled={() => !covered && !life.hidden}
-          start={start3} onscroll={onScroll} onhorizon={(px) => (horizonPx = px)} onfail={() => ((failed3 = true), releaseWorker())} onready={() => (measure(), islandIn())} />
+          start={start3} onscroll={onScroll} onhorizon={(px) => (horizonPx = px)} oneyes={(v) => (eyesView = v)} onfail={() => ((failed3 = true), releaseWorker())} onready={() => (measure(), islandIn())} />
       {:else if failed3}
         <!-- no WebGL (never on the users' iPhones): a line instead of the island; the rest of the app works as ever -->
         <div class="no3d" role="status" data-no3d><p>{t('island.no3d')}</p><p class="sub">{t('island.no3dSub')}</p></div>

@@ -21,6 +21,16 @@ const STEP_MS = 100;
 /** A loop without its animations yet is looked for at most this often (ms): getAnimations() flushes the style. */
 const ASK_MS = 500;
 let setAt = -Infinity, askedAt = -Infinity;
+/** Called at each cloud step (the first person's strip drifts with it: SkyEyes.svelte), null: none. */
+let cloudStep: ((t: number) => void) | null = null;
+export const onCloudStep = (fn: ((t: number) => void) | null): void => void (cloudStep = fn);
+
+/** The sky's two clouds (Clouds.svelte; the first person's strip draws them again: SkyEyes.svelte): the viewBox's
+ *  size, the drift (s), opacity and phase, and the lobes (x, y, r) on the elliptical base. */
+export const CLOUD_SHAPES: { id: string; w: number; h: number; dur: number; op: number; delay: number; circles: number[][] }[] = [
+  { id: 'c1', w: 150, h: 52, dur: 140, op: 0.97, delay: 0.3, circles: [[30, 32, 17], [62, 22, 22], [98, 25, 19], [126, 34, 13]] },
+  { id: 'c2', w: 108, h: 38, dur: 100, op: 0.93, delay: 0.62, circles: [[24, 24, 13], [50, 15, 15], [76, 20, 13], [93, 27, 9]] }
+];
 
 function hold(el: Element, cloud: boolean): () => void {
   held.set(el, { anims: [], cloud });
@@ -52,7 +62,7 @@ function takeUp(el: Element, h: Held): void {
  *  ASK_MS). */
 export function stepHeld(t: number): void {
   const clouds = Math.abs(t - setAt) >= STEP_MS, ask = t - askedAt >= ASK_MS;
-  if (clouds) setAt = t;
+  if (clouds) (setAt = t), cloudStep?.(t);
   let asked = false;
   for (const [el, h] of held) {
     if (h.cloud && !clouds) continue;

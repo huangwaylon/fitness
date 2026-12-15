@@ -11,6 +11,8 @@
   // Cheap: a burst is ~20–30 sparks, each a dot with ONE transform/opacity keyframe animation (on the compositor), gone
   // after 2.7 s; at most 4 bursts at once; between bursts nothing but one timer. Paused with the scene (data-paused), and
   // no new ones while covered or hidden. In its layer's px.
+  //   In first person (`eyes`) a burst sent up there keeps the direction it opened in (skyDirs.ts, loaded with the eyes'
+  //   sky): a turn or a tilt moves it as a skybox's moon (translate and scale only, as the view changes), behind me hidden.
   //   The seasonal preview's fireworks (せってい's きせつ; `?fireworks`, dev or test mode: the e2e's hook): a show now.
   import { timers } from './timers.ts';
   import { scenePreview } from '#lib/ui-state/preview.svelte.ts';
@@ -20,6 +22,7 @@
   import { uiBoxes } from './placement.ts';
   import { sceneSfx } from './sceneTaps.ts';
   import { cue } from '#lib/sound/cues.ts';
+  import type { EyesSky } from './skyDirs.ts';
   import { PAIR_ODDS, burstPlan, burstSpot, celebrationDue, isMidnight, nextBurstMs, showAt, volley, type Shape, type Spark } from '#lib/world/fireworks.ts';
 
   interface Props {
@@ -33,8 +36,13 @@
     cheer?: () => void;
     /** The camera's horizon (px down the scene), on the band's own box (Sky.svelte's `h`). */
     horizon: number;
+    /** The first person's view (IslandScene's eyesView), null in third person. */
+    eyes?: EyesSky | null;
   }
-  let { enabled, forced = false, allMet = false, cheer, horizon }: Props = $props();
+  let { enabled, forced = false, allMet = false, cheer, horizon, eyes = null }: Props = $props();
+  let sd = $state.raw<typeof import('./skyDirs.ts') | null>(null);
+  $effect(() => void (eyes && !sd && import('./skyDirs.ts').then((m) => (sd = m))));
+  const lens = $derived(eyes && sd ? sd.lensOf(eyes) : null);
 
   const pinned = $derived(scenePreview().event === 'fireworks');
   const rand = Math.random;
@@ -44,7 +52,8 @@
   const show = $derived(forced || pinned ? 'show' : showAt(t.month, t.day, t.weekday, t.hour));
   const date = $derived(dayKey(clock));
 
-  interface Live { id: number; x: number; y: number; rad: number; rise: number; shape: Shape; sparks: Spark[] }
+  /** A burst; at the eyes, the direction it opened in and its layer's top (scene px). */
+  interface Live { id: number; x: number; y: number; rad: number; rise: number; shape: Shape; sparks: Spark[]; dir?: { az: number; el: number }; off?: number }
   let bursts = $state<Live[]>([]);
   let band = $state<HTMLElement>();
   let seq = 0;
@@ -66,7 +75,9 @@
     if (!spot) return false;
     const plan = burstPlan(rand);
     const id = ++seq;
-    bursts = [...bursts.slice(-3), { id, ...spot, rise: b.height - spot.y, shape: plan.shape, sparks: plan.sparks }];
+    // (at the eyes: the spot as a direction; the layer's top read with its box, laid out already)
+    const off = lens ? el.offsetTop : 0, dir = lens && sd ? sd.dirAt(lens, spot.x, spot.y + off) : undefined;
+    bursts = [...bursts.slice(-3), { id, ...spot, rise: b.height - spot.y, shape: plan.shape, sparks: plan.sparks, dir, off }];
     sceneSfx('launch');
     later(() => {
       sceneSfx('firework');
@@ -116,6 +127,13 @@
     });
   });
 
+  /** At the eyes, a burst's move from where it opened to its direction's place now (and whether it's in view). */
+  const moved = (b: Live) => {
+    if (!lens || !sd || !b.dir) return null;
+    const p = sd.place(lens, b.dir, { x: 0, y: 0, on: false }, b.rad * lens.s);
+    return { t: `${(p.x - b.x).toFixed(1)}px ${(p.y - b.off! - b.y).toFixed(1)}px`, on: p.on };
+  };
+
   /** A tap in the sky (client px) during a show: one more burst there. True when it went up. */
   export function tap(px: number, py: number): boolean {
     return !!show && enabled() && launch({ x: px, y: py });
@@ -124,7 +142,9 @@
 
 <div class="fireworks" bind:this={band} aria-hidden="true" style:--horizon-y="{horizon}px">
   {#each bursts as b (b.id)}
-    <span class="burst {b.shape}" data-firework={b.shape} style:left="{b.x}px" style:top="{b.y}px" style:--rad={b.rad} style:--rise="{b.rise}px">
+    {@const m = moved(b)}
+    <span class="burst {b.shape}" data-firework={b.shape} style:left="{b.x}px" style:top="{b.y}px" style:--rad={b.rad} style:--rise="{b.rise}px"
+      style:translate={m?.t} style:scale={m && lens?.s.toFixed(3)} style:visibility={m && !m.on ? 'hidden' : undefined}>
       <b class="shell"></b>
       <i class="flash"></i>
       {#each b.sparks as s, k (k)}<i class="spark" style:--x={s.x} style:--y={s.y} style:--c={s.c}></i>{/each}

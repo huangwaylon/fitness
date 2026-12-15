@@ -379,6 +379,9 @@ nothing but nod the resting knob; the sun, the moon, the clouds and my line's re
 where it began; the look's slop at the eyes is the rooms' 10 px. Walks told to the other phones every 600 ms or on a
 turn past 25° (400 ms apart) and where it stops; the partner away, only the stop. A one-time hint (`island.stickHint`):
 「ひだりで あるく」 under the ghost, 「ドラッグで みまわす」 at the right, each gone on its first use, both after 8 s.
+The sky at the eyes is a skybox's (`island/skyDirs.ts`, `SkyEyes.svelte`, lazy; third person's fades out): the sun east
+at dawn, south at noon, west at dusk; the moon south-east; stars and clouds repeat every 120°; a firework keeps the
+direction it opened in; translate and scale, only as the view changes.
 
 ### The shop
 `shop/`, `contract/shop.ts` (`npm run shop:prices`): タヌキ商店, money かいがら, never ベル
