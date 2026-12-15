@@ -18,11 +18,12 @@
 //   Its parts: island3.ts (its shapes), project.ts (world ↔ screen), cull.ts (what's in view), hold.ts (what's new made
 //   ready ahead), look.ts (the time of day), sceneChecks.ts (the test hooks' checks).
 // Plain TS; world3d/Island3D.svelte drives it.
-import { Box3, Color, DirectionalLight, Fog, HemisphereLight, MeshDepthMaterial, NearestFilter, PerspectiveCamera, RGBADepthPacking, Scene, Sphere, Texture, Vector4, WebGLRenderTarget, PCFSoftShadowMap, type Material, type Mesh, type Object3D, type WebGLRenderer } from 'three';
+import { Box3, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, MeshDepthMaterial, NearestFilter, PerspectiveCamera, PlaneGeometry, RGBADepthPacking, Scene, Sphere, Texture, Vector4, WebGLRenderTarget, PCFSoftShadowMap, type Material, type Object3D, type WebGLRenderer } from 'three';
 import { perspectiveDepthToViewZ, surfaceOf, unpackRGBAToDepth } from './depthPack.ts';
 import { cubicInOut, cubicOut } from '#lib/math.ts';
 import { bend, bendTree, bendU } from './bend.ts';
 import { waterFog } from './water.ts';
+import { DEEP_Y } from '#lib/layout/height.ts';
 import { createThings } from './things.ts';
 import { shadowBox, sunOn, type ShadowBox } from './shadowBox.ts';
 import { FOV, NEAR, PIVOT_DROP, VIEW_W, ZOOM, backAt, backFor, endsAt, liftProfile, type ZoomEnds, stretchZoom, zoomOutOf, cullBands, dropPivot, focalOf, haze, pitchAt, pose } from './islandCam.ts';
@@ -67,6 +68,8 @@ const LEAN = 0.42;
  *  MOVING_SHADOW_MS (a crawling bug's speck, a thing at the view's edge: 13 of a pinch's 18 redraws a second), the
  *  rest's in their frame. */
 const REST_SHADOW_MS = 250, SLOW_SHADOW_MS = 66, MOVING_SHADOW_MS = 200;
+/** The horizon sea's half width (u: islandEyes EYE_FAR's reach; past it a gap under the horizon of 66 / this, 0.04°). */
+const HORIZON_SEA_U = 90_000;
 /** A fling faster than this (px/ms) rushes (Island3['rushing']): a touch on it only stops it, as iOS's scroll. */
 const RUSH_V = 0.1;
 /** The flourishes' warm-up waits this long after the last held-back batch was drawn (ms): its programs' first uses
@@ -186,6 +189,18 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     return d >= 0.9999 ? Infinity : -perspectiveDepthToViewZ(d, camera.near, camera.far);
   }
   const pickV = new Vector4();
+  /** At the eyes, the sea out to the horizon: one plane under the island's water, wider than any view, past the haze's
+   *  end everywhere it shows (the sky's horizon colour), so the sea meets the sky level all round, never the island's
+   *  sea's edge (a band under the sky, slanted seen across its corner). Made with the eyes' first switch. */
+  let horizonSea: Mesh | null = null;
+  function makeHorizonSea(): Mesh {
+    const m = new Mesh(new PlaneGeometry(HORIZON_SEA_U * 2, HORIZON_SEA_U * 2).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffffff }));
+    m.position.y = DEEP_Y - 2;
+    m.renderOrder = -2;
+    m.frustumCulled = false;
+    m.visible = false;
+    return m;
+  }
   /** The world point (x, z: the island's) of what's drawn at canvas px (sx, sy), by its depth there: 'sky' where nothing
    *  is, null where it can't tell (nothing drawn). */
   function surfaceAt(sx: number, sy: number): { x: number; z: number } | 'sky' | null {
@@ -230,8 +245,9 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     bendU.uBendZ.value = -camZ;
     haze(fog, camera, camZ);
     eyesView = eyes ? eyes.aim(camera, fog, camZ, camX) : null;
+    if (horizonSea) horizonSea.visible = !!eyesView;
     if (eyesView) things.camera(camera.quaternion);
-    waterFog(fog);
+    waterFog(fog, eyesView?.k ?? 0);
     lampFog.near.value = fog.near;
     lampFog.far.value = fog.far;
     // the shadow's box follows the pivot (shadowBox.ts): the map redraws only when it moves on, mid-gesture less
@@ -833,6 +849,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     setEyes(h) {
       eyes = h;
       if (!h) eyesView = null;
+      if (h && !horizonSea) scene.add((horizonSea = makeHorizonSea()));
       aim();
       kick();
     },

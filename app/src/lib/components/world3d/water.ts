@@ -10,9 +10,14 @@ export const waterU = {
   uFogFar: { value: 3000 }
 };
 
-/** The water's fog follows the scene's. */
-export function waterFog(f: Fog) {
+const shown = new Color();
+/** The water's fog follows the scene's. Its shaders write their colour as it is (no linear-to-sRGB step), so the fog's
+ *  linear colour reads darker there than on the scene's own materials: the island's far haze, kept as it looks; at the
+ *  eyes (`eyes`, their blend) eased to the colour as the scene shows it, so the sea's far edge is the sky's horizon colour
+ *  as the horizon sea and the sky are (no band where they meet). */
+export function waterFog(f: Fog, eyes = 0) {
   waterU.uFog.value.copy(f.color);
+  if (eyes > 0) waterU.uFog.value.lerp(shown.copy(f.color).convertLinearToSRGB(), eyes);
   waterU.uFogNear.value = f.near;
   waterU.uFogFar.value = f.far;
 }

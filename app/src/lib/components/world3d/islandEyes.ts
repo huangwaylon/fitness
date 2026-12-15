@@ -17,6 +17,9 @@ export const FOG_NEAR = 520, FOG_FAR = 1300;
 /** The near plane at the eyes and how far ahead the glide looks (u: a villager is 80); the eyes over the feet with no
  *  model posed there. */
 const EYE_NEAR = 3, LOOK_AHEAD = 90, EYE_H = 66;
+/** The far plane at the eyes (u): the horizon sea (engine.ts) drawn out to where its gap under the horizon is under a
+ *  pixel. */
+const EYE_FAR = 100_000;
 /** The head's tilt as the eyes come on (radians, down −): the ground in view from ~43 u, what's within reach (pick3d
  *  REACH) on screen (the rooms' −12° shows it from ~62 u: all of it below the screen). */
 export const EYE_PITCH = (-22 * Math.PI) / 180;
@@ -76,7 +79,7 @@ export function createIslandEyes(o: {
   const anchor = headAnchor(), eye = new Vector3(), guess = new Vector3(), target = new Vector3(), tmp = new Vector3();
   const r0 = bendU.uBendR.value;
   /** The camera was taken this frame or the last (put back once the glide is out). */
-  let applied = false, hidden = false, followed = NaN, width = 390, height = 844, warmed = false, drawnFov = FOV;
+  let applied = false, hidden = false, followed = NaN, width = 390, height = 844, warmed = false, drawnFov = FOV, far0 = 0;
   const view: EyesView = { pivot: 0, z: 0, far: FOG_FAR, inside: false, horizon: 0, k: 0 };
 
   function eyeNow(t: number): Vector3 | null {
@@ -128,6 +131,7 @@ export function createIslandEyes(o: {
           applied = false;
           camera.fov = FOV;
           camera.near = NEAR;
+          camera.far = far0;
           camera.updateProjectionMatrix();
           bendU.uBendR.value = r0;
           showBody(true);
@@ -135,8 +139,11 @@ export function createIslandEyes(o: {
         }
         return null;
       }
+      if (!applied) far0 = camera.far;
       applied = true;
       const k = hermite(fp.mix);
+      // (out to the horizon sea as it comes: apply() updates the projection)
+      camera.far = far0 + (EYE_FAR - far0) * k;
       // (the island's camera looks at its pivot: (camX, 0, three's −camZ))
       fp.apply(camera, FOV, NEAR, target.set(camX, 0, -camZ));
       drawnFov = camera.fov;
