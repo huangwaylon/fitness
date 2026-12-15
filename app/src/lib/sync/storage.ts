@@ -155,11 +155,13 @@ export const DEVICE = {
   farmHint: 'island.farmHint',
   /** localStorage: `1`: this phone showed しずえ's snowball line (the first snowy day: once; routes/+page.svelte). */
   snowHint: 'island.snowHint',
-  /** localStorage: `1` | `0`: the first-person view, the island's and every building's (ui-state/firstPerson.svelte.ts; off
-   *  by default; `island.fpv` till 12-15, reset to off once: firstPerson's OLD_FPV). */
+  /** localStorage: `1` | `0`: the rooms' and the museum's first-person view (ui-state/firstPerson.svelte.ts; off by
+   *  default; `island.fpv` till 12-15, reset to off once: firstPerson's OLD_FPV). */
   fpv: 'island.fpv2',
-  /** localStorage: `1`: this phone showed the island stick's 「ひだりで あるく・みぎで みまわす」 (its first time at the eyes:
-   *  once; island/stick.ts). */
+  /** localStorage: `1` | `0`: the island's stick, the say picker's 「スティックで あるく」 (ui-state/stick.svelte.ts; off by
+   *  default). */
+  stick: 'island.stick',
+  /** localStorage: `1`: this phone showed the stick's 「ひだりで あるく」 (its first time on: once; island/stick.ts). */
   stickHint: 'island.stickHint',
   /** localStorage: the first person's lens (vertical degrees, 50–130: a pinch at the eyes; rooms/lens.svelte.ts). */
   fpvFov: 'island.fpvFov',

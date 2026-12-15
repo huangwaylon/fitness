@@ -33,7 +33,7 @@ export interface Cam {
 /** A second finger this soon after the first makes the gesture a pinch from its start (the first's scroll undone). */
 const PINCH_JOIN_MS = 220;
 
-export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => boolean; top: () => number; left?: () => number; hold?: (x: number, y: number) => Hold | null; claim?: (e: PointerEvent) => boolean; slop?: () => number }): () => void {
+export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => boolean; top: () => number; left?: () => number; hold?: (x: number, y: number) => Hold | null; claim?: (e: PointerEvent) => boolean }): () => void {
   const pts = new Map<number, { x: number; y: number }>();
   let mode: 'none' | 'tap' | 'pan' | 'pinch' | 'held' = 'none';
   /** The hold under way: its timers. */
@@ -115,7 +115,7 @@ export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => bo
       return;
     }
     if (mode === 'tap') {
-      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < (o.slop?.() ?? ISLAND_SLOP)) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < ISLAND_SLOP) return;
       unhold();
       mode = 'pan';
       // (from where the finger is now: no jump by the slop)

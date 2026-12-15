@@ -18,15 +18,13 @@
 //   Its parts: island3.ts (its shapes), project.ts (world ↔ screen), cull.ts (what's in view), hold.ts (what's new made
 //   ready ahead), look.ts (the time of day), sceneChecks.ts (the test hooks' checks).
 // Plain TS; world3d/Island3D.svelte drives it.
-import { Box3, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, MeshDepthMaterial, NearestFilter, PerspectiveCamera, PlaneGeometry, RGBADepthPacking, Scene, Sphere, Texture, Vector4, WebGLRenderTarget, PCFSoftShadowMap, type Material, type Object3D, type WebGLRenderer } from 'three';
-import { perspectiveDepthToViewZ, surfaceOf, unpackRGBAToDepth } from './depthPack.ts';
+import { Box3, DirectionalLight, Fog, HemisphereLight, NearestFilter, PerspectiveCamera, Scene, Sphere, Texture, WebGLRenderTarget, PCFSoftShadowMap, type Material, type Mesh, type Object3D, type WebGLRenderer } from 'three';
 import { cubicInOut, cubicOut } from '#lib/math.ts';
-import { bend, bendTree, bendU } from './bend.ts';
+import { bendTree, bendU } from './bend.ts';
 import { waterFog } from './water.ts';
-import { DEEP_Y } from '#lib/layout/height.ts';
 import { createThings } from './things.ts';
 import { shadowBox, sunOn, type ShadowBox } from './shadowBox.ts';
-import { FOV, NEAR, PIVOT_DROP, VIEW_W, ZOOM, backAt, backFor, endsAt, liftProfile, type ZoomEnds, stretchZoom, zoomOutOf, cullBands, dropPivot, focalOf, haze, pitchAt, pose } from './islandCam.ts';
+import { FOV, PIVOT_DROP, VIEW_W, ZOOM, backAt, backFor, endsAt, liftProfile, type ZoomEnds, stretchZoom, zoomOutOf, cullBands, dropPivot, focalOf, haze, pitchAt, pose } from './islandCam.ts';
 import { createCards } from './cards.ts';
 import { createEffects } from './effects.ts';
 import { createBiteMarks } from './biteMark.ts';
@@ -47,9 +45,9 @@ import { createCull } from './cull.ts';
 import { createHold } from './hold.ts';
 import { TOD, light as lightFor } from './look.ts';
 import { alphaBlends, strays } from './sceneChecks.ts';
-import type { BuiltGround, EyesHook, EyesView, Island3, Options, Tod, Want } from './island3.ts';
+import type { BuiltGround, Island3, Options, Tod, Want } from './island3.ts';
 
-export type { At, Island3, EyesHook, EyesView } from './island3.ts';
+export type { At, Island3 } from './island3.ts';
 
 /** A pinch released zoomed out past the widest goes back to it over this, eased out (the user's approved move). */
 const ZOOM_BACK_MS = 350;
@@ -68,8 +66,6 @@ const LEAN = 0.42;
  *  MOVING_SHADOW_MS (a crawling bug's speck, a thing at the view's edge: 13 of a pinch's 18 redraws a second), the
  *  rest's in their frame. */
 const REST_SHADOW_MS = 250, SLOW_SHADOW_MS = 66, MOVING_SHADOW_MS = 200;
-/** The horizon sea's half width (u: islandEyes EYE_FAR's reach; past it a gap under the horizon of 66 / this, 0.04°). */
-const HORIZON_SEA_U = 90_000;
 /** A fling faster than this (px/ms) rushes (Island3['rushing']): a touch on it only stops it, as iOS's scroll. */
 const RUSH_V = 0.1;
 /** The flourishes' warm-up waits this long after the last held-back batch was drawn (ms): its programs' first uses
@@ -105,7 +101,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   const ground = makeGround(renderer);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(FOV, 1, NEAR, 6000);
+  const camera = new PerspectiveCamera(FOV, 1, 20, 6000);
   const fog = new Fog(0xd7f0ff, 1400, 3200);
   scene.fog = fog;
   const hemi = new HemisphereLight(0xeaf6ff, 0x9ac276, 1.55);
@@ -155,59 +151,6 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   const proj = createProjection(camera, src.height, src.feet, (id, fn) => things.outlineEach(id, fn));
   const cull = createCull(camera, things, proj.bent, () => todLook, () => opts.shadows);
 
-  // ---- the surface's depth under a tap (the first person's pick: islandEyes.ts, pick3d.ts) ----
-  let pickRT: WebGLRenderTarget | null = null, pickMat: MeshDepthMaterial | null = null;
-  const pickPx = new Uint8Array(4), pickClear = new Color();
-  /** The view depth (u) of what's drawn at canvas px (sx, sy): Infinity where nothing is (the sky), null where it can't
-   *  tell (nothing drawn: the logic tier; off the canvas). The scene's depth rendered into one pixel (the camera's view
-   *  narrowed to it), on a tap only. */
-  function depthAt(sx: number, sy: number): number | null {
-    if (noDraw || sx < 0 || sy < 0 || sx >= W || sy >= H) return null;
-    pickRT ??= new WebGLRenderTarget(1, 1);
-    pickMat ??= bend(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
-    const view = camera.view ? { ...camera.view } : null, target = renderer.getRenderTarget(), alpha = renderer.getClearAlpha();
-    const over = scene.overrideMaterial, autoShadow = renderer.shadowMap.autoUpdate, needs = renderer.shadowMap.needsUpdate;
-    renderer.getClearColor(pickClear);
-    camera.setViewOffset(W, H, sx, sy, 1, 1);
-    scene.overrideMaterial = pickMat;
-    renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = false;
-    renderer.setRenderTarget(pickRT);
-    renderer.setClearColor(0xffffff, 1);
-    renderer.clear();
-    renderer.render(scene, camera);
-    renderer.readRenderTargetPixels(pickRT, 0, 0, 1, 1, pickPx);
-    renderer.setRenderTarget(target);
-    renderer.setClearColor(pickClear, alpha);
-    scene.overrideMaterial = over;
-    renderer.shadowMap.autoUpdate = autoShadow;
-    renderer.shadowMap.needsUpdate = needs;
-    if (view) camera.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX, view.offsetY, view.width, view.height);
-    else camera.clearViewOffset();
-    renderer.info.reset();
-    const d = unpackRGBAToDepth(pickV.set(pickPx[0] / 255, pickPx[1] / 255, pickPx[2] / 255, pickPx[3] / 255));
-    return d >= 0.9999 ? Infinity : -perspectiveDepthToViewZ(d, camera.near, camera.far);
-  }
-  const pickV = new Vector4();
-  /** At the eyes, the sea out to the horizon: one plane under the island's water, wider than any view, past the haze's
-   *  end everywhere it shows (the sky's horizon colour), so the sea meets the sky level all round, never the island's
-   *  sea's edge (a band under the sky, slanted seen across its corner). Made with the eyes' first switch. */
-  let horizonSea: Mesh | null = null;
-  function makeHorizonSea(): Mesh {
-    const m = new Mesh(new PlaneGeometry(HORIZON_SEA_U * 2, HORIZON_SEA_U * 2).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xffffff }));
-    m.position.y = DEEP_Y - 2;
-    m.renderOrder = -2;
-    m.frustumCulled = false;
-    m.visible = false;
-    return m;
-  }
-  /** The world point (x, z: the island's) of what's drawn at canvas px (sx, sy), by its depth there: 'sky' where nothing
-   *  is, null where it can't tell (nothing drawn). */
-  function surfaceAt(sx: number, sy: number): { x: number; z: number } | 'sky' | null {
-    const d = depthAt(sx, sy);
-    return d === null ? null : d === Infinity ? 'sky' : surfaceOf(camera, sx, sy, d, W, H);
-  }
-
   // ---- the camera ----
   /** The scroll's ends at each fitted zoom (setLimits), and at the zoom now (`lim`: again as the zoom changes, aim). */
   let ends: ZoomEnds[] = [{ k: 1, ...CAM_Z }];
@@ -217,8 +160,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   let shadowAim: ShadowBox | null = null;
   /** The camera's rev in the last frame's scene step (its DOM nodes placed for it). */
   let framedRev = -1;
-  /** The px a unit is at depth 1: the island's lens's (`focal0`), or the eyes' as they come in (the camera's lens). */
-  let W = 1, H = 1, D0 = 1500, focal = 1, focal0 = 1;
+  let W = 1, H = 1, D0 = 1500, focal = 1;
   /** The island's middle (the camera's x at the default zoom): its land's (model.ts midXOf), followed as it grows. */
   const midX = () => midXOf(ground.land);
   /** The widest zoom: the land's width and a little sea (islandCam.ts zoomOutOf), followed as it grows. */
@@ -230,24 +172,18 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   /** A focus (the bulletin board's: docs/decisions.md "The island in 3D"): the camera framing one thing, its own x,
    *  pitch, height and pivot drop, eased in (fk 0 … 1) over the finger's camera. */
   let camX = midX(), fx = camX, fy = 0, fpitch = 0, fk = 0, fdrop = 0, drop = PIVOT_DROP;
-  /** The first person (islandEyes.ts) and its view this frame (null: the island's camera). */
-  let eyes: EyesHook | null = null, eyesView: EyesView | null = null;
   function aim() {
     limNow();
     pitch = pitchAt(zoomK);
     if (fk > 0) pitch += (fpitch - pitch) * fk;
-    // (the eyes look level: the pivot's drop goes as they come in)
-    const d = (PIVOT_DROP + (fdrop - PIVOT_DROP) * fk) * (1 - (eyes?.blend() ?? 0));
+    const d = PIVOT_DROP + (fdrop - PIVOT_DROP) * fk;
     if (d !== drop) dropPivot(camera, W, H, (drop = d));
     // (backed off with the terrain's lift under the pivot, the focus's own framing taking over as it eases in)
     pose(camera, camX + (fx - camX) * fk, fy * fk, camZ, backFor(D0, zoomK, liftAt()(camZ) * (1 - fk), pitch), pitch);
     things.camera(camera.quaternion);
     bendU.uBendZ.value = -camZ;
     haze(fog, camera, camZ);
-    eyesView = eyes ? eyes.aim(camera, fog, camZ, camX) : null;
-    if (horizonSea) horizonSea.visible = !!eyesView;
-    if (eyesView) things.camera(camera.quaternion);
-    waterFog(fog, eyesView?.k ?? 0);
+    waterFog(fog);
     lampFog.near.value = fog.near;
     lampFog.far.value = fog.far;
     // the shadow's box follows the pivot (shadowBox.ts): the map redraws only when it moves on, mid-gesture less
@@ -257,8 +193,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       shadowed();
     }
     rev++;
-    focal = eyesView ? H / 2 / Math.tan((camera.fov * Math.PI) / 360) : focal0;
-    proj.sync(eyesView?.pivot ?? camZ, W, H, focal);
+    proj.sync(camZ, W, H, focal);
   }
   /** The size the drawing buffer was last given: the ResizeObserver's first call (as the island mounts) is the size
    *  createIsland gave it, and setting a canvas's width reallocates its buffer even to the same value (~70 ms at 4×
@@ -272,7 +207,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     camera.aspect = W / H;
     D0 = backAt(camera.aspect);
     dropPivot(camera, W, H, drop);
-    focal = focal0 = focalOf(H);
+    focal = focalOf(H);
     aim();
     kick();
   }
@@ -643,7 +578,6 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     // (the real time since the last frame, up to a quarter second: a slow GPU settles as soon as a fast one)
     const dt = lastFrame ? Math.min(250, t - lastFrame) : 16;
     want(stepMove(t), 'focus');
-    if (eyes?.step(t, dt)) (aim(), want(true, 'eyes'));
     // the fling: iOS's deceleration, firmer past an end
     if (!touch && (vel || velX) && !focus) {
       const step = Math.min(50, t - lastT);
@@ -692,8 +626,8 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       else want(g, 'ground');
     }
     want(lights.frame(t, camX, camZ + 110, bendU.uBendR.value, -camZ), 'lights');
-    ground.near?.(eyesView?.inside ? eyesView.z : camZ);
-    if (ground.chunks) cullBands(ground.chunks(), camZ, eyesView);
+    ground.near?.(camZ);
+    if (ground.chunks) cullBands(ground.chunks(), camZ);
     if (cull.frame(rev)) shadowed();
     // (new programs compiled ahead, what waits on them held back: before the shadow map's turn, which they join once in)
     const held = !noDraw && hold.hold();
@@ -843,16 +777,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     },
     renderer: () => renderer,
     progStats: hold.progStats,
-    at: proj.at, outline: proj.outline, groundAt, horizon: () => (eyesView ? horizon() + (eyesView.horizon - horizon()) * eyesView.k : horizon()),
-    depthAt,
-    surfaceAt,
-    setEyes(h) {
-      eyes = h;
-      if (!h) eyesView = null;
-      if (h && !horizonSea) scene.add((horizonSea = makeHorizonSea()));
-      aim();
-      kick();
-    },
+    at: proj.at, outline: proj.outline, groundAt, horizon,
     rev: () => rev,
     kick: (added = true) => kick(added),
     camStill: () => !touch && !vel && !velX && !zoomBack && !settling && !move && (framedRev === rev || paused || document.hidden),
@@ -894,8 +819,6 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     },
     dispose() {
       disposed = true;
-      pickRT?.dispose();
-      pickMat?.dispose();
       hold.dispose();
       pace.stop();
       if (wakeTimer) clearTimeout(wakeTimer);

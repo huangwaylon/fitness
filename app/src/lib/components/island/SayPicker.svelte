@@ -8,9 +8,9 @@
   // that tap only closes: it walks nobody; on the button again it only closes). It stands above the button, its right edge at the button's (inside the screen, EDGE
   // from its sides), above the keyboard while one is up; it sits outside the scroller, so focusing its field never
   // scrolls the island. Big targets (≥ 44 px), one column of thumbs.
-  // On the island its settings, the first person's switch (`eye`: one state with the rooms' eye button), are a card of
-  // their own floating 12 px over it (one stack, placed as one; hidden while the keyboard's up if both don't fit).
-  //   <SayPicker scene={el} anchor={buttonEl} onpick={(text) => …} onclose={(e) => …} eye={…} />
+  // On the island its settings, the stick's switch (`stick`: ui-state/stick, this phone's), are a card of their own
+  // floating 12 px over it (one stack, placed as one; hidden while the keyboard's up if both don't fit).
+  //   <SayPicker scene={el} anchor={buttonEl} onpick={(text) => …} onclose={(e) => …} stick={…} />
   import { flushSync, onMount } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import { cleanSay, SAY_MAX } from '#lib/contract/live-protocol.ts';
@@ -20,10 +20,9 @@
   import NavButton from '../ui/NavButton.svelte';
   import { cue } from '#lib/sound/cues.ts';
 
-  /** The island's first person in the settings card over the picker (ui-state/firstPerson.svelte.ts: one switch for
-   *  the island and every building); none in the rooms (their eye button). */
-  type Eye = { on: boolean; set(on: boolean): void };
-  let { scene, anchor, onpick, onclose, eye }: { scene: HTMLElement; anchor: Element; onpick: (text: string) => void; onclose: (e?: Event) => void; eye?: Eye } = $props();
+  /** The island's stick in the settings card over the picker (ui-state/stick.svelte.ts); none in the rooms. */
+  type Switch = { on: boolean; set(on: boolean): void };
+  let { scene, anchor, onpick, onclose, stick }: { scene: HTMLElement; anchor: Element; onpick: (text: string) => void; onclose: (e?: Event) => void; stick?: Switch } = $props();
 
   let el = $state<HTMLElement>();
   let chat = $state<HTMLElement>();
@@ -52,8 +51,8 @@
     // offsetTop + height; ui/keyboardInset.svelte.ts): the box stays above it
     const kb = readKeyboardInset(), foot = kb.height ? kb.clientTop + kb.height - 12 : Infinity;
     const top = Math.max(s.top, kb.height ? kb.clientTop : -Infinity) + 8;
-    setGone = !!eye && !!kb.height && chat.offsetHeight + setH > foot - top;
-    const h = chat.offsetHeight + (eye && !setGone ? setH : 0);
+    setGone = !!stick && !!kb.height && chat.offsetHeight + setH > foot - top;
+    const h = chat.offsetHeight + (stick && !setGone ? setH : 0);
     const y = Math.max(top + h / 2, Math.min(a.top - 8 - h / 2, foot - h / 2));
     pos = { x: x - s.left, y: y - s.top };
   }
@@ -121,18 +120,17 @@
 
 <div class="stack" class:placed={!!pos} role="dialog" aria-label={t('say.title')} data-say-stack bind:this={el}
   style:left={pos ? `${pos.x}px` : null} style:top={pos ? `${pos.y}px` : null}>
-  {#if eye}
-    <!-- the settings: the island's first person, on or off, then the picker closes (the switch's own note, as the
-         rooms' eye button) -->
+  {#if stick}
+    <!-- the settings: the stick, on or off, then the picker closes (the switch's own note) -->
     <div class="card set" class:gone={setGone} role="group" aria-label={t('say.settings')} data-say-set bind:this={set}>
       <p class="sec-label" aria-hidden="true">{t('say.settings')}</p>
-      <button type="button" class="prow" role="switch" aria-checked={eye.on} data-say-fpv data-fpv={eye.on ? 'on' : 'off'} data-sfx="self"
+      <button type="button" class="prow" role="switch" aria-checked={stick.on} data-say-stick data-sfx="self"
         onclick={() => {
-          eye.set(!eye.on);
-          cue(eye.on ? 'toggle-on' : 'toggle-off');
+          stick.set(!stick.on);
+          cue(stick.on ? 'toggle-on' : 'toggle-off');
           onclose();
         }}>
-        <span class="prl">{t('room.fpv')}</span><span class="sw s" aria-hidden="true"><i></i></span>
+        <span class="prl">{t('say.stick')}</span><span class="sw s" aria-hidden="true"><i></i></span>
       </button>
     </div>
   {/if}

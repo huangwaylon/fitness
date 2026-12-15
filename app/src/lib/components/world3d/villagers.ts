@@ -100,11 +100,6 @@ export interface Villagers3 {
   overHead(slot: string, out: Vector3): Vector3 | null;
   /** What a villager holds, its far end (a rod's tip: the fishing line's start), world space, or null. */
   tip(slot: string): Vector3 | null;
-  /** A villager's own body shown or not (the first person's eyes are in mine), what it holds kept: again each frame
-   *  it's hidden (a model swapped in, dressed anew). */
-  body(slot: string, shown: boolean): void;
-  /** A villager's eyes as it's posed now (three's space, unbent), into `out`; null while it has no model. */
-  eyes(slot: string, out: Vector3): Vector3 | null;
   /** A villager's tap area (u: its width across, its height over its feet): its body's core, from its head's height
    *  standing (NH's villagers: the head's base ~0.57 up the figure, the head and body ~0.6 as wide as tall), once it's
    *  stood once, or null. Island3D sizes its DOM card to it, not to its art's render. */
@@ -144,9 +139,6 @@ export function momentOf(motion: Motion | null, stung: boolean): { a: Action; ms
 /** How fast a villager standing turns to where it looks (per second: ~0.4 s for a look aside), and how close (rad, 2°)
  *  is there. */
 const FACE_K = 9, SNAP = 0.035;
-/** A standing villager's yaw for the director's facing (left, right, inward), else toward the camera (or `yaw`). */
-export const faceYaw = (face: VSpec['face'], side: VSpec['side'], yaw?: number): number =>
-  face === 'l' ? -1.1 : face === 'r' ? 1.1 : face === 'in' ? (side === 'left' ? 0.6 : -0.6) : (yaw ?? 0);
 /** The island's seats (world.ts SEATS) on their pieces: which piece, its model (villager3d/seats3d.json) and which of
  *  its seats (left to right). */
 const SEAT_ON: Record<string, [piece: string, model: string, n: number]> = {
@@ -492,7 +484,7 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       // (playing an instrument: turned to it, island/islandPlay.ts)
       const pl = s.play && !s.walking && s.seat === null ? s.play : null;
       let want = s.prone ? -Math.PI / 2 : s.walking && moved > 0.05 ? Math.atan2(dx, -dz) : pl ? pl.yaw
-        : faceYaw(s.face, s.side, s.yaw);
+        : s.face === 'l' ? -1.1 : s.face === 'r' ? 1.1 : s.face === 'in' ? (s.side === 'left' ? 0.6 : -0.6) : (s.yaw ?? 0);
       // (fishing, standing: straight at the float, NH's quick smooth turn as the cast goes out, and kept on it; square
       // on from the rod's hand, so the facing, the rod and the line are one line in plan. Seated or lying: no body
       // turn, the rod the way it faces: facing.ts)
@@ -664,20 +656,6 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       return overHead(headP.setFromMatrixPosition(hb.matrixWorld), crownP, out);
     },
     tip: (slot) => ws.get(slot)?.v?.tip() ?? null,
-    body(slot, shown) {
-      const w = ws.get(slot), tool = w?.tool?.obj ?? null;
-      w?.v?.group.traverse((n) => {
-        if (!(n as Mesh).isMesh) return;
-        for (let p: Object3D | null = n; p; p = p.parent) if (p === tool) return;
-        n.visible = shown;
-      });
-    },
-    eyes(slot, out) {
-      const v = ws.get(slot)?.v;
-      if (!v) return null;
-      v.group.updateMatrixWorld(true);
-      return v.eyes(out);
-    },
     yaw: (slot) => (ws.get(slot)?.v ? ws.get(slot)!.yaw : null),
     angler(slot) {
       const w = ws.get(slot), v = w?.v, tip = v?.tip(), hand = v?.hand(), a = anglerOf(slot);

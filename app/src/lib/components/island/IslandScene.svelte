@@ -101,7 +101,7 @@
   import { emptySpots, piecesOn, swapsOn } from '#lib/world/fixedDecor.ts';
   import { SNOW_RING, SNOW_RING_PARTNER, echo3d, fx3d } from './to3d.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
-  import { firstPerson, setFirstPerson } from '#lib/ui-state/firstPerson.svelte.ts';
+  import { setStick, stick } from '#lib/ui-state/stick.svelte.ts';
   import { DEVICE, localKV, writeRaw } from '#lib/sync/storage.ts';
 
   interface Props {
@@ -168,8 +168,6 @@
   // the DOM only the overlays over its canvas. No WebGL (failed3): the island's message instead (never on the users' iPhones).
   let failed3 = $state(false);
   const up3d = $derived(!failed3);
-  /** The first person's switch in the say picker (one state with the rooms' eye button: ui-state/firstPerson). */
-  const eyeSwitch = { get on() { return firstPerson.on; }, set: (on: boolean) => setFirstPerson(on) };
   // the island on its layout (site.svelte.ts): world.ts's geometry is the layout's from here on (before anything below
   // reads it)
   site.sync();
@@ -183,7 +181,7 @@
   const sayPickerC = lazyComponent(() => import('./SayPicker.svelte'));
   const SceneTapsC = $derived(sceneTapsC.get(true)), TalkC = $derived(talkC.get(true)), SaysC = $derived(saysC.get(true));
   const BoardC = $derived(boardC.get(true)), SayPickerC = $derived(sayPickerC.get(true));
-  let island3d = $state<{ go(z: number, k?: number): void; limits(): { min: number; max: number } }>();
+  let island3d = $state<{ go(z: number, k?: number): void; follow(z: number): void; limits(): { min: number; max: number } }>();
   /** Where the 3D camera opens (back from the tent: where it was). */
   let start3 = $state<number | null>(null);
 
@@ -532,8 +530,6 @@
   // ---- the partner off screen: a round face of their villager pinned at the top or the bottom edge (a cue only) ----
   let edge = $state<'top' | 'bottom' | null>(null);
   function edgeCheck() {
-    // (at my eyes: none, the partner's off screen any way round)
-    if (world.three?.eyes?.()) return void (edge = null);
     const [x, z] = livePos('partner'), p = world.screenAt(x, z, VILLAGER.h * 0.5);
     const e = p.sy < world.view.horizon + 10 || !p.visible ? (z > world.view.camZ ? 'top' : 'bottom') : p.sy > world.view.vh + 10 ? 'bottom' : null;
     if (e !== edge) edge = e;
@@ -880,19 +876,19 @@
   // the doors: my villager walks up and goes in (doorWalk.svelte.ts)
   const { building } = useDoorWalk({ covered: () => covered, sceneEl: () => sceneEl, world });
 
-  // the stick (island/stick.ts, its own chunk): at my eyes (firstPerson.at: the island's camera there, not the choice
-  // alone), a touch at the lower left walks my villager; a tap on the ground nudges it, one out of reach is 「とどかない」
-  let stick = $state.raw<import('./stick.ts').Stick | null>(null);
+  // the stick (island/stick.ts, its own chunk: nothing of it loads while it's off): with the say picker's
+  // 「スティックで あるく」 on, a touch at the lower left walks my villager
+  /** The stick's switch in the say picker (ui-state/stick: this phone's, off by default). */
+  const stickSwitch = { get on() { return stick.on; }, set: (on: boolean) => setStick(on) };
   $effect(() => {
-    if (!firstPerson.at || !up3d || !sceneEl) return;
+    if (!stick.on || !up3d || !sceneEl) return;
     const el = sceneEl;
     let made: import('./stick.ts').Stick | null = null, gone = false;
     void import('./stick.ts').then(({ createStick }) => {
       if (gone) return;
-      made = stick = createStick({
+      made = createStick({
         scene: el,
-        enabled: () => !covered && !life.hidden && !picking && !ui.sheets.length && !talk?.open() && !actors.mine.asleep && firstPerson.at,
-        yaw: () => world.three?.eyesYaw?.() ?? null,
+        enabled: () => !covered && !life.hidden && !picking && !ui.sheets.length && !talk?.open() && !actors.mine.asleep,
         clear: (a, b) => walkClear(geo().lnav, a, b, geo().extra),
         buildingAt: (x, z) => buildingAt(x, z),
         door: (id) => {
@@ -903,14 +899,15 @@
         },
         enter: (id) => building(id as BuildingId),
         partnerHere: () => partnerHere,
+        camZ: () => world.view.camZ,
+        follow: (z) => island3d?.follow(z),
         domKeeps: (x, y) => things3(world).route?.(x, y) === 'dom',
         hint: () => {
           const kv = localKV();
           if (kv?.getItem(DEVICE.stickHint)) return null;
           writeRaw(kv, DEVICE.stickHint, '1');
-          return { walk: t('room.stickWalk'), look: t('room.stickLook') };
-        },
-        missWord: t('room.reachMiss')
+          return t('room.stickWalk');
+        }
       });
       things3(world).claim = (e) => made?.claim(e) ?? false;
     });
@@ -918,7 +915,6 @@
       gone = true;
       if (things3(world).claim) things3(world).claim = undefined;
       made?.dispose();
-      if (stick === made) stick = null;
     };
   });
   // Fireworks (design.md "Fireworks"): our volley when both of us met all four today; a villager cheers at a burst now
@@ -976,7 +972,7 @@
   data-covered={ui.overlay || (covered && up) || undefined} data-sheet={(paused && up) || undefined} data-live="true" data-horizon={horizonPx}>
   {#if picking && sceneEl && SayPickerC}
     <!-- what my villager says: outside the viewport (its field's focus never moves the island), over the stage -->
-    <SayPickerC scene={sceneEl} anchor={picking} onpick={pickSay} eye={up3d ? eyeSwitch : undefined} onclose={(e) => {
+    <SayPickerC scene={sceneEl} anchor={picking} onpick={pickSay} stick={up3d ? stickSwitch : undefined} onclose={(e) => {
       closePicker(e);
       if (!e) sayBtn?.focus({ preventScroll: true }); // ✕ or Esc: the focus back on its button
     }} />
@@ -1033,7 +1029,6 @@
       <Particles {season} {foliage} {tod} quiet={asleepNow} mode="fireflies" raining={raining()} />
       <!-- scenery taps (bushes, flowers, clouds, sun / moon, sea, sand, grass): a short flourish, nothing else -->
       {#if SceneTapsC}<SceneTapsC bind:this={sceneTaps} scene={sceneEl} {season} {tod} enabled={() => !covered && !life.hidden} swallowed={() => closedBy} walk={walkThere} sit={sitOn}
-        eyesTap={{ ground: () => stick?.nudge(), miss: (x, y) => stick?.miss(x, y) }}
         exercise={view.people.A.rings.peach.met || view.people.B.rings.peach.met} cake={bday.length > 0}
         skyTap={(x, y) => !!fireworks?.tap(x, y)}
         say={(name, parts, from, o) => talk?.say(name, parts, from, o)} ontrick={faces.trick} tree={treeTap} />{/if}
@@ -1118,24 +1113,8 @@
     width: 52px; height: 52px; margin: -26px 0 0 -26px; background: var(--c-card, #FFFDF5);
     box-shadow: inset 0 0 0 2px var(--c-edge, #E8D9B8), 0 2px 0 color-mix(in srgb, var(--c-edge, #E8D9B8) 90%, #000 10%);
   }
-  /* a ground tap at my eyes: the resting knob nods up once (no words) */
-  .scene :global(.stick.nudge .stick-knob) { animation: stick-nod .45s ease-out; }
-  @keyframes stick-nod { 40% { translate: 0 -12px; opacity: .8; } }
   .scene :global(.stick-hint) {
     position: absolute; left: 0; top: 0; padding: 4px 10px; border-radius: 12px; background: color-mix(in srgb, var(--c-cream, #FFF9E3) 85%, transparent);
     color: var(--c-ink-soft); font: 700 var(--fs-s)/1.3 var(--font-ui); white-space: nowrap;
   }
-  .scene :global(.stick-hint.look) { left: auto; right: calc(var(--safe-right, 0px) + 16px); top: 50%; }
-  /* 「とどかない」: a cream ring at the finger (300 ms), its words under it (1 s) */
-  .scene :global(.stick-miss) { position: absolute; left: 0; top: 0; }
-  .scene :global(.stick-miss i) {
-    position: absolute; width: 24px; height: 24px; margin: -12px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--c-cream, #FFF9E3), 0 0 0 1px rgba(60, 40, 20, .15);
-    animation: stick-ring .3s ease-out both;
-  }
-  .scene :global(.stick-miss b) {
-    position: absolute; top: 18px; translate: -50% 0; padding: 2px 8px; border-radius: 10px; background: var(--c-cream, #FFF9E3); color: var(--c-ink-soft);
-    font: 700 var(--fs-s)/1.3 var(--font-ui); white-space: nowrap; animation: stick-word 1s ease-in both;
-  }
-  @keyframes stick-ring { from { scale: .5; } to { scale: 1.4; opacity: 0; } }
-  @keyframes stick-word { 70% { opacity: 1; } to { opacity: 0; } }
 </style>

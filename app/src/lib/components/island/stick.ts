@@ -1,6 +1,6 @@
-// The island's stick (docs/design.md "First person"): at my eyes, a touch starting in the screen's lower left (clear of
-// every control) puts a stick under the thumb and walks my villager as it's pushed; a still one lifted at once is a
-// tap. Any other touch stays the island's (a look, a tap). A lazy chunk, made while the eyes are on (IslandScene).
+// The island's stick (docs/design.md "The stick"): a touch starting in the screen's lower left (clear of every control)
+// puts a stick under the thumb and walks my villager as it's pushed, up the screen away from me; a still one lifted at
+// once is a tap. Any other touch stays the island's (a pan, a tap). A lazy chunk, made while it's on (IslandScene).
 import { TAP_MS } from '#lib/touch.ts';
 import { livePos, shareSteer, steer, steerStop, steeringNow } from '../motion/director.svelte.ts';
 import { steered } from './avatar.ts';
@@ -22,20 +22,14 @@ const DOOR_U = 24, DOOR_NEAR = 36, DOOR_COS = Math.SQRT1_2;
 const BASE_R = 56;
 /** The ghost's base this far over the zone's floor (px: the hint's words fit under it). */
 const GHOST_LIFT = 48;
-/** The hint's labels go after this long if not used (ms). */
+/** The hint goes after this long if not used (ms). */
 const HINT_MS = 8000;
-/** 「とどかない」's ring and its words (ms). */
-const MISS_MS = 1000;
-/** A look: another finger moved this far (px: the rooms' SLOP). */
-const LOOK_PX = 10;
 
 export interface StickCtx {
   /** The island's scene (the stick drawn in it, its zone of it). */
   scene: HTMLElement;
-  /** Taking touches now (at my eyes, nothing over the island, my villager awake). */
+  /** Taking touches now (nothing over the island, my villager awake). */
   enabled: () => boolean;
-  /** Where my eyes look (a villager's yaw), null without them: up the screen. */
-  yaw: () => number | null;
   /** Whether a straight walk from a to b is clear (tap-walk's: nav.ts clear). */
   clear: (a: Pt, b: Pt) => boolean;
   /** The building whose footprint (x, z) is in, else null; its door (world x, z) and the way in through it (unit). */
@@ -45,20 +39,18 @@ export interface StickCtx {
   enter: (id: string) => void;
   /** The partner's on the island (a steered walk is told as it goes; away, only where it stops). */
   partnerHere: () => boolean;
+  /** The camera's world z, and keeping it at one (while the stick's held it follows my villager: the one exception,
+   *  with the board's focus, to "only the finger moves the camera"). */
+  camZ: () => number;
+  follow: (z: number) => void;
   /** Whether the DOM keeps a touch at client (x, y) (an overlay, a plate, a balloon: route3d's 'dom'). */
   domKeeps: (x: number, y: number) => boolean;
   /** The hint's words (null: shown before on this phone, then kept as shown). */
-  hint: () => { walk: string; look: string } | null;
-  /** 「とどかない」. */
-  missWord: string;
+  hint: () => string | null;
 }
 export interface Stick {
   /** A touch the stick takes (world3d/gestures.ts claim): true, it's the stick's from start to lift. */
   claim(e: PointerEvent): boolean;
-  /** A tap on the ground at my eyes: the resting knob nods up once (the stick walks, a tap doesn't). */
-  nudge(): void;
-  /** A tap on a thing out of reach (client px): a small ring there and 「とどかない」. */
-  miss(cx: number, cy: number): void;
   dispose(): void;
 }
 
@@ -73,9 +65,10 @@ export function createStick(c: StickCtx): Stick {
   el.innerHTML = '<i class="stick-floor"></i><i class="stick-base"></i><i class="stick-knob"></i>';
   const [floor, base, knob] = [...el.children] as HTMLElement[];
   c.scene.append(el);
-  let held: { id: number; x0: number; y0: number; dx: number; dy: number; moved: boolean; t0: number; dead: boolean } | null = null;
+  /** The thumb on the stick: where it came down, its push (px), whether it moved past the dead zone, when it came down,
+   *  dead (let go by the island till it lifts), and the camera's z less my villager's as it came down (kept so). */
+  let held: { id: number; x0: number; y0: number; dx: number; dy: number; moved: boolean; t0: number; dead: boolean; cam: number } | null = null;
   let raf = 0, told: Told = null, door: string | null = null, swallowUntil = 0;
-  const looks = new Map<number, [number, number]>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const later = (f: () => void, ms: number) => {
     const t = setTimeout(() => (timers.delete(t), f()), ms);
@@ -98,31 +91,30 @@ export function createStick(c: StickCtx): Stick {
   }
   const ghost = place(null);
 
-  // the hint, once a phone: 「ひだりで あるく」 under the ghost, 「ドラッグで みまわす」 at the right middle; each gone on its
-  // first use (a walk, a look), both after HINT_MS
-  const words = c.hint(), hints = new Map<'walk' | 'look', HTMLElement>();
+  // the hint, once a phone: 「ひだりで あるく」 under the ghost, gone on the first walk or after HINT_MS
+  let hint: HTMLElement | null = null;
+  const words = c.hint();
   if (words) {
-    for (const k of ['walk', 'look'] as const) {
-      const h = document.createElement('span');
-      h.className = `stick-hint ${k}`;
-      h.dataset.fpvHint = k;
-      h.textContent = words[k];
-      el.append(h);
-      hints.set(k, h);
-    }
-    hints.get('walk')!.style.transform = `translate(${ghost[0]}px, ${ghost[1] + BASE_R + 8}px) translateX(-50%)`;
-    later(() => [...hints.keys()].forEach(unhint), HINT_MS);
+    hint = document.createElement('span');
+    hint.className = 'stick-hint';
+    hint.dataset.stickHint = '';
+    hint.textContent = words;
+    hint.style.transform = `translate(${ghost[0]}px, ${ghost[1] + BASE_R + 8}px) translateX(-50%)`;
+    el.append(hint);
+    later(unhint, HINT_MS);
   }
-  function unhint(k: 'walk' | 'look') {
-    hints.get(k)?.remove();
-    hints.delete(k);
+  function unhint() {
+    hint?.remove();
+    hint = null;
   }
 
-  function stop() {
+  /** The steered walk over: told where it stopped, the camera (`cam`: the held thumb's offset) on it there. */
+  function stop(cam?: number) {
     if (!steeringNow('mine')) return;
     const p = steerStop('mine');
     shareSteer(p, p, 0);
     told = null;
+    if (cam !== undefined) c.follow(p[1] + cam);
   }
   /** The building pushed into from `at` along (ux, uz): my villager by its door and pushing square into it; else null. */
   function doorAhead(at: Pt, ux: number, uz: number): string | null {
@@ -132,7 +124,7 @@ export function createStick(c: StickCtx): Stick {
   function frame(t: number) {
     raf = 0;
     if (!held) return;
-    // (over the island now, a sheet, the eyes gone: released and hidden; the thumb dead till it lifts)
+    // (over the island now, a sheet, the picker, a line being said: released and hidden; the thumb dead till it lifts)
     if (!c.enabled()) {
       held.dead = true;
       stop();
@@ -143,35 +135,31 @@ export function createStick(c: StickCtx): Stick {
     const p = push(held.dx, held.dy);
     el.dataset.state = p.share === 0 ? 'held' : p.share >= RUN_AT ? 'run' : 'walk';
     if (p.share > 0) {
-      unhint('walk');
-      const [ux, uz] = wayOf(p.sx, p.sy, c.yaw()), speed = speedOf(p.share), from = livePos('mine'), dist = (speed * LOOK_MS) / 1000;
+      unhint();
+      const [ux, uz] = wayOf(p.sx, p.sy), speed = speedOf(p.share), from = livePos('mine'), dist = (speed * LOOK_MS) / 1000;
       const inTo = c.clear(from, [from[0] + ux * dist, from[1] + uz * dist]) ? null : doorAhead(from, ux, uz);
       const to = inTo ? null : stepOn(c.clear, from, ux, uz, dist);
       if (inTo) {
         // blocked by a building, square at its door: in (once a push)
-        stop();
+        stop(held.cam);
         if (inTo !== door) c.enter((door = inTo));
       } else if (to) {
         steer('mine', to, LOOK_MS, t);
         steered.mine = Date.now();
+        // (the camera with my villager, as far off as when the thumb came down)
+        c.follow(livePos('mine', t)[1] + held.cam);
         door = null;
         if (shareWhen(t, told, ux, uz, c.partnerHere())) {
           const ahead = stepOn(c.clear, from, ux, uz, speed * 0.6) ?? to;
           shareSteer(from, ahead, Math.round((Math.hypot(ahead[0] - from[0], ahead[1] - from[1]) / speed) * 1000));
           told = { t, ux, uz };
         }
-      } else stop();
-    } else stop();
+      } else stop(held.cam);
+    } else stop(held.cam);
     raf = requestAnimationFrame(frame);
   }
   const move = (e: PointerEvent) => {
-    if (!held || e.pointerId !== held.id) {
-      // another finger moving: a look (the hint's other half goes)
-      const l = looks.get(e.pointerId);
-      if (l && hints.has('look') && Math.hypot(e.clientX - l[0], e.clientY - l[1]) > LOOK_PX) unhint('look');
-      return;
-    }
-    if (held.dead) return;
+    if (!held || e.pointerId !== held.id || held.dead) return;
     let dx = e.clientX - held.x0, dy = e.clientY - held.y0;
     const d = Math.hypot(dx, dy);
     if (d > DEAD) held.moved = true;
@@ -182,15 +170,14 @@ export function createStick(c: StickCtx): Stick {
     const r = c.scene.getBoundingClientRect();
     place([held.x0 - r.left, held.y0 - r.top], dx, dy);
   };
-  const down = (e: PointerEvent) => void looks.set(e.pointerId, [e.clientX, e.clientY]);
   const up = (e: PointerEvent) => {
-    looks.delete(e.pointerId);
     if (!held || e.pointerId !== held.id) return;
     // (a push, a dead thumb or a press held past a tap: its click is no tap; a quick still one is)
     if (held.moved || held.dead || e.timeStamp - held.t0 >= TAP_MS) swallowUntil = performance.now() + SWALLOW_MS;
+    const cam = held.dead ? undefined : held.cam;
     held = null;
     door = null;
-    stop();
+    stop(cam);
     el.dataset.state = 'idle';
     el.hidden = false;
     place(null);
@@ -203,7 +190,6 @@ export function createStick(c: StickCtx): Stick {
       e.preventDefault();
     }
   };
-  window.addEventListener('pointerdown', down, { capture: true, passive: true });
   window.addEventListener('pointermove', move, { passive: true });
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', up);
@@ -215,36 +201,17 @@ export function createStick(c: StickCtx): Stick {
       const z = zone(), x = e.clientX - z.r.left, y = e.clientY - z.r.top;
       if (x > z.right || y < z.top || y > z.floor) return false;
       if ((e.target instanceof Element && e.target.closest(NOT_MINE)) || c.domKeeps(e.clientX, e.clientY)) return false;
-      held = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: false, t0: e.timeStamp, dead: false };
-      looks.delete(e.pointerId);
+      held = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: false, t0: e.timeStamp, dead: false, cam: c.camZ() - livePos('mine')[1] };
       el.dataset.state = 'held';
       place([x, y]);
       raf ||= requestAnimationFrame(frame);
       return true;
-    },
-    nudge() {
-      if (held) return;
-      // (restarted: the class off, a reflow, on)
-      el.classList.remove('nudge');
-      void el.offsetWidth;
-      el.classList.add('nudge');
-    },
-    miss(cx, cy) {
-      const r = c.scene.getBoundingClientRect(), m = document.createElement('span');
-      m.className = 'stick-miss';
-      m.dataset.reachMiss = '';
-      m.style.transform = `translate(${cx - r.left}px, ${cy - r.top}px)`;
-      m.innerHTML = '<i></i><b></b>';
-      m.lastElementChild!.textContent = c.missWord;
-      el.append(m);
-      later(() => m.remove(), MISS_MS);
     },
     dispose() {
       if (raf) cancelAnimationFrame(raf);
       held = null;
       stop();
       timers.forEach(clearTimeout);
-      window.removeEventListener('pointerdown', down, { capture: true });
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);

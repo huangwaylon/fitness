@@ -22,19 +22,11 @@ describe('stickWalk: the push', () => {
 });
 
 describe('stickWalk: its way on the island', () => {
-  it('at my eyes up is where they look, right their right (a villager’s yaw: forward world (sin, −cos))', () => {
-    // (into the island: yaw π, world +z; right is +x, as the island's camera shows it)
-    const [x, z] = wayOf(0, -1, Math.PI);
-    expect([x, z].map((v) => +v.toFixed(6) + 0)).toEqual([0, 1]);
-    const [rx, rz] = wayOf(1, 0, Math.PI);
-    expect([rx, rz].map((v) => +v.toFixed(6) + 0)).toEqual([1, 0]);
-    // (looking out to sea, yaw 0: up is −z, right −x)
-    expect(wayOf(0, -1, 0).map((v) => +v.toFixed(6) + 0)).toEqual([0, -1]);
-    expect(wayOf(1, 0, 0).map((v) => +v.toFixed(6) + 0)).toEqual([-1, 0]);
-  });
-  it('with no eyes, up the screen is into the island', () => {
-    expect(wayOf(0, -1, null)).toEqual([0, 1]);
-    expect(wayOf(1, 0, null)).toEqual([1, 0]);
+  it('up the screen is away from me, into the island (+z); right is +x', () => {
+    expect(wayOf(0, -1).map((v) => v + 0)).toEqual([0, 1]);
+    expect(wayOf(1, 0).map((v) => v + 0)).toEqual([1, 0]);
+    const [x, z] = wayOf(3, 4);
+    expect([x, z]).toEqual([0.6, -0.8]);
   });
 });
 

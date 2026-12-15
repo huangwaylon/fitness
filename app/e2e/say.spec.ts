@@ -243,7 +243,7 @@ test('the settings: a card of their own 12 px over the chat’s, the same edges;
   await expect(picker(page).locator('[data-say-field]')).toBeFocused();
   const set = picker(page).getByRole('group', { name: 'せってい' }), chat = picker(page).locator('[data-say-picker]');
   await expect(set).toBeVisible();
-  await expect(set.locator('[data-say-fpv]')).toHaveAttribute('role', 'switch');
+  await expect(set.locator('[data-say-stick]')).toHaveAttribute('role', 'switch');
   // (their pop-in over)
   await expect.poll(() => picker(page).evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length)).toBe(0);
   const a = (await set.boundingBox())!, b = (await chat.boundingBox())!;

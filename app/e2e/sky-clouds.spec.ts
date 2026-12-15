@@ -32,7 +32,8 @@ function smooth(steps: Sample[], what: string) {
 }
 
 test('the clouds and the sun glide with the sky as a pinch zooms out and as the camera goes along the island, never jump', async ({ page }) => {
-  await page.goto(`?demo&date=${PINNED_DATE}`);
+  // (the logic tier's, drawn or not: a software renderer's 2–3 frames a second, two a sample, ran past the test's time)
+  await page.goto(`?demo&date=${PINNED_DATE}&render=none`);
   await islandUp(page);
   // (a phone's status bar: the sky band starts below the safe area, so the default view's band is under 190px and the
   // widest's over it, as on an iPhone in the home-screen app)

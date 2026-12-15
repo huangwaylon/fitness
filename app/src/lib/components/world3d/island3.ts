@@ -1,6 +1,6 @@
 // The 3D island's shapes (engine.ts createIsland's): what it stands on (the ground), its options, its stats and its
 // interface (Island3D drives it, the World projects through it). Types only.
-import type { Color, Fog, Mesh, Object3D, PerspectiveCamera, Vector3, WebGLRenderer } from 'three';
+import type { Color, Mesh, Object3D, Vector3, WebGLRenderer } from 'three';
 import type { Things } from './things.ts';
 import type { ZoomEnds } from './islandCam.ts';
 import type { Cards } from './cards.ts';
@@ -190,14 +190,7 @@ export interface Island3 {
    *  model built, or some of it behind the camera). One array reused: valid till the next call. */
   outline(id: string): readonly (readonly [number, number])[] | null;
   groundAt(sx: number, sy: number): { x: number; z: number } | null;
-  /** The view depth (u) of what's drawn at canvas px (sx, sy): Infinity where nothing is (the sky), null where it can't
-   *  tell (nothing drawn). One pixel of the scene's depth, rendered on a tap (the first person's pick). */
-  depthAt(sx: number, sy: number): number | null;
-  /** The world point (x, z) drawn at canvas px (sx, sy) by its depth; 'sky' where nothing is, null where it can't tell. */
-  surfaceAt(sx: number, sy: number): { x: number; z: number } | 'sky' | null;
   horizon(): number;
-  /** The island's first person (islandEyes.ts, a lazy chunk; null: none): it takes the camera toward my eyes. */
-  setEyes(h: EyesHook | null): void;
   rev(): number;
   /** A frame. `added` false: nothing new in the scene, only moved (the World's kicks: what it changes reaches the scene
    *  through the things, the cards and the flourishes, which say when they add), so the frame looks for no new
@@ -231,16 +224,3 @@ export interface Island3 {
   stats(): Stats;
   dispose(): void;
 }
-
-/** What the island's first person (islandEyes.ts) does in the engine's camera step: `blend` 0 (the island's camera) …
- *  1 (at the eyes); `aim` takes the posed camera toward the eyes and sets the bend and the fog, returning what follows
- *  the eyes this frame (null: at the island's camera); `step` eases it (true: a frame wanted, the camera aimed again). */
-export interface EyesHook {
-  blend(): number;
-  aim(camera: PerspectiveCamera, fog: Fog, camZ: number, camX: number): EyesView | null;
-  step(t: number, dt: number): boolean;
-}
-/** The frame's first-person view: its blend `k` (eased), the bend's pivot (world z), where the ground's bands are baked
- *  and kept (world z, ± far u: alone once `inside`, else besides the island's), the sky's horizon at the eyes (px from
- *  the top: the island's eased to it by k). */
-export interface EyesView { k: number; pivot: number; z: number; far: number; inside: boolean; horizon: number }

@@ -126,7 +126,7 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 ## The island world
 - <a id="the-island-in-3d-threejs-only"></a>**The island in 3D: three.js only,** taps by projected areas, no 2D
   fallback. Why: one depth order; Safari always has WebGL.
-- **Free scrolling:** only the finger moves the camera (the board's focus aside); in first person (one switch, the island's say picker and the rooms' eye button, user 12-15) the camera is my villager's eyes, a drag turns the head and nothing scrolls.
+- **Free scrolling:** only the finger moves the camera (the board's focus aside; with the stick on, the camera keeps with my villager while the stick is held, user 12-15).
 - **Lights in depth:** time of day and wetness in the 3D lights, lamps with hysteresis. Why: lights never pop.
 - **The layout is data on NH's tile grid** ([island layout](island-layout.md#the-layout-is-data)).
 - **Decor is a last-writer-wins map:** removal, then latest `at`, then G > B > A. Why: any order converges.

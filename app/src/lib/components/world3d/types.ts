@@ -2,7 +2,6 @@
 // World): the engine's projection, the view, a frame asked for. Here, so they needn't import the island's camera.
 import type { At } from './engine.ts';
 import type { Block } from './fishLine.ts';
-import type { Tap3 } from './things3.ts';
 
 /** The 3D island's camera (world3d/engine.ts): every world point is placed through it. Px are from the scene's top-left. */
 export interface Proj3 {
@@ -25,18 +24,6 @@ export interface Proj3 {
   height?(x: number, z: number): number;
   /** The horizon's height on screen (px from the top). */
   horizon(): number;
-  /** At my eyes (the island's first person, past half its glide): what's tapped goes by its depth, mine is no target. */
-  eyes?(): boolean;
-  /** My villager's feet (world x, z): where reach is measured from at my eyes (pick3d REACH). */
-  mine?(): readonly [number, number] | null;
-  /** At my eyes, whether what's drawn at canvas px (sx, sy) is within reach (REACH on the ground from my feet; the sky
-   *  never); nothing drawn (the logic tier), by tap area `tap`'s own place (pick3d reachOf), else null: can't tell. */
-  inReach?(sx: number, sy: number, tap?: Tap3 | null): boolean | null;
-  /** Where my eyes look (a villager's yaw, three's: forward (sin, cos)) while at them, else null (the stick's way). */
-  eyesYaw?(): number | null;
-  /** The view depth (u) of what's drawn at canvas px (sx, sy): Infinity where nothing is (the sky), null where it can't
-   *  tell (nothing drawn). */
-  depthAt?(sx: number, sy: number): number | null;
   /** Bumped on every camera move. */
   rev(): number;
   /** The camera moving fast under a gesture (a drag, a pinch, a fast fling: engine.ts rushing): a touch landing on it

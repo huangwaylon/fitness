@@ -1,6 +1,6 @@
-// The stick's walking, in plain numbers (island/stick.ts drives it; docs/design.md "First person"): a push (px from its
-// base) as a speed, its way on the island (the eyes' heading, or up the screen), one frame's step slid along what
-// blocks it, and when a steered walk is told to the other phones.
+// The stick's walking, in plain numbers (island/stick.ts drives it; docs/design.md "The stick"): a push (px from its
+// base) as a speed, its way on the island (up the screen), one frame's step slid along what blocks it, and when a
+// steered walk is told to the other phones.
 import { SPEED } from '#lib/world/speed.ts';
 import type { Pt } from '#lib/world/world.ts';
 
@@ -26,14 +26,11 @@ export function push(dx: number, dy: number): { share: number; sx: number; sy: n
 export const speedOf = (share: number): number =>
   share <= 0 ? 0 : share >= RUN_AT ? SPEED.run : SLOW + (WALK - SLOW) * (share / RUN_AT) ** 1.4;
 
-/** The world way (x, z, unit) of a push's screen direction: at my eyes up is where they look (`yaw`, a villager's,
- *  three's: forward (sin, cos), world (sin, −cos)) and right their right; with no eyes (null), up is into the island
- *  (+z) and right +x, as the island's camera has it. */
-export function wayOf(sx: number, sy: number, yaw: number | null): [number, number] {
-  const [fx, fz] = yaw === null ? [0, 1] : [Math.sin(yaw), -Math.cos(yaw)];
-  const [rx, rz] = yaw === null ? [1, 0] : [-Math.cos(yaw), -Math.sin(yaw)];
-  const x = fx * -sy + rx * sx, z = fz * -sy + rz * sx, l = Math.hypot(x, z) || 1;
-  return [x / l, z / l];
+/** The world way (x, z, unit) of a push's screen direction: up the screen is away from me, into the island (+z), and
+ *  right +x, as the island's camera has it. */
+export function wayOf(sx: number, sy: number): [number, number] {
+  const l = Math.hypot(sx, sy) || 1;
+  return [sx / l, -sy / l];
 }
 
 /** From `from`, `dist` u along (ux, uz): the straight way if it's clear (tap-walk's: nav.ts clear), else slid along the

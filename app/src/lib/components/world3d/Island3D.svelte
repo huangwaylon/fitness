@@ -20,11 +20,8 @@
   import { eachV3, model3, models3 } from './mirror3.ts';
   import { tap as tap3, things3, type Tap3, type V3 } from './things3.ts';
   import { provideAreaGuards } from '../island/placement.ts';
-  import { areaGuards, boxTaps, reachOf, route3d, tapsNow } from './pick3d.ts';
-  import { REACH } from '#lib/layout/grid.ts';
-  import { ISLAND_SLOP, SLOP } from '#lib/touch.ts';
+  import { areaGuards, boxTaps, route3d, tapsNow } from './pick3d.ts';
   import { drawn3 } from '../island/hitbox.ts';
-  import { cameOutAt } from '../island/avatar.ts';
   import { CAMPSITE, GOAL_TREES, SEAT_DROP, TREE_H } from '#lib/world/world.ts';
   import { charInView, GLOW_AT, VILLAGER, type Tod } from '#lib/world/scene.ts';
   import { stepHeld } from '../island/clouds.ts';
@@ -38,14 +35,12 @@
   import { createIsland, islandRenderer, type At, type Island3 } from './engine.ts';
   import { endZooms, fitZoomEnds } from './islandCam.ts';
   import { keyModel, modelBounds } from './models3d.ts';
-  import { attachGestures, type Cam } from './gestures.ts';
-  import type { IslandEyes } from './islandEyes.ts';
-  import { firstPerson } from '#lib/ui-state/firstPerson.svelte.ts';
+  import { attachGestures } from './gestures.ts';
   import { gymPose, idlePose, motionPose, pullLift } from './motion3d.ts';
   import type { GymUse } from '../villager3d/poses.ts';
   import { prefetchArt, type CardSpec } from './cards.ts';
   import type { LampSpot } from './lights.ts';
-  import { createVillagers, faceYaw, type VSpec, type Villagers3 } from './villagers.ts';
+  import { createVillagers, type VSpec, type Villagers3 } from './villagers.ts';
   import { createBalloon3, type Balloon3 } from './balloon3d.ts';
   import { LINE_MAX, blocksOf, liftOf, linePoints, pointsFor, type Block } from './fishLine.ts';
   import { BufferGeometry, CircleGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, type Object3D, type WebGLRenderer } from 'three';
@@ -217,22 +212,12 @@
   /** The seats' tops (u): a bench's, a stool's (NH's park bench and log stool at 3u a model unit). */
   const seatTop = (name: string) => (name.startsWith('stool') ? 9 : 13);
   let vil3: Villagers3 | null = null;
-  /** The first person (islandEyes.ts: its chunk loaded on the first switch) and the finger's camera it gives. */
-  let eyes: IslandEyes | null = null, fingerCam: Cam | null = null, eyesOut = false;
-  let eyesTo: (on: boolean, snap?: boolean, yaw?: number) => Promise<void> = async () => {};
-  // switched while the island's up (the say picker's row): the glide in or out (at the mount, its own: snapped)
-  $effect(() => {
-    const on = firstPerson.on;
-    untrack(() => void eyesTo(on));
-  });
   let painter: ReturnType<typeof createPainter> | null = null;
 
   // ---- the rain and the snow (precip.ts: in the world, one draw call each, the motion in the shader) ----
   let p3 = $state.raw<Precip | null>(null);
   /** The page's first seconds: the sky it opens to is there at once (Weather.svelte's OPENING_MS). */
   const OPENING_MS = 20_000;
-  /** My villager came out of a door this recently as the island opens (ms): at my eyes, looking out of it. */
-  const OUT_MS = 10_000;
   $effect(() => {
     const p = p3, s = weather.sky;
     if (p) untrack(() => p.set(s, performance.now() < OPENING_MS));
@@ -404,8 +389,7 @@
       s.hat = c.hat;
       s.tool = c.id === 'mine' && fishing ? 'tools/rod' : null;
       s.play = playOf(c.id, a.walking);
-      // (mine at my eyes is under the camera, never on screen: still posed, its eyes the camera's)
-      s.seen = onScreen(eng, x, z) || (c.id === 'mine' && !!eyes?.on);
+      s.seen = onScreen(eng, x, z);
       specs.push(s);
     }
     if (!vil3) {
@@ -818,6 +802,10 @@
   export function go(z: number, k?: number) {
     eng?.go(z, k, true);
   }
+  /** Keep the camera at a world z (the stick's follow, island/stick.ts: within its scroll's ends). */
+  export function follow(z: number) {
+    eng?.go(z);
+  }
   /** The camera's two ends (まえ, おく). */
   export function limits(): { min: number; max: number } {
     return eng?.limits() ?? { min: 30, max: 1000 };
@@ -959,9 +947,7 @@
     const buildingBox = (id: string) => boxTaps(world, tapsNow(world), 'building', id);
     reg3.boxes.set('building', buildingBox);
     // (a villager's box: its tap area, the balloons' speaker (IslandScene's Says), what a bug's flower keeps away from)
-    // (at my eyes mine has no box on screen: its balloon stands at the bottom middle, over the say button's row)
-    const vilBox = (id: string) => (id === 'mine' && world.three?.eyes?.() ? eyesBox() : boxTaps(world, tapsNow(world), 'villager', id));
-    const eyesBox = () => ({ left: world.view.left + world.view.vw / 2 - 22, top: world.view.top + world.view.vh - 150, width: 44, height: 44, foot: null });
+    const vilBox = (id: string) => boxTaps(world, tapsNow(world), 'villager', id);
     reg3.boxes.set('villager', vilBox);
     /** A spot's box on screen (client px): `h` u tall standing on it, as wide (a prop the size of its art). */
     const spotBox = (x: number, z: number, h: number) => {
@@ -986,11 +972,9 @@
     fitEnds(e);
     e.go(start ?? e.limits().min);
     const proj: Proj3 = {
-      at: (x, z, lift, out) => e.at(x, z, lift, out), outline: (id) => e.outline(id), ground: (sx, sy) => e.groundAt(sx, sy), feet: (x, z) => feetOf(x, z), blocks: blocksNow, over: overOf, height: heightOf, horizon: () => e.horizon(), eyes: () => (eyes?.blend() ?? 0) > 0.5, mine: () => livePos('mine'), inReach: (sx, sy, tap) => ((p, m) => (p === null ? (tap && !tap.body ? reachOf(world, tap) <= REACH : null) : p !== 'sky' && Math.hypot(p.x - m[0], p.z - m[1]) <= REACH))(e.surfaceAt(sx, sy), livePos('mine')), eyesYaw: () => (eyes && eyes.blend() > 0.5 ? eyes.state().yaw : null), depthAt: (sx, sy) => e.depthAt(sx, sy),
+      at: (x, z, lift, out) => e.at(x, z, lift, out), outline: (id) => e.outline(id), ground: (sx, sy) => e.groundAt(sx, sy), feet: (x, z) => feetOf(x, z), blocks: blocksNow, over: overOf, height: heightOf, horizon: () => e.horizon(),
       rev: () => e.rev(), rushing: () => e.rushing(), kick: () => e.kick(false), idle: () => e.idle(), paused: () => e.isPaused(),
-      // (the board's focus at my eyes: they ease out for it and back after, the setting left as it is)
-      focus: (f, ms) => ((focusAt = { x: f.x, z: f.z }), eyes?.on && ((eyesOut = true), eyes.set(false, performance.now())), e.frame(f, ms)),
-      unfocus: (ms) => ((focusAt = null), eyesOut && ((eyesOut = false), firstPerson.on && eyes?.set(true, performance.now())), e.restore(ms)), attach: (id, obj) => e.things.attach(id, obj as Object3D | null)
+      focus: (f, ms) => ((focusAt = { x: f.x, z: f.z }), e.frame(f, ms)), unfocus: (ms) => ((focusAt = null), e.restore(ms)), attach: (id, obj) => e.things.attach(id, obj as Object3D | null)
     };
     world.useThree(proj);
     let camWas = NaN, horizonWas = NaN, revWas = -1;
@@ -1097,9 +1081,7 @@
       if (e.things.has(id)) e.things.jiggle(id, strength);
       else e.cards.jiggle(`s:${id}`, strength);
     });
-    // (the finger's camera: the island's, or the first person's once its chunk is in: a drag looks, a pinch is the lens)
-    const fcam = () => fingerCam ?? e;
-    const off = attachGestures(scene, { pan: (dy, dx) => fcam().pan(dy, dx), zoom: (f, sy, sx) => fcam().zoom(f, sy, sx), fling: (vy, vx) => fcam().fling(vy, vx), touching: (on) => fcam().touching(on), rushing: () => !!fcam().rushing?.(), view: () => fcam().view(), go: (z, k, free, x) => fcam().go(z, k, free, x) }, { enabled, top: () => scene.getBoundingClientRect().top, left: () => scene.getBoundingClientRect().left, hold: (x, y) => things3(world).hold?.(x, y) ?? null, claim: (ev) => things3(world).claim?.(ev) ?? false, slop: () => ((eyes?.blend() ?? 0) > 0.5 ? SLOP : ISLAND_SLOP) });
+    const off = attachGestures(scene, e, { enabled, top: () => scene.getBoundingClientRect().top, left: () => scene.getBoundingClientRect().left, hold: (x, y) => things3(world).hold?.(x, y) ?? null, claim: (ev) => things3(world).claim?.(ev) ?? false });
     [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
     const ro = new ResizeObserver(() => {
       [cw, ch] = [canvas!.clientWidth, canvas!.clientHeight];
@@ -1109,34 +1091,7 @@
     });
     ro.observe(canvas);
     // the e2e's and the console's hooks (testMode.ts testHooks: never on a live phone, a hook holds the engine)
-    if (testHooks()) window.__world3d = island3dHooks({ e, canvas: canvas!, world, reg3, feetOf, inFocusWay, waterY, bedY, spotBox, over, lines, v3Now, loaded: () => loaded, vil3: () => vil3, lground: () => lground, groundRev: () => groundRev, b3: () => b3, p3: () => p3, fxFired: () => fxFired, fpv: () => eyes?.state() ?? null, fpvTo: (on) => eyesTo(on), fpvAim: (x, z, y) => eyes?.aimAt(x, z, y) });
-    /** The first person on or off (islandEyes.ts, its own chunk: loaded on the first on). */
-    eyesTo = async (on: boolean, snap = false, yaw?: number) => {
-      if (on && !eyes) {
-        const { createIslandEyes } = await import('./islandEyes.ts');
-        if (eng !== e || eyes) return;
-        eyes = createIslandEyes({
-          mine: () => {
-            const m = personSpecs.get('mine');
-            return m && m.shown ? { x: m.x, z: m.z, y: m.y, yaw: vil3?.yaw('mine') ?? 0, walking: !!m.walking } : null;
-          },
-          eyes: (out) => vil3?.eyes('mine', out) ?? null,
-          body: (shown) => (vil3?.body('mine', shown), (firstPerson.at = !shown)),
-          follow: (z) => e.go(z),
-          kick: () => e.kick(),
-          warm: () => void (eng === e && e.depthAt(1, 1))
-        });
-        e.setEyes(eyes);
-        fingerCam = eyes.finger(e);
-      }
-      eyes?.set(on, performance.now(), snap, yaw);
-    };
-    // (on at the mount, a launch's or a door's way back: at the eyes at once, no glide from the island's camera; just
-    // out of a door, looking the way my villager steps out of it: island/doorOut.ts)
-    if (untrack(() => firstPerson.on)) {
-      const out = Date.now() - cameOutAt() < OUT_MS;
-      void eyesTo(true, true, out ? faceYaw(actors.mine.face, personSpecs.get('mine')?.side ?? 'left') : undefined);
-    }
+    if (testHooks()) window.__world3d = island3dHooks({ e, canvas: canvas!, world, reg3, feetOf, inFocusWay, waterY, bedY, spotBox, over, lines, v3Now, loaded: () => loaded, vil3: () => vil3, lground: () => lground, groundRev: () => groundRev, b3: () => b3, p3: () => p3, fxFired: () => fxFired });
     setDrawnFps(() => e.stats().fps);
     return () => {
       pending.clear();
@@ -1168,10 +1123,6 @@
       offFx();
       onAngle(null);
       off();
-      e.setEyes(null);
-      eyes?.dispose();
-      eyes = fingerCam = null;
-      eyesTo = async () => {};
       ro.disconnect();
       e.onFrame(null);
       world.useThree(null);
