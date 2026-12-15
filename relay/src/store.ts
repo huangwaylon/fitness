@@ -23,7 +23,7 @@ import { parseShortcut } from './parse.ts';
 import { auditNotes, auditRow } from './audit.ts';
 import { eventSlot } from '../../app/src/lib/contract/record.ts';
 import { validEvent } from '../../app/src/lib/contract/shopCheck.ts';
-import { eventSubject, EVENTS_MAX, EVENT_TYPES, FIN_BASE_KEY, FIN_STALE, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, type Fail, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
+import { eventSubject, EVENTS_MAX, EVENT_TYPES, FIN_BASE_KEY, FIN_STALE, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, SNAPSHOT_PAGE_MAX, type Fail, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { localDateAt, prevDay } from '../../app/src/lib/contract/tokyo.ts';
 import { isRoomScope, scopeMayWrite } from '../../app/src/lib/contract/layout.ts';
@@ -63,7 +63,7 @@ import { nightlyAges, PRUNE_BATCH, runNightly, type NightlyDeps } from './nightl
 import { HIKE, IMG_KINDS, imgCheck, imgGc, imgGet, imgId, imgLoad, imgPut, imgRows, type ImgErr, type ImgKindName } from './img.ts';
 import { unb64 } from './bytes.ts';
 import { StoreBase, type HeldRow, type Reply, type StoreIO } from './storeBase.ts';
-import { cursorOf, isPageSize, rowsPage, rowsSince, type Cursor, type Hide } from './storeRows.ts';
+import { cursorOf, isPageSize, rowsPage, type Cursor, type Hide } from './storeRows.ts';
 import { StoreBooks, FOOD_PARSE, isFoodType, type FoodType } from './storeBooks.ts';
 import { StoreShop, walletsTouched } from './storeShop.ts';
 import { StoreDump, IMG_DUMP_PAGE } from './storeDump.ts';
@@ -374,10 +374,9 @@ export class StoreCore {
       if (Number.isNaN(ms)) return fail('bad_request');
       since = new Date(ms).toISOString();
     } else if (body.since !== undefined && body.since !== null && body.since !== '') return fail('bad_request');
-    // paged (`page`: rows at most, `after`: the last page's `next`); without `page` every row at once, as before: an
-    // app from before paging (5a40fa6c, 2026-11-05) never reads `next`, so a reply cut short would lose rows for good
-    // (O7: kept unpaged for them; the log's `req` says `pg` 0, so their end shows in `npm run logs`)
-    let page: { limit: number; after: Cursor | null } | null = null;
+    // paged (`page`: rows at most, `after`: the last page's `next`); without `page` one page of SNAPSHOT_PAGE_MAX, never
+    // the whole record in one call (every caller pages since 2026-11-05, the money's since 12-05; no `pg` 0 in the log)
+    let page: { limit: number; after: Cursor | null } = { limit: SNAPSHOT_PAGE_MAX, after: null };
     if (body.page !== undefined) {
       const after = body.after === undefined ? null : cursorOf(body.after);
       if (!isPageSize(body.page) || after === undefined) return fail('bad_request');
@@ -410,11 +409,8 @@ export class StoreCore {
     if (body.kinds !== undefined) {
       const kind = body.kinds as SnapshotKind;
       // (`bank`: read by person, the caller's own: never another's row read, then dropped)
-      const f = this.fin.rows(since, page?.after ?? null, page ? page.limit : null, SNAPSHOT_KINDS[kind], kind === 'bank' ? (me as PersonId) : null);
+      const f = this.fin.rows(since, page.after, page.limit, SNAPSHOT_KINDS[kind], kind === 'bank' ? (me as PersonId) : null);
       return { ...head(), rows: rowsFor(me, { metrics: [], events: f.events }), ...(f.next ? { next: f.next } : {}) };
-    }
-    if (!page) {
-      return { ...head(), rows: islandRows(me, rowsSince(this.io.sql, since)), ...ledgers() };
     }
     // (a page skips the rows it never sends in the read, so its `next` is the last row it was sent: never a hidden
     // row's place, storeRows.ts rowsPage `hide`)

@@ -86,7 +86,7 @@ describe('the paged snapshot', () => {
     return y;
   };
 
-  it('pages together are the whole snapshot, in order, each at most `page` rows; without `page` it is one reply as before', () => {
+  it('pages together are the whole snapshot, in order, each at most `page` rows; without `page`, a record under SNAPSHOT_PAGE_MAX is one reply', () => {
     load();
     const whole = a('snapshot');
     expect(whole.next).toBeUndefined();
@@ -96,6 +96,18 @@ describe('the paged snapshot', () => {
       expect(p.events).toEqual(whole.rows.events);
       expect(p.pages).toBe(Math.ceil((whole.rows.metrics.length + whole.rows.events.length) / page) || 1);
     }
+  });
+
+  it('without `page`, never the whole record in one call (A-01): one page of SNAPSHOT_PAGE_MAX and its `next`', () => {
+    const y = year('2026-04-01', 130);
+    store.dumper.import(y);
+    expect(y.metrics.length + y.events.length).toBeGreaterThan(SNAPSHOT_PAGE_MAX);
+    const first = a('snapshot');
+    expect(first.rows.metrics.length + first.rows.events.length).toBe(SNAPSHOT_PAGE_MAX);
+    expect(typeof first.next).toBe('string');
+    expect(first.ledgers).toBeUndefined(); // (the ledgers come with the last page)
+    const p = fetchAll(KEY_A, SNAPSHOT_PAGE_MAX);
+    expect(p.metrics.slice(0, first.rows.metrics.length)).toEqual(first.rows.metrics);
   });
 
   it('a whole fetch reads about the rows it sends (one merged read a page: R9c snapshot trim; two tables\' pages read twice that)', () => {
