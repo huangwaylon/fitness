@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureStorage, type KV } from './storage.ts';
 import { configureTransport } from './transport.ts';
+import { keepaliveHold, keepaliveLeft } from './keepalive.ts';
 import { enqueue, enqueueAll, flush, queued, ackedEvents, lastSentAt, nextRetryAt, PARK_AFTER, releaseHeld, STUCK_MS, unpark, unsentStuck } from './queue.ts';
 import { setKey } from './pairing.ts';
 import { localDateAt } from '#lib/contract/tokyo.ts';
@@ -355,6 +356,19 @@ describe('a queue that never wedges (health A3: sync #1, #18, #19)', () => {
     expect(bodies.every((b) => bytes(b.body) < 64 * 1024)).toBe(true);
     expect(r.remaining).toBe(1); // the note: its own next flush
     expect(releaseHeld(T)).toBe(false);
+  });
+
+  it('a keepalive takes only what the page\'s budget has left (the log\'s leave holding some): each request under it, its hold given back as it settles (B-02)', async () => {
+    for (let i = 0; i < 3; i++) enqueue('island', { date: `2026-11-1${i}`, taken: [], pad: 'x'.repeat(20_000) }, T, 120_000);
+    releaseHeld(T);
+    const give = keepaliveHold(30 * 1024); // (the log's batches in flight)
+    const r = await flush(() => T, { keepalive: true });
+    // (one request at a time, each under what's left beside the log's: never two rows in one, 40 KB+)
+    expect(bodies.map((b) => b.body.events.length)).toEqual([1, 1, 1]);
+    expect(bodies.every((b) => bytes(b.body) < 34 * 1024)).toBe(true);
+    expect(r.remaining).toBe(0);
+    give();
+    expect(keepaliveLeft()).toBe(64 * 1024);
   });
 
   it('a keepalive counts the body in bytes, as the browser does: 25k Japanese characters are 75 KB', async () => {

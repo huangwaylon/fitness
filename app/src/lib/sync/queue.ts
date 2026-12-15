@@ -8,6 +8,7 @@ import { lastOkAt, post, type ApiError } from './transport.ts';
 import { newestLedgers } from './ledgers.ts';
 import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
 import { count, log } from './logLite.ts';
+import { keepaliveHold, keepaliveLeft } from './keepalive.ts';
 import { swallowed } from '#lib/quiet.ts';
 import { localDateAt } from '#lib/time/dates.ts';
 import { backoffMs } from '../math.ts';
@@ -269,9 +270,10 @@ const ALONE: ReadonlySet<EventType> = new Set<EventType>(['hike_trk']);
 /** At most this many characters of events in one request, under the record's body cap (the envelope's room left), and
  *  one event may be 20k (a wedding note 140k). */
 const BATCH_CHARS = MAX_BODY_CHARS - 100_000;
-/** A request that outlives the page (`keepalive`): the browser's cap is 64 KiB of body, in bytes (UTF-8: a Japanese
- *  character is 3), ~1 KB of it left for the envelope (key, action, rid, sid). */
-const KEEPALIVE_BYTES = 64 * 1024 - 1024;
+/** A request that outlives the page (`keepalive`): the envelope's room (key, action, rid, sid) beside its events, in
+ *  bytes (UTF-8: a Japanese character is 3); the events take what the page's budget has left (keepalive.ts: the log's
+ *  leave shares it). */
+const KEEPALIVE_ENVELOPE = 1024;
 /** The relay's own failures (`unavailable`: its write threw) one event takes before it is set aside, ~8 minutes of
  *  backoff (2026-11-24: was 30, ~2 h, every later event waiting behind it; a relay that throws for an event does so
  *  every time, a passing fault clears in seconds). The network's failures never count. */
@@ -362,7 +364,8 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
   const { only } = opts;
   const under = flushing.get(only);
   if (under && !opts.keepalive) return under;
-  const most = opts.keepalive ? KEEPALIVE_BYTES : BATCH_CHARS;
+  /** A batch's most: a keepalive's what the page's budget has left (the log's leave may hold some), else BATCH_CHARS. */
+  const room = () => (opts.keepalive ? keepaliveLeft() - KEEPALIVE_ENVELOPE : BATCH_CHARS);
   /** This flush's request in flight. */
   const mine = new Set<string>();
   /** Not this flush's to send (`only`). */
@@ -457,7 +460,7 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
     let cap = BATCH_MAX;
     for (;;) {
       // what may go now, in send order: the record takes up to BATCH_MAX at once, in order, under its body cap
-      const batch: QueuedEvent[] = [];
+      const batch: QueuedEvent[] = [], most = room();
       let chars = 0, full = false;
       // (a batch of one group alone goes whole up to GROUP_MAX: a room's whole change, all or none; not once halved)
       const oneGroup = () => !!batch[0].group && batch.every((x) => x.group === batch[0].group);
@@ -490,7 +493,8 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
       }
       for (const ev of batch) mine.add(ev.id);
       const key = getKey();
-      const r = await post<{ results: EventResult[]; ledgers?: Ledgers; field?: FieldWire }>('events', { events: batch.map(body) }, opts.keepalive ? { keepalive: true } : {});
+      const give = opts.keepalive ? keepaliveHold(chars + KEEPALIVE_ENVELOPE) : null;
+      const r = await post<{ results: EventResult[]; ledgers?: Ledgers; field?: FieldWire }>('events', { events: batch.map(body) }, opts.keepalive ? { keepalive: true } : {}).finally(() => give?.());
       mine.clear();
       // Paired as someone else meanwhile (setKey cleared the queue): the reply is the old person's, not ours to show.
       if (getKey() !== key) break;

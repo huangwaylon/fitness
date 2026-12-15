@@ -2,6 +2,7 @@
 // batch id, backoff, the capped day, and that nothing but the key field carries the key (and no health value goes out).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIVE } from './storage.ts';
+import { keepaliveHold, keepaliveLeft } from './keepalive.ts';
 import {
   clearLog, configureLog, count, DAY_MAX, FLUSH_INFO_MS, FLUSH_MS, flushLog, leaving, log, logError, osOf, persistLog, PIN, restoreLog, RING_MAX, SESSION_ERRORS, SESSION_MAX, sheetShown, swCounts
 } from './log.ts';
@@ -215,6 +216,24 @@ describe('where and how often', () => {
       await flushLog();
       expect(evs().filter((e) => e.e === 'use').map((e) => e.d)).toEqual([{ 'act:sw.push': 2, 'swallow:sw.put': 1 }]);
     });
+  });
+
+  it('leaving sends only what the page\'s keepalive budget has left (the write queue\'s leave holding some): the rest kept for the next open, nothing dropped (B-02)', async () => {
+    const batch = (s: string, pad: number) => ({ b: `b${s}00000`, s: `s${s}00000`, build: 'b1', os: 'ios18.7', es: [{ t: T0, l: 1, e: 'app.show', q: 1, d: { tag: 'x'.repeat(pad) } }] });
+    kv.setItem(LIVE.log, JSON.stringify({ v: 1, s: 'old0000001', build: 'b1', os: 'o', ring: [], pending: [batch('a', 8_000), batch('b', 8_000)], day: { d: '2026-11-05', n: 10 } }));
+    restoreLog();
+    reply = () => null;
+    const give = keepaliveHold(50 * 1024); // (the queue's held tally rows in flight)
+    leaving();
+    await vi.advanceTimersByTimeAsync(0);
+    const bytes = sent.filter((x) => x.keepalive).reduce((n, x) => n + JSON.stringify(x.body).length, 0);
+    expect(sent.filter((x) => x.keepalive).map((x) => x.body.s)).toEqual(['sa00000']);
+    expect(bytes).toBeLessThanOrEqual(14 * 1024);
+    expect(JSON.parse(kv.getItem(LIVE.log)!).pending.map((p: { s: string }) => p.s)).toEqual(expect.arrayContaining(['sa00000', 'sb00000']));
+    expect(evs().some((e) => e.e === 'log.drop')).toBe(false);
+    give();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(keepaliveLeft()).toBe(64 * 1024); // (each request's hold given back as it settled)
   });
 
   it('leaving sends every unacked batch at once (one at a time left an update reload\'s sessions behind) and saves their acks; a restore sends every batch again within 60 KB, counting only what it drops', async () => {

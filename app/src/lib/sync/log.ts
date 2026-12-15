@@ -22,6 +22,7 @@ import {
 import { DEVICE, getKey, LIVE } from './storage.ts';
 import { logSink, isLeaving, logId, renewSession, sessionId } from './logLite.ts';
 import { quietSink } from '#lib/quiet.ts';
+import { keepaliveHold, keepaliveLeft } from './keepalive.ts';
 import { keyedSink } from '#lib/keyed.ts';
 import { isStandalone } from '#lib/standalone.ts';
 
@@ -37,7 +38,8 @@ const PERSIST_MAX = 24_000, PENDING_MAX = 3, FLUSH_ERROR_MS = 5_000, FLUSH_AT = 
 /** A batch's request given up after this (a dead connection that looks up would hold `sending`, and every flush, for good). */
 const SEND_TIMEOUT_MS = 20_000;
 const BACKOFF_MIN = 5_000, BACKOFF_MAX = 300_000;
-/** The bodies sent at once as the page goes (WebKit's keepalive budget: 64 KB in flight). */
+/** The unacked batches kept (their bodies' characters): what one leave may send, the page's keepalive budget
+ *  (keepalive.ts, shared with the write queue's) permitting. */
 const KEEPALIVE_MAX = 60_000;
 /** One error's events a session (the same message and frame; past it only dropped, counted): a handler throwing every
  *  frame says so a few times, not 50. */
@@ -470,25 +472,29 @@ function acked(p: Pending, r: Reply | null): r is Reply {
   return true;
 }
 
-/** The page is going: the unacked batches, oldest first, all at once while their bodies fit KEEPALIVE_MAX (one at a
+/** The page is going: the unacked batches, oldest first, all at once while their bodies fit KEEPALIVE_MAX and the page's keepalive budget (one at a
  *  time, an update reload's several sessions left batches that never went: log.drop pending). True when all went. */
 async function sendAll(key: string): Promise<boolean> {
+  // (the page's keepalive budget as it is now: the write queue's leave may hold some; ASCII bodies, characters = bytes)
+  const most = Math.min(KEEPALIVE_MAX, keepaliveLeft());
   let size = 0;
   const go: { p: Pending; body: string }[] = [];
   for (const p of st.pending) {
     const body = JSON.stringify({ v: LOG_V, key, b: p.b, s: p.s, build: p.build, os: p.os, es: p.es } satisfies LogBatch);
-    if (go.length && size + body.length > KEEPALIVE_MAX) break;
+    if (size + body.length > most) break;
     size += body.length;
     go.push({ p, body });
   }
   await Promise.all(go.map(async ({ p, body }) => {
     let r: Reply | null = null;
+    const give = keepaliveHold(body.length);
     try {
       const res = await env.fetch(env.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: true, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
       r = res.ok ? ((await res.json()) as Reply) : null;
     } catch {
       r = null;
     }
+    give();
     acked(p, r);
   }));
   return st.pending.length === 0;
