@@ -168,9 +168,6 @@ interface Registry {
   route?: (x: number, y: number) => Route;
   /** A tap on a villager (IslandScene's: my villager's squish, a high five), by its actor. */
   onVillager?: (id: string) => void;
-  /** A touch a control of its own takes before the island's finger (the stick: island/stick.ts): true, it's that
-   *  control's from its start to its end (world3d/gestures.ts never counts it: no scroll, no pinch with it). */
-  claim?: (e: PointerEvent) => boolean;
   /** What a still hold at a client point does (island/snowThrow.svelte.ts: a snowball at the character there, in
    *  winter), or null: the gestures' hold (world3d/gestures.ts). */
   hold?: (x: number, y: number) => Hold | null;

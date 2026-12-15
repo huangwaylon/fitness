@@ -8,8 +8,7 @@
 // it, as iOS's scroll: the tap areas lag a rush, engine.ts rushing). Pointer events on the scene, never captured (a
 // capture would send the tap's click to the scene instead of its button). A still hold (`hold`: on another character in
 // winter, the snowball throw) fires after HOLD_MS where the touch landed: the slop, a second finger, a lift or a cancel
-// before it clears it; once fired the gesture is spent (no scroll, its click swallowed). A touch `claim` takes (the
-// stick's) is never one of its fingers.
+// before it clears it; once fired the gesture is spent (no scroll, its click swallowed).
 import { ISLAND_SLOP, TAP_MS } from '#lib/touch.ts';
 
 /** A still hold's length (ms: past the tent's 400, short of TAP_MS and iOS's own 500) and when its charge shows (a
@@ -33,7 +32,7 @@ export interface Cam {
 /** A second finger this soon after the first makes the gesture a pinch from its start (the first's scroll undone). */
 const PINCH_JOIN_MS = 220;
 
-export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => boolean; top: () => number; left?: () => number; hold?: (x: number, y: number) => Hold | null; claim?: (e: PointerEvent) => boolean }): () => void {
+export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => boolean; top: () => number; left?: () => number; hold?: (x: number, y: number) => Hold | null }): () => void {
   const pts = new Map<number, { x: number; y: number }>();
   let mode: 'none' | 'tap' | 'pan' | 'pinch' | 'held' = 'none';
   /** The hold under way: its timers. */
@@ -55,8 +54,6 @@ export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => bo
   function down(e: PointerEvent) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!pts.size && skip(e)) return;
-    // (a touch another control takes, the stick's: never one of this gesture's fingers, first or second)
-    if (o.enabled() && o.claim?.(e)) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 1) {
       // a new touch is a new gesture: the last drag's click, had it come, came before it (iOS sends none after a drag,

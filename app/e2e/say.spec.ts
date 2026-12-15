@@ -38,7 +38,7 @@ async function open(page: Page, at = PINNED_DATE, said?: string[]) {
 /** The picker's box clear of the HUD (the dumbbell, the leaf) and inside the screen. */
 const clearOfHud = (page: Page) =>
   page.evaluate(() => {
-    const p = document.querySelector('[data-say-stack]')!.getBoundingClientRect();
+    const p = document.querySelector('[data-say-picker]')!.getBoundingClientRect();
     const hud = [...document.querySelectorAll('.hud-row button')].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
     const over = hud.some((r) => p.left < r.right && r.left < p.right && p.top < r.bottom && r.top < p.bottom);
     return !over && p.left >= 0 && p.right <= innerWidth && p.top >= 0 && p.bottom <= innerHeight;
@@ -225,9 +225,6 @@ test('じぶんで かく: the picker stays above the keyboard as it comes and g
   await keyboard(page, KEYBOARD_PX);
   await expect.poll(async () => (await aboveKeyboard(page, '[data-say-picker]')).ok).toBe(true);
   expect((await aboveKeyboard(page, '[data-say-picker]')).bottom).toBeLessThanOrEqual(844 - KEYBOARD_PX);
-  // (the settings with it, above: shown, never clipped at the screen's top)
-  await expect(picker(page).locator('[data-say-set]')).toBeVisible();
-  expect((await picker(page).locator('[data-say-set]').boundingBox())!.y).toBeGreaterThanOrEqual(0);
   await shot(page, 'keyboard');
   // gone again: back over the button
   await keyboard(page, 0);
@@ -236,34 +233,12 @@ test('じぶんで かく: the picker stays above the keyboard as it comes and g
   expect((await aboveKeyboard(page, '[data-say-picker]')).bottom).toBeGreaterThan(844 - KEYBOARD_PX);
 });
 
-test('the settings: a card of their own 12 px over the chat’s, the same edges; shown in the writing view; a tap between them keeps both', async ({ page }) => {
-  await open(page);
-  await sayBtn(page).click();
-  // (nothing of mine yet: the writing view, the field)
-  await expect(picker(page).locator('[data-say-field]')).toBeFocused();
-  const set = picker(page).getByRole('group', { name: 'せってい' }), chat = picker(page).locator('[data-say-picker]');
-  await expect(set).toBeVisible();
-  await expect(set.locator('[data-say-stick]')).toHaveAttribute('role', 'switch');
-  // (their pop-in over)
-  await expect.poll(() => picker(page).evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length)).toBe(0);
-  const a = (await set.boundingBox())!, b = (await chat.boundingBox())!;
-  expect(Math.abs(a.x + a.width - (b.x + b.width))).toBeLessThanOrEqual(1);
-  expect(Math.abs(a.x - b.x)).toBeLessThanOrEqual(1);
-  expect(b.y - (a.y + a.height)).toBeCloseTo(12, 0);
-  expect(await clearOfHud(page)).toBe(true);
-  await shot(page, 'settings-card');
-  // a tap in the gap between them: still open
-  await page.mouse.click(b.x + b.width / 2, b.y - 6);
-  await expect(picker(page)).toBeVisible();
-  await expect(chat.locator('[data-say-field]')).toBeVisible();
-});
-
 test('at night: the picker and the balloon in their cream, over the night tint', async ({ page }) => {
   await open(page, '2026-11-04T22:00', ['おやすみ〜']);
   await sayBtn(page).click();
   await expect(picker(page)).toBeVisible();
-  // (both cards: the chat's and the settings' over it)
-  for (const card of ['[data-say-picker]', '[data-say-set]']) expect(await picker(page).locator(card).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 249, 227)');
+  const bg = await picker(page).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(bg).toBe('rgb(255, 249, 227)');
   await shot(page, 'picker-night');
   await picker(page).getByRole('button', { name: 'おやすみ〜' }).click();
   await expect(balloon(page)).toBeVisible();

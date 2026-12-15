@@ -802,15 +802,6 @@
   export function go(z: number, k?: number) {
     eng?.go(z, k, true);
   }
-  /** Where the camera is (world x, z), and keeping it at a world point (the stick's follow, island/stick.ts: within its
-   *  scroll's ends and its sideways room; never over the board's focus, which keeps its own framing). */
-  export function camAt(): { x: number; z: number } | null {
-    const v = eng?.view();
-    return v ? { x: v.camX, z: v.camZ } : null;
-  }
-  export function follow(x: number, z: number) {
-    if (!focusAt) eng?.go(z, undefined, false, x);
-  }
   /** The camera's two ends (まえ, おく). */
   export function limits(): { min: number; max: number } {
     return eng?.limits() ?? { min: 30, max: 1000 };
@@ -1086,7 +1077,7 @@
       if (e.things.has(id)) e.things.jiggle(id, strength);
       else e.cards.jiggle(`s:${id}`, strength);
     });
-    const off = attachGestures(scene, e, { enabled, top: () => scene.getBoundingClientRect().top, left: () => scene.getBoundingClientRect().left, hold: (x, y) => things3(world).hold?.(x, y) ?? null, claim: (ev) => things3(world).claim?.(ev) ?? false });
+    const off = attachGestures(scene, e, { enabled, top: () => scene.getBoundingClientRect().top, left: () => scene.getBoundingClientRect().left, hold: (x, y) => things3(world).hold?.(x, y) ?? null });
     [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
     const ro = new ResizeObserver(() => {
       [cw, ch] = [canvas!.clientWidth, canvas!.clientHeight];

@@ -132,7 +132,7 @@ where test mode may switch on (`time/clock.ts`): on the live site a moved clock 
 | `?event=`, `?visitor=<id>\|none\|events`, `?arrive`, `?leave=`, `?stroll`, `?meet`, `?kk=` | events, visitors, K.K. |
 | `?critter=`, `&coast=`, `&swim=`, `&dice=`, `?sea=`, `?flea`, `?shake=`, `?rock=`, `?bush=`, `?find=` | critters and finds |
 | `?balloon`, `?fireworks`, `?shower`, `?stretch`, `?hybrid`, `?idle=none`, `?stars=none` | one-offs |
-| `?hit`, `?fpv=1\|0`, `?stick=1\|0`, `?render=none` | tap targets drawn; rooms' first person; the island's stick; logic mode |
+| `?hit`, `?fpv=1\|0`, `?render=none` | tap targets drawn; rooms' first person; logic mode |
 | `?awake`, `?grace=`, `?wake=`, `?quietafter=` | presence ([Sleep](../design.md#sleep)) |
 | `?relay=<wss>&key=` | test mode over a real relay |
 

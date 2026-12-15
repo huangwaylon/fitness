@@ -57,8 +57,8 @@
   import { IslandLife } from './islandLife.svelte.ts';
   import { VILLAGER, charInView, eventsAt, wildFlower, type Tod } from '#lib/world/scene.ts';
   import type { At } from '../world3d/engine.ts';
-  import { ARCH, BUILDINGS, CENTRE_STAGE, DECOR_SLOTS, FLOWERS, GOAL_TREES, HOMES, SCENERY, flowerById, seatAt, surfaceAt, worldGen, type BuildingId } from '#lib/world/world.ts';
-  import { doorAt, guestSpot, partnerOnline } from '#lib/world/buildings.ts';
+  import { ARCH, CENTRE_STAGE, DECOR_SLOTS, FLOWERS, GOAL_TREES, HOMES, SCENERY, flowerById, seatAt, surfaceAt, worldGen } from '#lib/world/world.ts';
+  import { guestSpot, partnerOnline } from '#lib/world/buildings.ts';
   import { site } from './site.svelte.ts';
   import { nextChance } from '#lib/ui-state/retry.ts';
   import { stepCue } from './tapWalk.ts';
@@ -101,8 +101,6 @@
   import { emptySpots, piecesOn, swapsOn } from '#lib/world/fixedDecor.ts';
   import { SNOW_RING, SNOW_RING_PARTNER, echo3d, fx3d } from './to3d.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
-  import { setStick, stick } from '#lib/ui-state/stick.svelte.ts';
-  import { DEVICE, localKV, writeRaw } from '#lib/sync/storage.ts';
 
   interface Props {
     view: WeekView;
@@ -181,7 +179,7 @@
   const sayPickerC = lazyComponent(() => import('./SayPicker.svelte'));
   const SceneTapsC = $derived(sceneTapsC.get(true)), TalkC = $derived(talkC.get(true)), SaysC = $derived(saysC.get(true));
   const BoardC = $derived(boardC.get(true)), SayPickerC = $derived(sayPickerC.get(true));
-  let island3d = $state<{ go(z: number, k?: number): void; camAt(): { x: number; z: number } | null; follow(x: number, z: number): void; limits(): { min: number; max: number } }>();
+  let island3d = $state<{ go(z: number, k?: number): void; limits(): { min: number; max: number } }>();
   /** Where the 3D camera opens (back from the tent: where it was). */
   let start3 = $state<number | null>(null);
 
@@ -567,11 +565,9 @@
   onMount(() => {
     if (!scroller) return;
     measure(true);
-    world.onTick((ts) => {
+    world.onTick(() => {
       // (the camera is the 3D island's engine's: Island3D writes camZ in each of its frames)
       edgeCheck();
-      // (the stick's walk, steered in the island's own frames)
-      stickNow?.step(ts);
       return anyMoving();
     });
     // back out of the tent: the camera where it was when we went in; else まえ, the 3D island's own start (everyone's,
@@ -877,53 +873,6 @@
   });
   // the doors: my villager walks up and goes in (doorWalk.svelte.ts)
   const { building } = useDoorWalk({ covered: () => covered, sceneEl: () => sceneEl, world });
-
-  // the stick (island/stick.ts, its own chunk: nothing of it loads while it's off): with the say picker's
-  // 「スティックで あるく」 on, a touch at the lower left walks my villager
-  /** The stick's switch in the say picker (ui-state/stick: this phone's, off by default). */
-  const stickSwitch = { get on() { return stick.on; }, set: (on: boolean) => setStick(on) };
-  /** The stick while it's on (its chunk in): its step runs in the island's tick. */
-  let stickNow: import('./stick.ts').Stick | null = null;
-  $effect(() => {
-    if (!stick.on || !up3d || !sceneEl) return;
-    const el = sceneEl;
-    let made: import('./stick.ts').Stick | null = null, gone = false;
-    void import('./stick.ts').then(({ createStick }) => {
-      if (gone) return;
-      made = createStick({
-        scene: el,
-        enabled: () => !covered && !life.hidden && !picking && !ui.sheets.length && !talk?.open() && !actors.mine.asleep,
-        clear: (a, b) => walkClear(geo().lnav, a, b, geo().extra),
-        buildingAt: (x, z) => buildingAt(x, z),
-        door: (id) => {
-          const b = BUILDINGS.find((o) => o.id === id);
-          if (!b) return null;
-          const at = doorAt(b.id), l = Math.hypot(b.x - at[0], b.z - at[1]) || 1;
-          return { at, inward: [(b.x - at[0]) / l, (b.z - at[1]) / l] };
-        },
-        enter: (id) => building(id as BuildingId),
-        partnerHere: () => partnerHere,
-        camAt: () => island3d?.camAt() ?? null,
-        follow: (x, z) => island3d?.follow(x, z),
-        frames: () => world.moveStart('other'),
-        domKeeps: (x, y) => things3(world).route?.(x, y) === 'dom',
-        hint: () => {
-          const kv = localKV();
-          if (kv?.getItem(DEVICE.stickHint)) return null;
-          writeRaw(kv, DEVICE.stickHint, '1');
-          return t('room.stickWalk');
-        }
-      });
-      things3(world).claim = (e) => made?.claim(e) ?? false;
-      stickNow = made;
-    });
-    return () => {
-      gone = true;
-      if (things3(world).claim) things3(world).claim = undefined;
-      made?.dispose();
-      if (stickNow === made) stickNow = null;
-    };
-  });
   // Fireworks (design.md "Fireworks"): our volley when both of us met all four today; a villager cheers at a burst now
   // and then (awake and not busy with something else); a tap in the sky during a show sends one more (SceneTaps).
   let fireworks = $state<{ tap(px: number, py: number): boolean }>();
@@ -979,7 +928,7 @@
   data-covered={ui.overlay || (covered && up) || undefined} data-sheet={(paused && up) || undefined} data-live="true" data-horizon={horizonPx}>
   {#if picking && sceneEl && SayPickerC}
     <!-- what my villager says: outside the viewport (its field's focus never moves the island), over the stage -->
-    <SayPickerC scene={sceneEl} anchor={picking} onpick={pickSay} stick={up3d ? stickSwitch : undefined} onclose={(e) => {
+    <SayPickerC scene={sceneEl} anchor={picking} onpick={pickSay} onclose={(e) => {
       closePicker(e);
       if (!e) sayBtn?.focus({ preventScroll: true }); // ✕ or Esc: the focus back on its button
     }} />
@@ -1106,22 +1055,4 @@
   }
   .edge.top { top: calc(var(--hud-bottom, 0px) + 8px); }
   .edge.bottom { bottom: calc(var(--safe-bottom) + 12px); }
-  /* the stick (island/stick.ts: its DOM made there, moved by transforms only): a ghost at rest (30 %), under the thumb
-     held (90 %), back in 200 ms; the base the cream at 60 % with a soft edge, the knob the app's switch knob (.sw) */
-  .scene :global(.stick) { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-  .scene :global(.stick-floor) { position: absolute; left: 0; bottom: calc(var(--pad-bottom, 8px) + 8px + var(--news-lift, 0px)); width: 0; height: 0; }
-  .scene :global(.stick-base), .scene :global(.stick-knob) { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: .3; transition: opacity .2s; }
-  .scene :global(.stick:not([data-state='idle']) :is(.stick-base, .stick-knob)) { opacity: .9; transition: none; }
-  .scene :global(.stick-base) {
-    width: 112px; height: 112px; margin: -56px 0 0 -56px; background: color-mix(in srgb, var(--c-cream, #FFF9E3) 60%, transparent);
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c-edge, #E8D9B8) 35%, transparent);
-  }
-  .scene :global(.stick-knob) {
-    width: 52px; height: 52px; margin: -26px 0 0 -26px; background: var(--c-card, #FFFDF5);
-    box-shadow: inset 0 0 0 2px var(--c-edge, #E8D9B8), 0 2px 0 color-mix(in srgb, var(--c-edge, #E8D9B8) 90%, #000 10%);
-  }
-  .scene :global(.stick-hint) {
-    position: absolute; left: 0; top: 0; padding: 4px 10px; border-radius: 12px; background: color-mix(in srgb, var(--c-cream, #FFF9E3) 85%, transparent);
-    color: var(--c-ink-soft); font: 700 var(--fs-s)/1.3 var(--font-ui); white-space: nowrap;
-  }
 </style>

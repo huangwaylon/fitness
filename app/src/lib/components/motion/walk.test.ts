@@ -80,34 +80,3 @@ describe('walkTo (the director)', () => {
     expect([actors.mine.x, actors.mine.y, actors.mine.walkMs, actors.mine.from]).toEqual([5, 6, 0, [5, 6]]);
   });
 });
-
-describe('steer (the director: the stick’s walk)', () => {
-  it('each step from where the feet are toward a point a little ahead; standing where it stops; a walk or a put ends it', async () => {
-    const { actors, livePos, onOwnMove, resetAll, setHome, shareSteer, steer, steerStop, steeringNow, walkTo } = await import('./director.svelte.ts');
-    resetAll();
-    setHome('mine', 100, 200);
-    const told: unknown[] = [];
-    const off = onOwnMove((m) => void told.push(m));
-    const a = actors.mine;
-    steer('mine', [100, 236], 120, 1000);
-    expect([a.walking, a.from, a.x, a.y, a.walkMs]).toEqual([true, [100, 200], 100, 236, 120]);
-    expect(livePos('mine', 1060)).toEqual([100, 218]);
-    // (renewed from the live position: the feet never reach the look ahead while it's held)
-    steer('mine', [100, 254], 120, 1060);
-    expect(a.from).toEqual([100, 218]);
-    expect(steeringNow('mine')).toBe(true);
-    // (nothing told from here: the stick tells at its own rate)
-    expect(told).toEqual([]);
-    shareSteer([100, 218], [100, 400], 600);
-    expect(told).toEqual([{ id: 'mine', from: [100, 218], pts: [[100, 400]], ms: 600, face: a.face }]);
-    vi.setSystemTime(0);
-    const p = steerStop('mine');
-    expect(a.walking).toBe(false);
-    expect([a.x, a.y]).toEqual([p[0], p[1]]);
-    expect(steeringNow('mine')).toBe(false);
-    steer('mine', [120, 254], 120, 2000);
-    walkTo('mine', [[160, 254]], { ms: 300 });
-    expect(steeringNow('mine')).toBe(false);
-    off();
-  });
-});

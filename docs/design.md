@@ -360,21 +360,6 @@ person's tally ([backend](backend.md#tally)).
 12-15); a drag turns the head, a walk never does; a pinch is the lens (`rooms/lens.svelte.ts`). The island has none (the
 user, 12-15: tried and taken out).
 
-### The stick
-The say picker's settings card 「スティックで あるく」 (`ui-state/stick.svelte.ts`, `island.stick`, off by default; `?stick`).
-On: `island/stick.ts` (its own chunk, nothing loads while off; the numbers `island/stickWalk.ts`) starts on a touch in
-the lower left 45 % × 55 % down to the floor (above the home bar and しずえ's box), on nothing the DOM keeps. A ghost at
-rest (30 %), under the thumb held (90 %): a cream base 112 px and the switch's knob 52 px, by transforms only; dead
-zone 8 px, a walk eased up to 42 px, the run past it. Up the screen is away from me, into the island; each of the
-island's frames (its one pacer: world.moveStart while pushed) steers
-my villager 120 ms ahead (the director's `steer`) along tap-walk's passability, slid along what blocks it, the camera
-keeping with it while held (as far off as when the thumb came down; free again on release); pushed
-square into a door (36 u, ±45°), in. A still touch lifted under TAP_MS is a tap; a push's, a long press's or a dead
-thumb's click is swallowed. A sheet, the picker or a line being said releases and hides it (the thumb dead till it
-lifts). Its finger never counts in a pinch; other drags pan, taps walk and act as ever. Walks told to the other phones
-every 600 ms or on a turn past 25° (400 ms apart) and where it stops; the partner away, only the stop. A one-time hint
-「ひだりで あるく」 (`island.stickHint`).
-
 ### The shop
 `shop/`, `contract/shop.ts` (`npm run shop:prices`): タヌキ商店, money かいがら, never ベル
 ([decisions](decisions.md#the-shops-かいがら)); everyone has a pocket. `shop/Counter.svelte`; 24 pieces a day each.
