@@ -23,7 +23,7 @@ import { CHECKS_KEPT, CHECKS_MS, FAILURES_BEFORE_WARNING } from '../src/status.t
 import { at, isoJst, type Day } from '../src/time.ts';
 import { GROUP, NOON, NOW, fakeState, inDays, today } from './fakeBot.ts';
 import { DAYS_TO_CHECK } from '../src/config.ts';
-import { CHECK_ACT_MS, CHECK_ASKS_MAX, DAYS_SHOWN } from '../../app/src/lib/gym/contract.ts';
+import { ASK_GAP_MS, CHECK_ACT_MS, CHECK_ASKS_MAX, DAYS_SHOWN } from '../../app/src/lib/gym/contract.ts';
 
 const MIN = 60_000;
 const INTERVAL = 15 * MIN;
@@ -965,6 +965,18 @@ describe('the away gym', () => {
     // (each request its typical few seconds on top: the app's wait never shorter than all of it)
     expect(slept.reduce((x, y) => x + y, 0) + CHECK_ASKS_MAX * 3000).toBeLessThanOrEqual(CHECK_ACT_MS);
     expect(CHECK_ACT_MS).toBeGreaterThanOrEqual(30_000);
+  });
+
+  it('LINE’s 🔎 is spaced as the app’s (someone waits on the reply token), the alarm’s check as the alarm', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    up();
+    setRule(today(), ANY);
+    await gym.handle({ type: 'postback', postback: { data: 'a=check' }, source: { groupId: GROUP, userId: 'U1' }, replyToken: 'r1' });
+    expect(slept.length).toBeGreaterThan(0);
+    expect(Math.max(...slept)).toBeLessThanOrEqual(ASK_GAP_MS.app[1]);
+    slept.length = 0;
+    await gym.runCheck();
+    expect(Math.min(...slept)).toBeGreaterThanOrEqual(ASK_GAP_MS.alarm[0]);
   });
 
   it('one of the lessons calls failing: the check is partial (lessons failed), the other\'s lessons kept', async () => {

@@ -305,8 +305,8 @@ export class GymBot extends DurableObject<Env> implements Bot {
     const errors: Error[] = [];
     const r: Partial<Record<CheckPart, Outcome>> = {};
     let asked = 0;
-    // (requests spaced out: the app's 今すぐ確認 less, someone waits on it)
-    const [least, most] = ASK_GAP_MS[peek ? 'app' : 'alarm'];
+    // (requests spaced out: a 🔎 (the app's or LINE's) less, someone waits on it)
+    const [least, most] = ASK_GAP_MS[alert ? 'alarm' : 'app'];
     const ask = async (part: CheckPart, get: () => Promise<Slot[]>) => {
       if (asked++) await this.sleep(least + Math.random() * (most - least));
       try {

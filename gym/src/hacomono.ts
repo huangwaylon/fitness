@@ -143,7 +143,7 @@ interface LessonsResponse {
 
 /** The open lessons in a lessons answer, in the away gym's booth only: reservable, a place left (reservation_count
  *  under its space's space_num), not a trial (is_experience, or a `never` program). `unknown` gets each program id not
- *  in the site's kinds. Throws HacomonoError on errors, a missing list or no capacity known; no lesson at all in the
+ *  in the site's kinds. Throws HacomonoError on errors, a missing list, no room ids or no capacity known; no lesson at all in the
  *  booth (a holiday, a closure, nothing published yet) is none open. */
 export function openLessons(gym: AwayGym, body: unknown, unknown: Set<number> = new Set()): LessonSlot[] {
   const site = AWAY_SITES[gym];
@@ -154,6 +154,8 @@ export function openLessons(gym: AwayGym, body: unknown, unknown: Set<number> = 
   const lessons = data?.data?.studio_lessons;
   if (!lessons || !Array.isArray(lessons.items)) throw new HacomonoError('no lessons in the answer');
   const spaces = new Map((lessons.studio_room_spaces ?? []).map((x) => [x.id, x.space_num]));
+  // (lessons but no numeric room id: the answer changed shape; never read as "none in the booth")
+  if (lessons.items.length && !lessons.items.some((i) => typeof i.studio_room_id === 'number')) throw new HacomonoError('no room ids in the answer');
   const inRoom = lessons.items.filter((i) => i.studio_room_id === site.room);
   if (!inRoom.length) return [];
   // (no lesson's capacity known: the answer changed shape; never read as "all full")

@@ -60,7 +60,7 @@ Why 4 days: the gym allows 3 reservations at a time.
 | `GET /status` | Health for ボット → ジム; public, codes and totals only |
 | `GET /gym/config` | 📋's content: Bearer KEY_A / KEY_B / KEY_C / `LINK_KEY` (else 401), `ALLOWED_ORIGINS` or localhost (else 403) |
 | `POST /gym/act` | The app's change or 🔎: a member key (guest 401), same origin, JSON ≤ 2 KB (else 413) |
-| `GET`, `PUT /gym/state` | Export / import (Bearer `GYM_TOKEN`); PUT takes a valid version-3 or version-4 state |
+| `GET`, `PUT /gym/state` | Export / import (Bearer `GYM_TOKEN`); PUT takes a valid version-3, 4 or 5 state |
 | `GET /health` | `{ok, mode, sha}` |
 
 - **Checks**: each alarm checks both programs, today to the last checked day at home, and the checked days at an away gym

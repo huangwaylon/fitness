@@ -109,7 +109,7 @@ function parseNotified(value: unknown): [number, AwayGym | undefined] {
 
 const isAwayGym = (v: unknown): v is AwayGym => (AWAY_GYMS as readonly unknown[]).includes(v);
 
-/** Version 4's away period as its days' gyms (its kind dropped: any lesson), at most 15 days (its bound). */
+/** Version 4's away period as its days' gyms (its kind dropped: any lesson), at most 31 days (a guard; v1 allowed 15). */
 function awayDays(value: unknown): [Day, AwayGym][] {
   if (value === undefined || value === null) return [];
   const v = value as Record<string, unknown>;

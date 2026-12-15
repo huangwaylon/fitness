@@ -152,11 +152,12 @@ describe('openLessons / fetchOpenLessons (千種店 Aブース)', () => {
     expect([...unknown]).toEqual([999]);
   });
 
-  it('errors, no list, no capacity: an error, never "nothing open"', () => {
+  it('errors, no list, no room ids, no capacity: an error, never "nothing open"', () => {
     expect(() => openLessons('chikusa', { data: null, errors: [{ code: 'RSV_000306' }] })).toThrow(HacomonoError);
     expect(() => openLessons('chikusa', { data: {} })).toThrow('no lessons');
     const { studio_room_spaces: _spaces, ...noSpaces } = recorded.data.studio_lessons;
     expect(() => openLessons('chikusa', { ...recorded, data: { studio_lessons: noSpaces } })).toThrow('no capacity');
+    expect(() => openLessons('chikusa', withItems([lesson({ studio_room_id: '69' })]))).toThrow('no room ids'); // (a string id: never "none in the booth")
   });
 
   it('no lesson in the booth (a holiday, a closure, nothing published yet), today\'s range too: none open, no error', () => {

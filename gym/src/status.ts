@@ -1,5 +1,5 @@
-// GET /status (index.ts): the runner's health and its recent checks, for the app's ボット → ジム (its
-// app/src/lib/gym/status.ts mirrors these types). Public, so it holds totals and codes only: no LINE IDs or names,
+// GET /status (index.ts): the runner's health and its recent checks, for the app's ボット → ジム (the types are
+// app/src/lib/gym/contract.ts's, shared). Public, so it holds totals and codes only: no LINE IDs or names,
 // no group, no day settings or slot times, no error text. The verdict is decided here; the app only shows it.
 import { HacomonoError, RateLimited } from './hacomono.ts';
 
