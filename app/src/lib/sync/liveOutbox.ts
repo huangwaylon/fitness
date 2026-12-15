@@ -33,7 +33,8 @@ export interface KeptOut {
  *  the one copy: each merges the other's entries in before it writes (docs/backend.md#live-sync "Two tabs"). */
 export interface OutboxStore {
   get(key: string | null): KeptOut[];
-  set(key: string | null, es: readonly KeptOut[]): void;
+  /** False when nothing was written (storage full or blocked, no key): the stored copy is as it was. */
+  set(key: string | null, es: readonly KeptOut[]): boolean;
   watch?(fn: () => void): () => void;
 }
 
@@ -66,8 +67,8 @@ export const storedOutbox: OutboxStore = {
     });
   },
   set(key, es) {
-    if (!es.length) remove(localKV(), LIVE.outbox);
-    else if (key) writeJson(localKV(), LIVE.outbox, { k: keyTag(key), es });
+    if (!es.length) return remove(localKV(), LIVE.outbox), true;
+    return !!key && writeJson(localKV(), LIVE.outbox, { k: keyTag(key), es });
   },
   watch(fn) {
     if (typeof window === 'undefined') return () => {};
@@ -219,8 +220,8 @@ export class Outbox {
       this.rekey();
       const key = this.#key;
       this.#adopt(this.#store.get(key));
-      this.#store.set(key, [...this.items].map(([c, e]) => ({ c, m: e.m, d: e.d, ...(e.tries ? { n: e.tries } : {}) })));
-      this.#stored = new Set(this.items.keys());
+      // (a write refused: the stored copy is still #adopt's, so the next one never takes ours for another tab's sends)
+      if (this.#store.set(key, [...this.items].map(([c, e]) => ({ c, m: e.m, d: e.d, ...(e.tries ? { n: e.tries } : {}) })))) this.#stored = new Set(this.items.keys());
     });
   }
 }

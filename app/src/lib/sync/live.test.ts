@@ -797,7 +797,7 @@ describe('live: liveness (a socket open but carrying nothing)', () => {
 describe('live: the outbox kept across a kill', () => {
   /** The test's own outbox store (as localStorage would keep it), by key. */
   let disk: Record<string, KeptOut[]>;
-  const outbox: OutboxStore = { get: (k) => structuredClone(disk[k ?? ''] ?? []), set: (k, es) => void (disk[k ?? ''] = structuredClone([...es])) };
+  const outbox: OutboxStore = { get: (k) => structuredClone(disk[k ?? ''] ?? []), set: (k, es) => ((disk[k ?? ''] = structuredClone([...es])), true) };
   const boot = () => createLive({ url: 'wss://relay.test/room', key: () => key, WebSocket: FakeWS as never, env, since, outbox });
   beforeEach(() => {
     disk = {};
@@ -896,6 +896,28 @@ describe('live: the outbox kept across a kill', () => {
     expect(make().metrics!().pending).toBe(1);
     key = 'cd'.repeat(32);
     expect(make().metrics!().pending).toBe(0);
+    configureStorage({ local: null });
+  });
+
+  it('in localStorage that refuses writes (full or blocked): every intent stays in the outbox, none dropped as another tab’s send', async () => {
+    const m = new Map<string, string>();
+    let full = false;
+    configureStorage({ local: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { if (full) throw new DOMException('full', 'QuotaExceededError'); m.set(k, v); }, removeItem: (k) => void m.delete(k) } });
+    online = false;
+    const a = createLive({ url: 'wss://relay.test/room', key: () => key, WebSocket: FakeWS as never, env, since });
+    a.send({ kind: 'world', op: 'watered', id: 'fl:1:2' });
+    await Promise.resolve();
+    full = true;
+    a.send({ kind: 'world', op: 'watered', id: 'fl:3:4' });
+    await Promise.resolve();
+    a.send({ kind: 'walk', to: [5, 6] });
+    await Promise.resolve();
+    expect(a.metrics!().pending).toBe(3);
+    online = true;
+    a.start();
+    last().welcome();
+    expect(last().sent.filter((x) => x.kind === 'world' || x.kind === 'walk')).toHaveLength(3);
+    a.stop();
     configureStorage({ local: null });
   });
 
@@ -1008,7 +1030,7 @@ describe('live: an intent never acked (a relay that drops it without a word)', (
 
   it('its tries are kept across a reload: one tried 3 times before goes once more, then it is dropped', async () => {
     let disk: KeptOut[] = [{ c: 5, d: tokyoDayNum(Date.now()), n: 3, m: { v: 3, c: 5, kind: 'world', op: 'watered', id: 'fl:1:1' } }];
-    const outbox: OutboxStore = { get: () => structuredClone(disk), set: (_k, es) => void (disk = structuredClone([...es])) };
+    const outbox: OutboxStore = { get: () => structuredClone(disk), set: (_k, es) => ((disk = structuredClone([...es])), true) };
     const a = createLive({ url: 'wss://relay.test/room', key: () => key, WebSocket: FakeWS as never, env, since, outbox });
     a.start();
     last().welcome();
@@ -1087,6 +1109,7 @@ describe('live: two tabs, one stored outbox', () => {
       set: (_k, es) => {
         disk = structuredClone([...es]);
         for (const f of tabs) if (f !== mine) setTimeout(f, 0);
+        return true;
       },
       ...(events ? { watch: (fn: () => void) => (tabs.add((mine = fn)), () => void tabs.delete(fn)) } : {})
     };

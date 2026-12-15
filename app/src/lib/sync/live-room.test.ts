@@ -96,7 +96,7 @@ afterEach(() => {
 });
 
 const phone = (key: string) => {
-  const p = createLive({ url: 'wss://relay.test/room', key: () => key, WebSocket: PhoneWS as never, env, outbox: { get: () => [], set: () => {} }, since: { get: () => 0, set: () => {} } });
+  const p = createLive({ url: 'wss://relay.test/room', key: () => key, WebSocket: PhoneWS as never, env, outbox: { get: () => [], set: () => true }, since: { get: () => 0, set: () => {} } });
   phones.push(p);
   p.start();
   return p;
