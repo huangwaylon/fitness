@@ -157,9 +157,9 @@ const packedKeys: Plugin = {
 
 /** The model tables the first load carries ship without what only the scripts and the tests read: each file's KB
  *  and triangles (`kb`, `tris`: the budgets' checks) and the readme (`_`) of world3d/assets.json, tent/items.json,
- *  player3d/parts.json (~2 KB of gzip), layout/homes.json (0.6 KB) and layout/structures.json (the 3D island's). In the
- *  build only: the tests read the tables whole. */
-const SLIM_TABLES = /\/src\/lib\/(components\/(world3d\/assets|tent\/items|player3d\/parts)|layout\/(homes|structures))\.json$/;
+ *  player3d/parts.json (~2 KB of gzip), villager3d/villagers.json (its rows' height and hash kept), layout/homes.json
+ *  (0.6 KB) and layout/structures.json (the 3D island's). In the build only: the tests read the tables whole. */
+const SLIM_TABLES = /\/src\/lib\/(components\/(world3d\/assets|tent\/items|player3d\/parts|villager3d\/villagers)|layout\/(homes|structures))\.json$/;
 const slimModelTables: Plugin = {
   name: 'slim-model-tables',
   apply: 'build',

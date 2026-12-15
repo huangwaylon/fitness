@@ -30,7 +30,8 @@ import { ASSETS, POC_USES, writeAssets, writeDoc, writeGarden, type Use } from '
 import { fxGltf, type Fx } from './world3d-fx.ts';
 import { packArt } from './art-packs.ts';
 import { nhFolders, SUFFIX } from './nh-folders.ts';
-import { FOSSIL_MODEL, packOf } from '../src/lib/components/museum/fossils.ts';
+import { packOf } from '../src/lib/components/museum/fossils.ts';
+import { FOSSIL_MODEL } from '../src/lib/components/museum/fossilModels.ts';
 import { ART } from '../src/lib/components/museum/artIds.ts';
 import { artPack } from '../src/lib/components/museum/art.ts';
 import { SEA_MUSEUM_MODEL } from '../src/lib/components/museum/seaTanks.ts';

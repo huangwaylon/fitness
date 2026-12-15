@@ -3,7 +3,8 @@
 import { describe, expect, test } from 'vitest';
 import { FOSSILS, FOSSIL_SETS } from '#lib/world/fossilIds.ts';
 import { findKey, type FirstFind } from '#lib/model/finds.ts';
-import { FOSSIL_MODEL, ROW, SPOTS, pieceW, footOf, fossilsIn, fossilsOnShow, packOf, setOf } from './fossils.ts';
+import { ROW, SPOTS, pieceW, footOf, fossilsIn, fossilsOnShow, packOf, setOf } from './fossils.ts';
+import { FOSSIL_MODEL } from './fossilModels.ts';
 import { ENTRANCE, F2, F3, ISLAND_RUG, inRect, navOf, rectsOf, walkPath, walkable } from './plan.ts';
 import { allBlocks, spot } from './spots.ts';
 import M from './models.json' with { type: 'json' };

@@ -567,9 +567,11 @@
   onMount(() => {
     if (!scroller) return;
     measure(true);
-    world.onTick(() => {
+    world.onTick((ts) => {
       // (the camera is the 3D island's engine's: Island3D writes camZ in each of its frames)
       edgeCheck();
+      // (the stick's walk, steered in the island's own frames)
+      stickNow?.step(ts);
       return anyMoving();
     });
     // back out of the tent: the camera where it was when we went in; else まえ, the 3D island's own start (everyone's,
@@ -880,6 +882,8 @@
   // 「スティックで あるく」 on, a touch at the lower left walks my villager
   /** The stick's switch in the say picker (ui-state/stick: this phone's, off by default). */
   const stickSwitch = { get on() { return stick.on; }, set: (on: boolean) => setStick(on) };
+  /** The stick while it's on (its chunk in): its step runs in the island's tick. */
+  let stickNow: import('./stick.ts').Stick | null = null;
   $effect(() => {
     if (!stick.on || !up3d || !sceneEl) return;
     const el = sceneEl;
@@ -901,6 +905,7 @@
         partnerHere: () => partnerHere,
         camAt: () => island3d?.camAt() ?? null,
         follow: (x, z) => island3d?.follow(x, z),
+        frames: () => world.moveStart('other'),
         domKeeps: (x, y) => things3(world).route?.(x, y) === 'dom',
         hint: () => {
           const kv = localKV();
@@ -910,11 +915,13 @@
         }
       });
       things3(world).claim = (e) => made?.claim(e) ?? false;
+      stickNow = made;
     });
     return () => {
       gone = true;
       if (things3(world).claim) things3(world).claim = undefined;
       made?.dispose();
+      if (stickNow === made) stickNow = null;
     };
   });
   // Fireworks (design.md "Fireworks"): our volley when both of us met all four today; a villager cheers at a burst now

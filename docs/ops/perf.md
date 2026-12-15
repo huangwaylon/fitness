@@ -82,8 +82,9 @@ island's own layout of 11-03; 1× ~0.9 MB, 3× ~2.6 MB), median of 5:
 
 ## Rooms by size
 120 pieces against 60 (`ios:indoor --room 120 --size 16 --varied`) about double the draw calls (235) and `drawMs`
-(1.45); entry ~1 s. Moving switched pieces capped (`ACTIVE_MAX` 4); a room with a fan on draws 12 fps. **Uses:** a use's loop
-stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CPU p95 2 ms).
+(1.45); entry ~1 s. Moving switched pieces capped (`ACTIVE_MAX` 4); a room with a fan on draws the frame rate, 30, as
+the island at rest (WebKit as an iPhone 15, 10 s untouched: 33 ms apart, a frame p50 1–2 / p95 2–3 ms). **Uses:** a
+use's loop too (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, 30–31 fps, a frame p95 8 ms).
 
 ## Backlog (open)
 None open.

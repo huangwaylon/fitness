@@ -240,6 +240,23 @@ export function animateModel(id: string, model: Object3D, seed = 0, kind: Kind =
     crownLocal = head.worldToLocal(new Vector3(hp.x, top, hp.z));
   }
   let worn: Object3D | null = null;
+  /** The worn prop's and the held tool's materials, this villager's own copies (their textures still shared): a fade
+   *  (opacity) on one wearer never reaches another wearing the same prop (villagers.ts wearOf clones share materials). */
+  const propMats = new Map<Object3D, Material[]>();
+  function ownProp(obj: Object3D) {
+    const mats: Material[] = [];
+    obj.traverse((x) => {
+      const m = x as Mesh;
+      if (!m.isMesh || Array.isArray(m.material)) return;
+      mats.push((m.material = (m.material as Material).clone()));
+    });
+    propMats.set(obj, mats);
+  }
+  function dropProp(obj: Object3D | null) {
+    if (!obj) return;
+    for (const m of propMats.get(obj) ?? []) m.dispose();
+    propMats.delete(obj);
+  }
   const hand = rig.bone('Hand_R'), handL = rig.bone('Hand_L');
   let held3: { obj: Object3D; tip: Vector3; q: Quaternion } | null = null;
   let aimAt: Vector3 | null = null;
@@ -461,8 +478,10 @@ export function animateModel(id: string, model: Object3D, seed = 0, kind: Kind =
     wear(obj) {
       if (obj === worn) return;
       worn?.removeFromParent();
+      dropProp(worn);
       worn = obj;
       if (!obj || !head || !hatAt) return;
+      ownProp(obj);
       obj.matrixAutoUpdate = false;
       obj.matrix.copy(hatAt).multiply(new Matrix4().makeScale(obj.scale.x, obj.scale.y, obj.scale.z));
       head.add(obj);
@@ -470,8 +489,10 @@ export function animateModel(id: string, model: Object3D, seed = 0, kind: Kind =
     grip(obj) {
       if (obj === (held3?.obj ?? null)) return;
       held3?.obj.removeFromParent();
+      dropProp(held3?.obj ?? null);
       held3 = null;
       if (!obj || !hand) return;
+      ownProp(obj);
       // the tip: the far end down its length (NH's rods run along −y from the grip), in its own frame
       obj.position.set(0, 0, 0);
       obj.quaternion.identity();
@@ -652,6 +673,7 @@ export function animateModel(id: string, model: Object3D, seed = 0, kind: Kind =
       });
       for (const m of owned) (res.add(m), mapsOf(m, res));
       releaseAll([], res);
+      for (const o of [...propMats.keys()]) dropProp(o);
       blobMat.dispose();
       if (lump) {
         lump.geometry.dispose();

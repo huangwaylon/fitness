@@ -161,6 +161,8 @@ export async function createPreview(canvas: HTMLCanvasElement, look: PlayerLook,
       portraits.dispose();
       picks.dispose();
       stage.dispose([scene], drawn);
+      // (let go of: a closed preview held by its caller keeps none of the stills' parts alive)
+      drawn.clear();
     }
   };
   return api;

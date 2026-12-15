@@ -12,7 +12,6 @@
   import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
   import type { ZukanKind } from '../kiroku/zukan.ts';
   import NavBar from '../ui/NavBar.svelte';
-  import LookPage from '../look/LookPage.svelte';
   import LookPortrait from '../look/LookPortrait.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
   import { prefetchSheet } from '../island/sheetChunks.ts';
@@ -48,6 +47,13 @@
   /** ずかん's levels (their own chunk, loaded as 図鑑's row is touched; in before the level is pushed, so a pop finds
    *  the row it came from at once). */
   let ZukanLevel = $state.raw<typeof import('../kiroku/ZukanLevel.svelte').default | null>(null);
+  /** すがた's page (its own chunk with the closet: loaded as its row is touched, not with the sheet at idle). */
+  let LookPage = $state.raw<typeof import('../look/LookPage.svelte').default | null>(null);
+  const lookPage = () => import('../look/LookPage.svelte');
+  async function toLook() {
+    LookPage ??= (await lookPage()).default;
+    levels.go('look', '[data-push="look"]');
+  }
   async function toZukan() {
     ZukanLevel ??= (await import('../kiroku/ZukanLevel.svelte')).default;
     levels.go('zukan', '[data-settings-zukan]');
@@ -85,7 +91,7 @@
     {#key push}
     <div class="lvl" in:levelMotion={levels} out:levelMotion={levels}>
     {#if push === 'look' && view}
-      <div class="page"><LookPage {view} /></div>
+      {#if LookPage}<div class="page"><LookPage {view} /></div>{/if}
     {:else if push === 'zukan' || zukanKind(push)}
       {#if ZukanLevel}<ZukanLevel kind={zukanKind(push)} onopen={(k) => levels.go(`z:${k}`, `[data-zukan="${k}"]`)} />{/if}
     {:else if !push && view && me && worn}
@@ -101,7 +107,7 @@
         <div class="card dense"><div class="row me" data-look-row={worn.kind}>
           <LookPortrait who={me.who} look={worn} size={48} />
           <span class="prl">{me.villagerName}{#if wornName}<small data-look-worn>{wornName}</small>{/if}</span>
-          <button type="button" class="btn small paper" data-push="look" data-sfx="page" onclick={() => levels.go('look', '[data-push="look"]')}>{t('panel.change')}</button>
+          <button type="button" class="btn small paper" data-push="look" data-sfx="page" onpointerdown={() => void lookPage()} onclick={toLook}>{t('panel.change')}</button>
         </div></div>
       </section>
       <section class="sec" aria-labelledby="sec-sound"><h3 id="sec-sound" class="sec-label">{t('panel.sound')}</h3><SoundSection /></section>

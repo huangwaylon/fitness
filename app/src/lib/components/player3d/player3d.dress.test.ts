@@ -48,6 +48,7 @@ vi.mock('../villager3d/villager3d.ts', () => ({
 }));
 vi.mock('./tune.ts', () => ({ playerKind: () => ({ cell: () => 0, rebind() {} }) }));
 const { createPlayer, glbStats, texStats, wearable } = await import('./player3d.ts');
+const { remapsOf } = await import('./skin.ts');
 
 /** A one-vertex skinned mesh on Root → Head, its material named `mat` (with a texture of its own). */
 function model(mats: string[]): GLTF {
@@ -58,6 +59,8 @@ function model(mats: string[]): GLTF {
   scene.add(root);
   for (const n of mats) {
     const g = new BufferGeometry();
+    made.push(g);
+    g.addEventListener('dispose', () => void gone.add(g));
     g.setAttribute('position', new BufferAttribute(new Float32Array(3), 3));
     g.setAttribute('skinIndex', new BufferAttribute(new Uint16Array([0, 0, 0, 0]), 4));
     g.setAttribute('skinWeight', new BufferAttribute(new Float32Array([1, 0, 0, 0]), 4));
@@ -71,6 +74,8 @@ function model(mats: string[]): GLTF {
 const BODY = ['mSkin', 'mSocks', 'mEye', 'mMouth', 'mCheek', 'mNose0'];
 /** Images closed (an evicted GLB's). */
 let closed = 0;
+/** Every part geometry made, and those let go of (an evicted GLB's). */
+const made: BufferGeometry[] = [], gone = new Set<BufferGeometry>();
 
 /** Loads held back by URL part (released by hand). */
 let holdBack: { match: string; go: () => void }[] = [];
@@ -175,6 +180,11 @@ describe('a player dressed as it goes (player3d.ts)', () => {
     // A's own hair and the first five tried on: their images closed
     await settle();
     expect(closed).toBeGreaterThanOrEqual(6);
+    // and their geometries' remaps (skin.ts dropRemaps), while a GLB still worn keeps its own
+    const freed = made.filter((g) => gone.has(g));
+    expect(freed.length).toBeGreaterThanOrEqual(6);
+    expect(freed.map(remapsOf)).toEqual(freed.map(() => 0));
+    expect(made.some((g) => !gone.has(g) && remapsOf(g) > 0)).toBe(true);
     // back to an evicted one: fetched again, worn
     await p.dress({ ...A, hair: hairs[0] });
     expect(glbStats()).toMatchObject({ worn, idle: 16 });

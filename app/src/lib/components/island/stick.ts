@@ -45,6 +45,9 @@ export interface StickCtx {
    *  my villager: the one exception, with the board's focus, to "only the finger moves the camera"). */
   camAt: () => { x: number; z: number } | null;
   follow: (x: number, z: number) => void;
+  /** The island's frames kept coming (the engine's one pacer: world.moveStart) till the returned stop is called: the
+   *  stick's steps run in them (step), only while it's pushed. */
+  frames: () => () => void;
   /** Whether the DOM keeps a touch at client (x, y) (an overlay, a plate, a balloon: route3d's 'dom'). */
   domKeeps: (x: number, y: number) => boolean;
   /** The hint's words (null: shown before on this phone, then kept as shown). */
@@ -53,6 +56,8 @@ export interface StickCtx {
 export interface Stick {
   /** A touch the stick takes (world3d/gestures.ts claim): true, it's the stick's from start to lift. */
   claim(e: PointerEvent): boolean;
+  /** One island frame's step (IslandScene's tick: `t` the frame's time): the walk steered while pushed. */
+  step(t: number): void;
   dispose(): void;
 }
 
@@ -71,7 +76,7 @@ export function createStick(c: StickCtx): Stick {
    *  dead (let go by the island till it lifts), and the camera less my villager's place as it came down (kept so: null,
    *  no camera). */
   let held: { id: number; x0: number; y0: number; dx: number; dy: number; moved: boolean; t0: number; dead: boolean; cam: Pt | null } | null = null;
-  let raf = 0, told: Told = null, door: string | null = null, swallowUntil = 0, swallowAt: Pt = [0, 0];
+  let frames: (() => void) | null = null, told: Told = null, door: string | null = null, swallowUntil = 0, swallowAt: Pt = [0, 0];
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const later = (f: () => void, ms: number) => {
     const t = setTimeout(() => (timers.delete(t), f()), ms);
@@ -124,13 +129,18 @@ export function createStick(c: StickCtx): Stick {
     const b = c.buildingAt(at[0] + ux * DOOR_U, at[1] + uz * DOOR_U), d = b && c.door(b);
     return d && Math.hypot(d.at[0] - at[0], d.at[1] - at[1]) <= DOOR_NEAR && ux * d.inward[0] + uz * d.inward[1] >= DOOR_COS ? b : null;
   }
-  function frame(t: number) {
-    raf = 0;
-    if (!held) return;
+  /** The island's frames let go (the stick still or gone). */
+  function still() {
+    frames?.();
+    frames = null;
+  }
+  function step(t: number) {
+    if (!held || !frames) return;
     // (over the island now, a sheet, the picker, a line being said: released and hidden; the thumb dead till it lifts)
     if (!c.enabled()) {
       held.dead = true;
       stop();
+      still();
       el.dataset.state = 'idle';
       el.hidden = true;
       return;
@@ -159,8 +169,8 @@ export function createStick(c: StickCtx): Stick {
         }
       } else stop(held.cam);
     } else stop(held.cam);
-    // (a frame of its own only while pushed: in the dead zone it waits for the thumb, move() starts it again)
-    if (p.share > 0) raf = requestAnimationFrame(frame);
+    // (the island's frames only while pushed: in the dead zone they go, move() asks for them again)
+    if (p.share === 0) still();
   }
   const move = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.id || held.dead) return;
@@ -173,7 +183,7 @@ export function createStick(c: StickCtx): Stick {
     held.dy = dy;
     const r = c.scene.getBoundingClientRect();
     place([held.x0 - r.left, held.y0 - r.top], dx, dy);
-    raf ||= requestAnimationFrame(frame);
+    if (!frames && push(dx, dy).share > 0) frames = c.frames();
   };
   const up = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.id) return;
@@ -183,6 +193,7 @@ export function createStick(c: StickCtx): Stick {
     held = null;
     door = null;
     stop(cam);
+    still();
     el.dataset.state = 'idle';
     el.hidden = false;
     place(null);
@@ -212,10 +223,11 @@ export function createStick(c: StickCtx): Stick {
       place([x, y]);
       return true;
     },
+    step,
     dispose() {
-      if (raf) cancelAnimationFrame(raf);
       held = null;
       stop();
+      still();
       timers.forEach(clearTimeout);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);

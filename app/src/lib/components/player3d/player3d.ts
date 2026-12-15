@@ -11,23 +11,21 @@
 //   - dress(look) swaps what changed in place: a colour or a texture is a material's change, a new shape a mesh's.
 import {
   Bone, Box3, Color, DoubleSide, Matrix4, MeshLambertMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Sphere, Texture, Vector3,
-  type Material, type MeshStandardMaterial, type Object3D, type SkinnedMesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer
+  type Material, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ktx2On, textureFrom } from '../world3d/ktx2.ts';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { NH_LIFT, WHITE, withMaps } from '../world3d/blank.ts';
-import { modelCache } from '../world3d/modelCache.ts';
+import { freeModel, modelCache } from '../world3d/modelCache.ts';
 import { mapsOf, releaseAll } from '../world3d/release.ts';
 import { animateModel, type Villager3D } from '../villager3d/villager3d.ts';
 import { PARTS, bodyFile, covers, faceFile, irisFile, loadParts, meshFile, partBytes, texFile, warmEveryday, type ItemSpec, type PartFile, type PartTable, type TexSpec } from './parts.ts';
-import { sharedSkin } from './skin.ts';
+import { dropRemaps, sharedSkin } from './skin.ts';
 import { playerKind } from './tune.ts';
 import { hooksOn } from '#lib/ui-state/preview.ts';
 
 import { portrait } from './portrait.ts';
-/** @public (the 2D heads' portraits, the closet's tiles) */
-export { portrait };
 import { DEFAULT_LOOKS, isOnepiece, type PlayerLook } from '#lib/contract/look.ts';
 import { glbLoader } from '../world3d/gltf.ts';
 
@@ -74,7 +72,13 @@ const GLB_KEEP = 16;
 const glbs = modelCache<GLTF, { f: PartFile; dir: string }>(GLB_KEEP, (key, { f, dir }) => partBytes(f, dir).then((b) => {
   if (!b) throw new Error(`player: no ${key}`);
   return glbLoader({ ktx2: true }).parseAsync(b, '');
-}), 'player: part');
+}), 'player: part', {
+  // (its geometries' common remaps first: skin.ts, theirs on the renderer too)
+  free: (g, close, seen) => {
+    g.scene.traverse((n) => void ((n as Mesh).isMesh && dropRemaps((n as Mesh).geometry)));
+    freeModel(g.scene, close, seen);
+  }
+});
 const glb = (f: PartFile, dir: string): Promise<GLTF> => glbs.load(f.key, { f, dir }).then((g) => g ?? Promise.reject(new Error(`player: no ${f.key}`)));
 const texs = new Map<string, Promise<Texture>>();
 /** @public (tests) The parts' GLBs kept: in use (worn), and decoded but worn by none. */

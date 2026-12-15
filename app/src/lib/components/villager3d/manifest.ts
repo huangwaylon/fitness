@@ -2,9 +2,9 @@
 // service worker caches it on first use, never at install), its content hash in the address.
 import MANIFEST from './villagers.json' with { type: 'json' };
 
+/** A villager's row as the app reads it: its height (model units) and content hash (the build drops its KB and
+ *  triangles: vite.config.ts SLIM_TABLES). */
 interface Entry {
-  kb: number;
-  tris: number;
   h: number;
   v: string;
 }

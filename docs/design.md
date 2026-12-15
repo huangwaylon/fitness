@@ -224,7 +224,7 @@ newer build once a session (`ui-state/reload.ts`). Cache rules `scripts/headers.
 
 ### Frame rate
 ≤ **30** fps (`ui-state/frameRate.ts` FPS) while anything moves, nothing when still; one pacer (`world3d/pace.ts`).
-**At rest** a steady 30 too while anything moves (the island and the museum: the user, 12-15), none when nothing does,
+**At rest** a steady 30 too while anything moves (the island, the museum and the rooms), none when nothing does,
 under a sheet or hidden; the shadow map redraws slower at rest (`REST_SHADOW_MS`). One
 renderer (`world3d/stage.ts`), models cached page-wide (`world3d/modelCache.ts`); the rooms' let go in the background
 (`rooms/roomCaches.ts`), the museum's also as it's left.
@@ -365,7 +365,8 @@ The say picker's settings card 「スティックで あるく」 (`ui-state/sti
 On: `island/stick.ts` (its own chunk, nothing loads while off; the numbers `island/stickWalk.ts`) starts on a touch in
 the lower left 45 % × 55 % down to the floor (above the home bar and しずえ's box), on nothing the DOM keeps. A ghost at
 rest (30 %), under the thumb held (90 %): a cream base 112 px and the switch's knob 52 px, by transforms only; dead
-zone 8 px, a walk eased up to 42 px, the run past it. Up the screen is away from me, into the island; each frame steers
+zone 8 px, a walk eased up to 42 px, the run past it. Up the screen is away from me, into the island; each of the
+island's frames (its one pacer: world.moveStart while pushed) steers
 my villager 120 ms ahead (the director's `steer`) along tap-walk's passability, slid along what blocks it, the camera
 keeping with it while held (as far off as when the thumb came down; free again on release); pushed
 square into a door (36 u, ±45°), in. A still touch lifted under TAP_MS is a tap; a push's, a long press's or a dead

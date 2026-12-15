@@ -1,16 +1,14 @@
 // The tent's frames (engine.ts; the rooms' loop: rooms/frameLoop.ts): drawn on demand, a frame only when something
-// changed or moves (a walk, a piece popping in, a jiggle), at most FPS a second (world3d/pace.ts), the moving switched
-// pieces and a use's loop alone at the island's rest rate (12); nothing while still but the villagers' blinks. The
-// first frame waits for the villagers' models and the programs in view (made a program a tick); once in and still,
+// changed or moves (a walk, a piece popping in, a jiggle, the moving switched pieces, a use's loop), at most FPS a
+// second (world3d/pace.ts: as the island, at rest too); nothing while still but the villagers' blinks. The first frame
+// waits for the villagers' models and the programs in view (made a program a tick); once in and still,
 // the rest made ready the same way (the warm-up). A resize drawn over at once (WebKit shows a cleared canvas).
 import { Texture, type Mesh, type Object3D } from 'three';
 import { blinkTimer, warmer } from '../rooms/roomCore.ts';
 import { frameLoop } from '../rooms/frameLoop.ts';
 import { now, type Ctx } from './ctx.ts';
+import { FPS } from '#lib/ui-state/frameRate.ts';
 
-/** A switched piece's moving part, drawn this often a second while nothing else moves (docs/design.md "Frame rate":
- *  the island's rest, 12). */
-const AMBIENT_FPS = 12;
 
 export type Loop = ReturnType<typeof createLoop>;
 
@@ -26,7 +24,7 @@ export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more:
   const drawnAt: number[] = [];
   const loop = frameLoop({
     alive: () => !c.disposed, primed: () => primed(), frame, canvas: c.canvas, gl: c.sh ? 'shop' : 'tent',
-    // (the switched pieces moving, a use's loop alone: the room's ambient rate, never the full one; the faces' timer)
+    // (the switched pieces moving, a use's loop alone: the room's ambient rate, the frame rate as the island's; the faces' timer)
     idle: () => blinkSoon(),
     // (shown again: the faces' timer from now, the warm-up taken up)
     shown: () => (blinkSoon(), warmUp.resume()),
@@ -51,7 +49,7 @@ export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more:
     log.drew(now() - t);
     drawnAt.push(t);
     if (drawnAt.length > 9) drawnAt.shift();
-    return { more, ambient: ambient && !document.hidden ? AMBIENT_FPS : 0 };
+    return { more, ambient: ambient && !document.hidden ? FPS : 0 };
   }
   /** The scene drawn now, between frames: every resize of the canvas's buffer (setSize, setPixelRatio: a gesture's
    *  lighter pixel ratio, a turn of the phone) clears it, and WebKit shows the cleared canvas until the next draw (the
@@ -118,12 +116,13 @@ export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more:
   function warm() {
     if (c.disposed) return;
     if (document.hidden) return warmUp.hold();
-    if (d.pending() || pace.queued() || !log.frames) return void warmUp.soon();
+    // (a change's frame coming waits; the ambience's own, armed the whole visit with a fan on, doesn't)
+    if (d.pending() || pace.asked() || !log.frames) return void warmUp.soon();
     const meshes = meshesOf(false);
     const step = () => {
       if (c.disposed) return;
       if (document.hidden) return warmUp.hold();
-      if (pace.queued()) return warmUp.later(step, 100);
+      if (pace.asked()) return warmUp.later(step, 100);
       primeNext(meshes);
       if (meshes.length) warmUp.later(step, 20);
     };

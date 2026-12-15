@@ -50,6 +50,14 @@ function release(g: BufferGeometry) {
   g.morphAttributes = {};
   g.dispose();
 }
+/** @public (tests) How many common remaps `src` has. */
+export const remapsOf = (src: BufferGeometry): number => common.get(src)?.size ?? 0;
+/** A part's GLB let go of (player3d.ts: evicted, worn by none): the common remaps of its geometry (`src`) let go of
+ *  too, their own joint numbers off the renderer (the rest is its GLB's, freed with it). */
+export function dropRemaps(src: BufferGeometry): void {
+  for (const g of common.get(src)?.values() ?? []) release(g);
+  common.delete(src);
+}
 function writeJoints(g: BufferGeometry, src: BufferGeometry, map: readonly number[]) {
   const from = src.attributes.skinIndex, to = g.attributes.skinIndex as BufferAttribute, a = to.array as Uint16Array;
   for (let i = 0; i < from.count; i++) for (let k = 0; k < 4; k++) a[i * 4 + k] = map[from.getComponent(i, k)] ?? 0;

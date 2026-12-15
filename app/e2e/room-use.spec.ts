@@ -145,10 +145,10 @@ const SHOTS: [string, string, number, number][] = [
   ['f13683', 'yoga', 0.3, 0.4], ['f4006', 'climb', 12, 0.3], ['f1757', 'soak', 5, 0.5], ['f4008', 'soak-kettle', 5, 0.5], ['f3819', 'soak-barrel', 8, 0.4],
   ['f14554', 'soak-yuzu', 5, 0.5], ['f1235', 'stall', 9, 0.5]
 ];
-/** About `ms` on, by the room's own frames (a use's loop draws 12 a second at rest). */
+/** About `ms` on, by the room's own frames (a use's loop draws the frame rate, 30 a second, at rest too). */
 const after = async (page: Page, ms: number) => {
   const f0 = await tent(page, (t) => t.stats().frames);
-  await expect.poll(() => tent(page, (t) => t.stats().frames), { timeout: ms + 5000, intervals: [250] }).toBeGreaterThan(f0 + (ms * 12) / 1000);
+  await expect.poll(() => tent(page, (t) => t.stats().frames), { timeout: ms + 5000, intervals: [250] }).toBeGreaterThan(f0 + (ms * 30) / 1000);
 };
 if (process.env.SHOTS) for (const who of ['A', 'G'] as const) for (const [code, name, , wait] of SHOTS) test(`shots: ${name}, ${who === 'A' ? 'a player' : 'a villager'}`, async ({ page, browserName }) => {
   const tag = `${name}-${who === 'A' ? 'player' : 'villager'}`;

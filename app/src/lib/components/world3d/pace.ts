@@ -13,10 +13,8 @@ interface OnScreen { sx: number; sy: number; visible: boolean }
 /** Whether a move is drawn at the full rate: a fled one (a startled bug) with an end on screen; else one with an end on
  *  screen (an 80 px margin) going at least SLOW_PX a second there (`from`: where its model is now, or with no model yet
  *  where its move starts, `to`: where it goes, in `ms`). One with no time (a spawn's placing, a jump) is the frame it's
- *  drawn in, never the full rate's 200 ms; one with no start to judge it by, the ambience (a bug spawned asked for the
- *  full rate till its model was in: perf review 12-07, the phones' resting island at 14-18 frames a second, crit-bug
- *  20-60 % of them). A dart or a hop is judged by its speed too: these never pause, and forced to the full rate they
- *  held the resting island at 30 frames a second, not 12-20, while most crossed under 60 px a second. */
+ *  drawn in; one with no start to judge it by, the ambience. A dart or a hop is judged by its speed too (they never
+ *  pause; most cross under 60 px a second). */
 export function moveFast(ms: number, fled: boolean, from: OnScreen | null, to: OnScreen, view: { vw: number; vh: number }): boolean {
   const on = (s: OnScreen) => s.visible && s.sx > -80 && s.sx < view.vw + 80 && s.sy > -80 && s.sy < view.vh + 80;
   if (fled) return on(to) || (!!from && on(from));
