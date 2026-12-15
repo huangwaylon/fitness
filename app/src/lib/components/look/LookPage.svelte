@@ -505,11 +505,13 @@
   .tab:focus-visible { outline-offset: 1px; }
 
   .panel {
-    margin: 0 -8px; padding: 4px 8px var(--body-pad);
+    position: relative; margin: 0 -8px; padding: 4px 8px var(--body-pad);
   }
   .tp { display: flex; flex-direction: column; gap: 12px; }
   .tp > * { flex: none; }
-  .tp[hidden] { display: none; }
+  /* a tab left: kept rendered but skipped (no size, not shown, not focusable, out of the a11y tree), so coming back
+     to 髪 or 顔 doesn't paint its pictures from scratch (display: none did: a 64 ms frame on the Simulator, now 43) */
+  .tp[hidden] { display: flex; content-visibility: hidden; position: absolute; inset: 4px 8px auto; pointer-events: none; }
 
   /* a villager worn: the human tabs say what a pick does */
   .vnote {
