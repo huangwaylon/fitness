@@ -85,7 +85,7 @@
     if (v.phase !== 'rec') return;
     v.phase = 'stt';
     const p = await rec.stop();
-    // (nothing recorded: the mic taken meanwhile, a call: back to typing, never stuck on 聞き取り中…: R9b S-L8)
+    // (nothing recorded: the mic taken meanwhile, a call: back to typing, never stuck on 聞き取り中…)
     if (!p) return void (micFocus(false), (v.note = 'missed'), toType());
     tStop = p.t0;
     micFocus(false);

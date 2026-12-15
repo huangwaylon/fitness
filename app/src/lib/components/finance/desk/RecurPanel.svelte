@@ -163,7 +163,7 @@
 </div>
 
 <style>
-  /* plain white sections with a 1px line, square; the old app's fields; the by-month grid drawn as a sheet */
+  /* plain white sections with a 1px line, square; the by-month grid drawn as a sheet */
   .recur { display: grid; grid-template-columns: 320px 1fr; gap: 16px; overflow-y: auto; padding: 12px 16px 24px; align-content: start; flex: 1; min-height: 0; }
   .wide { grid-column: 1 / -1; }
   h2 { font-size: 15px; font-weight: 600; margin: 0; }

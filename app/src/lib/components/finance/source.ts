@@ -65,7 +65,7 @@ const merged = <T extends object>(now: T, opened: T, next: T): T =>
 export function saveEntry(src: MoneySource, e: FinEntry, opened?: FinEntry): void {
   const now = opened && src.ledger.all.get(e.id);
   if (now?.del) return void toasts.show(t('fin.toast.entryGone'), 2600, { low: true });
-  // (over the entry as the ledger has it now: its base, LM-04)
+  // (over the entry as the ledger has it now: its base)
   say(send(src, 'fin_e', { ...live(now && opened ? merged(now, opened, e) : e) }, now || undefined), opened ? 'fin.toast.saved' : 'fin.toast.added');
 }
 /** Deleted (`del`): it moves to the month's deleted list. */

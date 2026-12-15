@@ -6,7 +6,7 @@ import { putFailed } from './fetches.ts';
 /** The older shells kept besides the current one: the newest (a page one build behind, the next install's copies:
  *  copyChunks) and the shell of each open page's build (`live`: a page left running a few deploys behind, no reload
  *  while the app is in front: ui-state/update.svelte.ts, ~15-30 deploys a day, loads its lazy chunks from its own). ~3 MB and
- *  ~550 entries each: a cold worker's first cache read grows with the origin's entries (review c1 r3 W1: 4 shells
+ *  ~550 entries each: a cold worker's first cache read grows with the origin's entries (4 shells
  *  were ~half of them). A page whose build isn't known (not said yet): the same, the newest older one alone; a page further behind whose chunks went loads them from the network,
  *  else its chunk.fail reloads it once into the deployed build (ui-state/reload.ts reloadUnlessLeaving). Kept only till
  *  every open page has said its build and none runs an older one (index.ts dropOlder): one shell the build long. */
@@ -71,8 +71,7 @@ export function carryPlan(files: readonly string[], held: readonly string[]): { 
 /** Whether an older shell (`theirs`: its URLs) may go: this shell (`own`: its URLs) holds every carried file an install
  *  would take from it (carryPlan of this build's carried `files`, resolved against `scope`), so it is no feature's
  *  fallback. By feature, not by URL: a changed feature chunk has a new URL, so the older shell's own URL is never in
- *  this one, and comparing URLs kept a second shell the whole build long (storage.use `shells` 2 on 37 of 39 samples,
- *  11-22..12-10). */
+ *  this one, and comparing URLs kept a second shell the whole build long (storage.use `shells` 2 on 37 of 39 samples). */
 export function olderDroppable(theirs: readonly string[], own: ReadonlySet<string>, files: readonly string[], scope: string): boolean {
   const plan = carryPlan(files, theirs);
   return [...plan.copy, ...plan.fetch].every((p) => own.has(new URL(p, scope).href));
@@ -106,9 +105,9 @@ export async function contentHash(buf: BufferSource): Promise<string> {
 
 /** The static files the install's record (`key`) lacks (one fetch that failed then), fetched now and recorded: true once
  *  the record names them all. Else the shell stayed short for the whole build, its older shell never dropped
- *  (index.ts dropOlder: hundreds of Cache API entries more for a cold worker's first read; review T3-05). Tried at most
+ *  (index.ts dropOlder: hundreds of Cache API entries more for a cold worker's first read). Tried at most
  *  once a TOPUP_EVERY_MS (its time in the record): near the storage limit each launch's end fetched them all again and
- *  failed to keep them (review X-01); one at a time, a failed keep counted (swallow:sw.put). */
+ *  failed to keep them; one at a time, a failed keep counted (swallow:sw.put). */
 export async function topUpStatics(files: readonly StaticFile[], cache: Pick<Cache, 'put' | 'match'>, net: (path: string) => Promise<Response>, key: string, now = Date.now()): Promise<boolean> {
   const rec = ((await (await cache.match(key))?.json().catch(() => null)) ?? null) as Record<string, string> | null;
   if (!rec) return false;
@@ -118,7 +117,7 @@ export async function topUpStatics(files: readonly StaticFile[], cache: Pick<Cac
   for (const { path, hash } of missing) {
     const res = await net(path).catch(() => null);
     if (!res?.ok) continue;
-    // (this build's file only: after the next deploy the same name may be its, review X-02)
+    // (this build's file only: after the next deploy the same name may be its)
     const got = await contentHash(await res.clone().arrayBuffer());
     if (got === hash && (await cache.put(path, res).then(() => true, () => (putFailed(), false)))) rec[path] = got;
   }
@@ -207,7 +206,7 @@ export async function fromOlder(store: Pick<CacheStorage, 'keys' | 'open'>, curr
  *  read there (index.ts `cached` asks the current shell first; the next install copies from it), and a cold worker's
  *  first Cache Storage call costs by the origin's entries. An install copies the ~460 unchanged ones, so after a deploy
  *  (15-30 a day) two full shells sat side by side till the launch after the next one was over (index.ts dropOlder;
- *  storage.use: `shells` 2, ~1,100 of ~1,960 entries, on every phone sample 11-21..24); now an older one keeps only
+ *  storage.use: `shells` 2, ~1,100 of ~1,960 entries, on every phone sample); now an older one keeps only
  *  what changed (an open page's lazy chunks, its page, its keys). `chunk` deletes a turn with `gapMs` between, out of
  *  the way of any read. A page still running a build two deploys back whose files a dropped middle shell held loads
  *  them from the network, else its chunk.fail reloads it (as any page further behind: SHELLS_KEPT). */

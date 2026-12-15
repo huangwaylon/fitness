@@ -9,7 +9,7 @@ export function onReturn(fn: (why: Return) => void, o: { focus?: boolean } = {})
   const shown = () => !document.hidden;
   const onVisible = () => shown() && fn('shown');
   // (a page back from the back-forward cache only: the load's own pageshow is no return, and a read that ended before it,
-  // /gym's early one, was read again: the macOS hunt's csp.spec counted 2 of each, 12-10)
+  // /gym's early one, was read again: csp.spec counted 2 of each)
   const onShow = (e: Event) => (e as PageTransitionEvent).persisted && onVisible();
   const onOnline = () => shown() && fn('online');
   const onFocus = () => shown() && fn('focus');

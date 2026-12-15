@@ -35,7 +35,7 @@ async function picFetch(req: Request, cache: Pick<Cache, 'match' | 'put'>, net: 
   return res;
 }
 /** An own picture (マイ食品's): the one waiting to upload, else the kept one, else the network's (kept as its bytes
- *  under their type, as before review X9-02 found the place photos re-wrapped too). */
+ *  under their type, never re-wrapped). */
 export async function ownPhotoFetch(req: Request, pending: Pick<Cache, 'match'>, cache: Pick<Cache, 'match' | 'put'>, net: (r: Request) => Promise<Response>, after: (p: Promise<unknown>) => void, used?: (url: string, bytes?: number) => void): Promise<Response> {
   return (await pending.match(req.url).catch(() => undefined)) ?? picFetch(req, cache, net, after, used, (res, b) => new Response(b, { headers: { 'content-type': res.headers.get('content-type') ?? 'image/jpeg' } }));
 }
@@ -147,7 +147,7 @@ export function fetchShared(flying: Map<string, Promise<Response>>, url: string,
 
 /**
  * A cache-first miss: fetched, and a good answer kept in the background (`keep`, through `waitUntil`): storage full
- * (cache.put's quota error) costs only the copy, never the answer (2026-11-08: awaited, it failed the asset). Pure but
+ * (cache.put's quota error) costs only the copy, never the answer (awaited, it failed the asset). Pure but
  * for its three functions, so it's tested without a worker.
  */
 export async function fetchKeep(req: Request, get: (r: Request) => Promise<Response>, keep: (res: Response) => Promise<unknown>, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {

@@ -1,5 +1,5 @@
 // A meal's logging (Food.svelte's search, amount and quick levels, the day's entries): what a pick logs as, a trip's
-// several foods from one search (each listed at its top), an entry's amount (ほぞん / けす), クイック, the meals' copies
+// several foods from one search (each listed at its top), an entry's amount (保存 / 削除), クイック, the meals' copies
 // and one-tap adds.
 import { flushSync } from 'svelte';
 import { customSnap, newFoodId, withHalf, type FoodCustom, type FoodEntry, type FoodSnap, type Meal } from '#lib/contract/food.ts';
@@ -182,7 +182,7 @@ export class LogFlow {
   reamount(id: string, g: number, u: string | null): void {
     if (editFood(id, { g, u }).ok) cue('tick'), count('act:food.trip.amount');
   }
-  /** ✕ on one of this trip's: removed (it was only just logged; no とりけす). */
+  /** ✕ on one of this trip's: removed (it was only just logged; no 取り消す). */
   unadd(id: string): void {
     if (removeFood(id).ok) cue('undo'), count('act:food.unadd');
   }
@@ -205,7 +205,7 @@ export class LogFlow {
     return c ? customSnap(c, u ?? undefined) : l.snap ? withU(l.snap, u) : toSnap(l.item, u ?? undefined);
   }
   /** An entry of mine → its amount at once, from its snapshot (its own portion); the catalog's portions swapped in
-   *  when it comes. A いつもの's entry stays the repeat's until ほぞん / けす (real()). */
+   *  when it comes. A いつもの's entry stays the repeat's until 保存 / 削除 (real()). */
   edit(e: FoodEntry): void {
     if (this.#e.mine()) this.logging = this.#e.date();
     this.openSnap({ k: 'amount', meal: e.m, item: itemOf(e.f, held.db, e.g), sv: servingOnly(e.f), g0: e.g, u0: e.f.u, entry: e }, e, `[data-entry="${e.id}"]`);
@@ -239,7 +239,7 @@ export class LogFlow {
     if (r.ok) said(...addedTo(v.m)), addedVia(l, 'amount');
     this.logged(r.id);
   }
-  /** けす, one tap: its banner's とりけす logs it again (a removal is final: the same food, day, meal and grams). */
+  /** 削除, one tap: its banner's 取り消す logs it again (a removal is final: the same food, day, meal and grams). */
   remove(v: FoodEntry): void {
     const e = this.#real(v);
     if (e && removeFood(e.id).ok) {
@@ -260,7 +260,7 @@ export class LogFlow {
       run: () => this.#copy(src, meal)
     }));
   }
-  /** One tap: the meal's items new entries of mine, its banner's とりけす removing them again. */
+  /** One tap: the meal's items new entries of mine, its banner's 取り消す removing them again. */
   #copy(src: CopySource, meal: Meal): void {
     const r = copyMeal({ who: src.who, d: src.date, m: meal }, { d: this.#e.date(), m: meal });
     if (!r.ok) return;

@@ -68,7 +68,7 @@ export interface PlaceDet {
   /** How many photos /places/pics has (absent: none). */
   pn?: number;
 }
-/** A place's photos at most (the scrape asks Google for this many; 3 till 2026-11-24). @public (relay/src/places.ts) */
+/** A place's photos at most (the scrape asks Google for this many). @public (relay/src/places.ts) */
 export const PICS_MAX = 10;
 const DESC_MAX = 240, KIND_MAX = 100, WEB_MAX = 200;
 const TEL = /^[+0-9 ()-]{5,20}$/;

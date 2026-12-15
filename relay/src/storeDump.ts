@@ -116,7 +116,7 @@ export class StoreDump {
       // (rows the running shop ledgers and the caps' counts never saw: folded again at the next op)
       if (out.events) {
         this.pruneLoaded();
-        // (a record that keeps only the stored ledger has no rows to seed it from: never let go, 2026-12-07)
+        // (a record that keeps only the stored ledger has no rows to seed it from: never let go)
         if (empty && !rows.ledger && !this.shop.ledgerOnly()) this.ledger.clear();
         this.shop.shopForget();
         this.b.dropMeta('decor_live', 'hpic_live');
@@ -240,7 +240,7 @@ export class StoreDump {
 
   /** What a phone's op would have dropped with a row a load took as it was (the live path's drops, after the whole
    *  batch, so the order its rows came in doesn't matter): a purged wedding task's tick, a removed packing item's
-   *  ticks, a removed to-do list's items (an old dump's), a removed hike's track. (A removal's own row is never dropped, 2026-11-08: a phone that cached the post before it would show it for
+   *  ticks, a removed to-do list's items (an old dump's), a removed hike's track. (A removal's own row is never dropped: a phone that cached the post before it would show it for
    *  good, its delta saying nothing of it.) */
   pruneLoaded(): void {
     const sql = this.b.io.sql;

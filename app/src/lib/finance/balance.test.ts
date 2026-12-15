@@ -1,4 +1,4 @@
-// The money app's figures (finance/balance.ts, ported from the shared-expense app's balance tests): the all-time
+// The money app's figures (finance/balance.ts): the all-time
 // balance (settlements in, deleted out), the spend figures (expenses only), the month's entries by its date's prefix,
 // the day groups and the month's two sections, which partition the live entries.
 import { describe, expect, it } from 'vitest';

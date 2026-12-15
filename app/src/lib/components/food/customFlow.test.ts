@@ -1,5 +1,5 @@
 // マイ食品's 保存 with a photo (customFlow.svelte.ts save): the photo kept on this phone first (customPics keepPhoto, till
-// the relay has it); one storage refused is never named by the food the other phones read (review X-04: a broken
+// the relay has it); one storage refused is never named by the food the other phones read (a broken
 // picture there for good), the food saved again without it, and said.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

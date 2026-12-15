@@ -1,8 +1,8 @@
 // When a deployed build is taken (docs/backend.md "Service worker" › Updates). A launch is always the cached shell of
 // the worker in control, every chunk of it cached (service-worker/launch.ts checkShell: a deploy's page booted under the
-// older worker missed its cache for each new chunk, 48 % of launches ~650 ms slower, the launch review 11-21); the
+// older worker missed its cache for each new chunk, 48 % of launches ~650 ms slower); the
 // deploy's worker installs meanwhile and claims the page (watchClaims: Kit's check then), so the next cold launch is
-// the new build's own shell. A page left open takes it only at a safe moment (review 11-24 R2: 15 reloads a day, three
+// the new build's own shell. A page left open takes it only at a safe moment (15 reloads a day, three
 // in four minutes as the app was switched away from and back): shown again after AWAY_MS hidden, before its first
 // touch (FRESH_MS at most), with nothing in hand (inUse). Never at a hide: a quick switch away came back to a reloaded
 // app. A build it can't work with (version.json's `compat` past its own: contract/compat.ts) or whose chunks it lost
@@ -161,7 +161,7 @@ export function startUpdates(o: { open(): boolean; route(): string }): Updates {
   // Any other chunk that fails to load (Vite's preload helper reports it): a stale build. Only a chunk not fetched: the
   // helper reports every lazy import that rejects, a module that threw as it ran too (the sound's renderer, the
   // villagers' birthdays, K.K.'s songs), which a reload doesn't cure. Taken at a safe moment (a background import's
-  // failure reloaded the island in front, 11-24 19:44); a tap's own failure still reloads at once (reload.ts lazy).
+  // failure reloaded the island in front); a tap's own failure still reloads at once (reload.ts lazy).
   const stale = (e: Event) => {
     if (!isChunkError((e as Event & { payload?: unknown }).payload)) return;
     chunkLost = true;

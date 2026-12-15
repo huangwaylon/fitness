@@ -1,4 +1,4 @@
-// A push switch's state (R9b B-L2: 保養所's 通知 and やること's 「この端末に通知」 were one switch written twice): the
+// A push switch's state (one each for 保養所's 通知 and やること's 「この端末に通知」): the
 // tap's turn (off at once; on straight from the tap, as its permission prompt must be in the gesture; the browser's
 // support read again after), the last turn-on's why, the test and its answer, busy between. Each switch keeps its own
 // markup, words and extras (保養所's countdown, refresh and badge; やること's shared stored switch), over this.

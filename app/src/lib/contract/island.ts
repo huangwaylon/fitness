@@ -28,7 +28,7 @@ export interface IslandDayData {
   wishes: Record<string, number>;
   /** Where their villager stands, if they sent it somewhere. */
   at?: [number, number];
-  /** (2026-12-11) The snowballs they last rolled (world/snowball.ts, the live `roll`): [ball id, x, z, size 0–100 or −1
+  /** The snowballs they last rolled (world/snowball.ts, the live `roll`): [ball id, x, z, size 0–100 or −1
    *  broken there, when (ms)]. */
   snow?: [string, number, number, number, number][];
 }
@@ -48,7 +48,7 @@ const isPt = (p: unknown): p is [number, number] => Array.isArray(p) && p.length
 const list = (x: unknown, max: number, ok: (v: unknown) => boolean): boolean => Array.isArray(x) && x.length <= max && x.every(ok);
 
 /**
- * The row the record keeps when `sent` replaces `held` (one person's same day, health A8, 2026-11-08): only what can
+ * The row the record keeps when `sent` replaces `held` (one person's same day): only what can
  * only grow is merged: each morning's wishes their max, the flowers watered both rows' (within ISLAND_MAX), the
  * villager's spot the sent one's, else the held one's. `taken`, `puts` and `shakes` are the sent row's: leaving a
  * claim out is how a phone gives back a race it lost (store/world.svelte.ts #refused), and a row has no list of what

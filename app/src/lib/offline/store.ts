@@ -1,4 +1,4 @@
-// The map areas saved on this phone, in IndexedDB (docs/backend.md "Service worker" › Offline; the panel's L3, 12-10):
+// The map areas saved on this phone, in IndexedDB (docs/backend.md "Service worker" › Offline):
 // the page writes them (save.ts), the worker answers a tile or a plan's file from them first (service-worker/index.ts
 // serveTile: savedFile); IndexedDB, not the Cache API, whose cold first call costs by the origin's total entries (an
 // OpenFreeMap trip is up to 3,000 tiles). One database of its own (never blobCache's 'island-files': its upgrade drops a store it doesn't list):
@@ -7,7 +7,7 @@
 //          OpenFreeMap build it is (null: an unversioned source), its bytes; keyed [a, u], indexed by u (any area's copy
 //          answers: an area keeps the build it was saved at, either is a right tile)
 //   areas  the area's record: its manifest, its name, and `have` (each stored key's build), so a resume reads one row,
-//          never every tile (R9c TR-L9)
+//          never every tile
 // No page state here: the worker imports it. A database that can't be had (private mode, an error): no area, every
 // lookup a miss, a save refused (save.ts).
 import type { L } from '#lib/contract/pack.ts';

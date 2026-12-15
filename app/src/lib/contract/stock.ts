@@ -1,6 +1,6 @@
 // The shop's stock (docs/design.md "The shop"): STOCK_N pieces a Tokyo day, the first of the buy price list's pieces in
 // the day's order (seeded by the date and the island's seed) that the island hadn't found nor the person bought by the
-// day's start (`stockOf`'s `found`: components/shop/stock.ts, each person's own since 2026-11-16), so their phones
+// day's start (`stockOf`'s `found`: components/shop/stock.ts, each person's own), so their phones
 // agree all day. From UNITS_FROM the day's order keeps
 // the pieces cut from one pack together (`unit`: the phones' components/shop/stock.ts packOf), so a day fetches ~5
 // packs, not ~14. The phones import it only in the shops' lazy chunks (ShopRoom, VisitorShop) and the record from
@@ -12,7 +12,7 @@ import { dayRand } from './wet.ts';
 
 /** The pieces a day's stock holds (fewer once the island has found nearly all of them). */
 export const STOCK_N = 24;
-/** The first Tokyo day whose order goes by units (farm/shop r2, 2026-11-11: a day's packs 737 → 266 KB on average;
+/** The first Tokyo day whose order goes by units (a day's packs 737 → 266 KB on average;
  *  the days before keep the order they had). */
 export const UNITS_FROM: LocalDate = '2026-11-13';
 /** A piece's unit: the pack its model is cut from (a whole pack is fetched for any of its pieces), undefined for a

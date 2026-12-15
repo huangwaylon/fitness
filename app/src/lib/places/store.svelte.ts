@@ -108,7 +108,7 @@ class Places {
     if (!this.listening && typeof window !== 'undefined') {
       this.listening = true;
       // (back online, while a view is open: at once after a failed fetch, else once a minute as any refresh. Before,
-      // every `online` fetched, open or not: iOS fires offline/online pairs at each Wi-Fi ↔ LTE handoff; R9c lead 3)
+      // every `online` fetched, open or not: iOS fires offline/online pairs at each Wi-Fi ↔ LTE handoff)
       addEventListener('online', () => {
         if (this.holders > 0 && (this.net !== 'ok' || Date.now() - this.last > AGAIN_MS)) void this.load(true);
       });

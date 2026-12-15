@@ -1,4 +1,4 @@
-// The room's admission ticket (docs/backend.md#live-relay "Admission", relay review O3): a phone proves it holds a
+// The room's admission ticket (docs/backend.md#live-relay "Admission"): a phone proves it holds a
 // person's key before its socket reaches the room, so a stranger past the origin check can't hold sockets open there.
 // It rides in the WebSocket's subprotocols (`new WebSocket(url, [ROOM_PROTOCOL, ticket])`: the only header a page may
 // set on one), the key itself never: `tk.<who>.<exp>.<sig>`, `exp` when it stops counting (ms since the epoch, base

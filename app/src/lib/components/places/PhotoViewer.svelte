@@ -32,7 +32,7 @@
 
 <PhotoPager {n} {start} bind:at label={photosOf(name, L)} onlook={look} onclose={() => onclose(at)} data-photo-viewer>
   {#snippet page(i)}
-    <!-- (a photo that can't load: the kit's paper and glyph, as in the card's strip: R9c TR-L7) -->
+    <!-- (a photo that can't load: the kit's paper and glyph, as in the card's strip) -->
     {#if i <= reach}
       <img src={urls[i]} alt={photoOf(name, i, n, L)} width="600" height="338" crossorigin="anonymous" referrerpolicy="no-referrer" decoding="async" {@attach photoFallback} />
     {/if}

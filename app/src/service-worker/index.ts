@@ -201,7 +201,7 @@ function island(): void {
   }
 
   /** Ours first (a static file may change under the same path), then the older shells', newest first (caches.match
-   *  answers the oldest: a version with no shell of its own opened a build three deploys back, review 11-14 #3). */
+   *  answers the oldest: a version with no shell of its own opened a build three deploys back). */
   async function cached(req: Request | string): Promise<Response | undefined> {
     return (await (await caches.open(CACHE)).match(req)) ?? (await fromOlder(caches, CACHE, req));
   }
@@ -234,7 +234,7 @@ function island(): void {
   /** The older shells no open page runs (each said its build), once the launch is over and this shell is whole: its page,
    *  every static file (STATIC_HASHES names it) and this build's files of every feature an older one carried (caches.ts
    *  olderDroppable; else that one is still this shell's fallback, `cached`). A shell is ~530 entries, and a cold worker's first cache read grows with the
-   *  origin's (perf.md, the launch round 11-23): kept till the next deploy's activation before, the whole build long. */
+   *  origin's (perf.md): kept till the next deploy's activation before, the whole build long. */
   async function dropOlder(): Promise<void> {
     await launchEnd;
     const keys = await caches.keys(), olds = olderShells(keys, CACHE);
@@ -332,7 +332,7 @@ function island(): void {
     if (req.mode === 'navigate') {
       const t0 = Date.now();
       // the shell and when the network last named it the deployed one (FRESH_KEY), looked up side by side (in a row, on
-      // a worker just started, review 11-20 P1), each one's ms kept for the page (perf.boot swOwn, swFresh; swUp: the
+      // a worker just started), each one's ms kept for the page (perf.boot swOwn, swFresh; swUp: the
       // worker's start to this event, when it started for it)
       const cold = t0 - UP_AT < WORKER_COLD_MS, steps: Steps = cold ? { up: t0 - UP_AT } : {};
       const own = caches.open(CACHE).then((c) => c.match(SCOPE)).catch(() => undefined).finally(() => (steps.own = Date.now() - t0));
@@ -353,7 +353,7 @@ function island(): void {
         (async () => {
           const hit = await own;
           if (hit) {
-            // this shell at once, whatever the network (slow, hung or none: the launch round 11-23); the network's page
+            // this shell at once, whatever the network (slow, hung or none); the network's page
             // read in the background only to learn whether this build is still the deployed one (launch.ts checkShell):
             // not offline, nor when the network named this build the deployed one lately (`skip`). The page asks what it
             // learnt (`net`, below).
@@ -497,7 +497,7 @@ function island(): void {
   // worker would have; else the next launch revalidated each (~77 requests) and kept them only then, or fetched them all
   // again (~1.5 MB) had the HTTP cache let them go. Not through onUse: its answer is a tee'd clone (fetchShared), and
   // cancelling one branch of a tee settles only once the other is read or cancelled (the Streams spec, as WebKit does
-  // it): the loop stalled at its first file and a WebKit first launch kept 27 of ~165 (review 11-13 N1). Each file's
+  // it): the loop stalled at its first file and a WebKit first launch kept 27 of ~165. Each file's
   // use is marked in its index's memory (`used`; the write follows on its own: bounded.ts).
   async function warm(u: string, kept: Promise<unknown>[]): Promise<void> {
     const req = new Request(u, { cache: 'force-cache' });

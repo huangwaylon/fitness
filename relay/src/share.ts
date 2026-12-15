@@ -39,7 +39,7 @@ export const SHARE_TABLES = [
 ];
 
 /** Every share deleted, its visits and the day's hashes with them, and `share` rebuilt without the picked kinds'
- *  columns (`secret`, `items`: storeSchema.ts step 19, 2026-12-08): the user's call of 2026-12-08, none was ever really
+ *  columns (`secret`, `items`: storeSchema.ts step 19): the user's call, none was ever really
  *  shared (storeSchema.ts step 21). Not `events`. */
 export function purgeShares(sql: Sql): void {
   sql.exec('DELETE FROM share_visit');
@@ -56,7 +56,7 @@ export const SHARE_VISITOR_PER_MINUTE = 30;
 export const SHARE_MISSES_PER_HOUR = 20;
 /** Visits counted an hour from one network (ipNet) on one link: its devices (an iPhone and a Mac on the same Wi-Fi are
  *  two visitors, by their UA), never a new UA per read (each counted visit writes ~7 rows: a looping reader with a fresh
- *  UA each time would spend the day's writes, review 11-29). Past it a read is a `repeat`. */
+ *  UA each time would spend the day's writes). Past it a read is a `repeat`. */
 export const SHARE_COUNTED_PER_NET_HOUR = 6;
 /** The visits kept a link are trimmed back to SHARE_VISITS_KEPT once every this many counted visits (the trim reads
  *  the link's kept rows: once a visit, it cost ~SHARE_VISITS_KEPT reads each). */
@@ -131,7 +131,7 @@ export interface ShareIO {
  *  photos, the marks alike), each share's (by id), the calendars' mark writes (`w`), whether `share.budget` was said
  *  (`told`; `wt` the marks'). Put in batches (saveDay): every DAY_PUT_EVERY-th request, DAY_PUT_MS after the last put,
  *  at a budget's reach and at the day's turn, so a restart may undercount by < DAY_PUT_EVERY (the object is let go
- *  after a short idle: a count kept in memory alone came back short, 12-08). */
+ *  after a short idle: a count kept in memory alone came back short). */
 interface ShareDay { day: string; n: number; per: Record<string, number>; pics: Record<string, number>; told: boolean; w: number; wt: boolean }
 const DAY_KEY = 'share_day';
 const DAY_PUT_EVERY = 10, DAY_PUT_MS = 30_000;
@@ -159,8 +159,7 @@ export class ShareCore {
   /** A visitor's mark writes a minute (SHARE_MARKS_PER_MINUTE). */
   private markers = new WindowCounter(60_000);
   /** The last `trips` snapshot and the packing rows' generation it was built at (packGen: a packing row kept moves it,
-   *  as a trail row's moves `gen`; no SQL to know: share.version's count(*) read every pack row on each friends' read,
-   *  R9c M5). */
+   *  as a trail row's moves `gen`; no SQL to know: share.version's count(*) read every pack row on each friends' read). */
   private built: { gen: number; data: Record<string, unknown> | null } | null = null;
   private packGen = 0;
   /** The `trails` build held and the trail rows' generation it was built at. */
@@ -448,7 +447,7 @@ export class ShareCore {
   /** `POST /share` past the Worker's gate: the link's kind, ref, expiry and snapshot, or gone; a visit counted when it
    *  is one (docs/travel.md "The relay's part"). The visitor's limits first, then the token; only a live link's read
    *  spends the friends' day (busy 503 `spent` past it) and the link's (busy 503): an unknown, ended or turned-off
-   *  token never does, so a scanner can't spend the day the real links read from (R9c M1). An unknown token and a turned-off link answer alike. Reads
+   *  token never does, so a scanner can't spend the day the real links read from. An unknown token and a turned-off link answer alike. Reads
    *  nothing but the share tables, but for a kind that reads the record (`trips`: its packing rows and notes; `trails`:
    *  its trails' rows, through `source`). */
   async read(i: ShareReadIn): Promise<ShareReadOut> {
@@ -487,7 +486,7 @@ export class ShareCore {
       this.counted.hit(nk, now);
       // (a visit's `at` its own a link: two in the same millisecond a millisecond apart, so a load keeps both)
       const last = this.io.sql.exec<{ at: string | null }>('SELECT max(at) AS at FROM share_visit WHERE id = ?', r.id).toArray()[0]?.at;
-      // (its time to the minute, the security review's (4): a small audience isn't timed to the millisecond; a later visit
+      // (its time to the minute: a small audience isn't timed to the millisecond; a later visit
       // in the same minute a millisecond on, so each is its own row)
       const fresh = seen ? 0 : 1, at = iso(Math.max(Math.floor(now / 60_000) * 60_000, last ? Date.parse(last) + 1 : 0));
       this.io.sql.exec('INSERT INTO share_seen (id, h, at) VALUES (?, ?, ?) ON CONFLICT (id, h) DO UPDATE SET at = excluded.at', r.id, h, now);
@@ -525,7 +524,7 @@ export class ShareCore {
     const r = this.byToken(i.t, now);
     if (r?.kind !== 'calendar' || r.end === 'off') return { status: 200, reply: CAL_GONE };
     if (r.end) return { status: 200, reply: { ok: false, error: 'gone', why: 'expired' } };
-    // (a live link's mark only spends the friends' day, as a read: R9c M1)
+    // (a live link's mark only spends the friends' day, as a read)
     if (!this.charge(now)) return { status: 503, reply: BUSY, spent: true };
     if (!this.chargeLink(r.id, now)) return { status: 503, reply: BUSY };
     const reply = this.io.mark(r.ref, i.m, i.c);
@@ -545,7 +544,7 @@ export class ShareCore {
   pic(a: SharePicAsk): SharePicOut {
     const now = this.io.now();
     // (the token first: an unknown or ended one 404, never spending the day; past SHARE_MISSES_PER_HOUR such a network's
-    // an hour, busy, uncharged too: a scanner's GETs can't shut the friends' routes for the day, R9c M1)
+    // an hour, busy, uncharged too: a scanner's GETs can't shut the friends' routes for the day)
     const net = ipNet(a.ip ?? '');
     if (this.picMisses.get(net, now) >= SHARE_MISSES_PER_HOUR) return { status: 503 };
     const r = this.byToken(a.t, now);

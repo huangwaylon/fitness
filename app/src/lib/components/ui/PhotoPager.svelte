@@ -4,7 +4,7 @@
   // scroll-snap row opened at `start`, a swipe through them, a swipe down closes (as iOS's Photos); `at` the one shown
   // (bindable), `page(i)` draws each, `foot` sits under them; `onlook` hears each scroll (the places viewer's loading
   // reach). Made again on each opening (`start` read once). Open, it is the topmost sheet (ui.sheets): a banner and its
-  // 取り消す render inside it (ToastHost), over the photos, whichever viewer it is (R9c UI-L2: the places viewer's
+  // 取り消す render inside it (ToastHost), over the photos, whichever viewer it is (else the places viewer's
   // banner was drawn in the inert sheet under the modal, its taps dead).
   import { untrack, type Snippet } from 'svelte';
   import { shownOf } from './photoStrip.ts';

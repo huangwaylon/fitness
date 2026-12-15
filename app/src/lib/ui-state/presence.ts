@@ -1,4 +1,4 @@
-// Who is awake on the island (docs/design.md "Sleep"; the user, 2026-11-09: "if online, then awake; if offline, then
+// Who is awake on the island (docs/design.md "Sleep": "if online, then awake; if offline, then
 // asleep"): a villager is awake while its person's app is open (the relay's `here`), for GRACE_MS after it closed (a
 // reload, a backgrounded tab, a dropped socket) and for WAKE_MS after a tap woke it (`act wake`, its `at`). Every input
 // is the relay's and on its clock (the room's `gone` stamps, a wake's `at`), never a phone's own view, so every open

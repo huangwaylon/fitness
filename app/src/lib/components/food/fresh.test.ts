@@ -85,7 +85,7 @@ describe('最新の値にする: an entry’s food as it is now', () => {
   });
   describe('a barcode-only product (a shard’s, not in products.json): its shard fetched for it', () => {
     afterEach(() => (vi.unstubAllGlobals(), forgetShards()));
-    // the cone as logged on 11-19 (P 36 a 100 g) and as its shard has it now
+    // the cone as logged (P 36 a 100 g) and as its shard has it now
     const CONE: FoodSnap = { id: 'off:4901005312005', n: 'Giant - Cookies And Chocolate', k: 176, p: 36, fa: 9.3, c: 19.7, s: 0.1, u: '1袋' };
     const shard = JSON.stringify(toColumns({ source: 'off', items: [{ id: CONE.id, name: CONE.n, kcal: 176, p: 2.6, f: 9.3, c: 19.7, salt: 0.1, portions: [{ label: '1袋', g: 140 }] }] }));
     it('after the products, once: offered its values now; a product OFF gave online (in no shard) or offline: none', async () => {

@@ -45,8 +45,8 @@ const PER_PAGE = 30;
 /** its-bot dispatches at :15 and :45 (its/worker/src/dispatch.ts dueHealth): a slot's dispatch is created in its first minutes. */
 const SLOT_MS = 30 * 60_000, SLOT_OFF_MS = 15 * 60_000, DISPATCH_WINDOW_MS = 5 * 60_000;
 const DISPATCHED: readonly JobId[] = ['health', 'its-health', 'places-pull'];
-/** A run under way this long is stuck, not running: a hosted job ends by 6 h. (GitHub left e2e-flake-hunt's dispatch
- *  47900834892 queued, no job started, from 12-07 19:30 UTC: it held that workflow's days at 12-07 for 36 h and more.) */
+/** A run under way this long is stuck, not running: a hosted job ends by 6 h. (GitHub once left e2e-flake-hunt's dispatch
+ *  queued, no job started: it held that workflow's days for 36 h and more.) */
 const STUCK_MS = 6 * 60 * 60_000;
 /** A run's states before it started (GitHub's): only such a run, past STUCK_MS, is stuck; one in progress always holds the
  *  count (a long one, kalori-scrape's shards, may run past 6 h). */

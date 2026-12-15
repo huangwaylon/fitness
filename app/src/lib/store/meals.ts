@@ -249,7 +249,7 @@ const aRecipe = (id: string) => {
 /**
  * Save a recipe of mine: `n` its name, `sv` the servings it makes, `it` its ingredients (`g` grams of each food), `cw`
  * its finished weight (できあがりの重さ, g; none: unknown). With
- * `id`, an edit of one held, anyone's (everyone edits any recipe since 2026-11-20; it stays its creator's:
+ * `id`, an edit of one held, anyone's (everyone edits any recipe; it stays its creator's:
  * contract/food.ts sharedAccept); without, a new one of mine, which is also how another's is copied to mine (its `n`,
  * `sv`, `it` and `cw`). The recipe's id.
  */

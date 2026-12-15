@@ -43,7 +43,7 @@ export function isTally(d: Record<string, unknown>, today?: LocalDate): d is Rec
 }
 
 /**
- * A `tally_back` (2026-11-05): what one person gives back of one day's tally, `{date, counts}` as a tally's: a claim
+ * A `tally_back`: what one person gives back of one day's tally, `{date, counts}` as a tally's: a claim
  * race lost after the day's tally already reached the record (the partner's claim was first; tallies only go up, so
  * the catch is taken back by a row of its own). Its slot is the person's day, its counts only grow (mergeTally), and
  * the record keeps it only while that day's tally covers it (backCovered): a person's day counts are the tally's less

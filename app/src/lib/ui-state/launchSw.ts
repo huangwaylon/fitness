@@ -1,6 +1,6 @@
 // What a launch shared the phone with when a deploy was new (perf.boot `swi`, `swiMs`, `chunkEnd`, `chunkN`): ~half
 // the phones' launches are a build's first after a deploy, and those pay more before the island's mount (A 481 vs 318
-// ms p50, 11-21..24) and wait longer in all (B 1,855 vs 1,052). The browser checks for a new worker on each
+// ms p50) and wait longer in all (B 1,855 vs 1,052). The browser checks for a new worker on each
 // navigation; a deploy's installs beside the launch (its script's evaluation, then its install held for the launch:
 // service-worker/index.ts launchDone). sync/cacheEarly.ts watchLaunchSw watches from the app's start (hooks.client.ts);
 // world3d/boot.ts reads it here into the launch's report.

@@ -1,4 +1,4 @@
-// The split's defaults and the viewer's side (finance/split.ts), ported from the shared-expense app's split tests.
+// The split's defaults and the viewer's side (finance/split.ts).
 import { describe, expect, it } from 'vitest';
 import { FIN_BP } from '#lib/contract/finance.ts';
 import { defaultSplitFor, percentOf, shareFor } from './split.ts';

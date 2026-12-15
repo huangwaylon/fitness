@@ -58,7 +58,7 @@ describe('mini-games: the building blocks', () => {
     expect(t).toEqual({ start: 1_000_000 + COUNTDOWN_MS, end: 1_000_000 + COUNTDOWN_MS + 60_000, close: 1_000_000 + COUNTDOWN_MS + 60_000 + GRACE_MS });
     expect([playing(t, t.start - 1), playing(t, t.start), playing(t, t.end - 1), playing(t, t.end)]).toEqual([false, true, true, false]);
     // (online: seen before its stamp, from then; a time seen for an earlier mini-game never: it made the next one over
-    // as it opened, 2026-11-19)
+    // as it opened)
     expect([openedAt(9000, { key: 'g:1', at: 8000 }, 'g:1'), openedAt(9000, { key: 'g:1', at: 9500 }, 'g:1'), openedAt(900_000, { key: 'g:0', at: 8000 }, 'g:1'), openedAt(9000, null, 'g:0')]).toEqual([8000, 9000, 900_000, 9000]);
     for (const id of MINI_IDS) expect(MINIS[id].ms).toBeLessThanOrEqual(90_000);
   });

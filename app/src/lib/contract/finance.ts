@@ -1,4 +1,4 @@
-// The couple's shared money (the /money app; ported from the shared-expense app's money rules): five event types,
+// The couple's shared money (the /money app): five event types,
 // each one slot per id, the record keeping the latest op of each (contract/record.ts).
 // - `fin_e` an entry: an expense (`k` 'x'; a negative amount a refund) or a settlement (`k` 's': the payer covers none
 //   of it, never spend); `k` never changes. Its id a UUID, a recurring instance `<template id>#YYYY-MM`
@@ -120,8 +120,8 @@ export function finClean(type: FinType, d: Rec): Rec {
 }
 
 /**
- * Whether a money edit was made over a copy its slot has moved on from (2026-12-12, LM-04: refused `FIN_STALE`, never a
- * silent revert of the other phone's change): an entry's or a recurring cost's edit with a base (contract/api.ts
+ * Whether a money edit was made over a copy its slot has moved on from (refused `FIN_STALE`, never a silent
+ * revert of the other phone's change): an entry's or a recurring cost's edit with a base (contract/api.ts
  * FIN_BASE_KEY) whose slot, `held`, now holds other data than it (the base cleaned as the record keeps it, finClean,
  * keys in any order, sameData). An empty slot or no base (a new entry, an older app's edit) is never stale.
  * @public (relay/src/store.ts, the desk's stalePlan)
@@ -212,7 +212,7 @@ export function finNet(entries: Iterable<Pick<FinEntry, 'amt' | 'ps' | 'payer' |
 
 // ---------------------------------------------------------------- the change history (`finlog`, relay/src/finance.ts)
 
-/** Who wrote a fin_log row: a member (the admin's import's `imp` retired 2026-12-07: the log holds none). @public (relay/src/finance.ts) */
+/** Who wrote a fin_log row: a member (never the admin's import: the log holds no `imp`). @public (relay/src/finance.ts) */
 export type FinLogWho = PersonId;
 /** The `who` filter's values. @public (relay/src/finance.ts) */
 export const FIN_LOG_WHO: readonly FinLogWho[] = ['A', 'B'];

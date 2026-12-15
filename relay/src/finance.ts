@@ -71,7 +71,7 @@ const OWNER_TYPES = FIN_TYPES.filter(isOwnerType);
 const SEQ_MAX = 9e15;
 
 /** A full money fetch's page at least (rows): each reads every money row (FinCore rows), so a small page size (a bug, a
- *  loop) would read them all again a page (review 11-29: a page of 1 over ~3,000 rows, the day's reads in minutes). */
+ *  loop) would read them all again a page (a page of 1 over ~3,000 rows: the day's reads in minutes). */
 const FIN_FULL_PAGE_MIN = 1000;
 
 export class FinCore {
@@ -306,7 +306,7 @@ export class FinCore {
     const cats = cfgRec ? finConfigOf(cfgRec)?.cats : undefined;
     const uncat = cats ? slots.filter((e) => e.cat !== '' && !cats.includes(e.cat)).length : 0;
     const out = { n: live(slots), logN: live(logged), net: finNet(slots), logNet: finNet(logged), bad, uncat, links };
-    // (an entry neither slot nor log can read: out of every balance, so a drift, never a quiet net: LM-05)
+    // (an entry neither slot nor log can read: out of every balance, so a drift, never a quiet net)
     const drift = drifted.length > 0 || (!digest && !ack) || links.multi > 0 || links.disagree > 0 || bad > 0;
     const head = { seq, h: hash.hex() };
     if (digest || ack) this.b.setMeta(DIGEST_META, JSON.stringify(head));

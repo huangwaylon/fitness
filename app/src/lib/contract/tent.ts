@@ -13,7 +13,7 @@ import { beatsFlat, mergeBy } from './book.ts';
 import { isInt, isMs } from './ops.ts';
 import type { Who } from '../types.ts';
 
-/** At most this many pieces in a room, shared (the rugs count; the wallpaper and the floor don't): 60 till 2026-11-22. */
+/** At most this many pieces in a room, shared (the rugs count; the wallpaper and the floor don't). */
 export const TENT_MAX = 120;
 /** A new piece's id: `d`, when it was put down (base 36), three random characters (the room's pieces' ids). */
 export const newPieceId = (at: number): string => `d${at.toString(36)}${Math.floor(Math.random() * 36 ** 3).toString(36).padStart(3, '0')}`;
@@ -26,7 +26,7 @@ export const TENT_ROOM = 'dtentroom';
 export const TENT_SIZE = 'dtentsize';
 /** The room's sizes, by a number (the op's `s<n>`, a saved room's `size`): NH's main rooms (nookipedia.com/wiki/Home_loan),
  *  the tent's 4 × 4, the first house's 6 × 6, the main room expanded 8 × 8 (a room with no size op is this one), and
- *  since 2026-11-22 10 × 10 and 16, the long room: 8 across, 16 deep (the 8 × 8 and another behind it). Each against
+ *  10 × 10 and 16, the long room: 8 across, 16 deep (the 8 × 8 and another behind it). Each against
  *  the same front wall (the door's), centred across it: a piece's tiles are the 8 × 8's 0–7 where it has them, the
  *  larger rooms' others past them (ROOM_X, ROOM_Z), so a size never moves a piece (components/tent/grid.ts boundsOf). */
 export const ROOM_SIZES = [4, 6, 8, 10, 16] as const;
@@ -55,7 +55,7 @@ const SCOPES: readonly string[] = ['t', 'u', 'v'];
 export type TentOp =
   | { sc: Sc; id: string; at: number; item: string; x: number; z: number; f: Facing; p: number; on?: string; l?: 0 | 1; rm?: undefined; lt?: undefined }
   | { sc: Sc; id: string; at: number; rm: true; lt?: undefined }
-  /** A light's switch alone (2026-11-05): piece `id`'s light on (1) or off (0), never its place; its own entry in the
+  /** A light's switch alone: piece `id`'s light on (1) or off (0), never its place; its own entry in the
    *  merge (tentKey), the later of it and the piece's own `l` is the light. */
   | { sc: Sc; id: string; at: number; lt: 0 | 1; rm?: undefined };
 export type TentEntry = TentOp & { who: Who };

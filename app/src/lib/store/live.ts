@@ -27,7 +27,7 @@ const KICK_FLOOR_MS = 30_000;
 /** After acked writes the record stored no row for (a duplicate), re-read so server rows replace the optimistic ones. */
 const RECONCILE_MS = 1500;
 /** A send within this of the last flush's start waits for one trailing flush, which takes everything gathered meanwhile
- *  (review 5: an editor burst went as one request per op, past the record's 120 a minute for a person, then backed off
+ *  (an editor burst went as one request per op, past the record's 120 a minute for a person, then backed off
  *  `busy`). The first send after a quiet spell goes at once. */
 const SEND_PACE_MS = 600;
 /** Sheet changes arriving together (a burst of pushes) make one refresh. */
@@ -39,11 +39,11 @@ const MINE_WAIT_MS = 30_000;
 const MINE_MAX_MS = 120_000;
 /** A partner's change of only what the island doesn't draw (the relay's `calm`: a meal, a listen row, a packing list, the
  *  wedding board) while the socket is up: one trailing fetch this long after the last, at most CALM_MAX_MS after the
- *  first (a meal logged every ~5 s was 12 fetches in 80 s; r3 L9). The island's own (a catch, the farm) at once. */
+ *  first (a meal logged every ~5 s was 12 fetches in 80 s). The island's own (a catch, the farm) at once. */
 const CALM_WAIT_MS = 10_000;
 const CALM_MAX_MS = 30_000;
 /** A failed fetch while the socket is up (a push's or a welcome's: the change it would bring waits otherwise for the
- *  next push, show or `online`; review 11-13 B1) is tried again after these, the last repeated while it keeps failing
+ *  next push, show or `online`) is tried again after these, the last repeated while it keeps failing
  *  and the socket stays up; a fetch that works starts over. */
 const FAIL_RETRY_MS = [10_000, 30_000, 60_000] as const;
 /** How long opening waits for the relay's welcome (its `rec`) before fetching anyway. */
@@ -138,7 +138,7 @@ export class LiveBackend implements Backend {
         if (s.connected && !up) {
           this.#kick();
           // the pill says offline (a fetch or a send failed) and the network is back without an `online` (iOS skips it
-          // after a suspend): fetch now, which clears it once it works; it stayed till the next show (review 11-24 R3)
+          // after a suspend): fetch now, which clears it once it works; it stayed till the next show
           if (this.#host.offline && this.#opened && !this.#fetching) void this.refresh({});
           else this.#welcomed();
         }
@@ -150,7 +150,7 @@ export class LiveBackend implements Backend {
     }
     // Full storage or private mode: the app works from memory, but say so once.
     onStorageProblem((p, store) => {
-      // (logged once per store and kind: an IndexedDB quota isn't localStorage's, review O-05; said once per kind)
+      // (logged once per store and kind: an IndexedDB quota isn't localStorage's; said once per kind)
       if (this.#told.has(`${store}:${p}`)) return;
       this.#told.add(`${store}:${p}`);
       log('storage.fail', { store, kind: p }, 2);
@@ -273,7 +273,7 @@ export class LiveBackend implements Backend {
     this.#mineTimer = this.#failTimer = this.#pushTimer = this.#reconcileTimer = this.#paceTimer = this.#retryTimer = null;
     this.#fails = 0;
     // paired as someone else: the socket speaks for the old key, and the shared world for the old person (its rows,
-    // claims and `who` stamped as them: R9c SY-L3; attach clears the day when `me` changes)
+    // claims and `who` stamped as them; attach clears the day when `me` changes)
     if (this.#live) {
       this.#live.stop();
       this.#live.start();
@@ -289,7 +289,7 @@ export class LiveBackend implements Backend {
    */
   #sheetChanged(c: SheetChange): void {
     // (a `saved` nudge from an older phone: the relay's own push, `changed` with its `at`, brings every write of the
-    // record to every socket, the writer's too, so nudges are neither sent nor heeded: R9c SY-L4)
+    // record to every socket, the writer's too, so nudges are neither sent nor heeded)
     if (!c.at) return;
     const cache = this.#cache;
     const mine = !!c.at && !!cache && c.who === cache.me && c.what === 'event';
@@ -489,7 +489,7 @@ export class LiveBackend implements Backend {
       const failed = r.dropped.filter((ev) => !short(ev) && ev.type !== 'farm' && ev.type !== 'listen' && ev.type !== 'sg_reward' && !(ev.type === 'buy' && ev.detail === 'owned'));
       const fin = finRefused.say && failed.every((ev) => isFinType(ev.type)) ? finRefused.say : null;
       if (failed.length) toasts.show(fin ? fin(failed) : t('state.saveFailed'), undefined, { code: 'save-failed', reaction: 'sheepishness' });
-      // (a money edit made over data since changed, review LM-04: read again, the sheet shows the entry as it stands)
+      // (a money edit made over data since changed: read again, the sheet shows the entry as it stands)
       if (failed.some((ev) => isFinType(ev.type) && ev.detail === FIN_STALE)) void this.refresh({ fresh: true });
       this.#host.changed();
     }
@@ -526,7 +526,7 @@ export class LiveBackend implements Backend {
     this.#paceTimer = null;
     // (a send in flight goes again too: iOS may cut it as the page sleeps, the record acks a repeat as a duplicate)
     if (!releaseHeld() && !paced && !this.#flushing) return;
-    // (its outcome as a flush's: a refusal at hide toasts too, 2026-11-21)
+    // (its outcome as a flush's: a refusal at hide toasts too)
     void flush(Date.now, { keepalive: true }).then((r) => this.#flushed(r, false));
   }
 

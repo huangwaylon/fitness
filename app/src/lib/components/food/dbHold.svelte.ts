@@ -43,7 +43,7 @@ let dropT: ReturnType<typeof setTimeout> | undefined;
 /** How long the catalog outlives ごはん's close: a quick reopen stays instant. */
 export const FOOD_KEEP_MS = 5 * 60_000;
 /** ごはん open (Food.svelte's $effect): the catalog (~18 MB of JS heap with the products, ~35 MB more with the chain
- *  menus' 54k items: measured in V8, 2026-11-13) and the pictures' index kept while it is, and FOOD_KEEP_MS after its close (a reopen cancels that);
+ *  menus' 54k items: measured in V8) and the pictures' index kept while it is, and FOOD_KEEP_MS after its close (a reopen cancels that);
  *  the next opening reads them again from the service worker's cache, at idle (foodDbSoon). */
 export function holdFoodDb(): () => void {
   holders++;

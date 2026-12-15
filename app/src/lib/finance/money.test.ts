@@ -1,4 +1,4 @@
-// The money readers (finance/money.ts, ported from the shared-expense app's money tests): what a person types read as
+// The money readers (finance/money.ts): what a person types read as
 // whole yen, a share as a fraction and as basis points (exact or reported), yen shown and summed (the split itself:
 // contract/finance.test.ts).
 import { describe, expect, it } from 'vitest';

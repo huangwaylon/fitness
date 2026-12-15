@@ -134,7 +134,7 @@
   .nv { white-space: nowrap; }
   .nv.over { color: var(--coral-text); }
   .tg { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--text-soft); }
-  /* three a row: protein, fat and carbs on the first, salt and fibre on the second (the user 2026-11-19) */
+  /* three a row: protein, fat and carbs on the first, salt and fibre on the second */
   .cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 2px 0 0; }
   dd.unknown { color: var(--text-soft); }
   .cell { min-width: 0; padding: 8px 8px 6px; border-radius: var(--r-chip); background: color-mix(in srgb, var(--lip) 22%, transparent); }

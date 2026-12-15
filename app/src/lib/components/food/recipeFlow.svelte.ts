@@ -44,7 +44,7 @@ const draftOf = (r: Recipe): RecipeDraft => ({ n: r.n, sv: r.sv, it: r.it.map((x
 
 export class RecipeFlow {
   draft = $state<RecipeDraft>({ n: '', sv: 2, it: [] });
-  /** The draft as last saved (null: a new one): ほぞん waits while nothing changed. */
+  /** The draft as last saved (null: a new one): 保存 waits while nothing changed. */
   savedAs = $state<string | null>(null);
   readonly clean = $derived(this.savedAs !== null && this.savedAs === JSON.stringify(this.draft));
   /** The draft as it opened: changed, leaving it (its ‹, the sheet's ✕, backdrop or Esc) asks first. */
@@ -176,7 +176,7 @@ export class RecipeFlow {
     e.log.logged(lr.id);
     return true;
   }
-  /** けす, at once: its banner's 取り消す makes it again as it was kept (a new id: a removal is final; the meals logged
+  /** 削除, at once: its banner's 取り消す makes it again as it was kept (a new id: a removal is final; the meals logged
    *  from it stay as they were). */
   remove(id: string): void {
     const r = this.#e.kept(id);

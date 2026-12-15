@@ -21,7 +21,7 @@ describe('overdue acks', () => {
   it('heard since: again, a try each; the last try given up; a busy one no try; past the burst, capped', () => {
     const a = sent(1_000, 2_000), b = sent(1_000, 2_000, { tries: 2 }), c = sent(1_000, 2_000, { busy: true }), d = sent(1_000, 2_000), e = sent(1_000, 2_000);
     const r = overdue(new Map([[1, a], [2, b], [3, c], [4, d], [5, e]]), 3_000, 2_500, O);
-    // (in the outbox's order, the give-up among the resends where it stood: review X9-01)
+    // (in the outbox's order, the give-up among the resends where it stood)
     expect(r.acts).toEqual([{ again: a }, { gone: [2, b] }, { again: c }]);
     expect([a.tries, c.tries, c.busy, r.capped]).toEqual([1, 0, false, true]);
     expect(d.tries, 'past the burst: untouched').toBe(0);

@@ -204,7 +204,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   async nightly(late = false): Promise<{ ok: true; ran: string[]; failed: string[]; left: string[] }> {
     // (the prunes only once this slot's backup is up: every row they delete is in a dump; and not past the write guard
     // or the read budget, log.ts reads(): each deletes up to PRUNE_BATCH rows a tick, a backlog's catch-up thousands
-    // a tick, code review 2026-11-27. Till then they're left, and nightlyH shows it)
+    // a tick. Till then they're left, and nightlyH shows it)
     const t0 = Date.now();
     const s = await this.archiveState();
     const prune = s.ok === slotOf(Date.now()) && !(await this.budget()).shed;
@@ -598,7 +598,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       gate: 'essential', run: async (o) => {
         if (typeof o.bookmark !== 'string') return { ok: false, error: 'bad_request' };
         // from here every request is `unavailable` (retried), never acknowledged: a write kept between this and the
-        // restart would be acked and then dropped by the bookmark (relay review O4)
+        // restart would be acked and then dropped by the bookmark
         this.core.freeze();
         try {
           await this.ctx.storage.onNextSessionRestoreBookmark(o.bookmark);

@@ -56,10 +56,10 @@ export const SCHEMA = [
  * rows already there is how it starts out right; from then on the writes keep it.
  */
 export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
-  // 1 (2026-11-05): the shop's and the tallies' reads by person (O5)
+  // 1 (2026-11-05): the shop's and the tallies' reads by person
   (sql) => void sql.exec('CREATE INDEX IF NOT EXISTS events_type_person ON events (type, person)'),
   // 2 (2026-11-05): each day's latest value per person and metric, so an ingest compares against it without reading
-  // the body's days of history (O8). The history (`metrics`) is unchanged, append-only.
+  // the body's days of history. The history (`metrics`) is unchanged, append-only.
   (sql) => {
     sql.exec('CREATE TABLE IF NOT EXISTS metrics_latest (person TEXT NOT NULL, date TEXT NOT NULL, metric TEXT NOT NULL, at TEXT NOT NULL, seq INTEGER NOT NULL, value REAL NOT NULL, PRIMARY KEY (person, date, metric)) WITHOUT ROWID');
     sql.exec(`INSERT OR REPLACE INTO metrics_latest (person, date, metric, at, seq, value)
@@ -68,13 +68,13 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
       ) WHERE rn = 1`);
   },
   // 3 (2026-11-05): the values an ingest holds back rather than append (a past day's 0 over a value above it: a run
-  // that read nothing, or a real correction), kept for good, never served; the admin lists and promotes them (R3)
+  // that read nothing, or a real correction), kept for good, never served; the admin lists and promotes them
   (sql) => void sql.exec('CREATE TABLE IF NOT EXISTS metrics_held (person TEXT NOT NULL, date TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL, at TEXT NOT NULL, last TEXT NOT NULL, n INTEGER NOT NULL, promoted TEXT, PRIMARY KEY (person, date, metric, value)) WITHOUT ROWID'),
   // 4 (2026-11-13): `events_type ON events (type)` dropped: events_type_person's leftmost column serves every read by
-  // type, and the index cost a row written per event (review 11-13 B3)
+  // type, and the index cost a row written per event
   (sql) => void sql.exec('DROP INDEX IF EXISTS events_type'),
   // 5 (2026-11-19): the InBody readings (`body_in`, a row a metric) made `inbody` sheets (a row a day, the admin's:
-  // contract/bodyEst.ts), then dropped: nothing of the からだ is typed in (the user, 2026-11-19). A new epoch after, so
+  // contract/bodyEst.ts), then dropped: nothing of the からだ is typed in. A new epoch after, so
   // the phones fetch the sheets (their `at` the readings')
   (sql) => {
     const sheets = new Map<string, { at: string; who: unknown; d: Rec }>();

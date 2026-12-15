@@ -3,7 +3,7 @@
   // or send failed). A lasting system state, so it is a chip, not しずえ. Tap = retry now (flush + refresh);
   // while that runs it says 同期中…. Offline, the taps waiting to go (sync/queue.ts) are counted on it, and its label
   // says when the record last came. Online with a write waiting over 2 minutes (backed off, set aside: queue.ts
-  // unsentStuck, 2026-11-08), it says so: 「おくれて いない きろく {n} · タップで おくる」, and a tap sends the set-aside
+  // unsentStuck), it says so: 「おくれて いない きろく {n} · タップで おくる」, and a tap sends the set-aside
   // ones too. A failed save (data may be lost) is the store's one banner + R17 instead.
   import { week } from '#lib/store/week.svelte.ts';
   import { queued, unsentStuck } from '#lib/sync/queue.ts';

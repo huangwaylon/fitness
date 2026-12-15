@@ -7,7 +7,7 @@
 //   packing.frozen(trip)              the trip is over: read-only
 //   packing.list(trip, seed)          categories (by ord), each with its items (by ord)
 //   packing.addItem / addCat / rename / move              the ✎ edits
-//   packing.removeHeld(trip, seed, id, ms)                a removal held for its とりけす
+//   packing.removeHeld(trip, seed, id, ms)                a removal held for its 取り消す
 //   packing.tick(trip, id, on) / reset(trip)              my own ticks (reset: asked first, never held)
 //   packing.note(trip)                the trip note's values by key (null: not on the record, or not loaded yet)
 import {
@@ -148,7 +148,7 @@ export class Packing {
   }
 
   /** Remove a category (its items with it) or an item, final; gone from the list at once but sent only after `holdMs`
-   *  (the 🗑's とりけす: the result's `undo` takes it back meanwhile, as store/look.ts deleteLook). */
+   *  (the 🗑's 取り消す: the result's `undo` takes it back meanwhile, as store/look.ts deleteLook). */
   removeHeld(trip: string, seed: PackSeed | null | undefined, id: string, holdMs: number): SendResult {
     const f = this.#find(trip, seed, id);
     if (!f || !this.#may(trip)) return { ok: false };

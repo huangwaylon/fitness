@@ -55,7 +55,7 @@ export class CellEdit {
     this.#ops = o;
   }
 
-  // newDraft's defaults, as the 追加 dialog and the phone open (the old app's form: the first category, only a guess)
+  // newDraft's defaults, as the 追加 dialog and the phone open (the first category, only a guess)
   #blank(): FinEntry {
     const { today, me, config } = this.#h;
     return { id: '', k: 'x', d: today, amt: 0, payer: me, ps: defaultSplitFor(config, me), desc: '', cat: newDraft(me, today, config).cat };

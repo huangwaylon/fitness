@@ -14,7 +14,7 @@ describe('layout ops (contract/layout.ts)', () => {
     // a thing on a table's top: `on` its table's id
     expect(layoutOpOf({ sc: 'o', id: 'okettle', at: T0, k: 'kettle', x: 5, z: 12, f: 1, on: 'otable' })).toEqual({ sc: 'o', id: 'okettle', at: T0, k: 'kettle', x: 5, z: 12, f: 1, on: 'otable' });
     expect(layoutOpOf({ sc: 'c', id: 'c2x5', at: T0, g: '4'.repeat(64) })).not.toBeNull();
-    // the long island's back (2026-11-10: the max length doubled, the grid 156 rows deep; room to 256)
+    // the long island's back (the grid 156 rows deep; room to 256)
     expect(layoutOpOf({ sc: 'c', id: 'c2x19', at: T0, g: '4'.repeat(64) })).not.toBeNull();
     expect(layoutOpOf({ sc: 'c', id: 'c0x31', at: T0, g: '4'.repeat(64) })).not.toBeNull();
     expect(layoutOpOf({ sc: 'o', id: 'far', at: T0, k: 'oak', x: 7, z: 155, f: 0 })).not.toBeNull();
@@ -64,7 +64,7 @@ describe('layout ops (contract/layout.ts)', () => {
     expect(guestMay({ sc: 'v', id: 'x' })).toBe(true);
     expect(guestMay({ sc: 'h', id: 'hG' })).toBe(true);
     expect(guestMay({ sc: 'h', id: 'hA' })).toBe(false);
-    expect(guestMay({ sc: 'u', id: 'x' })).toBe(true); // every room anyone's (2026-11-10)
+    expect(guestMay({ sc: 'u', id: 'x' })).toBe(true); // every room anyone's
   });
 
   test('the merge: later wins, then a removal, then G over B over A', () => {
@@ -91,7 +91,7 @@ describe('layout ops (contract/layout.ts)', () => {
   });
 
   test('the cap counts the pieces standing, never the removed ones (their rows stay, so nothing brings them back)', () => {
-    // 2026-11-05 relay review O1: the cap counted the tombstones, so after ~1,450 removals every placement was full
+    // a cap counting the tombstones would make every placement full after ~1,450 removals
     const set = (i: number, at: number): LayoutEntry => ({ sc: 'o', id: `o${i}`, at, k: 'oak', x: 0, z: 0, f: 0, who: 'A' });
     const gone: LayoutEntry[] = Array.from({ length: LAYOUT_MAX }, (_, i) => ({ sc: 'o', id: `o${i}`, at: T0 + i, rm: true, who: 'A' }) as LayoutEntry);
     const fresh = { sc: 'o', id: 'new', at: T0 + 9e6, k: 'oak', x: 0, z: 0, f: 0, who: 'A' } as LayoutEntry;

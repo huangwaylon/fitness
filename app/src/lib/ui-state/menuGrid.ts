@@ -1,7 +1,7 @@
-// The leaf menu's grid (docs/design.md "Island" Menu, the user's B1 of 2026-11-25): one fixed layout, three rows of three
-// under a small label each. No per-person order or hiding (the `menuOrder` / `menuHidden` prefs retired 2026-11-25, refused since 12-10). ほか is 結婚式 · ボット ·
-// お金 (the user, 2026-11-28: ボット stays a tile, not a row in 設定); 共有 and 設定 regular tiles on a row of their own
-// under them, with no label (the user, 2026-11-29: 設定 not the header gear; 2026-12-08: 共有 out of 設定, beside it; 2026-12-09: カレンダー first on that row). Two slots differ by phone: ボット only with a bot (demo mode has none), お金 only a member's (docs/finance.md:
+// The leaf menu's grid (docs/design.md "Island" Menu): one fixed layout, three rows of three
+// under a small label each. No per-person order or hiding (the `menuOrder` / `menuHidden` prefs refused since 12-10). ほか is 結婚式 · ボット ·
+// お金 (ボット stays a tile, not a row in 設定); 共有 and 設定 regular tiles on a row of their own
+// under them, with no label (設定 not the header gear; 共有 beside it, not in it; カレンダー first on that row). Two slots differ by phone: ボット only with a bot (demo mode has none), お金 only a member's (docs/finance.md:
 // the guest never sees the money). Pure.
 
 export type MenuItem = 'todo' | 'english' | 'bells' | 'travel' | 'places' | 'hiking' | 'wedding' | 'bots' | 'money' | 'calendar' | 'shares' | 'settings';

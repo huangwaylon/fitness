@@ -1,7 +1,7 @@
 // The pages' compatibility epoch (compat.ts) follows the live protocol: a page of an older build speaks only its own
 // LIVE_V and ROOM_PROTOCOL, so a change of either (or of the versions the relay speaks) without a COMPAT bump leaves
 // open pages talking to a relay that drops them. Bumping COMPAT: add its row here.
-// And every change of live-protocol.ts's code (2026-11-22: it changed 32 times with no word of what an older page does
+// And every change of live-protocol.ts's code (it once changed 32 times with no word of what an older page does
 // with it) is a new LIVE_REV, its fingerprint and its note here: what a page of an older build makes of it (it reads a
 // newer one's messages as well as it can, intentOf `lax`, and its person is told to update: ui-state/peerVer.ts), and
 // whether it needs COMPAT (no older page can work with it) or LIVE_VS (the relay speaks both) as well.

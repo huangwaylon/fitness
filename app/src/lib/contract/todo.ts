@@ -2,13 +2,13 @@
 // packing list (contract/pack.ts): one op per item, its whole state, the latest `at` wins (then G over B over A), a
 // removal is final, so the record and every phone reach the same list whatever order the ops come in.
 // - An item: `{id, at, text, note?, ord, done, due?, rem?, to?}`; a removal `{id, at, rm: true}`.
-// - `note`: free text under the item, line breaks kept (a migrated list's items, 2026-11-25: relay/src/todoMigrate.ts).
+// - `note`: free text under the item, line breaks kept (a migrated list's items: relay/src/todoMigrate.ts).
 // - An item's optional due (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, Tokyo) and reminder (`rem`, fitting the due's kind, and
 //   `to`, who gets it: 1–3 distinct people), contract/todoDue.ts. Whole state too: every write carries them forward,
 //   one without them clears them.
 // - Anyone writes anything (the guest too: contract/guest.ts). At most TODO_MAX items standing.
 // - The lists before 2026-11-25 (a list `{id, at, title, ord}`, an item `{…, list}`): todoLegacy, a dump's rows kept
-//   for relay/src/todoMigrate.ts (till RA-L5, ~2027-02-23); a phone's op of that shape refused since 2026-12-10.
+//   for relay/src/todoMigrate.ts (till ~2027-02-23); a phone's op of that shape refused since 2026-12-10.
 // Shared by the record (relay/src/store.ts), the model (model/state.ts) and the sheet's store
 // (components/todo/todo.svelte.ts); pure and dependency-free (the plain text rules: contract/text.ts).
 import type { Who } from '../types.ts';

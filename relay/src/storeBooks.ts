@@ -43,8 +43,7 @@ export class StoreBooks {
 
   /** A decor op against the record's (each id's latest op, per scope): `stale`, `full` or `append` (contract/decor.ts
    *  decorAccept, contract/tent.ts tentAccept, contract/layout.ts layoutAccept). Only the op's own slots' rows are read
-   *  (the piece's and its light switch's, the layout's reset) and the cap's count is the record's own (decorLive);
-   *  until 2026-11-05 every op parsed every decor row. */
+   *  (the piece's and its light switch's, the layout's reset) and the cap's count is the record's own (decorLive). */
   decorTarget(me: Who, d: Rec): 'append' | 'stale' | 'full' {
     const kind = d.sc === undefined ? 'island' : isRoomScope(d.sc) ? 'room' : 'layout';
     const parse = (x: Rec) => (kind === 'room' ? tentOpOf(x) : kind === 'layout' ? layoutOpOf(x) : decorOpOf(x));
@@ -201,7 +200,7 @@ export class StoreBooks {
     return b.accept(row);
   }
   /** A `hike_pic` op against its slot's row and its sender's count (contract/hikePic.ts HikePicBook; hikePicLive): two
-   *  rows read, not every photo's (until 2026-12-08 each op read every `hike_pic` row, removed ones too). */
+   *  rows read, not every photo's. */
   hikePicTarget(me: Who, d: Rec): HikePicVerdict {
     const row = hikePicRowOf('hike_pic', d, me);
     if (!row) return { v: 'stale' };

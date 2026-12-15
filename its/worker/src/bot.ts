@@ -48,7 +48,7 @@ type DayCounts = { d: string } & Partial<Record<DayKey, number>>;
 type Days = { cur: DayCounts; prev: DayCounts | null };
 /** A report's parts that change every 30 s (the runner shown, the lease's renewal, the scans' marks) and the day's
  *  counts: one storage key, BEAT, written with every change (a key is a row written: four a report were the account's
- *  biggest writer while the booker ran, 2026-12-11; the object is let go between reports, so nothing is held in memory
+ *  biggest writer while the booker ran; the object is let go between reports, so nothing is held in memory
  *  for later). */
 const BEAT = 'beat';
 const BEAT_KEYS = ['runner', 'lease', 'scanned', 'minutes'] as const satisfies readonly (keyof ItsRecord)[];

@@ -430,8 +430,7 @@
 <style>
   /* (お金's palette, set on the desk: ../fin-palette.css) Sheets' grid in it: white cells, 1px --line gridlines on every
      cell's right and bottom, square, full width; a frozen head (the letters over the titles); the cursor 2px of the
-     accent with its fill handle, a range the accent's wash in a 1px edge; no row hover; money's direction never in a hue
-     (the old app's rule) */
+     accent with its fill handle, a range the accent's wash in a 1px edge; no row hover; money's direction never in a hue */
   .wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .table { position: relative; display: flex; flex-direction: column; min-height: 0; flex: 1; background: var(--f-surface); }
   .row { display: grid; grid-template-columns: var(--cols); align-items: stretch; height: var(--row-h); box-sizing: border-box; }

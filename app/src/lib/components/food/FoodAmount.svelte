@@ -28,7 +28,7 @@
     /** The grams and portion label to start from (an entry's, a recent one's); else the default portion. */
     g0?: number;
     u0?: string;
-    /** An entry of mine: ほぞん and けす instead of ついか. */
+    /** An entry of mine: 保存 and 削除 instead of 追加. */
     editing?: boolean;
     /** A recipe's ingredient, not a meal: no meal to pick, the recipe's words. */
     pick?: boolean;

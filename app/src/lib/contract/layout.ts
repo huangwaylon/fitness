@@ -7,7 +7,7 @@
 //   c  a terrain chunk `{id: 'c<cx>x<cz>', at, g}`: its 8 × 8 tiles row by row, one character each
 //   r  a reset `{id: 'reset', at}`: every o and c op older than it is void (the default layout again)
 //   h  a home's look `{id: 'hA' | 'hB' | 'hG', at, m, w?, r?, d?, f?}` (f its facing 0–3): its owner's alone
-//   t, u, v  the interiors of ウェイ's, うめ's and the guest's homes (contract/tent.ts's ops): anyone's (2026-11-10)
+//   t, u, v  the interiors of ウェイ's, うめ's and the guest's homes (contract/tent.ts's ops): anyone's
 import { isInt, isMs, only } from './ops.ts';
 import type { Who } from '../types.ts';
 
@@ -22,8 +22,8 @@ export const isRoomScope = (sc: unknown): sc is RoomScope => (ROOM_SCOPES as rea
 /** A chunk's side (tiles) and how many chunks fit across and deep at most (the grid may grow up to this). */
 export const CHUNK = 8;
 const CHUNKS_ACROSS = 16, CHUNKS_DEEP = 32;
-/** An object's tile at most (128 across × 256 deep: room for the grid to grow without a relay deploy; deep was 128
- *  until the long island's max doubled, 2026-11-10). The live protocol checks the same (live-protocol.ts). */
+/** An object's tile at most (128 across × 256 deep: room for the grid to grow without a relay deploy).
+ *  The live protocol checks the same (live-protocol.ts). */
 const X_MAX = CHUNK * CHUNKS_ACROSS - 1, Z_MAX = CHUNK * CHUNKS_DEEP - 1;
 /** A tile's side and the grid's corner (world units: lib/layout/grid.ts TILE and GRID's x0, z0 are these). */
 export const TILE = 30, GRID_X0 = -90, GRID_Z0 = -90;
@@ -147,7 +147,7 @@ export const isStanding = (e: LayoutEntry, reset: number): boolean => e.sc === '
 /** What the record does with a new op, given the layout rows it holds: `stale` (an op that beats it is there, or a
  *  reset voids it: acknowledged, nothing appended), `full` (a piece put down past LAYOUT_MAX standing: refused) or
  *  `append` (the same id's older rows are replaced). The cap counts the pieces standing (isStanding), never a removed
- *  one's row (2026-11-05: counted, ~1,450 removals made every placement full): a removal is never refused, and a
+ *  one's row (counted, ~1,450 removals would make every placement full): a removal is never refused, and a
  *  removed piece put back counts as a new one. `standing`: that count when the caller keeps it (the record's meta:
  *  relay/src/store.ts), so `held` need only hold the op's own id's rows and the reset. */
 export function layoutAccept(held: readonly LayoutEntry[], e: LayoutEntry, standing?: number): 'append' | 'stale' | 'full' {

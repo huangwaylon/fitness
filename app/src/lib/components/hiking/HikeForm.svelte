@@ -156,7 +156,7 @@
       const g = parseGpx(text);
       if (g.pts.length < 2) throw new Error('empty');
       // (the climb from every raw point: the thinned track's misses the rises between them)
-      // (none when the file says no heights: left blank, never a climb of 0 m: H-06)
+      // (none when the file says no heights: left blank, never a climb of 0 m)
       up = hasEle(g.pts.map((p) => p.ele)) ? gpxGain(g.pts) : null;
       // the waypoints as the record takes them: a number for each coordinate, a name of one clean line
       const wpts = g.wpts.filter((w) => Number.isFinite(w.lat) && Number.isFinite(w.lon) && Math.abs(w.lat) <= 90 && Math.abs(w.lon) <= 180).slice(0, 30)

@@ -2,7 +2,7 @@
 // `mine` (this phone's own, moved by its taps), `partner` and `third`. On a member's phone `partner` is the other
 // member and `third` the guest (moved only by the guest's phone); on the guest's phone `mine` is the guest's villager
 // and `partner` / `third` are A / B. All three are always on the island, each awake while its person's app is open and
-// asleep while it's closed (2026-11-09: the same for everyone, no night's sleep); the island's life (ambient life, the
+// asleep while it's closed (the same for everyone, no night's sleep); the island's life (ambient life, the
 // meet-ups, ふたりでぜんぶ, the follow, group stretching) is the awake ones'. Set by the island scene (and the tent) as
 // it mounts; plain TS (store/where.svelte.ts reads it too).
 import { partnerOf, type Who } from '#lib/types.ts';
@@ -46,7 +46,7 @@ export const actorOf = (w: Who): VillagerActor => actorOfFor(me, w);
 /** Whose villager an actor draws here. */
 export const whoOf = (id: VillagerActor): Who => whoOfFor(me, id);
 
-// Who is awake (ui-state/presence.ts: online, or woken by a tap; the user, 2026-11-09): the relay's word, kept here by
+// Who is awake (ui-state/presence.ts: online, or woken by a tap): the relay's word, kept here by
 // the island scene (setPresence at each status, setWoke at each wake), on the relay's clock (setPresenceClock).
 let seen: Seen | null = null;
 let woke: Gone = {};

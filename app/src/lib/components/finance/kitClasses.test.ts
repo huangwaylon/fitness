@@ -1,5 +1,5 @@
 // No island kit look on お金's phone screens: a class its components use that the island's global CSS also styles
-// (theme.css's .chip, .btn, .card …) would draw the kit's borders, lips and shadows inside `.fin` (2026-12-08: the
+// (theme.css's .chip, .btn, .card …) would draw the kit's borders, lips and shadows inside `.fin` (the
 // category chips came out as island chips under theme.css's .chip). Only the scopes fin.css means to meet are allowed.
 // The desk (desk/) has its own guard. Pure (reads the sources).
 import { readdirSync, readFileSync, statSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// ごはん's one-tap adds (FoodMeal's 「＋飲み物」 · 「＋間食」 · 「＋油・ドレッシング」 · 「＋お酒」, review 11-24 T2: the items
+// ごはん's one-tap adds (FoodMeal's 「＋飲み物」 · 「＋間食」 · 「＋油・ドレッシング」 · 「＋お酒」: the items
 // most often left out). A tap logs that person's own most-logged food of the kind (QUICK_DAYS back: the most entries, the
 // latest a tie's winner) at their most-logged amount for it; with none, the kind's everyday generic (QUICK_GENERIC).
 // Pure: the caller passes the entries and how a food id's category is known (the catalog's, else as this phone remembers

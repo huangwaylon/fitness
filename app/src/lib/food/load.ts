@@ -36,7 +36,7 @@ const parsing = new Map<number, { items: Dataset['items']; pool: Map<string, str
 
 /** A slice's items, in: their repeated strings (a shop's id and name, a category, a trust mark) one copy each, not
  *  one per item as the structured clone makes them (the catalog with the chain menus' 18k items: 32.0 → 29.7 MB of
- *  heap, V8, 2026-11-13). */
+ *  heap, V8). */
 function intern(items: Dataset['items'], into: Dataset['items'], pool: Map<string, string>): void {
   const one = (s: string): string => pool.get(s) ?? (pool.set(s, s), s);
   for (const it of items) {

@@ -1,7 +1,7 @@
 // A phone's synthetic day through the real log (sync/log.ts): what it uploads (batches, bytes, events), held to the
-// budget docs/ops/observability.md states. Shaped on phone A's week to 11-24 (3 cold loads and 25 shows, a sheet in
+// budget docs/ops/observability.md states. Shaped on a week of phone A's (3 cold loads and 25 shows, a sheet in
 // half of them, perf.rest at a few hides): the events as their call sites send them (sync/live.ts's hide, world3d/
-// boot.ts's perf.boot). Before 2026-11-24's batching (info waits for the hide, one line a hide, perf.boot's defaults
+// boot.ts's perf.boot). Before the batching (info waits for the hide, one line a hide, perf.boot's defaults
 // left out) the same day was 56 uploads, 142 events, 27 kB; now 29, 114, 21 kB. Hermetic: a pinned clock, a seeded
 // rand, a fake relay answering in 300 ms.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

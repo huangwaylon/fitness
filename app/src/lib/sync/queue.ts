@@ -29,11 +29,11 @@ export interface QueuedEvent {
   /** Times the record answered it with a failure it may get over (`unavailable`: its write threw): PARK_AFTER of them
    *  set it aside. Absent: none. */
   served?: number;
-  /** Set aside (2026-11-08): the record refused it PARK_AFTER times, or it is too large to send. Kept (shown, never
+  /** Set aside: the record refused it PARK_AFTER times, or it is too large to send. Kept (shown, never
    *  dropped), not sent, and every later event on its subject waits with it; `unpark` (a sync tap) tries it again. */
   parked?: true;
   /** When it was set aside (ms, Date.now) and the Tokyo day (the flush's clock) it last went again by itself: a parked event goes again
-   *  once the record answers ok after it was parked, at most once a day (2026-11-25: a whole-record outage parked
+   *  once the record answers ok after it was parked, at most once a day (a whole-record outage parked
    *  every queued write; they waited for a sync tap). */
   parkedAt?: number;
   autoDay?: string;
@@ -41,7 +41,7 @@ export interface QueuedEvent {
    *  by side in one request, none of them before all of them may go. Absent: on its own. */
   group?: string;
   /** お金's edit: the entry's data it was made over (contract/api.ts FIN_BASE_KEY), sent beside `data`: the record refuses
-   *  a stale one (bad_request 'stale', dropped with its detail), never a silent revert (review LM-04). */
+   *  a stale one (bad_request 'stale', dropped with its detail), never a silent revert. */
   base?: Record<string, unknown>;
 }
 
@@ -60,7 +60,7 @@ let unsaved: QueuedEvent[] | null = null;
 const isEvent = (x: unknown): x is QueuedEvent => !!x && typeof (x as QueuedEvent).id === 'string' && typeof (x as QueuedEvent).type === 'string';
 
 /** The queue and the acked list as last read or written here, by key, with the text they were read from: parsed again
- *  only when storage holds another text (another tab's write, the tests'), never at every look (2026-11-09, review 4:
+ *  only when storage holds another text (another tab's write, the tests'), never at every look (
  *  a flush of a backlog parsed and wrote the whole queue once per event, 110 MB written for a 732 KB queue). */
 const lists = new Map<string, { kv: KV | null; raw: string | null; list: QueuedEvent[] }>();
 function readList(k: string): QueuedEvent[] {
@@ -80,7 +80,7 @@ function readList(k: string): QueuedEvent[] {
     /* corrupt: as empty, counted below */
   }
   // (a text that isn't a list: its unsent events are gone at the next write. Counted once per text (the cache above),
-  // the only trace of a lost queue in IslandLog: review 11-29)
+  // the only trace of a lost queue in IslandLog)
   if (raw && !Array.isArray(q)) swallowed('queue.corrupt');
   const list = Array.isArray(q) ? q.filter(isEvent) : [];
   // (entries that aren't events, left out: lost at the next write as the corrupt text's; counted once per text too)
@@ -275,7 +275,7 @@ const BATCH_CHARS = MAX_BODY_CHARS - 100_000;
  *  leave shares it). */
 const KEEPALIVE_ENVELOPE = 1024;
 /** The relay's own failures (`unavailable`: its write threw) one event takes before it is set aside, ~8 minutes of
- *  backoff (2026-11-24: was 30, ~2 h, every later event waiting behind it; a relay that throws for an event does so
+ *  backoff (30 was ~2 h, every later event waiting behind it; a relay that throws for an event does so
  *  every time, a passing fault clears in seconds). The network's failures never count. */
 export const PARK_AFTER = 10;
 /** One event's answer in an `events` reply. */
@@ -435,7 +435,7 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
     const utf8 = new TextEncoder();
     const size = (ev: QueuedEvent) => (opts.keepalive ? utf8.encode(JSON.stringify(body(ev))).length : JSON.stringify(body(ev)).length) + 1;
     /** Does the record take writes at all? A whole-request failure the relay served (`unavailable`, a 5xx) is the
-     *  event's only while the record answers other requests: else it is the record's (2026-11-25: the Durable Objects'
+     *  event's only while the record answers other requests: else it is the record's (the Durable Objects'
      *  free-tier rows ran out and every call threw for hours), counted towards no event's parking and not split. Asked
      *  once a flush: a `whoami` (the record's own read). */
     let up: boolean | null = null;
@@ -501,8 +501,8 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
       if (!r.ok) {
         const refused = r.error === 'bad_request' || r.error === 'too_large' || r.error === 'forbidden';
         // a whole batch refused (its body, never one event's: those are answered by id), or one the relay itself failed
-        // whole (`served`: a write that threw past the record's own catch, a Worker over its limits; 2026-11-24): halved
-        // and sent again now (2026-11-08: tried again as it was, it blocked every later event for good), so one bad
+        // whole (`served`: a write that threw past the record's own catch, a Worker over its limits): halved
+        // and sent again now (tried again as it was, it blocked every later event for good), so one bad
         // event can't hold the rest; one alone refused is set aside, one alone failed counts towards PARK_AFTER
         // (the record down whole: nothing split, nothing counted; the batch backs off as for no network)
         const served = !!r.served && (await recordUp());
@@ -524,7 +524,7 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
       if (r.field && (!out.field || r.field.seq >= out.field.seq)) out.field = r.field;
       let stop = false;
       // (one gone from the queue meanwhile was answered in the other request of the same batch, the hide's keepalive
-      // beside a flush under way: never dropped or logged twice, review X-06; a second ack is harmless, keepAcked)
+      // beside a flush under way: never dropped or logged twice; a second ack is harmless, keepAcked)
       const still = new Set(queued().map((x) => x.id));
       for (const [i, ev] of batch.entries()) {
         const x = results[i];

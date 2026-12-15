@@ -4,5 +4,5 @@
 
 export const FPS = 30;
 /** At rest: no finger for REST_MS (the shadow map's slower redraws; the log's perf.rest). The ambience draws a steady
- *  FPS at rest too, the island and the museum alike, none when nothing moves (the user, 2026-12-15: no 12 fps tier). */
+ *  FPS at rest too, the island and the museum alike, none when nothing moves (no 12 fps tier). */
 export const REST_MS = 2000;

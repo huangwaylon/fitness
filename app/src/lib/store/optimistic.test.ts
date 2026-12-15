@@ -141,7 +141,7 @@ describe('the stored ledgers in the composed model', () => {
   });
 });
 
-// The Sunday harvest froze on its end card (the user, 2026-12-07): the ack put my 受け取る into the cache at the
+// The Sunday harvest froze on its end card: the ack put my 受け取る into the cache at the
 // record's `at`, a few ms past the phone's server-clock `now` (the skew trails the server by the reply's latency) and
 // past `since` (unmoved by own rows), so the model dropped it as a future row: 島へ戻る found the week still waiting on
 // me and kept the overlay up until the minute tick.

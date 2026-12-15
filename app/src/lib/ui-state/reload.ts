@@ -37,7 +37,7 @@ export function safeReload(now = Date.now(), why: Why = 'other'): boolean {
  *  chunk not precached (the wedding board's, すごろく's, English Study's, the scanner's) that failed on a weak signal
  *  fails at every もう一度 till the app is killed, and only a reload asks again. A data fetch (a bank, a deck file)
  *  never reloads then: asking again is enough, and two failed loads on a weak signal reloaded the whole app under
- *  the player (the launch review 11-21). The one rule for every もう一度. */
+ *  the player. The one rule for every もう一度. */
 export async function reloadOnRepeat(tries: number, o: { module?: boolean; deployedNow?: () => Promise<string | null> } = {}): Promise<boolean> {
   if (tries <= 0 || !navigator.onLine) return false;
   if (await reloadUnlessLeaving(o.deployedNow)) return true;
@@ -161,8 +161,8 @@ export function isChunkError(e: unknown): boolean {
 
 /** The deployed version a reload of this kind was last made for (SESSION.updateFor at a safe moment and staleFor at a
  *  hide, ui-state/update.svelte.ts; chunkReloadFor a chunk's failure): one reload a deployed version a session, so a reload
- *  served an older shell again (slow, offline, an install that failed) waits for the next launch rather than looping
- *  (review 11-14 #3). No storage: done (no loop guard, so no automatic reload). */
+ *  served an older shell again (slow, offline, an install that failed) waits for the next launch rather than looping.
+ *  No storage: done (no loop guard, so no automatic reload). */
 export type ReloadKind = 'updateFor' | 'staleFor' | 'chunkReloadFor';
 export function doneFor(kind: ReloadKind, version: string): boolean {
   try {

@@ -159,7 +159,7 @@
   // catalog among it)
   $effect(() => () => void ((back = null), (lead = null), (under = undefined)));
   const go = (l: Level, focus: string | null = null) => levels.go(l, focus);
-  /** A level left by hand: its banner goes with it (its とりけす would undo what is no longer on screen). One shown by
+  /** A level left by hand: its banner goes with it (its 取り消す would undo what is no longer on screen). One shown by
    *  what moved the level (追加しました, then back to the search) stays. */
   function leave() {
     if (toasts.current && !toasts.current.code) toasts.dismiss();

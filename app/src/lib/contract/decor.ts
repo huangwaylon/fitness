@@ -4,7 +4,7 @@
 // (`{id, at, rm: true}`, final: an id never comes back). The layout is a merge of the ops by id: a removal beats
 // everything, else the latest `at` (then G over B over A). The merge is commutative, so the relay, the record and either phone
 // reach the same layout whatever order the ops arrive in; the record keeps only each id's latest op. The phones place
-// the island's furniture in /editor's layout since 11-10 (contract/layout.ts) and no longer draw these: the record
+// the island's furniture in /editor's layout (contract/layout.ts) and no longer draw these: the record
 // (relay/src/storeBooks.ts) and the relay protocol still take them. Pure and dependency-free.
 import { beatsFlat, mergeBy } from './book.ts';
 import { isInt, isMs } from './ops.ts';

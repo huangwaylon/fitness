@@ -83,7 +83,7 @@ export function formatYen(yen: number, locale = 'ja'): string {
   return f.format(assertYen(yen)).replace('￥', '¥');
 }
 
-/** THE share a person types or pastes, the payer's: a percent (`60`, `60%`, or to two decimals, `33.33`: the old app's
+/** THE share a person types or pastes, the payer's: a percent (`60`, `60%`, or to two decimals, `33.33`:
  *  thirds, which the grid copies exactly so a paste or ⌘D never rounds a share), or the desk's split as it shows it
  *  (desk/labels.ts splitText: `60 : 40`, the payer's part read), as basis points 0…FIN_BP, or null. */
 export function percentBp(text: string): number | null {

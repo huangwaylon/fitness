@@ -1,4 +1,4 @@
-// Removals expire (the user, 2026-11-24; docs/backend.md#events "Latest op only"): a removal's row (`rm: true`, its
+// Removals expire (the user's call; docs/backend.md#events "Latest op only"): a removal's row (`rm: true`, its
 // slot's last) is kept TOMB_KEEP_DAYS by its stored `at`, then the record deletes it (relay/src/store.ts tombPrune, the
 // 03:00 cron) and the phones' caches drop it with the rows of its slot (model/compact.ts). Without the row a late op
 // could set the item again, so an op on an empty slot whose item is older than LATE_MS is acknowledged and dropped

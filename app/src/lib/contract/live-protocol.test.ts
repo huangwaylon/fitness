@@ -5,7 +5,7 @@ import { CHUNK, GRID, tileMid, tileX, tileZ } from '#lib/layout/grid.ts';
 import { WORLD_X, WORLD_Z, layoutOpOf } from './layout.ts';
 
 const KEY = 'ab'.repeat(32);
-/** As the one version speaks (v3: v1 and v2 went on 2026-11-05). */
+/** As the one version speaks (v3: v1 and v2 are gone). */
 const j = (o: object) => JSON.stringify({ v: 3, ...o });
 /** A v1 phone's message (refused). */
 const v1 = (o: object) => JSON.stringify({ v: 1, ...o });
@@ -35,7 +35,7 @@ describe('live protocol: client messages', () => {
   it('refuses the wrong version, junk, unknown kinds, bad fields and anything too big', () => {
     for (const bad of [
       JSON.stringify({ v: 4, kind: 'ping', c: 1 }),
-      // v1 and v2 (gone 2026-11-05)
+      // v1 and v2 (gone)
       JSON.stringify({ v: 1, kind: 'ping', c: 1 }),
       JSON.stringify({ v: 2, kind: 'ping', c: 1 }),
       JSON.stringify({ kind: 'ping', c: 1 }),
@@ -70,7 +70,7 @@ describe('live protocol: client messages', () => {
 describe('live protocol: relay messages', () => {
   it('accepts welcome, pong, presence and relayed intents', () => {
     expect(parseServer(j({ kind: 'welcome', me: 'A', peer: true, t: 1 }))).toEqual({ v: 3, kind: 'welcome', me: 'A', peer: true, t: 1 });
-    // over the room's rate limit (2026-11-05): a numbered intent's `busy`
+    // over the room's rate limit: a numbered intent's `busy`
     expect(parseServer(j({ kind: 'busy', c: 42, t: 1 }))).toEqual({ v: 3, kind: 'busy', c: 42, t: 1 });
     expect(parseServer(j({ kind: 'busy', c: -1, t: 1 }))).toBeNull();
     const rec = { at: '2026-11-01T01:02:03.456Z', rev: 'e1' };
@@ -240,8 +240,8 @@ describe('live protocol: the island layout at the grid\'s far end (o, c ops, wal
   it('relays an object, a chunk, a walk and a drag there', () => {
     const o = { kind: 'decor', sc: 'o', id: 'o1abc', at: T, k: 'bench', x: c, z: GRID.rows - 1, f: 0 };
     expect(parseClient(j(o))).toEqual({ v: 3, ...o });
-    // (a table top's `on` goes through, both ways: the record's own rule; dropped on the wire before 2026-12-10, so the
-    // partner's phone kept the thing on the ground; on itself the record's refusal, the wire's too)
+    // (a table top's `on` goes through, both ways: the record's own rule; dropped on the wire, the
+    // partner's phone would keep the thing on the ground; on itself the record's refusal, the wire's too)
     const top = { ...o, id: 'olantern1', k: 'lantern', on: 'otable1' };
     expect(parseClient(j(top))).toEqual({ v: 3, ...top });
     expect(parseServer(j({ ...top, who: 'B', t: T }))).toEqual({ v: 3, ...top, who: 'B', t: T });
@@ -284,7 +284,7 @@ describe('live protocol: the tent (v2)', () => {
     // a light's switch
     expect(parseClient(j({ ...set, l: 0 }))).toEqual({ v: 3, ...set, l: 0 });
     expect(parseClient(j({ ...set, l: 3 }))).toBeNull();
-    // a light's switch alone (2026-11-05): a room's only, nothing else on it
+    // a light's switch alone: a room's only, nothing else on it
     const lt = { kind: 'decor', sc: 'u', id: 'dmh1abc2a', at: T, lt: 0 };
     expect(parseClient(j(lt))).toEqual({ v: 3, ...lt });
     expect(parseServer(j({ ...lt, who: 'B', t: T }))).toEqual({ v: 3, ...lt, who: 'B', t: T });

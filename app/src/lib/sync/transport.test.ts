@@ -1,5 +1,5 @@
 // A request across a hide (iOS freezes a hidden page's requests): aborted once the phone is back, the phone's
-// (`offline`), sent again at once when it's safe to; one that timed out hidden is the phone's too (review 11-24 R3).
+// (`offline`), sent again at once when it's safe to; one that timed out hidden is the phone's too.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureStorage, type KV } from './storage.ts';
 import { configureTransport, post } from './transport.ts';

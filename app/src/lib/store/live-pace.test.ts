@@ -1,4 +1,4 @@
-// The write queue paced (review 5 net P2-1): an editor burst (2 ops a second) went as one /api request per op, past the
+// The write queue paced: an editor burst (2 ops a second) went as one /api request per op, past the
 // record's 120 a minute for a person (`busy`, then 5-30 s backoffs with ops waiting). Now a send within SEND_PACE_MS
 // of the last request's start waits for one trailing flush, which takes everything gathered meanwhile.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -137,7 +137,7 @@ describe('the write queue paced', () => {
       await vi.advanceTimersByTimeAsync(480);
     }
     await vi.advanceTimersByTimeAsync(5000);
-    // (2026-11-10, before the pace: 123 requests, 2 refused busy; after: 101, none)
+    // (before the pace: 123 requests, 2 refused busy; after: 101, none)
     expect(busy).toBe(0);
     expect(sends).toBeLessThanOrEqual(Math.ceil(60_000 / 600) + 2);
     expect(queued()).toEqual([]);
@@ -150,7 +150,7 @@ describe('the write queue paced', () => {
       await vi.advanceTimersByTimeAsync(100);
     }
     await vi.advanceTimersByTimeAsync(5000);
-    // (2026-11-10, before the pace: 123 requests, 3 refused busy; after: 22, none)
+    // (before the pace: 123 requests, 3 refused busy; after: 22, none)
     expect([busy, sends <= Math.ceil(12_500 / 600) + 2]).toEqual([0, true]);
     expect(queued()).toEqual([]);
   });

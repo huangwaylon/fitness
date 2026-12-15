@@ -28,7 +28,7 @@
   }
   let { people, me, nameOf, picked = $bindable(), levels = $bindable(), length = $bindable(), playMode = $bindable(), onstart, onback, backTo, onclose = null, closes }: Props = $props();
   // (the kit's Segmented: 36 drawn in a 44 hit, docs/design.md "Sizes")
-  // ($derived: a 言語 change while it's up words them again: R9b S-L9)
+  // ($derived: a 言語 change while it's up words them again)
   const LEVELS = $derived(([1, 2, 3] as const).map((lv) => ({ id: String(lv) as '1' | '2' | '3', label: s(`level.${lv}`) })));
   const LENGTHS = $derived((['short', 'normal', 'long'] as const).map((id) => ({ id, label: s(`length.${id}`) })));
   const MODES = $derived((['local', 'online'] as const).map((id) => ({ id, label: s(`mode.${id}`) })));

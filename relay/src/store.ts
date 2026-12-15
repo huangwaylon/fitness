@@ -80,7 +80,7 @@ export { LATE_MARGIN_MS } from './storeRows.ts';
 
 export const RATE_PER_MINUTE = 120;
 /** A snapshot's later pages (`after`) per key per minute: their own budget, so a cold fetch of a big record (a page
- *  each SNAPSHOT_PAGE rows) never spends the writes' (O9). */
+ *  each SNAPSHOT_PAGE rows) never spends the writes'. */
 export const PAGES_PER_MINUTE = 600;
 const MAX_EVENT_DATA_CHARS = 20_000;
 const UPLOADS_SHOWN = 20;
@@ -298,7 +298,7 @@ export class StoreCore {
   load(o: Rec): Record<string, unknown> {
     const rows = o.rows;
     if (!isRec(rows) || !LOAD_TABLES.every((k) => rows[k] === undefined || Array.isArray(rows[k]))) return { ok: false, error: 'bad_request' };
-    // a dump's ledger rows over a ledger the record holds (LM-01): refused whole, nothing written (an older dump's
+    // a dump's ledger rows over a ledger the record holds: refused whole, nothing written (an older dump's
     // would put every balance, seq and piece back, the phones' higher seqs hiding it, a blank part zeroing one); the
     // same rows again (a chunk retried) taken, and a ledger of seeds alone (every part empty: a fresh record's after
     // its nightly check) is none held; `force` (a restore drill) takes any. (The log's rows go once each; ledger_only
@@ -675,7 +675,7 @@ export class StoreCore {
         const was = slot ? base.slotRow(slot)?.data ?? null : null;
         // (the slot's data parsed once, for the base and the write rules)
         const held = was === null ? null : this.base.rowRec(was, 'fin');
-        // an edit made over a copy the slot has moved on from (`base`: the entry or cost it was made over, LM-04):
+        // an edit made over a copy the slot has moved on from (`base`: the entry or cost it was made over):
         // refused, never a silent revert of another phone's change; without one (an older app's) as before
         if (finBaseStale(c.type, held, c.base)) return { refuse: fail('bad_request', FIN_STALE) };
         const why = this.finRefusal(c.me, c.type, c.data, held);
@@ -821,7 +821,7 @@ export class StoreCore {
     if (!isRec(sent)) return fail('bad_request');
     const type = body.type, rule = this.rules[type] ?? {};
     const data = rule.clean ? rule.clean(sent, type) : sent;
-    // the profile is locked (2026-11-15): no one sets or clears a sex or a birth date; a change
+    // the profile is locked: no one sets or clears a sex or a birth date; a change
     // takes a code change (docs/backend.md `pref`). An older app drops it as any `forbidden`.
     if (type === 'pref' && PROFILE_PREF_KEYS.includes(data.key as string)) return fail('forbidden', 'profile locked');
     // the guest writes what a member does, but a からだ goal (contract/guest.ts)
@@ -835,7 +835,7 @@ export class StoreCore {
     // its id kept and nothing stored (the island's day is past), never refused: the phone would drop it as an error
     if (subject && type === 'island' && islandDayPast(data, this.io.now())) return tx(() => this.base.stale(id));
     if (!subject || !validEvent(type, data, this.io.now())) return fail('bad_request');
-    // each person sets only their own goals (the user, 2026-11-24): a goal naming another (`person`) is refused
+    // each person sets only their own goals: a goal naming another (`person`) is refused
     if (subject !== me) return fail('forbidden', 'not your goal');
     const c: KeepCtx = { me, id, type, data, sent, json, ...(body[FIN_BASE_KEY] !== undefined ? { base: body[FIN_BASE_KEY] } : {}) };
     try {
@@ -1071,7 +1071,7 @@ export class StoreCore {
 
   /**
    * The admin's `img-set {who, custom, data, ig?, dry?}`: a picture (`data`, base64: checked as an upload is, counted
-   * against `who`'s cap) set on custom food `custom` as `who` would (anyone edits one since 2026-11-20: its latest op's
+   * against `who`'s cap) set on custom food `custom` as `who` would (anyone edits one: its latest op's
    * values, a new `at`, `img`, `ig` when an illustration; kept under its creator's name, sharedAccept); `dry`: what it
    * would do, nothing written.
    */

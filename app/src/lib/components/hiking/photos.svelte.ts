@@ -83,7 +83,7 @@ class Photos {
       }
       // (not kept on this phone, storage full: no op naming it, the photo never to reach the relay)
       if (!(await queue.keep(ph.img, ph.full))) return { added, why: 'photo' };
-      // (the full kept, its thumbnail not: the full let go too, never uploaded for nothing, review X-05)
+      // (the full kept, its thumbnail not: the full let go too, never uploaded for nothing)
       if (ph.thId !== ph.img && !(await queue.keep(ph.thId, ph.th))) return void (await queue.forget(ph.img)), { added, why: 'photo' };
       this.#show([[ph.img, ph.full], [ph.thId, ph.th]]);
       const at = this.#now();

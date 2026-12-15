@@ -32,7 +32,7 @@ const LIST_READ_MAX = 8_000_000;
 const SHORT_MAX = 1024;
 const LIST_FETCH_MS = 15_000;
 
-/** The list's URL (maps.google.com: www.google.com sends Cloudflare's egress to its /sorry page; probed 2026-11-22). */
+/** The list's URL (maps.google.com: www.google.com sends Cloudflare's egress to its /sorry page). */
 export const listUrl = (id: string, n: number): string =>
   `https://maps.google.com/maps/preview/entitylist/getlist?authuser=0&hl=ja&gl=jp&pb=!1m4!1s${encodeURIComponent(id)}!2e2!3m1!1e1!2e2!3e2!4i${n}!6m3!1s!7e81!28e2!8i3!16b1`;
 /** A desktop browser's (Google's /sorry page meets a bare client sooner). */
@@ -325,7 +325,7 @@ const LIST_COLS = ['id', 'cid', 'ftid', 'kg', 'name', 'lat', 'lng', 'addr', 'sho
  *  yet), `pics` its photos' tokens as JSON, `det_at` the last look-up (a miss too: the scrape's queue). */
 const DET_COLS = ['det', 'pics', 'det_at'] as const;
 const ALL_COLS = [...LIST_COLS, 'deleted_at', 'ver', 'category', 'sub', 'cat_src', 'tz', ...DET_COLS] as const;
-/** OpenStreetMap's columns (2026-11-22 to 11-23: hours, websites, its matches), dropped at step 12. */
+/** OpenStreetMap's columns (hours, websites, its matches), dropped at step 12. */
 const OSM_COLS = ['place_id', 'types', 'hours', 'oh', 'website', 'enriched_at', 'src'] as const;
 /** A dump's row from before step 12 (its OSM columns; before step 11, without the details too): ALL_COLS' indexes in it. */
 const OLD_ROW = [...LIST_COLS, 'deleted_at', 'ver', 'category', 'sub', 'cat_src', 'place_id', 'types', 'hours', 'oh', 'tz', 'website', 'enriched_at', 'src', ...DET_COLS];
@@ -366,10 +366,10 @@ export interface PlacesState {
   /** The last refused ingest, while it's the latest outcome. */
   err: { what: string; at: number } | null;
   /** The live places (status' count), kept with each write: a whole-table count on every wake was ~20k rows an hour
-   *  (each pull's status twice, each cron tick's jobs; 2026-11-25). Absent: counted once. */
+   *  (each pull's status twice, each cron tick's jobs). Absent: counted once. */
   n?: number;
   /** The adders' names, sorted (a read's `people`), kept as the list's rows change: a DISTINCT over every row on the
-   *  first read after each version bump or wake was ~3.4k rows a places open (R9c RB-L6). Absent: found once. */
+   *  first read after each version bump or wake was ~3.4k rows a places open. Absent: found once. */
   adders?: string[];
 }
 const NO_STATE: PlacesState = { ver: 0, syncedAt: null, fullAt: null, err: null };

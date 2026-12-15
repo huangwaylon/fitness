@@ -45,7 +45,7 @@ const AGAIN_ON_RESUME = new Set(['snapshot', 'events', 'whoami', 'share_list', '
 /**
  * The requests in flight, each with whether the page was hidden since it went. iOS freezes a hidden page's requests
  * (the phone locked, another app): one across a hide answered only at its timeout, up to 20 s after the phone was back,
- * and the flush and the sync waited on it (review 11-24 R3: B's events request took 31.7 s, the snapshot 20 s, both
+ * and the flush and the sync waited on it (B's events request took 31.7 s, the snapshot 20 s, both
  * logged as the relay's `unavailable`). Back on screen, those are aborted (`resumed`): the phone's, not the relay's.
  */
 const flying = new Set<{ ctrl: AbortController; hid: boolean; resumed: boolean }>();

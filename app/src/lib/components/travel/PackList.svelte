@@ -5,7 +5,7 @@
   // the text and its note in the reader's language, and on the right who has packed it (each name by their colour's
   // dot). 編集 (once the phone knows who I am): no ticks on the rows; a row or a category tapped opens its actions
   // (ActionSheet: 名前を変更 · 上へ · 下へ · 削除), 「＋ 追加」 under each category, a new category, チェックをリセット
-  // (mine only). An item's 削除 is at once with とりけす on the banner; a category's and the reset ask first, then go
+  // (mine only). An item's 削除 is at once with 取り消す on the banner; a category's and the reset ask first, then go
   // at once. Everyone, the guest too, changes anything (docs/travel.md). A trip that's over (when.ts readOnly) is frozen: the
   // final list as everyone left it, 「終わった旅」 and its count, who packed what, no ticks, no 編集 (packing.svelte.ts
   // sends nothing for it). The name form: the kit's form sheet (ui/Sheet, 保存 in its footer; the return key saves too).

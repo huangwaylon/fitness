@@ -8,7 +8,7 @@ import { fitTrack, HIKE_TRK_CHARS, parseGpx, simplify, smooth, toTrack, trackOf,
 
 const TINY = readFileSync(join(import.meta.dirname, '../../../e2e/fixtures/hiking/tiny.gpx'), 'utf8');
 
-/** scripts/hiking-tracks.ts's track for tiny.gpx (lib/hiking/track.ts toTrack, run 2026-11-20). */
+/** scripts/hiking-tracks.ts's track for tiny.gpx (lib/hiking/track.ts toTrack). */
 const TINY_TRACK = {
   v: 1, len: 2288,
   pts: [[139, 35, 135], [139.0002, 35.0005, 139.8], [139, 35.001, 145], [139.0002, 35.0015, 149.9], [139, 35.002, 155], [139.0002, 35.0025, 159.9], [139, 35.003, 165], [139.0002, 35.0035, 169.9], [139, 35.004, 180.1], [139.0002, 35.0045, 189.9], [139, 35.005, 200.1], [139.0002, 35.0055, 209.9], [139, 35.006, 220.1], [139.0002, 35.0065, 229.9], [139, 35.007, 238.8], [139.0002, 35.0075, 245.9], [139, 35.008, 252.1], [139.0002, 35.0085, 256.6], [139, 35.009, 260.1], [139.0002, 35.0095, 261.9], [139, 35.01, 262.8], [139.0003, 35.0095, 261.9], [139.0003, 35, 135]],

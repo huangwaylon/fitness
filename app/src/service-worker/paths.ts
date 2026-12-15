@@ -31,7 +31,7 @@ export const isCritterArt = (path: string): boolean =>
   path.includes('/art/critters/') || path.includes('/art/finds/') || path.includes('/art/presents/') || path.includes('/terrain/');
 /** The layout's pieces' 2D art (trees, bushes, flowers, the deco and decor, the bridges, the birthday hats) and the
  *  world's winter and night looks: the 3D island draws their models (none of it drawn there: scripts/unused-probe.ts;
- *  the hats too since R4 step 8), so it is もようがえ's trays' pictures, cached on first use, not at install (~400 KB). */
+ *  the hats too), so it is もようがえ's trays' pictures, cached on first use, not at install (~400 KB). */
 export const isDecorArt = (path: string): boolean =>
   /\/art\/.+-(winter|lit)\.webp$/.test(path) || /\/art\/(trees|bushes|flowers|deco|decor|bridges)\//.test(path);
 /** The tent's room (docs/design.md "The tent"): its models, wallpapers, floors and icons, fetched as the tent shows
@@ -77,7 +77,7 @@ export const isGuidePhoto = (path: string): boolean =>
 export const isMapLibre = (path: string): boolean => /\/_app\/immutable\/(chunks\/maplibre\.|workers\/maplibre-gl-worker-|assets\/maplibre\.)/.test(path);
 /** What a phone may never open (vite.config.ts feature-names): the English catalogs' chunks (`en`, `en-<part>`: only
  *  with English on), the wedding board's (`wedding`), ごはん's barcode decoder (`scan`, its wasm beside it, ~400 KB
- *  on the wire), 英語すごろく (`sg`: its word lists, ~150 KB, and since 12-10 its code and the speech test's, ~300 KB: played a few
+ *  on the wire), 英語すごろく (`sg`: its word lists, ~150 KB, and its code and the speech test's, ~300 KB: played a few
  *  times a month), 保存した場所 (`places`, its search data `places-kinds`, `places-gazetteer`: lib/places/facets.ts, ~13
  *  and ~17 KB; one phone's), 予定調整カレンダー (`cal`), the museum's inside (`museum`,
  *  ~85 KB: drawn with its models, the room cache's on first use) and the island's editor (`editor`, ~45 KB), with their

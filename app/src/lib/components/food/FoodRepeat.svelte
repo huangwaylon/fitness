@@ -3,7 +3,7 @@
   // 週末, or each day on its own), then what it holds (each food, its amount and kcal; the sum). New: 「いつものに する」
   // (from the shown day, its items). A repeat: 「この日の内容を いつものに する」 (the shown day's items from tomorrow;
   // only when that day's foods or amounts differ: sameItems), 「いつものを やめる」 (at once, its banner's 取り消す
-  // bringing it back), 「曜日を ほぞん」. Weekdays changed: leaving asks first. One name for it everywhere: いつもの (the title, the chip, the marks, the verbs).
+  // bringing it back), 「曜日を保存」. Weekdays changed: leaving asks first. One name for it everywhere: いつもの (the title, the chip, the marks, the verbs).
   import { untrack } from 'svelte';
   import { formatNum, t } from '#lib/i18n/index.ts';
   import Phrases from '../ui/Phrases.svelte';

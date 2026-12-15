@@ -34,7 +34,7 @@ export interface Plan {
 
 /**
  * Mean bytes a tile, per source and zoom, over every planned area's tiles as stored (scripts/offline-measure.ts --full at
- * the `probes` tag, 2026-11-07: each tile once, OpenFreeMap's .pbf as fetch decodes it). A zoom not listed: its nearest one.
+ * the `probes` tag: each tile once, OpenFreeMap's .pbf as fetch decodes it). A zoom not listed: its nearest one.
  */
 const MEAN_BYTES: Record<Source, Record<number, number>> = {
   ofm: { 5: 133_878, 6: 41_760, 7: 44_364, 8: 34_063, 9: 27_408, 10: 45_755, 11: 31_281, 12: 25_738, 13: 30_470, 14: 55_958 },
@@ -43,17 +43,17 @@ const MEAN_BYTES: Record<Source, Record<number, number>> = {
 };
 /** An area's measured bytes over its mean-based estimate (the same run): a city's vector tiles weigh several times a
  *  coast's at z14 (NZ's 145 KB, Okinawa's 24 KB), more than one table of means can tell. A plan that changes keeps its
- *  area's factor; an area not measured is 1. The YAMAP trails (2026-11-11, measured the same way): GSI's map of a lake
- *  and a plateau, lighter than Fuji's and Kinpu's rock; Akigawa's (2026-11-20) a town's streets and houses, heavier; Ōno's (2026-11-22) too (山北's town, the valley's roads and rail). */
+ *  area's factor; an area not measured is 1. The YAMAP trails (measured the same way): GSI's map of a lake
+ *  and a plateau, lighter than Fuji's and Kinpu's rock; Akigawa's a town's streets and houses, heavier; Ōno's too (山北's town, the valley's roads and rail). */
 const DENSITY: Record<string, number> = { 'trip-nz': 1.399, 'trip-okinawa': 0.566, 'trail-utsukushigahara': 0.67, 'trail-akagi-kurobi': 0.567, 'trail-akigawa-shiroyama': 1.499, 'trail-ono-yama': 1.388 };
 
-/** A trail's deepest saved zoom (GSI's map goes to 18; saved to here, the user's 2026-11-07). */
+/** A trail's deepest saved zoom (GSI's map goes to 18; saved to here, the user's call). */
 export const SAVED_MAX_Z = 16;
 
 /** OpenFreeMap's asks (its terms): an area at most this many tiles and bytes. */
 export const OFM_MAX_TILES = 3000;
 export const OFM_MAX_BYTES = 50_000_000;
-/** All saved areas together (the user, 2026-11-07). */
+/** All saved areas together (the user's call). */
 export const TOTAL_CAP_BYTES = 150_000_000;
 
 /** The earth's mean radius (m): the plan's distances (not contract/geo's 111,320 m a degree: see metres). */
@@ -70,7 +70,7 @@ const latOf = (y: number, z: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 *
 
 /** Metres between two points (equirectangular on R: the distances here are a few km). Its own, not contract/geo's
  *  flatM (111,320 m a degree against R's 111,195): which tiles a saved area holds, and its size, stay as saved
- *  (flatM dropped a boundary tile from Talapus's plan, 91 → 90: offline.spec, 2026-12-09). */
+ *  (flatM dropped a boundary tile from Talapus's plan, 91 → 90: offline.spec). */
 function metres(a: LonLat, b: LonLat): number {
   const k = Math.cos(rad((a[1] + b[1]) / 2));
   return R * Math.hypot(rad(b[0] - a[0]) * k, rad(b[1] - a[1]));

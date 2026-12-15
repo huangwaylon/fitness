@@ -1,4 +1,4 @@
-// A record request's time as the phone logs it (perf review 11-29: the phones' snapshot p95 of 6.9 s was one sampled
+// A record request's time as the phone logs it (the phones' snapshot p95 of 6.9 s was one sampled
 // call of seven, the relay's 25 ms, its phases unknown): the resource timing's phases, and a slow call always kept.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureStorage, type KV } from './storage.ts';

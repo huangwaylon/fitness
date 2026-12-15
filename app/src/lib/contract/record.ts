@@ -85,15 +85,15 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
     // a day's catches given back (a claim race lost after its tally reached the record: contract/tally.ts), a tally's shape;
     // whether that day's tally covers them is the record's check (relay/src/store.ts)
     case 'tally_back':
-      // (2026-11-08: dated at most TALLY_PAST_DAYS before the record's day: any key could mint pocket stock for an old
+      // (dated at most TALLY_PAST_DAYS before the record's day: any key could mint pocket stock for an old
       // day and sell it; a phone offline for weeks still sends its catches)
       return isTally(d, localDateAt(now)) && (d.date as string) >= oldestDay(now);
     case 'island':
       return isIslandDay(d, localDateAt(now));
     case 'decor': {
       // the island's decorations, a home's room (`sc` t, u, v: contract/tent.ts) or the layout (o, c, r, h:
-      // contract/layout.ts); its `at` not over a day past the record's (2026-11-08: a layout reset stamped far ahead
-      // voided every later op for good, and the guest may send one), a light's switch too
+      // contract/layout.ts); its `at` not over a day past the record's (a layout reset stamped far ahead
+      // would void every later op for good, and the guest may send one), a light's switch too
       const op = decorOpOf(d) ?? tentOpOf(d) ?? layoutOpOf(d);
       return op !== null && atNear(op.at, now);
     }
@@ -131,7 +131,7 @@ export function validEventData(type: string, d: Rec, now: number): boolean {
       return shopRowOf(type, d) !== null;
     case 'sg_reward': {
       // 英語すごろく's かいがら for a game (contract/shop.ts rewardOf), its day the sender's, not after the record's and
-      // at most TALLY_PAST_DAYS before it (2026-11-21: only yesterday's, a phone offline over two midnights lost it);
+      // at most TALLY_PAST_DAYS before it (with only yesterday's, a phone offline over two midnights lost it);
       // each recipient's once a game is the record's check against their ledgers (relay/src/store.ts)
       const r = rewardOf(d), today = localDateAt(now);
       return r !== null && r.d <= today && r.d >= oldestDay(now);
@@ -214,7 +214,7 @@ const isDailyGoalKey = (key: unknown): boolean => {
 };
 
 /**
- * The Tokyo day a goal a day keeps applies from: its `day` (2026-11-05: the phone's Tokyo day when it was set, so a
+ * The Tokyo day a goal a day keeps applies from: its `day` (the phone's Tokyo day when it was set, so a
  * goal set at 23:59 that reaches the record after midnight is that day's) when it is within a day of the record's
  * Tokyo day of `at`, else that day (an older phone's, or one queued offline for longer). The record's slot
  * (eventSlot) and the model (model/state.ts dailyGoalOn) both read it. @public (model/state.ts)

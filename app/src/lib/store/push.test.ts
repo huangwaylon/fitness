@@ -160,7 +160,7 @@ describe('LiveBackend: the relay push', () => {
     relay.status = { connected: true, me: null, peer: false };
     let n = 0;
     const meal = () => change({ who: 'B', what: 'event', at: new Date(Date.parse(LATER) + ++n).toISOString(), rev: 'r1', calm: true });
-    // 80 s of meals, one every 5 s (12 fetches on A at 12:46 on 11-11, one a meal)
+    // 80 s of meals, one every 5 s (12 fetches, one a meal)
     for (let i = 0; i < 16; i++) {
       meal();
       await settle(5000);

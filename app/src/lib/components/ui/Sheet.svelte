@@ -20,7 +20,7 @@
   // variant="top": the island panel (the leaf menu's ベル row opens it), the screen's height (square corners: Safari's bottom bar sits under its
   // bottom edge, so a rounded corner showed the island there; the safe area on top). It does not scroll itself: it is a flex column, and the panel puts its own title bar (with ‹) and its one
   // scrolling body (`.panel-body`) inside. variant="pop": the same full-height column (けんこう, the island's other
-  // sheets). The full-height sheets open from the island at once (the user, 2026-11-08: no zoom, slide or fade, and
+  // sheets). The full-height sheets open from the island at once (no zoom, slide or fade, and
   // none closing): no motion of their own, and the opening finishes any their content's levels would start then
   // (settle). variant="full": the pop's column for the info sheets (docs/design.md "Unified kit": 旅行, 結婚式, 登山): the paper edge to
   // edge, body text in --font-body, the kit's scope (`.kit`); the sheet puts its own NavBar, one scroller and
@@ -31,9 +31,9 @@
   // opening shows it at once instead of building it again; a few at most (ui-state/keptSheets.ts: the least recently
   // opened let go, all of them when the page is hidden or on a lost WebGL context; `keep` false while closed lets it go
   // too). The sheet resets what each opening resets itself.
-  // `bare`: a paper sheet whose content draws its own frame (お金's sheets, the old shared-expense app's: its title bar,
-  // one scroller, its footer): no title bar or padding of the sheet's, the dialog a column its content fills; 'full':
-  // the whole screen, square corners (お金's forms and 定期の支出, as the old app's full panels).
+  // `bare`: a paper sheet whose content draws its own frame (お金's sheets: their title bar,
+  // one scroller, their footer): no title bar or padding of the sheet's, the dialog a column its content fills; 'full':
+  // the whole screen, square corners (お金's forms and 定期の支出).
   // `tunes`: its open and close tunes (panel-open / panel-close; mounted already open, on the first tap: that is an open too).
   // `timed`: its openings timed for the log (`perf.sheet`, ui-state/sheetTiming.ts), and the `sheet` of an error while
   // it's the topmost (a sheet of tabs: the shown one's, 健康 | ごはん; untimed, its name's first word when that's a log
@@ -218,7 +218,7 @@
       dlg.showModal();
       if (variant !== 'paper') untrack(() => (settle(d), whenUp(d)));
       // else the sheet itself, not the first control (no stray focus ring); showModal's own focus on that control may
-      // have scrolled it (the undo banner's とりけす comes first), so start at the top
+      // have scrolled it (the undo banner's 取り消す comes first), so start at the top
       if (!field) dlg.focus({ preventScroll: true });
       else if (document.activeElement !== field) field.focus({ preventScroll: true });
       dlg.scrollTop = 0;
@@ -323,8 +323,8 @@
     return () => ((gone = true), off?.());
   }
 
-  /** A tap on the scrim (ui/scrim.ts). */
-  /** The press began on the scrim (a finger slid off a control inside and lifted outside the box is no tap on it). */
+  /** The press began on the scrim (ui/scrim.ts; a finger slid off a control inside and lifted outside the box is no tap
+   *  on it); `backdrop` dismisses on a tap there. */
   let pressedOut = false;
   function backdrop(e: MouseEvent) {
     if (pressedOut && onScrim(e, dlg) && dismissed()) open = false;

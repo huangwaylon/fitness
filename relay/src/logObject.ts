@@ -34,7 +34,7 @@ export class IslandLog extends DurableObject<Env> {
   }
 
   /** The caps' counts not written yet (log.ts pending) are written by a timer in this instance: memory is all they're in
-   *  (an alarm 30 s on often woke a fresh instance, the counts gone, on the test relay 2026-11-10), and the timer keeps
+   *  (an alarm 30 s on often woke a fresh instance, the counts gone, on the test relay), and the timer keeps
    *  the instance up meanwhile. */
   private saving: ReturnType<typeof setTimeout> | null = null;
   private soon(): void {

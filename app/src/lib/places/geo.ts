@@ -27,7 +27,7 @@ export function homeOf(lls: readonly LL[]): LL[] {
  * segment filed under every cell its box grown by a cell touches), on a flat projection about the track's middle
  * latitude (true to a few metres over a day's walk). ~1 ms for 3,400 places and an 8,000-point track. A point of NaNs
  * (TRACK_BREAK) ends a piece: no segment joins the points either side of it (a trip day's separate lines and stops,
- * never a chord from the day's end back to its start: R9c TR-L2); a piece of one point is that point.
+ * never a chord from the day's end back to its start); a piece of one point is that point.
  */
 export const TRACK_BREAK: readonly [number, number] = [NaN, NaN];
 export function nearTrack<T extends { lat: number; lng: number }>(items: readonly T[], track: readonly (readonly number[])[], maxM = 2000, cap = 40): { it: T; d: number }[] {

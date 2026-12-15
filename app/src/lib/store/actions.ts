@@ -58,7 +58,7 @@ export function undoSpend(spendId: string): SendResult {
 
 /**
  * `who`'s goal of `id`, or null to clear it (a clearable one): rounded to its grid's decimals, in its range and on its
- * grid (`{ok:false}` for anything else). Each person sets only their own (the user, 2026-11-24; the record refuses
+ * grid (`{ok:false}` for anything else). Each person sets only their own (the record refuses
  * another's): a member's with its `person`, the guest's without (and no からだ goal: contract/guest.ts). A goal a day
  * keeps applies from today on (`day`), never to earlier days.
  */
@@ -199,7 +199,7 @@ function keptCounted(claim: string): { key: string; date: LocalDate; w: number }
  * The partner got there first (store/world.svelte.ts: the relay heard their claim before mine, `beat`): what my claim
  * put in my pocket comes out again, and a gentle line says who has it. A day's counts only grow on the record
  * (contract/tally.ts mergeTally), so a catch counted in the tally still waiting to be sent (held a minute, or queued
- * while offline) is taken out of it; one whose tally went is given back by a `tally_back` of its day (2026-11-05:
+ * while offline) is taken out of it; one whose tally went is given back by a `tally_back` of its day (
  * the record keeps it while that day's tally covers it), as is one counted before a reload (the claim kept with its
  * day: `island.counted`). True when it was taken back (the line shows either way, unless `quiet`: the island's own
  * news says so).

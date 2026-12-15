@@ -19,7 +19,7 @@ export type WxHealth = ReturnType<typeof wxHealth>;
 const RING = 'ring';
 /** 英語すごろく's games (room.ts SgGame: a fold row `sg:<game>`, and a row a move since, `sg:<game>:<i>`, `sg:<game>:e`):
  *  read when a message needs them (SG_NEEDS: a hello replays them, a move or a view joins one), never on a wake that
- *  doesn't (the ghosts' alarm, a world intent, the record's RPC: 2026-11-18, network review N4). */
+ *  doesn't (the ghosts' alarm, a world intent, the record's RPC). */
 const SG = 'sg:';
 const SG_NEEDS = new Set(['hello', 'sg', 'sgv']);
 /** The day's claims and nests (room.ts DayIndex): apart from the ring, which trims. */
@@ -91,7 +91,7 @@ export class IslandRoom extends DurableObject<Env> {
         // the heartbeat's last answer (the runtime's: HB_PING never wakes the room), for the ghosts' watch
         heardAt: (s) => ctx.getWebSocketAutoResponseTimestamp(s)?.getTime() ?? null,
         // the test copy has no cron: a hello fetches the weather when it's due (production's safety net too)
-        // (its log, ws.hello, is the room's: the page's build and the others', 2026-11-22)
+        // (its log, ws.hello, is the room's: the page's build and the others')
         onHello: () => {
           // the ghosts' watch (room.ts sweepSilent) while anyone is in
           void this.alarmBy(Date.now() + SILENT_MS).catch((e) => this.warn('alarm', e));

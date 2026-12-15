@@ -35,7 +35,7 @@ export const cleanBatch = (b: Batch): Batch => ({ ...b, ops: b.ops.map((op) => (
 
 /** A batch's events for `events`: one group, each event's id the batch's and its index; an entry's or a recurring
  *  cost's edit with the slot it was made over (`base`, contract/api.ts FIN_BASE_KEY: the record refuses the group
- *  `stale` when it moved meanwhile, never a silent revert of the other phone's change, LM-04). */
+ *  `stale` when it moved meanwhile, never a silent revert of the other phone's change). */
 export function eventsOf(b: Batch): { id: string; type: FinType; data: Data; group: string; [FIN_BASE_KEY]?: Data }[] {
   return b.ops.map((op, i) => ({ id: `${b.id}-${i}`, type: op.type, data: op.after, group: b.id, ...(op.before && (op.type === 'fin_e' || op.type === 'fin_t') ? { [FIN_BASE_KEY]: op.before } : {}) }));
 }

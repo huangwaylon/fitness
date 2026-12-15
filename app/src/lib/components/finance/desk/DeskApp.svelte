@@ -100,7 +100,7 @@
   const badge = $derived(!reach ? 'off' : store.status === 'ready' && !store.error ? 'on' : 'wait');
   const badgeText = $derived(`${{ on: 'Live', wait: 'Connecting…', off: 'Offline' }[badge]}${unsentOps ? ` · Not sent (${unsentOps})` : ''}`);
 
-  /** What a batch the record didn't take says: kept to retry, changed elsewhere (the desk read it again: LM-04), or why. */
+  /** What a batch the record didn't take says: kept to retry, changed elsewhere (the desk read it again), or why. */
   const notSent = (b: Batch, error?: string): string =>
     error === 'offline' ? `Not sent: ${b.label} (you can retry)` : error === FIN_STALE ? 'Changed elsewhere: it now shows the latest; redo your edit.' : `Couldn’t send: ${b.label} (${error ?? ''})`;
   async function send(b: Batch | null): Promise<void> {
@@ -371,7 +371,7 @@
 </div>
 
 <style>
-  /* The old app's plain look (../fin.css, the phone's), not the island's: the system font at 13–14px, tabular figures,
+  /* The money app's plain look (../fin.css, the phone's), not the island's: the system font at 13–14px, tabular figures,
      1px lines, flat controls with 4px corners, one filled button (Add expense). The kit inside (ui/Sheet's dialogs, its
      NavBar ✕, .btn, .input) is pointed at the same: its fonts, sizes, radii and lips remapped here. */
   .desk {
@@ -381,7 +381,7 @@
     color: var(--ink); font: 400 14px/1.4 var(--f-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; letter-spacing: 0;
     /* a dialog's or a panel's field (.input), a select too (WebKit's menulist ignores a min-height) */
     --input-h: 32px;
-    /* a control's edge: the old app's --ink-4, not its --line-input: the desk's controls also sit on the ground, the
+    /* a control's edge: --ink-4, not --line-input: the desk's controls also sit on the ground, the
        sunken fill and the accent's wash, where --line-input falls under 3:1 (fin.test.ts) */
     --edge: var(--ink-4);
     --font-ui: var(--f-sans); --font-num: var(--f-sans); --font-body: var(--f-sans);

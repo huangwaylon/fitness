@@ -140,8 +140,8 @@ export const kaloriRecentUrl = (slot: number) =>
 export const kaloriUnfinishedUrl = (status: string) => `${KALORI_WF}/runs?status=${status}&per_page=1`;
 
 // ---- Kalori's catch-up: a week whose refresh isn't on main redone each day, no person needed ----
-// The weekly run red (the site drifted, a shard crashed, a round left incomplete, an update held: 5 of 6 weeks to
-// 12-09 needed someone to dispatch again once fixed): from the next day, at the weekly hour, while the accepted dataset
+// The weekly run red (the site drifted, a shard crashed, a round left incomplete, an update held: 5 of 6 weeks
+// needed someone to dispatch again once fixed): from the next day, at the weekly hour, while the accepted dataset
 // (status.json on kalori-status: main's KALORI_TAG's) is older than this week's slot, one default run a day (no
 // `weekly`: it continues kalori-wip's round where the last stopped, against main as it is then: a fix merged
 // meanwhile, a main moved past a held update; a diff gate held 48 h published past it). Nothing when a run is
@@ -310,8 +310,8 @@ export const tokyoDayStart = (t: number): number => Math.floor((t + TOKYO_MS) / 
 export const flakeTodayUrl = (slot: number) =>
   `${FLAKE_WF}/runs?created=${encodeURIComponent(`>=${new Date(tokyoDayStart(slot)).toISOString().slice(0, 19)}Z`)}&per_page=1`;
 /** A run of the hunt unfinished, created in the 6 h before the slot (its jobs end by 90 min, a hunt-again's after them):
- *  an older one is GitHub's ghost, never started and never cancellable (47900834892, "queued" with no job from 12-07
- *  19:30 UTC: asked about with no window, it skipped every night after). */
+ *  an older one is GitHub's ghost, never started and never cancellable (47900834892, "queued" with no job:
+ *  asked about with no window, it skipped every night after). */
 export const flakeUnfinishedUrl = (slot: number) => (status: string) =>
   `${FLAKE_WF}/runs?status=${status}&created=${encodeURIComponent(`>=${new Date(slot - 6 * HOUR_MS).toISOString().slice(0, 19)}Z`)}&per_page=1`;
 
@@ -345,7 +345,7 @@ export const dispatchFlake = (token: string | undefined, scheduledTime: number, 
   dispatchSlot({ name: 'flake-dispatch', dispatch: FLAKE_DISPATCH_URL, slot: flakeSlot, ranUrl: flakeTodayUrl, openUrl: flakeUnfinishedUrl }, token, scheduledTime, done);
 
 // ---- The WebKit tier (e2e-webkit.yml; docs/ops/testing.md "CI") ----
-// At 07:00 and 19:00 Tokyo (22:00 and 10:00 UTC): GitHub's schedule dropped the tier's first slots (12-10), so the
+// At 07:00 and 19:00 Tokyo (22:00 and 10:00 UTC): GitHub's schedule dropped the tier's first slots, so the
 // cron dispatches it as it does the hunt; each tick tries for 2 h, a run created since the slot or one unfinished (begun
 // in the 3 h before it: its shards end by 60 min) means none is sent. The schedule stays the backstop, skipping itself
 // after a dispatched run (e2e-webkit.yml `due`).

@@ -2,7 +2,7 @@
 // camera's mode, hike mode's walked part and off-route line, the reference trails and the fork's highlight, and the
 // sheet's peek, once the engine is made and at each change. The engine is $state: an effect that read only a null engine
 // (`engine?.setTrack(prep)` short-circuits before `prep`) had no dependency and never ran again, so a trail whose
-// track came after its map (every trail after the first: the map's chunk already loaded) showed no route (2026-11-07).
+// track came after its map (every trail after the first: the map's chunk already loaded) showed no route.
 import type { Prepared } from '#lib/hiking/track.ts';
 import type { NetFile } from '#lib/hiking/net.ts';
 import type { Engine, Fix, Heading, Highlight, Loc } from './engine.ts';

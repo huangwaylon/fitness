@@ -20,11 +20,11 @@
 // An `sg_reward` is `{g, v, to, d}`: 英語すごろく's かいがら for a game (docs/sugoroku.md), `g` the game's id, `v` per
 // recipient (1–SG_REWARD_MAX), `to` who gets them (anyone of A, B, G, each once), `d` the game's Tokyo day (not after
 // the record's, at most TALLY_PAST_DAYS before it: record.ts). Anyone may send one; it fans out: it is a row of each
-// recipient's ledger, never the sender's as such (rowConcerns). Per recipient, a game pays once (its `g`); no daily cap (the user, 2026-11-18). Its
+// recipient's ledger, never the sender's as such (rowConcerns). Per recipient, a game pays once (its `g`); no daily cap (the user's call). Its
 // かいがら are a sell's (never ベル).
 //
 // A `shop_adjust` is `{v, note}`: the admin's correction of one person's かいがら (relay/scripts/record.ts adjust; the
-// user's call, e.g. 2026-11-18's), `v` a whole number of かいがら, ±ADJUST_MAX and never 0, `note` why (1–80 chars).
+// user's call), `v` a whole number of かいがら, ±ADJUST_MAX and never 0, `note` why (1–80 chars).
 // Never a phone's: the record refuses it from any key (record.ts validEventData), so it only ever comes kept. It adds
 // `v` to its person's かいがら, nothing else; deleting it (`unadjust`) undoes it. Shared by the record and the model; pure.
 import { isLocalDate, isWho, keysAre } from './api.ts';
@@ -206,7 +206,7 @@ function owedOf(l: Ledger, species: string, caught: ReadonlyMap<string, number>,
  * counts) never takes back a sale's かいがら or a bought piece; only a piece twice is ignored. A queued row counts only
  * when the ledger covers it (the record would refuse it), so a phone's view never shows a negative wallet. `back`:
  * the person's given-back counts (`caught` is already less them): a sold catch given back costs its かいがら (owedOf),
- * so a sale of a catch that was never theirs buys nothing (2026-11-05: it left the pocket at −n and the かいがら
+ * so a sale of a catch that was never theirs buys nothing (else the pocket at −n and the かいがら
  * spendable). The ledger's `shells` are less what is owed, and may go below 0 when the かいがら were spent already.
  * The record folds by this (relay/src/store.ts), so the phones and the record agree.
  */

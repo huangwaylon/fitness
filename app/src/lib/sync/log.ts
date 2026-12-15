@@ -361,7 +361,7 @@ function schedule(ms: number): void {
 function gather(): void {
   if (st.counters.size) {
     const d: LogData = {};
-    // (a `use` carries 40 at most, contract/log.ts: the rest wait for the next gather, never dropped: R9c SY-L5)
+    // (a `use` carries 40 at most, contract/log.ts: the rest wait for the next gather, never dropped)
     for (const [k, v] of [...st.counters].slice(0, 40)) (d[k] = v), st.counters.delete(k);
     st.ring.push({ t: env.now(), l: 1, e: 'use', q: ++st.q, d: cleanData('use', d) });
   }
@@ -380,7 +380,7 @@ function cut(): void {
   // PENDING_MAX unacked (offline, or replies lost): this session's newest takes more (a new id: the relay may have
   // taken the old one; if it did, its events land twice: rare and accepted). Another session's never: this one gets a
   // batch of its own, the oldest past KEEPALIVE_MAX going (keepNewest): a phone iOS kills before its hides' replies
-  // land kept re-sending three old batches, and every later session waited behind them till it was lost (2026-12-07)
+  // land kept re-sending three old batches, and every later session waited behind them till it was lost
   const own = (p: Pending) => p.s === sessionId() && p.build === st.build && p.os === st.os;
   const last = st.pending.length >= PENDING_MAX && own(st.pending.at(-1)!) ? st.pending.at(-1)! : null;
   const es: LogEventIn[] = last ? [...last.es] : [];
@@ -705,7 +705,7 @@ export function startLog(o: LogStart): () => void {
     leaving();
   };
   // (back from the back/forward cache: the page didn't go after all. Left set, the chunk-reload rescue stayed off,
-  // chunk.fail unlogged and every error a `leaving` warning for the rest of its life: R9c M9)
+  // chunk.fail unlogged and every error a `leaving` warning for the rest of its life)
   const back = (e: PageTransitionEvent) => {
     if (e.persisted) isLeaving.now = false;
   };

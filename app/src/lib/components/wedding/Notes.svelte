@@ -6,7 +6,7 @@
   // with the format tools at its foot, over the keyboard (見出し, 太字, リスト, リンク: lib/wedding/markdown.ts' toggles, the
   // selection kept), キャンセル and 保存; the draft and its save are notepad.svelte.ts'. Written in, キャンセル and the
   // sheet's ✕ (Esc, its backdrop) ask before throwing it away (「入力した内容を破棄しますか？」). When the store flags a conflict (two saves
-  // crossed) both versions show instead, each a small letter under its writer (mine marked), with これにする (とりけす
+  // crossed) both versions show instead, each a small letter under its writer (mine marked), with これにする (取り消す
   // on its banner) and ふたつを合わせる (the editor with both). Read-only until the week's view is in.
   import { tick } from 'svelte';
   import Markdown from './Markdown.svelte';

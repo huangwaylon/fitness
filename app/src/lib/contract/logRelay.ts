@@ -9,24 +9,24 @@ const RELAY_EVENTS = {
   // `unauthorized`: the first 4 hex of the SHA-256 of the key it presented (never the key: a stale device, an e2e's
   // fake and a stranger told apart)
   req: { src: 'r', f: { action: LOG_ACTIONS, st: LOG_STATUS, ms: 'n', inB: 'n', outB: 'n', n: 'n', rej: 'n', why: 't', m: 'n', sk: 'n', w: 'n', dup: 'n', exc: 't', pg: 'n', k: ['fin', 'bank'], rw: 'n', rr: 'n', kh: 't', same: 'n', sw: 'n' } },
-  // dv (2026-11-24): the socket's hello `dev` (this device and tab), as the phone's ws.close says it: one socket joined
+  // dv: the socket's hello `dev` (this device and tab), as the phone's ws.close says it: one socket joined
   // across the two (with the time)
   "room.close": { src: 'r', f: { code: 'n', secs: 'n', socks: 'n', dv: 't' } },
-  // (2026-11-22) a socket the room closed itself (room.ts shut: these never reach webSocketClose's room.close): its code
+  // a socket the room closed itself (room.ts shut: these never reach webSocketClose's room.close): its code
   // (4001 unauthorized, 4002 replaced, 4003 no hello or silent, 4004 version), its seconds open, why
   "room.shut": { src: 'r', f: { code: 'n', secs: 'n', why: ['unauthorized', 'replaced', 'nohello', 'silent', 'version', 'other'], dv: 't' } },
   // a message the room dropped (room.ts drop): its kind (as far as it has one), why (unreadable, over the rate limit, a
   // scope or a fruit not the sender's), the drops on that socket folded in since (n); once a socket a minute at most
   "room.drop": { src: 'r', f: { kind: 't', why: ['parse', 'rate', 'scope', 'pick'], n: 'n', dv: 't' } },
-  // (2026-11-24) refusals the Worker answers itself, counted per isolate and said at most once a minute each (the
+  // refusals the Worker answers itself, counted per isolate and said at most once a minute each (the
   // first at once): a socket's (no allowed origin, not a WebSocket, no good admission ticket) and a signed /admin's
   // (a signature of the wrong shape or time, too large, not the keys'); n: since the last line
   "room.refused": { src: 'r', f: { why: ['origin', 'upgrade', 'ticket'], n: 'n' } },
   "admin.refused": { src: 'r', f: { why: ['shape', 'size', 'sig'], n: 'n' } },
-  // (2026-12-08) the keyless public routes' gate (relay/src/gate.ts): refused before any object, the account's day
+  // the keyless public routes' gate (relay/src/gate.ts): refused before any object, the account's day
   // past 60 % of its Worker or DO requests (day) or a network past its minute (net); route: which; n since the last line
   "gate.refused": { src: 'r', f: { why: ['day', 'net'], route: ['share', 'sharep', 'img', 'himg', 'mark'], n: 'n' } },
-  // (2026-12-08) the friends' day's budget (relay/src/share.ts, docs/sharing.md "Guardrails"): reached (warn, once a
+  // the friends' day's budget (relay/src/share.ts, docs/sharing.md "Guardrails"): reached (warn, once a
   // Tokyo day): n the reads counted, max the budget; every share answers busy until the day turns
   "share.budget": { src: 'r', f: { n: 'n', max: 'n', what: ['mark'] } },
   // a hello welcomed: the page's build, protocol revision and seat tables (b pr sv), whether its person already had a
@@ -49,7 +49,7 @@ const RELAY_EVENTS = {
   // its size, rows, the dumps kept and deleted, wall ms (the whole, the dump, the encryption, GitHub's), the record's
   // rows written (0) and read, whose token (by: the GitHub App's, the PAT); then the bots' state (archive.ts runBots): its, gym each ok / none / no_token / http_<n> /
   // bad / github_<step>_<n> / an error's class, their files' kB, its-bot's bookings, the gym state's version, wall ms;
-  // appErr, appHttp: why the App's mint failed (its/worker/src/ghApp.ts GhAppError); (2026-11-24) the bots' counts of
+  // appErr, appHttp: why the App's mint failed (its/worker/src/ghApp.ts GhAppError); the bots' counts of
   // the Tokyo day before (their X-Bot-Day header): its-bot's runner reports, those with a scan error, dispatches and
   // those refused, watchdog incidents and alerts, pushes sent and failed; gym-bot's checks, those failed (gymDown: every
   // program), LINE pushes sent and failed, the app's changes
@@ -57,7 +57,7 @@ const RELAY_EVENTS = {
   // where: the code that caught it (a cron call's, a nightly job's, the room's, the record's background work: imggc,
   // remind, notify, restored, restoring, alarm, wx); its class and its scrubbed message; warn when it recovers by itself
   "do.error": { src: 'r', f: { where: 't', name: 't', msg: 'msg' } },
-  // (2026-11-24) the record's alarm found lost (missing, or this many s past due) and set again by the cron's armCheck
+  // the record's alarm found lost (missing, or this many s past due) and set again by the cron's armCheck
   "do.alarm": { src: 'r', f: { why: ['missing', 'late'], lateS: 'n' } },
   // a record from before the migrations' ids (relay/src/storeBase.ts migrate): taken as it is up to its schema_v
   "schema.seed": { src: 'r', f: { pre: 'n' } },
@@ -82,7 +82,7 @@ const RELAY_EVENTS = {
   // visitor's counted read (`POST /share`; bots, repeats, gone and busy reads say nothing); never the token, the id, an
   // IP or a hash; a 削除 carries no kind (the link's gone), 全部削除 how many went (n)
   share: { src: 'r', f: { op: ['make', 'set', 'del', 'clear', 'read'], kind: ['trips', 'trails', 'calendar', 'other'], ok: 'b', why: ['bad', 'cap', 'live', 'counted'], n: 'n', ms: 'n' } },
-  // (2026-12-09) 予定調整カレンダー (relay/src/calendar.ts): a calendar made, edited or deleted over `/api`, its outcome
+  // 予定調整カレンダー (relay/src/calendar.ts): a calendar made, edited or deleted over `/api`, its outcome
   // and a refusal's why (cap: past 30 calendars; stale: edited since the editor read it; gone; bad); never a title or
   // a name. The marks say nothing (the req line has the keyed ones; the friends' are unlogged)
   cal: { src: 'r', f: { op: ['make', 'edit', 'del'], ok: 'b', why: ['bad', 'cap', 'stale', 'gone'] } },

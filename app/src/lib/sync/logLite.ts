@@ -27,7 +27,7 @@ export const sessionId = (): string => session.id;
 export const renewSession = (): void => void (session.id = logId());
 
 /** The page is going: a pagehide, or the app's own reload (ui-state/reload.ts safeReload). Imports in flight are cut
- *  off by the navigation (13:52 on 11-11: 4 chunk.fail and a js.error 256 ms after an update's reload): no chunk.fail
+ *  off by the navigation (4 chunk.fail and a js.error 256 ms after an update's reload): no chunk.fail
  *  then, and an error is a warning `leaving` (log.ts). */
 export const isLeaving = { now: false };
 export const markLeaving = (): void => void (isLeaving.now = true);

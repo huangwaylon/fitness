@@ -81,7 +81,7 @@ async function promoteFood(cache: FoodCacheLike, indexUrl: string): Promise<void
   if (!named) return void (await cache.delete(indexUrl + NEXT));
   const { files, lazy } = named;
   // (a lazy dataset this phone never opened, no version of it cached: not waited for; a phone that never searches
-  // products held every update back, each week's ~7 MB of chain menus kept and its offline index the first, review T3-04)
+  // products held every update back, each week's ~7 MB of chain menus kept and its offline index the first)
   const cached = new Set((await cache.keys()).map((k) => k.url.split('?')[0]));
   const due = files.filter((u) => !lazy.has(u) || cached.has(u.split('?')[0]));
   const have = await Promise.all(due.map((u) => cache.match(u)));

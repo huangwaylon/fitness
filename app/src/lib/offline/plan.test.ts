@@ -6,7 +6,7 @@ import { nz } from '#lib/travel/trips/nz.ts';
 import { okinawa } from '#lib/travel/trips/okinawa.ts';
 import { OFM_MAX_BYTES, OFM_MAX_TILES, TOTAL_CAP_BYTES, overCaps, planTrail, planTrip, tileX, tileY, type Plan } from './plan.ts';
 
-/** Every tile of every area fetched once (scripts/offline-measure.ts --full at the `probes` tag, 2026-11-07): [tiles, bytes]. A trip or a
+/** Every tile of every area fetched once (scripts/offline-measure.ts --full at the `probes` tag): [tiles, bytes]. A trip or a
  *  track edited since keeps within its bound by its area's DENSITY. */
 const MEASURED: Record<string, [number, number]> = {
   'trip-nz': [438, 20_442_800], 'trip-okinawa': [310, 7_597_431],
@@ -14,11 +14,11 @@ const MEASURED: Record<string, [number, number]> = {
   'trail-talapus-lake': [91, 1_567_082], 'trail-mount-pilchuck': [113, 1_913_170], 'trail-bridal-veil': [139, 2_552_136],
   'trail-skyline-loop': [145, 3_141_644], 'trail-enchantments': [519, 8_767_042], 'trail-fuji-yoshida': [144, 4_410_225],
   'trail-kinpu-odarumi': [102, 3_339_914],
-  // (2026-11-11, every tile fetched once: their DENSITY's)
+  // (every tile fetched once: their DENSITY's)
   'trail-utsukushigahara': [133, 2_766_542], 'trail-akagi-kurobi': [85, 1_566_803],
-  // (2026-11-20, the plan as updated, every tile fetched once: its DENSITY's, the town's tiles 1.5× the means)
+  // (the plan as updated, every tile fetched once: its DENSITY's, the town's tiles 1.5× the means)
   'trail-akigawa-shiroyama': [117, 5_277_205],
-  // (2026-11-22, every tile fetched once: its DENSITY's, 1.39× the means)
+  // (every tile fetched once: its DENSITY's, 1.39× the means)
   'trail-ono-yama': [153, 6_358_034]
 };
 

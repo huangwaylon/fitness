@@ -20,7 +20,7 @@ export interface TrackFile {
 export interface TrackPt { lat: number; lon: number; ele: number; brk?: true }
 /** Whether a track's points say their heights: a GPX without <ele> reads every point as 0 m (parseGpx), and a real
  *  track never smooths to exactly 0 everywhere, so all 0 is "no elevation" (the trail's climb and its time by distance
- *  alone: H-06; no new key, so old rows and old pages read as ever). */
+ *  alone; no new key, so old rows and old pages read as ever). */
 export const hasEle = (eles: Iterable<number>): boolean => {
   for (const z of eles) if (z !== 0) return true;
   return false;

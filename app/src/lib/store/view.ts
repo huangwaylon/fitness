@@ -30,7 +30,7 @@ export function composeModel(cache: SnapshotCache, queue: readonly QueuedEvent[]
   const seen = new Set<string>();
   // (never before a row the phone holds: my own stored rows come in at the record's `at`, `since` unmoved, and the
   // skew trails the server by a reply's latency; a row past `now` would read as not yet made, the harvest's 受け取る
-  // undone until the minute tick, 2026-12-07)
+  // undone until the minute tick)
   const lastAt = cache.since ? Date.parse(cache.since) : 0;
   let floor = Math.max(Number.isNaN(lastAt) ? 0 : lastAt, newestEventAt(cache.rows));
   const rowsOf: { ev: QueuedEvent; at: number }[] = [];

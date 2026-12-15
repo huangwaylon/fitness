@@ -43,7 +43,7 @@ export const isPackType = (t: unknown): t is PackType => (PACK_TYPES as readonly
 export const PACK_NAME = 80;
 const PACK_NOTE = 120;
 const PACK_ICON = 32;
-/** At most this many `pack` items standing a trip (a removal's row uncounted, never dropped: 2026-11-08, a phone that
+/** At most this many `pack` items standing a trip (a removal's row uncounted, never dropped: a phone that
  *  cached the item before it would show it for good), and `pack_chk` rows a trip and person: a new one past them is
  *  refused (`full`). */
 const PACK_MAX = 300;

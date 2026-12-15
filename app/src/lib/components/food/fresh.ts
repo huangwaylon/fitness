@@ -189,8 +189,8 @@ export function pastFresh(es: readonly FoodEntry[], id: string, src: FoodSources
   return out;
 }
 
-/** The barcode shards' items of `ids` that our products haven't (a scan's barcode-only product, the 2026-11-19 cone's
- *  kind), fetched into `db.shard` once the products are in (theirs come first, as a scan's); true when any came. A
+/** The barcode shards' items of `ids` that our products haven't (a scan's barcode-only product),
+ *  fetched into `db.shard` once the products are in (theirs come first, as a scan's); true when any came. A
  *  shard that won't load (offline): none, asked again next time. A product Open Food Facts gave online is in neither:
  *  no fresher values to offer. */
 export async function shardsFor(db: FoodDb, ids: Iterable<string>): Promise<boolean> {

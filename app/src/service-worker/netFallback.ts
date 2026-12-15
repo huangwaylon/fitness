@@ -20,7 +20,7 @@ export async function netOrSaved(net: Promise<Response | null>, saved: () => Pro
 
 /** How long a file with no cached copy (a carried feature's chunk: the English catalogs, すごろく's words, MapLibre)
  *  waits for the network's first answer (ms): past it the request is aborted and fails, so on lie-fi the page's import
- *  fails (its sheet's error and retry) instead of hanging for the browser's own minute and more (T7 11-24). Only the
+ *  fails (its sheet's error and retry) instead of hanging for the browser's own minute and more. Only the
  *  headers: a slow link still downloads the body whole. */
 export const NO_COPY_WAIT_MS = 10_000;
 

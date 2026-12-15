@@ -77,7 +77,7 @@ describe('cleanAnyData', () => {
   it('numbers bounded and rounded, closed sets closed, counters by kind', () => {
     expect(cleanAnyData('api.fail', { action: 'events', err: 'busy', ms: 123.456, http: Infinity, tries: '3' })).toEqual({ action: 'events', err: 'busy', ms: 123.5 });
     expect(cleanAnyData('api.fail', { action: 'drop_table', err: 'whatever' })).toEqual({});
-    // (every err sync/transport.ts post logs is kept: a timeout's or a resume's was dropped till 2026-11-29)
+    // (every err sync/transport.ts post logs is kept)
     for (const err of ['timeout', 'resumed', 'hidden', 'offline', 'http', 'json', 'busy']) expect(cleanAnyData('api.fail', { action: 'events', err })).toEqual({ action: 'events', err });
     expect(cleanAnyData('use', { 'sheet:island.food': 2, 'ev:tally': 1, 'x:y': 1, 'route:/tent': 1, 'act:fish': true, 'swallow:tex.idb': 3 })).toEqual({ 'sheet:island.food': 2, 'swallow:tex.idb': 3 });
     // お金's swallowed failures (moneyCache.ts, standalone.svelte.ts pairing, the desk's store, MoneyView's preload)
@@ -97,7 +97,7 @@ describe('cleanAnyData', () => {
     expect(cleanAnyData('perf.boot', { swUp: 40, swOwn: 212.4, swFresh: 230, swAns: 231, lastC: 'decor/illumi-tree', cardF: 900, cardA: 950, hid: true, url: '/art/x.webp' })).toEqual({ swUp: 40, swOwn: 212.4, swFresh: 230, swAns: 231, lastC: 'decor/illumi-tree', cardF: 900, cardA: 950, hid: true });
     expect(cleanAnyData('perf.boot', { ents: 4120 })).toEqual({ ents: 4120 });
     expect(cleanAnyData('storage.use', { shell: 20.1, shellN: 1040.2, artN: 512, shells: 2, ents: 3011, art: 4.4, name: 'island-shell-x' })).toEqual({ shell: 20.1, shellN: 1040.2, artN: 512, shells: 2, ents: 3011, art: 4.4 });
-    // (where it was measured, 12-11: a route the log doesn't name is `other`'s, never kept as said)
+    // (where it was measured: a route the log doesn't name is `other`'s, never kept as said)
     expect(cleanAnyData('storage.use', { useMb: 50, route: '/editor', pwa: false })).toEqual({ useMb: 50, route: '/editor', pwa: false });
     expect(cleanAnyData('storage.use', { route: '/secret/path' }).route).not.toBe('/secret/path');
     expect(cleanAnyData('perf.rest', { ac1: 'tod', aw1: 12, nd1: 'wash' })).toEqual({ ac1: 'tod', aw1: 12, nd1: 'wash' });

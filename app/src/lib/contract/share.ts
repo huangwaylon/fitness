@@ -78,10 +78,10 @@ interface ShareKindDef {
   snapshot: (src: ShareSource, ref: string) => Record<string, unknown>;
 }
 
-/** The kinds. `trips` (the whole trips page, 2026-11-20): every trip's guide from the bundle, and from the record its
- *  packing list and its note's free values, redacted (sharedTrips). `trails` (2026-12-08): every trail, the guide's
+/** The kinds. `trips` (the whole trips page): every trip's guide from the bundle, and from the record its
+ *  packing list and its note's free values, redacted (sharedTrips). `trails`: every trail, the guide's
  *  and every registered hike, with all their photos (sharedTrailsBuild; its max leaves room for the hikes' tracks,
- *  each at most HIKE_TRK_CHARS). `calendar` (2026-12-09): one calendar, its ref the calendar's id (CalData; null:
+ *  each at most HIKE_TRK_CHARS). `calendar`: one calendar, its ref the calendar's id (CalData; null:
  *  none, the relay answers gone). */
 export const SHARE_KINDS = {
   trips: { reads: ['pack', 'trip_note'], fields: ['trips'], max: 200_000, snapshot: (src: ShareSource) => ({ trips: sharedTrips(src) }) },
@@ -227,7 +227,7 @@ const TRAIL_PICS_MAX = 3 * HPIC_MAX;
 /** A guide trail's fields the viewer shows from the build (lib/hiking/types.ts Trail): everything we see, its plan and
  *  walk too. A plan's `url`, `party` and `by` are `{p:key}` tokens in the build (their values are the relay's trip
  *  note, never in a snapshot): the viewer shows them 🔒 or not at all. The shipped thumbs and bands are shown as on the
- *  app (AllTrails users' photos on the public app already: the user's call, 2026-12-08); `photo` (a Wikimedia Commons
+ *  app (AllTrails users' photos on the public app already: the user's call); `photo` (a Wikimedia Commons
  *  one's credit) with its picture. @public (the viewer) */
 export const SHARE_GUIDE_FIELDS = ['slug', 'name', 'area', 'lengthKm', 'gainM', 'diff', 'route', 'time', 'season', 'dogs', 'permit', 'center', 'summary', 'description', 'tips', 'tiles', 'plan', 'walked', 'photo'] as const;
 

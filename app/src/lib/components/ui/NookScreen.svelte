@@ -4,7 +4,7 @@
   // hopping while the week loads (`busy`); the page under it is tan unless busy (the layout's). A bilingual h1 puts
   // its English in a <small>. Busy draws nothing (the bare sea) for BUSY_AFTER_MS: a launch reads the week from the
   // phone's cache in ~250 ms (perf.boot `data` p50, p95 ~610), and しずえ shown for that long was a flash before the
-  // island (review 11-24 T8); a real wait (the first launch's fetch, a slow phone) still gets her.
+  // island; a real wait (the first launch's fetch, a slow phone) still gets her.
   //   <NookScreen><h1>…</h1><button class="btn">…</button></NookScreen>
   import type { Snippet } from 'svelte';
   // (Tom Nook and しずえ: islandKit's, the shell's on the island, loaded with the screen on a bare page)

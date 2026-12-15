@@ -1,7 +1,7 @@
 // The map areas saved on this phone (offline phase B, docs/backend.md "Service worker" › Offline): their state for the
 // save buttons (SaveButton.svelte: each area's save, and its 削除) and 旅行's 設定 list (OfflineMaps.svelte). The store
 // (store.ts, IndexedDB) is the truth; a mirror in localStorage keeps each area's entry, so an area the browser evicted
-// is still listed, as gone. Nothing is ever deleted because a list reads empty (R9c M16: an unreadable registry once
+// is still listed, as gone. Nothing is ever deleted because a list reads empty (an unreadable registry once
 // meant every area's tiles deleted): only 削除 deletes, and an area in the store but not the mirror is listed again.
 // One save at a time; it goes on while the phone shows anything else in the app (the page's), and a reload resumes it on the next tap.
 import type { L } from '#lib/contract/pack.ts';

@@ -139,7 +139,7 @@ describe('static/food-img', () => {
     // the chain menus (Kalori, an item with a `shop`): Kalori's own pictures (images.ts kaloriImg), never these sheets
     const chains = lazyItems.filter((it) => it.shop);
     // (a products.json rebuilt without a pack, fi.py's (it needs PIL): a product it dropped keeps its stale cells till the
-    // next pack, never a generic food's; 25 since the 2026-11-14 rebuild (cups, snacks under their floor, all-0 labels))
+    // next pack, never a generic food's; 25 after the last full rebuild (cups, snacks under their floor, all-0 labels))
     const stale = Object.keys(index.ids).filter((id) => !generic.has(id) && !products.has(id));
     expect(stale.filter((id) => !id.startsWith('off:'))).toEqual([]);
     expect(stale.length).toBeLessThanOrEqual(40);
@@ -148,8 +148,8 @@ describe('static/food-img', () => {
       const sheet = index.sheets[index.keys[k]![0]]!;
       expect(sheet.startsWith('t-') || ((products.has(id) || stale.includes(id)) && sheet.startsWith('p-')), id).toBe(true);
     }
-    // the products' confident matches (food-data/images/pmatch.py): 8,944 of 13,916 on 2026-11-10, was 7,978; 8,919 of
-    // 30,009 since the 2026-11-14 rebuild (every Japanese-named product with P/F/C: the 16k new ones keep their
+    // the products' confident matches (food-data/images/pmatch.py): 8,919 of
+    // 30,009 (every Japanese-named product with P/F/C: the 16k new ones keep their
     // category's tile till the next pmatch and pack), so a count, not a share
     expect([...products].filter((id) => id in index.ids).length).toBeGreaterThan(8800);
     // the chain menus: hotlinked, each its own; 53,802 of 53,830 carried one in the first whole build
@@ -173,7 +173,7 @@ describe('sheet locality', () => {
   const QUERIES = ['豚', '鶏', '牛', 'ごはん', 'うどん', 'そば', 'ラーメン', 'さけ', 'まぐろ', 'さば', '卵', '豆腐', '納豆', 'キャベツ', 'トマト', 'たまねぎ', 'にんじん',
     'カレー', '丼', '味噌汁', 'サラダ', 'パン', 'りんご', 'バナナ', '牛乳', 'ヨーグルト', 'チーズ', 'おにぎり', '寿司', 'ビール', 'スープ', 'サンド', 'えび'];
   /** A search's top 20's thumbnail download (the sheets they touch, 4 × 4 cells each): on average, and at most. 120 KB
-   *  till the products had pictures (2026-11-10: +6 KB, on searches whose top 20 were mostly products' tiles). */
+   *  till the products had pictures (+6 KB, on searches whose top 20 were mostly products' tiles). */
   const MEAN_KB = 128;
   const MAX_KB = 350;
 

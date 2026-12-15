@@ -1,5 +1,5 @@
 // The broken-photo fallback (photoFallback.ts) on a fake <img>: the icon on a failure, the look back on a load, and a
-// second photo failing on the same element (its src changed in place after the icon) gets the icon too (R9c UI-L1).
+// second photo failing on the same element (its src changed in place after the icon) gets the icon too.
 import { describe, expect, it } from 'vitest';
 import { photoFallback } from './photoFallback.ts';
 

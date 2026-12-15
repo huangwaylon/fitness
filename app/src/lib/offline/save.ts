@@ -68,7 +68,7 @@ async function tileJson(d: SaveDeps, signal: AbortSignal): Promise<{ tpl: string
  * resume asks again only those of another build, and the area is `done` only once all are this build's. Another
  * source starts it again empty. A tile no longer in the plan (a trip's places changed) is dropped. Resolves with the
  * record (done or not); rejects if the TileJSON can't be had, the store refuses a write (full), or the signal aborts:
- * then every loop of it stops at once (R9c TR-L3: one that threw left the others downloading into the next save).
+ * then every loop of it stops at once (one that threw left the others downloading into the next save).
  */
 export async function saveArea(plan: Plan, d: SaveDeps, onProgress: (p: Progress) => void = () => {}, signal?: AbortSignal): Promise<AreaRec> {
   const stop = new AbortController();

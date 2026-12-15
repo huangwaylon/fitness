@@ -124,8 +124,8 @@ export const LOG_EVENTS = {
     progPre: 'n', progHit: 'n', prog: 'n',
     swi: ['inst', 'wait', 'found'], swiMs: 'n', chunkEnd: 'n', chunkN: 'n', swBig: 't', swBigKB: 'n', crashed: 'b' } },
   // the island's first return to it a load (back from a room: perf.boot's marks, ms from the mount), and
-  // the island at rest (untouched 2 s+), counted all the time, at each hide with 3 s+ of it (r3 L4; was 15 s untouched,
-  // then 10 s, once a load: it never fired): its seconds, drawn frames, shadow passes, the pacers' wake-ups a
+  // the island at rest (untouched 2 s+), counted all the time, at each hide with 3 s+ of it (15 s untouched,
+  // then 10 s, once a load, never fired): its seconds, drawn frames, shadow passes, the pacers' wake-ups a
   // second, and the scene's draw calls and triangles a frame, the pixel ratio and the camera's z; the share (%) of frames at the full rate and its top three reasons, each's share of the frames drawn;
   // of `fx`'s, the flourish's kind that asked most (`fx1`, effects.ts FxKind) and its share (`fw1`); of `nodes`', the
   // moving node's tag that did (`nd1`, camera.svelte.ts moveStart) and its share (`nw1`); of `active`'s, its caller (`ac1`, engine.ts activity) and its share (`aw1`): world3d/rest.ts)
@@ -173,7 +173,7 @@ export const LOG_EVENTS = {
   // why: sync/live.ts CloseWhy; quiet: s since the socket last heard anything; rtt: its shortest ping round trip (ms);
   // v: the protocol its hello spoke (which phones speak what: the one source since the relay's ws.hello went,
   // 2026-11-13); openMs, retries: its welcome's ms from the making and the failed tries before it
-  // (2026-11-22) since the last ws.close (sync/live.ts SockCounts): messages sent, heard, kept intents sent again, `busy`
+  // since the last ws.close (sync/live.ts SockCounts): messages sent, heard, kept intents sent again, `busy`
   // heard, messages this build couldn't read (bad); tent / walk / drag sent (sT sW sD) and heard (rT rW rD); sends that
   // went nowhere, no socket (lost) or nobody here (alone); at the close: kept intents waiting (pending) and held back by
   // the socket's buffer (held), the relay's clock offset (off, ms) and the round trip it was measured on (offRtt)
@@ -197,7 +197,7 @@ export const LOG_EVENTS = {
   // the installed app's storage kept from eviction (sync/persist.ts: asked once): granted, already so, and the quota's MB
   "storage.persist": { src: 'c', f: { ok: 'b', was: 'b', useMb: 'n', quotaMb: 'n' } },
   // the site's storage once a Tokyo day (sync/persist.ts storageDaily: navigator.storage.estimate, MB),
-  // whether it's kept from eviction, and (r3 L7) each service worker cache's MB (sync/cacheSizes.ts)
+  // whether it's kept from eviction, and each service worker cache's MB (sync/cacheSizes.ts)
   // the speech test (routes/speech, docs/speech-test.md): times and the match only, never the audio or what was heard
   // and why the mic failed: getUserMedia's error (`gum` its name, `msg`), the mic's permission, the home-screen app,
   // the island's audio context and audio session as the page opened and as the mic was asked for; a take's recording
@@ -223,7 +223,7 @@ export const LOG_EVENTS = {
   // drawn frame and to the last player's model in (-1: none came); while it moved (hops, the die, the camera), the
   // frames drawn a second, the 95th-percentile frame gap and those over 50 ms; its draw calls, pixel ratio, seconds shown
   "perf.sg": { src: 'c', f: { first: 'n', models: 'n', fps: 'n', p95: 'n', long: 'n', calls: 'n', dpr: 'n', s: 'n' } },
-  // (c1 r3 W1) and each one's entries (`<field>N`: a cold worker's first cache read grows with the origin's entries),
+  // and each one's entries (`<field>N`: a cold worker's first cache read grows with the origin's entries),
   // `shells` the shell caches kept, `ents` all the entries; where it was measured (12-11: `route`, `pwa` as app.open's:
   // a desktop /editor tab's left out of the phones' in logs.ts report; rows before have neither)
   "storage.use": { src: 'c', f: { useMb: 'n', quotaMb: 'n', persisted: 'b', route: LOG_ROUTES, pwa: 'b', shell: 'n', room: 'n', art: 'n', photos: 'n', tiles: 'n', foodImg: 'n', food: 'n', fonts: 'n', audio: 'n', other: 'n', shellN: 'n', roomN: 'n', artN: 'n', photosN: 'n', tilesN: 'n', foodImgN: 'n', foodN: 'n', fontsN: 'n', audioN: 'n', otherN: 'n', shells: 'n', ents: 'n' } },
@@ -254,7 +254,7 @@ export const LOG_EVENTS = {
 export type LogEventName = keyof typeof LOG_EVENTS;
 export type LogData = Record<string, number | boolean | string>;
 
-/** perf.boot's fields left out at their usual value (since 2026-11-24: 97–100 % of launches had each, ~120 B a
+/** perf.boot's fields left out at their usual value (97–100 % of launches had each, ~120 B a
  *  launch): a reader takes a missing one as this. @public (tests) */
 export const BOOT_DEFAULTS = { sw: 'ctl', net: 0, garden: 'first', farm: 'first', fields: 'cache', tx: 0, txFail: 0, txWebp: 0, txOff: false, swRoom: 0, swCold: true } as const;
 /** A launch's report as perf.boot sends it: its fields at BOOT_DEFAULTS' value left out. */

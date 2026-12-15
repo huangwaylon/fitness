@@ -26,11 +26,11 @@
     draft: RecipeDraft;
     /** Someone else's: who made it (shown), copied instead of removed. */
     owner?: { who: Who; name: string; villager: string | null } | null;
-    /** A saved recipe of mine (けす), not a new one. */
+    /** A saved recipe of mine (削除), not a new one. */
     saved?: boolean;
-    /** Deleted since it was opened: shown only, with a note (no editor whose ほぞん would be refused). */
+    /** Deleted since it was opened: shown only, with a note (no editor whose 保存 would be refused). */
     gone?: boolean;
-    /** Nothing changed since it was saved: ほぞん waits. */
+    /** Nothing changed since it was saved: 保存 waits. */
     clean?: boolean;
     onadd?: () => void;
     onitem?: (i: number) => void;

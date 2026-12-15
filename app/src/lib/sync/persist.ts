@@ -28,7 +28,7 @@ let measuring = false;
  *  its growth over days, whether it's kept from eviction, and what each of the service worker's caches holds
  *  (cacheSizes.ts: MB a cache) (the log's storage.use, MB only). The day is marked done
  *  only once it's logged: the app hidden or closed meanwhile (the launch's first sync, mid-launch), the next sync tries
- *  again (marked first, storage.use stopped on 11-12). Where it was measured (`where`: the route, the Home Screen app or
+ *  again (marked first, storage.use stopped). Where it was measured (`where`: the route, the Home Screen app or
  *  a tab) goes with it: a desktop /editor tab's report kept out of the phones' (logs.ts report). */
 export async function storageDaily(kv: KV | null = localKV(), storage: StorageManager | undefined = globalThis.navigator?.storage, now = Date.now(), sizes: () => Promise<Record<string, number>> = () => import('./cacheSizes.ts').then((m) => m.cacheSizes()), wait = STORAGE_WAIT_MS, where = logWhere): Promise<void> {
   const day = tokyoDayNum(now);

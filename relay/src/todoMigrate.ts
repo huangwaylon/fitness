@@ -1,4 +1,4 @@
-// やること's one-shot move from lists to one list (the user, 2026-11-25; docs/todo.md "The move from lists"). Each
+// やること's one-shot move from lists to one list (docs/todo.md "The move from lists"). Each
 // standing list becomes one item under the list's id: its title the text, its items the note, one a line, the open
 // ones first in list order, then the done ones marked 「✓ 」; a dated item's line ends with its due (「（11/24 15:00）」).
 // The item carries the earliest open due, with that item's reminder; the others' reminders go (their dates stay in

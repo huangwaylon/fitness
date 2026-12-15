@@ -78,7 +78,7 @@ export async function logHealthRoute(req: Request, token: string | undefined, lo
 
 /** The relay's events to the log, in the background (`waitUntil`); once its day is capped, only errors and the rows
  *  the record wrote and read (a request's `rw` / `rr`, as the object counts them before its cap: without them the read
- *  guard, log.ts reads(), stopped moving once the log closed, as on 2026-11-25; code review 2026-11-27). */
+ *  guard, log.ts reads(), stopped moving once the log closed). */
 export function relaySink(log: () => LogRoom, waitUntil: (p: Promise<unknown>) => void, now: () => number): (evs: RelayEvent[]) => void {
   return (all) => {
     // a capped day still takes errors (their own cap, the object's) and the counts, stripped to them

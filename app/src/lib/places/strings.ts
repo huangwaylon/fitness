@@ -125,7 +125,7 @@ export function photoOf(name: string, i: number, n: number, L: Locale): string {
   return L === 'ja' ? `${name}の写真 ${i + 1}/${n}` : `${name}, photo ${i + 1} of ${n}`;
 }
 
-/** The meta line's sync: '同期 2時間前' / 'Synced 2 h ago' (R9c TR-L1: its prefix was Japanese in English too). */
+/** The meta line's sync: '同期 2時間前' / 'Synced 2 h ago'. */
 export const synced = (ms: number, now: number, L: Locale): string => (L === 'ja' ? `同期 ${ago(ms, now, L)}` : `Synced ${ago(ms, now, L)}`);
 /** A count of places: '3,412件' / '3,412'. */
 export const count = (n: string, L: Locale): string => (L === 'ja' ? `${n}件` : n);

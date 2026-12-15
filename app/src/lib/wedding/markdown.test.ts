@@ -1,4 +1,4 @@
-// けっこんしき's note grammar, its toolbar and the link allowlist (ported from the old board's tests): what a line
+// けっこんしき's note grammar, its toolbar and the link allowlist: what a line
 // becomes, that nothing it produces can carry markup, and that an href is http/https or nothing.
 import { describe, expect, it } from 'vitest';
 import { parseMarkdown, toggleBold, toggleBullets, toggleHeading, groupLinks, type Block, type Span } from './markdown.ts';

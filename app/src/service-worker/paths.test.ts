@@ -114,7 +114,7 @@ describe('precache', () => {
       'art/trees/cedar.webp', '/fitness/art/trees/oak-spring-canopy.webp', 'art/bushes/holly.webp', 'art/deco/airport.webp', 'art/deco/birthday-cake.webp', 'art/decor/treadmill-0.webp', 'art/bridges/stone-front.webp']) {
       expect([isDecorArt(p.replace(/^\/?/, '/')), precachable(p)]).toEqual([true, false]);
     }
-    // the birthday hats too: the 3D island draws them as models (R4 step 8), no DOM over it
+    // the birthday hats too: the 3D island draws them as models, no DOM over it
     for (const p of ['art/deco/birthday-hat-blue.webp', '/fitness/art/deco/birthday-hat-pink.webp']) expect([isDecorArt(p.replace(/^\/?/, '/')), precachable(p)]).toEqual([true, false]);
   });
   it('keeps the shell, the default villagers and the scene art', () => {

@@ -34,7 +34,7 @@ export const GOODS: Readonly<Record<string, string>> = {
   'large-snowflake': 'large snowflake'
 };
 
-/** The goal trees' fruit (island/FruitTree.svelte) since 2026-11-16, the user's economy review: goods of their own,
+/** The goal trees' fruit (island/FruitTree.svelte): goods of their own,
  *  priced here and not by NH's list (scripts/shop-prices.ts never sees them): a met goal's fruit (`goal-<fruit>`) 60
  *  かいがら, and the gold fruit of a day with all four met 150. The plain fruit picked up before is folded in as its
  *  goal's (pocketKey). Only the tree's owner picks them up (live-protocol.ts pickMaySend): one of each a day, the day's
@@ -46,8 +46,8 @@ export const GOAL_GOODS: Readonly<Record<string, number>> = {
 /** Whether `id` is one of the goods (NH's, GOODS, or the goal trees', GOAL_GOODS). */
 export const isGoods = (id: string): boolean => Object.hasOwn(GOODS, id) || Object.hasOwn(GOAL_GOODS, id);
 
-/** The plain goal fruit picked up before 2026-11-16 (`goods:apple`…) → the goal's own (GOAL_GOODS), the user's of
- *  2026-11-16: one row in うる, at 60. */
+/** The plain goal fruit picked up before 2026-11-16 (`goods:apple`…) → the goal's own (GOAL_GOODS), the user's
+ *  call: one row in うる, at 60. */
 const OLD_FRUIT: Readonly<Record<string, string>> = {
   'goods:apple': 'goods:goal-apple', 'goods:pear': 'goods:goal-pear', 'goods:peach': 'goods:goal-peach', 'goods:cherry': 'goods:goal-cherry'
 };

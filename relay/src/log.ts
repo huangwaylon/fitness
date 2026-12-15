@@ -10,14 +10,14 @@
 // - Caps per UTC day and bucket (`caps`, one row each): the phones 1,000 events a role and 200 errors, the relay 4,000
 //   and 500, and 8,000 in all (the hard guard on the account's 100k rows written a day). Counted in memory and written
 //   at most every CAPS_SAVE_MS (a timer in the object: logObject.ts), at once when a bucket fills or the day turns
-//   (2026-11-10, review 5: written on every write, they were ~2/3 of the account's rows). A restart in between loses
+//   (written on every write, they were ~2/3 of the account's rows). A restart in between loses
 //   those seconds' counts (a guard and a tally, not a record).
 // - A batch id is taken once (`batches`, two days): a phone re-sends a batch it never saw acked.
 // - The account's rows written a UTC day, by object (the day's `all` cap row's `rw`, written with it: no row of its
 //   own): the log's own (its SQLite cursors' counts, reqMeta.ts countingSql, as the record's), the record's (each
 //   `req`'s `rw`, the backup's, the rest by `meter`); and read, the log's and the record's the same way; `stats` says
 //   them against the Free plan's ROWS_DAY and READS_DAY. The room's only in Cloudflare's count (cfUsage.ts).
-// - The write guard (2026-11-25, #41): past WRITE_SHED_PCT of ROWS_DAY written (the account's, Cloudflare's count when
+// - The write guard: past WRITE_SHED_PCT of ROWS_DAY written (the account's, Cloudflare's count when
 //   the object has it, logObject.ts; else this copy's own) the log keeps only errors (`closed` till midnight UTC, as a
 //   capped day) and the optional work is refused as over the read budget (reads().shed): the phones' writes go on.
 // - Retention: 30 days (`prune`, the object's daily alarm, 5,000 rows a chunk).
@@ -64,7 +64,7 @@ export const DAY = 86_400_000;
 export const LOG_CAPS = { client: 1_000, clientErrors: 200, relay: 4_000, relayErrors: 500, all: 8_000 } as const;
 const PRUNE_CHUNK = 5_000, PRUNE_CHUNKS = 4;
 /** The caps' counts are written at most this often (or when a bucket fills, or the day turns): the requests of these
- *  minutes share one write of them (10 s till 2026-12-12: a row or three a burst, ~1k rows a day). */
+ *  minutes share one write of them (at 10 s: a row or three a burst, ~1k rows a day). */
 export const CAPS_SAVE_MS = 120_000;
 /** A fast ok `req` (st ok, info, under API_SLOW_MS, no money read `k`, no refusal) is kept 1 in REQ_SAMPLE an action,
  *  its row weighed `sw` (the report scales by it); every other `req` kept. Its rows written and read are counted before,
@@ -78,16 +78,16 @@ export const ROWS_DAY = 100_000;
 const READS_DAY = 5_000_000;
 /** Past this share of READS_DAY (the account's, every Durable Object's, as Cloudflare last said with this copy's own
  *  since; not known, this copy's own: reads()) the optional reads are refused (`budget`): the logs and their report,
- *  dumps, the places' upkeep, the health stats' scan. The phones' /api, ingest and the room never are. 2026-11-25: the
- *  account hit the Free plan's 5M at 04:00 JST and every Durable Object threw till 09:00 (agents' log scans 1.9M, the
- *  test copy's smokes 1.4M, the record 1.7M). Till 2026-12-10 each copy counted only its own (60 % here + the test's
- *  55 % = 5.75M, the bots in neither); now one account figure, the test copy yielding first (READS_SHED_PCT 60). */
+ *  dumps, the places' upkeep, the health stats' scan. The phones' /api, ingest and the room never are. Once the
+ *  account hit the Free plan's 5M at 04:00 JST and every Durable Object threw for 5 h (agents' log scans 1.9M, the
+ *  test copy's smokes 1.4M, the record 1.7M). Counted by copy, 60 % here + the test's
+ *  55 % made 5.75M (the bots in neither): so one account figure, the test copy yielding first (READS_SHED_PCT 60). */
 export const SHED_PCT = 75;
 /** Past this share of ROWS_DAY written (the account's when known: writes()) the log keeps only errors and the optional
  *  work is refused (`shed`). The account's 100k a day is shared by the test copy and the bots; DO writes fail past it. */
 export const WRITE_SHED_PCT = 80;
-/** The log's own reads a day past which its queries alone are refused (a 30-day report reads every row of the window;
- *  1M till 2026-12-10, when the account guard above became the backstop and a page stopped re-reading its window). */
+/** The log's own reads a day past which its queries alone are refused (a 30-day report reads every row of the window; the
+ *  account guard above is the backstop). */
 export const LOG_READS_MAX = 2_000_000;
 /** A query's rows at most. */
 const QUERY_MAX = 1_000;
@@ -100,13 +100,13 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS log_ev ON log (ev, id)',
   'CREATE TABLE IF NOT EXISTS batches (b TEXT PRIMARY KEY, ts INTEGER NOT NULL) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS caps (day TEXT NOT NULL, bucket TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, bucket)) WITHOUT ROWID',
-  // (2026-11-24) `backup`: the newest cron.backup's id and status and the newest good one's id, kept as each is added
+  // `backup`: the newest cron.backup's id and status and the newest good one's id, kept as each is added
   // (stats read them by a scan back through the log before: thousands of rows a call, the whole month with no backup)
   'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID'
 ];
 type BackupMeta = { good: number; st: string };
-/** The day's rows written by object (RowsWritten), and since 2026-11-24 read (`rLog`, `rStore`), on its `all` cap
- *  row (2026-11-09: a column added to a log that had none). */
+/** The day's rows written by object (RowsWritten), and read (`rLog`, `rStore`), on its `all` cap
+ *  row (a column added to a log that had none). */
 const RW_COLUMN = 'ALTER TABLE caps ADD COLUMN rw TEXT';
 type RowsWritten = { log: number; store: number; rLog: number; rStore: number };
 const NO_ROWS: RowsWritten = { log: 0, store: 0, rLog: 0, rStore: 0 };
@@ -451,7 +451,7 @@ export class LogCore {
     const since = typeof q.since === 'number' ? q.since : now - DAY, until = typeof q.until === 'number' ? q.until : now + DAY;
     // (one bound each way, the page's cursor folded in: SQLite seeks on one lower and one upper bound of the key and
     // only filters by the others, so `id >= since AND id > after` read every row from `since` on each page, a window's
-    // pages ~n²/2 rows: a 30-day dump of 31k rows read ~528k, 2026-12-10)
+    // pages ~n²/2 rows: a 30-day dump of 31k rows read ~528k)
     const lo = Math.max(since * 1000, typeof q.after === 'number' ? Math.floor(q.after) + 1 : 0);
     const hi = typeof q.before === 'number' ? Math.min(until * 1000, Math.ceil(q.before)) : until * 1000;
     const where: string[] = ['id >= ?', 'id < ?'];
@@ -518,7 +518,7 @@ export class LogCore {
     const now = this.io.now();
     this.today();
     this.tally();
-    // (one pass over the day's rows: a count each window read them again, ~2.6k rows a call; 2026-11-24)
+    // (one pass over the day's rows: a count each window read them again, ~2.6k rows a call)
     const h1 = (now - 3_600_000) * 1000, h6 = (now - 6 * 3_600_000) * 1000;
     // (over the read budget: the day's scan skipped, its counts -1; `shed` the optional work refused, reads or writes)
     const r = this.reads(), shedNow = r.shed, w = this.writes();
@@ -555,7 +555,7 @@ export class LogCore {
       rowsPct: Math.round(w.pct),
       wshed: w.shed,
       // and read: this copy's own (the log's and the record's), and the share of READS_DAY the account's (every object's,
-      // the test copy's and the agents' scans too: the 11-25 outage's kind; reads(), else this copy's own) as the alert's
+      // the test copy's and the agents' scans too: the 5M outage's kind; reads(), else this copy's own) as the alert's
       readLog: this.rw.rLog,
       readStore: this.rw.rStore,
       rowsRead: this.rw.rLog + this.rw.rStore,

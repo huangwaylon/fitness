@@ -1,6 +1,6 @@
 // The snapshot cache's IndexedDB read (cache.ts) begun at the app's start: hooks.client.ts imports this as the entry's
 // modules evaluate (a paired phone, not a bare page), before the root layout's chunks run and AppShell mounts, so the
-// read (perf.boot `data`: p50 242 / p95 609 ms on the phones, 11-24) overlaps the rest of the JS's evaluation and the
+// read (perf.boot `data`: p50 242 / p95 609 ms on the phones) overlaps the rest of the JS's evaluation and the
 // hydration. cache.ts's loadCache takes it once (`takeEarly`): its records, and its connection kept as cache.ts's own.
 // Any failure here resolves null and loadCache reads as before (and reports the storage problem). Handed over on the
 // window (`__islandCache`), not by an import: cache.ts is first-load, this file isn't (no first-load bytes).
@@ -61,7 +61,7 @@ export function watchLaunchSw(sw: ServiceWorkerContainer | undefined = globalThi
 /**
  * The relay's connection begun at the app's start (`<link rel=preconnect>`: its name's lookup, TCP and TLS), so the
  * opening's snapshot (sync/cache.ts, ~1 s in) finds one ready: the record is another origin than the page's, and its
- * first request paid for both (perf review 11-29: a cold phone's first call 6.9 s, the relay's own 25 ms). Anonymous, as
+ * first request paid for both (a cold phone's first call 6.9 s, the relay's own 25 ms). Anonymous, as
  * the record's requests are (no credentials: transport.ts). Not under automation: no test opens a socket to the relay.
  */
 export function preconnect(href: string, doc: Document | undefined = globalThis.document, nav: Navigator | undefined = globalThis.navigator): void {

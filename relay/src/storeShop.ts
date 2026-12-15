@@ -81,7 +81,7 @@ export class StoreShop {
       if (this.b.known(id)) return { ok: true, duplicate: true };
       this.ledgerReady(who);
       const before = this.ledger.read(who, ['hp'])!.h;
-      // (never past 0: a floored one's undo, another of −v, would mint the difference: LM-02; the balance said)
+      // (never past 0: a floored one's undo, another of −v, would mint the difference; the balance said)
       if (before + (data.v as number) < 0) return { ok: false, error: 'bad_request', detail: 'below 0', h: before };
       const at = this.b.nextAt(), json = JSON.stringify(data);
       this.b.put(id, at, who, 'shop_adjust', json, null, null);
@@ -257,7 +257,7 @@ export class StoreShop {
       if (!chains[who]?.ok) drift.push({ who, part: 'chain', stored: l.h, fold: 0, keys: [] });
       // (the rows' fold, while they're kept: the pieces, the games, the totals; never the かいがら, which a floor at 0, a
       // walletset or a give-back after a sale may leave apart from the rows' sum. The pocket each kind between the fold and
-      // the fold with no give-back taken: a give-back after a sale floors at 0 (owes nothing: the user, 2026-11-24) and a
+      // the fold with no give-back taken: a give-back after a sale floors at 0 (owes nothing) and a
       // later day's catch adds on top, while the fold nets every day; the tallies are slots, so when it fell is gone)
       if (this.ledgerOnly()) continue;
       const hi = new Map<string, number>(), f = this.ledgerFold(who, hi);

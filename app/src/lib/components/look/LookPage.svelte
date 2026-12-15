@@ -154,7 +154,7 @@
       document.removeEventListener('visibilitychange', hide);
       untrack(() => {
         commit();
-        // left with a change since the level opened: say so, with とりけす (what was worn then, sent again)
+        // left with a change since the level opened: say so, with 取り消す (what was worn then, sent again)
         if (!same(draft, opened.look)) {
           undoBanner(t('look.changed'), { ok: true, undo: () => restoreLook(opened.look, opened.villager).ok });
         }
@@ -162,7 +162,7 @@
     };
   });
 
-  // ---- コーデ: ＋ ほぞん, the action card's なまえ / けす, and the name sheet (a small sheet over the level)
+  // ---- コーデ: ＋ 保存, the action card's 名前 / 削除, and the name sheet (a small sheet over the level)
   let card = $state<'save' | 'rename' | 'confirm' | 'nick' | null>(null);
   let cardOpen = $state(false);
   let cardName = $state('');

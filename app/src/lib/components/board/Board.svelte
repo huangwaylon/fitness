@@ -4,7 +4,7 @@
   // then the board opens (BoardView): on the 3D island the camera dollies to its face, else a sheet. Its face shows the
   // posts (face.ts, drawn on a canvas: on the 3D board its texture, through world.three.attach when the 3D island has
   // it). A 「！」 over it: someone else wrote since I last looked (NH's, the bite's model hopping: things3 emit 'bang'
-  // held while there are). The bird perches on top, by day and by night. No DOM on the island (R4 step 7): its model,
+  // held while there are). The bird perches on top, by day and by night. No DOM on the island: its model,
   // the 「！」 and the bird are things3 things, its tap areas Tap3 (the canvas router's); BoardView is the overlay.
   import { onMount, untrack } from 'svelte';
   import { useWorld } from '../island/camera.svelte.ts';

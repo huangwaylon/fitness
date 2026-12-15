@@ -5,7 +5,7 @@ import { isShellOf } from './caches.ts';
 
 /** A launch online reads the network's page in the background, this long at most (ms from the fetch event), only to
  *  learn whether this build is still the deployed one (FRESH_KEY; perf.boot `shell`); the page is this version's cached
- *  shell at once, whatever it says. Till the launch round 11-23 the answer waited on it up to 400 ms (RACE_MS), which
+ *  shell at once, whatever it says. Waiting on it (up to 400 ms, RACE_MS) was what
  *  every launch on a slow network or lie-fi paid for a label: a deploy is learnt by the browser's worker update check
  *  and Kit's version check, and taken at a safe moment (ui-state/update.svelte.ts). */
 export const CHECK_MS = 10_000;
@@ -18,9 +18,8 @@ export const FRESH_KEY = '__fresh';
 /** What a launch learnt of the deployed build, its page always this version's cached shell: `new` the network's page
  *  another build's (taken at the next safe moment: ui-state/update.svelte.ts); `same` the network's page this build's (confirmed);
  *  `skip` confirmed within FRESH_MS (no check); `cache` the network late (CHECK_MS), failed or offline.
- *  Till the launch review 11-21 a newer build's page in time booted (`net`) under this worker, which missed its own
- *  cache for each of the new build's chunks while the new worker installed: 48 % of launches, shown 2,343 vs 1,695 ms
- *  (no phone has said `net` since 11-25). */
+ *  A newer build's page booted (`net`) under this worker would miss its own
+ *  cache for each of the new build's chunks while the new worker installed: 48 % of launches, shown 2,343 vs 1,695 ms. */
 type ShellFrom = 'new' | 'same' | 'skip' | 'cache';
 
 /** Whether a navigation's network answer is a page of ours: HTML, our origin, and either the page or the SPA
@@ -43,7 +42,7 @@ export async function checkShell(net: Promise<Response | null | undefined> | nul
   if (!net) return { from: 'cache', ms: 0 };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((r) => (timer = setTimeout(r, Math.max(0, checkMs - (now() - t0)), null)));
-  // (the whole body: a page whose headers came but whose body never does is `cache` at CHECK_MS, review 11-14 #1)
+  // (the whole body: a page whose headers came but whose body never does is `cache` at CHECK_MS)
   const read = net.then(async (r) => {
     if (!r) return null;
     if (!bootable(r)) return void r.body?.cancel().catch(() => {}), null;
@@ -102,7 +101,7 @@ export function marked({ res, from, ms }: Raced, at?: { t0: number; cold: boolea
  *  Pages sends the models brotli'd, with none), else 0 (never a copy of the body read for it); the last `keep`. The
  *  navigation preload isn't one (the browser's). */
 /** A worker's fetch during a launch this big or more is named in perf.boot (`swBig`): what competed with the launch
- *  (the phones' first launches after a deploy fetched 465-820 KB in one request, 11-23..24, unexplained). */
+ *  (the phones' first launches after a deploy fetched 465-820 KB in one request, unexplained). */
 export const BIG_FETCH = 64 * 1024;
 /** A fetched URL as a log token (contract/log.ts isToken): its path's last two parts, a hash-like run (12+ letters and
  *  digits) as `h`, other characters as `_`, the last 40. */

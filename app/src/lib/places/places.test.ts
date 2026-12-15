@@ -154,7 +154,7 @@ describe('the hours', () => {
     expect(rows[5].spans).toEqual(['11:00–15:00', '17:30–21:00', '18:00–翌2:00']);
     expect(rows[6].spans).toEqual([]);
     expect(weekRows([{ d: 0, o: 0, c: 10080 }]).every((r) => r.spans[0] === '24時間')).toBe(true);
-    // in English (R9c TR-L1)
+    // in English
     expect(weekRows([{ d: 6, o: 1080, c: 1560 }], 'en')[5].spans).toEqual(['18:00–2:00+1']);
     expect(weekRows([{ d: 0, o: 0, c: 10080 }], 'en')[0].spans).toEqual(['24 h']);
   });
@@ -206,7 +206,7 @@ describe('the search', () => {
     place({ name: '喫茶ランプ', cat: 'カフェ', sub: '喫茶店', hours: null, note: 'ラーメンの後に', lat: 35.663, lng: 139.702, added: NOW / 1000 - 3600 }),
     place({ name: '高尾山', cat: '自然・登山', sub: '山', addr: '東京都八王子市高尾町', lat: 35.625, lng: 139.243 })
   ];
-  // (the hours are the details' only: the relay's payload has none since 2026-11-24)
+  // (the hours are the details' only: the relay's payload has none)
   const ix = buildIndex(rows, detTables(Object.fromEntries(rows.map((p) => [p.id, { at: NOW / 1000, hours: p.hours ?? null }]))).facets);
   const ctx: Ctx = { now: NOW, me: null, view: [139.70, 35.66], sort: 'near' };
   const names = (chips: Chip[], text = '', c: Partial<Ctx> = {}) => search(ix, chips, text, { ...ctx, ...c }).list.map((i) => ix.entries[i].p.name);

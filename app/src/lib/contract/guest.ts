@@ -1,8 +1,8 @@
 // The guest (docs/design.md "The guest", docs/backend.md#the-guest): a third key, KEY_C, who plays the same app as the
-// members (the user, 2026-11-24). One rule applies to that key alone, kept by the record (relay/src/store.ts: what it
+// members (the user's call). One rule applies to that key alone, kept by the record (relay/src/store.ts: what it
 // accepts from the guest and what its snapshot leaves out) and the demo (`?demo&as=G`): it never sees the members'
 // bodies (weight, body fat, BMI, lean mass, the InBody sheets and the からだ goals), nor writes a からだ goal; and the
-// couple's shared money (every `fin_*` type, contract/finance.ts: 2026-11-28) is never the guest's to read or write at
+// couple's shared money (every `fin_*` type, contract/finance.ts) is never the guest's to read or write at
 // all (the relay's gate refuses it before the record parses: relay/src/storeRoute.ts finGate). Every other rule is
 // everyone's alike (its ベル: a wallet that earns none, having no Health data: model/bells.ts). Pure.
 import { GOAL_FROM_KEY, isActivityMetric, isPersonId, PROFILE_PREF_KEYS, type EventRow, type SnapshotRows } from './api.ts';

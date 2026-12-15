@@ -324,7 +324,7 @@ describe('food_custom', () => {
     // without one, nothing changes
     expect(recipeSnap({ ...r, it: [{ g: 150, f: RICE }] }).sv).toBeUndefined();
     // a light one with no weight too: by the serving until it is weighed (by weight its values would spread over the
-    // oats' 45 g alone, the dish's grams then meaning something else: review 11/20); its nominal 100 g never counted
+    // oats' 45 g alone, the dish's grams then meaning something else); its nominal 100 g never counted
     const kombu = customSnap({ id: 'mkombu01', n: 'しおこんぶ', u: 'ひとつまみ', k: 10, p: 0.8, fa: 0, c: 1.9, s: 1 });
     const oats = { g: 45, f: { ...RICE, id: 'mext:01004', k: 350 } };
     const mix = { id: 'cabcdef3', n: '朝のオート', sv: 2, it: [oats, { g: 100, f: kombu }] };

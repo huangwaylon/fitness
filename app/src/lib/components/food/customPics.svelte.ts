@@ -4,7 +4,7 @@
 // deleted food or picture is gone from here, so its rows fall back to the tile. The photo cache (service worker:
 // OWN_PHOTO_CACHE) is pruned to what a live food names. A photo just made (FoodCustom's) is drawn from its bytes at once
 // and waits in OWN_PHOTO_PENDING (offline too: the service worker serves it) till `POST /img` takes it (sync/picQueue.ts;
-// drainPhotos: at its ほぞん, as ごはん opens, back online), then moves to the cache.
+// drainPhotos: at its 保存, as ごはん opens, back online), then moves to the cache.
 import { picQueue } from '#lib/sync/picQueue.ts';
 import { primeCell } from '#lib/food/cells.ts';
 import { OWN_PHOTO_CACHE, OWN_PHOTO_PENDING } from '../../../service-worker/paths.ts';

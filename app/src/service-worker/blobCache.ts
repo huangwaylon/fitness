@@ -6,7 +6,7 @@
 // artN ~500). A store answers the calls a Cache would (match, put, delete, keys: what onUse and bounded.ts ask), by
 // URL (content-keyed already: `?v=` hashes, hashed names), each file a Blob with its type and status. The reads asked in
 // the same task share a transaction (a launch's ~70 models at once), never one read of everything (a bulk read measured
-// worse: world3d's texture read-ahead, 11-23). A store's database can't be had (private mode, an error): every match
+// worse: world3d's texture read-ahead). A store's database can't be had (private mode, an error): every match
 // a miss, every put dropped, so the file comes from the network as before a cache.
 
 /** The calls a bounded store makes of its cache (bounded.ts), a Cache's or a BlobCache's. */
@@ -107,7 +107,7 @@ export function blobCache(store: StoreName): FileStore {
       const d = await open();
       let ok = false;
       try {
-        // (no store at all (it wouldn't open): not kept either, review X-07)
+        // (no store at all (it wouldn't open): not kept either)
         const t = d!.transaction(store, 'readwrite');
         t.objectStore(store).put(row, keyOf(req));
         ok = await done(t);
@@ -115,7 +115,7 @@ export function blobCache(store: StoreName): FileStore {
         /* (refused at once: as a failed transaction) */
       }
       // (full, unavailable: fetched again next time; said, so the caller counts it (swallow:sw.put) and marks no bytes
-      // as kept (bounded.ts used): it resolved as stored before, review T3-07)
+      // as kept (bounded.ts used): it resolved as stored before)
       if (!ok) throw new Error(`blobCache ${store}: not kept`);
     },
     async delete(req) {

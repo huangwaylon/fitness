@@ -147,7 +147,7 @@ describe('the catalog', () => {
   });
 });
 
-// Kalori's estimates (86 % of its rows) under the published foods off their shop (review 11/19: 味噌汁 494 kcal, バナナ
+// Kalori's estimates (86 % of its rows) under the published foods off their shop (味噌汁 494 kcal, バナナ
 // 344, 餃子 1,400, ミックスナッツ 1,500 ranked #1–5 on the generic word)
 describe('a chain menu’s estimates', () => {
   const meta = (source: string, secondary = false) => ({ file: `${source}.json`, source, badge: source, secondary, lazy: secondary });

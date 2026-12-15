@@ -30,7 +30,7 @@
 //   home straight from the hotel (A goes by the ski area).
 // - The way home: a maybe dinner near 米沢 (on the route): the chat's Maps link resolves (2026-11-20) to かまくら村,
 //   米沢市小野川町; YONEZAWA is its place (the FID from the link's ftid).
-// - The nickname ちーちゃん (en Chi-chan) is in, the user's call (2026-11-20). Not in the repo (it is public), nor the trip
+// - The nickname ちーちゃん (en Chi-chan) is in, the user's call. Not in the repo (it is public), nor the trip
 //   note: her full name and home address, her mother's name, the Walica link, Instagram links.
 // - Still open: the dinners (incl. 米沢), the boards, night skiing on day 2 (and whether it needs its own pass), day 3 A
 //   or B, the trains to 宇都宮, ETC (うめ's card, untried).

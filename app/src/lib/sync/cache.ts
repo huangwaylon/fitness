@@ -125,7 +125,7 @@ function open(): Promise<IDBDatabase | null> {
 /** The connection open() handed out last (a close of an older one leaves a newer one alone). */
 let current: IDBDatabase | null = null;
 /** A connection as this module's: closed for a newer version's page, or by the browser itself (WebKit's storage
- *  process lost while the app was away: every request on it fails after; R9c M10): the next read opens it again, not
+ *  process lost while the app was away: every request on it fails after): the next read opens it again, not
  *  this closed one. */
 function keep(d: IDBDatabase): IDBDatabase {
   current = d;
@@ -225,7 +225,7 @@ export function loadCache(): Promise<SnapshotCache | null> {
       }
     } catch {
       // No IndexedDB (or it failed): start empty, kept in memory; counted (a phone whose read fails each launch fetched
-      // the full snapshot each launch, silently: review O-02)
+      // the full snapshot each launch, silently)
       swallowed('cache.read');
     }
     if (mem === undefined) { // a save or clear while loading wins
@@ -472,7 +472,7 @@ type SnapshotOk = Extract<SnapshotReply, { ok: true }>;
  * whole. A record from before paging answers every row at once (no `next`). `fseq`: the stored field's `seq` the cache
  * holds (0: none), so the relay sends the field whenever it's another, whatever `since` says (a cache from before the
  * field was served, 2026-11-25: its `since` past the field's last change, it never heard of it). `rev`: the cache's
- * epoch, said with `since` (2026-12-10): a relay in another answers the head alone, no rows read, and this fetches
+ * epoch, said with `since`: a relay in another answers the head alone, no rows read, and this fetches
  * everything (fetchAndMerge's `stale`).
  */
 async function fetchPages(since: string | null, fseq = 0, rev?: string): Promise<ApiResult<SnapshotOk & { whole: boolean }>> {

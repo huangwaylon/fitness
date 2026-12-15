@@ -24,7 +24,7 @@ const view = (balance: number, viewer = 'A') =>
   ({ viewer, me: 'A', wallet: { balance, today: 0, people: { A: { balance, today: 0 }, B: { balance: 999, today: 0 } } } }) as unknown as WeekView;
 
 
-/** This phone as `me` (its model empty): setGoal sets only my own goals (the user, 2026-11-24). */
+/** This phone as `me` (its model empty): setGoal sets only my own goals. */
 async function as(me: 'A' | 'B' | 'G') {
   const { reduce } = await import('#lib/model/state.ts');
   week.model = { state: reduce({ metrics: [], events: [] }), me, now: Date.parse('2026-11-18T12:00:00.000Z') } as unknown as typeof week.model;

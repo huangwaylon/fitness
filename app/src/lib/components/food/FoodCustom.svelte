@@ -17,19 +17,19 @@
     draft: CustomDraft;
     /** Someone else's: who made it (shown), copied instead of removed. */
     owner?: { who: Who; name: string; villager: string | null } | null;
-    /** A saved custom food of mine (けす), not a new one. */
+    /** A saved custom food of mine (削除), not a new one. */
     saved?: boolean;
     /** Deleted since it was opened: shown only, with a note. */
     gone?: boolean;
-    /** Nothing changed since it was saved: ほぞん waits. */
+    /** Nothing changed since it was saved: 保存 waits. */
     clean?: boolean;
     onsave?: () => void;
     onremove?: () => void;
     oncopy?: () => void;
     onlog?: () => void;
-    /** A new one from a meal: its save logs one serving too (ほぞんして ついか). */
+    /** A new one from a meal: its save logs one serving too (保存して追加). */
     andLog?: boolean;
-    /** A quick entry (クイック), not a food: kcal and what is known, logged (ついか), nothing saved. */
+    /** A quick entry (クイック), not a food: kcal and what is known, logged (追加), nothing saved. */
     quick?: boolean;
     /** The product's barcode a new one keeps (the next scan of it finds it). */
     jan?: string;
@@ -44,7 +44,7 @@
   const ro = $derived(gone);
   const bad = $derived(quick ? quickErrors(draft) : customErrors(draft));
   const ok = $derived(bad.size === 0 && !clean);
-  /** A field shows as wrong once something is typed in it that doesn't read (ほぞん waits for the name and kcal). */
+  /** A field shows as wrong once something is typed in it that doesn't read (保存 waits for the name and kcal). */
   const wrong = (k: keyof CustomDraft) => bad.has(k) && draft[k].trim() !== '';
   const NUTS = CUSTOM_NUTS;
   /** Salty by the gram (its name) and 塩分 left blank: the gentle ask under the nutrients. */

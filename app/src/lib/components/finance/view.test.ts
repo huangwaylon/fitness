@@ -1,4 +1,4 @@
-// お金's screens' pure logic (components/finance/view.ts, template.ts): the people as the old app named them, a row's title and
+// お金's screens' pure logic (components/finance/view.ts, template.ts): the people as named for the viewer, a row's title and
 // meta, the labels, the split control's transitions and what it saves, the template drafts in and out, the
 // donut's slices, and the entries' identity kept across folds.
 import { describe, expect, it } from 'vitest';

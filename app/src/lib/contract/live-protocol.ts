@@ -14,7 +14,7 @@ import { tentOpOf, type TentOp } from './tent.ts';
 import { OBJ_ID, TOKEN, WORLD_X, WORLD_Z, layoutOpOf, scopeMayWrite, type LayoutOp } from './layout.ts';
 
 export const LIVE_V = 3;
-/** @public (sync/live.ts, relay/) The protocol's revision within LIVE_V (2026-11-22): bumped with every change of this
+/** @public (sync/live.ts, relay/) The protocol's revision within LIVE_V: bumped with every change of this
  *  file's code (compat.test.ts holds each revision's fingerprint and its note), said in the hello (`pr`) and passed on to
  *  the others (`ver`), so a page on an older revision can tell its person to update. A page reads what it can of a newer
  *  revision's messages (intentOf `lax`): an unknown place is "inside somewhere", a point past its extent clamped. */
@@ -27,7 +27,7 @@ export type LiveV = (typeof LIVE_VS)[number];
 /** Anything longer is dropped unread by both sides (but a `replay`, the relay's day in one message: REPLAY_BYTES). */
 export const MAX_BYTES = 256;
 /** A message from the room at most (its replay apart): an intent of MAX_BYTES relayed, `who` and `t` added (~28 chars;
- *  12-12: a walk at its largest relayed was 257 and its partner dropped it). @public (sync/live.ts) */
+ *  a walk at its largest relayed was 257 and its partner dropped it). @public (sync/live.ts) */
 export const SERVER_BYTES = MAX_BYTES + 48;
 /** A `replay` message (relay → client): today's world in as few messages as this allows. @public (relay/, sync/live.ts) */
 export const REPLAY_BYTES = 16_000;
@@ -89,7 +89,7 @@ export type Intent =
   /** A villager's walk: to `to`; with `from`, `via` (the waypoints between, ≤ VIA_MAX), `s` (when it set off, the
    *  relay's clock) and `ms` (how long it takes; 0: put there), the partner's phone plays the very same walk at the same
    *  time (docs/backend.md#shared-world "Villagers"), facing `f` at the end; its end (`s` + `ms`) is when it sits, on a
-   *  seat there (of two on one, the earlier keeps it: island/sitting.ts yieldsSeat). `b` (2026-12-11): the walk pushes
+   *  seat there (of two on one, the earlier keeps it: island/sitting.ts yieldsSeat). `b`: the walk pushes
    *  that snowball (BALL_ID) ahead of it (world/snowball.ts: the partner's phone rolls it along the same walk). */
   | { kind: 'walk'; to: Target; at?: number; from?: Pt; via?: Pt[]; s?: number; ms?: number; f?: Face; b?: string }
   | { kind: 'act'; act: Act; id?: string; at?: number; pt?: Pt }
@@ -265,11 +265,11 @@ const SONG = /^[a-z0-9-]{1,32}$/;
 /** A decor op on the wire: the island's decorations (no scope, contract/decor.ts), a home's room (`sc` t, u, v,
  *  contract/tent.ts) or the island's layout (`sc` o, c, r, h, contract/layout.ts), checked as it's relayed by the
  *  record's own parsers (decorOpOf, tentOpOf, layoutOpOf: never a hand copy of their rules, which drifted: an outdoor
- *  op's table top `on` was dropped on the wire, 2026-12-10). */
+ *  op's table top `on` was dropped on the wire). */
 type DecorWire = (DecorOp & { sc?: undefined }) | TentOp | LayoutOp;
 
 /**
- * The heartbeat (2026-11-05): a fixed message and its fixed answer, which the room's runtime answers by itself without
+ * The heartbeat: a fixed message and its fixed answer, which the room's runtime answers by itself without
  * waking the room (Durable Objects' setWebSocketAutoResponse matches the request exactly), so a quiet socket's liveness
  * probe costs no duration. Liveness only: the relay's clock is the timed `ping`'s. A room that answers it says so in its
  * welcome (`hb`). @public (relay/, sync/live.ts)
@@ -283,13 +283,13 @@ export const HB_PONG = '{"v":3,"kind":"hb","t":0}';
  *  `build`, left out). An intent's `c` (this phone's sequence number, increasing
  *  through the day) asks for an `ack`, and makes a resend of it (after a reconnect) the same intent, not a second. */
 export type ClientMsg =
-  /** `beat` (2026-11-05): this phone sends something, the heartbeat at least, whenever it has sent nothing for 20 s, so
+  /** `beat`: this phone sends something, the heartbeat at least, whenever it has sent nothing for 20 s, so
    *  the room may take SILENT_MS' silence (45 s) for a ghost (relay/src/room.ts sweepSilent).
-   *  `dev` (2026-11-09): this device's id (sync/live.ts deviceId), so a hello replaces only this device's earlier socket,
+   *  `dev`: this device's id (sync/live.ts deviceId), so a hello replaces only this device's earlier socket,
    *  not the person's other devices' (one without it replaces only the others without it: the phones before it).
-   *  `sg` (2026-11-18): the すごろく game this phone holds and how many of its moves (`n`): the room replays that game
+   *  `sg`: the すごろく game this phone holds and how many of its moves (`n`): the room replays that game
    *  from move `n` (and its end) whatever `since` says (a game crosses Tokyo midnight, `since` doesn't).
-   *  `b`, `pr`, `sv` (2026-11-22): this page's build (`2026-11-22.ab12cd3`), protocol revision (LIVE_REV) and seat
+   *  `b`, `pr`, `sv`: this page's build (`2026-11-22.ab12cd3`), protocol revision (LIVE_REV) and seat
    *  tables' version (villager3d/seats3d.ts): the room logs them and tells the others (`ver`). */
   | { v: LiveV; kind: 'hello'; key: string; since?: number; beat?: true; dev?: string; sg?: SgAt } & PageVer
   | { v: LiveV; kind: 'ping'; c: number }
@@ -325,25 +325,25 @@ export type Relayed = Intent & { v: LiveV; who: Who; t: number };
 /** Relay → client. `ack`: my intent `c` reached the room at `t` (`ok` false: refused, a claim already made, a nest too
  *  soon, a walk older than one it holds). `replay`: today's world since the hello's `since`, in the room's order. */
 export type ServerMsg =
-  /** `peer`: a member's partner is here (the guest's: either member). `here`: everyone else who is. `gone`
-   *  (2026-11): when the room last saw each person's last socket close, on its clock, for those not here (mine:
+  /** `peer`: a member's partner is here (the guest's: either member). `here`: everyone else who is. `gone`:
+   *  when the room last saw each person's last socket close, on its clock, for those not here (mine:
    *  my previous one's): one gone quiet inside a room is out of it a while after (store/where.svelte.ts). `mine`
-   *  (2026-11-09, to a hello with `dev`): another device of mine is here (it hears my layout ops; a `presence` of my
+   *  (to a hello with `dev`): another device of mine is here (it hears my layout ops; a `presence` of my
    *  own `who` says when that changes). */
   | { v: LiveV; kind: 'welcome'; me: Who; peer: boolean; t: number; rec?: RecordMark; here?: Who[]; gone?: Gone; hb?: true; mine?: true }
   | { v: LiveV; kind: 'pong'; c: number; t: number }
   /** The heartbeat's answer (HB_PONG: `t` 0, the runtime's fixed reply, never a clock). */
   | { v: LiveV; kind: 'hb'; t: number }
   | { v: LiveV; kind: 'ack'; c: number; t: number; ok: boolean }
-  /** My numbered intent `c` came over the room's rate limit (2026-11-05): dropped, neither relayed nor kept; send it
+  /** My numbered intent `c` came over the room's rate limit: dropped, neither relayed nor kept; send it
    *  again later. Its own kind, so a phone that doesn't know it ignores it and keeps the intent for its next resend. */
   | { v: LiveV; kind: 'busy'; c: number; t: number }
   | { v: LiveV; kind: 'replay'; es: Relayed[]; t: number }
-  /** `re` (2026-11-22, with `on`): `who` said hello again while the room still held a socket of theirs (a phone back
+  /** `re` (with `on`): `who` said hello again while the room still held a socket of theirs (a phone back
    *  on another network, a relaunch with a new tab id, another device): nothing changes in who's here, but they have
    *  nothing of mine; a page tells them where it is again (sync/live.ts onRejoin). */
   | { v: LiveV; kind: 'presence'; who: Who; on: boolean; t: number; re?: true }
-  /** (2026-11-22) What `who`'s page is (PageVer): after the welcome, of each one here, and of each who says hello. A
+  /** What `who`'s page is (PageVer): after the welcome, of each one here, and of each who says hello. A
    *  page from before it reads no such kind (dropped). */
   | ({ v: LiveV; kind: 'ver'; who: Who; t: number } & PageVer)
   | ({ v: LiveV; kind: 'changed'; t: number } & Notice)
@@ -410,10 +410,10 @@ export interface Notice {
   who: Who;
   at: string;
   rev: string;
-  /** (2026-11-09) The writing page's session id (the /api body's `sid`): that page skips its own change, the writer's
+  /** The writing page's session id (the /api body's `sid`): that page skips its own change, the writer's
    *  other devices fetch it. */
   sid?: string;
-  /** (r3 L9) Every event of the write is one the island doesn't draw (CALM_EVENTS): a phone fetches a run of them
+  /** Every event of the write is one the island doesn't draw (CALM_EVENTS): a phone fetches a run of them
    *  once it pauses, not one fetch an event (a partner's meal log: 12 snapshots in 80 s). */
   calm?: true;
 }
@@ -518,7 +518,7 @@ function decorWire(o: Obj): DecorWire | null {
 export const scopeMaySend = (who: Who, sc: string | undefined, id: string): boolean => scopeMayWrite(who, { sc, id });
 
 /** Whether `who` may pick up this thing (`pick`'s id): a goal tree's fruit (`fr:<person>:<fruit>`) its owner alone
- *  (2026-11-16: credited to the tree's owner, contract/pocket.ts GOAL_GOODS), a snowboy's large snowflake
+ *  (credited to the tree's owner, contract/pocket.ts GOAL_GOODS), a snowboy's large snowflake
  *  (`sf:<person>:<b|t>`, the day's one for building, the day's one for talking: contract/snow.ts) its person alone,
  *  anything else anyone. The room refuses the rest. @public (relay/, island/FruitTree.svelte) */
 export const pickMaySend = (who: Who, id: string): boolean => {
@@ -548,7 +548,7 @@ function laxOf(o: Obj, x: readonly [number, number], z: readonly [number, number
 
 /** The intent in `o`, rebuilt from its known fields only (anything extra is dropped), or null. `lax` (a relayed one, as
  *  a page reads it: parseServer): what a newer build may send this one can't check is read as well as it can be, not
- *  dropped whole (2026-11-22: a widened extent or a new place dropped the whole `tent`, its villager left where it was
+ *  dropped whole (a widened extent or a new place would drop the whole `tent`, its villager left where it was
  *  last heard): a `tent` in a place it doesn't know is inside somewhere (`sc` `x`), a point past its extent clamped, a
  *  walk's length held within WALK_MS_MAX, an optional field it can't read (a facing, a seat, a phase's shadow) left out.
  *  The relay is strict (parseClient): it deploys first, and never relays what it can't check. */

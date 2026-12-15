@@ -1,4 +1,4 @@
-// Recurring costs (finance/recurring.ts, ported from the shared-expense app's recurring tests): the instance id and its
+// Recurring costs (finance/recurring.ts): the instance id and its
 // draft, what a month says about each template (scheduled, recorded while live, a deleted one to record again, the draft), the one-tap record
 // with the payer's default, retiring through `to`.
 import { describe, expect, it } from 'vitest';

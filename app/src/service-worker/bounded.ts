@@ -6,13 +6,13 @@
 // lost write costs only some files' last use, never a file kept past the bound for good.
 // A use resolves once it is marked in memory, not at the write: a fetch event waiting on the write held the worker
 // busy for TIDY_MS after its last fetch, and a deploy's new worker activates only once the old one is idle (its
-// skipWaiting waits for the events in flight): a launch's reload came ~2 s late, under the player (launch 2026-11-14).
+// skipWaiting waits for the events in flight): a launch's reload came ~2 s late, under the player.
 import type { RoomIndex } from './evict.ts';
 import type { FileStore } from './blobCache.ts';
 
 /** The index written and the bound applied this long after the first use of a burst (ms). */
 export const TIDY_MS = 2000;
-/** At most this many files let go a write, the rest at the next ones: a lowered bound (the room's count, 2026-11-21:
+/** At most this many files let go a write, the rest at the next ones: a lowered bound (the room's count:
  *  ~600 files a phone) never puts hundreds of deletes in one launch's way, its cache reads queued behind them. */
 export const EVICT_MAX = 150;
 

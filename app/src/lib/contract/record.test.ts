@@ -102,7 +102,7 @@ describe('validEventData: each type\'s shape', () => {
     expect(ok('harvest', { week: 'Wednesday' })).toBe(false);
     expect(ok('find', { kind: 'fish', id: 'koi' })).toBe(true);
     expect(ok('find', { kind: 'gold', id: 'koi' })).toBe(false);
-    // no other key (R9c CT-L1: kept for good otherwise)
+    // no other key (kept for good otherwise)
     expect(ok('spend', { spendId: 's1', item: 'snack', bells: 40, x: 1 })).toBe(false);
     expect(ok('spend_void', { spendId: 's1', x: 1 })).toBe(false);
     expect(ok('harvest', { week: '2026-11-04', x: 1 })).toBe(false);
@@ -154,7 +154,7 @@ describe('validEventData: each type\'s shape', () => {
     expect(ok('pref', { key: 'stepsGoal', value: 9000, day: 'today' })).toBe(false);
     expect(ok('pref', { key: 'goalWeight', value: 60, day: '2026-11-05' })).toBe(false); // a latest-only goal has no day
     expect(ok('pref', { key: 'locale', value: 'ja', day: '2026-11-05' })).toBe(false);
-    // a value the phones wouldn't read (prefTaken) never stored: it would hold no slot (R9c CT-L1)
+    // a value the phones wouldn't read (prefTaken) never stored: it would hold no slot
     expect(ok('pref', { key: 'locale', value: 'fr' })).toBe(false);
     expect(ok('pref', { key: 'villagerName', value: 'x'.repeat(21) })).toBe(false);
     expect(ok('pref', { key: 'villagerName', value: 'うめ' })).toBe(true);

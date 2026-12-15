@@ -1,4 +1,4 @@
-// The island sheet's お金 source (island.svelte.ts): its writes carry their base (LM-04), and an op the record refused
+// The island sheet's お金 source (island.svelte.ts): its writes carry their base, and an op the record refused
 // says why in お金's words: changed on the other phone (stale), else the plain failure.
 import { describe, expect, it, vi } from 'vitest';
 

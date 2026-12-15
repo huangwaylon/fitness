@@ -159,7 +159,7 @@ describe('お金の管理 (desk): a batch sent', () => {
     await s.load();
     expect(await s.send(edit(e('a'), e('a', { desc: '夕飯  2人' })))).toEqual({ ok: true });
     const sent = h.calls.find((c) => c.action === 'events')!;
-    // (with the entry it was made over: the record refuses it stale if that moved, LM-04)
+    // (with the entry it was made over: the record refuses it stale if that moved)
     expect(sent.body.events).toEqual([{ id: 'dke1-0', type: 'fin_e', data: e('a', { desc: '夕飯 2人' }), group: 'dke1', base: e('a') }]);
     expect(s.current('fin_e', 'a')?.desc).toBe('夕飯 2人');
     expect(s.unsent).toEqual([]);

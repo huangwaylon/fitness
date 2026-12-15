@@ -89,7 +89,7 @@ export function boardPosts(entries: Iterable<BoardEntry>): Post[] {
 
 /**
  * Whether `who` may write this op, given the post it changes as held (null: none): a new post anyone (the guest too);
- * an edit only its author; a removal anyone (everyone tidies the board, the guest as the members: 2026-11-06).
+ * an edit only its author; a removal anyone (everyone tidies the board, the guest as the members).
  */
 export function boardMayWrite(who: Who, op: BoardOp, held: BoardEntry | null): boolean {
   if (!held || held.rm || op.rm) return true;

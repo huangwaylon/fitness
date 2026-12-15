@@ -1,4 +1,4 @@
-// The guest's rules (contract/guest.ts, docs/backend.md#the-guest, 2026-11-24): everything a member writes but a からだ
+// The guest's rules (contract/guest.ts, docs/backend.md#the-guest): everything a member writes but a からだ
 // goal and the shared money; every row but the body data (the からだ rows, the InBody sheets, the からだ goals) and the
 // money's.
 import { describe, expect, it } from 'vitest';

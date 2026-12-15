@@ -10,7 +10,7 @@ export function photoFallback(img: HTMLImageElement): () => void {
   let kept: string | null = null;
   const swap = () => {
     // (by the attribute: a second photo failing on the same <img>, the src changed in place after the icon, swaps too;
-    // R9c UI-L1: it showed WebKit's "?")
+    // else WebKit's "?" showed)
     if (img.getAttribute('src') === ICON) return;
     kept ??= img.style.cssText;
     const w = img.getAttribute('width'), h = img.getAttribute('height');

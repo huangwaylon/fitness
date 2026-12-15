@@ -23,11 +23,11 @@ export function lruEvict(keys: readonly string[]): string[] {
 export const staleUse = (keys: readonly string[], url: string): boolean => keys.filter((k) => classOf(k) === classOf(url)).at(-1) !== url;
 
 /** The room cache's bound: its bytes past this, the least recently used go (the players' parts alone are ~23 MB in
- *  their packs, the villagers' models ~29 MB). 100 MB since 2026-11-13 (the user's call, review 11-13 N3): at 40 MB a
+ *  their packs, the villagers' models ~29 MB). 100 MB (the user's call): at 40 MB a
  *  phone sat at its cap and the shop's and museum's packs went after 3 days unused; both phones' origins are persisted
  *  (not evicted under storage pressure), a 39 GB quota. */
 export const ROOM_CAP_BYTES = 100_000_000;
-/** And by count: the phones held ~1,600 files of ~22 KB (38 MB, far under the bytes) on 2026-11-21, a third of the
+/** And by count: the phones held ~1,600 files of ~22 KB (38 MB, far under the bytes), a third of the
  *  origin's entries, every model, texture and icon ever shown (a cold worker's first cache read grows with them:
  *  SHELLS_KEPT); what was used within ROOM_KEEP_MS is never let go for it. */
 export const ROOM_CAP_N = 1000;
@@ -80,10 +80,10 @@ export function englishEvict(keys: readonly string[], keep = ENGLISH_KEEP): stri
   const rest = keys.filter((k, i) => last.get(idOf(k)) === i && idOf(k).startsWith('c/'));
   return [...older, ...rest.slice(0, Math.max(0, rest.length - keep))];
 }
-/** The pictures' bound (of ~75 MB of sheets in all, 2026-11-10): past it the least recently used sheets go (never
+/** The pictures' bound (of ~75 MB of sheets in all): past it the least recently used sheets go (never
  *  index.json; index.ts boundedCache). */
 export const FOOD_IMG_CAP_BYTES = 40_000_000;
-/** And by count (the origin's entries: SHELLS_KEPT; ~75 KB a sheet, the phones held 50-110 on 2026-11-20). */
+/** And by count (the origin's entries: SHELLS_KEPT; ~75 KB a sheet, the phones held 50-110). */
 export const FOOD_IMG_CAP_N = 300;
 /** Which of the picture cache's sheets go: bytesEvict over the sheets alone (index.json is never let go). */
 export const foodImgEvict = (index: RoomIndex, now: number, cap = FOOD_IMG_CAP_BYTES, maxN = FOOD_IMG_CAP_N): string[] =>
@@ -93,10 +93,10 @@ export const foodImgEvict = (index: RoomIndex, now: number, cap = FOOD_IMG_CAP_B
   })), now, cap, 0, maxN);
 /** The on-use art cache's bound (index.ts VILLAGERS: the villagers' renders and icons, the critters, the finds, the
  *  ground's textures, the decor's pictures; static/art is ~23 MB with more villagers than anyone sees): past it the least
- *  recently used go, never one used within ART_KEEP_MS (what the island shows now). Before 2026-11-10 it was unbounded,
- *  and renamed art stayed for good. */
+ *  recently used go, never one used within ART_KEEP_MS (what the island shows now). Unbounded,
+ *  renamed art would stay for good. */
 export const ART_CAP_BYTES = 30_000_000;
-/** And by count (~9 KB a file: the phones held ~500-650, 4.4-6 MB, on 2026-11-20; the island shows ~150-250). */
+/** And by count (~9 KB a file: the phones held ~500-650, 4.4-6 MB; the island shows ~150-250). */
 export const ART_CAP_N = 500;
 export const ART_KEEP_MS = 24 * 3600_000;
 /** The ずかん's icon packs and their index (static/art/finds/pack/<name>.<hash>.pak|json: lib/artPack/artPack.ts): a name's
@@ -117,7 +117,7 @@ export function artEvict(index: RoomIndex, now: number, cap = ART_CAP_BYTES, kee
   });
   return [...gone, ...bytesEvict(without(index, gone), now, cap, keepMs, maxN)];
 }
-/** 保存した場所's Google photos' own bound (placePic store): ~45 KB each on the phones (storage.use 11-24), so the count
+/** 保存した場所's Google photos' own bound (placePic store): ~45 KB each on the phones (storage.use), so the count
  *  binds first; 300 = 30 cards' 10 photos. IndexedDB, not the Cache
  *  API, so no origin entry count to mind (blobCache.ts). */
 export const PLACE_PIC_CAP_BYTES = 40_000_000;
@@ -138,7 +138,7 @@ export const PHOTO_FRESH_MS = 24 * 3600_000;
 /** The maps' tiles once seen (OpenFreeMap's vector tiles, USGS's and GSI's raster topo; blobCache.ts `tiles`): only
  *  what a map drew. */
 export const TILE_CAP_BYTES = 30_000_000;
-/** And by count (the origin's entries: SHELLS_KEPT; ~20-60 KB a tile; 800 and 60 MB till 2026-11-21, when a phone held
+/** And by count (the origin's entries: SHELLS_KEPT; ~20-60 KB a tile; at 800 and 60 MB a phone held
  *  498, 23 MB): a trail's or a city's few views; a trip or a trail kept whole offline is a saved area, never bounded. */
 export const TILE_CAP_N = 300;
 /** Tiles change seldom (OpenFreeMap rebuilds weekly, the topo maps yearly): a seen one is refetched past this. */

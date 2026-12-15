@@ -4,7 +4,7 @@
   // of the sheet's scroller while the level is longer than the screen and over the keyboard while a field is typed in
   // (sticky clear of the scroller's bottom padding, --body-pad, which holds the home indicator and Sheet's --kb; its
   // ::after paper over that padding). These levels share ごはん's one sheet, so the bar is theirs, not the Sheet's.
-  // `children`: what goes with the verb, small ones at the leading edge (けす, コピーして編集, 開く); then `verb`.
+  // `children`: what goes with the verb, small ones at the leading edge (削除, コピーして編集, 開く); then `verb`.
   // The undo banner stands over it (ui/Toast's floor).
   import type { Snippet } from 'svelte';
 

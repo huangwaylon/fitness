@@ -2,7 +2,7 @@
 // sharedTrailsOf) as the app's own screens read it, read-only. A guide trail is the bundle's (trails.ts), its track
 // the static file; a registered hike its snapshot's figures and track (user.ts hikeTrail); the photos by the share's
 // route (`picUrl`: the relay's sharePicPath). A guide trail's card shows the build's own picture as in the app (the
-// user's call 12-08: the same UI; those files are public on the app's site already).
+// same UI; those files are public on the app's site already).
 import type { SharedHike, SharedTrail, SharedTrailPic, SharePicSize } from '#lib/contract/share.ts';
 import { trailOf } from '#lib/hiking/trails.ts';
 import { hikeTrail } from '#lib/hiking/user.ts';

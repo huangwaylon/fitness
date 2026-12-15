@@ -29,7 +29,7 @@ export class LocWatch {
   private due = false;
   private asks = 0;
   /** dispose() ran (its view gone): start() does nothing, so a permission check answering late never arms a watch no
-   *  one will stop (GPS on, the location arrow, till a reload: R9c TR-L8). */
+   *  one will stop (GPS on, the location arrow, till a reload). */
   private dead = false;
 
   private onchange: (w: LocWatch, fresh: boolean) => void;

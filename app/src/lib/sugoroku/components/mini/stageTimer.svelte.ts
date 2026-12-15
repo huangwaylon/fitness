@@ -1,4 +1,4 @@
-// A mini-game's stage timer (R9b S-L5: written in four screens): once a stage has run its time, its `next` sent;
+// A mini-game's stage timer: once a stage has run its time, its `next` sent;
 // online each seat a moment after the one before (SEAT_GAP_MS: the first phone's ends it, the rest find it taken),
 // passed round this phone's at once. Called in a component's script; `get` read in an effect (what it reads restarts
 // the clock), null: no timer.

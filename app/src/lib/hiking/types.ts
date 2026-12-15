@@ -1,5 +1,5 @@
 // トレイル, the hiking trails (docs/hiking.md): the trail guide's data shape. Pure types: trails.ts holds the content
-// (the user's own text, ported from the hiking-trails app), the tracks are files of their own by slug (track.ts,
+// (the user's own text), the tracks are files of their own by slug (track.ts,
 // load.ts), never in this module.
 import type { L } from '#lib/travel/types.ts';
 import type { HikeSrc, HikeStatus } from '#lib/contract/hike.ts';

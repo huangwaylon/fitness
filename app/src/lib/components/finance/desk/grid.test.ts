@@ -78,7 +78,7 @@ describe('a cell as text and back', () => {
     expect(w('ps', '３０')).toMatchObject({ ps: 3000 });
     expect(w('ps', '60 : 40', { payer: 'B' })).toMatchObject({ ps: 6000 }); // (the payer's part first: payer : other)
     expect(w('ps', '101')).toEqual(bad(SPLIT));
-    // (a share to the basis point: the old app's thirds, copied as 33.33 : 66.67 and read back as they were)
+    // (a share to the basis point: thirds, copied as 33.33 : 66.67 and read back as they were)
     expect(cellText(e('t', { ps: 3333 }), 'ps', names)).toBe('33.33 : 66.67');
     expect(w('ps', '33.33%')).toMatchObject({ ps: 3333 });
     expect(w('ps', '33.33 : 66.67')).toMatchObject({ ps: 3333 });

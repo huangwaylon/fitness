@@ -1,5 +1,5 @@
-// The seattle guide (docs/travel.md "Content"), ported from the old travel-plans site (its page, map tables and OSRM
-// legs) and edited here since. Private values are {p:key} tokens (the trip note on the relay).
+// The seattle guide (docs/travel.md "Content"): its page, map tables and OSRM
+// legs. Private values are {p:key} tokens (the trip note on the relay).
 import type { Trip } from '../types.ts';
 
 export const seattle: Trip = {

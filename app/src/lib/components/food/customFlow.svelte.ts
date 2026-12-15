@@ -1,4 +1,4 @@
-// マイ食品's editing (Food.svelte's custom level): the draft it edits, kept here as the recipe's; ほぞん goes on where it
+// マイ食品's editing (Food.svelte's custom level): the draft it edits, kept here as the recipe's; 保存 goes on where it
 // came from (Then: a meal's amount or its one serving logged, a recipe's ingredient, or back to the search).
 import { customGrams, type FoodCustom } from '#lib/contract/food.ts';
 import { logCustom, removeCustom, saveCustom } from '#lib/store/meals.ts';
@@ -16,7 +16,7 @@ export class CustomFlow {
   photo = $state<{ img: string; ig?: true; blob?: Blob } | null>(null);
   /** What 保存 compares: the fields and the picture. */
   #key = (): string => `${JSON.stringify(this.draft)}|${this.photo?.img ?? ''}`;
-  /** The draft as last saved (null: a new one): ほぞん waits while nothing changed. */
+  /** The draft as last saved (null: a new one): 保存 waits while nothing changed. */
   savedAs = $state<string | null>(null);
   readonly clean = $derived(this.savedAs !== null && this.savedAs === this.#key());
   #started = '';
@@ -78,7 +78,7 @@ export class CustomFlow {
     if (ph?.blob) {
       // (drawn from its bytes at once; uploaded after: customPics drainPhotos)
       // (not kept on this phone, storage full: never to reach the relay, so the food is saved again without it, else
-      // every other phone shows a broken picture for good (review X-04); said; customPics keepPhoto counts it)
+      // every other phone shows a broken picture for good; said; customPics keepPhoto counts it)
       const id = res.id, jan = this.#jan;
       void keepPhoto(ph.img, ph.blob).then((ok) => {
         if (ok) return drainPhotos();
@@ -92,7 +92,7 @@ export class CustomFlow {
     if (!l.then) return e.levels.backOver(isK('search')), true;
     const c: FoodCustom = { ...v, id: res.id, at: 0, who: e.me() };
     if ('meal' in l.then && !l.id) {
-      // ほぞんして ついか: one serving logged too, back to the meal's search
+      // 保存して追加: one serving logged too, back to the meal's search
       const r = logCustom({ customId: res.id, d: e.date(), m: l.then.meal, g: customGrams(c), u: c.u });
       if (r.ok) said(...addedTo(l.then.meal)), count('act:food.add.custom');
       return e.log.logged(r.id), true;
@@ -101,7 +101,7 @@ export class CustomFlow {
     e.levels.swap('meal' in l.then ? { k: 'amount', meal: l.then.meal, ...p } : { k: 'ritem', ...p });
     return true;
   }
-  /** けす, at once: its banner's 取り消す makes it again as it was (a new id: a removal is final; its picture the same
+  /** 削除, at once: its banner's 取り消す makes it again as it was (a new id: a removal is final; its picture the same
    *  bytes, nothing new to upload; the meals logged from it stay as they were). */
   remove(id: string): void {
     const c = this.#e.custom(id);

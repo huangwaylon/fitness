@@ -136,7 +136,7 @@ describe('a write from a form opened before another phone’s change', () => {
   it('an entry edited: only the fields the form changed, over the entry as it is now (うめ’s amount and note stay)', () => {
     const src = fakeSource(true, now);
     saveEntry(src, e({ cat: '日用品' }), e());
-    // (its base the entry as the ledger has it: LM-04)
+    // (its base the entry as the ledger has it)
     expect(src.sent).toEqual([{ type: 'fin_e', data: e({ amt: 2000, desc: 'スーパー（うめ）', cat: '日用品' }), base: e({ amt: 2000, desc: 'スーパー（うめ）' }) }]);
     expect(h.toasts).toEqual(['保存しました']);
   });

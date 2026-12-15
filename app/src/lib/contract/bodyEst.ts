@@ -2,8 +2,8 @@
 // type for them), so the Shortcut never sends them (docs/decisions.md "筋肉量 and 骨格筋量 estimated"). The app
 // estimates both per day from the fat-free mass Health does carry (除脂肪体重, InBody's FFM): a ratio by sex
 // (estimateRatio), refined per person by their InBody sheets on the record. A sheet is an `inbody` row (`{date, muscle_kg, smm_kg}`, its person
-// the row's), the admin's only (relay/scripts/record.ts inbody), never a phone's: nothing is typed in (the user
-// 2026-11-19). Its values over that day's lean mass make the person's ratio, so no one's numbers live in the source.
+// the row's), the admin's only (relay/scripts/record.ts inbody), never a phone's: nothing is typed in (the
+// user's call). Its values over that day's lean mass make the person's ratio, so no one's numbers live in the source.
 // Trends only: never ベル. Never the guest's to see (contract/guest.ts). Pure and dependency-free (the relay imports it).
 import { isLocalDate } from './api.ts';
 import type { Sex } from './profile.ts';

@@ -15,7 +15,7 @@ describe('service worker cache generations', () => {
     // none open, or all on this build
     expect(staleCaches(keys, 'island-shell-6', keep, [])).toEqual(['island-shell-1', 'island-shell-2', 'island-shell-3', 'island-shell-4']);
     expect(staleCaches(keys, 'island-shell-6', keep, ['island-shell-6'])).toEqual(['island-shell-1', 'island-shell-2', 'island-shell-3', 'island-shell-4']);
-    // one didn't say (not yet): the newest older alone (three till 2026-11-21: ~1,100 entries more); a page further
+    // one didn't say (not yet): the newest older alone (three: ~1,100 entries more); a page further
     // behind loads a chunk that went from the network, else its chunk.fail reloads it into the deployed build
     expect(staleCaches(keys, 'island-shell-6', keep, null)).toEqual(['island-shell-1', 'island-shell-2', 'island-shell-3', 'island-shell-4']);
     expect(staleCaches(keys, 'island-shell-6', keep)).toEqual(['island-shell-1', 'island-shell-2', 'island-shell-3', 'island-shell-4']);

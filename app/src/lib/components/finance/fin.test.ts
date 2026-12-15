@@ -1,4 +1,4 @@
-// お金's palette (fin-palette.css: the old app's tokens.css values and its five アクセントカラー presets, shared by the
+// お金's palette (fin-palette.css: its tokens and five アクセントカラー presets, shared by the
 // phone's page and the desk) reads: every text on the ground it sits on at 4.5:1, every control's edge and graphic at
 // 3:1, for each preset, on the phone (fin.css) and on the desk (desk/*.svelte); and the presets are the swatch list's, in
 // its order (accent.svelte.ts).

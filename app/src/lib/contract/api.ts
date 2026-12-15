@@ -65,7 +65,7 @@ export const GOAL_PREF_KEYS: readonly string[] = [
  * The `pref` keys the model reads (any other key is refused): the sender's `locale`, `villagerName`, `villager`, `look`
  * and `savedLooks` (contract/look.ts: the look worn and the コーデ), `tentFavs` (contract/tent.ts: もようがえ's favourites), every
  * goal (contract/goals.ts GOALS: the activity, body and meal-log goals, each its own key), the profile (`sex`, `birth`:
- * the rows kept, locked since 2026-11-15, PROFILE_PREF_KEYS), `goalWeightFrom` (the day a member's goal weight was first
+ * the rows kept, locked, PROFILE_PREF_KEYS), `goalWeightFrom` (the day a member's goal weight was first
  * set: GOAL_FROM_KEY), the island's `weatherMode` (WEATHER_MODES) and its `seasonLook` (isSeasonLook): both
  * island-wide, anyone's, the guest's too.
  */
@@ -179,7 +179,7 @@ export type SnapshotReply = { ok: true; me: Who; now: string; rev: string; rows:
  *  shop's and 英語すごろく's reward (contract/shop.ts). @public (relay/src/store.ts) */
 export const movesWallet = (type: string): boolean => (['tally', 'tally_back', 'farm', 'sell', 'buy', 'buy_starts', 'sg_reward'] as readonly string[]).includes(type);
 
-/** A paged `snapshot` (2026-11-05, docs/backend.md#api): `page` rows at most a reply, the next page asked for with the
+/** A paged `snapshot` (docs/backend.md#api): `page` rows at most a reply, the next page asked for with the
  *  reply's `next` as `after` (the same `since`) until a reply has none. A request without `page` gets every row at once,
  *  as before. @public (relay/src/store.ts, sync/cache.ts) */
 export const SNAPSHOT_PAGE = 4000;
@@ -197,14 +197,14 @@ export const MAX_BODY_CHARS = 1_000_000;
 /** @public (relay/src/store.ts) */
 export const EVENTS_MAX = 50;
 /** A money edit's base (an `event`'s, or one of `events`', beside its `data`): the entry's or recurring cost's data the
- *  edit was made over (`fin_e`, `fin_t`); the record refuses it `stale` when its slot holds other data now (2026-12-12,
- *  LM-04: never a silent revert of the other phone's change). None: taken as before (an older app). @public (relay/src/store.ts, the money's senders) */
+ *  edit was made over (`fin_e`, `fin_t`); the record refuses it `stale` when its slot holds other data now (never a
+ *  silent revert of the other phone's change). None: taken as before (an older app). @public (relay/src/store.ts, the money's senders) */
 export const FIN_BASE_KEY = 'base';
 /** The `detail` of a money edit refused for its base (contract/finance.ts finBaseStale; a `bad_request`, never the
  *  acknowledgement StoreBase.stale gives other books' beaten ops): the phone reads the record again. @public (relay/src/store.ts) */
 export const FIN_STALE = 'stale';
 /** A batch that is one `group` alone may hold this many (a room's whole change at once, all or none: up to TENT_MAX
- *  removals, TENT_MAX placements, the wallpaper, the floor and the size, 243 at TENT_MAX 120; 128 till 2026-11-22).
+ *  removals, TENT_MAX placements, the wallpaper, the floor and the size, 243 at TENT_MAX 120).
  *  @public (relay/src/store.ts) */
 export const GROUP_MAX = 256;
 /** `build`: the deployed relay's commit (relay/scripts/deploy.sh COMMIT; `dev` unstamped), as `/health`'s `sha`. `me`: `G` for the

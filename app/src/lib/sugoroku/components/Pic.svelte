@@ -1,6 +1,6 @@
 <script lang="ts">
   // A 絵 picture (pictures.ts: hotlinked, never kept by the worker: offline each one fails) with its fallback, the one
-  // way (R9b S-L6: written seven times, two with no onerror of their own): the picture, else its Japanese (`ja`), else
+  // way: the picture, else its Japanese (`ja`), else
   // nothing; a new picture is tried again. `shadow`: the card's lift under it.
   //   <Pic p={PICTURES[i]} size={48} ja shadow />
   import { pictureSrc, type Picture } from '../pictures.ts';

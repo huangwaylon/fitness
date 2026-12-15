@@ -100,7 +100,7 @@ export interface Out {
  *  dead socket), it looked at again after the verdict; else (alive, and the room said nothing: over its limit, or it
  *  couldn't read it) each goes again (`again`), `burst` at most (`capped`: the rest later), each such miss a try:
  *  `triesMax` and it's given up (`gone`, told in its place among the resends: a listener's own send then goes where it
- *  went before the split, review X9-01). One the room turned away (`busy`) is no try. Changes the entries' due, tries
+ *  went before the split). One the room turned away (`busy`) is no try. Changes the entries' due, tries
  *  and busy; the caller sends and tells, in this order. */
 export function overdue(outbox: ReadonlyMap<number, Out>, now: number, heardAt: number, o: { ackMs: number; burst: number; triesMax: number }): { acts: ({ again: Out } | { gone: [number, Out] })[]; ask: boolean; capped: boolean } {
   const acts: ({ again: Out } | { gone: [number, Out] })[] = [];

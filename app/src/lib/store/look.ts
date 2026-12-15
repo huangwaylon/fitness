@@ -11,7 +11,7 @@ import {
 } from '#lib/contract/look.ts';
 import { parts } from './partTable.svelte.ts';
 
-/** けす's とりけす: the delete is shown at once and sent after this (the UI's banner carries the SendResult's undo). */
+/** 削除's 取り消す: the delete is shown at once and sent after this (the UI's banner carries the SendResult's undo). */
 const DELETE_HOLD_MS = 5000;
 
 /** Who holds this phone (`G`: the guest), or null before the first paint. */
@@ -59,7 +59,7 @@ export function wearVillager(villager?: string): SendResult {
 }
 
 /**
- * すがた's とりけす (the banner after leaving with a change): wear `look` again with `villager` as the villager pref, as
+ * すがた's 取り消す (the banner after leaving with a change): wear `look` again with `villager` as the villager pref, as
  * when the level opened (`villager` the roster id then). The villager pref first, if it isn't that; then the look (a villager look is the guest's いつもの,
  * no `look` pref). @public (the すがた level)
  */
@@ -109,8 +109,8 @@ export function renameLook(id: string, name: string): SendResult {
   return sendSaved(list.map((s) => (s.id === id ? { ...s, name: n } : s)));
 }
 
-/** けす: the コーデ `id` removed, shown at once and sent after DELETE_HOLD_MS (the result's `undo` takes it back
- *  meanwhile: 「とりけす」). @public (the すがた level) */
+/** 削除: the コーデ `id` removed, shown at once and sent after DELETE_HOLD_MS (the result's `undo` takes it back
+ *  meanwhile: 「取り消す」). @public (the すがた level) */
 export function deleteLook(id: string): SendResult {
   const list = mySavedLooks();
   if (!list.some((s) => s.id === id)) return { ok: false };

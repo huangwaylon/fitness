@@ -1,6 +1,6 @@
 // 結婚式's メモ being written, held by the sheet's chunk rather than the note's view (Notes.svelte): the draft
 // outlives a level change; changed, キャンセル and the sheet's ✕ ask before throwing it away (`changed`), and the sheet
-// closing ends the edit. A pick between crossed versions waits out its とりけす banner before it's saved.
+// closing ends the edit. A pick between crossed versions waits out its 取り消す banner before it's saved.
 //   pad.editing / draft          the editor and its text
 //   write() / merge() / save() / cancel() / pick()
 import { tick } from 'svelte';
@@ -21,7 +21,7 @@ export const pad = $state({
   start: null as string | null,
   /** The field's text as the edit began (a merge's both versions): changed from it, leaving asks first. */
   opened: '',
-  /** A version picked, not yet saved (its banner's とりけす takes it back). */
+  /** A version picked, not yet saved (its banner's 取り消す takes it back). */
   picked: null as string | null
 });
 
@@ -43,7 +43,7 @@ export const cancel = (): void => void (pad.editing = false);
 /** Written in since the edit began: キャンセル and a close ask first. */
 export const changed = (): boolean => pad.editing && pad.draft !== pad.opened;
 
-/** ほぞん: nothing sent when the text is the one the edit began from (the other phone's save since is no conflict of
+/** 保存: nothing sent when the text is the one the edit began from (the other phone's save since is no conflict of
  *  mine); the banner only when it was kept with no crossing. */
 export async function save(): Promise<void> {
   if (pad.draft === pad.start) return cancel();
@@ -66,7 +66,7 @@ function settle() {
   if (md !== null && at !== null) board.saveNote(md, at);
 }
 
-/** これにする: shown at once, saved when its banner goes (とりけす: both versions again). */
+/** これにする: shown at once, saved when its banner goes (取り消す: both versions again). */
 export function pick(md: string): void {
   held?.hold(0);
   const at = board.conflict?.current.at;

@@ -119,7 +119,7 @@ const kindKey = (dir: 's' | 'r', kind: string): keyof SockCounts | null => (kind
 /** A message the protocol couldn't read, by its kind as far as it has one (the counter's token: `swallow:live.parse.<kind>`). */
 function badKind(raw: unknown): string {
   if (typeof raw !== 'string') return 'binary';
-  // (a relayed intent is the sender's MAX_BYTES plus the room's who and t: SERVER_BYTES, review R-01)
+  // (a relayed intent is the sender's MAX_BYTES plus the room's who and t: SERVER_BYTES)
   if (raw.length > SERVER_BYTES && !raw.includes('"kind":"replay"')) return 'big';
   try {
     const k = (JSON.parse(raw) as { kind?: unknown } | null)?.kind;
@@ -417,7 +417,7 @@ export function createLive(o: LiveOptions): Live {
     ackTimer = setTimeout(acks, Math.max(0, Math.max(next, floor) - Date.now()));
   };
   /** The overdue acks (liveOutbox.ts overdue), in outbox order: a probe when nothing was heard since one went, the
-   *  given-up told, the rest again (a burst, the others a gap later, as after a reconnect: R9c SY-L1). */
+   *  given-up told, the rest again (a burst, the others a gap later, as after a reconnect). */
   const acks = () => {
     ackTimer = null;
     const now = Date.now();
@@ -509,7 +509,7 @@ export function createLive(o: LiveOptions): Live {
    *  it lived (from its welcome, else from its making), why, how long it had heard nothing, its best round trip, and
    *  (welcomed) the protocol its hello spoke, its welcome's ms and the failed tries before it (ws.open's, once); what
    *  happened since the last close (SockCounts), the kept intents waiting and held back, and the relay's clock offset
-   *  with the round trip it was measured on (two phones' views told apart: 2026-11-22). */
+   *  with the round trip it was measured on (two phones' views told apart). */
   const closed = (code: number, why: CloseWhy, visS?: number) => {
     const now = Date.now();
     const best = samples.reduce((a, b) => (b.rtt < a ? b.rtt : a), Infinity);
@@ -548,9 +548,9 @@ export function createLive(o: LiveOptions): Live {
   let gen = 0;
 
   /** A socket, with an admission ticket made fresh for it under the key (on the relay's clock). The relay refuses one
-   *  without (since 2026-11-10), so none opens before the phone knows whose key it holds (an install from before
+   *  without, so none opens before the phone knows whose key it holds (an install from before
    *  `island.me`: the snapshot stores it, cache.ts) or while the ticket can't be made: tried again after the backoff
-   *  (review 11-24 R3: the old 6-hour ticketless fallback only ever bought a refused handshake, room.refused why=ticket).
+   *  (a ticketless try only ever bought a refused handshake, room.refused why=ticket).
    *  Without `me` at all (the demo's and the tests' relays), none. */
   function connect() {
     if (ws || ticketing || !wanted()) return;
@@ -795,7 +795,7 @@ export function createLive(o: LiveOptions): Live {
       const offStore = box.watch();
       // the page going (sync/log.ts leaving: hidden, pagehide): the hide and the socket's end said before the log's
       // last batch goes, not after it (whichever visibilitychange listener ran first, the phone's ws.close went with
-      // the next session's batch, or never: 17 % of A's missing, 2026-11-22)
+      // the next session's batch, or never: 17 % of A's missing)
       const offLeave = beforeLeaving(() => {
         if (env.visible()) return;
         // (one line a hide: the socket's end says it, app.hide only with none open)
@@ -907,7 +907,7 @@ let shared: Live | null = null;
 
 /** This device's id (LIVE.device: made once, logId's shape) and this tab's (LIVE.tab, sessionStorage: 4 more), or none
  *  when storage can't keep it. Two tabs of one browser (a Mac's editor and island) were one device: the second
- *  replaced the first (4002), which then stayed deaf (review 5); a reload keeps its tab's id, so it still replaces its
+ *  replaced the first (4002), which then stayed deaf; a reload keeps its tab's id, so it still replaces its
  *  own socket. @internal (exported for the tests) */
 export function deviceId(): string | undefined {
   const kv = localKV();
