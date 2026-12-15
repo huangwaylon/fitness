@@ -8,7 +8,8 @@
   // that tap only closes: it walks nobody; on the button again it only closes). It stands above the button, its right edge at the button's (inside the screen, EDGE
   // from its sides), above the keyboard while one is up; it sits outside the scroller, so focusing its field never
   // scrolls the island. Big targets (≥ 44 px), one column of thumbs.
-  // On the island, a switch row at its foot for the first person (`eye`: one state with the rooms' eye button).
+  // On the island its settings, the first person's switch (`eye`: one state with the rooms' eye button), are a card of
+  // their own floating 12 px over it (one stack, placed as one; hidden while the keyboard's up if both don't fit).
   //   <SayPicker scene={el} anchor={buttonEl} onpick={(text) => …} onclose={(e) => …} eye={…} />
   import { flushSync, onMount } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -19,30 +20,41 @@
   import NavButton from '../ui/NavButton.svelte';
   import { cue } from '#lib/sound/cues.ts';
 
-  /** The island's first person at the picker's foot (ui-state/firstPerson.svelte.ts: one switch for the island and
-   *  every building); none in the rooms (their eye button). */
+  /** The island's first person in the settings card over the picker (ui-state/firstPerson.svelte.ts: one switch for
+   *  the island and every building); none in the rooms (their eye button). */
   type Eye = { on: boolean; set(on: boolean): void };
   let { scene, anchor, onpick, onclose, eye }: { scene: HTMLElement; anchor: Element; onpick: (text: string) => void; onclose: (e?: Event) => void; eye?: Eye } = $props();
 
   let el = $state<HTMLElement>();
+  let chat = $state<HTMLElement>();
+  let set = $state<HTMLElement>();
+  /** The settings card's height when shown (px), and whether it's hidden (the keyboard up, both not fitting). */
+  let setH = 0, setGone = $state(false);
   let field = $state<HTMLInputElement>();
   const recent = recentSays();
   // nothing of mine kept yet: straight to the field
   let writing = $state(recent.length === 0);
   let draft = $state('');
   let pos = $state<{ x: number; y: number } | null>(null);
+  /** The gap between the settings card and the chat's (px: the stack's flex gap). */
+  const SET_GAP = 12;
   const count = $derived(Array.from(draft).length);
   const ready = $derived(!!cleanSay(draft));
 
-  /** Stand above the button, right-aligned with it and inside the screen; above the keyboard while one is up. */
+  /** Stand above the button, right-aligned with it and inside the screen; above the keyboard while one is up (the
+   *  settings card over the chat's, hidden while it's up if both don't fit: never clipped). */
   function place() {
-    if (!el || !anchor.isConnected) return onclose();
-    const w = el.offsetWidth, h = el.offsetHeight, a = anchor.getBoundingClientRect(), s = scene.getBoundingClientRect();
+    if (!el || !chat || !anchor.isConnected) return onclose();
+    if (set && !setGone) setH = set.offsetHeight + SET_GAP;
+    const w = el.offsetWidth, a = anchor.getBoundingClientRect(), s = scene.getBoundingClientRect();
     const x = Math.max(s.left + EDGE + w / 2, Math.min(a.right - w / 2, s.right - EDGE - w / 2));
     // the keyboard's top (the visible part's foot, in client px: iOS scrolls the page to the field, so not
     // offsetTop + height; ui/keyboardInset.svelte.ts): the box stays above it
     const kb = readKeyboardInset(), foot = kb.height ? kb.clientTop + kb.height - 12 : Infinity;
-    const y = Math.max(Math.max(s.top, kb.height ? kb.clientTop : -Infinity) + h / 2 + 8, Math.min(a.top - 8 - h / 2, foot - h / 2));
+    const top = Math.max(s.top, kb.height ? kb.clientTop : -Infinity) + 8;
+    setGone = !!eye && !!kb.height && chat.offsetHeight + setH > foot - top;
+    const h = chat.offsetHeight + (eye && !setGone ? setH : 0);
+    const y = Math.max(top + h / 2, Math.min(a.top - 8 - h / 2, foot - h / 2));
     pos = { x: x - s.left, y: y - s.top };
   }
 
@@ -107,8 +119,24 @@
   }
 </script>
 
-<div class="picker" class:placed={!!pos} role="dialog" aria-label={t('say.title')} data-say-picker bind:this={el}
+<div class="stack" class:placed={!!pos} role="dialog" aria-label={t('say.title')} data-say-stack bind:this={el}
   style:left={pos ? `${pos.x}px` : null} style:top={pos ? `${pos.y}px` : null}>
+  {#if eye}
+    <!-- the settings: the island's first person, on or off, then the picker closes (the switch's own note, as the
+         rooms' eye button) -->
+    <div class="card set" class:gone={setGone} role="group" aria-label={t('say.settings')} data-say-set bind:this={set}>
+      <p class="sec-label" aria-hidden="true">{t('say.settings')}</p>
+      <button type="button" class="prow" role="switch" aria-checked={eye.on} data-say-fpv data-fpv={eye.on ? 'on' : 'off'} data-sfx="self"
+        onclick={() => {
+          eye.set(!eye.on);
+          cue(eye.on ? 'toggle-on' : 'toggle-off');
+          onclose();
+        }}>
+        <span class="prl">{t('room.fpv')}</span><span class="sw s" aria-hidden="true"><i></i></span>
+      </button>
+    </div>
+  {/if}
+  <div class="card picker" data-say-picker bind:this={chat}>
   <div class="head">
     <!-- ‹ only with phrases to go back to (none kept: ✕ closes) -->
     {#if writing && recent.length}<NavButton kind="back" label={t('say.back')} onclick={() => (writing = false)} />{/if}
@@ -134,29 +162,29 @@
       </div>
     </form>
   {/if}
-  {#if eye}
-    <!-- the island's first person: on or off, then the picker closes (the switch's own note, as the rooms' eye button) -->
-    <button type="button" class="prow eye" role="switch" aria-checked={eye.on} data-say-fpv data-fpv={eye.on ? 'on' : 'off'} data-sfx="self"
-      onclick={() => {
-        eye.set(!eye.on);
-        cue(eye.on ? 'toggle-on' : 'toggle-off');
-        onclose();
-      }}>
-      <span class="prl">{t('room.fpv')}</span><span class="sw s" aria-hidden="true"><i></i></span>
-    </button>
-  {/if}
+  </div>
 </div>
 
 <style>
   /* NH's menu in the app's cream: a round card, the soft lip, pills inside. Unplaced it's see-through, not
      visibility: hidden (its field must take the focus as it opens, inside the button's tap: iOS's keyboard) */
-  .picker {
+  .stack {
     position: absolute; left: 50%; top: 50%; z-index: var(--z-popup); translate: -50% -50%; width: min(300px, calc(100vw - 24px));
-    padding: 10px 12px 12px; border-radius: 24px; background: var(--c-cream, #FFF9E3); color: var(--c-ink, #4A3A2C);
-    box-shadow: 0 4px 0 rgba(150, 110, 70, .3), 0 8px 24px rgba(60, 40, 20, .18); opacity: 0; pointer-events: none;
+    display: flex; flex-direction: column; gap: 12px; opacity: 0; pointer-events: none;
     -webkit-user-select: none; user-select: none; touch-action: manipulation;
   }
-  .picker.placed { opacity: 1; pointer-events: auto; animation: pop .2s cubic-bezier(.3, 1.4, .5, 1) both; }
+  .card {
+    padding: 10px 12px 12px; border-radius: 24px; background: var(--c-cream, #FFF9E3); color: var(--c-ink, #4A3A2C);
+    box-shadow: 0 4px 0 rgba(150, 110, 70, .3), 0 8px 24px rgba(60, 40, 20, .18);
+  }
+  .stack.placed { opacity: 1; pointer-events: auto; }
+  .stack.placed .card { animation: pop .2s cubic-bezier(.3, 1.4, .5, 1) both; }
+  /* the settings: a card of its own over the chat's, popping a beat after it */
+  .stack.placed .set { animation-delay: 40ms; }
+  .set { padding: 8px 12px 10px; }
+  .set.gone { display: none; }
+  .set .sec-label { margin: 0 4px 4px; }
+  .set .prow { width: 100%; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .title { flex: 1; padding-left: 6px; font: 700 var(--fs-body)/1.3 var(--font-ui); color: var(--c-ink-soft); }
   /* the app's ‹ ✕ (NavButton), as every sheet's */
@@ -177,8 +205,6 @@
   .count { justify-self: end; margin-top: -4px; font: 700 var(--fs-s)/1 var(--font-num); color: var(--c-ink-soft); }
   .count.full { color: var(--c-ink); }
   .row { display: grid; }
-  /* the first person's row: the app's switch row (theme.css .prow, .sw), a hairline over it */
-  .eye { width: 100%; margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--c-ink-soft) 25%, transparent); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @keyframes pop { from { transform: scale(.7); opacity: 0; } }
 </style>

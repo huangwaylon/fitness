@@ -1,6 +1,6 @@
 // The island's first person (docs/design.md "First person"): `?fpv=1` glides the island's camera to my villager's eyes
 // (world3d/islandEyes.ts, its own chunk); a drag looks, the scroll stays; switched off, the island's camera is back over me.
-import { expect, test } from './fixtures.ts';
+import { expect, test, type Page } from './fixtures.ts';
 import { campDoor, geo, islandUp } from './island.ts';
 import { roomUp } from './rooms.ts';
 
@@ -128,39 +128,56 @@ test('the say picker’s row switches it (kept on this phone); in by the tent’
   expect(await page.evaluate(() => localStorage.getItem('island.fpv2'))).toBe('0');
 });
 
+type Free = { free(x: number, z: number): boolean; put(x: number, z: number): void };
+/** My villager put `d` u (feet to its middle) from (x, z) on open ground, the eyes settled there and turned to it at `y`
+ *  (the head eased there): a tap at the screen's middle gets `want` (by the tap areas, `pick`; by the scene's own chain
+ *  before them, `claim`: a visitor, K.K.). */
+async function lookFrom(page: Page, x: number, z: number, d: number, y: number, want: { kind: string; id: string }, hook: 'pick' | 'claim' = 'pick') {
+  const box = (await page.locator('[data-w3d]').boundingBox())!, c = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  const at = await page.evaluate(([x, z, d]) => {
+    const w = (window as unknown as { __world: Free }).__world;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+      if (w.free(px, pz)) return (w.put(px, pz), [px, pz]);
+    }
+    return null;
+  }, [x, z, d] as const);
+  expect(at, `open ground ${d} u from ${want.kind}`).not.toBeNull();
+  await expect.poll(() => page.evaluate(([px, pz]) => {
+    const e = (window as unknown as W).__world3d.fpv()!.eye;
+    return Math.hypot(e[0] - px, -e[2] - pz) < 20;
+  }, at!)).toBe(true);
+  await page.evaluate(([x, z, y]) => (window as unknown as { __world3d: Hooks }).__world3d.fpvAim(x, z, y), [x, z, y] as const);
+  await expect.poll(() => page.evaluate(([cx, cy, hook]) => (window as unknown as { __world3d: Record<string, (x: number, y: number) => unknown> }).__world3d[hook](cx, cy), [...c, hook] as const), { message: `a tap on ${want.kind} ${want.id}` }).toMatchObject(want);
+}
+
 test('at my eyes a thing within reach is what a tap on it gets: a tree, the partner, a flower, a tile off', async ({ page }) => {
   await page.goto('?demo&fpv=1');
   await islandUp(page);
   await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()?.inside ?? false)).toBe(true);
-  type Free = { free(x: number, z: number): boolean; put(x: number, z: number): void };
-  const box = (await page.locator('[data-w3d]').boundingBox())!, c = [box.x + box.width / 2, box.y + box.height / 2] as const;
-  /** My villager put `d` u (feet to its middle) from (x, z) on open ground, the eyes settled there and turned to it at
-   *  `y` (the head eased there): what a tap at the screen's middle gets. */
-  const lookFrom = async (x: number, z: number, d: number, y: number, want: { kind: string; id: string }) => {
-    const at = await page.evaluate(([x, z, d]) => {
-      const w = (window as unknown as { __world: Free }).__world;
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
-        if (w.free(px, pz)) return (w.put(px, pz), [px, pz]);
-      }
-      return null;
-    }, [x, z, d] as const);
-    expect(at).not.toBeNull();
-    await expect.poll(() => page.evaluate(([px, pz]) => {
-      const e = (window as unknown as W).__world3d.fpv()!.eye;
-      return Math.hypot(e[0] - px, -e[2] - pz) < 20;
-    }, at!)).toBe(true);
-    await page.evaluate(([x, z, y]) => (window as unknown as { __world3d: Hooks }).__world3d.fpvAim(x, z, y), [x, z, y] as const);
-    await expect.poll(() => page.evaluate(([cx, cy]) => (window as unknown as { __world3d: Hooks }).__world3d.pick(cx, cy), c), { message: `a tap on ${want.kind} ${want.id}` }).toMatchObject(want);
-  };
   const g = await geo(page), tree = g.SCENERY.find((s) => s.kind === 'oak')!;
-  await lookFrom(tree.x, tree.z, 32, 40, { kind: 'tree', id: tree.id });
+  await lookFrom(page, tree.x, tree.z, 32, 40, { kind: 'tree', id: tree.id });
   const [px, pz] = await page.evaluate(() => (window as unknown as WW).__world.partner());
-  await lookFrom(px, pz, 30, 40, { kind: 'villager', id: 'partner' });
+  await lookFrom(page, px, pz, 30, 40, { kind: 'villager', id: 'partner' });
   // (a flower with open ground a tile from its clump's edge: free() keeps clear of the flowers' own areas)
   const fl = (await page.evaluate((fls) => {
     const w = (window as unknown as { __world: Free }).__world;
     return fls.find((f) => Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2).some((a) => w.free(f.x + Math.sin(a) * 36, f.z + Math.cos(a) * 36)));
   }, g.FLOWERS))!;
-  await lookFrom(fl.x, fl.z, 36, 0, { kind: 'flower', id: fl.id });
+  await lookFrom(page, fl.x, fl.z, 36, 8, { kind: 'flower', id: fl.id }); // (its head, not its foot: the area's edge)
+});
+
+test('at my eyes a visitor a tile off, and K.K. on his stool, are what a tap on them gets (the scene’s own chain)', async ({ page }) => {
+  type Feet = { __world: { feet(id: string): [number, number] } };
+  await page.goto('?demo&fpv=1&visitor=reese');
+  await islandUp(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()?.inside ?? false)).toBe(true);
+  const v = await page.evaluate(() => (window as unknown as Feet).__world.feet('visitor'));
+  await lookFrom(page, v[0], v[1], 30, 40, { kind: 'visitor', id: 'reese' }, 'claim');
+  // (his show, Saturday night; no open ground a tile from his stool's middle: a tile and a half)
+  await page.goto('?demo&fpv=1&date=2026-11-07T19:00&visitor=none&kk=show');
+  await islandUp(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()?.inside ?? false)).toBe(true);
+  const k = await page.evaluate(() => (window as unknown as Feet).__world.feet('kk'));
+  await lookFrom(page, k[0], k[1], 45, 40, { kind: 'kk', id: '' }, 'claim');
 });
