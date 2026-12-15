@@ -175,7 +175,7 @@ export interface Things {
   /** An instance's solid as a few of its outermost points (three's space, unbent; null: not built): what the camera
    *  sees of it is their hull (a building's tap area: world3d/pick3d.ts bodyOf). */
   /** Its model's outermost points, each handed to `fn` in world space (one scratch vector: read it there), or false
-   *  with no such model built. */
+   *  with no such model built, or none drawn (hidden: a critter not faded in yet, its matrix zero). */
   outlineEach(id: string, fn: (p: Vector3) => void): boolean;
   pending(): number;
   /** pending() less the effects' models (fx/: the flourishes, the season's floats on the stream): what the launch's
@@ -959,6 +959,9 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
       const a = byId.get(id);
       if (!a) return false;
       const m = a.g.base[a.i];
+      // (hidden, its points all on the world's origin: a new critter's model built, its fade not begun (its program
+      // linking), was a 0 × 0 outline at the origin's spot on screen, so its tap box a corner of the sea for a moment)
+      if (m.equals(ZERO)) return false;
       for (const p of shapeOf(a.g)) fn(scratchV.copy(p).applyMatrix4(m));
       return true;
     },

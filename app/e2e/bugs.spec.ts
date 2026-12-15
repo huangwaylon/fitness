@@ -112,7 +112,11 @@ test('NH’s flower bugs: a mantis sits still on a flower’s head (and is nette
   const id = 'orchid-mantis';
   await open(page, `&date=2026-05-10T12:00&critter=${id}`);
   await expect.poll(() => isOut(page, id)).toBe(true);
-  await page.waitForTimeout(900);
+  // the island's models in (the flowers' too: onFlowerHead reads where they're drawn) and the mantis's: till then its
+  // box is 24 px round its anchor (critterTaps bugBox), and its model's silhouette, a few px higher, came in during
+  // the wait below on a loaded runner (moved 4.6 px: the flake; a fixed 900 ms wait here before)
+  await loaded3d(page);
+  await expect.poll(() => page.evaluate((id) => !!(window as unknown as { __world3d: World3 }).__world3d.drawn('critter', id), id)).toBe(true);
   const p = await at(page, id);
   expect(await onFlowerHead(page, p), id).toBe(true);
   // clear of every control (a wandering villager may pass in front of it for a moment)
