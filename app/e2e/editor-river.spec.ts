@@ -134,17 +134,18 @@ test('✓ saves the river to the east coast: one burst, the partner has it, the 
   await expect(page.locator('[data-river-tool]')).toHaveCount(0);
   await expect(page.getByRole('status')).toContainText('川を変えました（橋を1つ動かしました）');
   expect(await kind(page, 16, 20)).toBe('river');
+  // (the partner's tab in front at once, as the partner's phone is: a tab behind the editor's has its timers and frames
+  // throttled by WebKit, and its ground's rebuild, below, would only start once it came forward)
+  await partner.bringToFront();
 
   // the partner's island: the new river, the old reach land, the bridge across the new water
   await expect.poll(() => kind(partner, 16, 20), { timeout: 10_000 }).toBe('river');
   expect(await kind(partner, 5, 24)).toBe('grass');
   expect(await kind(partner, 9, 24)).toBe('dirt');
   expect(await partner.evaluate(() => (window as unknown as { __layout: { obj(id: string): { x: number; z: number; f: number } } }).__layout.obj('bridge'))).toMatchObject({ x: 14, z: 24, f: 1 });
-  // its ground rebuilt from the fields' worker and swapped in (Island3D's layout listener: no long task on the phone),
-  // its tab in front as the partner's phone is (a tab behind the editor's: WebKit throttles its timers and frames, the
-  // rebuild late past the wait on a loaded runner; and the worker's answer may take its 4 s (fieldsPrime.ts) before the
-  // main thread makes the fields itself: 20 s for a 3-core runner's WebKit)
-  await partner.bringToFront();
+  // its ground rebuilt from the fields' worker and swapped in (Island3D's layout listener: no long task on the phone; the
+  // worker's answer may take its 4 s (fieldsPrime.ts) before the main thread makes the fields itself: 20 s for a 3-core
+  // runner's WebKit)
   await expect.poll(() => partner.evaluate(() => (window as unknown as { __world3d: { groundRev(): number } }).__world3d.groundRev()), { timeout: 20_000 }).toBeGreaterThan(0);
 
   // reloaded: the tool reads the same river from the tiles
