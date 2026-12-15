@@ -802,9 +802,14 @@
   export function go(z: number, k?: number) {
     eng?.go(z, k, true);
   }
-  /** Keep the camera at a world z (the stick's follow, island/stick.ts: within its scroll's ends). */
-  export function follow(z: number) {
-    eng?.go(z);
+  /** Where the camera is (world x, z), and keeping it at a world point (the stick's follow, island/stick.ts: within its
+   *  scroll's ends and its sideways room; never over the board's focus, which keeps its own framing). */
+  export function camAt(): { x: number; z: number } | null {
+    const v = eng?.view();
+    return v ? { x: v.camX, z: v.camZ } : null;
+  }
+  export function follow(x: number, z: number) {
+    if (!focusAt) eng?.go(z, undefined, false, x);
   }
   /** The camera's two ends (まえ, おく). */
   export function limits(): { min: number; max: number } {

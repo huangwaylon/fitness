@@ -43,12 +43,15 @@ async function push(page: Page, at: readonly [number, number], dy: number, then:
 }
 
 test('off by default: no stick, nothing of it loaded; the settings card turns it on (kept on this phone) and off', async ({ page }) => {
-  const asked: string[] = [];
-  page.on('request', (r) => asked.push(r.url()));
+  // (the stick's chunk known by its own code: the files are named by their hashes)
+  const sticks: string[] = [];
+  page.on('response', async (r) => {
+    if (r.url().endsWith('.js') && (await r.text().catch(() => '')).includes('stick-floor')) sticks.push(r.url());
+  });
   await page.goto('?demo');
   await islandUp(page);
   await expect(page.locator('[data-stick]')).toHaveCount(0);
-  const before = asked.length;
+  expect(sticks).toEqual([]);
   await page.locator('[data-say-open]').click();
   const row = page.locator('[data-say-stick]');
   await expect(row).toHaveAttribute('aria-checked', 'false');
@@ -56,7 +59,7 @@ test('off by default: no stick, nothing of it loaded; the settings card turns it
   await expect(page.locator('[data-say-stack]')).toHaveCount(0);
   await expect(page.locator('[data-stick]')).toHaveCount(1);
   // (its own chunk, asked for only now)
-  expect(asked.length).toBeGreaterThan(before);
+  await expect.poll(() => sticks.length).toBe(1);
   expect(await page.evaluate(() => localStorage.getItem('island.stick'))).toBe('1');
   await page.reload();
   await islandUp(page);
@@ -100,6 +103,17 @@ test('pushed up, my villager walks into the island and the camera keeps with it;
   await page.mouse.up();
   expect(await camZ(page)).not.toBeCloseTo(c3, 0);
   expect(Math.hypot(...(await mineAt(page)).map((v, i) => v - m3[i]) as [number, number])).toBeLessThan(2);
+  // zoomed in (room sideways), pushed right: the camera keeps with my villager sideways too
+  const m4 = await mineAt(page);
+  await page.evaluate(([x, z]) => (window as unknown as { __world3d: { go(z: number, k?: number, x?: number): void } }).__world3d.go(z - 120, 1.6, x), m4);
+  const camX = () => page.evaluate(() => (window as unknown as { __world3d: { view(): { camX: number } } }).__world3d.view().camX);
+  const x0 = (await camX()) - m4[0];
+  await push(page, at, 0, async () => {
+    await page.mouse.move(at[0] + 60, at[1], { steps: 4 });
+    await expect.poll(async () => (await mineAt(page))[0] - m4[0]).toBeGreaterThan(30);
+  });
+  const m5 = await mineAt(page);
+  expect(Math.abs((await camX()) - m5[0] - x0), 'the camera\'s x offset from my villager kept').toBeLessThan(15);
 });
 
 test('the sea stops it at the shore; pushed square into the tent’s door it goes in; a sheet lets it go, the thumb dead till lifted', async ({ page }) => {
@@ -134,6 +148,21 @@ test('the sea stops it at the shore; pushed square into the tent’s door it goe
   expect(Math.hypot(...(await mineAt(page)).map((v, i) => v - still[i]) as [number, number])).toBeLessThan(2);
   await finger(page, 'pointerup', 3, at[0], at[1] - 70);
   await expect(page.locator('[data-stick]')).toBeVisible();
+  // the say picker opened while walking: let go too, the thumb dead till it lifts
+  await finger(page, 'pointerdown', 4, at[0], at[1]);
+  for (let i = 1; i <= 6; i++) await finger(page, 'pointermove', 4, at[0], at[1] - 10 * i);
+  await expect(page.locator('[data-stick]')).toHaveAttribute('data-state', /walk|run/);
+  await expect(page.locator('[data-say-open]')).toBeVisible();
+  await page.locator('[data-say-open]').click();
+  await expect(page.locator('[data-say-stack]')).toBeVisible();
+  await expect(page.locator('[data-stick]')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__world.state().villagers.A.walking)).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-say-stack]')).toHaveCount(0);
+  const held = await mineAt(page);
+  await finger(page, 'pointermove', 4, at[0], at[1] - 70);
+  expect(Math.hypot(...(await mineAt(page)).map((v, i) => v - held[i]) as [number, number])).toBeLessThan(2);
+  await finger(page, 'pointerup', 4, at[0], at[1] - 70);
   // at the campsite's door, pushed up (into it): in
   const door = campDoor(g);
   await standAt(page, door[0], door[1]);

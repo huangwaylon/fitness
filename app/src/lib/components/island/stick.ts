@@ -14,6 +14,8 @@ const ZONE_W = 0.45, ZONE_H = 0.55;
 const NOT_MINE = 'button, a, input, textarea, select, label, [role="button"], [role="switch"], [data-say-stack], .farm-dock, .say-dock, dialog';
 /** A drag's click this long after its lift is swallowed (ms: iOS's after a move, the mouse's at once). */
 const SWALLOW_MS = 400;
+/** …and within this of where it lifted (px: iOS's click lands at the touch's end). */
+const SWALLOW_PX = 30;
 /** How far ahead a building's footprint is looked for when the walk's blocked (u), how near its door my villager is for
  *  a push into it to go in (doorWalk's TENT_NEAR_U), and how square to the door the push is (cos 45°): pushed at its
  *  door, in; slid along its front, not. */
@@ -39,10 +41,10 @@ export interface StickCtx {
   enter: (id: string) => void;
   /** The partner's on the island (a steered walk is told as it goes; away, only where it stops). */
   partnerHere: () => boolean;
-  /** The camera's world z, and keeping it at one (while the stick's held it follows my villager: the one exception,
-   *  with the board's focus, to "only the finger moves the camera"). */
-  camZ: () => number;
-  follow: (z: number) => void;
+  /** Where the camera is (world x, z; null: no 3D island), and keeping it at a point (while the stick's held it follows
+   *  my villager: the one exception, with the board's focus, to "only the finger moves the camera"). */
+  camAt: () => { x: number; z: number } | null;
+  follow: (x: number, z: number) => void;
   /** Whether the DOM keeps a touch at client (x, y) (an overlay, a plate, a balloon: route3d's 'dom'). */
   domKeeps: (x: number, y: number) => boolean;
   /** The hint's words (null: shown before on this phone, then kept as shown). */
@@ -66,9 +68,10 @@ export function createStick(c: StickCtx): Stick {
   const [floor, base, knob] = [...el.children] as HTMLElement[];
   c.scene.append(el);
   /** The thumb on the stick: where it came down, its push (px), whether it moved past the dead zone, when it came down,
-   *  dead (let go by the island till it lifts), and the camera's z less my villager's as it came down (kept so). */
-  let held: { id: number; x0: number; y0: number; dx: number; dy: number; moved: boolean; t0: number; dead: boolean; cam: number } | null = null;
-  let raf = 0, told: Told = null, door: string | null = null, swallowUntil = 0;
+   *  dead (let go by the island till it lifts), and the camera less my villager's place as it came down (kept so: null,
+   *  no camera). */
+  let held: { id: number; x0: number; y0: number; dx: number; dy: number; moved: boolean; t0: number; dead: boolean; cam: Pt | null } | null = null;
+  let raf = 0, told: Told = null, door: string | null = null, swallowUntil = 0, swallowAt: Pt = [0, 0];
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const later = (f: () => void, ms: number) => {
     const t = setTimeout(() => (timers.delete(t), f()), ms);
@@ -109,12 +112,12 @@ export function createStick(c: StickCtx): Stick {
   }
 
   /** The steered walk over: told where it stopped, the camera (`cam`: the held thumb's offset) on it there. */
-  function stop(cam?: number) {
+  function stop(cam?: Pt | null) {
     if (!steeringNow('mine')) return;
     const p = steerStop('mine');
     shareSteer(p, p, 0);
     told = null;
-    if (cam !== undefined) c.follow(p[1] + cam);
+    if (cam) c.follow(p[0] + cam[0], p[1] + cam[1]);
   }
   /** The building pushed into from `at` along (ux, uz): my villager by its door and pushing square into it; else null. */
   function doorAhead(at: Pt, ux: number, uz: number): string | null {
@@ -147,7 +150,7 @@ export function createStick(c: StickCtx): Stick {
         steer('mine', to, LOOK_MS, t);
         steered.mine = Date.now();
         // (the camera with my villager, as far off as when the thumb came down)
-        c.follow(livePos('mine', t)[1] + held.cam);
+        if (held.cam) ((m) => c.follow(m[0] + held!.cam![0], m[1] + held!.cam![1]))(livePos('mine', t));
         door = null;
         if (shareWhen(t, told, ux, uz, c.partnerHere())) {
           const ahead = stepOn(c.clear, from, ux, uz, speed * 0.6) ?? to;
@@ -156,7 +159,8 @@ export function createStick(c: StickCtx): Stick {
         }
       } else stop(held.cam);
     } else stop(held.cam);
-    raf = requestAnimationFrame(frame);
+    // (a frame of its own only while pushed: in the dead zone it waits for the thumb, move() starts it again)
+    if (p.share > 0) raf = requestAnimationFrame(frame);
   }
   const move = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.id || held.dead) return;
@@ -169,12 +173,13 @@ export function createStick(c: StickCtx): Stick {
     held.dy = dy;
     const r = c.scene.getBoundingClientRect();
     place([held.x0 - r.left, held.y0 - r.top], dx, dy);
+    raf ||= requestAnimationFrame(frame);
   };
   const up = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.id) return;
     // (a push, a dead thumb or a press held past a tap: its click is no tap; a quick still one is)
-    if (held.moved || held.dead || e.timeStamp - held.t0 >= TAP_MS) swallowUntil = performance.now() + SWALLOW_MS;
-    const cam = held.dead ? undefined : held.cam;
+    if (held.moved || held.dead || e.timeStamp - held.t0 >= TAP_MS) (swallowUntil = performance.now() + SWALLOW_MS), (swallowAt = [e.clientX, e.clientY]);
+    const cam = held.dead ? null : held.cam;
     held = null;
     door = null;
     stop(cam);
@@ -182,9 +187,10 @@ export function createStick(c: StickCtx): Stick {
     el.hidden = false;
     place(null);
   };
-  /** A drag's click: no tap (the island's router never sees it). */
+  /** A drag's click: no tap (the island's router never sees it); only the lifted thumb's own, where it lifted (another
+   *  finger's tap on a button meanwhile is its). */
   const click = (e: MouseEvent) => {
-    if (performance.now() < swallowUntil) {
+    if (performance.now() < swallowUntil && Math.hypot(e.clientX - swallowAt[0], e.clientY - swallowAt[1]) < SWALLOW_PX) {
       swallowUntil = 0;
       e.stopPropagation();
       e.preventDefault();
@@ -201,10 +207,9 @@ export function createStick(c: StickCtx): Stick {
       const z = zone(), x = e.clientX - z.r.left, y = e.clientY - z.r.top;
       if (x > z.right || y < z.top || y > z.floor) return false;
       if ((e.target instanceof Element && e.target.closest(NOT_MINE)) || c.domKeeps(e.clientX, e.clientY)) return false;
-      held = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: false, t0: e.timeStamp, dead: false, cam: c.camZ() - livePos('mine')[1] };
+      held = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: false, t0: e.timeStamp, dead: false, cam: ((v, m) => (v ? ([v.x - m[0], v.z - m[1]] as Pt) : null))(c.camAt(), livePos('mine')) };
       el.dataset.state = 'held';
       place([x, y]);
-      raf ||= requestAnimationFrame(frame);
       return true;
     },
     dispose() {

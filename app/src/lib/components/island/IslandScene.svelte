@@ -181,7 +181,7 @@
   const sayPickerC = lazyComponent(() => import('./SayPicker.svelte'));
   const SceneTapsC = $derived(sceneTapsC.get(true)), TalkC = $derived(talkC.get(true)), SaysC = $derived(saysC.get(true));
   const BoardC = $derived(boardC.get(true)), SayPickerC = $derived(sayPickerC.get(true));
-  let island3d = $state<{ go(z: number, k?: number): void; follow(z: number): void; limits(): { min: number; max: number } }>();
+  let island3d = $state<{ go(z: number, k?: number): void; camAt(): { x: number; z: number } | null; follow(x: number, z: number): void; limits(): { min: number; max: number } }>();
   /** Where the 3D camera opens (back from the tent: where it was). */
   let start3 = $state<number | null>(null);
 
@@ -899,8 +899,8 @@
         },
         enter: (id) => building(id as BuildingId),
         partnerHere: () => partnerHere,
-        camZ: () => world.view.camZ,
-        follow: (z) => island3d?.follow(z),
+        camAt: () => island3d?.camAt() ?? null,
+        follow: (x, z) => island3d?.follow(x, z),
         domKeeps: (x, y) => things3(world).route?.(x, y) === 'dom',
         hint: () => {
           const kv = localKV();
