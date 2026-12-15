@@ -190,6 +190,9 @@ export interface Island3 {
    *  model built, or some of it behind the camera). One array reused: valid till the next call. */
   outline(id: string): readonly (readonly [number, number])[] | null;
   groundAt(sx: number, sy: number): { x: number; z: number } | null;
+  /** The view depth (u) of what's drawn at canvas px (sx, sy): Infinity where nothing is (the sky), null where it can't
+   *  tell (nothing drawn). One pixel of the scene's depth, rendered on a tap (the first person's pick). */
+  depthAt(sx: number, sy: number): number | null;
   horizon(): number;
   /** The island's first person (islandEyes.ts, a lazy chunk; null: none): it takes the camera toward my eyes. */
   setEyes(h: EyesHook | null): void;

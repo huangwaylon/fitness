@@ -24,6 +24,11 @@ export interface Proj3 {
   height?(x: number, z: number): number;
   /** The horizon's height on screen (px from the top). */
   horizon(): number;
+  /** At my eyes (the island's first person, past half its glide): what's tapped goes by its depth, mine is no target. */
+  eyes?(): boolean;
+  /** The view depth (u) of what's drawn at canvas px (sx, sy): Infinity where nothing is (the sky), null where it can't
+   *  tell (nothing drawn). */
+  depthAt?(sx: number, sy: number): number | null;
   /** Bumped on every camera move. */
   rev(): number;
   /** The camera moving fast under a gesture (a drag, a pinch, a fast fling: engine.ts rushing): a touch landing on it

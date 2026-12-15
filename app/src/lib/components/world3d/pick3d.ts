@@ -32,6 +32,7 @@ const C: At[] = Array.from({ length: 8 }, () => ({ ...Q }));
  *  top of an equal one (the DOM's order). */
 export function tapsNow(w: World3, extra: readonly Tap3[] = []): Tap3[] {
   const list = [...things3(w).taps.values(), ...extra];
+  if (w.three?.eyes?.()) return byDepth(w, list);
   const z = new Map<Tap3, number>();
   list.forEach((t, i) => {
     const [x, tz] = t.live ? t.live() : [t.x, t.z];
@@ -42,12 +43,33 @@ export function tapsNow(w: World3, extra: readonly Tap3[] = []): Tap3[] {
 
 /** Tap area `t` on screen now (client px), or null where the World would hide its node (out of view, behind the
  *  horizon, past the screen's edges). */
+/** A tap area's distance from the eye (its middle's view depth, u). */
+function depthOf(w: World3, t: Tap3): number {
+  const live = t.live?.(), b = t.body;
+  const x = b ? (b.x0 + b.x1) / 2 : live ? live[0] : t.x, z = b ? (b.z0 + b.z1) / 2 : live ? live[1] : t.z;
+  return w.three!.at(x, z, (live?.[2] ?? t.lift ?? 0) + (b ? b.h : (t.h ?? 80)) / 2, Q).depth;
+}
+/** At my eyes (Proj3 eyes): the tap areas nearest the eye on top, mine none (my body's hidden: its area is the screen). */
+function byDepth(w: World3, list: Tap3[]): Tap3[] {
+  const d = new Map<Tap3, number>();
+  for (const t of list) if (!(t.kind === 'villager' && t.id === 'mine')) d.set(t, depthOf(w, t));
+  return [...d.keys()].sort((a, b) => d.get(a)! - d.get(b)!);
+}
+/** At my eyes, how far a tap area's middle may be from the surface drawn under the finger and still be what's there
+ *  (u: a canopy's or a building's own depth across it). */
+const DEPTH_SLACK = (d: number) => 60 + 0.3 * d;
+/** At my eyes, the nearest a thing's tap area is (u from the eye): nearer, it's a wall across the view, no target (a
+ *  building's body excepted: its door is tapped from in front of it). */
+const EYES_NEAR = 40;
+
 export function areaOf(w: World3, t: Tap3): Area | null {
   const p = w.three, v = w.view;
   if (!p) return null;
   if (t.body) return bodyOf(w, t);
   const live = t.live?.(), x = live ? live[0] : t.x, z = live ? live[1] : t.z, lift = live?.[2] ?? t.lift ?? 0;
   const q = p.at(x, z, lift, Q), h = t.h ?? 80;
+  const eyes = !!p.eyes?.();
+  if (eyes && q.depth < EYES_NEAR) return null;
   if (q.sy - (h + lift) * q.k > v.vh + 40 || q.sy < -60 || q.sx < -400 || q.sx > v.vw + 400) return null;
   if (!q.visible && !p.at(x, z, lift + h, TOP).visible) return null;
   const k = q.k, ky = t.model ? q.k * q.up : q.k, sx = q.sx + v.left, sy = q.sy + v.top;
@@ -63,6 +85,8 @@ export function areaOf(w: World3, t: Tap3): Area | null {
     if (r - l < mw) [l, r] = [(l + r - mw) / 2, (l + r + mw) / 2];
     if (b - tp < mh) [tp, b] = how === 'mid' ? [(tp + b - mh) / 2, (tp + b + mh) / 2] : [b - mh, b];
   }
+  // (at my eyes, one bigger than the screen is in the way, not a target)
+  if (eyes && (r - l > v.vw || b - tp > v.vh)) return null;
   const c = t.clip;
   const rd = t.round ?? [0, 0], px = t.radius === undefined ? null : Math.min(t.radius, (r - l) / 2, (b - tp) / 2);
   return {
@@ -121,11 +145,31 @@ export function onArea(a: Area, x: number, y: number, pad = 0): boolean {
 
 /** The tap area a tap at client (x, y) is on (`taps`: tapsNow's, top first), and where it is, or null. */
 function pickTap(w: World3, taps: readonly Tap3[], x: number, y: number): Area | null {
+  if (w.three?.eyes?.()) return pickAtEyes(w, taps, x, y);
   for (const t of taps) {
     const a = areaOf(w, t);
     if (a && onArea(a, x, y, a.slop)) return a;
   }
   return null;
+}
+/** At my eyes the areas are coarse boxes that overlap any way round: of those under the finger, the one whose depth
+ *  is the surface's drawn there (one pixel of the scene's depth: engine.ts depthAt), none if that's the ground behind
+ *  them or the sky; without a depth (nothing drawn: the logic tier), the nearest. */
+function pickAtEyes(w: World3, taps: readonly Tap3[], x: number, y: number): Area | null {
+  const under: Area[] = [];
+  for (const t of taps) {
+    const a = areaOf(w, t);
+    if (a && onArea(a, x, y, a.slop)) under.push(a);
+  }
+  if (!under.length) return null;
+  const sd = w.three!.depthAt?.(x - w.view.left, y - w.view.top) ?? null;
+  if (sd === null) return under[0];
+  let best: Area | null = null, gap = Infinity;
+  for (const a of under) {
+    const d = depthOf(w, a.tap), g = Math.abs(d - sd);
+    if (g <= DEPTH_SLACK(d) && g < gap) (best = a), (gap = g);
+  }
+  return best;
 }
 const pickedOf = (t: Tap3): Picked => ({ kind: t.kind as Picked['kind'], id: t.id, also: (t.also ?? []).map((r) => ({ kind: r.kind as Picked['kind'], id: r.id })) });
 /** What a tap at client (x, y) goes to by the tap areas (`taps`: tapsNow's, top first), or null (the ground, the sky). */

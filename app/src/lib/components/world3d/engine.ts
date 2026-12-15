@@ -18,9 +18,10 @@
 //   Its parts: island3.ts (its shapes), project.ts (world ↔ screen), cull.ts (what's in view), hold.ts (what's new made
 //   ready ahead), look.ts (the time of day), sceneChecks.ts (the test hooks' checks).
 // Plain TS; world3d/Island3D.svelte drives it.
-import { Box3, DirectionalLight, Fog, HemisphereLight, NearestFilter, PerspectiveCamera, Scene, Sphere, Texture, WebGLRenderTarget, PCFSoftShadowMap, type Material, type Mesh, type Object3D, type WebGLRenderer } from 'three';
+import { Box3, Color, DirectionalLight, Fog, HemisphereLight, MeshDepthMaterial, NearestFilter, PerspectiveCamera, RGBADepthPacking, Scene, Sphere, Texture, Vector4, WebGLRenderTarget, PCFSoftShadowMap, type Material, type Mesh, type Object3D, type WebGLRenderer } from 'three';
+import { perspectiveDepthToViewZ, unpackRGBAToDepth } from './depthPack.ts';
 import { cubicInOut, cubicOut } from '#lib/math.ts';
-import { bendTree, bendU } from './bend.ts';
+import { bend, bendTree, bendU } from './bend.ts';
 import { waterFog } from './water.ts';
 import { createThings } from './things.ts';
 import { shadowBox, sunOn, type ShadowBox } from './shadowBox.ts';
@@ -153,6 +154,41 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   const proj = createProjection(camera, src.height, src.feet, (id, fn) => things.outlineEach(id, fn));
   const cull = createCull(camera, things, proj.bent, () => todLook, () => opts.shadows);
 
+  // ---- the surface's depth under a tap (the first person's pick: islandEyes.ts, pick3d.ts) ----
+  let pickRT: WebGLRenderTarget | null = null, pickMat: MeshDepthMaterial | null = null;
+  const pickPx = new Uint8Array(4), pickClear = new Color();
+  /** The view depth (u) of what's drawn at canvas px (sx, sy): Infinity where nothing is (the sky), null where it can't
+   *  tell (nothing drawn: the logic tier; off the canvas). The scene's depth rendered into one pixel (the camera's view
+   *  narrowed to it), on a tap only. */
+  function depthAt(sx: number, sy: number): number | null {
+    if (noDraw || sx < 0 || sy < 0 || sx >= W || sy >= H) return null;
+    pickRT ??= new WebGLRenderTarget(1, 1);
+    pickMat ??= bend(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
+    const view = camera.view ? { ...camera.view } : null, target = renderer.getRenderTarget(), alpha = renderer.getClearAlpha();
+    const over = scene.overrideMaterial, autoShadow = renderer.shadowMap.autoUpdate, needs = renderer.shadowMap.needsUpdate;
+    renderer.getClearColor(pickClear);
+    camera.setViewOffset(W, H, sx, sy, 1, 1);
+    scene.overrideMaterial = pickMat;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = false;
+    renderer.setRenderTarget(pickRT);
+    renderer.setClearColor(0xffffff, 1);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.readRenderTargetPixels(pickRT, 0, 0, 1, 1, pickPx);
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(pickClear, alpha);
+    scene.overrideMaterial = over;
+    renderer.shadowMap.autoUpdate = autoShadow;
+    renderer.shadowMap.needsUpdate = needs;
+    if (view) camera.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX, view.offsetY, view.width, view.height);
+    else camera.clearViewOffset();
+    renderer.info.reset();
+    const d = unpackRGBAToDepth(pickV.set(pickPx[0] / 255, pickPx[1] / 255, pickPx[2] / 255, pickPx[3] / 255));
+    return d >= 0.9999 ? Infinity : -perspectiveDepthToViewZ(d, camera.near, camera.far);
+  }
+  const pickV = new Vector4();
+
   // ---- the camera ----
   /** The scroll's ends at each fitted zoom (setLimits), and at the zoom now (`lim`: again as the zoom changes, aim). */
   let ends: ZoomEnds[] = [{ k: 1, ...CAM_Z }];
@@ -162,7 +198,8 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   let shadowAim: ShadowBox | null = null;
   /** The camera's rev in the last frame's scene step (its DOM nodes placed for it). */
   let framedRev = -1;
-  let W = 1, H = 1, D0 = 1500, focal = 1;
+  /** The px a unit is at depth 1: the island's lens's (`focal0`), or the eyes' as they come in (the camera's lens). */
+  let W = 1, H = 1, D0 = 1500, focal = 1, focal0 = 1;
   /** The island's middle (the camera's x at the default zoom): its land's (model.ts midXOf), followed as it grows. */
   const midX = () => midXOf(ground.land);
   /** The widest zoom: the land's width and a little sea (islandCam.ts zoomOutOf), followed as it grows. */
@@ -200,6 +237,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       shadowed();
     }
     rev++;
+    focal = eyesView ? H / 2 / Math.tan((camera.fov * Math.PI) / 360) : focal0;
     proj.sync(eyesView?.pivot ?? camZ, W, H, focal);
   }
   /** The size the drawing buffer was last given: the ResizeObserver's first call (as the island mounts) is the size
@@ -214,7 +252,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     camera.aspect = W / H;
     D0 = backAt(camera.aspect);
     dropPivot(camera, W, H, drop);
-    focal = focalOf(H);
+    focal = focal0 = focalOf(H);
     aim();
     kick();
   }
@@ -787,6 +825,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     renderer: () => renderer,
     progStats: hold.progStats,
     at: proj.at, outline: proj.outline, groundAt, horizon: () => (eyesView ? horizon() + (eyesView.horizon - horizon()) * eyesView.k : horizon()),
+    depthAt,
     setEyes(h) {
       eyes = h;
       if (!h) eyesView = null;
@@ -834,6 +873,8 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     },
     dispose() {
       disposed = true;
+      pickRT?.dispose();
+      pickMat?.dispose();
       hold.dispose();
       pace.stop();
       if (wakeTimer) clearTimeout(wakeTimer);

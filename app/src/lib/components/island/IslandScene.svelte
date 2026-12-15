@@ -528,6 +528,8 @@
   // ---- the partner off screen: a round face of their villager pinned at the top or the bottom edge (a cue only) ----
   let edge = $state<'top' | 'bottom' | null>(null);
   function edgeCheck() {
+    // (at my eyes: none, the partner's off screen any way round)
+    if (world.three?.eyes?.()) return void (edge = null);
     const [x, z] = livePos('partner'), p = world.screenAt(x, z, VILLAGER.h * 0.5);
     const e = p.sy < world.view.horizon + 10 || !p.visible ? (z > world.view.camZ ? 'top' : 'bottom') : p.sy > world.view.vh + 10 ? 'bottom' : null;
     if (e !== edge) edge = e;

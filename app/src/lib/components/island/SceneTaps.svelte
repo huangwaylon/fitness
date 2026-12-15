@@ -373,7 +373,8 @@
       // present lying before it, a fish in the pond before it, a bug by its wall: theirs, not the door's; what's behind
       // it is hidden, but where some of it is off the building's area on screen
       const before = notBehind(footprint(under!.id as BuildingId)), off = (px: number, py: number) => !onHouse?.(px, py);
-      const seen: Seen = (x, z, r = 0) => {
+      // (at my eyes the building may be any way round: what's tested in front of it is by the tap areas' depth, shown)
+      const seen: Seen = w.three?.eyes?.() ? SHOWN : (x, z, r = 0) => {
         if (before(x, z)) return true;
         const [px, py] = w.clientAt(x, z);
         return r > 0 && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([dx, dy]) => off(px + dx, py + dy));

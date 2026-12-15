@@ -954,7 +954,9 @@
     const buildingBox = (id: string) => boxTaps(world, tapsNow(world), 'building', id);
     reg3.boxes.set('building', buildingBox);
     // (a villager's box: its tap area, the balloons' speaker (IslandScene's Says), what a bug's flower keeps away from)
-    const vilBox = (id: string) => boxTaps(world, tapsNow(world), 'villager', id);
+    // (at my eyes mine has no box on screen: its balloon stands at the bottom middle, over the say button's row)
+    const vilBox = (id: string) => (id === 'mine' && world.three?.eyes?.() ? eyesBox() : boxTaps(world, tapsNow(world), 'villager', id));
+    const eyesBox = () => ({ left: world.view.left + world.view.vw / 2 - 22, top: world.view.top + world.view.vh - 150, width: 44, height: 44, foot: null });
     reg3.boxes.set('villager', vilBox);
     /** A spot's box on screen (client px): `h` u tall standing on it, as wide (a prop the size of its art). */
     const spotBox = (x: number, z: number, h: number) => {
@@ -979,7 +981,7 @@
     fitEnds(e);
     e.go(start ?? e.limits().min);
     const proj: Proj3 = {
-      at: (x, z, lift, out) => e.at(x, z, lift, out), outline: (id) => e.outline(id), ground: (sx, sy) => e.groundAt(sx, sy), feet: (x, z) => feetOf(x, z), blocks: blocksNow, over: overOf, height: heightOf, horizon: () => e.horizon(),
+      at: (x, z, lift, out) => e.at(x, z, lift, out), outline: (id) => e.outline(id), ground: (sx, sy) => e.groundAt(sx, sy), feet: (x, z) => feetOf(x, z), blocks: blocksNow, over: overOf, height: heightOf, horizon: () => e.horizon(), eyes: () => (eyes?.blend() ?? 0) > 0.5, depthAt: (sx, sy) => e.depthAt(sx, sy),
       rev: () => e.rev(), rushing: () => e.rushing(), kick: () => e.kick(false), idle: () => e.idle(), paused: () => e.isPaused(),
       focus: (f, ms) => ((focusAt = { x: f.x, z: f.z }), e.frame(f, ms)), unfocus: (ms) => ((focusAt = null), e.restore(ms)), attach: (id, obj) => e.things.attach(id, obj as Object3D | null)
     };
@@ -1100,7 +1102,7 @@
     });
     ro.observe(canvas);
     // the e2e's and the console's hooks (testMode.ts testHooks: never on a live phone, a hook holds the engine)
-    if (testHooks()) window.__world3d = island3dHooks({ e, canvas: canvas!, world, reg3, feetOf, inFocusWay, waterY, bedY, spotBox, over, lines, v3Now, loaded: () => loaded, vil3: () => vil3, lground: () => lground, groundRev: () => groundRev, b3: () => b3, p3: () => p3, fxFired: () => fxFired, fpv: () => eyes?.state() ?? null, fpvTo: (on) => eyesTo(on) });
+    if (testHooks()) window.__world3d = island3dHooks({ e, canvas: canvas!, world, reg3, feetOf, inFocusWay, waterY, bedY, spotBox, over, lines, v3Now, loaded: () => loaded, vil3: () => vil3, lground: () => lground, groundRev: () => groundRev, b3: () => b3, p3: () => p3, fxFired: () => fxFired, fpv: () => eyes?.state() ?? null, fpvTo: (on) => eyesTo(on), fpvAim: (x, z, y) => eyes?.aimAt(x, z, y) });
     /** The first person on or off (islandEyes.ts, its own chunk: loaded on the first on). */
     eyesTo = async (on: boolean) => {
       if (on && !eyes) {
@@ -1114,7 +1116,8 @@
           eyes: (out) => vil3?.eyes('mine', out) ?? null,
           body: (shown) => vil3?.body('mine', shown),
           follow: (z) => e.go(z),
-          kick: () => e.kick()
+          kick: () => e.kick(),
+          warm: () => void (eng === e && e.depthAt(1, 1))
         });
         e.setEyes(eyes);
         fingerCam = eyes.finger(e);

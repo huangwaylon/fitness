@@ -2,8 +2,8 @@
 // (rooms/firstPerson.ts's look, lens and glide), the log flattened and the haze brought in as it comes; a lazy chunk,
 // loaded on the first switch (engine.ts setEyes takes it).
 import { Vector3, type Fog, type PerspectiveCamera } from 'three';
-import { hermite } from '#lib/math.ts';
-import { firstPerson, headAnchor, type FirstPerson } from '../rooms/firstPerson.ts';
+import { hermite, wrapAngle } from '#lib/math.ts';
+import { firstPerson, headAnchor, lookPerPx, type FirstPerson } from '../rooms/firstPerson.ts';
 import { bendU } from './bend.ts';
 import { FOV, NEAR } from './islandCam.ts';
 import type { Cam } from './gestures.ts';
@@ -30,6 +30,8 @@ export interface IslandEyes extends EyesHook {
   set(on: boolean, now: number, snap?: boolean): void;
   /** The finger's camera: a drag looks, a pinch is the lens, no fling, the scroll left alone while on; else `cam`. */
   finger(cam: Cam): Cam;
+  /** The head turned to look at world point (x, y, z) (the e2e's: as a drag would, through look()). */
+  aimAt(x: number, z: number, y: number): void;
   /** The e2e's view of it. */
   state(): { on: boolean; mix: number; inside: boolean; yaw: number; pitch: number; fov: number; eye: [number, number, number] };
   dispose(): void;
@@ -60,12 +62,14 @@ export function createIslandEyes(o: {
   /** Keep the island's own camera at this z (world). */
   follow: (camZ: number) => void;
   kick: () => void;
+  /** Made ready once at the eyes, after the glide (the pick's depth programs: their first compile ~25 ms, never in a tap). */
+  warm?: () => void;
 }): IslandEyes {
   const fp: FirstPerson = firstPerson({ near: EYE_NEAR, lookAt: LOOK_AHEAD });
   const anchor = headAnchor(), eye = new Vector3(), guess = new Vector3(), target = new Vector3(), tmp = new Vector3();
   const r0 = bendU.uBendR.value;
   /** The camera was taken this frame or the last (put back once the glide is out). */
-  let applied = false, hidden = false, followed = NaN, width = 390;
+  let applied = false, hidden = false, followed = NaN, width = 390, warmed = false;
   const view: EyesView = { pivot: 0, z: 0, far: FOG_FAR, inside: false, horizon: 0, k: 0 };
 
   function eyeNow(t: number): Vector3 | null {
@@ -94,6 +98,7 @@ export function createIslandEyes(o: {
       if (!at) return false;
       eye.copy(at);
       const moved = fp.step(t, dt, eye);
+      if (!warmed && fp.inside()) (warmed = true), setTimeout(() => o.warm?.(), 0);
       // (the island's camera kept behind me: what follows its pivot follows the eyes)
       const z = -fp.eye.z - BEHIND;
       if (fp.on && !(Math.abs(z - followed) < 1)) o.follow((followed = z));
@@ -143,6 +148,13 @@ export function createIslandEyes(o: {
         view: () => cam.view(),
         go: (z, k, free, x) => void (fp.on || cam.go(z, k, free, x))
       };
+    },
+    aimAt(x, z, y) {
+      // (three's: the target at (x, y, −z); a villager's yaw looks along (sin, cos))
+      const dx = x - fp.eye.x, dy = y - fp.eye.y, dz = -z - fp.eye.z, k = lookPerPx(width, fp.fov);
+      const yaw = Math.atan2(dx, dz), pitch = Math.atan2(dy, Math.hypot(dx, dz));
+      fp.look(wrapAngle(yaw - fp.yaw) / k, (pitch - fp.pitch) / k, width);
+      o.kick();
     },
     state: () => ({ on: fp.on, mix: fp.mix, inside: fp.inside(), yaw: fp.yaw, pitch: fp.pitch, fov: fp.fov, eye: [fp.eye.x, fp.eye.y, fp.eye.z] }),
     dispose() {

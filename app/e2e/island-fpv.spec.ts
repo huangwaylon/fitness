@@ -3,7 +3,7 @@
 import { expect, test } from './fixtures.ts';
 import { islandUp } from './island.ts';
 
-type Fpv = { on: boolean; mix: number; inside: boolean; yaw: number; eye: [number, number, number] } | null;
+type Fpv = { on: boolean; mix: number; inside: boolean; yaw: number; pitch: number; eye: [number, number, number] } | null;
 type W = Window & { __world3d: { fpv(): Fpv; fpvTo(on: boolean): Promise<void>; view(): { camZ: number }; limits(): { min: number; max: number } } };
 
 test('?fpv=1: at my eyes looking into the island; a drag turns the head, the scroll stays; off: the island’s camera behind me', async ({ page }) => {
@@ -40,4 +40,42 @@ test('without ?fpv: the island as ever, the first person’s chunk not loaded', 
   await page.evaluate(() => (window as unknown as W).__world3d.fpvTo(true));
   await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()?.on ?? false)).toBe(true);
   expect(asked.length).toBeGreaterThan(before);
+});
+
+type WW = W & { __world: { mine(): [number, number]; partner(): [number, number] } };
+type Hooks = { fpvAim(x: number, z: number, y?: number): void; pick(cx: number, cy: number): { kind: string; id: string } | null; box(kind: string, id?: string): { left: number; top: number; width: number; height: number } | null };
+
+test('at my eyes a tap goes to what it’s on: the partner’s villager by its body, open ground walks there; no edge face', async ({ page }) => {
+  await page.goto('?demo&fpv=1');
+  await islandUp(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()?.inside ?? false)).toBe(true);
+  // looking at the partner's villager: its body's middle picks it (mine is no target: its area would be the screen)
+  await page.evaluate(() => {
+    const [x, z] = (window as unknown as WW).__world.partner();
+    (window as unknown as { __world3d: Hooks }).__world3d.fpvAim(x, z, 40);
+  });
+  await expect.poll(() => page.evaluate(() => {
+    const b = (window as unknown as { __world3d: Hooks }).__world3d.box('villager', 'partner');
+    return b ? (window as unknown as { __world3d: Hooks }).__world3d.pick(b.left + b.width / 2, b.top + b.height * 0.6) : null;
+  })).toMatchObject({ kind: 'villager', id: 'partner' });
+  await expect(page.locator('[data-partner-edge]')).toHaveCount(0);
+  // open ground (the island's own free(): walkable, no water, clear of things) 120 u off, looked at: under the screen's
+  // middle, nothing to pick; a tap walks me there (the eyes follow)
+  type Free = { free(x: number, z: number): boolean };
+  const before = await page.evaluate(() => (window as unknown as WW).__world.mine());
+  const spot = await page.evaluate(([mx, mz]) => {
+    const w = (window as unknown as { __world: Free }).__world, [px, pz] = (window as unknown as WW).__world.partner();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, x = mx + Math.sin(a) * 120, z = mz + Math.cos(a) * 120;
+      if (w.free(x, z) && Math.hypot(x - px, z - pz) > 80) return [x, z];
+    }
+    return null;
+  }, before);
+  expect(spot).not.toBeNull();
+  await page.evaluate(([x, z]) => (window as unknown as { __world3d: Hooks }).__world3d.fpvAim(x, z, 0), spot!);
+  await expect.poll(() => page.evaluate(() => Math.abs((window as unknown as W).__world3d.fpv()!.pitch + Math.atan2(68, 120)) < 0.08)).toBe(true);
+  const box = (await page.locator('[data-w3d]').boundingBox())!, c = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  expect(await page.evaluate(([x, y]) => (window as unknown as { __world3d: Hooks }).__world3d.pick(x, y), c)).toBeNull();
+  await page.mouse.click(c[0], c[1]);
+  await expect.poll(() => page.evaluate(([x, z]) => Math.hypot((window as unknown as WW).__world.mine()[0] - x, (window as unknown as WW).__world.mine()[1] - z), before)).toBeGreaterThan(60);
 });
