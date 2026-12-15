@@ -29,6 +29,7 @@
   import { week } from '#lib/store/week.svelte.ts';
   import Sky from './Sky.svelte';
   import type { EyesSky } from './skyDirs.ts';
+  import { skyMix } from './skyFade.ts';
   import FruitTree from './FruitTree.svelte';
   import { useFlowers } from './flowers.svelte.ts';
   import Particles from './Particles.svelte';
@@ -355,9 +356,6 @@
     if (!(up3d && Island3DC && sceneEl)) eyesView = null;
   });
   const SkyEyesC = $derived(skyEyesC.get(!!eyesView));
-  /** Third person's sky's share as the eyes come in: none once they're in (oneyes says nothing for the last 1e-4 of the
-   *  blend, so it may end a hair under 1). */
-  const skyFade = (mix: number) => (mix > 0.999 ? 0 : 1 - mix);
 
   // Where each villager lives (the director walks them from there and back; design.md "Walking").
   // svelte-ignore state_referenced_locally
@@ -1011,9 +1009,9 @@
       <!-- the sky is the stage's backdrop, behind the 3D island and every world thing (a tree top rising over the horizon
            stands in front of the sun or moon); the sun or moon and the stars sit high in the sky -->
       <!-- (in first person a skybox's over each: SkyEyes, its own chunk) -->
-      <Sky {tod} h={horizonPx + 6} fade={eyesView && skyFade(eyesView.mix)} />
+      <Sky {tod} h={horizonPx + 6} fade={eyesView && 1 - skyMix(eyesView.mix)} />
       {#if SkyEyesC && eyesView}<SkyEyesC layer="sky" {tod} eyes={eyesView} />{/if}
-      <Sky {tod} layer="lights" h={horizonPx + 6} fade={eyesView && skyFade(eyesView.mix)} />
+      <Sky {tod} layer="lights" h={horizonPx + 6} fade={eyesView && 1 - skyMix(eyesView.mix)} />
       {#if SkyEyesC && eyesView}<SkyEyesC layer="lights" {tod} eyes={eyesView} />{/if}
       {#if WeatherC}<WeatherC where="sky" skyH={horizonPx + 6} />{/if}
       {#if up3d && Island3DC && sceneEl}

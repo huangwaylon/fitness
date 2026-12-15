@@ -6,6 +6,7 @@
   // eyes come in. The stars and the clouds repeat each PERIOD of azimuth; the clouds drift east at third person's pace,
   // stepped in the island's frames (clouds.ts onCloudStep).
   import { CLOUD_SHAPES, holdLoop, onCloudStep } from './clouds.ts';
+  import { skyMix } from './skyFade.ts';
   import { CLOUDS, CLOUD_LAP_MS, MOON, PERIOD, STARS, SUN, lensOf, place, type EyesSky, type Spot } from './skyDirs.ts';
   import type { Tod } from '#lib/world/scene.ts';
 
@@ -37,7 +38,7 @@
   const clouds = $derived(layer === 'sky' ? CLOUDS.map((d) => at(d, CLOUD_HALF, PERIOD, (t / CLOUD_LAP_MS) * PERIOD)) : []);
 </script>
 
-<div class="eyes" data-sky-eyes={layer} aria-hidden="true" style:opacity={eyes.mix < 0.999 ? eyes.mix : undefined}>
+<div class="eyes" data-sky-eyes={layer} aria-hidden="true" style:opacity={skyMix(eyes.mix) < 1 ? skyMix(eyes.mix) : undefined}>
   {#if layer === 'lights'}
     {#each stars as p, i (i)}
       <svg class="star" class:still={i !== 2 && i !== 7} {@attach i === 2 || i === 7 ? holdLoop : undefined} data-sky="star" viewBox="0 0 24 24"
