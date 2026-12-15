@@ -156,7 +156,9 @@ function watchInvite(): void {
     if (ask) needContent();
     const g = ask ? onlineGame() : null;
     const who = cur.log[0]?.who;
-    invite.cur = g && g.phase.k !== 'end' && who ? { g: cur.g, who, ...inviteWords(nameOf(who)) } : null;
+    const on = !!(g && g.phase.k !== 'end' && who);
+    // (set only when it changes: a new object each model change re-drew the banner and restarted the tick below)
+    if (on ? invite.cur?.g !== cur.g || invite.cur?.who !== who : invite.cur) invite.cur = on ? { g: cur.g, who: who!, ...inviteWords(nameOf(who!)) } : null;
   });
   $effect(() => {
     if (!invite.cur) return;

@@ -140,6 +140,8 @@ test('写真を追加 → the strip → full screen → リストの写真 on th
   const ops = rec.sent.filter((x) => x.type === 'hike_pic');
   expect(ops.map((o) => [o.ok, o.data.slug, o.data.w, o.data.h])).toEqual([[true, slug, 1600, 1067], [true, slug, 1067, 1600]]);
   expect(uploads.sort()).toEqual([...ops.flatMap((o) => [o.data.img, o.data.th])].sort());
+  // uploaded: the relay's copies shown, the object URLs let go (D-01: never pinned for the app's life)
+  await expect.poll(() => strip.locator('[data-photo] img').evaluateAll((es) => es.map((e) => (e as HTMLImageElement).src.startsWith('blob:'))), { timeout: 10_000 }).toEqual([false, false]);
   await page.screenshot({ path: `${SHOTS}/strip-${info.project.name}.png` });
   // (the strip whole in its card, never shrunk to the sheet's scroller: 2026-12-08, a 20 px card clipped its cells)
   expect(await strip.evaluate((e) => e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(124);

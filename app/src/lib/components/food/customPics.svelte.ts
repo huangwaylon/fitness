@@ -28,8 +28,10 @@ export function setCustomPics(cs: readonly { id: string; img?: string; ig?: true
   const next = new Map<string, Pic>();
   for (const c of cs) if (c.img) next.set(`custom:${c.id}`, { img: c.img, ig: c.ig === true });
   if (next.size === pics.size && [...next].every(([k, v]) => pics.get(k)?.img === v.img && pics.get(k)?.ig === v.ig)) return;
+  // (to none from some: the last one's food deleted, its photo pruned too; none from the start, nothing: the record not in yet)
+  const had = pics.size;
   pics = next;
-  prune();
+  if (next.size || had) prune();
 }
 
 /** A custom food's picture as a cell (the whole file), or null. */
@@ -51,10 +53,9 @@ export function picCell(img: string): FoodImg | null {
 export const isOwnPhoto = (id: string): boolean => pics.get(id)?.ig === false;
 
 let pruning: ReturnType<typeof setTimeout> | undefined;
-/** The cached pictures no live custom food names, deleted a moment after the foods change (none while none has one:
- *  the record not in yet). */
+/** The cached pictures no live custom food names, deleted a moment after the foods change. */
 function prune(): void {
-  if (!pics.size || typeof caches === 'undefined') return;
+  if (typeof caches === 'undefined') return;
   clearTimeout(pruning);
   pruning = setTimeout(async () => {
     const named = new Set([...pics.values()].map((p) => ownPicUrl(p.img)));

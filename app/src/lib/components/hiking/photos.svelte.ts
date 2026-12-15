@@ -24,7 +24,8 @@ const NONE: readonly HikePicView[] = [];
 const bySlug = foldOnce((rows: readonly HikePicEntry[]) => hikePicsBySlug(hikePicBookOf(rows)));
 const coversOf = foldOnce(hikeCoversOf);
 
-const queue = picQueue({ cache: HIKE_PHOTO_PENDING, route: '/himg', fail: 'act:hike.photo.fail.upload', answerMs: 30_000 });
+// (taken: the relay has it, so its object URL is let go: `photos` is made below, read only once a drain runs)
+const queue = picQueue({ cache: HIKE_PHOTO_PENDING, route: '/himg', fail: 'act:hike.photo.fail.upload', answerMs: 30_000, taken: async (url) => photos.taken(url) });
 /** A picture's URL on the relay ('' in a build with no relay). */
 const relayPic = queue.url;
 
@@ -100,6 +101,17 @@ class Photos {
   /** A trail's card photo chosen, or null back to the default: false when not sent. */
   setCover(slug: string, pic: string | null): boolean {
     return this.ready && week.send('hike_cover', { slug, pic }).ok;
+  }
+
+  /** A picture the relay has now: its object URL let go (a hike's photos pinned ~1 MB each for the app's life), the
+   *  relay's copy shown from here on. */
+  taken(url: string): void {
+    const id = /\/([0-9a-f]{32})$/.exec(url)?.[1], u = id ? this.#local.get(id) : undefined;
+    if (!id || !u) return;
+    const next = new Map(this.#local);
+    next.delete(id);
+    this.#local = next;
+    URL.revokeObjectURL(u);
   }
 
   #show(pairs: [string, Blob][]): void {
