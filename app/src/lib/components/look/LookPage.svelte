@@ -16,7 +16,7 @@
   import LookPortrait from './LookPortrait.svelte';
   import ClosetGrid from './ClosetGrid.svelte';
   import LookShot from './LookShot.svelte';
-  import { pickLook } from './shots.svelte.ts';
+  import { pickLook, warmShots } from './shots.svelte.ts';
   import VillagerGrid from './VillagerGrid.svelte';
   import { roving } from '../ui/roving.ts';
   import { HUES, closet, itemKey, wear, wornIn, type ClosetItem, type ClosetKind, type Hue } from './closet.ts';
@@ -427,7 +427,8 @@
     {#each TABS as id (id)}
       {@const on = tab === id}
       <button type="button" class="tab" role="tab" id="look-tab-{id}" aria-selected={on} aria-controls="look-panel-{id}" tabindex={on ? 0 : -1}
-        data-look-tab={id} data-cat={TAB_CAT[id]} data-sfx={on ? 'none' : 'tick'} onclick={() => goTab(id)}>
+        data-look-tab={id} data-cat={TAB_CAT[id]} data-sfx={on ? 'none' : 'tick'} onclick={() => goTab(id)}
+        onpointerdown={id === 'hair' || id === 'face' ? () => warmShots(human) : undefined}>
         {@render tabIcon(id)}<span>{t(`look.tab.${id}`)}</span>
       </button>
     {/each}

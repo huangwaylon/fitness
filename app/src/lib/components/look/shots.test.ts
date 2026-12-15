@@ -7,7 +7,7 @@ const revoked: string[] = [];
 vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 0));
 URL.createObjectURL = () => `blob:${++made}`;
 URL.revokeObjectURL = (u: string) => void revoked.push(u);
-const { Shots, pickLook, shotKey, frameOf, useShooter, want, shotOf } = await import('./shots.svelte.ts');
+const { Shots, pickLook, shotKey, frameOf, useShooter, want, shotOf, warmShots } = await import('./shots.svelte.ts');
 
 const A = DEFAULT_LOOKS.A;
 const tick = () => new Promise((r) => setTimeout(r, 5));
@@ -99,6 +99,25 @@ describe('the closet’s pictures: drawn through the stage while it’s open', (
     expect(shotOf(k1)).toBeUndefined();
     useShooter(false);
     expect(shotOf(k1)).toBeNull();
+    useShooter(null);
+  });
+});
+
+describe('the closet’s pictures: the first draw made ahead', () => {
+  it('as 髪 or 顔 is pressed: one tiny picture a level, none before the stage is up', () => {
+    const asked: number[] = [];
+    useShooter(null);
+    warmShots(A);
+    const s = async (_l: typeof A, px: number) => (asked.push(px), canvas());
+    useShooter(s);
+    warmShots(A);
+    warmShots(A);
+    expect(asked).toEqual([8]);
+    // a new level (the stage again): once more
+    useShooter(null);
+    useShooter(s);
+    warmShots(A);
+    expect(asked).toEqual([8, 8]);
     useShooter(null);
   });
 });

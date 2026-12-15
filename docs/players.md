@@ -26,7 +26,7 @@ is its villager). The phone reads an unknown part as いつもの's and never se
 
 **The pickers' pictures** (`look/shots.svelte.ts`, `look/LookShot.svelte`): every hairstyle, eye, mouth, nose and
 blush tile is the user's look wearing that option (`portrait.ts` frames `hair`, `face`), drawn through the stage's
-renderer by a player of its own (`preview3d.ts` shot, made ready 1.2 s after the stage is up; read back without a GPU
+renderer by a player of its own (`preview3d.ts` shot, made ready as a finger comes down on 髪 or 顔: `warmShots`; read back without a GPU
 stall, `portraitAsync`) for the tiles near view only, highest first, a frame between batches; kept for the visit as
 blob URLs (by what shows in the frame: a new hair colour or skin draws them again),
 all let go of when すがた closes. No 3D (and the logic tier): the old numbers and names.

@@ -36,8 +36,6 @@ export interface Preview3D {
 
 /** Radians a CSS px of drag turns it. */
 const TURN = 0.014;
-/** When (ms after it's up) the pictures' player is made ready (preview3d's shot): the level settled. */
-const WARM_MS = 1200;
 /** How long (ms) it stays turned after a drag before easing back to the front. */
 const BACK_MS = 2500;
 
@@ -118,14 +116,8 @@ export async function createPreview(canvas: HTMLCanvasElement, look: PlayerLook,
   /** Shots queued and not drawn yet: the preview is drawn again once they're all done (not after each). */
   let shots = 0;
 
-  // the pictures' player made and its shaders compiled a moment after the stage is up, with a picture no one sees: the
-  // first picture's render target compiles its programs and uploads its textures, ~40 ms on the iOS Simulator, in the
-  // frame 髪 or 顔 then opened in (over 50 with the grid's own build)
-  let wearing = look;
-  const warm = setTimeout(() => !paused && void api.shot(wearing, 8, 'face').catch(() => null), WARM_MS);
   const api: Preview3D = {
     async dress(next) {
-      wearing = next;
       await player.dress(next);
       redraw();
     },
@@ -182,7 +174,6 @@ export async function createPreview(canvas: HTMLCanvasElement, look: PlayerLook,
     dispose() {
       if (gone) return;
       gone = true;
-      clearTimeout(warm);
       scene.remove(pivot);
       player.dispose();
       shooter.dispose();

@@ -154,9 +154,21 @@ async function pump() {
   }
 }
 
+/** The pictures' first draw made already (warmShots). */
+let warmed = false;
+/** The pictures' first draw made ahead, once a level: its player built and its programs compiled (~40 ms on the
+ *  iOS Simulator), as a finger comes down on 髪 or 顔, so it falls in the press, not in the frame the grid opens in nor
+ *  in a frame of every opening of すがた. */
+export function warmShots(look: PlayerLook): void {
+  if (warmed || !shoot) return;
+  warmed = true;
+  void shoot(look, 8, 'face').catch(() => null);
+}
+
 /** Set who draws (the すがた stage once it's up), false: no 3D here, null: the level closed (every picture let go of). */
 export function useShooter(s: Shoot | null | false): void {
   shoot = s || null;
+  warmed = false;
   mode = s ? 'on' : s === false ? 'off' : 'wait';
   if (s) void pump();
   else shots.clear();
