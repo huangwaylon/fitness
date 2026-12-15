@@ -356,7 +356,7 @@ person's tally ([backend](backend.md#tally)).
 `visitors.ts`; NEW tags `newTags.ts`.
 
 ### First person
-One state on this phone (`ui-state/firstPerson.svelte.ts`, `island.fpv`), off by default, through every door: the eye
+One state on this phone (`ui-state/firstPerson.svelte.ts`, `island.fpv2`: reset to off once on 12-15), off by default, through every door: the eye
 button in rooms and the museum (`rooms/firstPerson.ts`, `rooms/gesture.ts`), and on the island the say picker's last
 row 「じぶんの めせんで みる」 (`world3d/islandEyes.ts`, its own chunk). A drag turns the head, a walk never does; a pinch
 is the lens (`rooms/lens.svelte.ts`). On the island: the log flat and haze 520–1300 u at the eyes, my body hidden, a

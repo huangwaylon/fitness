@@ -30,9 +30,10 @@ test('?fpv=1: at my eyes looking into the island; a drag turns the head, the scr
   await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()!.mix)).toBe(0);
 });
 
-test('without ?fpv: the island as ever, the first person’s chunk not loaded', async ({ page }) => {
+test('without ?fpv: the island as ever, the first person’s chunk not loaded (an old phone’s island.fpv on: off, reset once)', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (r) => asked.push(r.url()));
+  await page.addInitScript(() => localStorage.getItem('island.fpv2') ?? localStorage.setItem('island.fpv', '1'));
   await page.goto('?demo');
   await islandUp(page);
   expect(await page.evaluate(() => (window as unknown as W).__world3d.fpv())).toBeNull();
@@ -73,12 +74,14 @@ test('at my eyes a tap goes to what it’s on: the partner’s villager by its b
     return null;
   }, before);
   expect(spot).not.toBeNull();
-  await page.evaluate(([x, z]) => (window as unknown as { __world3d: Hooks }).__world3d.fpvAim(x, z, 0), spot!);
   const box = (await page.locator('[data-w3d]').boundingBox())!, c = [box.x + box.width / 2, box.y + box.height / 2] as const;
-  // (looked at: the ground under the screen's middle is the spot)
+  // (looked at, again each look while the eyes still settle: the ground under the screen's middle is the spot)
   await expect.poll(() => page.evaluate(([cx, cy, x, z]) => {
-    const g = (window as unknown as { __world3d: { ground(cx: number, cy: number): { x: number; z: number } | null } }).__world3d.ground(cx, cy);
-    return !!g && Math.hypot(g.x - x, g.z - z) < 25;
+    const h = (window as unknown as { __world3d: Hooks & { ground(cx: number, cy: number): { x: number; z: number } | null } }).__world3d;
+    const g = h.ground(cx, cy);
+    if (g && Math.hypot(g.x - x, g.z - z) < 25) return true;
+    h.fpvAim(x, z, 0);
+    return false;
   }, [c[0], c[1], spot![0], spot![1]] as const)).toBe(true);
   expect(await page.evaluate(([x, y]) => (window as unknown as { __world3d: Hooks }).__world3d.pick(x, y), c)).toBeNull();
   await page.mouse.click(c[0], c[1]);
@@ -96,7 +99,7 @@ test('the say picker’s row switches it (kept on this phone); in by the tent’
   await row.click();
   await expect(page.locator('[data-say-picker]')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()?.inside ?? false)).toBe(true);
-  expect(await page.evaluate(() => localStorage.getItem('island.fpv'))).toBe('1');
+  expect(await page.evaluate(() => localStorage.getItem('island.fpv2'))).toBe('1');
   // my villager by the campsite's door, the eyes on it: a tap on the door goes in (the eyes' pick)
   const g: Geo = await geo(page), door = campDoor(g);
   await page.evaluate(([x, z]) => (window as unknown as { __world: { put(x: number, z: number): void } }).__world.put(x, z), [door[0], door[1] - 120] as const);
@@ -122,5 +125,5 @@ test('the say picker’s row switches it (kept on this phone); in by the tent’
   await expect(row).toHaveAttribute('aria-checked', 'true');
   await row.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as W).__world3d.fpv()!.mix)).toBe(0);
-  expect(await page.evaluate(() => localStorage.getItem('island.fpv'))).toBe('0');
+  expect(await page.evaluate(() => localStorage.getItem('island.fpv2'))).toBe('0');
 });
