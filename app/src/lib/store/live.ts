@@ -2,7 +2,7 @@
 // queue, fetch rows `since` the last seen server time), with undo windows.
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import type { EventRow, EventType } from '#lib/contract/api.ts';
+import { FIN_STALE, type EventRow, type EventType } from '#lib/contract/api.ts';
 import { isFinType } from '#lib/contract/finSlot.ts';
 import { t } from '#lib/i18n/index.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
@@ -490,7 +490,7 @@ export class LiveBackend implements Backend {
       const fin = finRefused.say && failed.every((ev) => isFinType(ev.type)) ? finRefused.say : null;
       if (failed.length) toasts.show(fin ? fin(failed) : t('state.saveFailed'), undefined, { code: 'save-failed', reaction: 'sheepishness' });
       // (a money edit made over data since changed, review LM-04: read again, the sheet shows the entry as it stands)
-      if (failed.some((ev) => isFinType(ev.type) && ev.detail === 'stale')) void this.refresh({ fresh: true });
+      if (failed.some((ev) => isFinType(ev.type) && ev.detail === FIN_STALE)) void this.refresh({ fresh: true });
       this.#host.changed();
     }
     if (r.error === 'unauthorized') {

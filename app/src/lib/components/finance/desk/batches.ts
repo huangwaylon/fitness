@@ -3,7 +3,7 @@
 // `group`, relay/src/store.ts) under a batch id, so ⌘Z can send the inverse as another. A bulk change is previewed
 // first: its row count and what it moves the balance by. Pure.
 import { FIN_BASE_KEY } from '#lib/contract/api.ts';
-import { finClean, finNet, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
+import { finBaseStale, finClean, finNet, type FinEntry, type FinLogRow } from '#lib/contract/finance.ts';
 import { pendingOf } from '#lib/contract/finBank.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
 import { isRec } from '#lib/contract/guards.ts';
@@ -36,7 +36,7 @@ export const cleanBatch = (b: Batch): Batch => ({ ...b, ops: b.ops.map((op) => (
 /** A batch's events for `events`: one group, each event's id the batch's and its index; an entry's or a recurring
  *  cost's edit with the slot it was made over (`base`, contract/api.ts FIN_BASE_KEY: the record refuses the group
  *  `stale` when it moved meanwhile, never a silent revert of the other phone's change, LM-04). */
-export function eventsOf(b: Batch): { id: string; type: FinType; data: Data; group: string; base?: Data }[] {
+export function eventsOf(b: Batch): { id: string; type: FinType; data: Data; group: string; [FIN_BASE_KEY]?: Data }[] {
   return b.ops.map((op, i) => ({ id: `${b.id}-${i}`, type: op.type, data: op.after, group: b.id, ...(op.before && (op.type === 'fin_e' || op.type === 'fin_t') ? { [FIN_BASE_KEY]: op.before } : {}) }));
 }
 
@@ -115,9 +115,11 @@ export function planBulk(selected: readonly FinEntry[], all: readonly FinEntry[]
 }
 
 /** Whether a previewed plan was made over rows that have changed since (another device's edit, read in meanwhile): its
- *  ops' `after` would write the old values of the other fields back over that edit, so it's planned again first. */
+ *  ops' `after` would write the old values of the other fields back over that edit, so it's planned again first. The
+ *  record's own rule (contract/finance.ts finBaseStale), so the preview is planned again exactly when the record would
+ *  refuse the send: an empty slot, or an op over none (a new row), is never stale. */
 export const stalePlan = (p: Pick<BulkPlan, 'batch'>, current: (type: FinType, id: string) => Data | null): boolean =>
-  p.batch.ops.some((op) => !sameData(current(op.type, String(op.after.id)), op.before));
+  p.batch.ops.some((op) => finBaseStale(op.type, current(op.type, String(op.after.id)), op.before));
 
 /** A slot written first by `after`, undone: an entry deleted; a bank line back to pending (contract/finBank.ts
  *  pendingOf: its decision and the rule that made it gone; a line is never removed). */

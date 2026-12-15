@@ -1,7 +1,7 @@
 // お金's own app (/money/, docs/finance.md "The /money app"): the record's money slice (`snapshot {kinds: 'fin'}`, paged,
 // then polled `since`) in its own IndexedDB copy (moneyCache.ts) under this phone's queue (sync/queue.ts), with /money's
 // key (pair.ts; the guest's refused). `?demo` (test mode only): the made-up ledger (store/demo/fin.ts), nothing sent.
-import type { EventRow } from '#lib/contract/api.ts';
+import { FIN_STALE, type EventRow } from '#lib/contract/api.ts';
 import type { FinType } from '#lib/contract/finance.ts';
 import { localDateAt } from '#lib/time/dates.ts';
 import { finFold, mergeFinRows, type FinQueued } from '#lib/finance/fold.ts';
@@ -161,9 +161,9 @@ class StandaloneMoney implements MoneySource {
     else if (r.sent) this.#unreached = false;
     // an op the record refused (left the queue: it would be refused every time) is said, as the island's are
     // (store/live.ts state.saveFailed): its 追加しました was only the queue's
-    // (an edit made over a copy the other phone had changed meanwhile, `stale` (LM-04): said, never silent, and the
+    // (an edit made over a copy the other phone had changed meanwhile, FIN_STALE (LM-04): said, never silent, and the
     // entry read again, so the form shows it as it now stands)
-    const stale = r.dropped.some((e) => isFin(e) && e.detail === 'stale');
+    const stale = r.dropped.some((e) => isFin(e) && e.detail === FIN_STALE);
     if (stale) toasts.show(t('fin.stale'), 6000);
     else if (r.dropped.some(isFin)) toasts.show(t('fin.toast.failed'), 4000);
     if (r.sent || stale) void this.#read();

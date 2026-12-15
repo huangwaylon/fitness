@@ -6,6 +6,7 @@ import { configureTransport } from './transport.ts';
 import { enqueue, enqueueAll, flush, queued, ackedEvents, lastSentAt, nextRetryAt, PARK_AFTER, releaseHeld, STUCK_MS, unpark, unsentStuck } from './queue.ts';
 import { setKey } from './pairing.ts';
 import { localDateAt } from '#lib/contract/tokyo.ts';
+import { FIN_BASE_KEY } from '#lib/contract/api.ts';
 
 const logged = vi.hoisted(() => [] as [string, Record<string, unknown>, number | undefined][]);
 vi.mock('./logLite.ts', async (orig) => ({ ...(await orig<typeof import('./logLite.ts')>()), log: (e: string, d: Record<string, unknown>, l?: number) => void logged.push([e, d, l]) }));
@@ -492,13 +493,14 @@ describe('a batch sent twice (the hide\'s keepalive beside the flush under way: 
 
 
 describe('お金\'s edit carries the data it was made over (review LM-04)', () => {
-  it('base beside data in the posted event (enqueue and enqueueAll); none, no key', async () => {
-    const e1 = enqueue('pref', { key: 'moveGoal', value: 450 }, T, 0, undefined, { amt: 100 });
-    const [e2, e3] = enqueueAll([{ type: 'pref', data: { key: 'stepsGoal', value: 1 }, base: { amt: 7 } }, { type: 'pref', data: { key: 'x', value: 2 } }], T);
-    expect(queued().find((e) => e.id === e1.id)?.base).toEqual({ amt: 100 });
+  it('an entry\'s edit sends the entry it was made over beside its data (enqueue and enqueueAll); a new entry none, no key', async () => {
+    const was = { id: 'e1', k: 'x', d: '2026-12-01', amt: 1000, payer: 'A', ps: 5000, desc: 'lunch', cat: 'Dining' };
+    const e1 = enqueue('fin_e', { ...was, amt: 1500 }, T, 0, undefined, was);
+    const [e2, e3] = enqueueAll([{ type: 'fin_e', data: { ...was, amt: 1500, desc: 'lunch with B' }, base: { ...was, amt: 1500 } }, { type: 'fin_e', data: { ...was, id: 'e2' } }], T);
+    expect(queued().find((e) => e.id === e1.id)?.base).toEqual(was);
     await flush(() => T);
     const sentEv = bodies.flatMap((b) => b.body.events as { id: string; base?: unknown }[]);
-    expect(sentEv.map((e) => [e.id, e.base])).toEqual([[e1.id, { amt: 100 }], [e2.id, { amt: 7 }], [e3.id, undefined]]);
-    expect('base' in sentEv[2]).toBe(false);
+    expect(sentEv.map((e) => [e.id, e[FIN_BASE_KEY]])).toEqual([[e1.id, was], [e2.id, { ...was, amt: 1500 }], [e3.id, undefined]]);
+    expect(FIN_BASE_KEY in sentEv[2]).toBe(false);
   });
 });

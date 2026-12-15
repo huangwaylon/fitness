@@ -2,6 +2,7 @@
 // carries the record's `fin_*` rows for a member (never the guest's: contract/guest.ts rowsFor), with this phone's
 // queued events over them (lib/finance/fold.ts); writes go through the same queue as every other tap (week.send).
 import type { FinType } from '#lib/contract/finance.ts';
+import { FIN_STALE } from '#lib/contract/api.ts';
 import { localDateAt } from '#lib/time/dates.ts';
 import { finFold } from '#lib/finance/fold.ts';
 import { ledgerOf } from '#lib/finance/ledger.ts';
@@ -51,5 +52,5 @@ class IslandMoney implements MoneySource {
 
 export const islandMoney = new IslandMoney();
 // (an お金 op the record refused says so in お金's language, as /money's own queue does: standalone.svelte.ts; one made
-// over a copy the other phone had changed, `stale`, says that, and the sheet reads the entry again: store/live.ts)
-finRefused.say = (evs) => t(evs.some((e) => e.detail === 'stale') ? 'fin.stale' : 'fin.toast.failed');
+// over a copy the other phone had changed, FIN_STALE, says that, and the sheet reads the entry again: store/live.ts)
+finRefused.say = (evs) => t(evs.some((e) => e.detail === FIN_STALE) ? 'fin.stale' : 'fin.toast.failed');

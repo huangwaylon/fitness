@@ -43,9 +43,10 @@ export const newTemplateId = (): string => newId('t', 16);
 
 const say = (ok: boolean, key: string) => toasts.show(t(ok ? key : 'fin.toast.failed'), 2600, { low: ok });
 /** One op sent, its texts cleaned as the record keeps them (finClean): the phone's own copy folds through the
- *  contract's strict check, so an untidy note would vanish from the list until the record's row came back. */
+ *  contract's strict check, so an untidy note would vanish from the list until the record's row came back. Its base
+ *  goes as the ledger has it: the record cleans it before comparing (contract/finance.ts finBaseStale). */
 const send = (src: MoneySource, type: FinType, data: Record<string, unknown>, base?: object): boolean =>
-  src.send(type, finClean(type, data), base ? finClean(type, { ...base }) : undefined);
+  src.send(type, finClean(type, data), base ? { ...base } : undefined);
 const live = (e: FinEntry): FinEntry => {
   const { del: _d, ...rest } = e;
   return rest;

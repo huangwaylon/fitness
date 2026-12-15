@@ -10,7 +10,8 @@ import { roleOfKey } from '../src/auth.ts';
 import { PAIR_TRIES_PER_MINUTE, PAIR_TTL_MS } from '../src/finPair.ts';
 import { sha256Hex } from '../src/finDigest.ts';
 import { FIN_AUDIENCE, type FinType } from '../../app/src/lib/contract/finSlot.ts';
-import { EVENT_TYPES } from '../../app/src/lib/contract/api.ts';
+import { EVENT_TYPES, FIN_BASE_KEY, FIN_STALE, type EventRow } from '../../app/src/lib/contract/api.ts';
+import { finFold, type FinQueued } from '../../app/src/lib/finance/fold.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
 import { KEY_A, KEY_B, KEY_C, KEYS, storeOf } from './fixtures.ts';
@@ -171,6 +172,37 @@ describe('the record: members only (the second layer, behind the gate)', () => {
     // a recurring cost the same way; a batch too
     expect(a('event', ev('t1', 'fin_t', tpl)).ok).toBe(true);
     expect(a('events', { events: [{ ...ev('t2', 'fin_t', { ...tpl, amt: 95000 }), base: { ...tpl, amt: 1 } }] }).results[0]).toMatchObject({ ok: false, detail: 'stale' });
+  });
+
+  it('two quick edits of one entry, the second made before the first acks (LM-04): its base the first\'s data, from the phone\'s fold over its queue (lib/finance/fold.ts), so both kept, sent together or one by one', () => {
+    for (const together of [true, false]) {
+      const eid = `q${together ? 1 : 2}`;
+      expect(a('event', ev(`${eid}-0`, 'fin_e', entry(eid))).ok).toBe(true);
+      const rows = a('snapshot').rows.events as EventRow[];
+      const queue: (FinQueued & { base: object })[] = [];
+      // (an edit as source.ts saveEntry makes it: over the entry as the phone's ledger has it now, that entry its base)
+      const edit = (o: object) => {
+        const held = finFold(rows, queue).ledger.all.get(eid)!;
+        queue.push({ id: `${eid}-${queue.length + 1}`, type: 'fin_e', data: { ...held, ...o }, base: held });
+      };
+      edit({ amt: 1500 });
+      edit({ desc: 'lunch with B' });
+      expect(queue[1].base).toMatchObject({ amt: 1500 });
+      const wire = queue.map((q) => ({ id: q.id, type: q.type, data: q.data, [FIN_BASE_KEY]: q.base }));
+      if (together) expect(a('events', { events: wire }).results.map((r: { ok: boolean }) => r.ok)).toEqual([true, true]);
+      else for (const w of wire) expect(a('event', w)).toEqual({ ok: true });
+      expect(JSON.parse(db.sql.exec<{ data: string }>('SELECT data FROM events WHERE slot = ?', `fin_e|${eid}`).toArray()[0].data)).toMatchObject({ amt: 1500, desc: 'lunch with B' });
+    }
+  });
+
+  it('a base as the phone had it, its text untidy (the record cleans it: finClean) or its keys in another order: the same entry, kept', () => {
+    const e1 = entry('u1', { desc: 'lunch with B' });
+    expect(a('event', ev('u0', 'fin_e', e1)).ok).toBe(true);
+    expect(b('event', { ...ev('u1', 'fin_e', { ...e1, amt: 1200 }), base: { ...e1, desc: '  lunch   with\nB ' } })).toEqual({ ok: true });
+    const now = { ...e1, amt: 1200 };
+    expect(b('event', { ...ev('u2', 'fin_e', { ...now, amt: 1300 }), base: Object.fromEntries(Object.entries(now).reverse()) })).toEqual({ ok: true });
+    // (the old amount, untidy or not: stale)
+    expect(b('event', { ...ev('u3', 'fin_e', { ...now, amt: 1400 }), base: { ...now, desc: ' lunch with B' } })).toMatchObject({ ok: false, detail: FIN_STALE });
   });
 
   it('an entry\'s kind never changes (an expense stays one, a settlement too)', () => {

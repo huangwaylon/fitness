@@ -23,6 +23,8 @@ import { isLocalDate } from './api.ts';
 import { cleanLine, isClean } from './text.ts';
 import { isInt, isMs, only } from './ops.ts';
 import { FIN_CFG_ID, isFinId, isTplId, type FinType } from './finSlot.ts';
+import { isRec } from './guards.ts';
+import { sameData } from './sameData.ts';
 export type { FinType };
 
 type Rec = Record<string, unknown>;
@@ -115,6 +117,17 @@ export function finClean(type: FinType, d: Rec): Rec {
     out.notes = list(d.notes, FIN_DESC);
   }
   return out;
+}
+
+/**
+ * Whether a money edit was made over a copy its slot has moved on from (2026-12-12, LM-04: refused `FIN_STALE`, never a
+ * silent revert of the other phone's change): an entry's or a recurring cost's edit with a base (contract/api.ts
+ * FIN_BASE_KEY) whose slot, `held`, now holds other data than it (the base cleaned as the record keeps it, finClean,
+ * keys in any order, sameData). An empty slot or no base (a new entry, an older app's edit) is never stale.
+ * @public (relay/src/store.ts, the desk's stalePlan)
+ */
+export function finBaseStale(type: string, held: Rec | null, base: unknown): boolean {
+  return (type === 'fin_e' || type === 'fin_t') && held !== null && isRec(base) && !sameData(held, finClean(type, base));
 }
 
 /** An entry from an op's data, its known keys only, each well-formed (texts already clean), or null. */

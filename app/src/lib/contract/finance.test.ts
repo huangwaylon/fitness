@@ -3,7 +3,7 @@
 // the all-time balance.
 import { describe, expect, it } from 'vitest';
 import {
-  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, finClean, finConfigOf, finEntryOf, finInstanceId, finNet, finSplit, finTemplateOf, finValid, type FinEntry
+  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, finBaseStale, finClean, finConfigOf, finEntryOf, finInstanceId, finNet, finSplit, finTemplateOf, finValid, type FinEntry
 } from './finance.ts';
 import { finSlot, isFinType } from './finSlot.ts';
 import { mulberry32 } from '../random.ts';
@@ -300,5 +300,22 @@ describe('finSplit, seeded: the parts always sum to amt, symmetric around zero, 
       expect([neg.payerYen + neg.otherYen, neg.payerYen === 0 ? 0 : -neg.payerYen]).toEqual([-amt, s.payerYen]);
     }
     expect(finSplit(45, 7000).payerYen).toBe(31);
+  });
+});
+
+describe('finBaseStale: THE stale rule (the record refuses it; the desk previews it again)', () => {
+  const e = { id: 'e1', k: 'x', d: '2026-12-01', amt: 1000, payer: 'A', ps: 5000, desc: 'lunch with B', cat: 'Dining' };
+  it('stale only when the slot holds other data than the base, cleaned and in any key order', () => {
+    expect(finBaseStale('fin_e', e, { ...e, amt: 900 })).toBe(true);
+    expect(finBaseStale('fin_e', e, e)).toBe(false);
+    expect(finBaseStale('fin_e', e, { ...e, desc: ' lunch  with\nB ' })).toBe(false);
+    expect(finBaseStale('fin_e', e, Object.fromEntries(Object.entries(e).reverse()))).toBe(false);
+    expect(finBaseStale('fin_t', { id: 't1', amt: 1 }, { id: 't1', amt: 2 })).toBe(true);
+  });
+  it('never for an empty slot, no base, or a type without one', () => {
+    expect(finBaseStale('fin_e', null, e)).toBe(false);
+    expect(finBaseStale('fin_e', e, undefined)).toBe(false);
+    expect(finBaseStale('fin_e', e, null)).toBe(false);
+    expect(finBaseStale('fin_c', { id: 'cfg', cats: [] }, { id: 'cfg', cats: ['x'] })).toBe(false);
   });
 });

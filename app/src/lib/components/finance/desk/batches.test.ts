@@ -209,9 +209,12 @@ describe('bulk changes, more', () => {
     expect(new Set(ev.map((x) => x.id)).size).toBe(BATCH_MAX);
     expect(new Set(ev.map((x) => x.group))).toEqual(new Set(['G']));
   });
-  it('stale when a row was edited, deleted or emptied since; planned again over the record, the other device’s edit kept', () => {
+  it('stale when a row was edited or deleted since (the record\'s rule: an emptied slot never); planned again over the record, the other device’s edit kept', () => {
     const p = planBulk([e('a'), e('b')], [e('a'), e('b')], { kind: 'cat', cat: 'Rent' }, 9, 'P');
-    expect(stalePlan(p, (_t, id) => (id === 'a' ? null : (e(id) as unknown as Data)))).toBe(true);
+    // (an empty slot: the record takes the edit, so the preview stands: contract/finance.ts finBaseStale)
+    expect(stalePlan(p, (_t, id) => (id === 'a' ? null : (e(id) as unknown as Data)))).toBe(false);
+    // (the row as the record keeps it, keys in another order: the same row)
+    expect(stalePlan(p, (_t, id) => Object.fromEntries(Object.entries(e(id)).reverse()))).toBe(false);
     expect(stalePlan(p, (_t, id) => (id === 'a' ? (e('a', { del: 3 }) as unknown as Data) : (e(id) as unknown as Data)))).toBe(true);
     expect(stalePlan(p, (_t, id) => (id === 'b' ? (e('b', { amt: 4321 }) as unknown as Data) : (e(id) as unknown as Data)))).toBe(true);
     expect(stalePlan(p, (_t, id) => e(id) as unknown as Data)).toBe(false);

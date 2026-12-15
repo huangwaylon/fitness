@@ -59,7 +59,7 @@ Five event types (audience: [above](#members-only)). Each id is one slot; the re
 | An entry's `k` never changes, nor its payer or sign while a live line links it | `finRefusal` |
 | A category set is one of Settings' `cats`; a row's own unchanged one is kept (`finCats.ts unknownCat`) | `finRefusal`; `uncat` count (nightly); Settings' move (desk) |
 | Every slot equals its last fin_log `after`; the log's past is unchanged | [`fincheck`](#the-nightly-check) (nightly) |
-| An entry's or a recurring cost's edit made over a copy the other phone changed since is refused `stale`, never a silent revert: the phone, the desk and the island's sheet send `base` (the data the edit was made over, `FIN_BASE_KEY`); the phone says お金's `fin.stale` and reads the entry again | `store.ts` (the fin rows' prior); `components/finance/source.ts`, `desk/batches.ts` |
+| An entry's or a recurring cost's edit made over a copy the other phone changed since is refused `stale`, never a silent revert: the phone, the desk and the island's sheet send `base` (the data the edit was made over, `FIN_BASE_KEY`); the phone says お金's `fin.stale` and reads the entry again | `contract/finance.ts finBaseStale` (the one rule: the relay's fin prior, the desk's stalePlan; an empty slot or no base never stale), `contract/api.ts FIN_STALE`; `components/finance/source.ts`, `desk/batches.ts` |
 | A new import line never double-counts an entry (`differs` waits for a relink or delete) | the import (desk) |
 
 Nothing real is in the (public) repo: demo rows are made up (`store/demo/fin.ts`), statements stay on the owner's

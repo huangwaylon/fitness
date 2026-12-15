@@ -13,6 +13,7 @@
   import { localDateAt } from '#lib/time/dates.ts';
   import { balanceOf } from '#lib/finance/balance.ts';
   import { sameData } from '#lib/contract/sameData.ts';
+  import { FIN_STALE } from '#lib/contract/api.ts';
   import { PEOPLE } from '#lib/config/people.ts';
   import { DeskStore } from './deskStore.svelte.ts';
   import { idFor } from './batchKind.ts';
@@ -101,7 +102,7 @@
 
   /** What a batch the record didn't take says: kept to retry, changed elsewhere (the desk read it again: LM-04), or why. */
   const notSent = (b: Batch, error?: string): string =>
-    error === 'offline' ? `Not sent: ${b.label} (you can retry)` : error === 'stale' ? 'Changed elsewhere: reload the entry and redo your edit.' : `Couldn’t send: ${b.label} (${error ?? ''})`;
+    error === 'offline' ? `Not sent: ${b.label} (you can retry)` : error === FIN_STALE ? 'Changed elsewhere: reload the entry and redo your edit.' : `Couldn’t send: ${b.label} (${error ?? ''})`;
   async function send(b: Batch | null): Promise<void> {
     if (!b) return;
     const r = await store.send(b);

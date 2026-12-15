@@ -23,9 +23,8 @@ import { parseShortcut } from './parse.ts';
 import { auditNotes, auditRow } from './audit.ts';
 import { eventSlot } from '../../app/src/lib/contract/record.ts';
 import { validEvent } from '../../app/src/lib/contract/shopCheck.ts';
-import { eventSubject, EVENTS_MAX, EVENT_TYPES, FIN_BASE_KEY, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, type Fail, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
+import { eventSubject, EVENTS_MAX, EVENT_TYPES, FIN_BASE_KEY, FIN_STALE, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, type Fail, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
-import { sameData } from '../../app/src/lib/contract/sameData.ts';
 import { localDateAt, prevDay } from '../../app/src/lib/contract/tokyo.ts';
 import { isRoomScope, scopeMayWrite } from '../../app/src/lib/contract/layout.ts';
 import { isIslandDay } from '../../app/src/lib/contract/island.ts';
@@ -44,7 +43,7 @@ import { errName } from './log.ts';
 import { isLogId, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { roleOfKey } from './auth.ts';
 import { guestMayWrite, guestSees, rowsFor } from '../../app/src/lib/contract/guest.ts';
-import { finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
+import { finBaseStale, finClean, finEntryOf } from '../../app/src/lib/contract/finance.ts';
 import { finBankOf, linkAgrees } from '../../app/src/lib/contract/finBank.ts';
 import { FIN_RULES_CHARS } from '../../app/src/lib/contract/finRules.ts';
 import { unknownCat } from '../../app/src/lib/contract/finCats.ts';
@@ -678,10 +677,12 @@ export class StoreCore {
       // (finance.ts note) the slot's data before this op
       prior: (c, slot) => {
         const was = slot ? base.slotRow(slot)?.data ?? null : null;
+        // (the slot's data parsed once, for the base and the write rules)
+        const held = was === null ? null : this.base.rowRec(was, 'fin');
         // an edit made over a copy the slot has moved on from (`base`: the entry or cost it was made over, LM-04):
         // refused, never a silent revert of another phone's change; without one (an older app's) as before
-        if ((c.type === 'fin_e' || c.type === 'fin_t') && isRec(c.base) && was !== null && !sameData(this.base.rowRec(was, 'fin'), finClean(c.type as Parameters<typeof finClean>[0], c.base))) return { refuse: fail('bad_request', 'stale') };
-        const why = this.finRefusal(c.me, c.type, c.data, was);
+        if (finBaseStale(c.type, held, c.base)) return { refuse: fail('bad_request', FIN_STALE) };
+        const why = this.finRefusal(c.me, c.type, c.data, held);
         return why ? { refuse: fail(why === 'not yours' ? 'forbidden' : 'bad_request', why) } : { was };
       },
       note: (c, n, p) => this.fin.note(n.at, c.me, c.type as FinType, String(c.data.id), p.was as string | null, n.kept, n.batch)
@@ -881,11 +882,10 @@ export class StoreCore {
    * finBankOf takes no line whose key isn't its own acct, d and yen, so a kept line's facts never change); its `x` names
    * a live entry whose sign and payer agree (contract/finBank.ts
    * linkAgrees) and no other live line of its owner links (FinCore.linksTo, by events_fin_x). A category set is one of
-   * Settings' (`not a category`; a row's own, unchanged, kept: contract/finCats.ts unknownCat). `was` the slot's data
-   * before. From keep, in its transaction (a group's earlier op seen).
+   * Settings' (`not a category`; a row's own, unchanged, kept: contract/finCats.ts unknownCat). `held` the slot's data
+   * before (null: empty). From keep, in its transaction (a group's earlier op seen).
    */
-  private finRefusal(me: Who, type: string, data: Rec, was: string | null): string | null {
-    const held = was === null ? null : this.base.rowRec(was, 'fin');
+  private finRefusal(me: Who, type: string, data: Rec, held: Rec | null): string | null {
     // (an owner row: its id's prefix the sender, FIN_AUDIENCE)
     if (isOwnerType(type) && ownerOfId(data.id) !== me) return 'not yours';
     // a category from Settings, or the row's own unchanged (contract/finCats.ts; before any config is written, any)
