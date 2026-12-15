@@ -1,6 +1,6 @@
 // Client-rendered PWA: the browser computes the week from the record's snapshot (lib/model).
 import { loadEnglish, setLocale } from '#lib/i18n/index.ts';
-import { DEVICE, clearRetired, deviceLocale, getKey, keptMoneyLocale, localKV, readJson } from '#lib/sync/storage.ts';
+import { DEVICE, deviceLocale, getKey, keptMoneyLocale, localKV, readJson } from '#lib/sync/storage.ts';
 import { isBare, isMoney, routeOf } from '#lib/ui-state/paths.ts';
 import { resolve } from '$app/paths';
 import type { LayoutLoad } from './$types';
@@ -10,8 +10,7 @@ import { watchClaims } from '#lib/ui-state/claims.ts';
 
 // a newer worker's claim asks Kit for the deployed version from now on, not from the layout's mount (ui-state/claims.ts)
 watchClaims(() => updated.check());
-// the keys of what's gone, off this phone (sync/storage.ts RETIRED); a hike's place kept past its 12 h (components/hiking/resume.ts)
-clearRetired();
+// a hike's place kept past its 12 h dropped (components/hiking/resume.ts)
 // (and its notification closed: components/hiking/map/notify.ts; both imported only with a hike kept: no first-load bytes)
 if (readJson(localKV(), DEVICE.hikeNow) !== null) void import('#lib/components/hiking/resume.ts').then(({ dropOldHike }) => {
   if (dropOldHike()) void import('#lib/components/hiking/map/notify.ts').then((m) => new m.HikeNote().end());

@@ -127,7 +127,7 @@ export class LiveBackend implements Backend {
     addEventListener('pagehide', () => this.#hidden());
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.#hidden());
     // The relay: while the app is on screen, a change to the record (the partner's tap, a Shortcut's upload) is fetched
-    // at once instead of on the next open. Polling stays as it was, so a relay outage only loses the immediacy.
+    // at once instead of on the next show. The fetches on launch, show and `online` stay, so a relay outage only loses the immediacy.
     if (LIVE_URL) {
       this.#live = liveRelay();
       this.#live.onChange((c) => this.#sheetChanged(c));

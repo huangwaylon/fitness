@@ -7,18 +7,16 @@ import { putFailed } from './fetches.ts';
  *  copyChunks) and the shell of each open page's build (`live`: a page left running a few deploys behind, no reload
  *  while the app is in front: ui-state/update.svelte.ts, ~15-30 deploys a day, loads its lazy chunks from its own). ~3 MB and
  *  ~550 entries each: a cold worker's first cache read grows with the origin's entries (review c1 r3 W1: 4 shells
- *  were ~half of them). A page whose build isn't known (not said yet): SHELLS_UNSURE, the newest older one alone (3 till
- *  the launch review 11-21: ~1,100 entries more); a page further behind whose chunks went loads them from the network,
+ *  were ~half of them). A page whose build isn't known (not said yet): the same, the newest older one alone; a page further behind whose chunks went loads them from the network,
  *  else its chunk.fail reloads it once into the deployed build (ui-state/reload.ts reloadUnlessLeaving). Kept only till
  *  every open page has said its build and none runs an older one (index.ts dropOlder): one shell the build long. */
 export const SHELLS_KEPT = 1;
-export const SHELLS_UNSURE = 1;
 
 /** What `activate` deletes: every cache but the current shell, the newest older one and the open pages' (`live`: their
- *  shells, null when one's build isn't known: the SHELLS_UNSURE newest older ones), the long-lived runtime caches
+ *  shells, null when one's build isn't known: the SHELLS_KEPT newest older ones alone), the long-lived runtime caches
  *  and お金's own worker's (isMoneyCache). `keys` is in creation order (CacheStorage.keys()). */
 export function staleCaches(keys: readonly string[], current: string, keep: readonly string[], live: readonly string[] | null = null): string[] {
-  const previous = new Set([...keys.filter((k) => k.startsWith(SHELL) && k !== current).slice(-(live ? SHELLS_KEPT : SHELLS_UNSURE)), ...(live ?? [])]);
+  const previous = new Set([...keys.filter((k) => k.startsWith(SHELL) && k !== current).slice(-SHELLS_KEPT), ...(live ?? [])]);
   return keys.filter((k) => k !== current && !previous.has(k) && !keep.includes(k) && !isMoneyCache(k));
 }
 
@@ -228,5 +226,3 @@ export async function dedupeShells(store: Pick<CacheStorage, 'keys' | 'open'>, c
   }
   return n;
 }
-
-// ---- offline guides and maps (docs/backend.md "Service worker" › Offline): kept as they are seen, never prefetched

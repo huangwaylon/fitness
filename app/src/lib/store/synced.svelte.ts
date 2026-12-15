@@ -1,4 +1,4 @@
-// What the island's synced last-writer-wins maps share (decor.svelte.ts, tent.svelte.ts, layout.svelte.ts): each
+// What the island's synced last-writer-wins maps share (tent.svelte.ts, layout.svelte.ts): each
 // entry's winning op, merged from the record's rows, the partner's over the relay and mine; kept in localStorage under
 // the live or the demo record's key; the relay in use and who I am (attach); my ops' clock (opClock: after the op each
 // replaces); the partner's news told to subscribers. Each store brings its op's check and merge and what it builds
@@ -111,7 +111,7 @@ export abstract class Synced<E extends { who: Who }, O extends object, N> {
     return this.last;
   }
 
-  /** My op to the relay (the partner sees it at once). The three books' ops (decor, tent, layout) all go as the wire's
+  /** My op to the relay (the partner sees it at once). Both books' ops (tent, layout) go as the wire's
    *  `decor` kind (live-protocol.ts DecorWire, by their `sc`: checked there as it's relayed), its type the protocol's own. */
   protected send(op: O): void {
     this.relay?.send({ kind: 'decor', ...op } as never);

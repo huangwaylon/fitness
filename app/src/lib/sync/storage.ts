@@ -352,15 +352,6 @@ let local: KV | null = safe(() => win?.localStorage ?? null);
 let session: KV | null = safe(() => win?.sessionStorage ?? null);
 let listener: ((p: StorageProblem, store: StorageKind) => void) | null = null;
 
-/** localStorage keys of what's gone: the island's もようがえ decorations (placed in /editor's layout since 11-10; their
- *  store gone 2026-12-09). Each load removes them (routes/+layout.ts; nothing once they're gone). */
-const RETIRED = ['island.decor', 'island-demo.decor'] as const;
-
-/** The retired keys removed from this phone's localStorage (none there: nothing happens). */
-export function clearRetired(kv: KV | null = local): void {
-  if (kv) for (const k of RETIRED) safe(() => kv.removeItem(k));
-}
-
 /** Tests: swap the stores. */
 export function configureStorage(o: { local?: KV | null; session?: KV | null }): void {
   if (o.local !== undefined) local = o.local;

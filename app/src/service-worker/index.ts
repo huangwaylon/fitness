@@ -11,12 +11,9 @@ import { blobCache, type FileStore } from './blobCache.ts';
 import { fetchWithin, netOrSaved } from './netFallback.ts';
 import { savedFile } from '../lib/offline/store.ts';
 import { swCounter, SW_COUNTS_CACHE } from './counts.ts';
-import { HIKE_PHOTO_PENDING, isOwnPhotoUrl, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING } from './paths.ts';
-import { ownPhotoEvict } from './evict.ts';
-import { ownPhotoFetch } from './fetches.ts';
-import { artEvict, foodImgEvict, PHOTO_CAP_BYTES, PHOTO_FRESH_MS, TILE_CAP_BYTES, TILE_CAP_N, TILE_FRESH_MS, bytesEvict, placePicEvict, ROOM_INDEX, roomEvict, type RoomIndex, lruEvict, staleUse } from './evict.ts';
-import { fetchKeep, onPutFail, saveFetch, swrFetch, tileJsonFetch, offlineMiss, placePicFetch, fetchShared } from './fetches.ts';
-import { MAP_META_CACHE, carried, SAVE_HEADER, isGuidePhoto, isTileJson, tileKey, AUDIO_CACHE, FOOD_CACHE, ENGLISH_CACHE, isEnglishData, isFoodImg, isPlacePic, SHELL, isAudio, isFoodData, isCritterArt, isDecorArt, isFont, isRoomAsset, isVillagerArt, precachable } from './paths.ts';
+import { artEvict, ownPhotoEvict, foodImgEvict, PHOTO_CAP_BYTES, PHOTO_FRESH_MS, TILE_CAP_BYTES, TILE_CAP_N, TILE_FRESH_MS, bytesEvict, placePicEvict, ROOM_INDEX, roomEvict, type RoomIndex, lruEvict, staleUse } from './evict.ts';
+import { ownPhotoFetch, fetchKeep, onPutFail, saveFetch, swrFetch, tileJsonFetch, offlineMiss, placePicFetch, fetchShared } from './fetches.ts';
+import { HIKE_PHOTO_PENDING, isOwnPhotoUrl, OWN_PHOTO_CACHE, OWN_PHOTO_PENDING, MAP_META_CACHE, carried, SAVE_HEADER, isGuidePhoto, isTileJson, tileKey, AUDIO_CACHE, FOOD_CACHE, ENGLISH_CACHE, isEnglishData, isFoodImg, isPlacePic, SHELL, isAudio, isFoodData, isCritterArt, isDecorArt, isFont, isRoomAsset, isVillagerArt, precachable } from './paths.ts';
 import { LIVE_KEY, liveShells, carryPlan, isShellOf, staleFonts, installStatics, topUpStatics, copyChunks, dedupeShells, keepShell, fromOlder, STATIC_HASHES, type StaticFile, olderDroppable, olderShells, staleCaches } from './caches.ts';
 import { foodImgFetch, englishFetch, foodFetch } from './food.ts';
 import { roomFiles, marked, netLog, type Steps, checkShell, checkLog, CHECK_MS, type Checked, freshNow, FRESH_KEY, warmable } from './launch.ts';
@@ -378,7 +375,7 @@ function island(): void {
       return;
     }
 
-    // Audio: cache first and never revalidated (every URL carries its file's hash: caches.ts), fetched whole by the sound
+    // Audio: cache first and never revalidated (every URL carries its file's hash: paths.ts), fetched whole by the sound
     // engine (it plays music from a blob, so no Range requests reach here; one that does goes to the network). A hit
     // that isn't its class's newest is re-put to mark it recently used; each class keeps its few (least recently used
     // out: lruEvict).
@@ -408,7 +405,7 @@ function island(): void {
     }
 
     // The food data (lib/food/load.ts): a versioned file cache first; index.json, which names the version, from the
-    // network within FOOD_INDEX_TIMEOUT_MS, else its last copy; an old version dropped once a new one is whole (caches.ts).
+    // network within FOOD_INDEX_TIMEOUT_MS, else its last copy; an old version dropped once a new one is whole (food.ts).
     if (isFoodData(url.pathname)) {
       event.respondWith(caches.open(FOOD_CACHE).then((cache) => foodFetch(req, cache, (r) => fetch(r), (p) => event.waitUntil(p))));
       return;

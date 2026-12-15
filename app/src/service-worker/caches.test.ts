@@ -1,15 +1,15 @@
 // The shell generations (caches.ts): what activation and an install keep, copy and drop.
 import { describe, expect, it } from 'vitest';
-import { topUpStatics, copyChunks, dedupeShells, SHELLS_KEPT, SHELLS_UNSURE, liveShells, contentHash, installStatics, STATIC_HASHES, isShellOf, keepShell, olderShells, staleCaches } from './caches.ts';
+import { topUpStatics, copyChunks, dedupeShells, SHELLS_KEPT, liveShells, contentHash, installStatics, STATIC_HASHES, isShellOf, keepShell, olderShells, staleCaches } from './caches.ts';
 import { FOOD_CACHE } from './paths.ts';
 import { onPutFail } from './fetches.ts';
 
 describe('service worker cache generations', () => {
   const keep = ['island-fonts-v1', 'island-villagers-v1'];
 
-  it('keeps the current, the newest older shell and each open page\'s (a page a few deploys behind loads its own chunks), and the runtime caches; a page whose build isn\'t known: the SHELLS_UNSURE newest older', () => {
+  it('keeps the current, the newest older shell and each open page\'s (a page a few deploys behind loads its own chunks), and the runtime caches; a page whose build isn\'t known: the SHELLS_KEPT newest older', () => {
     const keys = ['island-fonts-v1', 'island-shell-1', 'island-villagers-v1', 'island-shell-2', 'island-shell-3', 'island-shell-4', 'island-shell-5', 'island-shell-6'];
-    expect([SHELLS_KEPT, SHELLS_UNSURE]).toEqual([1, 1]);
+    expect(SHELLS_KEPT).toBe(1);
     // every page said its build: one on 5 (a deploy behind), one on 2 (four behind, a sheet left open)
     expect(staleCaches(keys, 'island-shell-6', keep, ['island-shell-5', 'island-shell-2'])).toEqual(['island-shell-1', 'island-shell-3', 'island-shell-4']);
     // none open, or all on this build

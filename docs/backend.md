@@ -199,13 +199,16 @@ may see); the phone refreshes after `PUSH_GATHER_MS`. Web Push for やること:
 `VAPID_PRIVATE`.
 
 ## Service worker
-`app/src/service-worker/` (cache bounds: `caches.ts`), registered late (`swLate.ts`).
+`app/src/service-worker/` (shells: `caches.ts`; cache bounds: `evict.ts`; routes: `paths.ts`), registered late (`swLate.ts`).
 - **Updates** (`ui-state/update.svelte.ts`): a page takes a deploy only at a safe moment: back after 5 min away, before
   its first touch, nothing in hand; on a `COMPAT` break or a lost chunk also as it hides. A worker change must serve the
   previous build's page; deploys keep older hashed files 3 days (`scripts/deploy-keep.ts`).
 - **Stores:** the Cache API holds shells, audio, food data, English, fonts; IndexedDB (`blobCache.ts`) models, art,
   tiles, photos; the saved map areas have their own (`lib/offline/store.ts`).
-- What was shown once reads offline (`e2e/offline.spec.ts`); a chunk with no copy gives up after 10 s
+- **Navigations:** this version's shell at once from its cache; the network's page read in the background only to
+  learn whether the build is still the deployed one (`launch.ts`).
+- **Offline:** what was shown once reads offline (`e2e/offline.spec.ts`); guides, maps and photos are kept as they
+  are seen, never prefetched; a saved map area ahead (`lib/offline/`); a chunk with no copy gives up after 10 s
   (`netFallback.ts`).
 - Known gap, left: a page left open across two deploys (v1 under v3) that opens a never-opened view offline may miss
   its lazy chunk: v2's dedupe left that chunk only in v2's shell, and v3's dropOlder drops v2's (no page runs it; it

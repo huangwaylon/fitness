@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearRetired, configureStorage, DEVICE, keptMoneyLocale, moneyLocale, type KV } from './storage.ts';
+import { configureStorage, DEVICE, keptMoneyLocale, moneyLocale, type KV } from './storage.ts';
 
 class Mem implements KV {
   m = new Map<string, string>();
@@ -7,22 +7,6 @@ class Mem implements KV {
   setItem(k: string, v: string) { this.m.set(k, v); }
   removeItem(k: string) { this.m.delete(k); }
 }
-
-describe('clearRetired', () => {
-  it("removes the decorations' old keys, and nothing else", () => {
-    const kv = new Mem();
-    for (const k of ['island.decor', 'island-demo.decor']) kv.setItem(k, '1');
-    kv.setItem(DEVICE.englishLesson, '{}');
-    kv.setItem(DEVICE.sound, '{}');
-    clearRetired(kv);
-    expect([...kv.m.keys()].sort()).toEqual([DEVICE.englishLesson, DEVICE.sound].sort());
-    clearRetired(kv);
-    expect(kv.m.size).toBe(2);
-  });
-  it('a phone without storage: nothing happens', () => {
-    expect(() => clearRetired(null)).not.toThrow();
-  });
-});
 
 describe('moneyLocale (お金’s own language on this device)', () => {
   it('never set: the device’s language now, kept at once, so a later island switch never moves it', () => {

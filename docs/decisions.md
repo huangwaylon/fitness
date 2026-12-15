@@ -22,7 +22,7 @@ Changing one is a conscious decision: edit the line, don't let it drift.
   `npm run logs -- report` shows no phone on it. Why: phones update at different times.
 - **The relay ships first:** a new type, pref or field before the app needing it; never `wrangler delete`; a bot's
   contract change ships its Worker first. Why: the phones run the old build meanwhile.
-- **Push through the relay:** a record change tells open phones to fetch; polling stays ([backend](backend.md#push)).
+- **Push through the relay:** a record change tells open phones to fetch; the fetches on launch, show and `online` stay, no timer poll ([backend](backend.md#push)).
   Why: a partner's steps in a second.
 - **Weather only on the relay,** never in the record.
 - **Budget guards:** past 75 % of the day's DO rows read or 80 % written (account-wide) optional work is refused, never a

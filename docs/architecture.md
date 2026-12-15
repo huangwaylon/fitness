@@ -17,7 +17,7 @@ One page: the parts, how data moves, where the code is, what limits it; detail i
  GitHub Actions: deploys, e2e, food data, Kalori, places, health checks (.github/workflows/)
 ```
 
-- **The app** (`app/`): a static SvelteKit SPA. It paints from its cached snapshot, polls the record and sends taps
+- **The app** (`app/`): a static SvelteKit SPA. It paints from its cached snapshot, fetches the record (launch, show, `online`, the relay's `changed`) and sends taps
   through a persisted write queue; every number (ベル, wallet, charts) is computed on the phone from raw rows; the
   island and rooms are three.js ([design.md](design.md)).
 - **The relay** (`relay/`): one Worker, three SQLite Durable Objects. `IslandStore` is the record: append-only rows,
