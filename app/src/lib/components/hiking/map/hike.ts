@@ -33,14 +33,38 @@ export function nearest(pr: Prepared, q: P): Match {
   return best ?? { d: 0, dist: Infinity, lon: pr.pts[0][0], lat: pr.pts[0][1] };
 }
 
-/** How the matcher looks: back and ahead of the last place (m), after how long a silence or how far a jump it searches
- *  the whole route first; how far a walker goes in a silence (m/s: `pace` a hiker's on a mountain, `fast` the most
- *  anyone walks, plus `spare` m); how far along the route the direction of travel is read over (m), and a step along it
- *  faster than `spike` m/s (a GPS spike, a snap to the next switchback) no say in it, and the window's step ahead
- *  beyond that (plus the fixes' own move, at least `slack` m of GPS noise) taken only when the next fix agrees; passes
- *  within `twinM` of the fix (a crossing, an out-and-back's two legs) make a whole-route match unsure till the window
- *  has followed `sureM`. */
-const MATCH = { back: 150, ahead: 600, gapMs: 60_000, jumpM: 300, pace: 3 / 3.6, fast: 6 / 3.6, spare: 200, slack: 30, dirM: 30, spike: 12 / 3.6, twinM: 20, sureM: 50 } as const;
+/** A silence this long (ms) and a fix is no longer where the hiker is: the matcher searches the whole route at the next
+ *  one (MATCH.gapMs), and live.svelte.ts greys the dot and says so in the top slot. */
+export const SILENCE_MS = 60_000;
+
+/** How the matcher looks. */
+const MATCH = {
+  /** The moving window: back of the last place (m). */
+  back: 150,
+  /** The moving window: ahead of the last place (m). */
+  ahead: 600,
+  /** After a silence this long (ms), the whole route searched first. */
+  gapMs: SILENCE_MS,
+  /** After a jump this far between fixes (m), the whole route searched first. */
+  jumpM: 300,
+  /** A hiker's pace on a mountain (m/s): where a silence puts them along the route. */
+  pace: 3 / 3.6,
+  /** The most anyone walks (m/s), plus `spare` m: how far a silence lets them go. */
+  fast: 6 / 3.6,
+  /** Added to `fast`'s reach (m). */
+  spare: 200,
+  /** The least GPS noise allowed for in a step ahead (m). */
+  slack: 30,
+  /** How far along the route the direction of travel is read over (m). */
+  dirM: 30,
+  /** A step along the route faster than this (m/s: a GPS spike, a snap to the next switchback) has no say in the
+   *  direction, and a step ahead beyond it (plus the fixes' own move) is taken only when the next fix agrees. */
+  spike: 12 / 3.6,
+  /** Passes within this of the fix (m: a crossing, an out-and-back's two legs) make a whole-route match unsure. */
+  twinM: 20,
+  /** An unsure match is sure once the window has followed it this far (m). */
+  sureM: 50
+} as const;
 
 /** How far along the route a step between two fixes `ms` apart and `m` metres apart may go in the window (farther: a
  *  drift or a short cut): a fast walker's, plus the fixes' own move or GPS noise, whichever is more. */
@@ -106,7 +130,7 @@ export class Matcher {
    *  `g` the route's nearest point (the off-route distance and its line); `placed`, whether this fix was. */
   fix(q: P & { t: number; acc: number }): { at: Match | null; g: Match; placed: boolean } {
     const g = nearest(this.pr, q);
-    const placed = q.acc <= OFF.worstAcc && g.dist <= (this.at ? Math.max(OFF.minM, OFF.accK * q.acc) : OFF.farM);
+    const placed = placedOn(g.dist, q.acc, !this.at);
     if (placed) this.at = this.match(q, g);
     return { at: this.at, g, placed };
   }
@@ -197,16 +221,58 @@ export class Matcher {
   }
 }
 
-/** The off-route banner's rules (spec R4): off after ≥ 3 fixes plainly off within `winMs` (2 min) spanning ≥ 20 s
- *  (a count older than that expires: lone spikes minutes apart never add up; good fixes a minute apart still raise
- *  it). Plainly off: beyond max(50 m, 2 × accuracy) at 100 m or better, or over 50 m even from the accuracy circle's
- *  near edge, whatever the accuracy. On, restarting the count: at 50 m or better whatever is not plainly off (45 m at
- *  10 m), at 50–100 m within `poorK` × the accuracy. In between (110 m off at 60 m: under trees the accuracy flips
- *  10/60 m, so a poor fix never wipes the good ones' count) neither. Back under 30 m at 100 m or better, or by the same
- *  count of fixes within `nearM` (40 m) at 100 m or better (a trail 30–40 m beside the drawn line never keeps it up;
- *  a false "back" is the worse error, so 40–50 m keeps it). Over `farM` from the route before ever on it: no place on
- *  it yet, and an approach (live.svelte.ts: a neutral note, not the alert). */
-export const OFF = { minM: 50, accK: 2, fixes: 3, ms: 20_000, winMs: 120_000, poorK: 1.8, nearM: 40, backM: 30, worstAcc: 100, farM: 1000 } as const;
+/** The off-route banner's rules (spec R4): off after `fixes` plainly off (plainlyOff) within `winMs` spanning `ms` (a
+ *  count older than that expires: lone spikes minutes apart never add up; good fixes a minute apart still raise it); a
+ *  fix plainly on (plainlyOn) restarts the count; in between (110 m off at 60 m: under trees the accuracy flips 10/60 m,
+ *  so a poor fix never wipes the good ones' count) neither. Back under `backM`, or by the same count of fixes within
+ *  `nearM`. Over `farM` from the route before ever on it: an approach (live.svelte.ts: a neutral note, not the alert). */
+export const OFF = {
+  /** The least distance off that counts (m), and the circle's near edge beyond which any fix is plainly off. */
+  minM: 50,
+  /** At 100 m or better, off beyond accK × the accuracy (when that is over minM). */
+  accK: 2,
+  /** Fixes counted to flip either way. */
+  fixes: 3,
+  /** The counted fixes span at least this (ms). */
+  ms: 20_000,
+  /** A counted fix older than this (ms) expires. */
+  winMs: 120_000,
+  /** At 50–100 m accuracy, plainly on within poorK × the accuracy. */
+  poorK: 1.8,
+  /** While off, only a fix within this (m, at 100 m or better) counts toward back: a trail 30–40 m beside the drawn
+   *  line never keeps the banner up; a false "back" is the worse error, so 40–50 m keeps it. */
+  nearM: 40,
+  /** While off, one fix under this (m, at 100 m or better) is back at once. */
+  backM: 30,
+  /** The worst accuracy (m) that places a fix or says it is on the route (a cell fix can sit on the summit). */
+  worstAcc: 100,
+  /** Over this from the route (m) before ever on it: an approach; the first fix placed only within it. */
+  farM: 1000
+} as const;
+
+/** A fix the matcher places (Matcher.fix): 100 m or better and within max(50 m, 2 × accuracy) of the route, or, nothing
+ *  placed yet (`first`), within 1 km. */
+function placedOn(dist: number, acc: number, first: boolean): boolean {
+  return acc <= OFF.worstAcc && dist <= (first ? OFF.farM : Math.max(OFF.minM, OFF.accK * acc));
+}
+
+/** Plainly on the route (OffRoute: the count restarts): at 50 m or better whatever is not plainly off (45 m at 10 m),
+ *  at 50–100 m within poorK × the accuracy. */
+function plainlyOn(dist: number, acc: number): boolean {
+  return acc <= OFF.worstAcc && dist <= (acc <= OFF.minM ? Math.max(OFF.minM, OFF.accK * acc) : OFF.poorK * acc);
+}
+
+/** Plainly off the route (OffRoute: counted): over 50 m even from the accuracy circle's near edge, whatever the
+ *  accuracy, or beyond max(50 m, 2 × accuracy) at 100 m or better. */
+function plainlyOff(dist: number, acc: number): boolean {
+  return dist - acc > OFF.minM || (acc <= OFF.worstAcc && dist > Math.max(OFF.minM, OFF.accK * acc));
+}
+
+/** The route reached (live.svelte.ts: the walk to it over): a fix plainly on it, its whole accuracy circle within
+ *  100 m, or within max(50 m, 2 × accuracy) at 50 m or better; at 100 m or better either way. */
+export function reachedOn(dist: number, acc: number): boolean {
+  return acc <= OFF.worstAcc && (dist + acc <= 2 * OFF.minM || (acc <= OFF.minM && dist <= Math.max(OFF.minM, OFF.accK * acc)));
+}
 
 export class OffRoute {
   off = false;
@@ -216,8 +282,7 @@ export class OffRoute {
   /** A fix's distance from the route: 'off' or 'back' when the state flips, else null. */
   update(dist: number, acc: number, t: number): 'off' | 'back' | null {
     const good = acc <= OFF.worstAcc;
-    const on = good && dist <= (acc <= OFF.minM ? Math.max(OFF.minM, OFF.accK * acc) : OFF.poorK * acc);
-    const out = dist - acc > OFF.minM || (good && dist > Math.max(OFF.minM, OFF.accK * acc));
+    const on = plainlyOn(dist, acc), out = plainlyOff(dist, acc);
     // (while off, only a fix within 40 m counts toward back: one 150 m off at 100 m accuracy is "on" for the count up,
     // never evidence of being back, and one at 45 m comes now and then from a hiker truly 55–70 m off)
     const near = good && dist <= OFF.nearM;

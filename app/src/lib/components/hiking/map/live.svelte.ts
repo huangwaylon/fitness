@@ -14,7 +14,7 @@ import type { KV } from '#lib/sync/storage.ts';
 import { count } from '#lib/sync/log.ts';
 import { Compass, coneHalf, inaccurate, type CompassSource } from './compass.ts';
 import { camToast, onPan, tapLocate, type Cam } from './follow.ts';
-import { Matcher, OFF, OffRoute, strip, effort, resumable, type Match } from './hike.ts';
+import { Matcher, OFF, OffRoute, SILENCE_MS, reachedOn, strip, effort, resumable, type Match } from './hike.ts';
 import { headOf, nextJunction, type Junction } from './junction.ts';
 import { Wake, type WakeNav } from './wake.ts';
 import { HikeNote } from './notify.ts';
@@ -23,10 +23,9 @@ import type { Fix, Heading, Highlight, Loc } from './engine.ts';
 
 type Geo = ConstructorParameters<typeof LocWatch>[1];
 
-/** In hike mode, on screen: a fix this old (ms; MATCH.gapMs's minute) is no longer where the hiker is (under trees, in a
- *  gorge, iOS pausing delivery): the dot greyed, the ETA counting on, the top slot saying so, looked at every
- *  LOST_TICK_MS. */
-const LOST_MS = 60_000, LOST_TICK_MS = 15_000;
+/** In hike mode, on screen: a fix SILENCE_MS old is no longer where the hiker is (under trees, in a gorge, iOS pausing
+ *  delivery): the dot greyed, the ETA counting on, the top slot saying so, looked at every LOST_TICK_MS. */
+const LOST_TICK_MS = 15_000;
 export type Slot = 'off' | 'toRoute' | 'lost' | 'fork' | 'back' | 'loc' | 'again' | 'compass' | 'calib' | 'notify';
 
 /** The calibration hint counted once a session (a page load). */
@@ -56,9 +55,9 @@ export class Live {
    *  the route yet (the trailhead still ahead: a neutral note, never the alert; at once when it began over 1 km off). */
   off = $state.raw<{ n: number; line: [Fix, Fix]; approach: boolean } | null>(null);
   back = $state(false);
-  /** In hike mode, on screen, no fix for over LOST_MS: the minutes since the last one (null: fixes coming). */
+  /** In hike mode, on screen, no fix for over SILENCE_MS: the minutes since the last one (null: fixes coming). */
   lost = $state<number | null>(null);
-  /** Back on screen with the last fix older than LOST_MS (a lock, the app in the background): what was worked out from
+  /** Back on screen with the last fix older than SILENCE_MS (a lock, the app in the background): what was worked out from
    *  it (the fork card, the off banner, the arrival) not shown till a fresh fix placed on the route or off it. */
   held = $state(false);
   /** (when the last fix that told where the hiker is came: placed on the route, or good and off it) */
@@ -163,6 +162,7 @@ export class Live {
    *  only while the time since is within the remaining route's standard time (a hike left unended: hike mode, from the
    *  first pass along). */
   startHike(resumed: HikeNow | null = null): void {
+    if (this.dead) return;
     // (歩きはじめる's tap: the compass and the notification asked first, synchronously; a relaunch's resume is no tap, so
     // never asks)
     if (!resumed && !this.hiking) this.startCompass();
@@ -231,6 +231,7 @@ export class Live {
     this.at = null;
     this.off = null;
     this.held = false;
+    this.toldAt = 0;
     this.back = false;
     this.arm();
     this.findJunction();
@@ -252,14 +253,15 @@ export class Live {
   }
 
   visible(on: boolean): void {
-    // (hidden, the system may end the page: the place kept now)
-    if (!on && this.hiking && this.matcher?.at) this.save(this.matcher.at.d, this.matcher.dir, this.now, true);
+    // (hidden, the system may end the page: the place kept now, at the time of the fix that placed it)
+    const m = this.matcher;
+    if (!on && this.hiking && m?.at && m.last) this.save(m.at.d, m.dir, m.last.t, true);
     this.watch.visible(on);
     this.compass.visible(on);
     this.wakeLock.visible(on);
     if (on && !this.shown) {
       this.shownAt = Date.now();
-      if (this.hiking && this.watch.at && this.shownAt - this.watch.at > LOST_MS) ((this.held = true), (this.off = null), this.findJunction());
+      if (this.hiking && this.watch.at && this.shownAt - this.watch.at > SILENCE_MS) ((this.held = true), (this.off = null), this.findJunction());
     }
     this.shown = on;
     this.arm();
@@ -267,7 +269,7 @@ export class Live {
 
   stop(): void {
     this.dead = true;
-    this.watch.stop();
+    this.watch.dispose();
     this.compass.stop();
     this.wakeLock.set(false);
     for (const t of this.timers.values()) clearTimeout(t);
@@ -285,12 +287,12 @@ export class Live {
     if (!want) this.lost = null;
   }
 
-  /** No fix for LOST_MS (counted from the last, or from the return on screen; while `held`, from the last fix that
+  /** No fix for SILENCE_MS (counted from the last, or from the return on screen; while `held`, from the last fix that
    *  told where the hiker is, so poor fixes coming in still say so): the dot stale, `now` on (the strip's
    *  arrival from the last place, at this time), `lost` the minutes since the fix. */
   private checkLost(): void {
     const t = Date.now(), last = this.held ? this.toldAt || this.watch.at : this.watch.at;
-    if (!this.hiking || !this.fix || !last || t - Math.max(last, this.shownAt) <= LOST_MS) return;
+    if (!this.hiking || !this.fix || !last || t - Math.max(last, this.shownAt) <= SILENCE_MS) return;
     if (!this.fix.stale) this.fix = { ...this.fix, stale: true };
     this.now = Math.max(this.now, t);
     this.lost = Math.floor((t - last) / 60_000);
@@ -375,11 +377,9 @@ export class Live {
     this.now = t;
     const { at, g, placed } = m.fix({ lon: w.fix.lon, lat: w.fix.lat, acc: w.fix.acc, t });
     this.at = at;
-    // (the route reached, by a fix plainly on it: its whole accuracy circle within 100 m, or within max(50 m, 2 ×
-    // accuracy) at 50 m or better; the count from the walk to it starts again, so 40 m from it is no alert)
+    // (the route reached (reachedOn): the count from the walk to it starts again, so 40 m from it is no alert)
     const acc = w.fix.acc, good = acc <= OFF.worstAcc;
-    const on = good && (g.dist + acc <= 2 * OFF.minM || (acc <= OFF.minM && g.dist <= Math.max(OFF.minM, OFF.accK * acc)));
-    if (on && !this.reached) ((this.reached = true), this.offr.reset());
+    if (reachedOn(g.dist, acc) && !this.reached) ((this.reached = true), this.offr.reset());
     if (at) this.save(at.d, m.dir, t);
     // a start far off (the drive, the station): a neutral note till the route is reached
     if (!this.reached && w.fix.acc <= OFF.worstAcc && g.dist > OFF.farM) this.approach = true;

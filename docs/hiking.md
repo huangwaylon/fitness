@@ -60,13 +60,13 @@ toggles it and 参考ルート (`island.mapPlaces`); a tap opens `PlaceFloat`. W
   kept): searched from the kept place within the standard time left, and within 3× it (slow walkers) the pass nearest
   ahead of it, never one behind; past that, from the first pass. Local notification `hiking/map/notify.ts`; wake lock
   (画面をつけたままにする).
-- **Off the route** (`OFF`): 3 fixes plainly off within 2 min, spanning 20 s: beyond max(50 m, 2 × accuracy) at 100 m
+- **Off the route** (`hike.ts OFF`, the predicates `plainlyOn`/`plainlyOff`/`placedOn`/`reachedOn` beside it): 3 fixes plainly off within 2 min, spanning 20 s: beyond max(50 m, 2 × accuracy) at 100 m
   or better, or the accuracy circle's near edge over 50 m off at any accuracy. A fix on restarts the count: at
   accuracy 50 m or better anything not plainly off, at 50–100 m within 1.8 × accuracy; one in between (110 m off at
   60 m) neither. Clears under 30 m, or by the same count of fixes within 40 m (100 m or better). Till the hike first
   reaches the route (a fix plainly on it: distance + accuracy ≤ 100 m, or within max(50 m, 2 × accuracy) at 50 m or
   better; a start 50 m–1 km off, or over 1 km at once) the neutral ルートまで note instead of the alert.
-- **No fix for a minute** (`live.svelte.ts LOST_MS`, on screen, checked every 15 s; a return from a lock gets its
+- **No fix for a minute** (`hike.ts SILENCE_MS`, also the matcher's gap; on screen, checked every 15 s; a return from a lock gets its
   minute): the dot grey, 位置が更新されていません（N分） in the top slot over the fork card, the arrival counted on. Back
   on screen with the last fix over a minute old: no fork card, off banner or arrival (`held`) till a fresh fix placed on
   the route, or off it at 100 m or better or with its whole accuracy circle over 50 m off (the banner then gives the

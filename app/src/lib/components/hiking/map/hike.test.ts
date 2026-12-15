@@ -265,7 +265,7 @@ describe('matching: walked vs ahead', () => {
   });
 });
 
-describe('off the route (R4): > max(50 m, 2 × accuracy) for ≥ 3 fixes and ≥ 20 s; back under 30 m', () => {
+describe('off the route (R4): > max(50 m, 2 × accuracy) for ≥ 3 fixes and ≥ 20 s; back under 30 m, or by 3 fixes within 40 m over 20 s', () => {
   it('three fixes in 10 s are not enough; at 20 s it is off; under 30 m it is back', () => {
     const o = new OffRoute();
     expect([o.update(60, 10, 0), o.update(62, 10, 5_000), o.update(65, 10, 10_000)]).toEqual([null, null, null]);
@@ -329,7 +329,7 @@ describe('off the route, poor accuracy (H-04): a fix plainly off counts whatever
     expect(p.update(60, 10, 20_000)).toBeNull();
   });
 
-  it('a trail 36–45 m beside the drawn line (H2-01): three lone 54 m fixes minutes apart raise nothing (the count expires); off by a run of them, cleared by 20 s within 50 m', () => {
+  it('a trail 36–45 m beside the drawn line (H2-01): three lone 54 m fixes minutes apart raise nothing (the count expires); off by a run of them, cleared by 20 s within 40 m', () => {
     const o = new OffRoute();
     for (let i = 0; i < 480; i++) o.update(i === 12 || i === 60 || i === 108 ? 54 : 36 + (i % 10), 15, i * 5_000);
     expect(o.off).toBe(false);

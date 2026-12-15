@@ -246,6 +246,9 @@ describe('the live map', () => {
     expect(p.watching()).toBe(0);
     undo();
     expect([p.live.hiking, p.live.wake, p.watching()]).toEqual([false, false, 0]);
+    // (a late 歩きはじめる or resume after the view left: no watch armed with no one to stop it)
+    p.live.startHike();
+    expect([p.live.hiking, p.watching()]).toEqual([false, 0]);
     expect(held.filter((l) => !l.released).length).toBe(0);
   });
 
@@ -463,6 +466,34 @@ describe('the live map', () => {
     for (let i = 0; i < 5; i++) q.at(north(i * 10), 8);
     for (let s = 0; s < 40; s++) q.at(north(1500, 600), 150, 1000);
     expect([q.live.slot, q.live.off!.n]).toEqual(['off', 450]);
+  });
+
+  it('a second hike in the same view, locked before a fix told where the hiker is: the minutes since its own last fix, not the first hike\'s', () => {
+    const p = phone({ prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(i * 10), 8);
+    p.live.endHike();
+    // (half an hour on, a 150 m fix on the route: neither placed nor plainly off, so it tells nothing)
+    p.at(north(50), 150, 30 * 60_000);
+    p.live.startHike();
+    p.live.visible(false);
+    vi.advanceTimersByTime(2 * 60_000);
+    p.live.visible(true);
+    expect(p.live.held).toBe(true);
+    vi.advanceTimersByTime(75_000);
+    expect([p.live.slot, p.live.lost]).toEqual(['lost', 3]);
+  });
+
+  it('hidden after 40 min with no fix: the kept place stamped with the fix that placed it, not the clock moved on since', () => {
+    const kv = mem();
+    const p = phone({ kv, prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(i * 10), 8);
+    const placedAt = Date.now();
+    vi.advanceTimersByTime(40 * 60_000);
+    expect(p.live.lost).toBeGreaterThanOrEqual(39);
+    p.live.visible(false);
+    expect(JSON.parse(kv.m.get(DEVICE.hikeNow)!).t).toBe(placedAt);
   });
 
   it("a poor fix after the summit moves nothing: a cell fix there, then on the way up again", () => {
