@@ -7,7 +7,8 @@ name: Docs check
 on:
   push:
     branches: [main]
-    paths: &paths ['docs/**', 'README.md', 'app/content/listen/README.md', '.github/**', '*/wrangler.toml', 'its/worker/wrangler.toml']
+    # (and the code outside app/ whose citations of the docs docs-check reads)
+    paths: &paths ['docs/**', 'README.md', 'app/content/listen/README.md', '.github/**', '*/wrangler.toml', 'its/worker/wrangler.toml', 'relay/**', 'gym/**', 'its/**', 'food-data/scripts/**']
   pull_request:
     paths: *paths
 

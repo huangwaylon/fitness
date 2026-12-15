@@ -30,7 +30,7 @@ jobs:
     steps:
       - run: echo "the tier on ${{ github.event.workflow_run.head_sha || github.sha }}"
 
-  # The unit tests' coverage floors (scripts/coverage-floors.ts: contract/, sync/ and store/actions.ts per file), on
+  # The unit tests' coverage floors (scripts/coverage-floors.ts: contract/, sync/, offline/, the service worker, store/actions.ts and meals.ts per file), on
   # the deployed commit: red when a file falls under its floor.
   coverage:
     needs: go

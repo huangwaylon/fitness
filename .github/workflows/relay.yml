@@ -6,7 +6,7 @@ name: Relay checks
 on:
   push:
     branches: [main]
-    paths: &paths ['relay/**', 'app/src/lib/contract/**', 'app/src/lib/finance/**', 'app/src/lib/config/people.ts', 'app/src/lib/random.ts', 'app/src/lib/types.ts', 'app/src/lib/its/contract.ts', 'its/worker/src/**', 'its/worker/test/pushKit.ts', '.github/workflows/relay.yml', '.github/actions/node-app/**']
+    paths: &paths ['relay/**', 'app/src/lib/contract/**', 'app/src/lib/finance/**', 'app/src/lib/config/people.ts', 'app/src/lib/random.ts', 'app/src/lib/types.ts', 'app/src/lib/its/contract.ts', 'its/worker/src/**', 'its/worker/test/pushKit.ts', 'its/worker/test/ghKey.ts', '.github/workflows/relay.yml', '.github/actions/node-app/**']
   pull_request:
     paths: *paths
   workflow_dispatch:

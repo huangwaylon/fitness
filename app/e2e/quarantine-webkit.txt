@@ -33,6 +33,12 @@
 # (re-tested 12-12 ×5: 0/5, kept)
 [webkit] › bare-pages.spec.ts › /gym: its own title and the paper's theme-color, its own font files, no app shell
 
+# owner: ごはん scan, since 2026-12-10: the whole file in Linux WebKit: its fake camera stream often never plays or never
+# hands the decoder a frame (the scanner held at 'start', or 「バーコードを枠に入れてください」 with the code never read):
+# 30 failures over 11 of its tests in a ×10 hunt with retries off (run 48493823044); macOS WebKit (the phones' engine)
+# runs it in the nightly hunt (re-tested 12-12 ×5: 17 of 70 failed, kept)
+[webkit] › food-scan.spec.ts
+
 ## flaky, re-test by 2026-12-19: Linux WebKit's slowness or decoding, green in the macOS tier (run 48884713057)
 
 # owner: island 3D and /editor, since 2026-12-09: Linux WebKit's slowness: two phones and the world's late start run
@@ -43,9 +49,3 @@
 # owner: トレイル, since 2026-12-10: Linux WebKit decodes and resizes the added photos past the 30 s (run 48459374153,
 # both tries); passes ×2 in macOS WebKit (re-tested 12-12 ×5: 1/5, kept)
 [webkit] › hiking-photos.spec.ts › 写真を追加 → the strip → full screen → リストの写真 on the list → 削除, 取り消す, 削除
-
-# owner: ごはん scan, since 2026-12-10: the whole file in Linux WebKit: its fake camera stream often never plays or never
-# hands the decoder a frame (the scanner held at 'start', or 「バーコードを枠に入れてください」 with the code never read):
-# 30 failures over 11 of its tests in a ×10 hunt with retries off (run 48493823044); macOS WebKit (the phones' engine)
-# runs it in the nightly hunt (re-tested 12-12 ×5: 17 of 70 failed, kept)
-[webkit] › food-scan.spec.ts

@@ -28,7 +28,7 @@ With no frame drawn, the World steps itself every 90 ms (`simTick`); while anyth
 - `plan` (`scripts/e2e-changed.ts`, `e2e-flakes.ts`, `e2e-shards.ts`); `checks` (`check`, `knip`, quarantine owners,
   docs-check, vitest); `e2e-gate` ×12 (every Chromium logic test, no `@render|@quarantine`, on `scripts/serve-build.ts`,
   split by `e2e/timings.json`; shard 1's build is the `site` artifact); `e2e-webkit` (the WebKit lane, below);
-  `e2e-pub` (the friends' viewer, `npm run e2e:pub`: its own build, WebKit, ~2 min). ~7 min; 16 of the account's 20
+  `e2e-pub` (the friends' viewer, `npm run e2e:pub`: its own build, WebKit, ~2 min). ~8 min; 16 of the account's 20
   runners (a pull request's shards 4 at a time).
 - `deploy` (`scripts/deploy-gate.ts`): `site` to Pages, then the live URL must serve it with its CSP within 6 min, else
   **Deploy not served**. Before it: `deploy-order.ts` (never older over newer), `deploy-keep.ts` (older hashed files, 3 days, ≤ 3,000),
@@ -38,7 +38,7 @@ Other workflows (none gates a deploy):
 
 | Workflow | When | What |
 |---|---|---|
-| *e2e logic full* (`e2e-logic-full.yml`) | after each deploy | `e2e-render` (advisory); `coverage` (`contract/`, `sync/`, `offline/`, `service-worker/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`); `timings` (`npm run e2e:timings`) |
+| *e2e logic full* (`e2e-logic-full.yml`) | after each deploy | `e2e-render` (advisory); `coverage` (`contract/`, `sync/`, `offline/`, `service-worker/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`); `timings` (`e2e-shards.ts timings`, `spread`, `check`; `npm run e2e:timings` refreshes it by hand once red) |
 | *e2e WebKit* (`e2e-webkit.yml`) | 07:00 and 19:00 Tokyo (its-bot dispatches; the schedule is the backstop), on demand | every logic test in macOS WebKit (5 shards × 2 workers, 60 s a test, one Linux build); a shard the macOS pool never started runs once more after the rest; red → the `Ops: flake: webkit tier` issue |
 | *e2e flake hunt* (`e2e-flake-hunt.yml`) | nightly | WebKit as an iPhone 15, logic tier ×3, no retries; failures to the `flake` issue (`scripts/flake-why.ts`) |
 
@@ -60,8 +60,8 @@ By hand, *e2e WebKit* with `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts thos
   WebKit failure that passes in macOS WebKit (the phones' engine) is Linux WebKit's own (no mic, slowness,
   fonts): an entry in `e2e/quarantine-webkit.txt` under a `# owner: …, why` line (only the gate's Linux lane leaves
   them out), never a retry or a longer timeout; else fix the app. Two sections: `## structural` (what Linux WebKit
-  can't run: the fake mic or camera, system fonts; kept by design, its header naming the macOS tier run that passed
-  them) and `## flaky, re-test by <date>` (re-run by hand, runner linux, repeat 5, by then; out once 5/5).
+  can't run: the fake mic or camera, system fonts, or a test that runs past its waits every time, 0/5; kept by design,
+  its header naming the macOS tier run that passed them) and `## flaky, re-test by <date>` (re-run by hand, runner linux, repeat 5, by then; out once 5/5).
   `e2e-quarantine.ts` is red on an entry with no owner, in no section or past its date.
 - **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of the gate (annotation: owner, why; over 7 days, the
   nightly hunt's `Ops: quarantine` issue hands it back to its owner, `scripts/quarantine-age.ts`, and closes itself);

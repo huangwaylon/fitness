@@ -20,17 +20,9 @@ import { SHARDS } from '../src/lib/english/catalog.ts';
 const APP = join(import.meta.dirname, '..');
 const BUILD = join(APP, 'build-pages');
 const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
-/** The first load's caps (gzipped) and the install-time precache's. Why each is what it is: `git log -p` on this file.
- *  (In fflate's bytes since 2026-12-10: every gzipped cap was raised 3 % from Node zlib's, as fflate gzips ~3 % larger,
- *  the headroom kept; the history below is in zlib's.) */
-// (360 on 2026-12-05: the bare pages' first loads lost the island's figures, log and copy (お金 146 → 104.5 KB), and
-// Rolldown split the modules then shared by fewer pages into more, smaller chunks, ~5 KB of chunk overhead. 355 again
-// on 12-07: the rooms' seat shapes out of the first load (tent/seats-own.json, ~3 KB) and homes.json slimmed:
-// 355.6 → 351.9 KB. 12-08: CI's 355.0 (the 共有 opener's preload list), 349.5 with the lazy imports' preload lists
-// leaving out what their chunk has loaded (vite.config.ts preloadSkipLoaded, ~5.5 KB))
-// (2026-12-10, the limits audit: 370 hard, 355 the soft target; the CSS 70 → 32, ~24 measured, so it catches a regression;
-// the precache by its file count, what an install's launch pays per entry, ≤ 600 (563), and 4.5 MiB (3.52): an update
-// copies unchanged chunks, so the bytes are a fresh install's only)
+/** The first load's caps (gzipped, fflate's bytes) and the install-time precache's: by its file count, what an
+ *  install's launch pays per entry, and its bytes (a fresh install's only: an update copies unchanged chunks). Why each
+ *  is what it is: `git log -p` on this file. */
 const FIRST_JS = 381 * 1024;
 const FIRST_JS_SOFT = 366 * 1024;
 const FIRST_CSS = 33 * 1024;

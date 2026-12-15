@@ -84,7 +84,7 @@ test('two balls on a winter day; a tap kicks a small one on, and a push beyond i
   const [mx, mz] = await hook(page, (w) => w.mine());
   expect(Math.hypot(mx - b2.x, mz - b2.z)).toBeLessThan(r(b2.s) + 30);
   await shot(page, 'snowball-after');
-  // and then nothing moves: the island at rest (idle stays 12 fps: a ball draws no frame of its own)
+  // and then nothing moves: the island at rest (a ball draws no frame of its own)
   await settled(page);
 });
 

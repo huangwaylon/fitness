@@ -7,7 +7,7 @@
 # (10 shards, the quarantine run too). A shard the macOS pool never gave a machine runs once more after the rest
 # (`unacquired`, `e2e-again`, as the hunt). A red run opens or comments on the `flake` label's "webkit tier" issue; green
 # closes it. its-bot dispatches it at both slots (its/worker/src/dispatch.ts dispatchWebkit: GitHub's schedule dropped
-# the first ones); the schedule is the backstop, skipping itself after a dispatched run in 3 h (`due`).
+# the first ones); the schedule is the backstop, skipping itself after a dispatched run in 11 h (`due`: GitHub fires the schedule up to ~15 h late).
 name: e2e WebKit
 
 on:
@@ -40,7 +40,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The schedule's run only: none dispatched (its-bot's or by hand, not cancelled) in the last 3 h, else go=false.
+  # The schedule's run only: none dispatched (its-bot's or by hand, not cancelled) in the last 11 h, else go=false.
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -56,10 +56,10 @@ jobs:
           go=true
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             n=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/e2e-webkit.yml/runs" -f event=workflow_dispatch -f per_page=5 \
-              -f created=">$(date -u -d '3 hours ago' +%FT%TZ)" --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and (.status == "completed" or .status == "in_progress"))] | length') || n=0
+              -f created=">$(date -u -d '11 hours ago' +%FT%TZ)" --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and (.status == "completed" or .status == "in_progress"))] | length') || n=0
             [ "$n" = 0 ] || go=false
           fi
-          echo "dispatched runs in 3 h: ${n:-0}; go=$go"
+          echo "dispatched runs in 11 h: ${n:-0}; go=$go"
           echo "go=$go" >> "$GITHUB_OUTPUT"
 
   # The site, once (Linux builds it in ~30 s): the shards test this one build.

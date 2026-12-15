@@ -5,7 +5,9 @@ name: Deploy UI
 on:
   push:
     branches: [main]
-    paths: &paths ['app/**', '.github/workflows/pages.yml', '.github/actions/node-app/**']
+    # (the relay's code its e2e and vitest run: e2e/record.ts, liveRoom.ts, the sqlite shim, its' contract examples;
+    # the deploy job's pinned wrangler)
+    paths: &paths ['app/**', 'relay/src/**', 'relay/test/sqlite.ts', 'its/*.json', '.github/deploy/**', '.github/workflows/pages.yml', '.github/actions/node-app/**']
   # Pull requests (Dependabot's included) get the same checks, without the deploy.
   pull_request:
     paths: *paths
