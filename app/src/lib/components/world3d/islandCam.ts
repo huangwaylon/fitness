@@ -9,6 +9,8 @@ import { SEA_X } from '#lib/layout/model.ts';
 
 /** The vertical field of view (°). */
 export const FOV = 30;
+/** The camera's near plane (u). */
+export const NEAR = 20;
 /** The zoom: the default (1) the island opens at; fully in (the user: "increase the maximum zoom level", 1.8 before)
  *  close enough for a villager's face and a flower: the camera ~420u off, its near plane 20. Out past the default as far
  *  as zoomOutOf (the user, 2026-11-25: the whole land's width; a pinch past that gives and springs back). */
@@ -167,10 +169,12 @@ export function haze(fog: Fog, camera: PerspectiveCamera, camZ: number) {
 }
 /** Whether a band (world z0…z1) is in reach of a pivot at `camZ` (the bend drops the far ones behind the horizon). */
 export const bandInView = (b: { z0: number; z1: number }, camZ: number): boolean => b.z1 > camZ - 700 && b.z0 < camZ + 1500;
-/** The ground's bands in reach of a pivot at `camZ` shown, the rest hidden. */
-export function cullBands(bands: readonly { z0: number; z1: number; meshes: Mesh[] }[], camZ: number) {
+/** The ground's bands in reach of a pivot at `camZ` shown, the rest hidden; with `eye` (the first person's), those
+ *  within ±far of its z too, and only those once it's `inside`. */
+export function cullBands(bands: readonly { z0: number; z1: number; meshes: Mesh[] }[], camZ: number, eye: { z: number; far: number; inside: boolean } | null = null) {
   for (const b of bands) {
-    const on = bandInView(b, camZ);
+    const near = !!eye && b.z1 > eye.z - eye.far && b.z0 < eye.z + eye.far;
+    const on = eye?.inside ? near : near || bandInView(b, camZ);
     for (const m of b.meshes) m.visible = on;
   }
 }

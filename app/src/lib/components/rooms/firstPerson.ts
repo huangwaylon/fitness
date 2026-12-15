@@ -133,7 +133,10 @@ export interface FirstPerson {
 /** How far ahead of the eyes the glide's camera looks (model units: about the room's middle from a wall). */
 const LOOK_AT = 30;
 
-export function firstPerson(): FirstPerson {
+/** `near` the near plane at the eyes and `lookAt` how far ahead the glide looks (the rooms' NEAR and LOOK_AT; the
+ *  island's, its own units: world3d/islandEyes.ts). */
+export function firstPerson(o: { near?: number; lookAt?: number } = {}): FirstPerson {
+  const near1 = o.near ?? NEAR, ahead = o.lookAt ?? LOOK_AT;
   let on = false, mix = 0, from = 0, t0 = 0, yaw = 0, pitch = START_PITCH, wantYaw = 0, wantPitch = START_PITCH;
   let fov = FOV, wantFov = FOV, placed = false, easing = false, gliding = false;
   const eye = new Vector3();
@@ -227,13 +230,13 @@ export function firstPerson(): FirstPerson {
       } else if (k > 0) {
         // (where the eyes look: LOOK_AT ahead of them)
         const c = Math.cos(pitch);
-        at.set(eye.x + Math.sin(yaw) * c * LOOK_AT, eye.y + Math.sin(pitch) * LOOK_AT, eye.z + Math.cos(yaw) * c * LOOK_AT);
+        at.set(eye.x + Math.sin(yaw) * c * ahead, eye.y + Math.sin(pitch) * ahead, eye.z + Math.cos(yaw) * c * ahead);
         camera.position.lerp(eye, k);
         camera.lookAt(at.sub(target).multiplyScalar(k).add(target));
       }
       camera.fov = room + (fovFor(fov, camera.aspect) - room) * k;
       // (the near plane comes in geometrically: halfway down, still far enough for the depth's precision)
-      camera.near = near ** (1 - k) * NEAR ** k;
+      camera.near = near ** (1 - k) * near1 ** k;
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld(true);
     }

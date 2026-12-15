@@ -82,6 +82,17 @@ island's own layout of 11-03; 1× ~0.9 MB, 3× ~2.6 MB), median of 5:
 (1.45); entry ~1 s. Moving switched pieces capped (`ACTIVE_MAX` 4); a room with a fan on draws 12 fps. **Uses:** a use's loop
 stays at 12 fps (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, CPU p95 2 ms).
 
+## The island's first person (12-15)
+`world3d/islandEyes.ts` (its own chunk, 1.0 KB gzipped, loaded on the first switch; `?fpv=1`). **P0** (iOS Simulator,
+a 5 s walk at 120 u/s, the engine's gap and cpu; 3 spots × the log's radius 1300 / 6000 / flat × fog 900 / 1300): all
+36 at 30 fps (gap p95 34 ms, none > 50, cpu ≤ 2/6 ms), 181–189 MB. Flat, fog 1300: plaza 109 calls / 170k tris, shop
+69 / 149k, shore 41 / 79k; third person scrolling 234–240 / ~288k: the eyes draw less (narrow lens, fog). The radius
+changes nothing measurable: flat, chosen for its look (the log bends only along the island), eased in 1/R; the far sea
+is the island's own (4200 u wide, 1800 u past either end). **P1**, median of 5: first-load JS 361.8 KB either way;
+`perf:start` WebKit cold `shown` 631 vs 633 ms (main), warm 385 vs 401; at rest 12.0 frames/s in third person (main
+and this) and at the eyes; a switch in or out a ~0.51 s glide, its longest frame 23–30 ms (WebKit) / 18–20 (Simulator),
+none > 50; the first switch's chunk 1–7 ms.
+
 ## Backlog (open)
 None open.
 

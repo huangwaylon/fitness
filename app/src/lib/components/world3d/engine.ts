@@ -24,7 +24,7 @@ import { bendTree, bendU } from './bend.ts';
 import { waterFog } from './water.ts';
 import { createThings } from './things.ts';
 import { shadowBox, sunOn, type ShadowBox } from './shadowBox.ts';
-import { FOV, PIVOT_DROP, VIEW_W, ZOOM, backAt, backFor, endsAt, liftProfile, type ZoomEnds, stretchZoom, zoomOutOf, cullBands, dropPivot, focalOf, haze, pitchAt, pose } from './islandCam.ts';
+import { FOV, NEAR, PIVOT_DROP, VIEW_W, ZOOM, backAt, backFor, endsAt, liftProfile, type ZoomEnds, stretchZoom, zoomOutOf, cullBands, dropPivot, focalOf, haze, pitchAt, pose } from './islandCam.ts';
 import { createCards } from './cards.ts';
 import { createEffects } from './effects.ts';
 import { createBiteMarks } from './biteMark.ts';
@@ -45,9 +45,9 @@ import { createCull } from './cull.ts';
 import { createHold } from './hold.ts';
 import { TOD, light as lightFor } from './look.ts';
 import { alphaBlends, strays } from './sceneChecks.ts';
-import type { BuiltGround, Island3, Options, Tod, Want } from './island3.ts';
+import type { BuiltGround, EyesHook, EyesView, Island3, Options, Tod, Want } from './island3.ts';
 
-export type { At, Island3 } from './island3.ts';
+export type { At, Island3, EyesHook, EyesView } from './island3.ts';
 
 /** A pinch released zoomed out past the widest goes back to it over this, eased out (the user's approved move). */
 const ZOOM_BACK_MS = 350;
@@ -103,7 +103,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   const ground = makeGround(renderer);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(FOV, 1, 20, 6000);
+  const camera = new PerspectiveCamera(FOV, 1, NEAR, 6000);
   const fog = new Fog(0xd7f0ff, 1400, 3200);
   scene.fog = fog;
   const hemi = new HemisphereLight(0xeaf6ff, 0x9ac276, 1.55);
@@ -174,17 +174,22 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   /** A focus (the bulletin board's: docs/decisions.md "The island in 3D"): the camera framing one thing, its own x,
    *  pitch, height and pivot drop, eased in (fk 0 … 1) over the finger's camera. */
   let camX = midX(), fx = camX, fy = 0, fpitch = 0, fk = 0, fdrop = 0, drop = PIVOT_DROP;
+  /** The first person (islandEyes.ts) and its view this frame (null: the island's camera). */
+  let eyes: EyesHook | null = null, eyesView: EyesView | null = null;
   function aim() {
     limNow();
     pitch = pitchAt(zoomK);
     if (fk > 0) pitch += (fpitch - pitch) * fk;
-    const d = PIVOT_DROP + (fdrop - PIVOT_DROP) * fk;
+    // (the eyes look level: the pivot's drop goes as they come in)
+    const d = (PIVOT_DROP + (fdrop - PIVOT_DROP) * fk) * (1 - (eyes?.blend() ?? 0));
     if (d !== drop) dropPivot(camera, W, H, (drop = d));
     // (backed off with the terrain's lift under the pivot, the focus's own framing taking over as it eases in)
     pose(camera, camX + (fx - camX) * fk, fy * fk, camZ, backFor(D0, zoomK, liftAt()(camZ) * (1 - fk), pitch), pitch);
     things.camera(camera.quaternion);
     bendU.uBendZ.value = -camZ;
     haze(fog, camera, camZ);
+    eyesView = eyes ? eyes.aim(camera, fog, camZ, camX) : null;
+    if (eyesView) things.camera(camera.quaternion);
     waterFog(fog);
     lampFog.near.value = fog.near;
     lampFog.far.value = fog.far;
@@ -195,7 +200,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       shadowed();
     }
     rev++;
-    proj.sync(camZ, W, H, focal);
+    proj.sync(eyesView?.pivot ?? camZ, W, H, focal);
   }
   /** The size the drawing buffer was last given: the ResizeObserver's first call (as the island mounts) is the size
    *  createIsland gave it, and setting a canvas's width reallocates its buffer even to the same value (~70 ms at 4×
@@ -579,6 +584,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     // (the real time since the last frame, up to a quarter second: a slow GPU settles as soon as a fast one)
     const dt = lastFrame ? Math.min(250, t - lastFrame) : 16;
     want(stepMove(t), 'focus');
+    if (eyes?.step(t, dt)) (aim(), want(true, 'eyes'));
     // the fling: iOS's deceleration, firmer past an end
     if (!touch && (vel || velX) && !focus) {
       const step = Math.min(50, t - lastT);
@@ -629,8 +635,8 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       else want(g, 'ground');
     }
     want(lights.frame(t, camX, camZ + 110, bendU.uBendR.value, -camZ), 'lights');
-    ground.near?.(camZ);
-    if (ground.chunks) cullBands(ground.chunks(), camZ);
+    ground.near?.(eyesView?.inside ? eyesView.z : camZ);
+    if (ground.chunks) cullBands(ground.chunks(), camZ, eyesView);
     if (cull.frame(rev)) shadowed();
     // (new programs compiled ahead, what waits on them held back: before the shadow map's turn, which they join once in)
     const held = !noDraw && hold.hold();
@@ -780,7 +786,13 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     },
     renderer: () => renderer,
     progStats: hold.progStats,
-    at: proj.at, outline: proj.outline, groundAt, horizon,
+    at: proj.at, outline: proj.outline, groundAt, horizon: () => (eyesView ? horizon() + (eyesView.horizon - horizon()) * eyesView.k : horizon()),
+    setEyes(h) {
+      eyes = h;
+      if (!h) eyesView = null;
+      aim();
+      kick();
+    },
     rev: () => rev,
     kick: (added = true) => kick(added),
     camStill: () => !touch && !vel && !velX && !zoomBack && !settling && !move && (framedRev === rev || paused || document.hidden),

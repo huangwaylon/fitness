@@ -103,6 +103,11 @@ export interface Villagers3 {
   overHead(slot: string, out: Vector3): Vector3 | null;
   /** What a villager holds, its far end (a rod's tip: the fishing line's start), world space, or null. */
   tip(slot: string): Vector3 | null;
+  /** A villager's own body shown or not (the first person's eyes are in mine), what it holds kept: again each frame
+   *  it's hidden (a model swapped in, dressed anew). */
+  body(slot: string, shown: boolean): void;
+  /** A villager's eyes as it's posed now (three's space, unbent), into `out`; null while it has no model. */
+  eyes(slot: string, out: Vector3): Vector3 | null;
   /** A villager's tap area (u: its width across, its height over its feet): its body's core, from its head's height
    *  standing (NH's villagers: the head's base ~0.57 up the figure, the head and body ~0.6 as wide as tall), once it's
    *  stood once, or null. Island3D sizes its DOM card to it, not to its art's render. */
@@ -676,6 +681,20 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       return overHead(headP.setFromMatrixPosition(hb.matrixWorld), crownP, out);
     },
     tip: (slot) => ws.get(slot)?.v?.tip() ?? null,
+    body(slot, shown) {
+      const w = ws.get(slot), tool = w?.tool?.obj ?? null;
+      w?.v?.group.traverse((n) => {
+        if (!(n as Mesh).isMesh) return;
+        for (let p: Object3D | null = n; p; p = p.parent) if (p === tool) return;
+        n.visible = shown;
+      });
+    },
+    eyes(slot, out) {
+      const v = ws.get(slot)?.v;
+      if (!v) return null;
+      v.group.updateMatrixWorld(true);
+      return v.eyes(out);
+    },
     yaw: (slot) => (ws.get(slot)?.v ? ws.get(slot)!.yaw : null),
     angler(slot) {
       const w = ws.get(slot), v = w?.v, tip = v?.tip(), hand = v?.hand(), a = anglerOf(slot);

@@ -1,0 +1,153 @@
+// The island's first person (docs/design.md "First person"): the island's camera taken to my villager's eyes and back
+// (rooms/firstPerson.ts's look, lens and glide), the log flattened and the haze brought in as it comes; a lazy chunk,
+// loaded on the first switch (engine.ts setEyes takes it).
+import { Vector3, type Fog, type PerspectiveCamera } from 'three';
+import { hermite } from '#lib/math.ts';
+import { firstPerson, headAnchor, type FirstPerson } from '../rooms/firstPerson.ts';
+import { bendU } from './bend.ts';
+import { FOV, NEAR } from './islandCam.ts';
+import type { Cam } from './gestures.ts';
+import type { EyesHook, EyesView } from './island3.ts';
+
+/** The log at the eyes: flat (its radius past anything in view), eased in its curvature (1 / R) through the glide. */
+export const FLAT_R = 1e7;
+/** The haze at the eyes (u from the eye): it starts at FOG_NEAR and is the sky's horizon colour by FOG_FAR, where the
+ *  ground's bands stop (P0: flat, the far sea the island's own, fog 520–1300). */
+export const FOG_NEAR = 520, FOG_FAR = 1300;
+/** The near plane at the eyes and how far ahead the glide looks (u: a villager is 80). */
+const EYE_NEAR = 3, LOOK_AHEAD = 90;
+/** How far behind my villager the island's own camera is kept while at the eyes (u: doorOut's), so the glide out lands
+ *  over it and what follows the camera's pivot (the shadow's box, the lights, the bakes) follows me. */
+export const BEHIND = 120;
+
+/** My villager as the island stands it: where (world x, z) and its yaw (three's), null before it's in. */
+export interface Mine { x: number; z: number; yaw: number; walking: boolean }
+
+export interface IslandEyes extends EyesHook {
+  /** Wanted on (the glide may be under way). */
+  readonly on: boolean;
+  /** On or off: in, looking the island's camera's way (no turn); `snap`: there at once. */
+  set(on: boolean, now: number, snap?: boolean): void;
+  /** The finger's camera: a drag looks, a pinch is the lens, no fling, the scroll left alone while on; else `cam`. */
+  finger(cam: Cam): Cam;
+  /** The e2e's view of it. */
+  state(): { on: boolean; mix: number; inside: boolean; yaw: number; pitch: number; fov: number; eye: [number, number, number] };
+  dispose(): void;
+}
+
+/** The island's camera's heading as a villager's yaw (rooms/firstPerson.ts: forward (sin, cos), three's): into the
+ *  island, three's −z. */
+export const ISLAND_YAW = Math.PI;
+
+/** The curvature eased: the log's radius at blend `k` (0 the island's `r0`, 1 flat). */
+export const radiusAt = (r0: number, k: number): number => 1 / ((1 - k) / r0 + k / FLAT_R);
+
+/** Where the horizon of a flat sea is on screen (px from the top) for `camera` (its full height `h`): the point far
+ *  along its heading, level with it. */
+export function flatHorizon(camera: PerspectiveCamera, h: number, tmp: Vector3): number {
+  camera.getWorldDirection(tmp);
+  const l = Math.hypot(tmp.x, tmp.z) || 1;
+  tmp.set(camera.position.x + (tmp.x / l) * 1e6, camera.position.y, camera.position.z + (tmp.z / l) * 1e6).project(camera);
+  return ((1 - tmp.y) / 2) * h;
+}
+
+export function createIslandEyes(o: {
+  mine: () => Mine | null;
+  /** My villager's eyes as posed (three's space), null without a model. */
+  eyes: (out: Vector3) => Vector3 | null;
+  /** My villager's body shown (its eyes are the camera: hidden past half the glide; what it holds kept). */
+  body: (shown: boolean) => void;
+  /** Keep the island's own camera at this z (world). */
+  follow: (camZ: number) => void;
+  kick: () => void;
+}): IslandEyes {
+  const fp: FirstPerson = firstPerson({ near: EYE_NEAR, lookAt: LOOK_AHEAD });
+  const anchor = headAnchor(), eye = new Vector3(), guess = new Vector3(), target = new Vector3(), tmp = new Vector3();
+  const r0 = bendU.uBendR.value;
+  /** The camera was taken this frame or the last (put back once the glide is out). */
+  let applied = false, hidden = false, followed = NaN, width = 390;
+  const view: EyesView = { pivot: 0, z: 0, far: FOG_FAR, inside: false, horizon: 0, k: 0 };
+
+  function eyeNow(t: number): Vector3 | null {
+    const m = o.mine();
+    if (!m) return null;
+    return anchor(t, m.walking ? null : [m.x, m.z, m.yaw], () => o.eyes(guess) ?? guess.set(m.x, 66, -m.z));
+  }
+  function showBody(shown: boolean) {
+    if (shown === !hidden) return;
+    hidden = !shown;
+    o.body(shown);
+  }
+
+  return {
+    get on() {
+      return fp.on;
+    },
+    blend: () => hermite(fp.mix),
+    set(on, now, snap = false) {
+      fp.set(on, now, ISLAND_YAW, snap);
+      o.kick();
+    },
+    step(t, dt) {
+      if (!fp.on && fp.mix === 0) return false;
+      const at = eyeNow(t);
+      if (!at) return false;
+      eye.copy(at);
+      const moved = fp.step(t, dt, eye);
+      // (the island's camera kept behind me: what follows its pivot follows the eyes)
+      const z = -fp.eye.z - BEHIND;
+      if (fp.on && !(Math.abs(z - followed) < 1)) o.follow((followed = z));
+      // (hidden again each frame while hidden: a model swapped in, dressed anew)
+      const k = hermite(fp.mix);
+      if (k > 0.5) (hidden = false), showBody(false);
+      else showBody(true);
+      return moved || fp.busy();
+    },
+    aim(camera: PerspectiveCamera, fog: Fog, camZ: number, camX: number): EyesView | null {
+      width = camera.view?.fullWidth ?? width;
+      if (!fp.on && fp.mix === 0) {
+        if (applied) {
+          // (the glide out done: the island's camera as it was)
+          applied = false;
+          camera.fov = FOV;
+          camera.near = NEAR;
+          camera.updateProjectionMatrix();
+          bendU.uBendR.value = r0;
+          showBody(true);
+          followed = NaN;
+        }
+        return null;
+      }
+      applied = true;
+      const k = hermite(fp.mix);
+      // (the island's camera looks at its pivot: (camX, 0, three's −camZ))
+      fp.apply(camera, FOV, NEAR, target.set(camX, 0, -camZ));
+      view.k = k;
+      view.z = -fp.eye.z;
+      view.pivot = camZ + (view.z - camZ) * k;
+      view.inside = fp.inside();
+      bendU.uBendZ.value = -view.pivot;
+      bendU.uBendR.value = radiusAt(r0, k);
+      fog.near += (FOG_NEAR - fog.near) * k;
+      fog.far += (FOG_FAR - fog.far) * k;
+      view.horizon = flatHorizon(camera, camera.view?.fullHeight ?? 1, tmp);
+      return view;
+    },
+    finger(cam) {
+      return {
+        pan: (dy, dx = 0) => (fp.on ? fp.look(dx, dy, width) : cam.pan(dy, dx)),
+        zoom: (f, sy, sx) => (fp.on ? fp.lens(fp.fov / f) : cam.zoom(f, sy, sx)),
+        fling: (vy, vx) => void (fp.on || cam.fling(vy, vx)),
+        touching: (on) => cam.touching(on),
+        rushing: () => !fp.on && !!cam.rushing?.(),
+        view: () => cam.view(),
+        go: (z, k, free, x) => void (fp.on || cam.go(z, k, free, x))
+      };
+    },
+    state: () => ({ on: fp.on, mix: fp.mix, inside: fp.inside(), yaw: fp.yaw, pitch: fp.pitch, fov: fp.fov, eye: [fp.eye.x, fp.eye.y, fp.eye.z] }),
+    dispose() {
+      bendU.uBendR.value = r0;
+      showBody(true);
+    }
+  };
+}

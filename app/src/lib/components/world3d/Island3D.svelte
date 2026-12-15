@@ -35,7 +35,8 @@
   import { createIsland, islandRenderer, type At, type Island3 } from './engine.ts';
   import { endZooms, fitZoomEnds } from './islandCam.ts';
   import { keyModel, modelBounds } from './models3d.ts';
-  import { attachGestures } from './gestures.ts';
+  import { attachGestures, type Cam } from './gestures.ts';
+  import type { IslandEyes } from './islandEyes.ts';
   import { gymPose, idlePose, motionPose, pullLift } from './motion3d.ts';
   import type { GymUse } from '../villager3d/poses.ts';
   import { prefetchArt, type CardSpec } from './cards.ts';
@@ -212,6 +213,9 @@
   /** The seats' tops (u): a bench's, a stool's (NH's park bench and log stool at 3u a model unit). */
   const seatTop = (name: string) => (name.startsWith('stool') ? 9 : 13);
   let vil3: Villagers3 | null = null;
+  /** The first person (islandEyes.ts: its chunk loaded on the first switch) and the finger's camera it gives. */
+  let eyes: IslandEyes | null = null, fingerCam: Cam | null = null;
+  let eyesTo: (on: boolean) => Promise<void> = async () => {};
   let painter: ReturnType<typeof createPainter> | null = null;
 
   // ---- the rain and the snow (precip.ts: in the world, one draw call each, the motion in the shader) ----
@@ -1084,7 +1088,9 @@
       if (e.things.has(id)) e.things.jiggle(id, strength);
       else e.cards.jiggle(`s:${id}`, strength);
     });
-    const off = attachGestures(scene, e, { enabled, top: () => scene.getBoundingClientRect().top, left: () => scene.getBoundingClientRect().left, hold: (x, y) => things3(world).hold?.(x, y) ?? null });
+    // (the finger's camera: the island's, or the first person's once its chunk is in: a drag looks, a pinch is the lens)
+    const fcam = () => fingerCam ?? e;
+    const off = attachGestures(scene, { pan: (dy, dx) => fcam().pan(dy, dx), zoom: (f, sy, sx) => fcam().zoom(f, sy, sx), fling: (vy, vx) => fcam().fling(vy, vx), touching: (on) => fcam().touching(on), rushing: () => !!fcam().rushing?.(), view: () => fcam().view(), go: (z, k, free, x) => fcam().go(z, k, free, x) }, { enabled, top: () => scene.getBoundingClientRect().top, left: () => scene.getBoundingClientRect().left, hold: (x, y) => things3(world).hold?.(x, y) ?? null });
     [cw, ch] = [canvas.clientWidth, canvas.clientHeight];
     const ro = new ResizeObserver(() => {
       [cw, ch] = [canvas!.clientWidth, canvas!.clientHeight];
@@ -1094,7 +1100,29 @@
     });
     ro.observe(canvas);
     // the e2e's and the console's hooks (testMode.ts testHooks: never on a live phone, a hook holds the engine)
-    if (testHooks()) window.__world3d = island3dHooks({ e, canvas: canvas!, world, reg3, feetOf, inFocusWay, waterY, bedY, spotBox, over, lines, v3Now, loaded: () => loaded, vil3: () => vil3, lground: () => lground, groundRev: () => groundRev, b3: () => b3, p3: () => p3, fxFired: () => fxFired });
+    if (testHooks()) window.__world3d = island3dHooks({ e, canvas: canvas!, world, reg3, feetOf, inFocusWay, waterY, bedY, spotBox, over, lines, v3Now, loaded: () => loaded, vil3: () => vil3, lground: () => lground, groundRev: () => groundRev, b3: () => b3, p3: () => p3, fxFired: () => fxFired, fpv: () => eyes?.state() ?? null, fpvTo: (on) => eyesTo(on) });
+    /** The first person on or off (islandEyes.ts, its own chunk: loaded on the first on). */
+    eyesTo = async (on: boolean) => {
+      if (on && !eyes) {
+        const { createIslandEyes } = await import('./islandEyes.ts');
+        if (eng !== e || eyes) return;
+        eyes = createIslandEyes({
+          mine: () => {
+            const m = personSpecs.get('mine');
+            return m && m.shown ? { x: m.x, z: m.z, yaw: vil3?.yaw('mine') ?? 0, walking: !!m.walking } : null;
+          },
+          eyes: (out) => vil3?.eyes('mine', out) ?? null,
+          body: (shown) => vil3?.body('mine', shown),
+          follow: (z) => e.go(z),
+          kick: () => e.kick()
+        });
+        e.setEyes(eyes);
+        fingerCam = eyes.finger(e);
+      }
+      eyes?.set(on, performance.now());
+    };
+    // (`?fpv=1` for now: docs/ops/testing.md)
+    if (new URLSearchParams(location.search).get('fpv') === '1') void eyesTo(true);
     setDrawnFps(() => e.stats().fps);
     return () => {
       pending.clear();
@@ -1126,6 +1154,10 @@
       offFx();
       onAngle(null);
       off();
+      e.setEyes(null);
+      eyes?.dispose();
+      eyes = fingerCam = null;
+      eyesTo = async () => {};
       ro.disconnect();
       e.onFrame(null);
       world.useThree(null);

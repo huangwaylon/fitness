@@ -55,6 +55,10 @@ export interface HookCtx {
   b3: () => Balloon3 | null;
   p3: () => Precip | null;
   fxFired: () => ReturnType<typeof fxLog> | null;
+  /** The first person's state (world3d/islandEyes.ts), null while its chunk isn't in. */
+  fpv: () => unknown;
+  /** The first person switched (its chunk loaded on the first on). */
+  fpvTo: (on: boolean) => Promise<void>;
 }
 
 export function island3dHooks(c: HookCtx) {
@@ -124,7 +128,7 @@ export function island3dHooks(c: HookCtx) {
   /** The weeds and the rock (care.svelte.ts: no node), as the finds. */
   const careNow = () => shownRows((reg3.probes.get('care')?.() ?? []) as CareRow[]);
   return {
-    stats: () => e.stats(), view: () => e.view(), limits: () => e.limits(), loaded: () => c.loaded() && !e.stats().loading,
+    stats: () => e.stats(), fpv: () => c.fpv(), fpvTo: (on: boolean) => c.fpvTo(on), view: () => e.view(), limits: () => e.limits(), loaded: () => c.loaded() && !e.stats().loading,
     go: (z: number, k?: number, x?: number) => e.go(z, k, false, x), pan: (dy: number, dx?: number) => (e.touching(true), e.pan(dy, dx), e.touching(false)), xRoom: (k?: number) => e.xRoom(k), zoomRange: () => e.zoomRange(),
     /** A world point on screen (client px), `lift` above the ground. */
     client: (x: number, z: number, lift = 0) => {
