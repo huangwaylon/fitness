@@ -519,13 +519,6 @@ describe('the routes', () => {
     expect(evil.status).toBe(403);
     const post = await placesRoute(new Request('https://r.example/places', { method: 'POST', headers: { Authorization: `Bearer ${KEY_A}` } }), '/places', env());
     expect(post.status).toBe(405);
-    // POST /places/sync (any key; older app builds): the status, nothing fetched; a GET refused
-    const sync = (method: string, key: string | null) => placesRoute(new Request('https://r.example/places/sync', { method, headers: key ? { Authorization: `Bearer ${key}` } : {} }), '/places/sync', env());
-    expect((await sync('POST', null)).status).toBe(401);
-    expect((await sync('GET', KEY_C)).status).toBe(405);
-    const sr = await sync('POST', KEY_C);
-    expect(sr.status).toBe(200);
-    expect(await sr.json()).toMatchObject({ ok: true, count: 24 });
   });
   it('/places/pics: a place’s photo tokens (any key), a bad id refused', async () => {
     core.apply(fixtureItems(), true);

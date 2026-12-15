@@ -165,7 +165,7 @@ export interface PlacesPayload {
 /** @public (the app's cache key) */
 export const PLACES_V = 1;
 
-/** `GET /places/status`'s answer (the same keys), and `POST /places/sync`'s (older app builds: it fetches nothing).
+/** `GET /places/status`'s answer (the same keys).
  *  @public (relay/src/places.ts) */
 export interface PlacesStatus {
   ok: true;

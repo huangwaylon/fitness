@@ -203,7 +203,7 @@ export default {
     if (url.pathname === '/grade') return gradeRoute(req, { ...keyed, off: env.GRADE_OFF === '1', spend: cap('grade', Number(env.GRADE_DAY_MAX) || GRADE_DAY_MAX), ai: env.AI });
     if (url.pathname === '/hiking') return hikeRoute(req, { ...keyed, spend: cap('hike', HIKE_DAY_MAX), fetch: (u, i) => fetch(u, i) });
     if (isPushPath(url.pathname)) return pushRoute(req, url.pathname, { ...keyed, op: (op, who, b) => record(env).pushOp(op, who, b) });
-    if (url.pathname === '/places' || url.pathname === '/places/pics' || url.pathname === '/places/status' || url.pathname === '/places/sync') {
+    if (url.pathname === '/places' || url.pathname === '/places/pics' || url.pathname === '/places/status') {
       const store = record(env);
       return placesRoute(req, url.pathname, { ...keyed, read: (s) => store.placesRead(s), status: () => store.placesStatus(), pics: (id) => store.placesPics(id) });
     }

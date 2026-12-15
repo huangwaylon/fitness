@@ -779,16 +779,15 @@ export function cronLog(r: TickOut, syncedAt: number | null, now: number, prev: 
 
 // ---------------------------------------------------------------- the routes
 
-/** `GET /places[?since=<ver>]`, `GET /places/pics?id=` (a place's photo tokens: the card's), `GET /places/status` and `POST /places/sync` (the Worker's): any of the three keys as a Bearer (the
- *  same payload for each), CORS for our origins. `POST /places/sync` fetches nothing (places-pull.yml is the list's
- *  only reader): the status, for app builds that still ask it. No ETag: the app reads deltas (`?since=`,
+/** `GET /places[?since=<ver>]`, `GET /places/pics?id=` (a place's photo tokens: the card's) and `GET /places/status`:
+ *  any of the three keys as a Bearer (the same payload for each), CORS for our origins. No ETag: the app reads deltas (`?since=`,
  *  a couple of hundred bytes when nothing changed), the whole only without a copy; Cloudflare compresses it (~200 KB). */
 export async function placesRoute(req: Request, path: string, env: KeyedEnv & {
   read(since: number | null): Promise<{ body: string }>;
   status(): Promise<PlacesStatus>;
   pics(id: string): Promise<string[]>;
 }): Promise<Response> {
-  const k = keyedRoute(req, env, { method: path === '/places/sync' ? 'POST' : 'GET', allow: 'Authorization', cache: 'private, no-cache' });
+  const k = keyedRoute(req, env, { method: 'GET', allow: 'Authorization', cache: 'private, no-cache' });
   if (k instanceof Response) return k;
   const { json } = k;
   try {
