@@ -148,7 +148,9 @@ test('✓ saves the river to the east coast: one burst, the partner has it, the 
   // runner's WebKit)
   await expect.poll(() => partner.evaluate(() => (window as unknown as { __world3d: { groundRev(): number } }).__world3d.groundRev()), { timeout: 20_000 }).toBeGreaterThan(0);
 
-  // reloaded: the tool reads the same river from the tiles
+  // reloaded: the tool reads the same river from the tiles (the editor's tab in front again, as for its user: a tab
+  // behind takes no key, the river tool's 'r')
+  await page.bringToFront();
   await page.reload();
   await page.waitForFunction(() => (window as unknown as { __editor?: unknown }).__editor);
   await expect.poll(() => kind(page, 16, 20)).toBe('river');
