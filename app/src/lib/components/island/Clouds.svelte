@@ -7,9 +7,12 @@
   // just above the horizon and C2 up to near the top, each continuously with the band's height (no lane switch at a
   // size: a container query swapped them at 190px, so they jumped as a pinch crossed it and back on its release,
   // the user's 2026-11-28). The sun (Sky.svelte, low at the left) is drawn above them. Night: --cloud-op.
-  // In first person they fade out as the eyes come in (--sky-fade, Sky.svelte) for the strip in world directions.
-  import { CLOUD_SHAPES as CLOUDS, holdCloud } from './clouds.ts';
+  import { holdCloud } from './clouds.ts';
   const uid = $props.id();
+  const CLOUDS: { id: string; w: number; h: number; dur: number; op: number; delay: number; circles: number[][] }[] = [
+    { id: 'c1', w: 150, h: 52, dur: 140, op: 0.97, delay: 0.3, circles: [[30, 32, 17], [62, 22, 22], [98, 25, 19], [126, 34, 13]] },
+    { id: 'c2', w: 108, h: 38, dur: 100, op: 0.93, delay: 0.62, circles: [[24, 24, 13], [50, 15, 15], [76, 20, 13], [93, 27, 9]] }
+  ];
 </script>
 
 {#each CLOUDS as c (c.id)}
@@ -31,7 +34,7 @@
 <style>
   .cloud {
     position: absolute; left: 0; height: auto; overflow: visible;
-    opacity: calc(var(--op) * var(--cloud-op, 1) * var(--sky-fade, 1));
+    opacity: calc(var(--op) * var(--cloud-op, 1));
     animation: drift 140s linear infinite; will-change: transform;
   }
   /* --cw: its width; its height is the viewBox's ratio of it (c1 60/158, c2 46/116) */

@@ -7,7 +7,7 @@ import { firstPerson, headAnchor, lookPerPx, type FirstPerson } from '../rooms/f
 import { bendU } from './bend.ts';
 import { FOV, NEAR } from './islandCam.ts';
 import type { Cam } from './gestures.ts';
-import type { EyesHook, EyesSky, EyesView } from './island3.ts';
+import type { EyesHook, EyesView } from './island3.ts';
 
 /** The log at the eyes: flat (its radius past anything in view), eased in its curvature (1 / R) through the glide. */
 export const FLAT_R = 1e7;
@@ -40,8 +40,6 @@ export interface IslandEyes extends EyesHook {
   finger(cam: Cam): Cam;
   /** The head turned to look at world point (x, y, z) (the e2e's: as a drag would, through look()). */
   aimAt(x: number, z: number, y: number): void;
-  /** For the sky (Island3D oneyes): the blend, the head's yaw and pitch, the lens and the canvas as last drawn; null off. */
-  sky(): Omit<EyesSky, 'horizonPx'> | null;
   /** The e2e's view of it. */
   state(): { on: boolean; mix: number; inside: boolean; yaw: number; pitch: number; fov: number; eye: [number, number, number] };
   dispose(): void;
@@ -79,7 +77,7 @@ export function createIslandEyes(o: {
   const anchor = headAnchor(), eye = new Vector3(), guess = new Vector3(), target = new Vector3(), tmp = new Vector3();
   const r0 = bendU.uBendR.value;
   /** The camera was taken this frame or the last (put back once the glide is out). */
-  let applied = false, hidden = false, followed = NaN, width = 390, height = 844, warmed = false, drawnFov = FOV, far0 = 0;
+  let applied = false, hidden = false, followed = NaN, width = 390, warmed = false, far0 = 0;
   const view: EyesView = { pivot: 0, z: 0, far: FOG_FAR, inside: false, horizon: 0, k: 0 };
 
   function eyeNow(t: number): Vector3 | null {
@@ -124,7 +122,6 @@ export function createIslandEyes(o: {
     },
     aim(camera: PerspectiveCamera, fog: Fog, camZ: number, camX: number): EyesView | null {
       width = camera.view?.fullWidth ?? width;
-      height = camera.view?.fullHeight ?? height;
       if (!fp.on && fp.mix === 0) {
         if (applied) {
           // (the glide out done: the island's camera as it was)
@@ -146,7 +143,6 @@ export function createIslandEyes(o: {
       camera.far = far0 + (EYE_FAR - far0) * k;
       // (the island's camera looks at its pivot: (camX, 0, three's −camZ))
       fp.apply(camera, FOV, NEAR, target.set(camX, 0, -camZ));
-      drawnFov = camera.fov;
       view.k = k;
       view.z = -fp.eye.z;
       view.pivot = camZ + (view.z - camZ) * k;
@@ -176,7 +172,6 @@ export function createIslandEyes(o: {
       fp.look(wrapAngle(yaw - fp.yaw) / k, (pitch - fp.pitch) / k, width);
       o.kick();
     },
-    sky: () => (!fp.on && fp.mix === 0 ? null : { mix: hermite(fp.mix), yaw: fp.yaw, pitch: fp.pitch, fovY: drawnFov, w: width, h: height }),
     state: () => ({ on: fp.on, mix: fp.mix, inside: fp.inside(), yaw: fp.yaw, pitch: fp.pitch, fov: fp.fov, eye: [fp.eye.x, fp.eye.y, fp.eye.z] }),
     dispose() {
       bendU.uBendR.value = r0;

@@ -292,16 +292,11 @@
     return Math.abs(x - (r.left + r.width / 2)) <= w / 2 && Math.abs(y - (r.top + r.height / 2)) <= h / 2;
   }
 
-  /** The sky's sun or moon (`.orb`) or clouds a tap may be on: at the eyes the skybox's in view (SkyEyes.svelte; third
-   *  person's are faded out there), else third person's. */
-  const skyEls = (sel: string): Element[] =>
-    [...(scene?.querySelectorAll(scene.querySelector('[data-sky-eyes]') ? `[data-sky-eyes] ${sel}` : sel) ?? [])].filter((e) => (e as HTMLElement).style.visibility !== 'hidden');
-
   /** Whether (x, y) (client px) is on the sun, the moon or a cloud. */
   function inSky(x: number, y: number): boolean {
-    const orb = skyEls('.orb')[0]?.getBoundingClientRect();
+    const orb = scene?.querySelector('.orb')?.getBoundingClientRect();
     if (orb && near(orb, x, y, 0.7)) return true;
-    return skyEls('.cloud').some((c) => near(c.getBoundingClientRect(), x, y));
+    return [...(scene?.querySelectorAll('.cloud') ?? [])].some((c) => near(c.getBoundingClientRect(), x, y));
   }
 
   /** A tap on my villager (IslandScene's button): now and then a flea hops off it (critters.svelte.ts). */
@@ -631,8 +626,8 @@
 
   /** A tap in the sky (x, y: px from the stage's top-left). */
   function sky(cx: number, cy: number, r: DOMRect) {
-    const x = cx - r.left, y = cy - r.top;
-    const orb = skyEls('.orb')[0];
+    const s = scene!, x = cx - r.left, y = cy - r.top;
+    const orb = s.querySelector('.orb');
     const o = orb?.getBoundingClientRect();
     if (orb && o && near(o, cx, cy, 0.7)) {
       const ox = o.left + o.width / 2 - r.left, oy = o.top + o.height / 2 - r.top;
@@ -644,7 +639,7 @@
       spawn({ kind: 'sun', x: ox, y: oy });
       return sceneSfx('sun');
     }
-    for (const c of skyEls('.cloud')) {
+    for (const c of s.querySelectorAll('.cloud')) {
       const b = c.getBoundingClientRect();
       if (!near(b, cx, cy)) continue;
       jiggle(c, SQUISH, 620);

@@ -244,8 +244,3 @@ export interface EyesHook {
  *  and kept (world z, ± far u: alone once `inside`, else besides the island's), the sky's horizon at the eyes (px from
  *  the top: the island's eased to it by k). */
 export interface EyesView { k: number; pivot: number; z: number; far: number; inside: boolean; horizon: number }
-/** The first person's view for the sky (Island3D oneyes): the blend (0 the island's camera, 1 the eyes), where the head
- *  looks (a villager's yaw: forward (sin, cos) in three's x, z, so π faces the world's +z, into the island; pitch up +;
- *  radians), the lens as drawn (vertical, degrees), the horizon (px down the scene, onhorizon's) and the canvas' full
- *  size (CSS px: the camera's view). */
-export interface EyesSky { mix: number; yaw: number; pitch: number; fovY: number; horizonPx: number; w: number; h: number }

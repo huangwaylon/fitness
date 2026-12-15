@@ -46,7 +46,6 @@
   import { prefetchArt, type CardSpec } from './cards.ts';
   import type { LampSpot } from './lights.ts';
   import { createVillagers, faceYaw, type VSpec, type Villagers3 } from './villagers.ts';
-  import type { EyesSky } from './island3.ts';
   import { createBalloon3, type Balloon3 } from './balloon3d.ts';
   import { LINE_MAX, blocksOf, liftOf, linePoints, pointsFor, type Block } from './fishLine.ts';
   import { BufferGeometry, CircleGeometry, Float32BufferAttribute, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, type Object3D, type WebGLRenderer } from 'three';
@@ -146,15 +145,12 @@
     onscroll: () => void;
     /** The horizon's height on screen changed (the sky's band follows it). */
     onhorizon: (px: number) => void;
-    /** The first person's view changed (island3.ts EyesSky: the sky's things placed from the eyes), null once it's
-     *  gone; only on a frame that changed it, never at rest. */
-    oneyes?: (v: EyesSky | null) => void;
     /** The engine failed to start (no WebGL): the scene shows its no-WebGL line. */
     onfail: () => void;
     /** The camera is up and the island's models are in (once). */
     onready: () => void;
   }
-  let { world, scene, season, foliage, month, date, tod, scenery, pieces, hybrid, floating, wet, spooky = false, cast, enabled, start, onscroll, onhorizon, oneyes, onfail, onready }: Props = $props();
+  let { world, scene, season, foliage, month, date, tod, scenery, pieces, hybrid, floating, wet, spooky = false, cast, enabled, start, onscroll, onhorizon, onfail, onready }: Props = $props();
 
   let canvas = $state<HTMLCanvasElement>();
   /** The canvas's generation: a new one for the mount's second ask (a lost context's canvas never gives another). */
@@ -998,14 +994,6 @@
     };
     world.useThree(proj);
     let camWas = NaN, horizonWas = NaN, revWas = -1;
-    /** The sky's last told view (oneyes): told again only when it moved (1e-4 rad, 0.05°, 0.5 px), null once gone. */
-    let skyWas: EyesSky | null = null;
-    const skyOut = (hz: number) => {
-      const v = eyes?.sky() ?? null, w = skyWas;
-      if (!v) return void (w && ((skyWas = null), oneyes?.(null)));
-      if (w && Math.abs(v.mix - w.mix) < 1e-4 && Math.abs(v.yaw - w.yaw) < 1e-4 && Math.abs(v.pitch - w.pitch) < 1e-4 && Math.abs(v.fovY - w.fovY) < 0.05 && Math.abs(hz - w.horizonPx) < 0.5 && v.w === w.w && v.h === w.h) return;
-      oneyes?.((skyWas = { ...v, horizonPx: hz }));
-    };
     vil3 = createVillagers((o) => e.add(o), dirs.villagers, () => e.kick(), e.things, true, (o) => e.ready(o));
     // the 2D heads' portraits of the players' looks (the partner's, one never opened in すがた here): drawn through this
     // renderer when the island is idle
@@ -1029,7 +1017,6 @@
       }
       const hz = e.horizon();
       if (!(Math.abs(hz - horizonWas) <= 0.5)) onhorizon((horizonWas = hz));
-      if (oneyes) skyOut(hz);
       // (the sky's clouds behind the canvas and the island's CSS loops step in its frames: island/clouds.ts)
       stepHeld(t);
       const more = world.step(t);
