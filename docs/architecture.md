@@ -119,7 +119,8 @@ A lower layer never imports what draws or runs above it; the shell (`routes/AppS
   `provideDoor`).
 
 ## Comments
-- A file header is at most 3 lines: what the file is, then the doc section for behaviour; never a retold spec or flow.
+- A file header is short (about 3 lines; a script's usage block apart): what the file is, then the doc section for
+  behaviour; never a retold spec or flow.
 - A doc comment states the contract (inputs, units, what null means, invariants), not what the code plainly does.
 - No history: no review dates, "the old app's", "ported from" or "retired" unless the line exists only for
   compatibility; git holds the story, docs the decisions.
