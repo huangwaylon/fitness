@@ -102,7 +102,10 @@ class Areas {
     const deleting = readJson<string[]>(localKV(), DEVICE.offlineDeleting) ?? [];
     for (const id of deleting) await deleteArea(id).catch(() => false);
     if (deleting.length) writeJson(localKV(), DEVICE.offlineDeleting, []);
-    const recs = (await quiet(allAreas(), 'offline.manifest', [] as AreaRec[])).filter((r) => !deleting.includes(r.id));
+    // (a failed read: nothing marked gone, asked again by the next refresh)
+    const all = await quiet(allAreas(), 'offline.manifest', null);
+    if (!all) return void (this.checked = false);
+    const recs = all.filter((r) => !deleting.includes(r.id));
     for (const r of recs) if (this.job?.id !== r.id) this.list[r.id] = entryOf(r, this.list[r.id]?.name);
     const gone: Record<string, true> = {};
     for (const id of Object.keys(this.list)) if (this.job?.id !== id && !recs.some((r) => r.id === id)) gone[id] = true;

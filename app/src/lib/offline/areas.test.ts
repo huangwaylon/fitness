@@ -3,6 +3,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 const saved: string[] = [];
 const fake = vi.hoisted(() => ({
+  /** allAreas fails (the database's read refused). */
+  readFails: false,
   /** saveArea's own run (none: done at once). */
   run: null as null | ((signal: AbortSignal) => Promise<unknown>),
   /** The manifests on "disk", by area. */
@@ -18,7 +20,10 @@ vi.mock('./save.ts', () => ({
   }
 }));
 vi.mock('./store.ts', () => ({
-  allAreas: async () => [...fake.disk].map(rec),
+  allAreas: async () => {
+    if (fake.readFails) throw new DOMException('lost', 'UnknownError');
+    return [...fake.disk].map(rec);
+  },
   areaRec: async (id: string) => (fake.disk.has(id) ? rec(id) : null),
   deleteArea: async (id: string) => (fake.deleted.push(id), fake.disk.delete(id))
 }));
@@ -93,6 +98,22 @@ describe('areas.refresh', () => {
     expect([areas.state('kept').k, areas.state('lost-from-mirror').k, areas.state('evicted').k]).toEqual(['partial', 'partial', 'gone']);
     expect(areas.list['lost-from-mirror'].name).toEqual({ ja: 'lost-from-mirror', en: 'lost-from-mirror' });
     expect(fake.deleted).toEqual([]);
+  });
+
+  it('the store\'s read failing (B-03): no area marked gone, asked again by the next refresh', async () => {
+    fake.disk.clear();
+    fake.disk.add('kept');
+    const entry = { name: { ja: 'x', en: 'x' }, source: 'ofm', bytes: 1, at: 0, done: true, tileVersion: null } as never;
+    (areas as unknown as { checked: boolean }).checked = false;
+    areas.list = { kept: entry };
+    areas.gone = {};
+    fake.readFails = true;
+    await areas.refresh();
+    expect(areas.state('kept').k).toBe('saved');
+    fake.readFails = false;
+    fake.disk.clear();
+    await areas.refresh();
+    expect(areas.state('kept').k).toBe('gone');
   });
 
   it('a 削除 cut off as the page went (its mark kept): finished at the next look, never listed again', async () => {

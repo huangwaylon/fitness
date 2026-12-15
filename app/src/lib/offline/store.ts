@@ -78,22 +78,34 @@ const result = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => ((r.onsuccess
 /** Every key of an area, [a, u] for any u (an array sorts after every string). */
 const areaRange = (a: string) => IDBKeyRange.bound([a, ''], [a, []]);
 
-async function need(): Promise<IDBDatabase> {
+/** A request on a connection the browser has closed under us (no close event seen yet: WebKit's storage process lost). */
+const deadConnection = (e: unknown): boolean => e instanceof DOMException && (e.name === 'InvalidStateError' || e.name === 'UnknownError');
+
+/** A transaction, a dead connection opened again once (as sync/cache.ts's); null: no database. */
+async function txn(stores: string | string[], mode: IDBTransactionMode, retried = false): Promise<IDBTransaction | null> {
   const d = await open();
-  if (!d) throw new DOMException('no IndexedDB', 'InvalidStateError');
-  return d;
+  if (!d) return null;
+  try {
+    return d.transaction(stores, mode);
+  } catch (e) {
+    if (retried || !deadConnection(e)) throw e;
+    if (db && (await db) === d) db = null;
+    return txn(stores, mode, true);
+  }
 }
 
-/** Whether the phone can keep areas at all (the database can be had). */
-export const offlineReady = async (): Promise<boolean> => !!(await open());
+async function need(stores: string | string[]): Promise<IDBTransaction> {
+  const x = await txn(stores, 'readwrite');
+  if (!x) throw new DOMException('no IndexedDB', 'InvalidStateError');
+  return x;
+}
 
 /** One file of an area (a tile under its key, a plan's file under its URL), replaced if there. Throws on a refusal
  *  (QuotaExceededError: the save stops, saying so). */
 export async function putFile(a: string, u: string, b: Blob, t: string, v: string | null): Promise<void> {
   // (the body read first: a transaction ends at the first await that isn't its own)
   const buf = await b.arrayBuffer();
-  const d = await need();
-  const x = d.transaction('files', 'readwrite');
+  const x = await need('files');
   x.objectStore('files').put({ a, u, b: buf, t, v, n: buf.byteLength } satisfies FileRow);
   await done(x);
 }
@@ -101,8 +113,7 @@ export async function putFile(a: string, u: string, b: Blob, t: string, v: strin
 /** An area's files dropped (a tile its plan no longer has). */
 export async function dropFiles(a: string, us: readonly string[]): Promise<void> {
   if (!us.length) return;
-  const d = await need();
-  const x = d.transaction('files', 'readwrite');
+  const x = await need('files');
   const s = x.objectStore('files');
   for (const u of us) s.delete([a, u]);
   await done(x);
@@ -110,39 +121,31 @@ export async function dropFiles(a: string, us: readonly string[]): Promise<void>
 
 /** An area's record, or null (none, or no database). */
 export async function areaRec(id: string): Promise<AreaRec | null> {
-  const d = await open();
-  if (!d) return null;
   try {
-    return ((await result(d.transaction('areas', 'readonly').objectStore('areas').get(id))) as AreaRec | undefined) ?? null;
+    const x = await txn('areas', 'readonly');
+    return x ? (((await result(x.objectStore('areas').get(id))) as AreaRec | undefined) ?? null) : null;
   } catch {
     return null;
   }
 }
 
 export async function putArea(r: AreaRec): Promise<void> {
-  const d = await need();
-  const x = d.transaction('areas', 'readwrite');
+  const x = await need('areas');
   x.objectStore('areas').put(r);
   await done(x);
 }
 
-/** Every area's record (none: no database). */
+/** Every area's record (none: no database). Throws on a failed read: never "every area gone". */
 export async function allAreas(): Promise<AreaRec[]> {
-  const d = await open();
-  if (!d) return [];
-  try {
-    return (await result(d.transaction('areas', 'readonly').objectStore('areas').getAll())) as AreaRec[];
-  } catch {
-    return [];
-  }
+  const x = await txn('areas', 'readonly');
+  return x ? ((await result(x.objectStore('areas').getAll())) as AreaRec[]) : [];
 }
 
 /** An area gone: its record and every file of it, in one transaction. */
 export async function deleteArea(id: string): Promise<boolean> {
-  const d = await open();
-  if (!d) return false;
   try {
-    const x = d.transaction(['areas', 'files'], 'readwrite');
+    const x = await txn(['areas', 'files'], 'readwrite');
+    if (!x) return false;
     x.objectStore('areas').delete(id);
     x.objectStore('files').delete(areaRange(id));
     await done(x);
@@ -160,10 +163,10 @@ async function flush(): Promise<void> {
   const batch = asks;
   asks = new Map();
   const answer = (k: string, r: FileRow | undefined) => batch.get(k)!.forEach((f) => f(r));
-  const d = await open();
-  if (!d) return batch.forEach((_, k) => answer(k, undefined));
   try {
-    const ix = d.transaction('files', 'readonly').objectStore('files').index('u');
+    const x = await txn('files', 'readonly');
+    if (!x) return batch.forEach((_, k) => answer(k, undefined));
+    const ix = x.objectStore('files').index('u');
     for (const k of batch.keys()) {
       const g = ix.get(k);
       g.onsuccess = () => answer(k, g.result as FileRow | undefined);
