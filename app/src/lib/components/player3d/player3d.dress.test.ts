@@ -230,7 +230,7 @@ describe('a hairstyle\'s colour (player3d.ts)', () => {
     const hair = meshMats(p.group).filter((m) => /^mHair/.test(m.name)) as MeshLambertMaterial[];
     expect(hair.map((m) => m.name).sort()).toEqual(['mHair', 'mHairSkin']);
     for (const m of hair) expect(m.color.getHexString(), m.name).toBe(new Color('#2f241d').getHexString());
-    // (an undercut's shaved layer the hair colour whole: UNDERCUT_FADE off; no skin mask)
+    // (an undercut's shaved layer the hair colour whole: no skin mask)
     expect(hair.map((m) => m.customProgramCacheKey()).some((k) => k.startsWith('player-hair-skin'))).toBe(false);
     // (drawn a little off the scalp it lies on: a buzz cut's shell, PlayerHair31's, never z-fights the skin)
     for (const m of hair) expect(m.customProgramCacheKey(), m.name).toMatch(/-lifted$/);

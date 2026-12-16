@@ -157,8 +157,6 @@ input, textarea, select, [data-kb-scroll] { scroll-margin-bottom: calc(var(--kb,
 .btn.paper:is(:disabled, [aria-disabled='true']) { --fill: var(--ctl-off); }
 /* a confirm's 削除 (the action that takes something away): coral */
 .btn.danger { --fill: var(--c-coral); --lip-c: var(--c-coral-text); }
-/* .yuzu: taking in what's ready (畑's 収穫: a gift to collect, not the leaf's "do"); sunk like any while it can't */
-.btn.yuzu:not(:disabled, [aria-disabled='true'], .off) { --fill: var(--c-yuzu); --lip-c: var(--c-yuzu-lip); }
 /* .rec: the mic on (/speech's 録音, すごろく's 止める): yuzu with a pulsing dot before the label, one look for both; never
    coral (coral is errors only) */
 .btn.rec:not(:disabled, [aria-disabled='true'], .off) { --fill: var(--c-yuzu); --lip-c: var(--c-yuzu-lip); color: var(--c-ink); }

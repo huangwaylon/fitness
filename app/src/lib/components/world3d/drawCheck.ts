@@ -3,6 +3,7 @@
 // fixedDecor.ts, as IslandScene does), each object checked for a model that exists. What's drawn elsewhere isn't
 // listed: a home of NH's parts (home.ts), the bridges and stairs (structure.ts), the bulletin board (its DOM node's
 // model), a named spot (never drawn), a seasonal spot out of its season.
+import { localDateAt } from '#lib/time/dates.ts';
 import { art } from '#lib/art.ts';
 import { isRoomModel, outdoorByCode } from '#lib/layout/outdoor.ts';
 import { isMarker, kindDef } from '#lib/layout/catalog.ts';
@@ -30,8 +31,8 @@ export interface Undrawn {
   seasons: Season[];
 }
 
-/** A day of each season, as a phone's: the island's scenery looks with that day's swaps. */
-export function phoneDays(layout: Layout, year = 2026): (Day & { date: string })[] {
+/** A day of each season of `year` (this year in Tokyo), as a phone's: the island's scenery looks with that day's swaps. */
+export function phoneDays(layout: Layout, year = Number(localDateAt(Date.now()).slice(0, 4))): (Day & { date: string })[] {
   const scenery = worldOf(layout).SCENERY;
   const days: [Season, string, string][] = [['spring', 'blossom', '04-05'], ['summer', 'summer', '07-15'], ['autumn', 'fall', '11-10'], ['winter', 'winter', '01-15']];
   return days.map(([season, foliage, md]) => {

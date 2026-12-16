@@ -32,8 +32,7 @@ export interface RuleBody {
   set: RuleSet;
   cat?: string;
 }
-/** @public (the relay's tools) */
-export interface FinRule extends RuleBody {
+interface FinRule extends RuleBody {
   /** Stable and unique in the list (a line's `r`: contract/finBank.ts). */
   id: string;
 }

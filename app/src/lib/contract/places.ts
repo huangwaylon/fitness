@@ -162,8 +162,8 @@ export interface PlacesPayload {
   /** The adders' display names (members only). */
   people?: string[];
 }
-/** @public (the app's cache key) */
-export const PLACES_V = 1;
+
+const PLACES_V = 1;
 
 /** `GET /places/status`'s answer (the same keys).
  *  @public (relay/src/places.ts) */

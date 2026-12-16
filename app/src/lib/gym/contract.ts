@@ -82,8 +82,7 @@ export const GYMS: Readonly<Record<GymId, GymInfo>> = {
 export const gymName = (g: GymId): string => (GYMS[g].booth ? `${GYMS[g].label} ${GYMS[g].booth}` : GYMS[g].label);
 /** An old (v1) page's away act's 種類 (read, ignored). */
 type AwayKind = 'any' | 'weight' | 'pilates';
-/** @public (gym/src, the app's GymPage) */
-export const AWAY_KINDS: readonly AwayKind[] = ['any', 'weight', 'pilates'];
+const AWAY_KINDS: readonly AwayKind[] = ['any', 'weight', 'pilates'];
 /** An away gym's lesson, by its program: 💪 ウェイト, 🧘 マシンピラティス, both (ウェイト／ピラティス), or another program
  *  (その他). Each is alerted. */
 export type LessonKind = 'weight' | 'pilates' | 'both' | 'other';

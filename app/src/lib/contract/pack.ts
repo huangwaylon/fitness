@@ -32,8 +32,8 @@ export interface PackSeed {
   cats: { id: string; name: L; icon: string; items: { id: string; text: L; note?: L }[] }[];
 }
 
-/** The four event types. @public (relay/src/store.ts) */
-export const PACK_TYPES = ['pack', 'pack_chk', 'pack_reset', 'trip_note'] as const;
+/** The four event types. */
+const PACK_TYPES = ['pack', 'pack_chk', 'pack_reset', 'trip_note'] as const;
 type PackType = (typeof PACK_TYPES)[number];
 /** @public (relay/src/store.ts) */
 export const isPackType = (t: unknown): t is PackType => (PACK_TYPES as readonly unknown[]).includes(t);

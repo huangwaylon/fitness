@@ -112,8 +112,8 @@ WebGL after a test with sound: one worker per test.
 ## Hermetic
 Every e2e is sealed (e2e/fixtures.ts header; import Playwright from it). The clock pinned at `PINNED_DATE` (Wednesday
 noon, clear; `?date=` wins; `ownClock`); ambient life off (`ambient: 'on'`, `?awake`); the tests' relay uses
-`island.now()` / `rec.now()`. No network (`page.route`; unit: src/no-network.setup.ts), no `Math.random` (pin
-`?seed=`…), a context per test, no service workers, silent audio. Island taps are frame-locked (`tapAt`); after a goto
+`island.now()` / `rec.now()`. No network (`page.route`; unit: src/no-network.setup.ts), no `Math.random` (the island's
+seed is fixed, `?seed=` another), a context per test, no service workers, silent audio. Island taps are frame-locked (`tapAt`); after a goto
 wait with `islandUp`.
 
 ## Test mode

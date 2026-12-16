@@ -75,7 +75,7 @@ Hair only: `NH_MODELS=… node scripts/players3d-models.ts --all --hair` bakes t
 they are (every other file byte-identical; the dump's PlayerHair37–47 not added). Source: release `sources-2026-11-10`,
 streamed (`gh release download … -O - | zstd -dc | tar -x --include '*/Model/Player*' …`): ~2.5 h on this uplink,
 nothing of the archive kept. A hairstyle's `mHairSkin` carries its skin share in the alpha (player3d.ts
-`hairSkinMaterial`; `UNDERCUT_FADE`). Open: at a UV island's edge the mask's filtering reads the texels outside it
+`hairSkinMaterial`; an undercut's shaved layer the hair colour whole). Open: at a UV island's edge the mask's filtering reads the texels outside it
 (skin share 0), a thin hair-coloured line where 34's sideburn fades to skin; the next bake should grow the mask past
 each island's edge (the mesh's UVs rasterised in players3d-page.js, the alpha dilated a few texels).
 

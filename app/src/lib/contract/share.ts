@@ -217,8 +217,7 @@ export function sharedPackList(trip: ShareTripRef, seed: PackSeed | null | undef
 
 /** The guide's trails (lib/hiking/slugs.ts TRAIL_SLUGS: share.test pins them equal), in its order. */
 export const SHARE_GUIDE_SLUGS = ['lake-22', 'snow-lake', 'lake-valhalla', 'talapus-lake', 'mount-pilchuck', 'bridal-veil', 'skyline-loop', 'enchantments', 'fuji-yoshida', 'kinpu-odarumi', 'utsukushigahara', 'akagi-kurobi', 'akigawa-shiroyama', 'ono-yama'] as const;
-/** @public (the viewer) */
-export type ShareGuideSlug = (typeof SHARE_GUIDE_SLUGS)[number];
+type ShareGuideSlug = (typeof SHARE_GUIDE_SLUGS)[number];
 const isGuideSlug = (v: unknown): v is ShareGuideSlug => (SHARE_GUIDE_SLUGS as readonly unknown[]).includes(v);
 /** A trail's photos at most: every person's standing at most (HPIC_MAX each, the three of us), so no photo is ever
  *  left out; a photo's `n` is under it. */

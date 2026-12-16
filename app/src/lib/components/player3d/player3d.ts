@@ -182,12 +182,6 @@ function partMaterial(name: string, map: Texture | null, spec: { color?: string;
   return withMaps(m);
 }
 
-/** Whether an undercut's shaved sides and nape fade to the skin as NH draws them (the layer's mask: the hair colour at
- *  the cut's edge, the skin toward the nape and over the ears). Off: the user's call (12-14), the fade read as a second,
- *  skin-coloured hairstyle under PlayerHair24's bowl; the shaved layer takes the hair colour whole. A style that is its
- *  shaved layer alone (PlayerHair34's cornrows, 35's buns) keeps its mask either way: the skin in the partings only. */
-const UNDERCUT_FADE = false;
-
 /** How far a hairstyle stands off the head, along its normals: the player's model's units (its head ~20 across), at
  *  the scale a scene draws it. */
 const HAIR_LIFT = 0.15;
@@ -470,9 +464,11 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
       const s = m.material as MeshStandardMaterial, n = s.name;
       let mat: MeshLambertMaterial;
       if (!item) {
-        // a hairstyle: its greyscale texture in its mesh, the hair's colour; its shaved layer the hair's too, the skin
-        // only where its texture says (hairSkinMaterial)
-        mat = /HairSkin$/.test(n) && (UNDERCUT_FADE || !undercut) ? hairSkinMaterial(n, s.map, hair, skin) : partMaterial(n, s.map, {}, hair);
+        // a hairstyle: its greyscale texture in its mesh, the hair's colour. Its shaved layer: a style that is that layer
+        // alone (PlayerHair34's cornrows, 35's buns) keeps its mask, the skin in the partings only (hairSkinMaterial); an
+        // undercut's takes the hair colour whole (the user's call: NH's fade to the skin read as a second, skin-coloured
+        // hairstyle under PlayerHair24's bowl)
+        mat = /HairSkin$/.test(n) && !undercut ? hairSkinMaterial(n, s.map, hair, skin) : partMaterial(n, s.map, {}, hair);
         lifted(m, mat, model);
       } else {
         const spec: TexSpec = item.tex[n] ?? Object.values(item.tex)[0] ?? {};
