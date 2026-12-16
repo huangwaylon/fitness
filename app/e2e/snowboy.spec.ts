@@ -147,7 +147,8 @@ test('gone on the fourth day after: the day\'s two balls instead', async ({ page
 test.describe('his Frozen piece in もようがえ', () => {
   test.use({ hasTouch: true, isMobile: true });
 
-  test('a perfect snowboy’s builder has the next Frozen piece in 新着 with NEW and places it; the guest’s own; not the partner', async ({ page }) => {
+  // (from SHARED_FROM the pieces are the island's: each perfect snowboy, whoever built it, gives the island's next Frozen piece)
+  test('perfect snowboys give the island the next Frozen pieces: every tray has them, in 新着 with NEW, and they place', async ({ page }) => {
     await page.addInitScript(() => localStorage.removeItem('island-demo.tent'));
     await seed(page, DAY, [['snowboy', PERFECT('2027-01-08', [252, 336]), 'G'], ['snowboy', PERFECT('2027-01-09', [252, 336]), 'A']]);
     const tray = async (as: 'A' | 'B' | 'G') => {
@@ -156,12 +157,13 @@ test.describe('his Frozen piece in もようがえ', () => {
       await expect(page.locator('[data-tent-items]')).toBeVisible();
     };
     const shown = () => page.locator('[data-tent-items] [data-tent-item]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tent-item')!));
+    // the guest's (01-08) the first, A's (01-09) the next: the partner, who built none, has both
     await tray('B');
     await page.locator('[data-tab="furniture"]').tap();
-    await expect.poll(shown).not.toContain('f3499');
+    await expect.poll(shown).toEqual(expect.arrayContaining(['f3499', 'f3502']));
     await tray('G');
     await page.locator('[data-tab="fresh"]').tap();
-    await expect.poll(shown).toContain('f3499');
+    await expect.poll(shown).toEqual(expect.arrayContaining(['f3499', 'f3502']));
     await tray('A');
     await page.locator('[data-tab="fresh"]').tap();
     await expect.poll(shown).toContain('f3499');
