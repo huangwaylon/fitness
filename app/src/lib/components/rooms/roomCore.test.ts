@@ -4,7 +4,7 @@ import { CircleGeometry, MeshBasicMaterial, TextureLoader, type WebGLRenderer } 
 import { quietSink } from '#lib/quiet.ts';
 import type { Villager3D } from '../villager3d/villager3d.ts';
 import { VILLAGER_H, walkOf } from './view.ts';
-import { V3_SCALE, blobShadow, entryHold, gpuMem, hopNow, hopping, loadTexture, modelIn, seedOf, walkStep } from './roomCore.ts';
+import { V3_SCALE, blobShadow, entryHold, gpuMem, hopNow, hopping, loadTexture, modelIn, seedOf, walkStep, warmer } from './roomCore.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -93,5 +93,26 @@ describe('room walkers (shared)', () => {
     const r = { info: { memory: { geometries: 3, textures: 5 }, programs: [1, 2] } } as unknown as WebGLRenderer;
     expect(gpuMem(r)).toEqual([3, 5, 2]);
     expect(gpuMem({ info: { memory: { geometries: 0, textures: 0 } } } as unknown as WebGLRenderer)).toEqual([0, 0, 0]);
+  });
+});
+
+describe('warmer', () => {
+  it('one timer: a later replaces a pending later or soon, and dispose cancels whichever is pending', () => {
+    vi.useFakeTimers();
+    try {
+      const ran: string[] = [];
+      const w = warmer(50, () => ran.push('run'), () => true);
+      w.later(() => ran.push('a'), 100);
+      w.later(() => ran.push('b'), 100);
+      vi.advanceTimersByTime(150);
+      expect(ran).toEqual(['b']);
+      w.soon();
+      w.later(() => ran.push('c'), 100);
+      w.dispose();
+      vi.advanceTimersByTime(500);
+      expect(ran).toEqual(['b']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

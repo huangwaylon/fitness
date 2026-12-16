@@ -11,18 +11,19 @@ import type { Primed } from './fields.worker.ts';
 import { CHUNKS_Z } from './grid.ts';
 import type { Layout } from './model.ts';
 import { quiet } from '#lib/quiet.ts';
+import { idbConn } from '#lib/idb.ts';
 
 const DB_NAME = 'island-fields', STORE = 'primed';
 /** Bumped when what's stored changes shape (a change to the worker's code changes the key anyway). */
 const FIELDS_V = 2;
 
 let idb: IDBFactory | null = typeof indexedDB !== 'undefined' ? indexedDB : null;
-let db: Promise<IDBDatabase | null> | null = null;
+const conn = idbConn(DB_NAME, 1, (d) => void d.createObjectStore(STORE), () => idb);
 
 /** Tests: swap IndexedDB (`fake-indexeddb`). */
 export function configureFieldsCache(o: { indexedDB: IDBFactory | null }): void {
   idb = o.indexedDB;
-  db = null;
+  conn.reset();
 }
 
 /** The key: an FNV-1a hash of the worker's input, its code and FIELDS_V. */
@@ -33,26 +34,6 @@ export function fieldsKey(l: Pick<Layout, 'codes' | 'objects' | 'homes'>, code: 
   const rest = JSON.stringify([[...l.objects], l.homes, code, FIELDS_V]);
   for (let i = 0; i < rest.length; i++) mix(rest.charCodeAt(i));
   return `${l.codes.length}:${(h >>> 0).toString(36)}`;
-}
-
-function open(): Promise<IDBDatabase | null> {
-  db ??= new Promise<IDBDatabase | null>((ok) => {
-    if (!idb) return ok(null);
-    try {
-      const r = idb.open(DB_NAME, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-      r.onsuccess = () => {
-        const d = r.result;
-        d.onversionchange = () => (d.close(), (db = null));
-        ok(d);
-      };
-      r.onerror = () => ok(null);
-      r.onblocked = () => ok(null);
-    } catch {
-      ok(null);
-    }
-  });
-  return db;
 }
 
 /** A typed array kept compacted: a Float32Array of one bit pattern throughout (`$f32`: its bits, `n` its length), a
@@ -94,10 +75,10 @@ const whole = (p: unknown): p is Primed => {
 /** The fields, bands and bytes kept for `key`, or null (none, another key's, an error). Never rejects. */
 export async function readFields(key: string): Promise<Primed | null> {
   try {
-    const d = await open();
-    if (!d) return null;
+    const t = await conn.tx(STORE, 'readonly');
+    if (!t) return null;
     const rec = await new Promise<unknown>((ok) => {
-      const r = d.transaction(STORE, 'readonly').objectStore(STORE).get(key);
+      const r = t.objectStore(STORE).get(key);
       r.onsuccess = () => ok(r.result);
       r.onerror = () => ok(null);
     });
@@ -112,11 +93,15 @@ export async function readFields(key: string): Promise<Primed | null> {
 /** A writer of the one record (the last layout's): the database opened, then each call writes `primed` (the worker's
  *  own copy: the answer's buffers are transferred) and resolves once it's written. Null: no IndexedDB. Never rejects. */
 export async function fieldsWriter(): Promise<((key: string, primed: Primed) => Promise<void>) | null> {
-  const d = await quiet(open(), 'fields.idb', null);
-  if (!d) return null;
-  return (key, primed) => new Promise<void>((ok) => {
+  if (!(await quiet(conn.open(), 'fields.idb', null))) return null;
+  return async (key, primed) => {
+    const t = await quiet(conn.tx(STORE, 'readwrite'), 'fields.idb', null);
+    if (t) await write(t, key, primed);
+  };
+}
+function write(t: IDBTransaction, key: string, primed: Primed): Promise<void> {
+  return new Promise<void>((ok) => {
     try {
-      const t = d.transaction(STORE, 'readwrite');
       const s = t.objectStore(STORE);
       // (one record: the last layout's; keyed by its key, a miss reads nothing of another's ~10 MB)
       s.clear();

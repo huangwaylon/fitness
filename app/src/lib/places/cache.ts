@@ -4,6 +4,7 @@
 // is not read. Its format `v` (CACHE_V): an older copy is not read either (2: the guest's carries the notes since
 // 2026-11-24, a delta never resends a row unchanged, so its stripped copy is fetched whole once).
 import { applyPlaces, placesPayload, placesPayloadOf, type Place, type PlacesPayload } from '../contract/places.ts';
+import { idbConn } from '../idb.ts';
 
 export interface PlacesCache {
   who: string;
@@ -16,26 +17,14 @@ export interface PlacesCache {
 
 const DB = 'island-places', STORE = 'kv', KEY = 'places', CACHE_V = 2;
 let mem: { who: string; v: number; p: PlacesPayload } | null = null;
-let db: Promise<IDBDatabase | null> | null = null;
-
-function open(): Promise<IDBDatabase | null> {
-  return (db ??= new Promise((res) => {
-    try {
-      const r = indexedDB.open(DB, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-      r.onsuccess = () => res(r.result);
-      r.onerror = r.onblocked = () => res(null);
-    } catch {
-      res(null);
-    }
-  }));
-}
+const conn = idbConn(DB, 1, (d) => void d.createObjectStore(STORE), () => (typeof indexedDB !== 'undefined' ? indexedDB : null));
+const open = conn.open;
 
 function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
-  return open().then((d) => new Promise<T | undefined>((res) => {
-    if (!d) return res(undefined);
+  return conn.tx(STORE, mode).catch(() => null).then((t) => new Promise<T | undefined>((res) => {
+    if (!t) return res(undefined);
     try {
-      const t = d.transaction(STORE, mode), req = f(t.objectStore(STORE));
+      const req = f(t.objectStore(STORE));
       t.oncomplete = () => res(req ? req.result : undefined);
       t.onerror = t.onabort = () => res(undefined);
     } catch {

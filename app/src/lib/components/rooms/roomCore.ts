@@ -144,6 +144,8 @@ export function warmer(ms: number, run: () => void, can: () => boolean) {
       return true;
     },
     later(fn: () => void, after: number) {
+      // (the one timer: a pending soon's or later's replaced, never left running past dispose)
+      clearTimeout(t);
       t = setTimeout(fn, after);
     },
     hold() {

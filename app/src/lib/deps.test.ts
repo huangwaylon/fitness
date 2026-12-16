@@ -8,7 +8,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 const LIB = import.meta.dirname;
 const DOMAIN = ['types', 'contract', 'time', 'config', 'scoring', 'model'];
 /** Leaves that import nothing but the pure contract (their own allow-list empty or ['contract']): any folder may import them. */
-const FREE = ['math', 'quiet', 'once', 'keyed', 'staticUrl', 'packPlan', 'packStore', 'packedKeys', 'surface', 'pass', 'touch', 'strip', 'standalone', 'emitter', 'photo', 'held'];
+const FREE = ['math', 'quiet', 'once', 'idb', 'keyed', 'staticUrl', 'packPlan', 'packStore', 'packedKeys', 'surface', 'pass', 'touch', 'strip', 'standalone', 'emitter', 'photo', 'held'];
 
 const ALLOW: Record<string, string[]> = {
   types: [],
@@ -20,6 +20,8 @@ const ALLOW: Record<string, string[]> = {
   quiet: [],
   // once.ts: a load done once, a failure let go of (the lazy chunks and tables that don't reload the page)
   once: [],
+  // idb.ts: one IndexedDB connection kept, let go on close, a dead one opened again (the page's caches)
+  idb: ['quiet'],
   // keyed.ts: the one HTTP client for the relay's and the bots' routes (the key's header or none, one failure vocabulary;
   // its rid contract/hex.ts's)
   keyed: ['contract'],
