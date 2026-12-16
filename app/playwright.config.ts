@@ -59,8 +59,12 @@ const chromium: Project = {
     browserName: 'chromium',
     // (Playwright's own Chromium here as on CI, never the Mac's installed Chrome: Chrome 158 failed ambient-sync.spec
     // every run, here and on mbp3, while CI's Chromium passed it, so pre-push verify was skipped, 12-10)
-    // the tent's room is WebGL: headless Chromium draws it in software (SwiftShader)
-    // (E2E_SWIFTSHADER=1: software GL on a Mac too, as CI's Linux runners draw: a slow GPU's timing)
+    // the tent's room is WebGL: headless Chromium draws it in software (SwiftShader) on CI's Linux, which has no GPU;
+    // on a Mac it draws on the Mac's GPU (ANGLE on Metal, as scripts/perf-start.ts): Playwright's headless Chromium
+    // picks SwiftShader there too unless told, and all of a browser's tabs share its one GPU process, so under software
+    // GL a phone's warm-up (its programs' compiles and uploads) held the other phone's main thread too, 2-12 s at a
+    // time for ~15 s after two islands opened (each phone has its own GPU): the two-phone specs' 2-5 s polls ran out
+    // (E2E_SWIFTSHADER=1: software GL on a Mac too, as CI's Linux runners draw: a slow GPU's timing; e2e:ci-like sets it)
     // --mute-audio: never a sound out loud from a test (the music, K.K., the effects play on a dev's Mac too);
     // --disable-audio-output: a fake output's clock, never the machine's device (CI's Linux has none, so it has
     // always been this there): on a Mac the real one stalled a page's audio clock (running, its time frozen: the
@@ -73,7 +77,7 @@ const chromium: Project = {
         '--mute-audio',
         '--disable-audio-output',
         ...(process.env.RELAY_E2E ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost']),
-        ...(process.env.E2E_SWIFTSHADER ? ['--use-angle=swiftshader', '--use-gl=angle'] : [])
+        ...(process.env.E2E_SWIFTSHADER ? ['--use-angle=swiftshader', '--use-gl=angle'] : process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [])
       ]
     }
   }
