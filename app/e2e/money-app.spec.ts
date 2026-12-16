@@ -243,7 +243,8 @@ test("設定's pairing code: none while the relay is out of reach; after its 5 m
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
   await record.pair(ctx, 'A');
   const page = await ctx.newPage();
-  await page.clock.install();
+  // (at the record's time: its device clock and Playwright's one clock, fixtures.ts pinnedClock)
+  await page.clock.install({ time: record.now() });
   await page.goto('money/');
   await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
   await press(page.locator('[data-fin-settings]'));

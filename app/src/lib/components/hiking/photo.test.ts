@@ -3,7 +3,7 @@
 // lib/photo.test.ts stripJpeg; the uploads' bytes checked end to end: e2e/hiking-photos.spec.ts.
 import { describe, expect, it } from 'vitest';
 import { fitSize, FULL, THUMB } from './photo.ts';
-import { encodeFit } from '#lib/photo.ts';
+import { encodeFit, withoutWebp } from '#lib/photo.ts';
 import { HPIC_FULL_PX, HPIC_THUMB_PX } from '#lib/contract/hikePic.ts';
 
 const blob = (type: string, n: number) => new Blob([new Uint8Array(n)], { type });
@@ -18,6 +18,13 @@ describe('fitSize', () => {
 });
 
 describe('encodeFit', () => {
+  it("without WebP (WebKit's canvas: a PNG for it), never asks for it: JPEG at once", async () => {
+    const asked: string[] = [];
+    const out = await encodeFit(withoutWebp(async (t, q) => (asked.push(`${t} ${q}`), blob(t, 400_000))), FULL);
+    expect(out?.type).toBe('image/jpeg');
+    expect(asked).toEqual(['image/jpeg 0.82']);
+  });
+
   it('WebP when the browser makes it and it fits', async () => {
     const asked: string[] = [];
     const out = await encodeFit(async (t, q) => (asked.push(`${t} ${q}`), blob(t, 400_000)), FULL);

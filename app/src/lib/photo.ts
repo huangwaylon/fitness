@@ -1,6 +1,7 @@
 // A photo made on the phone (マイ食品's: food/photo.ts; a trail's: components/hiking/photo.ts; relay/src/img.ts takes only
 // these): the picked image decoded by an <img> (WebKit applies its EXIF orientation), drawn into a canvas, encoded WebP
-// where the browser can (WebKit's canvas falls back to PNG: then JPEG, its quality stepped down to fit), at most a cap.
+// where the browser can (WebKit's canvas can't: asked for WebP it encodes a PNG, as slow as two JPEGs, thrown away; asked
+// once a page on a 1 px canvas, webpEncodes), else JPEG, its quality stepped down to fit, at most a cap.
 // A canvas's output carries no location, but WebKit's JPEG has an Exif segment of its own (APP1: its resolution, 76
 // bytes): every APP1 and APP13 is cut (stripJpeg), as the relay refuses them. Its id: the first 128 bits of its
 // SHA-256, so the op and the picture work offline.
@@ -42,6 +43,18 @@ export function stripJpeg(b: Uint8Array): Uint8Array {
 }
 
 /** A canvas's encoder: its blob of `type` at `q`, a JPEG's APP1 and APP13 cut. */
+/** Whether this browser's canvas encodes WebP (WebKit's gives a PNG), asked once a page on a 1 px canvas. */
+let webp: Promise<boolean> | null = null;
+function webpEncodes(): Promise<boolean> {
+  return (webp ??= new Promise<boolean>((ok) => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 1;
+    cv.toBlob((b) => ok(b?.type === 'image/webp'), 'image/webp', 0.8);
+  }).catch(() => false));
+}
+/** `enc` that never makes WebP (null for it: encodeFit goes on to JPEG). */
+export const withoutWebp = (enc: Encoder): Encoder => (type, q) => (type === 'image/webp' ? Promise.resolve(null) : enc(type, q));
+
 const canvasEnc = (cv: HTMLCanvasElement): Encoder => async (type, q) => {
   const b = await new Promise<Blob | null>((ok) => cv.toBlob(ok, type, q));
   return b?.type === 'image/jpeg' ? new Blob([stripJpeg(new Uint8Array(await b.arrayBuffer())) as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }) : b;
@@ -57,7 +70,8 @@ export async function drawFit(w: number, h: number, paint: (g: CanvasRenderingCo
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   paint(g);
-  const blob = await encodeFit(canvasEnc(cv), fit);
+  const enc = canvasEnc(cv);
+  const blob = await encodeFit((await webpEncodes()) ? enc : withoutWebp(enc), fit);
   cv.width = cv.height = 0;
   return blob;
 }

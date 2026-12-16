@@ -69,7 +69,10 @@ export function pinnedClock(): { now: () => number; device(c: BrowserContext): P
         } as unknown as DateConstructor;
         Object.setPrototypeOf(Shifted, Real);
         Object.defineProperty(Shifted, 'prototype', { value: Real.prototype });
-        Shifted.now = now;
+        // (not enumerable: a page's Playwright clock, installed after this, copies the old Date's own enumerable statics
+        // onto its fake: an own `now` here was its Date.now, real time under its fake timers; install it at the
+        // record's time instead, `page.clock.install({ time: rec.now() })`)
+        Object.defineProperty(Shifted, 'now', { value: now, writable: true, configurable: true, enumerable: false });
         globalThis.Date = Shifted;
         try {
           localStorage.removeItem('e2e.date');

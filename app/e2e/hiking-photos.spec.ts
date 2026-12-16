@@ -88,6 +88,9 @@ test('写真を追加 → the strip → full screen → リストの写真 on th
   await context.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: TRACK }));
   await context.route('**/hiking/net/*.json', (r) => r.fulfill({ status: 404, body: '' }));
   const page = await context.newPage();
+  // (the page's timers and Date under Playwright's clock, at the record's time: the removal's hold is run past, not
+  // waited out: its 4 s of wall time put Linux WebKit's run at its 30 s, 2 of 5 on 12-16, run 49742205345)
+  await page.clock.install({ time: rec.now() });
   // the relay's pictures: an upload kept here, served back by its id
   const held = new Map<string, { b: Buffer; type: string }>();
   const uploads: string[] = [];
@@ -200,6 +203,8 @@ test('写真を追加 → the strip → full screen → リストの写真 on th
   await viewer.locator('.pages').evaluate((e) => e.scrollTo({ left: e.clientWidth }));
   await expect(viewer.locator('[data-photo-count]')).toHaveText('2 / 2');
   await viewer.locator('[data-photo-remove]').tap();
+  // (ui-state/toast.svelte.ts UNDO_MS: the hold's 4 s, run at once)
+  await page.clock.fastForward(4_000);
   await expect.poll(() => rec.sent.filter((x) => x.type === 'hike_pic' && x.data.rm).map((x) => [x.ok, x.data.id]), { timeout: 15_000 }).toEqual([[true, ops[1].data.id]]);
   await viewer.locator('[data-nav-close]').tap();
   await view.locator('.nav.back').tap();
