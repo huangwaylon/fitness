@@ -3,6 +3,7 @@
 // open is a cold launch (docs/design.md "Frame rate"). Only what no room is drawing goes; a room come back to fetches
 // and decodes its models again. The island's caches stay. `window.__roomCaches` (test hooks): each one's stats.
 import { testHooks } from '#lib/ui-state/testMode.ts';
+import { onHidden } from '#lib/onReturn.ts';
 
 interface RoomCache {
   /** Every unused one `spare` doesn't keep evicted now. */
@@ -20,8 +21,7 @@ function dropRoomCaches(): void {
 /** `c` registered as a room's cache (by `name`): dropped as the app goes to the background. */
 export function roomCache<T extends RoomCache>(name: string, c: T): T {
   if (!caches.size && typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dropRoomCaches());
-    addEventListener('pagehide', dropRoomCaches);
+    onHidden(dropRoomCaches);
     if (testHooks()) (window as unknown as { __roomCaches: () => Record<string, ReturnType<RoomCache['stats']>> }).__roomCaches = () => Object.fromEntries([...caches].map(([k, v]) => [k, v.stats()]));
   }
   caches.set(name, c);

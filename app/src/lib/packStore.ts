@@ -5,6 +5,7 @@
 // (the page's parts at once share one fetch; the service worker shares its own), held in memory among the most recently
 // used (a byte cap), and each file cut from it.
 import { quiet } from '#lib/quiet.ts';
+import { onHidden } from '#lib/onReturn.ts';
 
 /** Where a file is: its pack's stem, its offset and bytes. */
 export type PackRef = readonly [stem: string, offset: number, bytes: number];
@@ -29,11 +30,7 @@ interface PackStoreOpts {
 const hiding = new Set<PackStore>();
 function dropOnHide(s: PackStore): void {
   if (typeof document === 'undefined') return;
-  if (!hiding.size) {
-    const drop = () => hiding.forEach((h) => h.clear());
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && drop());
-    window.addEventListener('pagehide', drop);
-  }
+  if (!hiding.size) onHidden(() => hiding.forEach((h) => h.clear()));
   hiding.add(s);
 }
 

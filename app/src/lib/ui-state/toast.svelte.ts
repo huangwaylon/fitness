@@ -4,6 +4,7 @@ import { untrack } from 'svelte';
 import type { Who } from '#lib/types.ts';
 import { t } from '#lib/i18n/index.ts';
 import { inMemory } from '#lib/held.ts';
+import { onHidden } from '#lib/onReturn.ts';
 
 /** @internal (exported for the tests) */
 export interface Toast {
@@ -164,10 +165,7 @@ function hidden(): void {
   const cur = untrack(() => toasts.current);
   if (cur?.hold && inMemory(cur.hold)) toasts.dismiss();
 }
-if (typeof addEventListener === 'function') {
-  addEventListener('pagehide', hidden);
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && hidden());
-}
+onHidden(hidden);
 
 /**
  * The banner for an action held UNDO_MS: it names what was done and carries 取り消す (`world`: an act in the world, the

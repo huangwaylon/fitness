@@ -159,13 +159,6 @@ export function warmer(ms: number, run: () => void, can: () => boolean) {
   return w;
 }
 
-/** `fn` each time the page is shown again; the listener's removal. */
-export function onShown(fn: () => void): () => void {
-  const f = () => void (!document.hidden && fn());
-  document.addEventListener('visibilitychange', f);
-  return () => document.removeEventListener('visibilitychange', f);
-}
-
 /** What a room's walker has that the core's steps read. */
 interface Stepped {
   pos: [number, number];

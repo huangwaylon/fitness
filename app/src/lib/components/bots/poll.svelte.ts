@@ -6,7 +6,7 @@
 // itself). `warm()` at mount: no read then, the timer started (a read that just happened elsewhere). Call from a
 // component's script (it owns an $effect).
 import { untrack } from 'svelte';
-import { onReturn } from '#lib/ui-state/onReturn.ts';
+import { onReturn } from '#lib/onReturn.ts';
 
 /** A read this young isn't restarted by the phone coming back (ms). */
 const FRESH_MS = 5000;

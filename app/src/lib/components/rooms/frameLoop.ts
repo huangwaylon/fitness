@@ -7,7 +7,8 @@
 import { FPS } from '#lib/ui-state/frameRate.ts';
 import { pacer } from '../world3d/pace.ts';
 import { watchContext } from '../world3d/stage.ts';
-import { entryHold, frameLog, onShown } from './roomCore.ts';
+import { onShown } from '#lib/onReturn.ts';
+import { entryHold, frameLog } from './roomCore.ts';
 
 const now = () => performance.now();
 

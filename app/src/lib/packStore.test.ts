@@ -116,6 +116,9 @@ describe('PackStore', () => {
     const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' }), win = new EventTarget();
     vi.stubGlobal('document', doc);
     vi.stubGlobal('window', win);
+    // (the page's own listeners: window's, as onReturn.ts onHidden adds them)
+    vi.stubGlobal('addEventListener', win.addEventListener.bind(win));
+    vi.stubGlobal('removeEventListener', win.removeEventListener.bind(win));
     const n = net({ a: 10 });
     const s = new PackStore({ url: (x) => `/p/${x}.pak`, get: n.get, tag: 't', dropOnHide: true });
     await s.pack('a');

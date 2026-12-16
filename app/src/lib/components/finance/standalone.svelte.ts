@@ -18,7 +18,7 @@ import { readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCach
 import { isFinOp, type MoneySource } from './source.ts';
 import { readFin } from './readFin.ts';
 import { keepKey, letGo, moneyKey, redeemCode, type Confirm, type PairResult } from './pair.ts';
-import { onReturn } from '#lib/ui-state/onReturn.ts';
+import { onReturn } from '#lib/onReturn.ts';
 import { online } from '#lib/ui-state/online.svelte.ts';
 
 /** A background read's floor (a phone shown again, back online). */

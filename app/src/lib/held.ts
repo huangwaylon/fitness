@@ -1,8 +1,9 @@
 // An act held in memory for its undo banner's 取り消す (no queue keeps it: an offline area's 削除, 共有's, a メモ's
 // pick), done when its time is up; held while the banner is touched (ui-state/toast.svelte.ts undoBanner), never done
 // once undone. The page hiding (pagehide, or hidden: iOS may end a page in the background unseen) does every act still
-// held at once, so a delete never comes back after a reload (the banner goes with it: toast.svelte.ts). Imports
-// nothing, so any folder may use it.
+// held at once, so a delete never comes back after a reload (the banner goes with it: toast.svelte.ts). Imports only
+// onReturn.ts (itself importing nothing), so any folder may use it.
+import { onHidden } from './onReturn.ts';
 
 /** `undo` while held (false once done); `hold`, the banner touched or let go (`null`: as long as allowed, a minute;
  *  else `ms` from now; 0: done now), the ms granted (0 once done or undone). */
@@ -38,7 +39,4 @@ export const inMemory = (hold: HeldAct['hold']): boolean => made.has(hold);
 function hidden(): void {
   for (const now of [...pending.values()]) now();
 }
-if (typeof addEventListener === 'function') {
-  addEventListener('pagehide', hidden);
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && hidden());
-}
+onHidden(hidden);

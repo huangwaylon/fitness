@@ -24,3 +24,28 @@ export function onReturn(fn: (why: Return) => void, o: { focus?: boolean } = {})
     globalThis.removeEventListener?.('focus', onFocus);
   };
 }
+
+/** `fn` each time the page is shown again (visible again only: not a bfcache pageshow, nor `online`, as onReturn's
+ *  are); returns the stop. A room's frames run again (rooms/frameLoop.ts). */
+export function onShown(fn: () => void): () => void {
+  const f = () => void (!document.hidden && fn());
+  document.addEventListener('visibilitychange', f);
+  return () => document.removeEventListener('visibilitychange', f);
+}
+
+/** `fn` each time the page is hidden or left: hidden (an app switch, the phone locked: iOS may end a page in the
+ *  background unseen) or pagehide (a navigation, the bfcache, a fast reload with no visibilitychange first). Both may
+ *  come for one going: `fn` is each caller's to be safe twice. No window, nothing; no document, the pagehide only;
+ *  returns the stop. */
+export function onHidden(fn: () => void): () => void {
+  if (typeof addEventListener !== 'function') return () => {};
+  const vis = () => void (document.visibilityState === 'hidden' && fn());
+  const gone = () => fn();
+  const doc = typeof document !== 'undefined' ? document : null;
+  addEventListener('pagehide', gone);
+  doc?.addEventListener('visibilitychange', vis);
+  return () => {
+    removeEventListener('pagehide', gone);
+    doc?.removeEventListener('visibilitychange', vis);
+  };
+}

@@ -32,7 +32,7 @@
   import { movePlan, type CatMove, type MoveRows } from './catMove.ts';
   import { finAccent, followAccent } from '../accent.svelte.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
-  import { onReturn } from '#lib/ui-state/onReturn.ts';
+  import { onReturn } from '#lib/onReturn.ts';
   import '../fin-palette.css';
 
   const store = new DeskStore();

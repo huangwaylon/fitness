@@ -8,7 +8,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 const LIB = import.meta.dirname;
 const DOMAIN = ['types', 'contract', 'time', 'config', 'scoring', 'model'];
 /** Leaves that import nothing but the pure contract (their own allow-list empty or ['contract']): any folder may import them. */
-const FREE = ['math', 'quiet', 'once', 'idb', 'keyed', 'staticUrl', 'packPlan', 'packStore', 'packedKeys', 'surface', 'pass', 'touch', 'strip', 'standalone', 'emitter', 'photo', 'held'];
+const FREE = ['math', 'quiet', 'once', 'idb', 'keyed', 'staticUrl', 'packPlan', 'packStore', 'packedKeys', 'surface', 'pass', 'touch', 'strip', 'standalone', 'emitter', 'photo', 'held', 'onReturn'];
 
 const ALLOW: Record<string, string[]> = {
   types: [],
@@ -34,12 +34,14 @@ const ALLOW: Record<string, string[]> = {
   photo: ['contract'],
   // emitter.ts: a fan-out (listeners told of each value)
   emitter: [],
-  // held.ts: an act held in memory for its undo banner, done as the page hides
-  held: [],
+  // held.ts: an act held in memory for its undo banner, done as the page hides (onReturn.ts onHidden)
+  held: ['onReturn'],
+  // onReturn.ts: the page shown again, back online, focused; hidden or left (onHidden)
+  onReturn: [],
   // standalone.ts: whether the app runs from the Home Screen
   standalone: [],
   packPlan: [],
-  packStore: [],
+  packStore: ['onReturn'],
   // packedKeys.ts: tables shipped by a key list the app holds (vite.config.ts packed-keys)
   packedKeys: [],
   // surface.ts: NH's table tops' rules, the rooms' and the island's (pass.ts: their arches' ways through); touch.ts:
@@ -84,8 +86,8 @@ const ALLOW: Record<string, string[]> = {
   hiking: ['types', 'contract', 'travel', 'i18n'],
   // 予定調整カレンダー (docs/calendar.md): the board's grid, holidays, tallies and saving, pure but for its state; the
   // contract's model, Tokyo's days (time), the dates' words (i18n), the phone's storage for its CalStore (sync), the
-  // page's return (ui-state onReturn)
-  calendar: ['contract', 'time', 'i18n', 'sync', 'ui-state'],
+  // page's return (onReturn.ts, a leaf)
+  calendar: ['contract', 'time', 'i18n', 'sync'],
   // 保存した場所 (docs/places.md): the list's search, hours and store, pure but for the copy and the fetch; the food
   // search's key (food/text.ts), the payload's contract, a locale's type, the phone's key and the relay's URL (sync)
   places: ['contract', 'food', 'i18n', 'sync'],

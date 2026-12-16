@@ -129,6 +129,8 @@ describe('the places store', () => {
   it('back online: a fetch only while a view holds the store, at once after a failed fetch, else not within the minute (R9c lead 3)', async () => {
     const on: (() => void)[] = [];
     vi.stubGlobal('window', {});
+    // (shown: onReturn.ts tells `online` only while the page is)
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }));
     vi.stubGlobal('addEventListener', (e: string, f: () => void) => e === 'online' && on.push(f));
     answer('offline');
     await m.places.load();

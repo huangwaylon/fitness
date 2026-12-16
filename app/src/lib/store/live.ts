@@ -18,6 +18,7 @@ import { world } from './world.svelte.ts';
 import { HOLD_MAX_MS, type Backend, type Host, type SendOptions, type SendResult } from './backend.ts';
 import { persistOnce, storageDaily } from '#lib/sync/persist.ts';
 import { quiet } from '#lib/quiet.ts';
+import { onHidden } from '#lib/onReturn.ts';
 
 /** Background refreshes (app becoming visible) at most this often. */
 const REFRESH_FLOOR_MS = 30_000;
@@ -124,8 +125,7 @@ export class LiveBackend implements Backend {
       void this.refresh({ background: !this.#host.offline });
     });
     // hidden (the phone locked, another app) or left: the day rows still held go now, in a request that outlives the page
-    addEventListener('pagehide', () => this.#hidden());
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.#hidden());
+    onHidden(() => this.#hidden());
     // The relay: while the app is on screen, a change to the record (the partner's tap, a Shortcut's upload) is fetched
     // at once instead of on the next show. The fetches on launch, show and `online` stay, so a relay outage only loses the immediacy.
     if (LIVE_URL) {

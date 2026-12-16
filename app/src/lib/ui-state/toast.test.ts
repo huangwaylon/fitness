@@ -22,7 +22,7 @@ const js = (await transformWithOxc(src, 'toast.svelte.ts', { lang: 'ts' })).code
 writeFileSync(join(dir, 'i18n.mjs'), 'export const t = (k) => k;');
 // (held.ts by its file: the test's own import of it the same module)
 const heldUrl = new URL('../held.ts', import.meta.url).href;
-writeFileSync(join(dir, 'toast.mjs'), compileModule(js, { generate: 'client', filename: 'toast.svelte.js' }).js.code.replaceAll("'svelte/internal/client'", JSON.stringify(runtime)).replace(/from ["']svelte["']/g, `from ${JSON.stringify(runtime)}`).replace(/from ["']#lib\/i18n\/index\.ts["']/, "from './i18n.mjs'").replace(/from ["']#lib\/held\.ts["']/, `from ${JSON.stringify(heldUrl)}`));
+writeFileSync(join(dir, 'toast.mjs'), compileModule(js, { generate: 'client', filename: 'toast.svelte.js' }).js.code.replaceAll("'svelte/internal/client'", JSON.stringify(runtime)).replace(/from ["']svelte["']/g, `from ${JSON.stringify(runtime)}`).replace(/from ["']#lib\/i18n\/index\.ts["']/, "from './i18n.mjs'").replace(/from ["']#lib\/held\.ts["']/, `from ${JSON.stringify(heldUrl)}`).replace(/from ["']#lib\/onReturn\.ts["']/, `from ${JSON.stringify(new URL('../onReturn.ts', import.meta.url).href)}`));
 // (the page's events caught: the modules listen at their load)
 const on: Record<string, (() => void)[]> = {};
 vi.stubGlobal('addEventListener', (type: string, f: () => void) => (on[type] ??= []).push(f));

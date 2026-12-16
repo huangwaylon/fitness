@@ -20,7 +20,7 @@
 import { CAL_CELLS_MAX, calDates, inCalRange, markAt, withCells, type CalCell, type CalData, type CalMark } from '#lib/contract/calendar.ts';
 import { isRec } from '#lib/contract/guards.ts';
 import { localKV, readJson, remove, writeJson } from '#lib/sync/storage.ts';
-import { onReturn } from '#lib/ui-state/onReturn.ts';
+import { onReturn } from '#lib/onReturn.ts';
 import { dayCol } from './grid.ts';
 
 export type CalIOResult = { ok: true; data: CalData } | { ok: false; error: 'gone' | 'busy' | 'stale' | 'bad' | 'offline' };
@@ -419,7 +419,7 @@ class Sync implements CalSync {
     this.#armPoll();
   };
 
-  /** Hidden: the keepalive, no timer; back (shown, pageshow, focus, online: ui-state/onReturn): #wake. */
+  /** Hidden: the keepalive, no timer; back (shown, pageshow, focus, online: onReturn.ts): #wake. */
   #listen() {
     if (typeof document === 'undefined') return;
     const hide = () => hidden() && (this.#keepalive(), this.#clear('poll'), this.#clear('retry'));
