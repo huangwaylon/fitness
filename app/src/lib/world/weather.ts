@@ -13,7 +13,7 @@ import { showAt } from './fireworks.ts';
 import { showerAt } from './meteor.ts';
 import { gameWet, showerNight } from '#lib/contract/wet.ts';
 import { FIREWORKS_FROM, weddingDay } from './wedding.ts';
-import { ZONE_OFFSET_MS, addDays } from '#lib/time/dates.ts';
+import { addDays, localDateAt, tokyoHour } from '#lib/time/dates.ts';
 import { mdOf, snowGround } from '#lib/ui-state/season.ts';
 
 /** The sky at an hour: fine, cloudy (NH's 曇り: fine for the game's rules, only its look differs; the real weather's),
@@ -142,9 +142,8 @@ export function heldFine(date: string, hour: number, seed = ISLAND_SEED): boolea
 }
 
 /** An absolute hour (hours since the epoch) as Tokyo's date and hour. */
-function tokyoHour(h: number): { date: string; hour: number } {
-  const d = new Date(h * HOUR_MS + ZONE_OFFSET_MS);
-  return { date: d.toISOString().slice(0, 10), hour: d.getUTCHours() };
+function tokyoAt(h: number): { date: string; hour: number } {
+  return { date: localDateAt(h * HOUR_MS), hour: tokyoHour(h * HOUR_MS) };
 }
 
 /** The game's sky of absolute hour `h` by a timeline (snow in the snowy season: a downpour's heavy snow; fine on the
@@ -152,7 +151,7 @@ function tokyoHour(h: number): { date: string; hour: number } {
 function realSkyAt(wx: Wx, h: number, seed: string): { sky: Sky; fog: boolean } | null {
   const i = h - wx.h0;
   if (i < 0 || i >= wx.s.length) return null;
-  const { date, hour } = tokyoHour(h);
+  const { date, hour } = tokyoAt(h);
   if (heldFine(date, hour, seed)) return { sky: 'clear', fog: false };
   const sky = LETTER[wx.s[i] as WxSky];
   return { sky: isRain(sky) && snowSeason(date) ? (sky === 'heavy' ? 'heavy-snow' : 'snow') : sky, fog: wx.fx?.includes(i) ?? false };
@@ -168,7 +167,7 @@ export function realWeatherAt(wx: Wx | null, now: number, seed = ISLAND_SEED): W
   const h = Math.floor(now / HOUR_MS);
   const here = realSkyAt(wx, h, seed);
   if (!here) return null;
-  const { date, hour } = tokyoHour(h);
+  const { date, hour } = tokyoAt(h);
   const t = dayDraw(hour < DAY_START ? addDays(date, -1) : date, seed);
   const fine = here.sky === 'clear';
   return {
@@ -183,7 +182,7 @@ export function realWeatherAt(wx: Wx | null, now: number, seed = ISLAND_SEED): W
  *  rain: the snowy season's falls as snow, and leaves none), by the timeline's hours (its past ones: the relay keeps
  *  12). */
 function rainbowAt(wx: Wx, h: number, seed: string): boolean {
-  const { hour } = tokyoHour(h);
+  const { hour } = tokyoAt(h);
   if (hour < RAINBOW_HOURS[0] || hour >= RAINBOW_HOURS[1]) return false;
   const bow = (k: number) => realSkyAt(wx, k, seed)?.sky === 'clear' && isRain(realSkyAt(wx, k - 1, seed)?.sky ?? 'clear');
   for (let k = h - (hour - RAINBOW_HOURS[0]); k < h; k++) if (bow(k)) return false;
@@ -197,7 +196,7 @@ export const musicWeather = (sky: Sky): 'sunny' | 'rain' | 'snow' => (isRain(sky
  *  mode while the timeline serves, else the seeded day's. A shared critter's species is picked by the sky at its slot's
  *  start, so both phones pick the same one across a change of weather (each phone's live sky turned at its own minute). */
 export function yieldSkyAt(ms: number, seed: string, real: boolean, wx: Wx | null, dev: Forced | null = null): Sky {
-  const t = new Date(ms + ZONE_OFFSET_MS), date = t.toISOString().slice(0, 10), hour = t.getUTCHours();
+  const date = localDateAt(ms), hour = tokyoHour(ms);
   if (dev) return weatherAt(date, hour, seed, dev).sky;
   return ((real ? realWeatherAt(wx, ms, seed) : null) ?? weatherAt(date, hour, seed)).sky;
 }

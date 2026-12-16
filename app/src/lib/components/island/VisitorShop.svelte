@@ -12,7 +12,7 @@
   import { shopView } from '#lib/model/shop.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
-  import { localDateAt, ZONE_OFFSET_MS, dateMs } from '#lib/time/dates.ts';
+  import { localDateAt, tokyoMidnightOf } from '#lib/time/dates.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
@@ -27,7 +27,7 @@
   const offer = $derived.by(() => {
     if (!m) return [];
     const date = localDateAt(m.now);
-    return offerOf(id, pool, date, foundBefore(m.state, dateMs(date) - ZONE_OFFSET_MS, m.me));
+    return offerOf(id, pool, date, foundBefore(m.state, tokyoMidnightOf(date), m.me));
   });
   let pick = $state<string | null>(null);
   const why = $derived(pick ? (void mine, buyRefusal(pick, offer)) : null);

@@ -7,7 +7,7 @@
 // furniture is given. Kept apart from items.ts so the island's snowball chunk doesn't load the catalogue.
 import type { SnowboyOp } from '#lib/contract/snow.ts';
 import type { LocalDate, Who } from '#lib/types.ts';
-import { dateMs, ZONE_OFFSET_MS } from '#lib/time/dates.ts';
+import { tokyoMidnightOf } from '#lib/time/dates.ts';
 
 /** The Frozen series' furniture in NH's order (nookipedia.com/wiki/Frozen_Series): the arch, bed, chair, counter,
  *  mini snowperson, partition, pillar, sculpture, table, frozen-treat set, tree and three-tiered snowperson. */
@@ -27,7 +27,7 @@ export function frozenGifts(snowboys: readonly (SnowboyOp & { who: Who })[], who
     const c = FROZEN.find((x) => !owned.has(x) && !given.has(x));
     if (!c) break;
     given.add(c);
-    out.push([c, dateMs(d) - ZONE_OFFSET_MS]);
+    out.push([c, tokyoMidnightOf(d)]);
   }
   return out;
 }
@@ -35,6 +35,6 @@ export function frozenGifts(snowboys: readonly (SnowboyOp & { who: Who })[], who
 /** The Frozen piece `who`'s perfect snowboy `op` gives (frozenGifts with it on the record), or null; `shared` (from
  *  SHARED_FROM): the island's next, whoever built the ones before (`owned` the island's). */
 export function frozenOn(snowboys: readonly (SnowboyOp & { who: Who })[], who: Who, owned: ReadonlySet<string>, op: SnowboyOp, shared = false): string | null {
-  const at = dateMs(op.d) - ZONE_OFFSET_MS;
+  const at = tokyoMidnightOf(op.d);
   return frozenGifts([...snowboys, { ...op, who }], shared ? null : who, owned).find(([, t]) => t === at)?.[0] ?? null;
 }

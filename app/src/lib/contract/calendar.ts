@@ -8,7 +8,7 @@ import { isRec } from './guards.ts';
 import { isHex } from './hex.ts';
 import { SHARE_PRESETS, type SharePreset } from './share.ts';
 import { cleanLine } from './text.ts';
-import { DAY_MS, ZONE_OFFSET_MS } from './tokyo.ts';
+import { DAY_MS, ZONE_OFFSET_MS, daysInMonth } from './tokyo.ts';
 
 /** A day's mark: ○ 参加できる · △ 未定 · ✕ 参加できない. */
 export type CalMark = 'o' | 'a' | 'x';
@@ -62,14 +62,12 @@ export const isCalMemberId = isHex(4);
 /** A month 'YYYY-MM', 2020..2099. */
 const isCalMonth = (v: unknown): v is string => typeof v === 'string' && /^20[2-9][0-9]-(?:0[1-9]|1[0-2])$/.test(v);
 
-/** A month's days. */
-const daysIn = (month: string): number => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate();
 const dayOf = (date: string): number => +date.slice(8, 10);
 
 /** Every date of the months, in their order. */
 export function calDates(months: readonly string[]): string[] {
   const out: string[] = [];
-  for (const m of months) for (let d = 1, n = daysIn(m); d <= n; d++) out.push(`${m}-${String(d).padStart(2, '0')}`);
+  for (const m of months) for (let d = 1, n = daysInMonth(m); d <= n; d++) out.push(`${m}-${String(d).padStart(2, '0')}`);
   return out;
 }
 
@@ -84,7 +82,7 @@ export function markAt(row: CalRow, date: string): CalMark | '' {
 
 /** A month's string as kept: cut or padded to its days, anything but a mark '-'. */
 const monthRow = (month: string, s: string): string => {
-  const n = daysIn(month);
+  const n = daysInMonth(month);
   let out = '';
   for (let i = 0; i < n; i++) out += MARKS.includes(s[i] ?? '') ? s[i] : EMPTY;
   return out;

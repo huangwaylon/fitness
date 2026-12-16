@@ -2,6 +2,7 @@
 // `YYYY-MM` (contract/finance.ts isMonthKey), and every step here is string or number arithmetic, never a Date in the
 // device's zone (a local Date shifts a day west of UTC). Pure.
 import { isMonthKey } from '../contract/finance.ts';
+import { addMonths, daysInMonth } from '../contract/tokyo.ts';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
@@ -9,23 +10,12 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 export const monthNumber = (month: unknown): number | null => (isMonthKey(month) ? Number(month.slice(5, 7)) : null);
 
 /** A month `n` months on (n < 0: back); '' for anything not a month. */
-export function shiftMonth(month: string, n: number): string {
-  if (!isMonthKey(month)) return '';
-  const i = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + n;
-  return `${String(Math.floor(i / 12)).padStart(4, '0')}-${pad((((i % 12) + 12) % 12) + 1)}`;
-}
-
-/** A month's days: 28–31, February's by the Gregorian leap rule. */
-function daysIn(month: string): number {
-  const y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
-  if (m === 2) return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28;
-  return m === 4 || m === 6 || m === 9 || m === 11 ? 30 : 31;
-}
+export const shiftMonth = (month: string, n: number): string => (isMonthKey(month) ? addMonths(month, n) : '');
 
 /** A day of a month as its date, clamped to the month's last (a template's 31st is February's 28th or 29th, never
  *  March's 3rd); a day that isn't an integer is the 1st. '' for anything not a month. */
 export function dayInMonth(month: string, day: number): string {
   if (!isMonthKey(month)) return '';
-  const d = Math.min(Math.max(Number.isInteger(day) ? day : 1, 1), daysIn(month));
+  const d = Math.min(Math.max(Number.isInteger(day) ? day : 1, 1), daysInMonth(month));
   return `${month}-${pad(d)}`;
 }

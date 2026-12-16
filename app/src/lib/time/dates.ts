@@ -1,7 +1,7 @@
 // Calendar helpers. Asia/Tokyo is UTC+9 with no DST, so a fixed offset is exact.
 import type { LocalDate, WeekKey } from '#lib/types.ts';
 import { DATE_RE } from '../contract/api.ts';
-import { DAY_MS, ZONE_OFFSET_MS, addDays, localDateAt, ymd } from '../contract/tokyo.ts';
+import { DAY_MS, addDays, localDateAt, tokyoMs, ymd } from '../contract/tokyo.ts';
 
 // (the Tokyo day of an instant and the calendar's steps are the contract's, the record checks dates with them: every
 // folder that may import time/ takes them from here, contract/ and the folders that may not from contract/tokyo.ts)
@@ -107,9 +107,10 @@ export function weekDays(weekKey: WeekKey): readonly LocalDate[] {
   return days;
 }
 
-/** Epoch ms of a Tokyo wall-clock time on `date`. */
+/** Epoch ms of a Tokyo wall-clock time on `date` (contract/tokyo.ts tokyoMs, the date checked: an invalid one throws). */
 export function jstMs(date: LocalDate, hour: number, minute: number): number {
-  return dateMs(date) - ZONE_OFFSET_MS + (hour * 60 + minute) * 60_000;
+  dateMs(date);
+  return tokyoMs(date, hour, minute);
 }
 
 /** Whole days from `a` to `b`. */

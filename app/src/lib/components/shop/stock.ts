@@ -7,7 +7,7 @@
 import { buyPrice, stockOf, type UnitOf } from '#lib/contract/stock.ts';
 import { BUY } from '#lib/contract/buyPrices.ts';
 import { sharedOn } from '#lib/contract/owned.ts';
-import { localDateAt, ZONE_OFFSET_MS, dateMs } from '#lib/time/dates.ts';
+import { localDateAt, tokyoMidnightOf } from '#lib/time/dates.ts';
 import type { State } from '#lib/model/state.ts';
 import type { LocalDate, Who } from '#lib/types.ts';
 import { islandBuys, shopView } from '#lib/model/shop.ts';
@@ -46,7 +46,7 @@ export function islandOwnedAt(s: StockState, before?: LocalDate): Map<string, nu
     if (c) had(c, f.at);
   }
   for (const [c, at] of GIFTS) had(c, at);
-  const cut = before ? dateMs(before) - ZONE_OFFSET_MS : Infinity;
+  const cut = before ? tokyoMidnightOf(before) : Infinity;
   for (const [c, at] of frozenGifts(s.snowboys, null, new Set([...out].flatMap(([k, t]) => (t < cut ? [k] : []))), before)) had(c, at);
   return out;
 }
@@ -88,7 +88,7 @@ export function foundBefore(s: StockState, start: number, who: Who): Set<string>
 /** `who`'s stock of the day at `now` (epoch ms): the same on each of their phones all day; from SHARED_FROM the same
  *  for everyone, STOCK_N always (had pieces after the rest), never a free piece. */
 export function stockAt(s: StockState, now: number, who: Who): string[] {
-  const date = localDateAt(now), found = foundBefore(s, dateMs(date) - ZONE_OFFSET_MS, who);
+  const date = localDateAt(now), found = foundBefore(s, tokyoMidnightOf(date), who);
   return sharedOn(date) ? stockOf(date, found, packOf, { pad: true, never: freePieces() }) : stockOf(date, found, packOf);
 }
 

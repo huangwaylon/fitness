@@ -35,7 +35,7 @@ import type { Pt } from '#lib/world/walkGraph.ts';
 import { t } from '#lib/i18n/index.ts';
 import '#lib/i18n/visitors.ts'; // its strings, loaded with it
 import { dayKey, minuteNow, now } from '#lib/time/clock.ts';
-import { localDateAt } from '#lib/time/dates.ts';
+import { localDateAt, tokyoMidnightOf } from '#lib/time/dates.ts';
 import { cue } from '#lib/sound/cues.ts';
 import { eventJingle } from '#lib/sound/sound.svelte.ts';
 import { sceneSfx } from './sceneTaps.ts';
@@ -55,7 +55,6 @@ import { recordFind } from '#lib/store/actions.ts';
 import { week } from '#lib/store/week.svelte.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { i18n } from '#lib/i18n/index.ts';
-import { dateMs, ZONE_OFFSET_MS } from '#lib/time/dates.ts';
 import type { Choice } from '#lib/world/pager.ts';
 import type { SaySpeaker } from '#lib/world/say.ts';
 import { stretch } from '../motion/stretch.svelte.ts';
@@ -677,7 +676,7 @@ export function useVisitor(w: World, o_: {
       const C = await import('./catalog.ts');
       const { loadCatalogNames } = await import('#lib/i18n/catalog.ts');
       await loadCatalogNames(i18n.locale);
-      const date = today(), start = dateMs(date) - ZONE_OFFSET_MS;
+      const date = today(), start = tokyoMidnightOf(date);
       const before = new Set(m.state.finds.filter((f) => f.kind === 'item' && f.at < start).map((f) => f.id));
       const item = pick(date, C.treeFurniture(date).map((i) => i.id), before, islandSeed(), m.me);
       if (!item) return null;

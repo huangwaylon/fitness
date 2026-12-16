@@ -26,7 +26,7 @@
 //   (ending on the anchor), 1年 = 12 calendar months by month. The previous period is the same length just before
 //   (1年: the 12 months before).
 import type { LocalDate, PersonId, RingFruit } from '#lib/types.ts';
-import { addDays, daysBetween, localDateAt } from '#lib/time/dates.ts';
+import { addDays, addMonths as monthsOn, daysBetween, localDateAt } from '#lib/time/dates.ts';
 import type { ActivityMetric, BodyMetric } from '#lib/contract/api.ts';
 import { dailyGoalOn, latestAt, type State } from './state.ts';
 import { goalMet, GOALS, type LatestGoalKey } from '#lib/contract/goals.ts';
@@ -198,11 +198,7 @@ export interface Range {
 }
 
 /** The first day of the month `k` months from d's. */
-function addMonths(d: LocalDate, k: number): LocalDate {
-  const y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)) - 1 + k;
-  const yy = y + Math.floor(m / 12), mm = ((m % 12) + 12) % 12;
-  return `${yy}-${String(mm + 1).padStart(2, '0')}-01`;
-}
+const addMonths = (d: LocalDate, k: number): LocalDate => `${monthsOn(d.slice(0, 7), k)}-01`;
 const monthEnd = (d: LocalDate): LocalDate => addDays(addMonths(d, 1), -1);
 
 /** The period ending on `anchor`. */
