@@ -128,11 +128,29 @@ export function lambertAll(root: Object3D, mapOf: (src: MeshStandardMaterial) =>
   const meshes: Mesh[] = [];
   root.traverse((n) => void ((n as Mesh).isMesh && meshes.push(n as Mesh)));
   for (const mesh of meshes) {
-    const src = mesh.material as MeshStandardMaterial, map = mapOf(src);
+    const src = mesh.material as MeshStandardMaterial, map = readAsOwn(mapOf(src), src.map);
     mesh.material = homeLambert(src, map);
     if (shadows) mesh.castShadow = mesh.receiveShadow = true;
     splitSides(mesh, (side) => homeLambert(src, map, side));
   }
+}
+
+/** A colour's albedo read through the UVs as the part's own map reads them: the GLBs' UVs are quantized
+ *  (KHR_mesh_quantization), their decode a KHR_texture_transform on each material's texture (×14-16 and an offset) that
+ *  GLTFLoader puts on the map it makes, never on one swapped in; without it a colour sampled the albedo's top-left
+ *  sixteenth (tent-n's B: its dark gutter, a black tent). Set on the albedo itself: one per family, colour and material,
+ *  and a material's transform the same in its snowy GLB (home.test.ts). */
+export function readAsOwn(map: Texture | null, own: Texture | null | undefined): Texture | null {
+  if (!map || !own || map === own) return map;
+  map.offset.copy(own.offset);
+  map.repeat.copy(own.repeat);
+  map.center.copy(own.center);
+  map.rotation = own.rotation;
+  map.channel = own.channel;
+  map.matrixAutoUpdate = own.matrixAutoUpdate;
+  if (own.matrixAutoUpdate) map.updateMatrix();
+  else map.matrix.copy(own.matrix);
+  return map;
 }
 
 /** NH's soft look on a part's material (things.ts's): Lambert, a little self-light, a lamp's own map its glow. */
