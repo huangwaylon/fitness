@@ -3,6 +3,7 @@
 // cron (index.ts) opens "Ops: alerting: no health run in 3 h" when it is older than STALE_MS, with the GitHub App's
 // token (its/worker/src/ghApp.ts, narrowed to `issues: write` on fitness). One issue at a time: an open one gets a
 // comment; a fresh read later closes it.
+import { ghFetch } from './gh.ts';
 
 /** The storage keys: the last read's time (ms), and the issue this opened (its number). */
 export const HEALTH_READ = 'health|read', HEALTH_ISSUE = 'health|issue';
@@ -11,8 +12,6 @@ export const STALE_MS = 3 * 3_600_000;
 /** The last read's time is written at most this often (~48 rows a day at most). */
 export const NOTE_MS = 30 * 60_000;
 export const DEADMAN_TITLE = 'Ops: alerting: no health run in 3 h';
-const API = 'https://api.github.com/repos/huangwaylon/fitness';
-const UA = 'island-fund-relay (huangwaylon/fitness relay)';
 
 export interface DeadmanDeps {
   storage: { get<T>(k: string): Promise<T | undefined>; put<T>(k: string, v: T): Promise<void>; delete(k: string): Promise<boolean> };
@@ -35,11 +34,7 @@ export async function deadmanCheck(d: DeadmanDeps): Promise<DeadmanOut> {
   if (fresh && mine === undefined) return 'ok';
   const token = await d.token();
   if (!token) return 'no_token';
-  const gh = (path: string, method = 'GET', body?: unknown) => d.fetch(`${API}${path}`, {
-    method,
-    headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'User-Agent': UA, 'X-GitHub-Api-Version': '2022-11-28' },
-    ...(body ? { body: JSON.stringify(body) } : {})
-  });
+  const gh = (path: string, method = 'GET', body?: unknown) => ghFetch(d.fetch, token, path, { method, body });
   const hours = Math.floor((d.now - last) / 3_600_000);
   if (fresh) {
     const r = await gh(`/issues/${mine}`, 'PATCH', { state: 'closed' });

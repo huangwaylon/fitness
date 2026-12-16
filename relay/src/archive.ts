@@ -154,7 +154,8 @@ async function call<T>(gh: GitHub, step: string, method: string, url: string, bo
  * first, then the old deleted and the new renamed: the slot always has one), the same day's in the other format
  * deleted once it is up, then the dumps past `keep` deleted.
  */
-export async function upload(gh: GitHub, name: string, bytes: Uint8Array, keep = ARCHIVE_KEEP): Promise<{ kept: number; del: number; replaced: boolean }> {
+export async function upload(gh: GitHub, name: string, bytes: Uint8Array): Promise<{ kept: number; del: number; replaced: boolean }> {
+  const keep = ARCHIVE_KEEP;
   const rel = (await call<Release>(gh, 'release', 'GET', `/releases/tags/${gh.tag}`))
     ?? (await call<Release>(gh, 'release', 'POST', '/releases', JSON.stringify({ tag_name: gh.tag, name: gh.tag, body: `Encrypted daily record dumps (age), from the relay. The last ${keep} are kept.` })))!;
   const assets: Asset[] = [];

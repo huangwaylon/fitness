@@ -474,16 +474,12 @@ describe('the clock (an `at` strictly after every one before)', () => {
     expect(atOf('p3')).toBe('2026-11-02T03:00:00.003Z');
   });
 
-  it('a record from before keeps its meta `last_at` as a floor, and the metrics’ newest counts too', () => {
-    db.db.exec("INSERT INTO meta (k, v) VALUES ('last_at', '" + String(T0 + 5000) + "')");
+  it('the clock starts past the newest `at` stored, the metrics’ too (an old meta `last_at` row no longer read)', () => {
+    db.db.exec("INSERT INTO meta (k, v) VALUES ('last_at', '" + String(T0 + 50_000) + "')");
     db.db.exec("INSERT INTO metrics (at, person, date, metric, value) VALUES ('2026-11-02T03:00:09.000Z', 'A', '2026-11-02', 'steps', 1)");
     store = make();
     expect(a('event', ev('p1', 500)).ok).toBe(true);
     expect(atOf('p1')).toBe('2026-11-02T03:00:09.001Z');
-    db.db.exec("DELETE FROM metrics; DELETE FROM events");
-    store = make();
-    expect(a('event', ev('p2', 501)).ok).toBe(true);
-    expect(atOf('p2')).toBe('2026-11-02T03:00:05.001Z');
   });
 });
 

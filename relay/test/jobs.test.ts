@@ -219,6 +219,18 @@ describe('the keeper', () => {
   });
 });
 
+it('every GitHub call carries a deadline; one timing out is `gh_fetch`, never a refresh held (the keeper frees its flight)', async () => {
+  const signals: (AbortSignal | null | undefined)[] = [];
+  const timedOut = (async (_u: string, init?: RequestInit) => {
+    signals.push(init?.signal);
+    throw new DOMException('The operation timed out.', 'TimeoutError');
+  }) as unknown as typeof fetch;
+  const e = await refreshExt(NO_EXT, { now: NOW, fetch: timedOut, token: 'ghs_test' });
+  expect(e.err).toBe('gh_fetch');
+  expect(signals.length).toBeGreaterThan(0);
+  expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+});
+
 it('refreshExt with no gym binding reads GitHub only', async () => {
   const net = fakeNet();
   const e = await refreshExt(NO_EXT, { now: NOW, fetch: net.f, token: 'ghs_test' });

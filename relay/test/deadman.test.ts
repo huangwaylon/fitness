@@ -21,6 +21,7 @@ function fake(o: { kv?: Record<string, number>; open?: { number: number; title: 
       const u = new URL(url), m = init.method ?? 'GET';
       calls.push(`${m} ${u.pathname.replace('/repos/huangwaylon/fitness', '')}${u.search}`);
       expect((init.headers as Record<string, string>).Authorization).toBe('Bearer ghs_x');
+      expect(init.signal).toBeInstanceOf(AbortSignal); // (every call a deadline: gh.ts, never the 03:00 alarm held)
       if (init.body) bodies.push(JSON.parse(String(init.body)));
       if (o.fail) return new Response('no', { status: o.fail });
       if (m === 'GET') return Response.json(o.open ?? []);

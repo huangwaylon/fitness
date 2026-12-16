@@ -46,7 +46,7 @@ export interface HeldRow { person: string; date: string; metric: string; value: 
 /** The record's shared state and writes (store.ts StoreCore holds one; its parts, storeBooks/storeShop/storeDump, share it). */
 export class StoreBase {
   /** The record's clock: the last `at` handed out, kept in memory (a write a row cheaper than meta's). At start the
-   *  newest `at` stored (events, metrics, uploads; meta `last_at`, written before 2026-12-08, as a floor). */
+   *  newest `at` stored (events, metrics, uploads, the ledgers', the money's logs). */
   lastAt: number;
   /** The places a corrupt row was skipped this request (each told once). */
   readonly told = new Set<string>();
@@ -68,7 +68,7 @@ export class StoreBase {
       `SELECT (SELECT max(at) FROM events) AS e, (SELECT max(at) FROM metrics) AS m, (SELECT max(at) FROM uploads) AS u, (SELECT max(at) FROM ledger) AS l,
         (SELECT at FROM ledger_log ORDER BY seq DESC LIMIT 1) AS ll, (SELECT at FROM fin_log ORDER BY seq DESC LIMIT 1) AS f`
     ).toArray()[0];
-    let ms = Number(this.meta('last_at') ?? 0) || 0;
+    let ms = 0;
     for (const at of [r?.e, r?.m, r?.u, r?.l, r?.ll, r?.f]) {
       const t = at ? Date.parse(at) : NaN;
       if (t > ms) ms = t;

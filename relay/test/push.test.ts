@@ -235,6 +235,27 @@ describe('the pusher', () => {
     expect(pusher.next()).toBeNull();
   });
 
+  it('a push service that never answers: the send has a deadline; timed out, it is a `retry` 30 s later, the alarm never held', async () => {
+    await phone('B');
+    item({ due: '2026-11-24T10:00', rem: 'at', to: ['B'] });
+    const f = fireAt('2026-11-24T10:00', 'at')!;
+    const signals: (AbortSignal | null)[] = [];
+    const deadline = vi.spyOn(AbortSignal, 'timeout');
+    const real = svc.fetch;
+    svc.fetch = async (req: Request) => {
+      signals.push(req.signal);
+      throw new DOMException('The operation timed out.', 'TimeoutError');
+    };
+    expect(await tick(f)).toEqual({ sent: 0, failed: 1 });
+    expect(signals).toHaveLength(1);
+    expect(deadline).toHaveBeenCalledWith(10_000); // (a deadline of its own on the send)
+    deadline.mockRestore();
+    expect(lines.at(-1)?.[1]).toMatchObject({ op: 'retry', reason: 'TimeoutError' });
+    expect(pusher.next()).toBe(f + 30_000);
+    svc.fetch = real;
+    expect(await tick(f + 30_000)).toEqual({ sent: 1, failed: 0 });
+  });
+
   it('push off: nothing scheduled', async () => {
     await phone('A');
     item({ due: '2026-11-24T10:00', rem: 'at', to: ['A'] });

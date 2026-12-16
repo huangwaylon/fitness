@@ -12,6 +12,7 @@
 import { DAY_MS, localDateAt } from '../../app/src/lib/contract/tokyo.ts';
 import { DAYS_KEPT, JOBS, RUNS_KEPT, WORKFLOWS, type JobAlert, type JobDay, type JobId, type JobRow, type JobRun, type JobsStatus, type RunBy, type RunSt, type Usage } from '../../app/src/lib/contract/jobs.ts';
 import { keyedRoute, type KeyedEnv } from './auth.ts';
+import { ghFetch } from './gh.ts';
 import { isNum, isRec } from '../../app/src/lib/contract/guards.ts';
 
 /** A job's history: its last runs (newest first) and its days' [ok, fail]. */
@@ -34,9 +35,6 @@ export const KEY = { tick: 'jobs|tick', nightly: 'jobs|nightly', backup: 'jobs|b
 /** A read finds the copy stale after this (then refreshes it); the cron's tick after EXT_CRON_MS. */
 export const EXT_STALE_MS = 5 * 60_000;
 export const EXT_CRON_MS = 4 * 60_000;
-const REPO = 'huangwaylon/fitness';
-const API = `https://api.github.com/repos/${REPO}`;
-const UA = 'island-fund-relay (huangwaylon/fitness relay)';
 /** The labels (and a title prefix) of the alert issues the workflows open. */
 const ALERT_LABELS = ['alert', 'its-alert', 'gym-alert', 'flake'];
 const OPS_TITLE = /^ops:/i;
@@ -209,9 +207,7 @@ export interface ExtDeps {
   gym?: () => Promise<Response>;
 }
 
-const ghGet = (d: ExtDeps, path: string) => d.fetch(`${API}${path}`, {
-  headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${d.token}`, 'User-Agent': UA, 'X-GitHub-Api-Version': '2022-11-28' }
-});
+const ghGet = (d: ExtDeps, path: string) => ghFetch(d.fetch, d.token!, path);
 
 /** The copy read again: each workflow's runs, the dispatches, the alerts, the gym's checks. A part that fails keeps its
  *  old rows; the first failure's code is `err` (`no_token`, `gh_<status>`, `gh_fetch`, `gym_<status>`). Never throws. */

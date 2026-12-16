@@ -3,6 +3,7 @@
 // independently. The Worker hands it the bodies of `/api` and `/admin` (storeRoute.ts) as they came: the parsing and
 // the JSON happen here, on the object's CPU budget. After a write it tells the room, which passes `changed` to the
 // open phones.
+import { GH_TIMEOUT_MS } from './gh.ts';
 import { DurableObject } from 'cloudflare:workers';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { StoreCore } from './store.ts';
@@ -126,7 +127,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
       storage: this.countedStorage,
       now: Date.now, fetch: (u, i) => fetch(u, i),
       app: this.ghApp,
-      ...(env.GYM_BOT ? { gym: () => env.GYM_BOT!.fetch('https://gym-bot/status') } : {}),
+      ...(env.GYM_BOT ? { gym: () => env.GYM_BOT!.fetch('https://gym-bot/status', { signal: AbortSignal.timeout(GH_TIMEOUT_MS) }) } : {}),
       nightlyAges: () => this.core.nightlyStatus().nightly, syncedAt: () => this.core.places.status().syncedAt,
       waitUntil: (p) => ctx.waitUntil(p)
     });
