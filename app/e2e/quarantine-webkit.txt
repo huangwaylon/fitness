@@ -39,7 +39,8 @@
 
 # owner: island 3D and /editor, since 2026-12-09: Linux WebKit's slowness: two phones and the world's late start run
 # out of the 30 s now and then (12-12 Linux ×5: jack 4/5, editor-river 4/5; 12-15 run 49578400224 ×5: jack 2/5,
-# editor-river 1/5, two of its four an assertion, not the clock: its owner to look)
+# editor-river 1/5; editor-river with its tabs brought to the front, 6659f5573 and 3a2a5d9f6: 12-16 run 49659248463
+# ×5 1/5, all four out of the 30 s in the editing before the save (its drags, the river's lazy tool), kept)
 [webkit] › editor-river.spec.ts › ✓ saves the river to the east coast: one burst, the partner has it, the bridge moved; reloaded, the same river
 [webkit] › visitor-life.spec.ts › jack arrives and leaves by spook
 
