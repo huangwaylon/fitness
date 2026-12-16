@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { LAYOUT_MAX } from '../../app/src/lib/contract/layout.ts';
-import { buyPrice, stockOf } from '../../app/src/lib/contract/stock.ts';
+import { SHARED_FROM, buyPrice, stockOf } from '../../app/src/lib/contract/stock.ts';
 import { sellPrice } from '../../app/src/lib/contract/shop.ts';
 import { memSql, noWallets } from './sqlite.ts';
 import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
@@ -126,6 +126,22 @@ describe('every home’s room is anyone’s (2026-11-10)', () => {
     expect(room('t').map(([who, d]: [string, { x: number }]) => [who, d.x])).toEqual([['G', 1]]);
     // a home's look stays its owner's
     expect(as('A', 'decor', { sc: 'h', id: 'hB', at: T0 + 10, m: 'log' })).toEqual({ ok: false, error: 'forbidden' });
+  });
+
+  it('from SHARED_FROM a piece is the island’s: anyone’s buy of a piece someone owns is refused `owned`, no かいがら moved', () => {
+    now = Date.parse(`${SHARED_FROM}T00:00:00+09:00`);
+    const D = SHARED_FROM, code = stockOf(D)[0], price = buyPrice(code)!, W = sellPrice('fish:whale-shark')!;
+    const k = Math.ceil(price / W);
+    for (const who of ['A', 'B'] as const) {
+      as(who, 'tally', { date: D, counts: { 'fish:whale-shark': k } });
+      expect(as(who, 'sell', { species: 'fish:whale-shark', n: k, v: k * W })).toEqual({ ok: true });
+    }
+    expect(as('B', 'buy', { item: code, price, d: D })).toEqual({ ok: true });
+    expect(as('A', 'buy', { item: code, price, d: D })).toEqual({ ok: false, error: 'bad_request', detail: 'owned' });
+    expect(as('G', 'buy', { item: code, price, d: D })).toEqual({ ok: false, error: 'bad_request', detail: 'owned' });
+    // (A's かいがら untouched by the refusal: a piece nobody has goes through)
+    const other = stockOf(D).find((c) => c !== code && buyPrice(c)! <= k * W)!;
+    expect(as('A', 'buy', { item: other, price: buyPrice(other)!, d: D })).toEqual({ ok: true });
   });
 
   it('the pieces stay their owner’s: a piece うめ bought, put in ウェイ’s room and taken out by him, is still hers alone', () => {

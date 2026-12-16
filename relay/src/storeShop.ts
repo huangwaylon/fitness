@@ -3,6 +3,7 @@
 import { isId, isWho, movesWallet, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { addDays, localDateAt, prevDay } from '../../app/src/lib/contract/tokyo.ts';
+import { SHARED_FROM } from '../../app/src/lib/contract/stock.ts';
 import { adjustOf, caughtOf, isShopEvent, rewardOf, shopLedger, shopRowOf, SHOP_EVENTS, type LedgerEvent, type Ledger, type ShopRow, type TallyDay, isPocketKey } from '../../app/src/lib/contract/shop.ts';
 import { emptyFarm, farmOf, farmStep, fieldJson, plotJson, type Farm, type FarmData, type FarmRefusal } from '../../app/src/lib/contract/farm.ts';
 import { isTally } from '../../app/src/lib/contract/tally.ts';
@@ -218,12 +219,17 @@ export class StoreShop {
   }
 
   /** Why the stored ledger refuses a sell, a buy, starts or a reward of `who`'s (contract/ledger.ts ledgerRefusal), or
-   *  null: `pocket`, `wallet`, `owned`, `paid`. Seeded first (ledgerReady). */
+   *  null: `pocket`, `wallet`, `owned`, `paid`. Seeded first (ledgerReady). From SHARED_FROM a piece anyone bought is
+   *  `owned` (the island's pieces, not each person's: the others' `w` rows, read by key, ~2 rows each), before the
+   *  wallet's check, so a refused buy moves no かいがら. */
   ledgerTarget(who: Who, type: LedgerEvent, d: Rec): 'pocket' | 'wallet' | 'owned' | 'paid' | null {
     this.ledgerReady(who);
     const row = shopRowOf(type, d);
     if (!row) return 'pocket';
-    return ledgerRefusal(this.ledger.read(who, type === 'buy' ? ['hp', 'w'] : type === 'sg_reward' ? ['hp', 'g'] : ['hp'])!, row);
+    const why = ledgerRefusal(this.ledger.read(who, type === 'buy' ? ['hp', 'w'] : type === 'sg_reward' ? ['hp', 'g'] : ['hp'])!, row);
+    if (row.type !== 'buy' || why === 'owned' || localDateAt(this.b.io.now()) < SHARED_FROM) return why;
+    const item = row.data.item;
+    return WHO.some((o) => o !== who && this.ledger.has(o) && this.ledger.read(o, ['w'])!.w.some(([c]) => c === item)) ? 'owned' : why;
   }
 
   /** The stored ledgers' parts this request wrote and the `hp` of each person its events may have moved, kept or

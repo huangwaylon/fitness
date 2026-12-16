@@ -12,6 +12,10 @@ import { dayRand } from './wet.ts';
 
 /** The pieces a day's stock holds (fewer once the island has found nearly all of them). */
 export const STOCK_N = 24;
+/** The first Tokyo day whose pieces are the island's, not each person's (the user, 12-16): a piece anyone bought, found
+ *  or was given leaves everyone's stock, and the relay refuses a second buy of it. The days before keep their stock.
+ *  @public (relay/src/storeShop.ts) */
+export const SHARED_FROM: LocalDate = '2026-12-17';
 /** The first Tokyo day whose order goes by units (a day's packs 737 → 266 KB on average;
  *  the days before keep the order they had). */
 export const UNITS_FROM: LocalDate = '2026-11-13';
