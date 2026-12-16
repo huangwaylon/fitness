@@ -76,10 +76,14 @@ jobs:
           retention-days: 1
 
   # (on macOS: Safari's own WebKit; Linux's draws the island at about a frame a second)
+  # (120 min: a shard's tests took 30-88 min on GitHub's macOS arm64 VMs, 12-09..12-15, 43 shards: the same ~950 tests,
+  # a test's median 2.7-9.5 s by the machine; the slowest job 89.8 min, 12-14's hunt-again (1), under the old 90. The
+  # shards are planned by the tests' times now, not Playwright's count (shard 4 had run 72-85 min, the others ~66),
+  # so a shard is ~1/5 of the ~5.5 h; 120 is the slowest VM's ~90 with a third to spare.)
   hunt:
     needs: build
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -100,6 +104,8 @@ jobs:
         with:
           name: site
           path: app
+      # (the shards by the committed times, as the WebKit tier's: scripts/e2e-shards.ts)
+      - run: node scripts/e2e-shards.ts plan 5 shards e2e/timings.json -- --project=webkit --grep-invert "@render|@quarantine"
       # (a test 60 s: the VM runs a test 2-3× its Linux time, and it hunts flakes, not speed)
       # (the dispatch's `repeat` reaches the shell through env, digits only)
       - id: e2e
@@ -108,7 +114,8 @@ jobs:
           REPEAT: ${{ inputs.repeat || '3' }}
         run: |
           case "$REPEAT" in ''|*[!0-9]*) echo "::error::repeat is not a number"; exit 1;; esac
-          npx playwright test --project=webkit --repeat-each="$REPEAT" --retries=0 --workers=2 --timeout=60000 --grep-invert "@render|@quarantine" --shard=${{ matrix.shard }}/5
+          if ! grep -q . shards/${{ matrix.shard }}.txt; then echo "nothing in this shard"; exit 0; fi
+          npx playwright test --project=webkit --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --repeat-each="$REPEAT" --retries=0 --workers=2 --timeout=60000 --grep-invert "@render|@quarantine"
       - name: Report
         if: always()
         env:
@@ -125,6 +132,10 @@ jobs:
           v=ok
           [ "$E2E" = success ] || VERDICT=1 node scripts/e2e-report.ts playwright-results.json verdict > /dev/null || v=red
           echo "$v" > flake/verdict
+      # (the machine, its memory since boot and the job's WebKit / jetsam crash reports, into the artifact:
+      # .github/scripts/mac-runner.sh; package.json: checked out at the job's start)
+      - if: always() && runner.os == 'macOS'
+        run: ../.github/scripts/mac-runner.sh flake package.json
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -132,9 +143,11 @@ jobs:
           path: app/flake
           retention-days: 3
 
-  # The shards GitHub's macOS arm64 pool never gave a machine: cancelled ~15 min after queueing with no step run ("The
-  # job was not acquired by Runner of type hosted even after multiple attempts"; 2 of 5 on 12-02, 1 on 11-09), not the
-  # hunt's timeout. Their numbers as a JSON list for hunt-again, [] when every shard ran.
+  # The shards GitHub's macOS arm64 pool never gave a machine: cancelled 15 min to 2 h after queueing with no step run
+  # ("The job was not acquired by Runner of type hosted even after multiple attempts", "Due to capacity constraints, jobs
+  # targeting macOS arm64 runners may experience longer queue times"; 1 of 5 on 11-09, 2 on 12-02, 4 on 12-14 and 2 of
+  # them again, 2 on 12-15 after 1 h 51), not the hunt's timeout. Their numbers as a JSON list for hunt-again, [] when
+  # every shard ran.
   unacquired:
     needs: [build, hunt]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
@@ -160,7 +173,7 @@ jobs:
     needs: unacquired
     if: ${{ !cancelled() && needs.unacquired.outputs.shards != '' && needs.unacquired.outputs.shards != '[]' }}
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:

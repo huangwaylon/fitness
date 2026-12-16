@@ -17,6 +17,8 @@ export const runsUrl = (status: string) => `${WORKFLOW_URL}/runs?status=${status
 /** A run's cancel (202 accepted); `force`: the force-cancel, for a run a cancel didn't end (a lost machine). */
 export const cancelUrl = (id: number, force = false) => `${REPO_URL}/actions/runs/${id}/${force ? 'force-cancel' : 'cancel'}`;
 const TIMEOUT_MS = 10_000;
+/** A runs query's `created` filter: from `t` on. */
+const since = (t: number) => encodeURIComponent(`>=${new Date(t).toISOString().slice(0, 19)}Z`);
 
 const gh = (token: string, url: string, init: RequestInit = {}) => fetch(url, {
   ...init,
@@ -92,9 +94,35 @@ export const dueHealth = (scheduledTime: number, active = false): ('health' | 'i
   return due;
 };
 export const healthDispatchUrl = (wf: string) => `${REPO_URL}/actions/workflows/${wf}.yml/dispatches`;
+/** A health workflow's runs this recent are asked about before its dispatch: one unfinished (queued for a runner,
+ *  running, or waiting on the workflow's concurrency group) means none is sent. A dispatch then would only wait behind
+ *  it, and the next tick's (or the schedule's) take its place as `cancelled`: GitHub keeps one pending run a group
+ *  (its-health 12-15 21:00, 12-16 00:00 and 00:15, health 12-15 16:45: the account's 20 runners full, a run's job
+ *  queued 20-35 min). Older is GitHub's ghost (47900834892: "queued", never started), ignored; and 90 min stays under
+ *  health.yml's dispatch_stopped (120 min since its-bot's newest dispatched run). */
+export const HEALTH_OPEN_MS = 90 * 60_000;
+/** One page holds the window's runs: a dispatch each 15 min at most, the schedule's few, a hand's. */
+export const healthRunsUrl = (wf: string, scheduledTime: number) =>
+  `${REPO_URL}/actions/workflows/${wf}.yml/runs?created=${since(scheduledTime - HEALTH_OPEN_MS)}&per_page=30`;
+
+/** The status of a health workflow's unfinished run created in the last HEALTH_OPEN_MS, null (none) or 'unknown' (no
+ *  answer, a refusal or another body). Never throws. */
+async function openHealthRun(token: string, wf: string, scheduledTime: number): Promise<string | null | 'unknown'> {
+  try {
+    const res = await gh(token, healthRunsUrl(wf, scheduledTime));
+    const runs = res.ok ? ((await res.json()) as { workflow_runs?: unknown }).workflow_runs : null;
+    if (!Array.isArray(runs)) return 'unknown';
+    const open = (runs as { status?: unknown }[]).find((r) => r.status !== 'completed');
+    return open ? String(open.status) : null;
+  } catch {
+    return 'unknown';
+  }
+}
 
 /** Dispatch the tick's health workflows on main: each one's GitHub status (204 = accepted, 0 = no answer); a refusal
- *  or no answer is one warn line (`its health-dispatch refused`). No token: nothing sent. Never throws. */
+ *  or no answer is one warn line (`its health-dispatch refused`). A workflow with a run unfinished (openHealthRun) is
+ *  skipped, one line (`its health-dispatch skip`), and not in the list; its runs unknown, it is sent as before (the
+ *  concurrency group queues it). No token: nothing sent. Never throws. */
 export async function dispatchHealth(token: string | undefined, scheduledTime: number, active = false): Promise<Posted[]> {
   const due = dueHealth(scheduledTime, active);
   if (!due.length) return [];
@@ -102,11 +130,18 @@ export async function dispatchHealth(token: string | undefined, scheduledTime: n
     console.log('its health-dispatch no_token');
     return [];
   }
-  return Promise.all(due.map(async (wf) => {
+  const sent = await Promise.all(due.map(async (wf): Promise<Posted | null> => {
+    const open = await openHealthRun(token, wf, scheduledTime);
+    if (open === 'unknown') console.warn(`its health-dispatch runs_unknown wf=${wf}`);
+    else if (open) {
+      console.log(`its health-dispatch skip wf=${wf} why=${open}`);
+      return null;
+    }
     const st = await post(token, healthDispatchUrl(wf), { ref: 'main' });
     if (st !== 204) console.warn(`its health-dispatch refused wf=${wf} status=${st}`);
     return { wf, st };
   }));
+  return sent.filter((x): x is Posted => x !== null);
 }
 
 // ---- Kalori's weekly refresh (kalori-scrape.yml; docs/ops/runbook.md "Refresh Kalori") ----
@@ -309,7 +344,7 @@ export function flakeSlot(scheduledTime: number): number | null {
 export const tokyoDayStart = (t: number): number => Math.floor((t + TOKYO_MS) / (24 * HOUR_MS)) * 24 * HOUR_MS - TOKYO_MS;
 export const flakeTodayUrl = (slot: number) =>
   `${FLAKE_WF}/runs?created=${encodeURIComponent(`>=${new Date(tokyoDayStart(slot)).toISOString().slice(0, 19)}Z`)}&per_page=1`;
-/** A run of the hunt unfinished, created in the 6 h before the slot (its jobs end by 90 min, a hunt-again's after them):
+/** A run of the hunt unfinished, created in the 6 h before the slot (its jobs end by 120 min, a hunt-again's after them):
  *  an older one is GitHub's ghost, never started and never cancellable (47900834892, "queued" with no job:
  *  asked about with no window, it skipped every night after). */
 export const flakeUnfinishedUrl = (slot: number) => (status: string) =>
@@ -362,7 +397,6 @@ export function webkitSlot(scheduledTime: number): number | null {
   }
   return null;
 }
-const since = (t: number) => encodeURIComponent(`>=${new Date(t).toISOString().slice(0, 19)}Z`);
 export const webkitRanUrl = (slot: number) => `${WEBKIT_WF}/runs?created=${since(slot)}&per_page=1`;
 export const webkitUnfinishedUrl = (slot: number) => (status: string) =>
   `${WEBKIT_WF}/runs?status=${status}&created=${since(slot - 3 * HOUR_MS)}&per_page=1`;

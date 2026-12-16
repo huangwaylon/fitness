@@ -1,9 +1,15 @@
 // The health workflows' dispatch on the cron (src/dispatch.ts dispatchHealth): which tick dispatches what, the request
-// GitHub gets, no token (nothing sent), and a refusal or no answer warned, with a stubbed fetch.
+// GitHub gets, no token (nothing sent), a refusal or no answer warned, and none sent while a run is unfinished, with a
+// stubbed fetch.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dispatchHealth, dueHealth, healthDispatchUrl } from '../src/dispatch.ts';
+import { HEALTH_OPEN_MS, dispatchHealth, dueHealth, healthDispatchUrl, healthRunsUrl } from '../src/dispatch.ts';
 
 const at = (hhmm: string) => Date.parse(`2026-11-14T${hhmm}:00Z`);
+/** GitHub's runs list: these runs (status only) for each workflow, none by default. */
+const runsOf = (runs: Record<string, string[]> = {}) => (url: string) => {
+  const wf = /\/workflows\/([a-z-]+)\.yml\/runs\?/.exec(url)?.[1];
+  return wf ? Response.json({ total_count: (runs[wf] ?? []).length, workflow_runs: (runs[wf] ?? []).map((status, i) => ({ id: i + 1, status })) }) : null;
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -27,13 +33,15 @@ describe('the health workflows dispatched by the cron', () => {
 
   it('POSTs a workflow_dispatch on main with the token; 204 warns nothing', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const f = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }));
+    const runs = runsOf();
+    const f = vi.fn(async (url: string, _init: RequestInit) => runs(url) ?? new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', f);
     expect(await dispatchHealth('tok', at('09:15'))).toEqual([{ wf: 'health', st: 204 }, { wf: 'its-health', st: 204 }, { wf: 'places-pull', st: 204 }]);
-    expect(f.mock.calls.map((c) => c[0])).toEqual([healthDispatchUrl('health'), healthDispatchUrl('its-health'), healthDispatchUrl('places-pull')]);
-    expect(f.mock.calls[2][0]).toBe('https://api.github.com/repos/huangwaylon/fitness/actions/workflows/places-pull.yml/dispatches');
-    expect(f.mock.calls[0][0]).toBe('https://api.github.com/repos/huangwaylon/fitness/actions/workflows/health.yml/dispatches');
-    const init = f.mock.calls[0][1];
+    const posts = f.mock.calls.filter((c) => c[1]?.method === 'POST');
+    expect(posts.map((c) => c[0])).toEqual([healthDispatchUrl('health'), healthDispatchUrl('its-health'), healthDispatchUrl('places-pull')]);
+    expect(posts[2][0]).toBe('https://api.github.com/repos/huangwaylon/fitness/actions/workflows/places-pull.yml/dispatches');
+    expect(posts[0][0]).toBe('https://api.github.com/repos/huangwaylon/fitness/actions/workflows/health.yml/dispatches');
+    const init = posts[0][1];
     expect([init.method, JSON.parse(String(init.body)), (init.headers as Record<string, string>).Authorization]).toEqual(['POST', { ref: 'main' }, 'Bearer tok']);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -50,12 +58,42 @@ describe('the health workflows dispatched by the cron', () => {
 
   it('a refusal or no answer: one warn line each, with its status; never throws', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const runs = runsOf();
     vi.stubGlobal('fetch', async (url: string) => {
-      if (url.includes('/health.yml/')) return new Response('', { status: 401 });
+      if (url.includes('/health.yml/')) return runs(url) ?? new Response('', { status: 401 });
       throw new TypeError('network down');
     });
     expect(await dispatchHealth('tok', at('09:45'))).toEqual([{ wf: 'health', st: 401 }, { wf: 'its-health', st: 0 }, { wf: 'places-pull', st: 0 }]);
     expect(await dispatchHealth('tok', at('09:15'))).toEqual([{ wf: 'health', st: 401 }, { wf: 'its-health', st: 0 }, { wf: 'places-pull', st: 0 }]);
-    expect(warn.mock.calls.slice(3)).toEqual([['its health-dispatch refused wf=health status=401'], ['its health-dispatch refused wf=its-health status=0'], ['its health-dispatch refused wf=places-pull status=0']]);
+    // (its-health's and places-pull's runs unanswered too: sent anyway, as before the ask, one line each)
+    expect(warn.mock.calls.slice(5).flat().sort()).toEqual([
+      'its health-dispatch refused wf=health status=401', 'its health-dispatch refused wf=its-health status=0', 'its health-dispatch refused wf=places-pull status=0',
+      'its health-dispatch runs_unknown wf=its-health', 'its health-dispatch runs_unknown wf=places-pull',
+    ]);
+  });
+
+  it('a run unfinished (queued for a runner, running, waiting on its concurrency group): that workflow not sent, one line; the others are', async () => {
+    const line = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let runs = runsOf({ 'its-health': ['completed', 'queued'], health: ['in_progress'], 'places-pull': ['completed', 'completed'] });
+    const f = vi.fn(async (url: string, _init?: RequestInit) => runs(url) ?? new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', f);
+    expect(await dispatchHealth('tok', at('09:15'))).toEqual([{ wf: 'places-pull', st: 204 }]);
+    expect(f.mock.calls.filter((c) => c[1]?.method === 'POST').map((c) => c[0])).toEqual([healthDispatchUrl('places-pull')]);
+    expect(line.mock.calls.flat().sort()).toEqual(['its health-dispatch skip wf=health why=in_progress', 'its health-dispatch skip wf=its-health why=queued']);
+    // the runs asked: each workflow's created in the last 90 min, one page
+    const asked = f.mock.calls.filter((c) => !c[1]?.method).map((c) => c[0]);
+    expect(asked).toEqual(['health', 'its-health', 'places-pull'].map((wf) => healthRunsUrl(wf, at('09:15'))));
+    expect(asked[0]).toBe(`https://api.github.com/repos/huangwaylon/fitness/actions/workflows/health.yml/runs?created=${encodeURIComponent('>=2026-11-14T07:45:00Z')}&per_page=30`);
+    expect(at('09:15') - HEALTH_OPEN_MS).toBe(at('07:45'));
+    // the booker active, its-health at :30: waiting on the group (pending) is unfinished too
+    runs = runsOf({ 'its-health': ['pending'] });
+    expect(await dispatchHealth('tok', at('09:30'), true)).toEqual([]);
+    runs = runsOf({ 'its-health': ['completed'] });
+    expect(await dispatchHealth('tok', at('09:30'), true)).toEqual([{ wf: 'its-health', st: 204 }]);
+    // another body: unknown, sent
+    vi.stubGlobal('fetch', async (url: string) => (url.includes('/runs?') ? Response.json({ message: 'rate limited' }) : new Response(null, { status: 204 })));
+    expect(await dispatchHealth('tok', at('09:30'), true)).toEqual([{ wf: 'its-health', st: 204 }]);
+    expect(warn.mock.calls).toEqual([['its health-dispatch runs_unknown wf=its-health']]);
   });
 });

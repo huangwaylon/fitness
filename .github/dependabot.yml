@@ -16,10 +16,15 @@ updates:
       fonts:
         patterns: ['@fontsource/*']
         update-types: [minor, patch]
-    # (A red bump, no person: it stays open. Red from an upstream peer range (TypeScript 7's #68, 12-10: svelte-check
-    # peers ^5 || ^6) turns green by itself: the toolchain group's bump of the lagging package changes main's lockfile,
-    # Dependabot rebases the conflicting PR, its checks run again and automerge.yml merges it. Red from our code: the
-    # failing check is the next agent's, as any red run.)
+    # (A red bump, no person: it stays open. Red from an upstream peer range turns green by itself once the lagging
+    # package's bump (the toolchain group's) changes main's lockfile: Dependabot rebases the PR, its checks run again and
+    # automerge.yml merges it. Red from our code: the failing check is the next agent's, as any red run.)
+    ignore:
+      # TypeScript's majors wait for svelte-check: 4.7.9 peers typescript ^5 || ^6, so 7.0.2's PR (#68, 12-10) failed
+      # npm ci (ERESOLVE) in every job for a week, and svelte-check has no release taking 7 to rebase it green. Lift this
+      # once svelte-check's peer range takes ^7 (relay, gym and its/worker are on 7 already: no svelte-check there).
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
   # the relay Worker: one grouped PR
   - package-ecosystem: npm

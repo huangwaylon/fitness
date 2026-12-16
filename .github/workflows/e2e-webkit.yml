@@ -144,6 +144,10 @@ jobs:
           v=ok
           [ "$E2E" = success ] || VERDICT=1 node scripts/e2e-report.ts playwright-results.json verdict > /dev/null || v=red
           echo "$v" > wk/verdict
+      # (the machine, its memory since boot and the job's WebKit / jetsam crash reports, into the artifact:
+      # .github/scripts/mac-runner.sh; package.json: checked out at the job's start)
+      - if: always() && runner.os == 'macOS'
+        run: ../.github/scripts/mac-runner.sh wk package.json
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
