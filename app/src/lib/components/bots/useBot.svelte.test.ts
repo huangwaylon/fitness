@@ -4,7 +4,8 @@ import type { BotDriver, BotReply, BotTone } from '#lib/bots/types.ts';
 type S = { tone: BotTone; at?: number };
 
 const h = vi.hoisted(() => ({ store: new Map<string, string>(), answer: null as null | (() => Promise<unknown>), calls: 0 }));
-vi.mock('#lib/sync/storage.ts', () => ({
+vi.mock('#lib/sync/storage.ts', async (orig) => ({
+  readJson: (await orig<typeof import('#lib/sync/storage.ts')>()).readJson,
   getStoredMe: () => 'A',
   localKV: () => ({ getItem: (k: string) => h.store.get(k) ?? null, setItem: (k: string, v: string) => void h.store.set(k, v) })
 }));

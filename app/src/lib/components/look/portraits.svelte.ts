@@ -7,6 +7,7 @@
 // a head's own entry the first time it's asked for. A look with none yet shows the caller's stand-in until it's drawn.
 import type { PlayerLook } from '#lib/contract/look.ts';
 import { fnv1a } from '#lib/random.ts';
+import { readJson } from '#lib/sync/storage.ts';
 
 /** Pixels a side (the strip's 60px chips at 2×; the せってい row's 48 px). */
 const PORTRAIT_PX = 128;
@@ -67,7 +68,7 @@ function index(): string[] {
 let swept = false;
 function read(ls: Storage): string[] {
   try {
-    const raw = JSON.parse(ls.getItem(STORE) ?? '[]') as unknown[];
+    const raw = readJson<unknown[]>(ls, STORE) ?? [];
     if (!Array.isArray(raw)) return [];
     if (!migrated && raw.some((e) => Array.isArray(e))) {
       migrated = true;
@@ -114,7 +115,7 @@ function kept(key: string): string | null {
   return null;
 }
 /** Keep a drawn head: its entry, the index (the latest KEEP; the rest's entries removed), fewer when storage is full
- *  (never the user's data's room). */
+ *  (never the user's data's room). Its own setItem, not writeJson: a full storage halves the heads kept, silently. */
 function save(key: string, url: string) {
   const ls = storage();
   if (!ls) return;

@@ -1,7 +1,7 @@
 // ボット's last known status per tab (docs/bots.md): kept in memory and on this phone (registry.ts storageKey) after
 // each good read, `{me, s, at, sum}`, so a page opens on it at once and the dots survive a reload. Only for the member
 // who read it; a copy ≥ 200 KB keeps the dot only, a full storage the memory one only.
-import { getStoredMe, localKV } from '#lib/sync/storage.ts';
+import { getStoredMe, localKV, readJson } from '#lib/sync/storage.ts';
 import type { BotTone, BotWord } from '#lib/bots/types.ts';
 import { botMeta, type BotId } from './registry.ts';
 
@@ -18,12 +18,8 @@ function kept(tab: BotId): Kept | null {
   const me = getStoredMe();
   const m = mem.get(tab);
   if (m) return m.me === me ? m : null;
-  try {
-    const k = JSON.parse(localKV()?.getItem(botMeta(tab).storageKey) ?? 'null') as Kept | null;
-    return k && typeof k === 'object' && k.me === me ? k : null;
-  } catch {
-    return null;
-  }
+  const k = readJson<Kept>(localKV(), botMeta(tab).storageKey);
+  return k && typeof k === 'object' && k.me === me ? k : null;
 }
 
 /** The status last read on this tab by this phone's member, read back by `parse`, or null. */
@@ -46,6 +42,7 @@ export function remember(tab: BotId, s: unknown, sum?: KeptSum, at = Date.now())
   const me = getStoredMe();
   const k: Kept = { me, s, at, ...(sum ? { sum } : {}) };
   mem.set(tab, k);
+  // (not writeJson: a full storage keeps this session's memory copy, no storage banner for a status cache)
   try {
     let v = JSON.stringify(k);
     if (v.length >= MAX) v = JSON.stringify({ me, at, sum });

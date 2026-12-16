@@ -424,6 +424,15 @@ export function readRaw(kv: KV | null, k: string): string | null {
   }
 }
 
+/** A choice kept on this phone as plain text under `key` (DEVICE): `read` its value through `parse` (null: none or
+ *  not one, so `fallback`), `write` it as `format` says (false: not stored, kept in memory by the caller). */
+export function devicePref<T>(key: string, parse: (raw: string | null) => T | null, fallback: T, format: (v: T) => string = String) {
+  return {
+    read: (): T => parse(readRaw(localKV(), key)) ?? fallback,
+    write: (v: T): boolean => writeRaw(localKV(), key, format(v))
+  };
+}
+
 export function remove(kv: KV | null, k: string): void {
   safe(() => kv?.removeItem(k));
 }

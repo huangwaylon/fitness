@@ -6,7 +6,9 @@ const kv = vi.hoisted(() => new Map<string, string>([['island.fpvFov', '88.5']])
 vi.mock('#lib/sync/storage.ts', async (orig) => {
   const real = await orig<typeof import('#lib/sync/storage.ts')>();
   const store = { getItem: (k: string) => kv.get(k) ?? null, setItem: (k: string, v: string) => void kv.set(k, v), removeItem: (k: string) => void kv.delete(k) };
-  return { ...real, localKV: () => store };
+  // (the module's own store: devicePref reads it from inside, past a mocked export)
+  real.configureStorage({ local: store });
+  return real;
 });
 const { FOV, FOV_MIN, FOV_MAX, clampFov, zoomFov, lens, setLens } = await import('./lens.svelte.ts');
 const { roomCamera } = await import('./gesture.ts');

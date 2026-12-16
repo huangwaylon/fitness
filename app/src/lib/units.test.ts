@@ -18,7 +18,9 @@ vi.mock('svelte/reactivity', () => ({
 vi.mock('#lib/sync/storage.ts', async (orig) => {
   const real = await orig<typeof import('#lib/sync/storage.ts')>();
   const store = { getItem: (k: string) => kv.get(k) ?? null, setItem: (k: string, v: string) => void kv.set(k, v), removeItem: (k: string) => void kv.delete(k) };
-  return { ...real, localKV: () => store };
+  // (the module's own store: devicePref reads it from inside, past a mocked export)
+  real.configureStorage({ local: store });
+  return real;
 });
 const { fmtKm, setUnits, units } = await import('./units.ts');
 

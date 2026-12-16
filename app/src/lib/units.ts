@@ -8,7 +8,7 @@
 //   units.current       'km' | 'mi'
 //   setUnits('mi')
 import { createSubscriber } from 'svelte/reactivity';
-import { DEVICE, localKV, writeRaw } from '#lib/sync/storage.ts';
+import { DEVICE, devicePref } from '#lib/sync/storage.ts';
 
 export type Units = 'km' | 'mi';
 export const UNITS: readonly Units[] = ['km', 'mi'];
@@ -16,17 +16,9 @@ export const UNITS: readonly Units[] = ['km', 'mi'];
 /** A mile in km (international mile). */
 const KM_PER_MI = 1.609344;
 
-const parse = (v: string | null | undefined): Units | null => (v === 'km' || v === 'mi' ? v : null);
+const pref = devicePref<Units>(DEVICE.travelUnits, (v) => (v === 'km' || v === 'mi' ? v : null), 'km');
 
-function initial(): Units {
-  try {
-    return parse(localKV()?.getItem(DEVICE.travelUnits)) ?? 'km';
-  } catch {
-    return 'km';
-  }
-}
-
-let value: Units = initial();
+let value: Units = pref.read();
 let changed: (() => void) | null = null;
 const subscribe = createSubscriber((update) => {
   changed = update;
@@ -45,7 +37,7 @@ export const units = {
 export function setUnits(u: Units): void {
   if (u === value) return;
   value = u;
-  writeRaw(localKV(), DEVICE.travelUnits, u);
+  pref.write(u);
   changed?.();
 }
 
