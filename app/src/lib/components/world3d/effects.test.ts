@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { Scene } from 'three';
+import { PerspectiveCamera, Scene } from 'three';
 import { createEffects, starGeometry } from './effects.ts';
+import { pace } from './pace.ts';
 
 describe('the rest rate (effects.ts spawn: true asks the island for the full rate)', () => {
   // (node: the page's two globals it reads, its base and the e2e's hook)
@@ -12,6 +13,23 @@ describe('the rest rate (effects.ts spawn: true asks the island for the full rat
   });
   it('a flourish that travels still asks for the full rate', () => {
     expect(fx.spawn('zap', 0, 0, 10)).toBe(true);
+  });
+  it('the critters keep the ambience only while one is in view (pace.ts seen): off screen, nothing to draw', () => {
+    const quiet = createEffects(new Scene(), () => 0), cam = new PerspectiveCamera();
+    pace.ambient++;
+    try {
+      pace.seen = () => false;
+      expect(quiet.frame(0, cam)).toBe(false);
+      pace.seen = () => true;
+      expect(quiet.frame(16, cam)).toBe('ambient');
+      // (nothing saying where they are: as before, the ambience)
+      pace.seen = null;
+      expect(quiet.frame(32, cam)).toBe('ambient');
+    } finally {
+      pace.ambient--;
+      pace.seen = null;
+      quiet.dispose();
+    }
   });
   afterAll(() => (fx.dispose(), vi.unstubAllGlobals()));
 });

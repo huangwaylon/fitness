@@ -38,8 +38,10 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   `BAND_BUDGET`); draws per frame don't grow with length.
 - **Frames**: ≤ 30 fps ([design](../design.md#frame-rate)), a steady 30 at rest too while anything moves, none when
   nothing does (12-15: the 12 fps tier, `CRIT_CALM_MS` and the slow walkers' and small moments' ambience gone; the
-  Simulator's rest frame 3–6 ms CPU p50, 11–12 p95, ~240 calls). Nothing runs per frame in the log, sync, clouds or
-  sheets. `perf.rest` (s, fps, calls, tris, dpr, `why1`-`why3`: the ambience's reasons too) names what keeps it drawing.
+  Simulator's rest frame 3–6 ms CPU p50, 11–12 p95, ~240 calls; 12-16: an emitter or a critter off screen asks for
+  none, nor a flourish's spawn or a flier's wingbeat for a scene walk). Nothing runs per frame in the log, sync,
+  clouds or sheets. `perf.rest` (s, fps, calls, tris, dpr, `why1`-`why3`: the ambience's reasons too) names what keeps
+  it drawing.
 - **Idle wake-ups** (measured in Playwright WebKit as an iPhone 15, 12 s untouched after 20 s):
   - the critters' flee check runs only while my villager moves; each frame's step puts off the game clock
     (camera.svelte.ts `SIM_MS` 90); perf.rest samples in the island's frames (a 5 s timer with none);

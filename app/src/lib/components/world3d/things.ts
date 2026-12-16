@@ -827,7 +827,8 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
         flap.setX(a.i, angle);
         flap.needsUpdate = any = true;
       }
-      if (any) changed(false);
+      // (an attribute of its own model's: no new program, no scene walk for one; a flier's wings beat every frame)
+      if (any) changed(false, false);
     },
     jiggle(id, k = 1) {
       if (!byId.has(id)) return;

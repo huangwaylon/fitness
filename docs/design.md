@@ -225,9 +225,10 @@ newer build once a session (`ui-state/reload.ts`). Cache rules `scripts/headers.
 ### Frame rate
 ≤ **30** fps (`ui-state/frameRate.ts` FPS) while anything moves, nothing when still; one pacer (`world3d/pace.ts`).
 **At rest** a steady 30 too while anything moves (the island, the museum and the rooms), none when nothing does,
-under a sheet or hidden; the shadow map redraws slower at rest (`REST_SHADOW_MS`). One
-renderer (`world3d/stage.ts`), models cached page-wide (`world3d/modelCache.ts`); the rooms' let go in the background
-(`rooms/roomCaches.ts`), the museum's also as it's left.
+under a sheet or hidden; on the island only what's in view or near it counts (the water, a fire's flames, a
+critter); the shadow map redraws slower at rest (`REST_SHADOW_MS`). One renderer (`world3d/stage.ts`), models cached
+page-wide (`world3d/modelCache.ts`); the rooms' let go in the background (`rooms/roomCaches.ts`), the museum's also as
+it's left.
 
 ### Buildings
 `world/buildings.ts`, `island/doorOut.ts`: campsite, homes, [museum](#the-museum), [shop](#the-shop). A tap walks in;

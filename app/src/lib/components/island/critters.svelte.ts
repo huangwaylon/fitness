@@ -57,6 +57,9 @@ import { critterProbes } from './critterProbes.svelte.ts';
 import { critterVisits } from './critterVisits.svelte.ts';
 import { critters3d } from './critters3d.svelte.ts';
 
+/** A critter this near the screen's edges (px) is in view for the ambience (its model's size, a bug's lift over it). */
+const SEEN_PAD = 80;
+
 /** The critters on island `w`: their effects in a root of their own (SceneTaps loads this chunk after the first load and
  *  calls this once it's in: `stop` with the scene). */
 export function useCritters(w: World, o: {
@@ -184,6 +187,17 @@ export function useCritters(w: World, o: {
       if (!pace.slow) return true;
       return moveFast(f.ms, false, m ? w.screenAt(m.xyz[0], m.xyz[1], m.xyz[2]) : null, w.screenAt(f.x, f.z), w.view);
     }
+    /** Whether a critter is in view this frame, or will be in its move (pace.ts seen: the ambience only then): where
+     *  its model was last drawn, where it's heading, or half way. One off screen draws nothing; its next move (a new
+     *  heading: the effect below wakes the island) is judged again. */
+    function critSeen(): boolean {
+      const on = (x: number, z: number) => w.inView(x, z, SEEN_PAD);
+      const any = (id: string, x: number, z: number) => {
+        const m = mos.get(id);
+        return on(x, z) || (!!m && (on(m.xyz[0], m.xyz[1]) || on((m.xyz[0] + x) / 2, (m.xyz[1] + z) / 2)));
+      };
+      return allFish().some((f) => any(fishId(f), f.x, f.z)) || bugLife.bugs().some((b) => any(bugId(b), b.x, b.z));
+    }
     mount(() => () => {
       for (const k of ['fish', 'bug', 'rear'] as const) {
         clearTimeout(fullTimer[k]);
@@ -207,8 +221,12 @@ export function useCritters(w: World, o: {
       for (const m of [mos, balls]) for (const id of m.keys()) if (!ids.has(id)) m.delete(id);
       if (!ids.size) return;
       pace.ambient++;
+      pace.seen = critSeen;
       wake();
-      return () => void pace.ambient--;
+      return () => {
+        pace.ambient--;
+        if (pace.seen === critSeen) pace.seen = null;
+      };
     });
 
     // ---------- diving ----------

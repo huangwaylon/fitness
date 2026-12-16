@@ -771,9 +771,10 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       // (an ambient one, tagged: the fall, a sleeper's zzz, an emitter's, plays at the ambient rate; a calm one, a
       // villager's sparkles, hearts and notes, too: activity's 400 ms at 30 drew ~12 full frames for each; and one whose
       // parts are all ambient, as a watered flower's or a star fragment's glint, every few seconds each: untagged, it
-      // held the full rate 400 ms every time)
+      // held the full rate 400 ms every time). Its frame looks for no new program: a part joins the scene as its model
+      // is in, and that load says so itself (createEffects' onLoad: kick(fresh), the first flame's compile)
       if (effects.spawn(kind, x, z, lift, o)) activity('fx', 400);
-      else kick();
+      else kick(false);
     },
     renderer: () => renderer,
     progStats: hold.progStats,

@@ -499,7 +499,7 @@
   const todNow = () => (tod === 'night' ? 'night' : tod === 'dusk' || tod === 'dawn' ? 'dusk' : 'day');
   /** My cast is out (the bobber's node): my 3D villager holds NH's rod, its line from the rod's tip. */
   let fishing = false;
-  /** An emitter on the island now (bubbles, a firefly, flames): ambience. */
+  /** An emitter in view now (bubbles, a firefly, flames): ambience. */
   let emitting = false;
   /** A model's move slower on screen than SLOW_PX (pace.ts) or off it is ambience (the ambient rate: a fish's shadow
    *  drifting); the canvas's size from the ResizeObserver (a read in the frame forced a layout each frame). */
@@ -526,8 +526,9 @@
     for (const node of models3(world)) {
       const n = model3(world, node);
       const a = n.m3.key ? keyModel(n.m3.key, winter) : null;
-      // a flourish it gives off (bubbles, a firefly, flames), where it is
-      if (n.m3.emit && n.shown && !n.m3.off) {
+      // a flourish it gives off (bubbles, a firefly, flames), where it is: only on screen or near it (off it, nothing to
+      // see and its flourishes held the ambient rate; a held one let go, given again as it comes back into view)
+      if (n.m3.emit && n.shown && !n.m3.off && onScreen(e, n.x, n.z)) {
         const em = n.m3.emit, last = emitted.get(n.id) ?? -Infinity;
         if (em.hold) {
           // (one flourish while it's shown, following it: its last spot this frame; let go once it's gone or hidden)
@@ -977,12 +978,13 @@
     vil3 = createVillagers((o) => e.add(o), dirs.villagers, () => e.kick(), e.things, true, (o) => e.ready(o));
     // the 2D heads' portraits of the players' looks (the partner's, one never opened in すがた here): drawn through this
     // renderer when the island is idle
-    painter = createPainter(e.renderer(), dirs.player, () => e.idle() || e.isPaused(), () => e.kick());
+    painter = createPainter(e.renderer(), dirs.player, () => e.idle() || e.isPaused(), () => e.kick(false));
     useIdlePainter(painter.paint);
     vil3.lift(LIFT[todNow()]);
     b3 = createBalloon3((o) => e.add(o), heightOf, () => e.kick());
     b3.lift(LIFT[todNow()]);
-    p3 = createPrecip((o) => e.add(o), () => e.kick());
+    // (a fall's level or its surface changed: no new program; its meshes joined through add)
+    p3 = createPrecip((o) => e.add(o), () => e.kick(false));
     p3.tod(todNow());
     let zoomWas = NaN, xWas = NaN;
     e.onFrame((t) => {
@@ -1042,7 +1044,7 @@
       e.fx(kind, x, z, lift, withImg(o));
     });
     // (an angler's step: a frame at once, the 「！」 popped in with the bite however idle the island was)
-    onAngle(() => e.kick());
+    onAngle(() => e.kick(false));
     const offPose = poses3.on(({ id, key }) => e.things.swap(id, key ? (keyModel(key)?.m ?? null) : null));
     // the layout changed (the editor, a phone's もようがえ): the ground's changed chunks rebuilt (site's own listener,
     // first, has re-derived world.ts and bumped site.rev: the objects, the homes and the ends follow in the day's effect)
