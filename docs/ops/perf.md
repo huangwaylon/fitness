@@ -9,7 +9,10 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   (`fieldsCache.ts`); the last launch's GPU programs link right after the first frame (`progCache.ts`;
   `progPre`/`progHit`/`prog`); a cold open after a deploy is the cached shell ([backend](../backend.md) "Service
   worker"). The island is held till its first placing is in (`launchHeld`; let go after a 400 ms stall); a file
-  unanswered for 5 s is given up (fetchBytes.ts).
+  unanswered for 5 s is given up (fetchBytes.ts). What it waits on goes up a step at a time (warmup.ts): program
+  primes, textures and the held meshes' geometry (in the engine's frames only, never waited for), a step's count halved
+  after a frame that ran past 50 ms and grown back after quick ones (`nextBudget`, 8..512 from 24), never grown while
+  the models come in (`loaded` would move).
 - **Sound**: the hour's music is fetched ahead only once the island's models are in (swLate.ts `afterLaunch`, ≤ 8 s).
 - **ごはん**: products.json and kalori.json load only for a search or a logged food from them (`db.wantMore`); a picture
   holds its canvas, not the sheet (food/cells.ts); `components/food/prime.ts` fetches the day's pictures' sheets at
@@ -88,6 +91,14 @@ use's loop too (`e2e/room-use-perf.spec.ts`: 60 pieces, 3 uses, 30–31 fps, a f
 ## Backlog (open)
 None open.
 
+Done: P-04 (12-16), the launch's longest frame: the reveal sent ~150 geometries at once and a warm-up step 60-80 small
+KTX2s (UPLOAD_PX counts their bytes), each frame then blocked on WebKit's GPU process after its script (a probe: the
+main thread busy the whole gap, only the engine's rAF in it; `?render=none` 20-26 ms). The step's count now adapts
+(`nextBudget`) and the held geometry goes up in the engine's frames while the rest warms (never between frames: a
+draw then, even scissored to nothing, had the compositor show a cleared canvas; never waited for: on a fast GPU that
+cost the reveal a frame). Simulator warm ×8, 7 pairs interleaved (medians): long 72 vs 96, appear 18 vs 38, shown 561
+vs 563, loaded 436 vs 424 (means 429 vs 434); desktop WebKit warm ×7 and cold ×5 neutral; textures and geometries at
+rest the same (210/200), one more program (the stand-ins', hit by the next launch's cache).
 Done: P1, before the island's mount (888252ca3: the fields from the cache or a worker, never the main thread). Phones,
 p50 (ms), 12-08..11 (n 122) → builds with it (n 22, 12-12..14): `fields: main` 116/116 → 0/22 (cache 21, worker 1),
 fieldsMs 375 → 97, mount 705 → 579, shown 1,169 → 1,066; chunkEnd 592 → 560 is what's left before the mount, the

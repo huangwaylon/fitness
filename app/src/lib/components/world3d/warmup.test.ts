@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createWarmup, pixels, pollReady, texturesOf, UPLOAD_PX, WAIT_MAX_MS } from './warmup.ts';
-import { Texture, type Material, type WebGLRenderer } from 'three';
+import { createWarmup, GEO_BYTES, geometryBytes, nextBudget, pixels, pollReady, QUICK_MS, SLOW_MS, STEP_N, texturesOf, UPLOAD_PX, WAIT_MAX_MS } from './warmup.ts';
+import { BufferAttribute, BufferGeometry, Texture, type Material, type WebGLRenderer } from 'three';
 
 /** A renderer's properties and initTexture, faked: programs that link when told, textures uploaded by initTexture. */
 function fake() {
@@ -148,5 +148,114 @@ describe("the museum's compile poll", () => {
     vi.advanceTimersByTime(WAIT_MAX_MS * 2);
     expect(done).not.toHaveBeenCalled();
     vi.useRealTimers();
+  });
+});
+
+describe("the held meshes' geometry sent ahead (P-04)", () => {
+  /** A geometry of `bytes` (a position attribute of floats) and an index of 6 shorts. */
+  const geo = (bytes: number) => {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(bytes / 4), 3));
+    g.setIndex(new BufferAttribute(new Uint16Array(6), 1));
+    return g;
+  };
+  it("counts a geometry's buffers: its attributes, morphs and index", () => {
+    const g = geo(1200);
+    g.morphAttributes.position = [new BufferAttribute(new Float32Array(30), 3)];
+    expect(geometryBytes(g)).toBe(1200 + 12 + 120);
+  });
+
+  it('sends GEO_BYTES or the step count a step (at least one), each once, while the rest is made ready; never waited for', () => {
+    const f = fake();
+    const sent: BufferGeometry[][] = [];
+    // (each step 45 ms after the last: the count kept at its start)
+    let t = 0;
+    const w = createWarmup(f.renderer, () => t, (gs) => (sent.push(gs), true));
+    const step = () => ((t += 45), w.step());
+    // (a program still linking: the held stay held, the geometry goes meanwhile)
+    const p = f.prog();
+    const m = f.mat(p);
+    w.add([m], [p]);
+    const big = [geo(GEO_BYTES * 0.6), geo(GEO_BYTES * 0.6), geo(GEO_BYTES * 1.5)];
+    const small = Array.from({ length: STEP_N.start * 2 }, () => geo(400));
+    w.addGeometry([...big, big[0], ...small]);
+    expect(w.size()).toBe(1 + big.length + small.length);
+    // (two big ones don't fit a step: one each; one over the budget alone still goes)
+    expect([step(), step(), step(), step()]).toEqual([false, false, false, false]);
+    expect(sent.map((x) => x.length)).toEqual([1, 1, 1, STEP_N.start]);
+    // linked: drawn now, what's left of the geometry not waited for (it goes with the draw)
+    p.ready = true;
+    expect(step()).toBe(true);
+    expect(w.size()).toBe(0);
+    // sent: never again
+    w.addGeometry(big);
+    expect(w.size()).toBe(0);
+  });
+
+  it("sends nothing while the stand-ins can't draw yet (send false), and holds nothing for it; none without a sender", () => {
+    const f = fake();
+    let can = false;
+    const sent: BufferGeometry[][] = [];
+    const w = createWarmup(f.renderer, () => 0, (gs) => can && (sent.push(gs), true));
+    const p = f.prog();
+    const m = f.mat(p);
+    w.add([m], [p]);
+    w.addGeometry([geo(400)]);
+    expect([w.step(), w.step()]).toEqual([false, false]);
+    can = true;
+    expect([w.step(), sent.length]).toEqual([false, 1]);
+    p.ready = true;
+    expect(w.step()).toBe(true);
+    // (can't send, the rest ready: drawn at once all the same)
+    can = false;
+    const q = f.prog();
+    q.ready = true;
+    w.add([f.mat(q)], [q]);
+    w.addGeometry([geo(400)]);
+    expect(w.step()).toBe(true);
+    const none = createWarmup(f.renderer, () => 0);
+    none.addGeometry([geo(400)]);
+    expect(none.size()).toBe(0);
+  });
+
+  it("uploads at most the step's count of textures, however small; while the launch keeps them, the count never grows", () => {
+    const f = fake();
+    let t = 0;
+    const w = createWarmup(f.renderer, () => t);
+    const p = f.prog();
+    p.ready = true;
+    w.add(Array.from({ length: 200 }, () => f.mat(p, f.tex(8))), [p]);
+    w.step(true);
+    expect(f.uploads).toHaveLength(STEP_N.start);
+    // (quick steps under the launch's keep: the same count)
+    t += 16;
+    w.step(true);
+    expect([f.uploads.length, w.cap()]).toEqual([STEP_N.start * 2, STEP_N.start]);
+    // (past it, quick: half again as many)
+    t += 16;
+    w.step();
+    expect(f.uploads).toHaveLength(STEP_N.start * 2 + Math.ceil(STEP_N.start * 1.5));
+  });
+});
+
+describe('the step count as the device keeps up (nextBudget)', () => {
+  it('halves after a slow step, grows by half after a quick one, keeps it between, within its bounds', () => {
+    expect(nextBudget(24, SLOW_MS + 1)).toBe(12);
+    expect(nextBudget(24, QUICK_MS - 1)).toBe(36);
+    expect(nextBudget(24, (SLOW_MS + QUICK_MS) / 2)).toBe(24);
+    expect(nextBudget(STEP_N.min, 500)).toBe(STEP_N.min);
+    expect(nextBudget(STEP_N.max, 5)).toBe(STEP_N.max);
+    // (the first step, or one after a pause: as it was)
+    expect([nextBudget(24, Infinity), nextBudget(24, WAIT_MAX_MS)]).toEqual([24, 24]);
+  });
+
+  it('never swings: a steady frame moves it one way only, a step in the band holds it', () => {
+    for (const ms of [16, 33, 45, 70, 120]) {
+      let n: number = STEP_N.start;
+      const seen = [n];
+      for (let i = 0; i < 20; i++) seen.push((n = nextBudget(n, ms)));
+      const d = seen.slice(1).map((x, i) => Math.sign(x - seen[i]));
+      expect(d.every((x) => x >= 0) || d.every((x) => x <= 0), `${ms} ms`).toBe(true);
+    }
   });
 });

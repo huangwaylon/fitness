@@ -5,7 +5,7 @@
 // island's ~180 textures went up in the frame it appeared (255-533 ms in the iOS Simulator).
 //   And the launch's programs linked ahead (progCache.ts): the last launch's set made right after the island's first
 // frame, before the models land; this launch's set kept once the island stands whole (once a page load).
-import { MeshDepthMaterial, RGBADepthPacking, FrontSide, BackSide, DoubleSide, Scene, type DirectionalLight, type Material, type Mesh, type MeshLambertMaterial, type Object3D, type PerspectiveCamera, type Side, type WebGLRenderer } from 'three';
+import { Mesh, MeshBasicMaterial, MeshDepthMaterial, RGBADepthPacking, FrontSide, BackSide, DoubleSide, Scene, Vector4, type BufferGeometry, type DirectionalLight, type Material, type MeshLambertMaterial, type Object3D, type PerspectiveCamera, type Side, type WebGLRenderer } from 'three';
 import { createWarmup, texturesOf, WAIT_MAX_MS } from './warmup.ts';
 import { letGo, preLink, primeAhead, readProgs, recOf, writeProgs, type Prog } from './progCache.ts';
 import type { Things } from './things.ts';
@@ -37,8 +37,45 @@ interface HoldCtx {
 
 export function createHold({ renderer, scene, camera, sun, parallel, shadows, things, kick, whole, inFrame }: HoldCtx) {
   let disposed = false;
-  /** Compiled, not ready to draw yet (linking, its first use, its textures): what uses them is held back. */
-  const warm = createWarmup(renderer);
+  /** The held meshes' geometry sent ahead (warmup.ts): each drawn once by a stand-in of its own, the one plain material,
+   *  in a scene of their own under a 0-px scissor (its buffers sent, nothing drawn), then let go of (the geometry the
+   *  held mesh's: never disposed here). Not culled: a culled one sends nothing. */
+  const sendScene = new Scene(), plain = new MeshBasicMaterial(), scissor = new Vector4(), scissorWas = new Vector4();
+  sendScene.matrixWorldAutoUpdate = false;
+  function sendGeometry(gs: BufferGeometry[]): boolean {
+    // (only in the engine's frame, its own render right after: a draw into the canvas between frames, scissored or not,
+    // marks it changed and the compositor showed a cleared buffer, a blank island for a display frame (fitness-4e's
+    // review); not before the stand-ins' own program is linked and primed: its first use would wait for the link in the
+    // frame; nor while the launch's models come in: sent then, `loaded` came ~30 ms later, their parsing's time)
+    if (!inFrame() || !plainReady || !warm.ready(plain) || (launching && things.holding())) return false;
+    for (const g of gs) {
+      const m = new Mesh(g, plain);
+      m.frustumCulled = false;
+      m.matrixAutoUpdate = false;
+      sendScene.add(m);
+    }
+    const test = renderer.getScissorTest(), was = renderer.getRenderTarget(), auto = renderer.autoClear;
+    renderer.getScissor(scissorWas);
+    renderer.setRenderTarget(null);
+    renderer.setScissor(scissor.set(0, 0, 0, 0));
+    renderer.setScissorTest(true);
+    renderer.autoClear = false;
+    // (the frame's own counts kept: stats, precip's draws a frame)
+    const info = { ...renderer.info.render };
+    renderer.render(sendScene, camera);
+    Object.assign(renderer.info.render, info);
+    renderer.autoClear = auto;
+    renderer.setScissorTest(test);
+    renderer.setScissor(scissorWas);
+    renderer.setRenderTarget(was);
+    sendScene.clear();
+    return true;
+  }
+  /** Compiled, not ready to draw yet (linking, its first use, its textures, its meshes' geometry): what uses them is
+   *  held back. */
+  const warm = createWarmup(renderer, now, parallel ? sendGeometry : undefined);
+  /** The stand-ins' material compiled with the first new ones (linked off the main thread, primed by the warm-up). */
+  let plainReady = false;
   const heldBack: Object3D[] = [];
   const warming = (m: Material) => warm.has(m);
   /** Not drawn yet: new to the renderer (the next frame compiles it), or warming. */
@@ -74,6 +111,10 @@ export function createHold({ renderer, scene, camera, sun, parallel, shadows, th
     // (no parallel compile, or nothing drawn: no warm-up, its textures uploaded at once as before)
     if (!parallel) return void ms.forEach((m) => texturesOf(m).forEach((t) => renderer.initTexture(t)));
     const depths = news ? shadowsAhead(root) : [];
+    if (!plainReady) {
+      plainReady = true;
+      for (const x of renderer.compile(new Mesh(undefined, plain), camera, noScene)) ms.add(x);
+    }
     const made = programList().filter((p) => !had.has(p));
     warm.add([...ms].filter((m) => !news || news.has(m) || made.includes((renderer.properties.get(m) as { currentProgram?: object }).currentProgram!)), made);
     warm.add(depths, []);
@@ -241,6 +282,13 @@ export function createHold({ renderer, scene, camera, sun, parallel, shadows, th
       scene.traverseVisible((o) => {
         if (someMaterial(o, warming)) heldBack.push(o);
       });
+      // (their geometry sent ahead, a budget a step: else ~150 went at the reveal; an instanced mesh's own buffers aren't
+      // its geometry's, they go then; a morphing one too: three keys the stand-ins' program on it, a new one compiled
+      // in the send)
+      warm.addGeometry(heldBack.flatMap((o) => {
+        const g = (o as Mesh).geometry;
+        return g && !g.morphAttributes.position && !g.morphAttributes.normal && !g.morphAttributes.color ? [g] : [];
+      }));
       for (const o of heldBack) o.visible = false;
       return (holding = true);
     },
@@ -270,6 +318,8 @@ export function createHold({ renderer, scene, camera, sun, parallel, shadows, th
       warm.clear();
       unprime();
       for (const d of plainDepth.values()) d.dispose();
+      sendScene.clear();
+      plain.dispose();
       clearTimeout(linkTimer);
       clearTimeout(keepTimer);
       cancelAnimationFrame(midRaf);
