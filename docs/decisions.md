@@ -107,6 +107,9 @@ Changing one is a conscious decision: edit the line, don't let it drift.
 - <a id="the-shops-かいがら"></a>**The shop's かいがら:** per-person, never ベル; the relay's stored ledger is the truth,
   fixed only by `shop_adjust` rows ([backend](backend.md#the-wallet), [design](design.md#the-shop)). Why: one number,
   unmoved by code changes.
+- **Pieces are the island's** (the user, 12-16; from `SHARED_FROM` 12-17): anyone's buy, find or gift is everyone's to
+  place, one shop stock for all three, never a repeat where a new piece is left; かいがら and pockets stay per-person
+  ([design](design.md#the-shop)). Why: the shop kept offering what the household had.
 
 ## App and hosting
 - **PWA on Cloudflare Pages,** static SPA, strict CSP ([runbook §1](ops/runbook.md#1-deploy-the-ui)). Why: the key in

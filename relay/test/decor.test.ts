@@ -3,7 +3,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { LAYOUT_MAX } from '../../app/src/lib/contract/layout.ts';
-import { SHARED_FROM, buyPrice, stockOf } from '../../app/src/lib/contract/stock.ts';
+import { buyPrice, stockOf } from '../../app/src/lib/contract/stock.ts';
+import { SHARED_FROM } from '../../app/src/lib/contract/owned.ts';
 import { sellPrice } from '../../app/src/lib/contract/shop.ts';
 import { memSql, noWallets } from './sqlite.ts';
 import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';

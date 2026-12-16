@@ -6,7 +6,7 @@
   import PieceTile from '../shop/PieceTile.svelte';
   import { iconUrl } from '../tent/items.ts';
   import { buyPrice } from '#lib/contract/stock.ts';
-  import { buyPiece, buyRefusal, foundBefore, shortBy } from '../shop/stock.ts';
+  import { buyPiece, buyRefusal, foundBefore, ownedOf, shortBy } from '../shop/stock.ts';
   import { offerOf } from './visitorShop.ts';
   import type { SpecialId } from '#lib/world/visitorRoles.ts';
   import { shopView } from '#lib/model/shop.ts';
@@ -22,6 +22,8 @@
 
   const m = $derived(week.model);
   const mine = $derived(m ? shopView(m.state, m.me) : null);
+  /** What かう marks 持っている (from SHARED_FROM the island's pieces: shop/stock.ts ownedOf). */
+  const had = $derived(m ? ownedOf(m.state, m.me, m.now) : new Set<string>());
   const offer = $derived.by(() => {
     if (!m) return [];
     const date = localDateAt(m.now);
@@ -49,7 +51,7 @@
     <span class="chip s wallet" data-visitor-shells={mine?.shells ?? 0}>{t('shop.wallet', { v: formatNum(mine?.shells ?? 0) })}</span>
     <ul class="grid">
       {#each offer as code (code)}
-        {@const owned = !!mine?.owned.includes(code)}
+        {@const owned = had.has(code)}
         <PieceTile name={pieceName(code)} price={buyPrice(code) ?? 0} on={pick === code} {owned} short={owned ? 0 : shortBy(buyPrice(code) ?? 0, mine?.shells ?? 0)} data-visitor-item={code} data-price={buyPrice(code)} data-owned={owned}
           aria-pressed={pick === code} aria-label={t(owned ? 'shop.itemOwned' : 'shop.itemLabel', { name: pieceName(code), v: formatNum(buyPrice(code) ?? 0) })}
           onclick={() => choose(code)}>

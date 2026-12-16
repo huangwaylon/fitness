@@ -345,6 +345,7 @@
   "shop.boughtStarts": "Bought {n} starts",
   "shop.startsOne": "{name} ×{n}",
   "shop.startsMany": "{n} starts",
+  "shop.allOwned": "The island has every piece already",
   "shop.soldOut": "Sold out: the island has every piece already",
   "shop.buyHint": "Pick something",
   "shop.buy": "Buy",

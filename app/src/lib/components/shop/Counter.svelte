@@ -348,6 +348,8 @@
           {@render allBtn('buy', !buyPlan.items.length)}
         </div>
         {#if stock.length}
+          <!-- (everything had: the day's pieces still shown, marked had: stock.ts ownedOf, contract/stock.ts pad) -->
+          {#if !left}<p class="all-owned" data-shop-all-owned><Phrases text={t('shop.allOwned')} /></p>{/if}
           <ul class="grid" data-shop-stock>
             {#each stock as code (code)}
               {@const owned = shop.owned.includes(code)}
@@ -531,6 +533,7 @@
   .tag { position: absolute; right: -6px; bottom: -4px; line-height: 0; }
   .off { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 4px 0; font: 700 var(--fs-s)/1.4 var(--font-ui); }
   .empty { margin: 18px 4px; text-align: center; color: var(--c-ink-soft); font-weight: 700; }
+  .all-owned { margin: 4px 4px 10px; color: var(--leaf-text); font-weight: 700; font-size: var(--fs-s); }
   .bar {
     flex: none; padding: 10px calc(var(--side) + var(--safe-right)) var(--pad-foot) calc(var(--side) + var(--safe-left));
     display: flex; align-items: center; gap: 8px; background: var(--c-cream); box-shadow: 0 -2px 0 var(--c-lip);

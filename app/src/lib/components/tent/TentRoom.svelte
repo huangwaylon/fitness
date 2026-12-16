@@ -42,7 +42,9 @@
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
   import { loadTentNames } from '#lib/i18n/tent.ts';
   import { theme } from '#lib/ui-state/theme.svelte.ts';
-  import { shopView } from '#lib/model/shop.ts';
+  import { islandBuys, shopView } from '#lib/model/shop.ts';
+  import { sharedOn } from '#lib/contract/owned.ts';
+  import { localDateAt } from '#lib/time/dates.ts';
   import { doorReady } from '#lib/ui-state/doorTransition.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { week } from '#lib/store/week.svelte.ts';
@@ -150,11 +152,15 @@
   /** The critters' tanks of the ずかん's catches (anyone's first: NH's caught critter put down indoors). */
   const catches = $derived(newest(false));
 
-  /** What I bought at the shop (model/shop.ts: mine, the guest's its own), newest first: mine to place in any room I
-   *  arrange. */
-  const bought = $derived(week.model ? [...shopView(week.model.state, me).owned].reverse().filter((c) => ITEMS[c]) : []);
-  /** My perfect snowboys' Frozen pieces (frozen.ts), each with its day. */
-  const frozen = $derived(week.model ? frozenGifts(week.model.state.snowboys, me, new Set(bought)) : []);
+  /** Whether the pieces are the island's today (contract/owned.ts SHARED_FROM): anyone's buys and Frozen pieces are
+   *  everyone's to place. */
+  const islandPieces = $derived(!!week.model && sharedOn(localDateAt(week.model.now)));
+  /** The buys (model/shop.ts), newest first, to place in any room I arrange: from SHARED_FROM everyone's (islandBuys),
+   *  before it mine (the guest's its own). */
+  const boughtAt = $derived<ReadonlyMap<string, number>>(week.model ? (islandPieces ? islandBuys(week.model.state) : shopView(week.model.state, me).ownedAt) : new Map());
+  const bought = $derived([...boughtAt].sort((a, b) => b[1] - a[1]).map(([c]) => c).filter((c) => ITEMS[c]));
+  /** The perfect snowboys' Frozen pieces (frozen.ts), each with its day: from SHARED_FROM the island's, before it mine. */
+  const frozen = $derived(week.model ? frozenGifts(week.model.state.snowboys, islandPieces ? null : me, new Set(bought)) : []);
   /** What the balloons brought that NH has a model of (either of us found it), and my Frozen pieces (TentEdit sorts
    *  them by when they came). */
   const finds = $derived([...frozen.map(([c]) => c), ...newest(true)]);
@@ -163,7 +169,7 @@
     const m = new Map<string, number>();
     const at = (c: string | null, t: number) => c && t > (m.get(c) ?? 0) && m.set(c, t);
     for (const f of week.model?.state.finds ?? []) at(codeOfFindRow(f), f.at);
-    if (week.model) for (const [c, t] of shopView(week.model.state, me).ownedAt) at(c, t);
+    for (const [c, t] of boughtAt) at(c, t);
     for (const [c, t] of frozen) at(c, t);
     return m;
   });
@@ -173,9 +179,11 @@
     const next = on ? [code, ...favs.filter((c) => c !== code)].slice(0, TENT_FAVS_MAX) : favs.filter((c) => c !== code);
     return week.send('pref', { key: 'tentFavs', value: next.length ? next : null }).ok;
   }
-  /** What this home's owner bought, and their Frozen pieces (a saved arrangement may put them down: TentEdit's rule). */
+  /** What this home's owner bought, and their Frozen pieces (a saved arrangement may put them down: TentEdit's rule);
+   *  from SHARED_FROM the island's. */
   const ownerBought = $derived.by(() => {
     if (!week.model) return new Set<string>();
+    if (islandPieces) return new Set([...bought, ...frozen.map(([c]) => c)]);
     const has = new Set(shopView(week.model.state, home).owned);
     for (const [c] of frozenGifts(week.model.state.snowboys, home, has)) has.add(c);
     return has;

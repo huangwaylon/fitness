@@ -1,6 +1,6 @@
 // The shop's stock (docs/design.md "The shop"): STOCK_N pieces a Tokyo day, the first of the buy price list's pieces in
-// the day's order (seeded by the date and the island's seed) that the island hadn't found nor the person bought by the
-// day's start (`stockOf`'s `found`: components/shop/stock.ts, each person's own), so their phones
+// the day's order (seeded by the date and the island's seed) not had by the day's start (`stockOf`'s `found`:
+// components/shop/stock.ts; from contract/owned.ts SHARED_FROM the island's, before it each person's), so their phones
 // agree all day. From UNITS_FROM the day's order keeps
 // the pieces cut from one pack together (`unit`: the phones' components/shop/stock.ts packOf), so a day fetches ~5
 // packs, not ~14. The phones import it only in the shops' lazy chunks (ShopRoom, VisitorShop) and the record from
@@ -12,10 +12,6 @@ import { dayRand } from './wet.ts';
 
 /** The pieces a day's stock holds (fewer once the island has found nearly all of them). */
 export const STOCK_N = 24;
-/** The first Tokyo day whose pieces are the island's, not each person's (the user, 12-16): a piece anyone bought, found
- *  or was given leaves everyone's stock, and the relay refuses a second buy of it. The days before keep their stock.
- *  @public (relay/src/storeShop.ts) */
-export const SHARED_FROM: LocalDate = '2026-12-17';
 /** The first Tokyo day whose order goes by units (a day's packs 737 → 266 KB on average;
  *  the days before keep the order they had). */
 export const UNITS_FROM: LocalDate = '2026-11-13';
@@ -53,14 +49,19 @@ function dayOrder(date: LocalDate, unit?: UnitOf): readonly string[] {
   return out;
 }
 
-/** A Tokyo day's stock: the first STOCK_N pieces of the day's order not in `found` (room codes: the island's ずかん
- *  finds and the person's own buys as of the day's start, shop/stock.ts), fewer when the island has nearly all of them, none
- *  when it has all (売り切れ). */
-export function stockOf(date: LocalDate, found: ReadonlySet<string> = new Set(), unit?: UnitOf): string[] {
-  const out: string[] = [];
-  for (const c of dayOrder(date, unit)) {
+/** A Tokyo day's stock: the first STOCK_N pieces of the day's order not in `found` (room codes had as of the day's
+ *  start, shop/stock.ts), fewer when nearly all are had, none when all are (売り切れ). `pad` (from SHARED_FROM): never
+ *  fewer, the day's first had pieces after the rest (the shop says they're had); `never`: never shown (the pieces
+ *  everyone may place for free). */
+export function stockOf(date: LocalDate, found: ReadonlySet<string> = new Set(), unit?: UnitOf, o: { pad?: boolean; never?: ReadonlySet<string> } = {}): string[] {
+  const out: string[] = [], order = dayOrder(date, unit), never = o.never ?? new Set<string>();
+  for (const c of order) {
     if (out.length >= STOCK_N) break;
-    if (!found.has(c)) out.push(c);
+    if (!found.has(c) && !never.has(c)) out.push(c);
+  }
+  if (o.pad) for (const c of order) {
+    if (out.length >= STOCK_N) break;
+    if (found.has(c) && !never.has(c)) out.push(c);
   }
   return out;
 }

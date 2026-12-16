@@ -37,7 +37,7 @@
   import { url3d } from '../villager3d/manifest.ts';
   import type { WeekView, Who } from '#lib/types.ts';
   import { buyPrice } from '#lib/contract/stock.ts';
-  import { buyPiece, buyRefusal, stockAt } from './stock.ts';
+  import { buyPiece, buyRefusal, ownedOf, stockAt } from './stock.ts';
   import { shopView } from '#lib/model/shop.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
@@ -105,7 +105,8 @@
     door: (w, side) => [DOOR_IN[0] + side(w), DOOR_IN[1] - 6]
   });
   const { me, relay, own, relayNow, send, lookOf, camera, fingers } = rs;
-  const shop = $derived(week.model ? shopView(week.model.state, me) : { pocket: new Map<string, number>(), shells: 0, owned: [] as readonly string[], games: new Set<string>(), ownedAt: new Map<string, number>() });
+  // (`owned`: what かう marks 持っている, from SHARED_FROM the island's pieces, stock.ts ownedOf)
+  const shop = $derived(week.model ? { ...shopView(week.model.state, me), owned: [...ownedOf(week.model.state, me, week.model.now)] as readonly string[] } : { pocket: new Map<string, number>(), shells: 0, owned: [] as readonly string[], games: new Set<string>(), ownedAt: new Map<string, number>() });
   // (as of the day's start: a find or a buy today leaves it as it was)
   const stock = $derived(week.model ? stockAt(week.model.state, week.model.now, me) : []);
 

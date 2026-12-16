@@ -7,7 +7,8 @@ import type { State } from '#lib/model/state.ts';
 import { ITEMS } from '../tent/items.ts';
 import { FROZEN } from '../tent/frozen.ts';
 import { snowboyId } from '#lib/contract/snow.ts';
-import { HOLD_MIN_MS, HOLD_MS, MAX_STARTS, buyAllOf, foundBefore, type StockState, holdDelay, packOf, shortBy, startsFill, startsFirst, stockAt } from './stock.ts';
+import { HOLD_MIN_MS, HOLD_MS, MAX_STARTS, buyAllOf, foundBefore, freePieces, islandOwnedAt, ownedOf, type StockState, holdDelay, packOf, shortBy, startsFill, startsFirst, stockAt } from './stock.ts';
+import { SHARED_FROM } from '#lib/contract/owned.ts';
 
 const at = (iso: string) => Date.parse(iso);
 const NOW = at('2026-11-09T15:00:00+09:00');
@@ -74,6 +75,58 @@ describe('かう’s stock', () => {
     const s = st({ finds: [], shop: Object.keys(BUY).map((c) => buy(c, START - 1)) });
     expect(stockAt(s, NOW, 'B')).toEqual([]);
     expect(stockAt(s, NOW, 'A')).toEqual(plain);
+  });
+});
+
+describe('かう’s stock from SHARED_FROM: the island’s pieces (the user, 12-16)', () => {
+  const DAY = SHARED_FROM, S0 = at(`${DAY}T00:00:00+09:00`), NOON = at(`${DAY}T12:00:00+09:00`);
+  const order = stockOf(DAY, new Set(), packOf, { never: freePieces() });
+  const buyOn = (item: string, when: number, person: 'A' | 'B' | 'G'): ShopRowAt => ({ type: 'buy', data: { item, price: buyPrice(item)!, d: DAY }, at: when, person });
+
+  it('one stock for all three: anyone’s buy before the day leaves everyone’s', () => {
+    const [b1, b2] = order;
+    const s = st({ finds: [], shop: [buyOn(b1, S0 - 60_000, 'B'), buyOn(b2, S0 - 60_000, 'G')] });
+    const a = stockAt(s, NOON, 'A');
+    expect(a).toEqual(stockAt(s, NOON, 'B'));
+    expect(a).toEqual(stockAt(s, NOON, 'G'));
+    expect(a.slice(0, 22)).not.toContain(b1);
+    expect(a.slice(0, 22)).not.toContain(b2);
+  });
+
+  it('never a piece everyone places for free (the gym’s, the camp’s, anything that does something, rugs, walls, floors)', () => {
+    const stock = stockAt(st({ finds: [], shop: [] }), NOON, 'A');
+    expect(stock).toHaveLength(STOCK_N);
+    for (const c of stock) expect(freePieces().has(c)).toBe(false);
+  });
+
+  it('a buy mid-day: the stock stays as it was all day, the piece had for everyone at once (持っている, never bought twice)', () => {
+    const c = order[0];
+    const before = st({ finds: [], shop: [] }), after = st({ finds: [], shop: [buyOn(c, NOON, 'B')] });
+    expect(stockAt(after, NOON + 1, 'A')).toEqual(stockAt(before, NOON, 'A'));
+    for (const who of ['A', 'B', 'G'] as const) expect(ownedOf(after, who, NOON + 1).has(c)).toBe(true);
+    // the next day it's gone from the stock
+    expect(stockAt(after, NOON + 86_400_000, 'A')).not.toContain(c);
+  });
+
+  it('everything had: still the day’s 24, each had (the shop says so)', () => {
+    const s = st({ finds: [], shop: Object.keys(BUY).map((c) => buyOn(c, S0 - 1, 'A')) });
+    const stock = stockAt(s, NOON, 'G');
+    expect(stock).toHaveLength(STOCK_N);
+    for (const c of stock) expect(ownedOf(s, 'G', NOON).has(c)).toBe(true);
+  });
+
+  it('a perfect snowboy’s Frozen piece is the island’s next, whoever built the one before', () => {
+    const sb = (d: string, who: 'A' | 'B') => ({ id: snowboyId(d), d, at: [100, 100] as [number, number], b: 100, h: 90, perfect: true, who });
+    const s = { ...st({ finds: [], shop: [] }), snowboys: [sb(addDays(DAY, -2), 'A'), sb(addDays(DAY, -1), 'B')] };
+    expect([...islandOwnedAt(s, DAY).keys()].filter((c) => FROZEN.includes(c))).toEqual([FROZEN[0], FROZEN[1]]);
+  });
+
+  it('the day before SHARED_FROM keeps each person’s own stock', () => {
+    const prev = addDays(DAY, -1), P0 = at(`${prev}T00:00:00+09:00`);
+    const [b1] = stockOf(prev, new Set(), packOf);
+    const s = st({ finds: [], shop: [buyOn(b1, P0 - 60_000, 'B')] });
+    expect(stockAt(s, P0 + 3_600_000, 'A')).toContain(b1);
+    expect(stockAt(s, P0 + 3_600_000, 'B')).not.toContain(b1);
   });
 });
 

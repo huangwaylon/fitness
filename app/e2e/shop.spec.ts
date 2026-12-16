@@ -4,6 +4,8 @@
 // piece in my もようがえ; the guest's pocket and かいがら its own; overselling and overspending refused. On `?demo` (no
 // backend): the demo's events in localStorage, as a catch writes them. In by its door and back out: positions.spec
 // (both islands).
+import { SHARED_FROM } from '../src/lib/contract/owned.ts';
+import { buyPrice } from '../src/lib/contract/stock.ts';
 import { PINNED_DATE, expect, seedDemo, test, type DemoSeed, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
@@ -170,6 +172,26 @@ test('a piece found or bought today stays in the day’s stock till tomorrow, th
   await expect(stock(page).nth(0)).toHaveAttribute('data-shop-item', 'f12830');
   await expect(stock(page).nth(1)).toHaveAttribute('data-shop-item', 'f1326');
   await expect(page.locator('[data-shop-sold-out]')).toHaveCount(0);
+});
+
+// (from SHARED_FROM the pieces are the island's, the user's 12-16 call: one stock for all three, a piece anyone has
+// shown 持っている and never sold twice; shop/stock.test pins the rules)
+test('from SHARED_FROM a piece is the island’s: B’s buy this morning stays in A’s stock, 持っている', async ({ page }) => {
+  const Q2 = `?demo&date=${SHARED_FROM}T12:00`, morning = Date.parse(`${SHARED_FROM}T09:00:00+09:00`);
+  await page.goto(`shop${Q2}`);
+  await openList(page, 'buy');
+  await expect(stock(page)).toHaveCount(24);
+  const x = (await stock(page).nth(0).getAttribute('data-shop-item'))!;
+  await expect(stock(page).nth(0)).toHaveAttribute('data-owned', 'false');
+  // B bought it this morning: still the day's, 持っている for me too, its かう off
+  await page.evaluate(() => localStorage.removeItem('island-demo.events'));
+  await seedDemo(page, SHARED_FROM, [tally({ 'fish:whale-shark': 2 }, 'B'), ['sell', { species: 'fish:whale-shark', n: 2, v: 1300 }, 'B', morning], ['buy', { item: x, price: buyPrice(x)!, d: SHARED_FROM }, 'B', morning + 1]]);
+  await page.reload();
+  await openList(page, 'buy');
+  await expect(stock(page)).toHaveCount(24);
+  await expect(stock(page).nth(0)).toHaveAttribute('data-shop-item', x);
+  await expect(stock(page).nth(0)).toHaveAttribute('data-owned', 'true');
+  await expect(page.locator('[data-shop-all-owned]')).toHaveCount(0);
 });
 
 test('overspending is refused: a piece past my かいがら is dimmed with how many short, its かう disabled; a forged sell past the pocket counts for nothing', async ({ page }) => {

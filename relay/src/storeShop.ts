@@ -3,7 +3,7 @@
 import { isId, isWho, movesWallet, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { addDays, localDateAt, prevDay } from '../../app/src/lib/contract/tokyo.ts';
-import { SHARED_FROM } from '../../app/src/lib/contract/stock.ts';
+import { sharedOn } from '../../app/src/lib/contract/owned.ts';
 import { adjustOf, caughtOf, isShopEvent, rewardOf, shopLedger, shopRowOf, SHOP_EVENTS, type LedgerEvent, type Ledger, type ShopRow, type TallyDay, isPocketKey } from '../../app/src/lib/contract/shop.ts';
 import { emptyFarm, farmOf, farmStep, fieldJson, plotJson, type Farm, type FarmData, type FarmRefusal } from '../../app/src/lib/contract/farm.ts';
 import { isTally } from '../../app/src/lib/contract/tally.ts';
@@ -227,7 +227,7 @@ export class StoreShop {
     const row = shopRowOf(type, d);
     if (!row) return 'pocket';
     const why = ledgerRefusal(this.ledger.read(who, type === 'buy' ? ['hp', 'w'] : type === 'sg_reward' ? ['hp', 'g'] : ['hp'])!, row);
-    if (row.type !== 'buy' || why === 'owned' || localDateAt(this.b.io.now()) < SHARED_FROM) return why;
+    if (row.type !== 'buy' || why === 'owned' || !sharedOn(localDateAt(this.b.io.now()))) return why;
     const item = row.data.item;
     return WHO.some((o) => o !== who && this.ledger.has(o) && this.ledger.read(o, ['w'])!.w.some(([c]) => c === item)) ? 'owned' : why;
   }

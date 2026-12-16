@@ -335,8 +335,9 @@ field (its plots stay tappable; one left there is back at its respawn spot); the
   record's `snowboy`). Perfect = both ≥ 85 and the head 80–95 % of the body. He stands his day and the next three,
   melting.
 - **Gifts:** a perfect snowboy (or your first) gives a large snowflake (125 かいがら); a perfect one also one each for
-  talking to him on each of the next 3 days (`sf:<who>:b|t`). A perfect one gives its builder NH's next Frozen piece
-  they don't have (`tent/frozen.ts`: 12 in NH's order, a find in もようがえ from his day; his line names it). It stands
+  talking to him on each of the next 3 days (`sf:<who>:b|t`). A perfect one gives the island NH's next Frozen piece
+  nobody has (`tent/frozen.ts`: 12 in NH's order, a find in もようがえ from his day; his line names it; its builder's
+  alone before `SHARED_FROM`). It stands
   in for NH's DIY recipe (no crafting here) and is a fold of the `snowboy` rows, no writes.
 - **Throw** (`world/snowThrow.ts`, `island/snowThrow.svelte.ts`): a 420 ms still hold on another character
   (`world3d/gestures.ts` Hold; a hold where a tap would act elsewhere does nothing) lobs a ball from hand to chest,
@@ -363,7 +364,11 @@ user, 12-15: tried and taken out).
 
 ### The shop
 `shop/`, `contract/shop.ts` (`npm run shop:prices`): タヌキ商店, money かいがら, never ベル
-([decisions](decisions.md#the-shops-かいがら)); everyone has a pocket. `shop/Counter.svelte`; 24 pieces a day each.
+([decisions](decisions.md#the-shops-かいがら)); everyone has a pocket. `shop/Counter.svelte`: 24 pieces a day, one stock
+for all three. From `SHARED_FROM` (`contract/owned.ts`, 12-17) a piece is the island's: anyone's buy, find or gift is
+everyone's to place and leaves the stock; one had mid-day shows 持っている for everyone (never bought twice: the relay
+refuses `owned`); the pieces everyone places for free are never sold; with everything had the day's 24 still show,
+each 持っている, under 「島の家具はすべてそろっています」. Wallets and pockets stay each person's.
 Prices NH ÷ 20 (a sell ≥ 3), catches and beach finds sell × 10, ≤ 10,000.
 
 ### Dialogue

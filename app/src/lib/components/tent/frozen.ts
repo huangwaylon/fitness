@@ -13,16 +13,17 @@ import { dateMs, ZONE_OFFSET_MS } from '#lib/time/dates.ts';
  *  mini snowperson, partition, pillar, sculpture, table, frozen-treat set, tree and three-tiered snowperson. */
 export const FROZEN: readonly string[] = ['f3499', 'f3502', 'f3503', 'f3505', 'f743', 'f3498', 'f3500', 'f3501', 'f3497', 'f4279', 'f3504', 'f5337'];
 
-/** `who`'s Frozen pieces, each with its day's start (Tokyo 00:00, ms): one for each of their perfect snowboys (a day's
- *  last row is it) before day `before`, the first of FROZEN neither in `owned` (the room codes they have: their buys) nor
- *  given already. None once they have the whole series (NH: the snowflake only). */
-export function frozenGifts(snowboys: readonly (SnowboyOp & { who: Who })[], who: Who, owned: ReadonlySet<string>, before: LocalDate = '9999-12-31'): [string, number][] {
+/** `who`'s Frozen pieces (null: the island's, anyone's snowboys: the pieces shared from SHARED_FROM), each with its
+ *  day's start (Tokyo 00:00, ms): one for each of their perfect snowboys (a day's last row is it) before day `before`,
+ *  the first of FROZEN neither in `owned` (the room codes had: the buys) nor given already. None once the whole series
+ *  is had (NH: the snowflake only). */
+export function frozenGifts(snowboys: readonly (SnowboyOp & { who: Who })[], who: Who | null, owned: ReadonlySet<string>, before: LocalDate = '9999-12-31'): [string, number][] {
   const last = new Map<LocalDate, SnowboyOp & { who: Who }>();
   for (const r of snowboys) last.set(r.d, r);
   const out: [string, number][] = [], given = new Set<string>();
   for (const d of [...last.keys()].sort()) {
     const r = last.get(d)!;
-    if (d >= before || !r.perfect || r.who !== who) continue;
+    if (d >= before || !r.perfect || (who !== null && r.who !== who)) continue;
     const c = FROZEN.find((x) => !owned.has(x) && !given.has(x));
     if (!c) break;
     given.add(c);
@@ -31,8 +32,9 @@ export function frozenGifts(snowboys: readonly (SnowboyOp & { who: Who })[], who
   return out;
 }
 
-/** The Frozen piece `who`'s perfect snowboy `op` gives (frozenGifts with it on the record), or null. */
-export function frozenOn(snowboys: readonly (SnowboyOp & { who: Who })[], who: Who, owned: ReadonlySet<string>, op: SnowboyOp): string | null {
+/** The Frozen piece `who`'s perfect snowboy `op` gives (frozenGifts with it on the record), or null; `shared` (from
+ *  SHARED_FROM): the island's next, whoever built the ones before (`owned` the island's). */
+export function frozenOn(snowboys: readonly (SnowboyOp & { who: Who })[], who: Who, owned: ReadonlySet<string>, op: SnowboyOp, shared = false): string | null {
   const at = dateMs(op.d) - ZONE_OFFSET_MS;
-  return frozenGifts([...snowboys, { ...op, who }], who, owned).find(([, t]) => t === at)?.[0] ?? null;
+  return frozenGifts([...snowboys, { ...op, who }], shared ? null : who, owned).find(([, t]) => t === at)?.[0] ?? null;
 }

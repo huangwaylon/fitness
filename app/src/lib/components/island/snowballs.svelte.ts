@@ -18,7 +18,8 @@ import { SNOWFLAKE, buildGift, snowboyId, snowboyStage } from '#lib/contract/sno
 import { week } from '#lib/store/week.svelte.ts';
 import { recordGoods, sendSnowboy } from '#lib/store/actions.ts';
 import { frozenOn } from '../tent/frozen.ts';
-import { shopView } from '#lib/model/shop.ts';
+import { islandBuys, shopView } from '#lib/model/shop.ts';
+import { sharedOn } from '#lib/contract/owned.ts';
 import { BALL_KEY as KEY, BALL_U as MODEL_U, useSnowboys } from './snowboys.svelte.ts';
 import type { SaySpeaker } from '#lib/world/say.ts';
 import { mdOf, snowGround } from '#lib/ui-state/season.ts';
@@ -182,7 +183,9 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
       const me = shared.me, m = week.model;
       const rows = m?.state.snowboys ?? [], mine = rows.filter((r) => r.who === me).length;
       const op = { id: snowboyId(date), d: date, ...s };
-      const piece = s.perfect && me && m ? frozenOn(rows, me, new Set(shopView(m.state, me).owned), op) : null;
+      // (from SHARED_FROM the island's next piece, whoever built the ones before: contract/owned.ts)
+      const isl = sharedOn(date);
+      const piece = s.perfect && me && m ? frozenOn(rows, me, new Set(isl ? islandBuys(m.state).keys() : shopView(m.state, me).owned), op, isl) : null;
       sendSnowboy(op);
       const gift = buildGift(s.perfect, mine) && !!me && shared.share({ kind: 'pick', id: `sf:${me}:b`, what: SNOWFLAKE, at: s.at }).fresh;
       if (gift) recordGoods(SNOWFLAKE, `pick:sf:${me}:b`);

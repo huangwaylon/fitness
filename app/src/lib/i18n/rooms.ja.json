@@ -345,6 +345,7 @@
   "shop.boughtStarts": "苗{n}個を買いました",
   "shop.startsOne": "{name} ×{n}",
   "shop.startsMany": "苗{n}個",
+  "shop.allOwned": "島の家具はすべてそろっています",
   "shop.soldOut": "売り切れです。島の家具はすべてそろっています",
   "shop.buyHint": "欲しいものを選んでください",
   "shop.buy": "買う",

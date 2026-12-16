@@ -116,3 +116,20 @@ export function shopView(s: ShopState, who: Who): ShopView {
   views[who] = view;
   return view;
 }
+
+const islandMemo = new WeakMap<object, Map<string, number>>();
+/** The island's bought pieces (from contract/stock.ts SHARED_FROM the pieces are everyone's): A's, B's and the guest's
+ *  buys merged, each piece's first time (epoch ms). Memoised per state. */
+export function islandBuys(s: ShopState): ReadonlyMap<string, number> {
+  const hit = islandMemo.get(s);
+  if (hit) return hit;
+  const out = new Map<string, number>();
+  for (const who of ['A', 'B', 'G'] as const) {
+    for (const [c, at] of shopView(s, who).ownedAt) {
+      const was = out.get(c);
+      if (was === undefined || at < was) out.set(c, at);
+    }
+  }
+  islandMemo.set(s, out);
+  return out;
+}
