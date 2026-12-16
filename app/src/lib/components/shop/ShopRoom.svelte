@@ -37,7 +37,7 @@
   import { url3d } from '../villager3d/manifest.ts';
   import type { WeekView, Who } from '#lib/types.ts';
   import { buyPrice } from '#lib/contract/stock.ts';
-  import { buyPiece, buyRefusal, ownedOf, stockAt } from './stock.ts';
+  import { buyPiece, buyRefusal, islandComplete, ownedOf, stockAt } from './stock.ts';
   import { shopView } from '#lib/model/shop.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
@@ -109,6 +109,7 @@
   const shop = $derived(week.model ? { ...shopView(week.model.state, me), owned: [...ownedOf(week.model.state, me, week.model.now)] as readonly string[] } : { pocket: new Map<string, number>(), shells: 0, owned: [] as readonly string[], games: new Set<string>(), ownedAt: new Map<string, number>() });
   // (as of the day's start: a find or a buy today leaves it as it was)
   const stock = $derived(week.model ? stockAt(week.model.state, week.model.now, me) : []);
+  const complete = $derived(!!week.model && islandComplete(week.model.state, me, week.model.now));
 
   const goOut = () => send({ kind: 'tent', in: false });
 
@@ -418,7 +419,7 @@
   {:else}
     <!-- a real paper sheet over the room (modal: ‹ しま and the room inert under it; ✕, Esc, the backdrop close it) -->
     <Sheet open bare cream name="shop.counter" label={t('shop.title')} onclose={closePanel}>
-      <Counter {shop} {stock} bind:tab bind:pick {why} buy={buyPicked} onclose={closePanel} />
+      <Counter {shop} {stock} {complete} bind:tab bind:pick {why} buy={buyPicked} onclose={closePanel} />
     </Sheet>
   {/if}
 </RoomShell>

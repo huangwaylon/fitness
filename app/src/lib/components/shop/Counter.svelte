@@ -51,6 +51,8 @@
   interface Props {
     shop: ShopView;
     stock: readonly string[];
+    /** The island has every piece sold (stock.ts islandComplete): the line over the day's 24. */
+    complete?: boolean;
     tab: Tab;
     /** かう's piece picked (the room's card's too). */
     pick: string | null;
@@ -60,7 +62,7 @@
     buy: () => void;
     onclose: () => void;
   }
-  let { shop, stock, tab = $bindable(), pick = $bindable(), why, buy, onclose }: Props = $props();
+  let { shop, stock, complete = false, tab = $bindable(), pick = $bindable(), why, buy, onclose }: Props = $props();
 
   /** A tally key's name (the pocket's table: the ずかん's names; a start's the list's own kanji, 「トマトの苗」). */
   const speciesName = (k: string) => {
@@ -348,8 +350,8 @@
           {@render allBtn('buy', !buyPlan.items.length)}
         </div>
         {#if stock.length}
-          <!-- (everything had: the day's pieces still shown, marked had: stock.ts ownedOf, contract/stock.ts pad) -->
-          {#if !left}<p class="all-owned" data-shop-all-owned><Phrases text={t('shop.allOwned')} /></p>{/if}
+          <!-- (the island has every piece sold: the day's 24 still shown, each had: stock.ts islandComplete, contract/stock.ts pad) -->
+          {#if complete}<p class="all-owned" data-shop-all-owned><Phrases text={t('shop.allOwned')} /></p>{/if}
           <ul class="grid" data-shop-stock>
             {#each stock as code (code)}
               {@const owned = shop.owned.includes(code)}

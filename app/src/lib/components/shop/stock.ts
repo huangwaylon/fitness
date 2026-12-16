@@ -5,6 +5,7 @@
 // the phones agree all day; a piece bought or found mid-day shows as had from then on. And a buy from it, one or
 // 全部買う's (here, not in store/actions.ts: the buy prices stay out of the first load).
 import { buyPrice, stockOf, type UnitOf } from '#lib/contract/stock.ts';
+import { BUY } from '#lib/contract/buyPrices.ts';
 import { sharedOn } from '#lib/contract/owned.ts';
 import { localDateAt, ZONE_OFFSET_MS, dateMs } from '#lib/time/dates.ts';
 import type { State } from '#lib/model/state.ts';
@@ -32,7 +33,7 @@ export const freePieces = (): ReadonlySet<string> => (free ??= new Set([...START
 
 /** The island's pieces and when each was first had (epoch ms): the ずかん's finds, everyone's buys (model/shop.ts
  *  islandBuys), our own gifts (items.ts GIFTS) and the perfect snowboys' Frozen pieces, anyone's (tent/frozen.ts),
- *  before day `before`. */
+ *  before day `before` (dealt against what was had by its start: a buy that day never re-deals them, nor the stock). */
 export function islandOwnedAt(s: StockState, before?: LocalDate): Map<string, number> {
   const out = new Map<string, number>(islandBuys(s));
   const had = (c: string, at: number) => {
@@ -45,7 +46,8 @@ export function islandOwnedAt(s: StockState, before?: LocalDate): Map<string, nu
     if (c) had(c, f.at);
   }
   for (const [c, at] of GIFTS) had(c, at);
-  for (const [c, at] of frozenGifts(s.snowboys, null, new Set(out.keys()), before)) had(c, at);
+  const cut = before ? dateMs(before) - ZONE_OFFSET_MS : Infinity;
+  for (const [c, at] of frozenGifts(s.snowboys, null, new Set([...out].flatMap(([k, t]) => (t < cut ? [k] : []))), before)) had(c, at);
   return out;
 }
 
@@ -56,6 +58,14 @@ export function ownedOf(s: StockState, me: Who, now: number): ReadonlySet<string
   const out = new Set(islandOwnedAt(s).keys());
   for (const c of freePieces()) out.add(c);
   return out;
+}
+
+/** Whether the island has every piece the shop sells (from SHARED_FROM; the free pieces aside): かう's
+ *  「島の家具はすべてそろっています」 over the day's 24, all 持っている. Never before SHARED_FROM (its 売り切れ is a stock's). */
+export function islandComplete(s: StockState, me: Who, now: number): boolean {
+  if (!sharedOn(localDateAt(now))) return false;
+  const had = ownedOf(s, me, now);
+  return Object.keys(BUY).every((c) => had.has(c));
 }
 
 /** The room codes `who` could place before `start` (epoch ms, a Tokyo day's start); from SHARED_FROM the island's

@@ -475,19 +475,19 @@ function acked(p: Pending, r: Reply | null): r is Reply {
 /** The page is going: the unacked batches, oldest first, all at once while their bodies fit KEEPALIVE_MAX and the page's keepalive budget (one at a
  *  time, an update reload's several sessions left batches that never went: log.drop pending). True when all went. */
 async function sendAll(key: string): Promise<boolean> {
-  // (the page's keepalive budget as it is now: the write queue's leave may hold some; ASCII bodies, characters = bytes)
-  const most = Math.min(KEEPALIVE_MAX, keepaliveLeft());
+  // (the page's keepalive budget as it is now, in bytes: the write queue's leave may hold some; a body's UTF-8)
+  const most = Math.min(KEEPALIVE_MAX, keepaliveLeft()), utf8 = new TextEncoder();
   let size = 0;
-  const go: { p: Pending; body: string }[] = [];
+  const go: { p: Pending; body: string; n: number }[] = [];
   for (const p of st.pending) {
-    const body = JSON.stringify({ v: LOG_V, key, b: p.b, s: p.s, build: p.build, os: p.os, es: p.es } satisfies LogBatch);
-    if (size + body.length > most) break;
-    size += body.length;
-    go.push({ p, body });
+    const body = JSON.stringify({ v: LOG_V, key, b: p.b, s: p.s, build: p.build, os: p.os, es: p.es } satisfies LogBatch), n = utf8.encode(body).length;
+    if (size + n > most) break;
+    size += n;
+    go.push({ p, body, n });
   }
-  await Promise.all(go.map(async ({ p, body }) => {
+  await Promise.all(go.map(async ({ p, body, n }) => {
     let r: Reply | null = null;
-    const give = keepaliveHold(body.length);
+    const give = keepaliveHold(n);
     try {
       const res = await env.fetch(env.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: true, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
       r = res.ok ? ((await res.json()) as Reply) : null;

@@ -7,7 +7,7 @@ import type { State } from '#lib/model/state.ts';
 import { ITEMS } from '../tent/items.ts';
 import { FROZEN } from '../tent/frozen.ts';
 import { snowboyId } from '#lib/contract/snow.ts';
-import { HOLD_MIN_MS, HOLD_MS, MAX_STARTS, buyAllOf, foundBefore, freePieces, islandOwnedAt, ownedOf, type StockState, holdDelay, packOf, shortBy, startsFill, startsFirst, stockAt } from './stock.ts';
+import { HOLD_MIN_MS, HOLD_MS, MAX_STARTS, buyAllOf, foundBefore, freePieces, islandComplete, islandOwnedAt, ownedOf, type StockState, holdDelay, packOf, shortBy, startsFill, startsFirst, stockAt } from './stock.ts';
 import { SHARED_FROM } from '#lib/contract/owned.ts';
 
 const at = (iso: string) => Date.parse(iso);
@@ -119,6 +119,24 @@ describe('かう’s stock from SHARED_FROM: the island’s pieces (the user, 12
     const sb = (d: string, who: 'A' | 'B') => ({ id: snowboyId(d), d, at: [100, 100] as [number, number], b: 100, h: 90, perfect: true, who });
     const s = { ...st({ finds: [], shop: [] }), snowboys: [sb(addDays(DAY, -2), 'A'), sb(addDays(DAY, -1), 'B')] };
     expect([...islandOwnedAt(s, DAY).keys()].filter((c) => FROZEN.includes(c))).toEqual([FROZEN[0], FROZEN[1]]);
+  });
+
+  it('「すべてそろっています」 only when the island has every piece sold, not when today’s 24 are bought (T-01)', () => {
+    const day24 = stockAt(st({ finds: [], shop: [] }), NOON, 'A');
+    const boughtOut = st({ finds: [], shop: day24.map((c) => buyOn(c, NOON, 'A')) });
+    expect(day24.every((c) => ownedOf(boughtOut, 'A', NOON + 1).has(c))).toBe(true);
+    expect(islandComplete(boughtOut, 'A', NOON + 1)).toBe(false);
+    const all = st({ finds: [], shop: Object.keys(BUY).map((c) => buyOn(c, S0 - 1, 'B')) });
+    expect(islandComplete(all, 'G', NOON)).toBe(true);
+    expect(islandComplete(st({ finds: [], shop: [] }), 'A', at('2026-11-09T12:00:00+09:00'))).toBe(false);
+  });
+
+  it('a buy that day never re-deals the Frozen pieces nor the day’s stock (T-02)', () => {
+    const sb = (d: string, who: 'A' | 'B') => ({ id: snowboyId(d), d, at: [100, 100] as [number, number], b: 100, h: 90, perfect: true, who });
+    const base = { ...st({ finds: [], shop: [] }), snowboys: [sb(addDays(DAY, -1), 'A')] };
+    const bought = { ...base, shop: [buyOn(FROZEN[0], NOON, 'B')] };
+    expect(foundBefore(bought, S0, 'A')).toEqual(foundBefore(base, S0, 'A'));
+    expect(stockAt(bought, NOON + 1, 'A')).toEqual(stockAt(base, NOON, 'A'));
   });
 
   it('the day before SHARED_FROM keeps each person’s own stock', () => {

@@ -33,6 +33,8 @@ export function idbConn(name: string, version: number, upgrade: (d: IDBDatabase)
         r.onupgradeneeded = () => upgrade(r.result);
         r.onsuccess = () => {
           const d = r.result;
+          // (a blocked open answered null already: its late connection closed, never kept beside the next one)
+          if (db !== p) return d.close();
           d.onversionchange = () => (d.close(), drop(d));
           d.onclose = () => drop(d);
           cur = d;

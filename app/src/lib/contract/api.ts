@@ -180,8 +180,8 @@ export type SnapshotReply = { ok: true; me: Who; now: string; rev: string; rows:
 export const movesWallet = (type: string): boolean => (['tally', 'tally_back', 'farm', 'sell', 'buy', 'buy_starts', 'sg_reward'] as readonly string[]).includes(type);
 
 /** A paged `snapshot` (docs/backend.md#api): `page` rows at most a reply, the next page asked for with the
- *  reply's `next` as `after` (the same `since`) until a reply has none. A request without `page` gets every row at once,
- *  as before. @public (relay/src/store.ts, sync/cache.ts) */
+ *  reply's `next` as `after` (the same `since`) until a reply has none. A request without `page` gets one page of
+ *  SNAPSHOT_PAGE_MAX. @public (relay/src/store.ts, sync/cache.ts) */
 export const SNAPSHOT_PAGE = 4000;
 /** The most rows a page may ask for. @public (relay/src/store.ts) */
 export const SNAPSHOT_PAGE_MAX = 10_000;

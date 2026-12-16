@@ -41,10 +41,13 @@ const V = 1;
 
 let factory: IDBFactory | null = typeof indexedDB !== 'undefined' ? indexedDB : null;
 let db: Promise<IDBDatabase | null> | null = null;
+/** The connection `db` resolved to (null: none yet, or let go). */
+let cur: IDBDatabase | null = null;
 /** Tests: another IndexedDB (fake-indexeddb), or none. */
 export function configureOffline(idb: IDBFactory | null): void {
   factory = idb;
   db = null;
+  cur = null;
   asks = new Map();
 }
 function open(): Promise<IDBDatabase | null> {
@@ -59,8 +62,10 @@ function open(): Promise<IDBDatabase | null> {
       };
       r.onsuccess = () => {
         const d = r.result;
-        // (a newer page's version, or the browser closing it: the next ask opens it again)
-        const drop = () => void (db = null);
+        // (a newer page's version, or the browser closing it: the next ask opens it again; a connection already let go,
+        // one txn() opened again over, its late close never drops the new one)
+        cur = d;
+        const drop = () => void (cur === d && ((cur = null), (db = null)));
         d.onversionchange = () => (d.close(), drop());
         d.onclose = drop;
         ok(d);
@@ -89,7 +94,7 @@ async function txn(stores: string | string[], mode: IDBTransactionMode, retried 
     return d.transaction(stores, mode);
   } catch (e) {
     if (retried || !deadConnection(e)) throw e;
-    if (db && (await db) === d) db = null;
+    if (cur === d) (cur = null), (db = null);
     return txn(stores, mode, true);
   }
 }
