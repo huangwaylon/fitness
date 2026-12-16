@@ -82,9 +82,12 @@ describe('IndexedDB cache', () => {
     readEarly(counting);
     configureCache({ indexedDB: counting }); // (drops a read begun before it: a test's page load)
     expect(opens).toBe(1);
+    delete (globalThis as { __islandIdb?: number }).__islandIdb;
     readEarly(counting);
     expect((await loadCache())?.rows).toEqual(rows());
     expect(opens).toBe(2); // the early read's open only (configureCache closed the first)
+    // (its own time for perf.boot `idb`: ui-state/launchSw.ts)
+    expect((globalThis as { __islandIdb?: number }).__islandIdb).toBeGreaterThanOrEqual(0);
     reply = () => ({ ok: true, me: 'A', rev: 'r1', now: '2026-11-02T06:00:00.000Z', rows: rows(2) });
     expect((await refreshSnapshot()).ok).toBe(true);
     expect(opens).toBe(2); // the save went over the early read's connection

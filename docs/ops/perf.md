@@ -55,7 +55,8 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   scripts/serve-build.ts <port>` (`THROTTLE=4` for Chromium); phone-like: `npm run ios:check -- --boots 8 --url
   'http://127.0.0.1:<port>/?demo&checks=0'`.
 - **The phones**: `npm run logs -- report` in `relay/` (`perf.boot`'s `pre`, `swNet`, `swRoom`, `lateA`/`lateF`,
-  `swi`, `chunkEnd`; `perf.sheet`; `app.show`).
+  `swi`, `chunkEnd`, `idb` the record cache's early read; `perf.sheet`; `app.show`). That read's size isn't the cost:
+  9k rows add ~5 ms over 3 to `data` on a Mac's WebKit (12-16), so no cache format change (raw or JSON) pays.
 - **Sheets**: perf-sheets.ts at the `probes` git tag. **The relay**: `npm run latency` (~20 ms from Tokyo), `npm run
   smoke`. The record's size: [backend](../backend.md#the-record) "Snapshot size".
 - Launch at scale (on demand, never asserts): `LAUNCH_SCALE=1 SCALE=3 ZZ_OUT=/tmp/x.jsonl npx playwright test zz-scale-probe --project webkit --workers 1`: a first launch and good/LTE/lie-fi relaunches on a record SCALE× the live one (scripts/scale-rows.ts), a JSON line each; its proxy is HTTP/1.1, so LTE first launches read slow.

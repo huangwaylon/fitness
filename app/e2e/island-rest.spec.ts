@@ -38,3 +38,30 @@ test('at rest the island draws a steady 30 while anything moves; under a sheet a
   });
   expect(await rate(page)).toBe(0);
 });
+
+// The aurora's curtains and the fog's banks (Weather.svelte): held and stepped in the island's frames (clouds.ts
+// holdMover), not free CSS animations at the display's rate; still moving, so the island keeps its 30 for them.
+for (const [what, q, sel] of [
+  ['an aurora night', 'date=2027-01-12T21:00&weather=aurora', '.aurora i'],
+  ['a fog morning', 'date=2026-11-05T07:20&weather=fog', '.fog .bank']
+] as const)
+  test(`${what}: its loops held in the island's frames, moving at its 30`, async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-16T03:00:00Z') });
+    await page.goto(`?demo&render=none&${q}`);
+    await islandUp(page);
+    await expect(page.locator(sel).first()).toBeAttached();
+    await page.clock.pauseAt(new Date('2026-12-16T03:05:00Z'));
+    await page.clock.runFor(2500);
+    /** Its loops: how many, how many run free, and their time now. */
+    const loops = () => page.evaluate((s) => {
+      const a = [...document.querySelectorAll(s)].flatMap((e) => e.getAnimations());
+      return { n: a.length, free: a.filter((x) => x.playState === 'running').length, t: a.map((x) => Number(x.currentTime)) };
+    }, sel);
+    const before = await loops();
+    expect(before.n).toBe(sel === '.aurora i' ? 3 : 2);
+    expect(before.free).toBe(0);
+    expect(await rate(page)).toBeGreaterThan(26);
+    // (moved with the island's frames: 2 s on)
+    const after = await loops();
+    expect(after.t.every((t, i) => t - before.t[i] >= 1900)).toBe(true);
+  });

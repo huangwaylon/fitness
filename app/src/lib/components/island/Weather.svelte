@@ -8,13 +8,15 @@
   // `stage` (inside the stage, the whole viewport, fixed while the island scrolls under it: over the time-of-day tint
   // and every world thing, under the scenery taps and every control): the wet day's darker tint over the ground (from
   // the horizon down), heavy snow's haze over the far ground and the morning fog (a haze and two drifting banks), over
-  // sky and ground. Screen space, never bent by the log. Transform and opacity only; paused with the scene (data-paused / data-covered). Nothing to tap.
+  // sky and ground. Screen space, never bent by the log. Transform and opacity only; the aurora's and the fog's loops held and stepped
+  // in the island's frames (clouds.ts holdMover: no free 60 Hz animation, still under a sheet). Nothing to tap.
   // The rain and the snow are the 3D island's, in the world (world3d/precip.ts), with the same fade.
   // A change of sky while the island is on screen (the real weather's hour turning) fades: the grey sky and its tint
   // come in and go out over a minute (a CSS opacity transition, nothing per frame); from one grey sky to another the
   // layers change at once. The sky the page opens to is there at once.
   import { weather } from './weatherNow.svelte.ts';
   import { minuteNow } from '#lib/time/clock.ts';
+  import { holdMover } from './clouds.ts';
 
   /** `skyH`: the sky's height (px), on the sky's own boxes (Sky.svelte's `h`), and where the wet tint fades out. */
   let { where, skyH = 0 }: { where: 'sky' | 'stage'; skyH?: number } = $props();
@@ -70,7 +72,7 @@
 
 {#if where === 'sky'}
   {#if weather.aurora}
-    <div class="aurora" aria-hidden="true" style:--sky-h="{skyH}px"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+    <div class="aurora" aria-hidden="true" style:--sky-h="{skyH}px"><i class="a1" {@attach holdMover}></i><i class="a2" {@attach holdMover}></i><i class="a3" {@attach holdMover}></i></div>
   {/if}
   {#if weather.rainbow}
     <svg class="rainbow" viewBox="0 0 200 100" preserveAspectRatio="xMidYMax meet" style:opacity={bow} style:--sky-h="{skyH}px" aria-hidden="true" data-rainbow={weather.rainbow}>
@@ -87,7 +89,7 @@
   {/if}
   {#if sky === 'heavy-snow'}<div class="haze" class:fading aria-hidden="true" style:opacity={level}></div>{/if}
   {#if weather.fog}
-    <div class="fog" aria-hidden="true"><i class="bank b1"></i><i class="bank b2"></i></div>
+    <div class="fog" aria-hidden="true"><i class="bank b1" {@attach holdMover}></i><i class="bank b2" {@attach holdMover}></i></div>
   {/if}
 {/if}
 
@@ -152,6 +154,4 @@
   .b2 { right: -25%; top: 30%; animation-duration: 52s; animation-delay: -20s; }
   @keyframes drift { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
 
-  :global(.if-scene[data-paused]) :is(.bank, .aurora i),
-  :global(.if-scene[data-covered]) :is(.bank, .aurora i) { animation-play-state: paused; }
 </style>

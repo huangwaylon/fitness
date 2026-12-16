@@ -997,8 +997,9 @@
       }
       const hz = e.horizon();
       if (!(Math.abs(hz - horizonWas) <= 0.5)) onhorizon((horizonWas = hz));
-      // (the sky's clouds behind the canvas and the island's CSS loops step in its frames: island/clouds.ts)
-      stepHeld(t);
+      // (the sky's clouds behind the canvas and the island's CSS loops step in its frames: island/clouds.ts; the
+      // aurora's and the fog's keep the ambient rate)
+      const heldMoves = stepHeld(t);
       const more = world.step(t);
       const camMoved = e.rev() !== revWas;
       revWas = e.rev();
@@ -1028,8 +1029,8 @@
       // a still villager's next blink: one frame then (not the ambient rate's for as long as it stands still)
       e.wake(vilWake);
       // the ambience (the ambient rate): a slow move, the season's fall, the stream's floats, an emitter, a gym
-      // piece's loop or a card's breathing, the balloon drifting over, someone walking off screen
-      return more || moving || fl || falling || ambient3.kind || amb3.floatsOn() || emitting || vilAmbient || b3?.shown() ? 'ambient' : false;
+      // piece's loop or a card's breathing, the balloon drifting over, someone walking off screen, the aurora or the fog
+      return more || moving || fl || falling || heldMoves || ambient3.kind || amb3.floatsOn() || emitting || vilAmbient || b3?.shown() ? 'ambient' : false;
     });
     // the island's reactions (fx3d): the e2e's log of them (__world3d.fxLog)
     fxFired = testHooks() ? fxLog() : null;

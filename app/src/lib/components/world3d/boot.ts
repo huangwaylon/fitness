@@ -80,6 +80,8 @@ export interface BootReport {
    *  of the app's files begun before the mount arrived (`chunkEnd`, ms) of `chunkN` (ui-state/launchSw.ts). */
   swi?: 'inst' | 'wait' | 'found';
   swiMs?: number;
+  /** The record cache's early read: its open asked → its store read whole (ms; sync/cacheEarly.ts). */
+  idb?: number;
   chunkEnd?: number;
   chunkN?: number;
   /** The KTX2 textures transcoded by the report (ktx2.ts ktx2Stats.made: not read back from the texture cache). */

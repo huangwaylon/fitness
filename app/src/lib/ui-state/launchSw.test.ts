@@ -3,7 +3,7 @@ import { cleanData } from '#lib/contract/log.ts';
 import { watchLaunchSw } from '#lib/sync/cacheEarly.ts';
 import { launchSw } from './launchSw.ts';
 
-const resetLaunchSw = () => void delete (globalThis as { __islandSw?: unknown }).__islandSw;
+const resetLaunchSw = () => void (delete (globalThis as { __islandSw?: unknown }).__islandSw, delete (globalThis as { __islandIdb?: unknown }).__islandIdb);
 
 /** A registration as getRegistration gives it: its workers, and its updatefound listener to fire. */
 function reg(over: { installing?: object; waiting?: object } = {}) {
@@ -39,6 +39,14 @@ describe('launchSw (perf.boot swi, chunkEnd)', () => {
     const r = launchSw(0, []);
     expect(r.swi).toBe('found');
     expect(r.swiMs).toBeGreaterThanOrEqual(0);
+    expect(cleanData('perf.boot', r)).toEqual(r);
+  });
+
+  it("the record cache's early read (perf.boot idb): its ms when it finished, nothing when it didn't", () => {
+    expect(launchSw(300, [])).toEqual({});
+    (globalThis as { __islandIdb?: number }).__islandIdb = 27;
+    const r = launchSw(300, []);
+    expect(r).toEqual({ idb: 27 });
     expect(cleanData('perf.boot', r)).toEqual(r);
   });
 
