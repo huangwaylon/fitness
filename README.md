@@ -13,7 +13,7 @@ and two booking bots. A Japanese-first PWA on Cloudflare Pages with a Cloudflare
    `npx playwright install webkit` in `app/`; Xcode's iOS Simulator for `npm run ios:check`.
 3. Keys from the password manager into the files below; `app/.env` from `.env.example` for a dev build on the relay.
 4. Read [architecture.md](docs/architecture.md), [design.md](docs/design.md) "Product" and
-   [decisions.md](docs/decisions.md), then the doc for your area. Before a push: `cd app && npm run verify`.
+   [decisions.md](docs/decisions.md), then your area's doc. The pre-push hook runs the checks; `npm run verify` by hand.
 
 ## Run and test
 ```sh

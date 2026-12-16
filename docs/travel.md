@@ -17,11 +17,11 @@ data, the relay's part and the map.
 ### Data shape
 [`types.ts`](../app/src/lib/travel/types.ts). Guide text `{ja?, en?}` (the reader's locale, else the other); chrome in
 `i18n/travel.{ja,en}.json`. Tokens (`travel/tokens.ts`): `{km:}`, `{m:}`, `{c:}` follow the device's units; `{p:key}` is
-a private value. Each trip's dates and `tz` drive "today"; `dayColors` one a day.
+a private value. Each trip's dates and `tz` drive "today"; `dayColors`, one a day.
 
 ### Rows
-Each day row has a `kind` (`RowKind`): `stop`, `stay` (`booked`: else 「未予約」), `leg` (`go` gives the way and minutes
-where no routed `Leg` does), `event`, `flight`, `sun`. A note never repeats a leg's minutes or km (`LEG_ECHO`); a
+A day row's `kind` (`RowKind`): `stop`, `stay` (not `booked`: 「未予約」), `leg` (`go` gives the way and minutes where no
+routed `Leg` does), `event`, `flight`, `sun`. A note never repeats a leg's minutes or km (`LEG_ECHO` in the test); a
 gloss follows 「 — 」 (`itinerary.ts DASH`).
 
 ## Itinerary
@@ -42,35 +42,35 @@ List the keys with `node scripts/record.ts dump` (filter `trip_note`); set a not
 ## Packing list (relay)
 Contract `contract/pack.ts` (relay and phones); store `components/travel/packing.svelte.ts`; rows `pack`, `pack_chk`,
 `pack_reset` ([backend](backend.md#events)). The trip's `packing` seeds until an op touches an id; a set replaces an
-id's state, `rm` hides it for good; latest `at`, then G > B > A. `ord` fractional (`ordBetween`); seeds only append. A
-tick holds when a person's latest `pack_chk` is `v: 1` after their `pack_reset`. Caps: 300 items, 300 ticks a person.
+id's state, `rm` hides it for good; latest `at`, then G > B > A. `ord` is fractional (`ordBetween`); seeds only append.
+A tick holds when a person's latest `pack_chk` is `v: 1` after their `pack_reset`. Caps: 300 items, 300 ticks a person.
 
 ## Maps
-`components/travel/whole/`: `AllDaysMap.svelte` (one map a trip page, kept while hidden; the viewer's too), lazy `engine.ts`,
-`style.ts`, `logic.ts`; shared core in `components/map/` ([design](design.md#maps)). Tiles: `BASEMAP`
+`components/travel/whole/`: `AllDaysMap.svelte` (one map a trip page, kept while hidden; the viewer's too), lazy
+`engine.ts`, `style.ts`, `logic.ts`; shared core in `components/map/` ([design](design.md#maps)). Tiles: `BASEMAP`
 (OpenFreeMap), the only map third party (CSP). Overlays: legs in the day's colour, stops (others faded), Okinawa's
-candidates, saved places within 2 km of the day's path (never in the viewer). States (`data-mode`): loading, ready, offline,
-failed, lost. Locate: permission on the first tap; over 50 km from every stop the map stays on the route.
+candidates (campsites, nature, food), saved places within 2 km of the day's path (never in the viewer). States
+(`data-mode`): loading, ready, offline, failed, lost. Locate asks permission on the first tap; over 50 km from every
+stop the map stays on the route.
 
 ## Photos
 `static/travel/<trip>/`: WebP ≤ 720 px, lazy; a failed one is the paper placeholder (`ui/photoFallback.ts`).
 
 ## Sharing
 A 共有 link shows the **whole trips page** read-only without a key ([the friends' viewer](sharing.md#the-viewer)) until
-it expires or is turned off; made and managed on the 共有 page (the list's share disc,
-[sharing](sharing.md#the-共有-page)). Shown: guides, packing (no ticks), non-private note values; never `{p:}` values
-or who packed what. The relay builds it (`sharedTrips`, ≤ 200 KB, `redactPrivate`, fail closed).
+it expires or is turned off; made on the 共有 page ([sharing](sharing.md#the-共有-page)). Shown: guides, packing (no
+ticks), non-private note values; never `{p:}` values or who packed what. The relay builds it (`sharedTrips`, ≤ 200 KB,
+`redactPrivate`, fail closed).
 
 ### The relay's part
 `relay/src/share.ts`, own tables `share`, `share_visit` (500 a link, trimmed every 50th), `share_seen` (daily-salted
-hashes); its API, reads and limits: [sharing](sharing.md#the-visitors-reads). A visit keeps its minute, device class,
+hashes); API, reads and limits: [sharing](sharing.md#the-visitors-reads). A visit keeps its minute, device class,
 country and hash; no IP, UA or cookie. The 03:00 cron deletes links 90 days after they end.
 
 ## Offline
-Caches: [backend](backend.md#service-worker); plan `lib/offline/plan.ts` (≤ 3,000 tiles and 50 MB an area), saved from
-⚙ 設定 › オフライン地図; past 30 days 更新 (each tile replaced in place, its build on it: one cut short keeps the old ones serving).
-The trash (there and on a trail's map) deletes at once with 取り消す (`components/offline/forget.ts`: the tiles kept till the banner
-ends or the page hides; a gone area's is only forgotten, no banner).
+Caches: [backend](backend.md#service-worker). Plan `lib/offline/plan.ts` (≤ 3,000 tiles and 50 MB an area), saved
+from ⚙ 設定 › オフライン地図; past 30 days 更新 replaces each tile in place (a cut-short run keeps the old ones serving).
+The trash (there and on a trail's map) deletes at once with 取り消す (`components/offline/forget.ts`).
 
 ## Open
 - Unchecked on a real iPhone: `text-wrap: pretty`, offline maps on Metal, 日程's lazy days on a fast flick.

@@ -1,18 +1,21 @@
 # Runbook
 
-How to operate the relay (`relay/`, a Worker on the Free plan: deploy §8, the record §9, the log §11) and the app (a
-static PWA on Cloudflare Pages, https://island-fund.pages.dev/): scheduled work, deploys, keys, backups, recovery. How
-it works: [backend.md](../backend.md). Code cites these sections by number: renumber them together.
+Operating the relay (`relay/`, a Worker on the Free plan) and the app (a static PWA on Cloudflare Pages,
+https://island-fund.pages.dev/): scheduled work, deploys, keys, backups, recovery. How it works:
+[backend.md](../backend.md). Code cites these sections by number: renumber them together.
+
+Always: never print a key or token (keys come from `~/.config/island-fund/keys`, never a shared command line); try a
+change on the test relay (`--test`, `deploy:test`, `.smoke-keys`) before production; never decrypt a backup on mbp3.
 
 ## 0. Scheduled work
 Alerts: one issue per area, `Ops: <area>: <why>` (`.github/scripts/ops-issue.sh`), closed when healthy. its-bot
-dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron must be here; [brackets]: its name in
-ボット → Jobs ([bots.md](../bots.md) "Jobs").
+dispatches the workflows (`dispatch.ts`); their schedules are the backstop.
+Every cron must be here; [brackets]: its name in ボット → Jobs ([bots.md](../bots.md) "Jobs").
 
 | Job | Cron (UTC) | Fired by (JST) | Does | Alert → label |
 |---|---|---|---|---|
 | relay tick [Server timer] | `15,45 * * * *` | Cloudflare | weather, wet days, place categories, catch-up | `relay_cron_stale` → `alert` |
-| relay nightly [Nightly cleanup, Backup] | `0 18 * * *` | Cloudflare, 03:00 | `relay/src/nightly.ts`; the backup (§6); the dead-man's switch (`deadman.ts`) | `nightlyH`, `backupH` > 30 h → `alert`; `/health/log` unread 3 h → `Ops: alerting:` ([who watches](observability.md#the-alert); the App needs `issues: write`) |
+| relay nightly [Nightly cleanup, Backup] | `0 18 * * *` | Cloudflare, 03:00 | `relay/src/nightly.ts`; the backup (§6); the dead-man's switch (`deadman.ts`) | `nightlyH`, `backupH` > 30 h → `alert`; `/health/log` unread 3 h → `Ops: alerting:` ([who watches](observability.md#the-alert)) |
 | its-bot [Job trigger] | `*/5 * * * *` | Cloudflare | ITS watchdog; dispatches | `dispatch_stopped` → `alert`; `dispatch_failed` → `its-alert` |
 | gym-bot | `7 * * * *` | Cloudflare | re-arms its alarm | `verdict_*`, `checks_stale` → `gym-alert` |
 | health.yml [Server check] | `17 * * * *` | its-bot :15/:45 | §2; gym-bot's /status | `relay_down`, `site_down`, `log_down`, the log's → `alert` |
@@ -20,30 +23,31 @@ dispatches the workflows (`dispatch.ts`); schedules are the backstop. Every cron
 | its-runner.yml | `7,37 * * * *` | schedule; 開始, the watchdog | the booker | its-health's |
 | places-pull.yml [Google Maps sync] | `23,53 * * * *` | its-bot :15/:45 | §9 the list | failed twice → `places-alert`; `placesH` ≥ 3 → `alert` |
 | places-details.yml [Place hours] | `41 19 * * *` | its-bot 03:30 | the details | failed, none in 48 h → `places-alert` |
-| e2e-flake-hunt.yml [Flaky-test hunt] | `30 19 * * *` | its-bot 04:30 | testing.md "CI" | failures, `hunt_broken` → `flake` |
-| e2e-webkit.yml [WebKit test run] | `0 22,10 * * *` | its-bot 07:00, 19:00 | testing.md "CI" (the WebKit tier, macOS) | failed both tries, `tier_broken` → `flake` |
+| e2e-flake-hunt.yml [Flaky-test hunt] | `30 19 * * *` | its-bot 04:30 (skips after a run in 20 h) | testing.md "CI" | failures, `hunt_broken` → `flake` |
+| e2e-webkit.yml [WebKit test run] | `0 22,10 * * *` | its-bot 07:00, 19:00 (skips after a run in 11 h) | testing.md "CI" (macOS WebKit) | failed both tries, `tier_broken` → `flake` |
 | kalori-scrape.yml [Chain menus] | `41 17 * * 2` | Wed 02:41; its-bot if missed | §13 | status.json |
 | kalori-watch.yml | `29 */6 * * *` | schedule only | §13: late, stuck, the deploy | → `kalori-alert` |
-| Deploy UI [Site deploy], e2e logic full [After-deploy checks], Relay checks [Relay deploy], ITS booker checks, Gym bot checks | — | a push | testing.md, §8; its-bot and gym-bot deploy themselves from main once green (its.yml, gym.yml `deploy`) | the red run, mailed |
+| Deploy UI [Site deploy], e2e logic full [After-deploy checks], Relay checks [Relay deploy], ITS booker checks, Gym bot checks | — | a push | testing.md, §8; its-bot and gym-bot deploy themselves from main once green (its.yml, gym.yml `deploy`; skipped when the live Worker bundles the same files) | the red run, mailed |
 | automerge.yml | — | a Dependabot PR's check ends | merges it all-green (majors too; retried if main moved), dispatches relay.yml / pages.yml | red: failed jobs re-run once, then the PR stays open; a failed merge comments. A workflows bump needs the App's token (`GH_APP_ID`, `GH_APP_KEY`) |
 | restore drill | — | by hand, monthly | §6 | — |
 
 ## 1. Deploy the UI
-A push touching `app/**` runs *Deploy UI* (`pages.yml`, [testing.md](testing.md#ci-githubworkflowspagesyml)) with
-repo secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (*Cloudflare Pages → Edit*). By hand from `app/`: `npm run
-build`, `npx wrangler pages deploy build-pages --project-name island-fund --branch main`. `404.html` is `index.html` on
-purpose (the stale-chunk reload needs a real 404). The build fails on a file over 20 MiB or past Pages' 20,000 files with the 3,000
-kept chunks (`scripts/pages-files.ts`; static/'s share: `lib/static-budget.ts`). Not served: re-run the job. Before a
-model change: `npm run bench`.
+A push touching `app/**` or `relay/src/**` (pages.yml's `paths`) runs *Deploy UI*
+([testing.md](testing.md#ci-githubworkflowspagesyml)) with repo secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`
+(*Cloudflare Pages → Edit*). By hand from `app/`: `npm run build`, `npx wrangler pages deploy build-pages
+--project-name island-fund --branch main`. `404.html` is `index.html` on purpose (the stale-chunk reload needs a real
+404). The build fails on a file over 20 MiB or past Pages' 20,000 files with the 3,000 kept chunks
+(`scripts/pages-files.ts`; static/'s share: `lib/static-budget.ts`). Not served: re-run the job. Before a model change:
+`npm run bench`.
 
 ## 2. Check the backend
 ```sh
 curl -sS https://island-fund-relay.island-fund-relay.workers.dev/health                     # the Worker and the room
 curl -sS https://island-fund-relay.island-fund-relay.workers.dev/api --data '{"action":"health"}'   # the record
 ```
-Both `{"ok":true,…}` (`health.yml` runs them). Red: one down, `dispatch_stopped` (its-bot's cron or App token,
-its/README.md "GitHub App"), `relay_cron_stale` (`cronAt` > 2 h). Test: `gh workflow run health.yml -f
-simulate=relay_down`. `/health`'s `wx` stale (`age` > ~35 min or `hours` < 30): `npm run logs -- --event cron.wx
+Both `{"ok":true,…}` (`health.yml` runs them; test it with `gh workflow run health.yml -f simulate=relay_down`).
+Red: one down, `dispatch_stopped` (its-bot's cron or App token, its/README.md "GitHub App"), `relay_cron_stale`
+(`cronAt` > 2 h). `/health`'s `wx` stale (`age` > ~35 min or `hours` < 30): `npm run logs -- --event cron.wx
 --since 2d`, admin op `{"op":"wx","refresh":true}` (`relay/scripts/admin.ts`). Rows vs the plan: `npm run logs -- stats`.
 
 ## 3. Rotate a key
@@ -52,8 +56,8 @@ and `its/worker/` (the old key fails at once); the person pastes it on the pairi
 **Key**; update the keys file (`~/.config/island-fund/keys`; `/admin` signs with `KEY_A:KEY_B`), `relay/.smoke-keys`
 (`npx wrangler secret bulk .smoke-keys --env test`) and the secrets bundle (§6).
 
-**A lost or given-away device:** rotate that member's key; it also ends any お金 app or desk paired with a code (a code
-redeems for the member's own key). Their other phones re-pair.
+**A lost or given-away device:** rotate that member's key (it also ends any お金 app or desk paired with a code);
+their other phones re-pair.
 
 **`KEY_C`** (guest, relay only): `secret put` / `secret delete KEY_C` ends guest access. **`PLACES_KEY`** (§9): `npx
 wrangler secret put PLACES_KEY` (and `--env test`), `gh secret set RELAY_PLACES_KEY`, a `PLACES_KEY=` line in the keys
@@ -77,25 +81,24 @@ The record is the only copy of buys, settings and the shared money (`fin_*`, `fi
 
 - **The daily dump** (`relay/src/archive.ts`, 03:00): gzipped, age-encrypted to `ARCHIVE_RECIPIENT`, in release `dumps`
   of `huangwaylon/fitness-archive` (test `dumps-test`), 90 kept, logged `cron.backup`; with it the bots' state
-  (its-bot `/its/status`, gym-bot `/gym/state` via `ITS_BOT`, `GYM_BOT`). Token: the GitHub App's
-  ([its/README](../../its/README.md#github-app)); without it `no_token`. By hand: `node scripts/record.ts backup
-  [--test]`; check `verify-dump [date]` (counts, the bots' state, fin_log against the dump's `finHead`); read: `gh
-  release download dumps -R huangwaylon/fitness-archive -p <name>`, then `record.ts load` or `age -d -i
-  ~/.config/island-fund/archive-age.key <name> | gunzip`.
-- **トレイル's photos** (`relay/src/hikeBak.ts`, after the dump, not in it: up to 1 MB each): each picture once, in
-  age-encrypted bundles of ≤ 8 MB (3 a night, a backlog the next) as `hike-photos-<at>-<id8>-<n>.json.age` in release
-  `dumps-photos` (test `dumps-test-photos`), kept for good; the cursor in the record's storage (`hph_bak`); `hph`,
-  `hphN`, `hphKB`, `hphMore` on `cron.backup`. Restore after the dump's `load`: `gh release download dumps-photos -R
-  huangwaylon/fitness-archive -p 'hike-photos-*'`, then `record.ts photos-load <files…>` (idempotent).
+  (`/its/status`, `/gym/state` via `ITS_BOT`, `GYM_BOT`). Token: the GitHub App's
+  ([its/README](../../its/README.md#github-app)), else `no_token`. By hand: `record.ts backup [--test]`; check
+  `verify-dump [date]` (counts only, the bots' state, fin_log against `finHead`); read: `gh release download dumps -R
+  huangwaylon/fitness-archive -p <name>`, then `record.ts load` or `age -d -i ~/.config/island-fund/archive-age.key
+  <name> | gunzip`.
+- **トレイル's photos** (`relay/src/hikeBak.ts`, after the dump, not in it): each picture once, in age-encrypted bundles
+  of ≤ 8 MB (3 a night, a backlog the next) in release `dumps-photos` (test `dumps-test-photos`), kept for good; the
+  cursor is the record's `hph_bak`, the counts (`hph*`) on `cron.backup`. Restore after the dump's `load`: `gh release
+  download dumps-photos -R huangwaylon/fitness-archive -p 'hike-photos-*'`, then `record.ts photos-load <files…>`
+  (idempotent).
 
 **Restore:** a bookmark from before the bad change (§9), or `load <file>` into an empty record, then `rev`; then
 `fincheck` ([finance runbooks](../finance-runbooks.md#restore): a digest drift stays till understood and `ack`ed);
 re-check the 共有 page's links (a restore revives links turned off since); then each phone opens once online and
 syncs before anyone edits on one left offline (the dump keeps no replaced op's id: a long-queued resend would count
-as new).
-**A bot:** from its decrypted file (`rm` it after), its README's "Operations".
+as new). **A bot:** from its decrypted file (`rm` it after), its README's "Operations".
 
-**The restore drill** (monthly, this Mac, ~3 min; the decrypted record never leaves it):
+**The restore drill** (monthly, on this Mac, never mbp3, ~3 min; the decrypted record never leaves it):
 1. `mkdir -m 700 /tmp/restore-drill`; put throwaway `KEY_A=` / `KEY_B=` / `KEY_C=` lines in its `keys`, and the newest
    record, `its-` and `gym-` files.
 2. From `relay/`: `npx wrangler dev --local --persist-to /tmp/restore-drill/state --port 8790 --ip 127.0.0.1
@@ -114,8 +117,8 @@ has, encrypted to `archive-age.pub`; remake after a rotation (`sh relay/scripts/
 
 ## 7. Refresh the official art
 From `app/` (needs `cwebp`): `npm run assets:fetch` (`SPECS` in `app/scripts/fetch-assets.ts`), `npm run
-catalog:build`, `NH_MODELS=<models dir> npm run icons:nh`, `npm run art:models` (`JOBS` in `app/scripts/models.ts`, Chrome).
-Never commit the model folder.
+catalog:build`, `NH_MODELS=<models dir> npm run icons:nh`, `npm run art:models` (`JOBS` in `app/scripts/models.ts`,
+Chrome). Never commit the model folder.
 
 ## 8. Deploy the live relay
 **Automatic:** a push touching the relay (`relay.yml`'s paths ⊇ `relay-first.ts RELAY_PATHS`,
@@ -127,11 +130,11 @@ wins): steps 2–3 unless live has the last relay commit. Secrets: `CLOUDFLARE_*
 3. `npm run deploy` (`scripts/deploy.sh` refuses uncommitted changes or a commit not on `origin/main`: migrations are
    account-wide). Then §2.
 
-**Record check:** after the deploy, `/api` keyless `health`'s `schema_v` must equal `relay/src/schemaV.ts` (bump it with
-a migration; `schema.test.ts` holds it to `MIGRATIONS.length`); else `wrangler rollback` and the run is red. Its
-`schema_ok` says the migrations run are the code's by id (`storeSchema.ts MIGRATION_IDS`: a new one takes a new id,
-never a reverted one's; the smoke checks it on the test copy); false logs `do.error` `schema`: fix forward. A
-migration that threw: `npm run logs -- --event do.error --since 1h`, fix forward.
+**Record check:** after the deploy, keyless `health`'s `schema_v` must equal `relay/src/schemaV.ts` (bump it with a
+migration; `schema.test.ts` holds it to `MIGRATIONS.length`); else `wrangler rollback` and the run is red. `schema_ok`
+says the migrations run are the code's by id (`storeSchema.ts MIGRATION_IDS`: a new one takes a new id, never a
+reverted one's; the smoke checks it on the test copy); false logs `do.error` `schema`. A migration that threw: `npm run
+logs -- --event do.error --since 1h`. Both: fix forward.
 
 **Is live main's?** After `git fetch`:
 ```sh
@@ -143,24 +146,19 @@ re-run. Never `wrangler delete`. **Roll back:** `npx wrangler rollback <version-
 revert + push (`scripts/deploy-order.ts` refuses older runs) or Pages' *Rollback*.
 
 ## 9. The record
-From `relay/`: `node scripts/record.ts <command>` with the keys file (§3; or `KEY_A=… KEY_B=…`, never on a shared
-command line; `--test`; `RELAY_ORIGIN` + `KEYS_FILE` for a local relay). It signs `POST /admin`; its header explains
-every command.
-
-What to know before running one:
-- `counts` (rows per table, `rev`, newest `at`, `schema_v`); `rev` a new epoch (§4).
-- `bookmark [ms]`, `restore <bookmark>`: PITR, 30 days (`rev` only if the reply's `note` asks).
-- `dump > file.json` (never in the repo), `load <file>` (into an empty record only: a dump's ledger over one the
-  record holds is refused `ledger held`, its rows alone recover as ever; `--force` for a restore drill, logged),
-  `backup`, `verify-dump` (§6).
-- `shopcheck`, `decorcheck`, `ledgercheck`: running counts vs a full fold (`fix` takes the fold's); [the
-  ledger](../backend.md#the-ledger).
-- **Only when asked:** `adjust <A|B|G> <v> <note>` (a かいがら correction, [backend](../backend.md#shop-adjust)),
-  `walletset` (backup first). `ledger-retire [dry]`: once, dump and `dry` first.
-- `todo-migrate [dry]`: やること's lists folded ([todo](../todo.md#the-move-from-lists)); rerun after a `load`
-  (a second run changes nothing). `tomb-prune`, `island-prune`: the 03:00 prunes now.
-- `img-set` (a custom food's picture, 384 px, stripped), `inbody` (an InBody sheet), `held` / `promote` (held-back
-  zeros), `fincheck [ack]` ([finance runbooks](../finance-runbooks.md#nightly-check)).
+From `relay/`: `node scripts/record.ts <command>` (its header documents every command; it signs `POST /admin`) with
+the keys file (§3; or `KEY_A=… KEY_B=…` in the environment; `--test` the test relay; `RELAY_ORIGIN` + `KEYS_FILE` a
+local one). Before running one:
+- `restore <bookmark>` (PITR, 30 days, from `bookmark [ms]`): `rev` only if the reply's `note` asks.
+- `dump > file.json`: never in the repo. `load <file>`: into an empty record only (a dump's ledger over one the record
+  holds is refused `ledger held`, its rows still load; `--force` for a restore drill, logged).
+- `shopcheck`, `decorcheck`, `ledgercheck`: kept counts vs a full fold; `fix` takes the fold's
+  ([the ledger](../backend.md#the-ledger)).
+- **Only when asked:** `adjust <A|B|G> <v> <note>` ([backend](../backend.md#shop-adjust)), `walletset` (backup
+  first). `ledger-retire [dry]`: once, dump and `dry` first.
+- `todo-migrate [dry]` ([todo](../todo.md#the-move-from-lists)): rerun after a `load` (a second run changes nothing).
+  `fincheck [ack]`: [finance runbooks](../finance-runbooks.md#nightly-check). `held` / `promote`: ingest's held-back
+  zeros ([backend](../backend.md#ingest)).
 
 <a id="saved-places"></a>**Saved places** ([backend](../backend.md#saved-places)): `places-pull.yml` runs
 `places-pull [--recent] [--force]` (signed with `RELAY_PLACES_KEY`); `places-ids` / `places-details <file>` feed
@@ -194,9 +192,9 @@ from the next day, redoes one not accepted on main ("the catch-up": one default 
 kalori-catchup`), so none waits on a person. Pause: `gh workflow disable` both kalori workflows (cancel a queued retry
 too). The `KALORI_TAG` release must be published.
 
-1. **Past the bands** merges anyway (no PR waits on anyone); status.json notes the bands. Reject a release: undo (2),
-   `gh release delete <tag> --cleanup-tag`. **Held** (`tests`, `main_moved`): branch `kalori-update/<tag>`, no PR; the
-   catch-up redoes it on main as it is then.
+1. **Past the bands** merges anyway (status.json notes it). Reject a release: undo (2), `gh release delete
+   <tag> --cleanup-tag`. **Held** (`tests`, `main_moved`): branch `kalori-update/<tag>`, no PR; the catch-up redoes it
+   on main as it is then.
 2. **Undo an automatic merge:** `git revert` "Kalori: <tag> (auto)", push, `gh workflow run pages.yml --ref main`, then
    `GH_REPO=huangwaylon/fitness .github/scripts/kalori-status.sh undo --tag <tag> --fetch-py
    food-data/scripts/fetch.py --kalori app/static/food/kalori.json`.
