@@ -34,6 +34,11 @@ while read -r _local local_sha _remote remote_sha; do
       [ -n "$BIG_PUSH" ] || { echo "pre-push: $local_sha shares no history with main (squashed 2026-12-17): reset onto origin/main; BIG_PUSH=1 if meant; nothing pushed" >&2; exit 1; }
       app=1; app_sha=; continue; }
   else
+    # (the remote's sha known here, the usual push onto main: still refused when they share no history, a clone's old
+    # main pushed over the squashed one; caught before only by the author check, which old noreply commits pass)
+    git merge-base "$local_sha" "$remote_sha" > /dev/null 2>&1 || {
+      [ -n "$BIG_PUSH" ] || { echo "pre-push: $local_sha shares no history with $remote_sha, the remote's (main squashed 2026-12-17): reset onto origin/main; BIG_PUSH=1 if meant; nothing pushed" >&2; exit 1; }
+      app=1; app_sha=; continue; }
     base=$remote_sha
   fi
   # (the repo is public: commits under a noreply address, the account's, never a personal e-mail; ANY_AUTHOR=1 to push anyway)
