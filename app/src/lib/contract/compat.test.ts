@@ -55,6 +55,10 @@ const REVS: Record<number, { fp: string; note: string }> = {
   8: {
     fp: 'c043e74264d6',
     note: 'a room\'s message may be SERVER_BYTES (MAX_BYTES + 48, 2026-12-12, review R-01): an intent at its largest relayed with `who` and `t` passed 256 and its partner dropped it. An older page still drops such a one (as it did); every other message reads as before; no COMPAT'
+  },
+  9: {
+    fp: 'd064be6ad65c',
+    note: 'a refused すごろく move\'s ack may say `gone` (2026-12-17, review ENG-03: a game the room no longer has, 2 days past its last move, sgLetGo, or the oldest past 12), so the phone lets the game go. An older page reads the ack without it (its move unsent, as before); no COMPAT'
   }
 };
 

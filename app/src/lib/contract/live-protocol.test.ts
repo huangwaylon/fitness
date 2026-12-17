@@ -197,6 +197,8 @@ describe('live protocol: the very walk, acks and the day in one replay', () => {
   it('an ack, and a replay up to REPLAY_BYTES (its bad events left out); nothing else that long', () => {
     expect(parseServer(j({ kind: 'ack', c: 3, t: 9, ok: false }))).toEqual({ v: 3, kind: 'ack', c: 3, t: 9, ok: false });
     expect(parseServer(j({ kind: 'ack', c: 3, t: 9 }))).toBeNull();
+    expect(parseServer(j({ kind: 'ack', c: 3, t: 9, ok: false, gone: true }))).toEqual({ v: 3, kind: 'ack', c: 3, t: 9, ok: false, gone: true });
+    expect(parseServer(j({ kind: 'ack', c: 3, t: 9, ok: false, gone: 1 }))).toEqual({ v: 3, kind: 'ack', c: 3, t: 9, ok: false });
     const e = { v: 3, kind: 'pick', id: 'p1', what: 'find:shell:cowrie', at: [150, 40], who: 'A', t: 5 };
     const es = Array.from({ length: 120 }, (_, i) => ({ ...e, id: `p${i}` }));
     const raw = j({ kind: 'replay', es: [...es, { kind: 'pick', who: 'C', t: 1 }], t: 10 });

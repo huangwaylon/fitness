@@ -18,7 +18,7 @@ export const LIVE_V = 3;
  *  file's code (compat.test.ts holds each revision's fingerprint and its note), said in the hello (`pr`) and passed on to
  *  the others (`ver`), so a page on an older revision can tell its person to update. A page reads what it can of a newer
  *  revision's messages (intentOf `lax`): an unknown place is "inside somewhere", a point past its extent clamped. */
-export const LIVE_REV = 8;
+export const LIVE_REV = 9;
 /** @public (relay/) The versions the relay speaks: v3 only (the rolling-log world with the guest, `G`:
  *  docs/backend.md#the-guest). v1 and v2 went on 2026-11-05, once every phone's hello said v3 (the log's `ws.hello` then; the phone's `ws.close` `v` since 2026-11-13). */
 export const LIVE_VS = [3] as const;
@@ -313,6 +313,12 @@ function verOf(o: Obj): PageVer {
   };
 }
 
+/** How long the room keeps a すごろく game after its last move (relay/src/room.ts); a phone holding one past it treats
+ *  it as over (lib/sugoroku/online.svelte.ts gameGone), the one rule on both sides. */
+const SG_KEEP_MS = 2 * 86_400_000;
+/** Whether a game whose last move was at `last` is let go by `now` (both the relay's clock). @public (relay/src/room.ts) */
+export const sgLetGo = (last: number, now: number): boolean => now - last > SG_KEEP_MS;
+
 /** A hello's すごろく game (`g`) and the moves this phone has of it (`n`). @public (relay/, sync/live.ts) */
 export interface SgAt {
   g: string;
@@ -323,7 +329,8 @@ export interface SgAt {
 export type Relayed = Intent & { v: LiveV; who: Who; t: number };
 
 /** Relay → client. `ack`: my intent `c` reached the room at `t` (`ok` false: refused, a claim already made, a nest too
- *  soon, a walk older than one it holds). `replay`: today's world since the hello's `since`, in the room's order. */
+ *  soon, a walk older than one it holds; `gone`: a すごろく move for a game the room no longer has, SG_KEEP_MS past its
+ *  last move or the oldest past its count, so the phone lets it go too). `replay`: today's world since the hello's `since`, in the room's order. */
 export type ServerMsg =
   /** `peer`: a member's partner is here (the guest's: either member). `here`: everyone else who is. `gone`:
    *  when the room last saw each person's last socket close, on its clock, for those not here (mine:
@@ -334,7 +341,7 @@ export type ServerMsg =
   | { v: LiveV; kind: 'pong'; c: number; t: number }
   /** The heartbeat's answer (HB_PONG: `t` 0, the runtime's fixed reply, never a clock). */
   | { v: LiveV; kind: 'hb'; t: number }
-  | { v: LiveV; kind: 'ack'; c: number; t: number; ok: boolean }
+  | { v: LiveV; kind: 'ack'; c: number; t: number; ok: boolean; gone?: true }
   /** My numbered intent `c` came over the room's rate limit: dropped, neither relayed nor kept; send it
    *  again later. Its own kind, so a phone that doesn't know it ignores it and keeps the intent for its next resend. */
   | { v: LiveV; kind: 'busy'; c: number; t: number }
@@ -774,7 +781,7 @@ export function parseServer(raw: unknown): ServerMsg | null {
   if (big && o.kind !== 'replay') return null;
   switch (o.kind) {
     case 'ack':
-      return isSeq(o.c) && typeof o.ok === 'boolean' ? { v: LIVE_V, kind: 'ack', c: o.c, t, ok: o.ok } : null;
+      return isSeq(o.c) && typeof o.ok === 'boolean' ? { v: LIVE_V, kind: 'ack', c: o.c, t, ok: o.ok, ...(o.gone === true ? { gone: true as const } : {}) } : null;
     case 'busy':
       return isSeq(o.c) ? { v: LIVE_V, kind: 'busy', c: o.c, t } : null;
     case 'replay':

@@ -1305,6 +1305,10 @@ describe('英語すごろく’s games, kept apart from the day’s ring', () =>
     say(a, { kind: 'sg', g: 'zzzzzzzzzz', i: 1, a: 'roll', c: 4 }); // no start
     expect(acks(a)).toEqual([true, true, false, true, false]);
     expect(acks(b)).toEqual([false]);
+    // only the move for a game the room hasn't says so (`gone`: the phone lets it go); a race lost, a gap: not
+    const gone = (s: FakeSock) => s.sent.filter((m) => m.kind === 'ack').map((m) => (m as { gone?: true }).gone ?? false);
+    expect(gone(a)).toEqual([false, false, false, false, true]);
+    expect(gone(b)).toEqual([false]);
     expect(moves(b)).toEqual(['0startA', '1rollA']);
     expect([...rows.keys()]).toEqual([`sg:${G}:0`, `sg:${G}:1`]);
     // never in the ring

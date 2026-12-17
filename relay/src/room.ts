@@ -1,6 +1,6 @@
 // The island room's logic, free of the Workers runtime so it is unit-testable: sockets, their attachments, the clock
 // and storage come in through RoomIO. The Durable Object (roomObject.ts) is a thin adapter over this.
-import { CLOSE, HB_PING, HB_PONG, HIGHFIVE_HOLD_MS, LIVE_V, LIVE_VS, MAX_BYTES, NEST_GAP_MS, REPLAY_BYTES, SNOW_GAP_MS, claimOf, musicAt, pickMaySend, musicBeats, musicLive, isStored, scopeMaySend, otherVersion, parseClient, tokyoDayNum, type ClientMsg, type Gone, type LiveV, type MusicRec, type MusicSrc, type Notice, type PageVer, type RecordMark, type Relayed, type ServerMsg, type SgAt, type SgIntent, type SgView, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
+import { CLOSE, HB_PING, HB_PONG, HIGHFIVE_HOLD_MS, LIVE_V, LIVE_VS, MAX_BYTES, NEST_GAP_MS, REPLAY_BYTES, SNOW_GAP_MS, claimOf, musicAt, pickMaySend, musicBeats, musicLive, isStored, scopeMaySend, otherVersion, parseClient, tokyoDayNum, type ClientMsg, type Gone, type LiveV, type MusicRec, type MusicSrc, type Notice, type PageVer, type RecordMark, type Relayed, type ServerMsg, type SgAt, sgLetGo, type SgIntent, type SgView, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import type { RelayEvent } from './log.ts';
 import { AHEAD_MS } from '../../app/src/lib/contract/ops.ts';
@@ -118,7 +118,7 @@ export type SgRow = SgKept | SgFold;
  *  `i`), its earliest end (`end`: its `i` the moves it follows), and its last move's stamp. One storage row a move
  *  (`sg:<g>:<i>`, the end `sg:<g>:e`) until SG_FOLD of them, or the end: then the game's moves so far go into its fold
  *  row (`sg:<g>`, `fold` of them) and their own rows go, so a wake reads a game's few rows, not its every move.
- *  A game goes SG_KEEP_MS after its last move, and past SG_GAMES the oldest. */
+ *  A game goes SG_KEEP_MS after its last move (contract sgLetGo: the phone's rule too), and past SG_GAMES the oldest. */
 interface SgGame {
   moves: SgKept[];
   end?: SgKept;
@@ -130,7 +130,6 @@ interface SgGame {
 const SG_FOLD = 32;
 /** A fold row at most this long (JSON): past it, the moves keep their own rows (the store takes 128 KiB a value). */
 const SG_FOLD_MAX = 100_000;
-const SG_KEEP_MS = 2 * 86_400_000;
 const SG_GAMES = 12;
 /** A move's storage row. */
 const sgKey = (e: Pick<SgIntent, 'g' | 'i' | 'a'>): string => `sg:${e.g}:${e.a === 'end' ? 'e' : e.i}`;
@@ -457,8 +456,8 @@ export class RoomCore<S extends Sock> {
     if (c !== undefined) this.ack(s, c, out.t, true);
   }
 
-  private ack(s: S, c: number, t: number, ok: boolean): void {
-    this.send(s, { v: LIVE_V, kind: 'ack', c, t, ok });
+  private ack(s: S, c: number, t: number, ok: boolean, gone = false): void {
+    this.send(s, { v: LIVE_V, kind: 'ack', c, t, ok, ...(gone ? { gone: true as const } : {}) });
   }
 
   private hello(s: S, meta: Meta, { key, since, v, beat, dev, sg, b, pr, sv }: Extract<ClientMsg, { kind: 'hello' }>): void {
@@ -698,7 +697,7 @@ export class RoomCore<S extends Sock> {
     this.ring = [...ring, ...carried];
     if (carried.length) this.io.save(this.ring);
     // the games left two days: gone
-    for (const [g, x] of this.games) if (this.io.now() - x.last > SG_KEEP_MS) this.dropGame(g);
+    for (const [g, x] of this.games) if (sgLetGo(x.last, this.io.now())) this.dropGame(g);
     this.claims.clear();
     this.nests.clear();
     for (const e of this.ring) this.index(e);
@@ -741,7 +740,8 @@ export class RoomCore<S extends Sock> {
     const game = this.games.get(m.g);
     const had = m.a === 'end' ? game?.end : game?.moves[m.i];
     if (had && had.who === who && JSON.stringify(bare(had)) === JSON.stringify(m)) return c !== undefined ? this.ack(s, c, had.t, true) : undefined;
-    if (!sgTakes(game, m, who)) return c !== undefined ? this.ack(s, c, this.stamp(), false) : undefined;
+    // (a game the room hasn't, a start aside: let go, SG_KEEP_MS or SG_GAMES; the phone lets it go too)
+    if (!sgTakes(game, m, who)) return c !== undefined ? this.ack(s, c, this.stamp(), false, !game && m.a !== 'start') : undefined;
     const out: SgKept = { ...m, v: LIVE_V, who, t: this.stamp(), ...(c !== undefined ? { c } : {}) };
     const seats = (m.a === 'start' ? m.s : game?.moves[0]?.s) ?? '';
     for (const p of this.others(who)) if (seats.includes(this.io.meta(p)!.who!)) this.send(p, strip(out));
@@ -776,7 +776,7 @@ export class RoomCore<S extends Sock> {
     }
     const own = rows.filter((r): r is SgKept => !('moves' in r)).sort((a, b) => (a.a === 'end' ? 1 : 0) - (b.a === 'end' ? 1 : 0) || a.i - b.i);
     for (const e of own) this.takeSg(e);
-    for (const [g, x] of this.games) if (this.io.now() - x.last > SG_KEEP_MS) this.dropGame(g);
+    for (const [g, x] of this.games) if (sgLetGo(x.last, this.io.now())) this.dropGame(g);
   }
 
   /** A game's moves since its fold into the fold row, their own rows gone, at SG_FOLD of them or the end. */
