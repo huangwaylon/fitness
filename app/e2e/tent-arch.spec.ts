@@ -61,7 +61,10 @@ test('an arch is walked under: a tap beyond it goes through its middle, a tap un
   expect(trail.some(under), JSON.stringify(legs)).toBe(true);
   expect(trail.filter(onPost)).toEqual([]);
   expect(trail.every(([x]) => Math.abs(x - mx) < 6), 'straight through').toBe(true);
+  // and where it stopped (the poll passes on the way by: a walk that ends past the tapped point fails here)
   await idle(page);
+  const end = await te(page, (t) => t.mine());
+  expect(Math.hypot(end[0] - far[0], end[1] - far[1])).toBeLessThan(1);
 
   // a tap on the floor under it: floor, and my villager stands under it
   await tentStill(page, 10_000);

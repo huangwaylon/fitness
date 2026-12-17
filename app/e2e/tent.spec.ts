@@ -94,8 +94,8 @@ test('a tap on the floor walks my villager there; ‹ しま goes back out; noth
   await page.waitForFunction(() => !(window as unknown as { __tent: { walking(w: string): boolean } }).__tent.walking('A'));
   const [x, y] = await tent(page, (t) => t.px(25, -20));
   await page.mouse.click(x, y);
-  await page.waitForTimeout(200);
-  expect(await tent(page, (t) => t.walking('A'))).toBe(true);
+  // (where the walk ends, not `walking` seen on the way: on a loaded runner the walk can be over before the first look)
+  await expect.poll(async () => { const [mx, mz] = await tent(page, (t) => t.mine()); return Math.hypot(mx - 25, mz + 20); }, { timeout: SLOW }).toBeLessThan(1.5);
   await page.waitForFunction(() => !(window as unknown as { __tent: { walking(w: string): boolean } }).__tent.walking('A'), null, { timeout: SLOW });
   const [mx, mz] = await tent(page, (t) => t.mine());
   expect(Math.hypot(mx - 25, mz + 20)).toBeLessThan(1.5);
