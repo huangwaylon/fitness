@@ -42,7 +42,8 @@ They follow the deploy: they need real GL, measure the suite (coverage: 3–5.5 
 results or repeat its tests; all else that tests shipped code is in the gate.
 
 By hand, *e2e WebKit* with `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts those tests alone (no retries, no issue;
-`-f runner=linux`: the gate lane's Linux WebKit, the quarantined too). A macOS shard with no steps is GitHub's arm64
+`-f runner=linux`: the gate lane's Linux WebKit, the quarantined too; with `-f project=chromium` the gate's Linux
+Chromium, for a gate flake the Mac won't reproduce). A macOS shard with no steps is GitHub's arm64
 capacity dropping it (queued up to ~2 h; a recovered run still reads failure); both macOS workflows' artifacts carry
 `runner.txt` and `crash/` (WebKit crash reports, swap, pageouts).
 
