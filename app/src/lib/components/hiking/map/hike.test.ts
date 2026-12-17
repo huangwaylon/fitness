@@ -377,6 +377,112 @@ describe('off the route, third pass (H3-01, H3-02): a poorer fix still far off n
   });
 });
 
+/** A 1 Hz walk's distances off the line (the R2 refuter's model: iPhone fixes about once a second, their error
+ *  correlated over half a minute): truly `D` m off, the cross-track error AR(1) with a 30 s correlation time and
+ *  sigma = accuracy / K (K 1.5: the accuracy a 68 % radius, pessimistic; 2.5: iOS's accuracy conservative), from
+ *  `seed`; `acc(i)` each fix's accuracy, fix i at (i + 1) s. */
+function offs(D: number, acc: (i: number) => number, K: number, n: number, seed: number): { d: number; acc: number; t: number }[] {
+  let s = seed;
+  const r = () => (s = (s * 48_271) % 2_147_483_647) / 2_147_483_647;
+  const g = () => {
+    let u = 0;
+    while (!u) u = r();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r());
+  };
+  const rho = Math.exp(-1 / 30);
+  let z = g();
+  return Array.from({ length: n }, (_, i) => {
+    z = rho * z + Math.sqrt(1 - rho * rho) * g();
+    const a = acc(i);
+    return { d: Math.abs(D + (z * a) / K), acc: a, t: (i + 1) * 1000 };
+  });
+}
+/** The banner raised first (4 fixes 300 m off at 10 m, the last at t 0). */
+const raised = () => {
+  const o = new OffRoute();
+  for (let t = -30_000; t <= 0; t += 10_000) o.update(300, 10, t);
+  return o;
+};
+const SEEDS = Array.from({ length: 10 }, (_, i) => i + 1);
+
+describe('off the route at 1 Hz (TRV-01, TRV-04): poor fixes near the line say back only by their time, weighted by accuracy; a poor fix plainly on never wipes a good one\'s count', () => {
+  it('banner up: one fix under 30 m says back only at 20 m or better (25 m off at 90 m: a 100 m-accuracy fix lands there from 150 m off)', () => {
+    expect(raised().update(25, 90, 1_000)).toBeNull();
+    expect(raised().update(29, 30, 1_000)).toBeNull();
+    expect(raised().update(29, 20, 1_000)).toBe('back');
+  });
+
+  it("back by time within 40 m, a fix counting 20 / its accuracy of it: 20 s at 20 m, 100 s at 100 m; a fix beyond 1.5 × its accuracy takes back twice its time, one plainly off all of it", () => {
+    const at = (acc: number, n: number, dist = 35) => {
+      const o = raised();
+      return Array.from({ length: n }, (_, i) => o.update(dist, acc, (i + 1) * 1000)).filter(Boolean);
+    };
+    expect([at(20, 19), at(20, 20)]).toEqual([[], ['back']]);
+    expect([at(100, 99), at(100, 100)]).toEqual([[], ['back']]);
+    expect([at(40, 39), at(40, 40)]).toEqual([[], ['back']]);
+    // 60 s within 40 m at 100 m (12 s counted), 5 s 160 m off (10 s taken back), then 90 s more: not yet; 10 s more: back
+    const o = raised();
+    let t = 0;
+    const run = (n: number, dist: number, acc: number) => Array.from({ length: n }, () => o.update(dist, acc, (t += 1000))).filter(Boolean);
+    expect([run(60, 30, 100), run(5, 140, 90), run(89, 30, 100)]).toEqual([[], [], []]);
+    expect(run(2, 30, 100)).toEqual(['back']);
+    // a fix plainly off (60 m at 10 m) wipes it
+    const p = raised();
+    t = 0;
+    for (let i = 0; i < 19; i++) p.update(35, 15, (t += 1000));
+    expect(p.update(60, 10, (t += 1000))).toBeNull();
+    expect(Array.from({ length: 19 }, () => p.update(35, 15, (t += 1000))).filter(Boolean)).toEqual([]);
+  });
+
+  it("truly 80–150 m off, banner up, the R2 sims' cases at 1 Hz (80 m at 30 m, 100 m at 50 m, 120 m at 65 m, 150 m at 100 m; 100 m at 65 and 100 m with K 2.5): never back in 10 min, 10 seeds each", () => {
+    for (const [D, a, K] of [[80, 30, 1.5], [100, 50, 1.5], [120, 65, 1.5], [150, 100, 1.5], [100, 65, 2.5], [100, 100, 2.5]]) {
+      const backs = SEEDS.filter((seed) => {
+        const o = raised();
+        return offs(D, () => a, K, 600, seed).some((f) => o.update(f.d, f.acc, f.t) === 'back');
+      });
+      expect([D, a, K, backs]).toEqual([D, a, K, []]);
+    }
+  });
+
+  it('truly back on the line under poor accuracy: cleared, in under 5 min at 65 m (K 1.5) and 100 m (K 2.5), at once with 10/60 m flips; never stuck while every fix is worse than 80 m', () => {
+    for (const [a, K] of [[65, 1.5], [100, 2.5]]) {
+      const at = SEEDS.map((seed) => {
+        const o = raised();
+        return offs(0, () => a, K, 600, seed).find((f) => o.update(f.d, f.acc, f.t) === 'back')?.t ?? Infinity;
+      });
+      expect([a, K, Math.max(...at) <= 300_000]).toEqual([a, K, true]);
+    }
+    // every fix 100 m or 90 m and 20 m from the line: back after 100 s / 90 s of them
+    for (const a of [100, 90]) {
+      const o = raised();
+      expect(Array.from({ length: 120 }, (_, i) => o.update(20, a, (i + 1) * 1000)).indexOf('back') + 1).toBe(a);
+    }
+  });
+
+  it('accuracy alternating 10/60 m, 60, 70 and 100 m off (TRV-04: each 60 m fix plainly on wiped the count): off within 30 s, a fix a second or every 5 s; noisy at 60 m: within a minute', () => {
+    for (const D of [60, 70, 100])
+      for (const dt of [1_000, 5_000]) {
+        const o = new OffRoute();
+        let at: number | null = null;
+        for (let i = 0, t = 0; i < 240 && at === null; i++, t += dt) if (o.update(D, i % 2 ? 60 : 10, t) === 'off') at = t;
+        expect([D, dt, at !== null && at <= 30_000]).toEqual([D, dt, true]);
+      }
+    const late = SEEDS.filter((seed) => {
+      const o = new OffRoute();
+      return !offs(60, (i) => (i % 2 ? 60 : 10), 1.5, 60, seed).some((f) => o.update(f.d, f.acc, f.t) === 'off');
+    });
+    expect(late).toEqual([]);
+  });
+
+  it('a run of poor fixes alone raises nothing more than before: on the line (and 25 m beside it) at 65 and 100 m for 2 h, 10 seeds: the same offs as before (2 and 2, 7 and 4)', () => {
+    const n = (D: number, a: number) => SEEDS.reduce((sum, seed) => {
+      const o = new OffRoute();
+      return sum + offs(D, () => a, 1.5, 7_200, seed).filter((f) => o.update(f.d, f.acc, f.t) === 'off').length;
+    }, 0);
+    expect([n(0, 65), n(0, 100), n(25, 65), n(25, 100)]).toEqual([2, 2, 7, 4]);
+  });
+});
+
 describe('the strip: standard time, climb left, the ETA', () => {
   it("standardMin: a walked record's 標準タイム, else the trail's time (a range's longer end)", () => {
     expect(standardMin({ time: '3 h 17 min' })).toBe(197);

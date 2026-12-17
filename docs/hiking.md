@@ -59,9 +59,11 @@ counters only); no background alert.
   pass nearest ahead of the kept place, never one behind. Local notification `map/notify.ts`; wake lock
   (画面をつけたままにする).
 - **Off the route** (`hike.ts OFF`, `plainlyOn`/`plainlyOff`): 3 fixes plainly off (over max(50 m, 2 × accuracy), or
-  the accuracy circle's near edge over 50 m) within 2 min raise the banner; a fix plainly on restarts the count, a poor
-  one in between neither; under 30 m, or 3 fixes within 40 m, clear it. Till the hike first reaches the route a neutral
-  ルートまで note instead.
+  the accuracy circle's near edge over 50 m) within 2 min raise the banner; a fix plainly on restarts the count (a poor
+  one not while a good one is counted), one in between neither. One fix under 30 m at 20 m or better clears it, else
+  20 s of fixes within 40 m, a poorer fix counting 20 / its accuracy of its time (a 100 m one: 100 s; one beyond 1.5 ×
+  its accuracy takes back twice its time, one plainly off all): the phone's fixes come each second with errors
+  correlated over half a minute. Till the hike first reaches the route a neutral ルートまで note instead.
 - **No fix for a minute** (`SILENCE_MS`): the dot grey, 位置が更新されていません（N分） in the top slot, the arrival counted
   on; back on screen with a stale fix, no fork card, banner or arrival (`held`) till a fresh fix decides.
 - **Junction card** (`junction.ts`): the next fork within 150 m, direction from the track's bearings, never the

@@ -223,17 +223,23 @@ export class Matcher {
 
 /** The off-route banner's rules (spec R4): off after `fixes` plainly off (plainlyOff) within `winMs` spanning `ms` (a
  *  count older than that expires: lone spikes minutes apart never add up; good fixes a minute apart still raise it); a
- *  fix plainly on (plainlyOn) restarts the count; in between (110 m off at 60 m: under trees the accuracy flips 10/60 m,
- *  so a poor fix never wipes the good ones' count) neither. Back under `backM`, or by the same count of fixes within
- *  `nearM`. Over `farM` from the route before ever on it: an approach (live.svelte.ts: a neutral note, not the alert). */
+ *  fix plainly on (plainlyOn) restarts the count; in between (110 m off at 60 m) neither, and a poor fix (worse than
+ *  50 m) plainly on is in between too while the count holds a good one (under trees the accuracy flips 10/60 m: a
+ *  60 m fix 70 m off never wipes the 10 m fixes' count; with no good fix counted it still restarts it, so a run of
+ *  poor fixes alone raises nothing a good one wouldn't have). Back at once by one fix under `backM` at `sureAcc` or
+ *  better, else by `ms` of fixes within `nearM` at `sureAcc` or better, a poorer one counting `sureAcc` / its
+ *  accuracy of its time (a 100 m fix a fifth: an iPhone's fixes come every second with errors correlated over half a
+ *  minute, so three poor fixes near the line in 20 s are one excursion of the error, not a hiker back), a fix beyond
+ *  `farK` × its accuracy (and `minM`) taking back twice its time, a fix plainly off all of it. Over `farM` from the
+ *  route before ever on it: an approach (live.svelte.ts: a neutral note, not the alert). */
 export const OFF = {
   /** The least distance off that counts (m), and the circle's near edge beyond which any fix is plainly off. */
   minM: 50,
   /** At 100 m or better, off beyond accK × the accuracy (when that is over minM). */
   accK: 2,
-  /** Fixes counted to flip either way. */
+  /** Fixes plainly off counted to raise the banner (back is by time: `ms`). */
   fixes: 3,
-  /** The counted fixes span at least this (ms). */
+  /** The counted fixes span at least this (ms); while off, this long within nearM at sureAcc or better is back. */
   ms: 20_000,
   /** A counted fix older than this (ms) expires. */
   winMs: 120_000,
@@ -242,8 +248,14 @@ export const OFF = {
   /** While off, only a fix within this (m, at 100 m or better) counts toward back: a trail 30–40 m beside the drawn
    *  line never keeps the banner up; a false "back" is the worse error, so 40–50 m keeps it. */
   nearM: 40,
-  /** While off, one fix under this (m, at 100 m or better) is back at once. */
+  /** While off, one fix under this (m) at `sureAcc` or better is back at once. */
   backM: 30,
+  /** The accuracy (m) a fix must have to say back alone, and to count its whole time toward back. */
+  sureAcc: 20,
+  /** While off, a fix beyond farK × its accuracy (and minM) counts against back. */
+  farK: 1.5,
+  /** The most of the time since the previous fix (ms) one fix counts toward back. */
+  stepMs: 5_000,
   /** The worst accuracy (m) that places a fix or says it is on the route (a cell fix can sit on the summit). */
   worstAcc: 100,
   /** Over this from the route (m) before ever on it: an approach; the first fix placed only within it. */
@@ -276,31 +288,43 @@ export function reachedOn(dist: number, acc: number): boolean {
 
 export class OffRoute {
   off = false;
-  /** (the times of the fixes counted toward the flip: off ones while on, on ones while off) */
-  private hits: number[] = [];
+  /** (while on: the fixes counted toward off, `good` at 50 m or better) */
+  private hits: { t: number; good: boolean }[] = [];
+  /** (while off: the time counted toward back, ms) */
+  private near = 0;
+  /** (the previous fix's time) */
+  private prev: number | null = null;
 
   /** A fix's distance from the route: 'off' or 'back' when the state flips, else null. */
   update(dist: number, acc: number, t: number): 'off' | 'back' | null {
-    const good = acc <= OFF.worstAcc;
-    const on = plainlyOn(dist, acc), out = plainlyOff(dist, acc);
-    // (while off, only a fix within 40 m counts toward back: one 150 m off at 100 m accuracy is "on" for the count up,
-    // never evidence of being back, and one at 45 m comes now and then from a hiker truly 55–70 m off)
-    const near = good && dist <= OFF.nearM;
-    if (this.off ? out : on) return ((this.hits = []), null);
-    if (this.off && good && dist < OFF.backM) return (this.reset(), 'back');
-    if (!(this.off ? near : out)) return null;
-    this.hits = this.hits.filter((h) => t - h <= OFF.winMs);
-    this.hits.push(t);
-    if (this.hits.length < OFF.fixes || t - this.hits[0] < OFF.ms) return null;
-    const was = this.off;
+    const step = this.prev === null ? 0 : Math.min(OFF.stepMs, Math.max(0, t - this.prev));
+    this.prev = t;
+    const out = plainlyOff(dist, acc);
+    if (this.off) {
+      // (one 150 m off at 100 m accuracy is "on" for the count up, never evidence of being back, and one at 45 m comes
+      // now and then from a hiker truly 55–70 m off: only fixes within 40 m count)
+      if (out) return ((this.near = 0), null);
+      if (acc > OFF.worstAcc) return null;
+      if (acc <= OFF.sureAcc && dist < OFF.backM) return (this.reset(), 'back');
+      if (dist <= OFF.nearM) this.near += step * Math.min(1, OFF.sureAcc / acc);
+      else if (dist > Math.max(OFF.minM, OFF.farK * acc)) this.near = Math.max(0, this.near - 2 * step);
+      return this.near >= OFF.ms ? (this.reset(), 'back') : null;
+    }
+    const held = acc > OFF.minM && this.hits.some((h) => h.good && t - h.t <= OFF.winMs);
+    if (plainlyOn(dist, acc) && !held) return ((this.hits = []), null);
+    if (!out) return null;
+    this.hits = this.hits.filter((h) => t - h.t <= OFF.winMs);
+    this.hits.push({ t, good: acc <= OFF.minM });
+    if (this.hits.length < OFF.fixes || t - this.hits[0].t < OFF.ms) return null;
     this.reset();
-    this.off = !was;
-    return was ? 'back' : 'off';
+    this.off = true;
+    return 'off';
   }
 
   reset(): void {
     this.off = false;
     this.hits = [];
+    this.near = 0;
   }
 }
 
