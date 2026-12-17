@@ -36,7 +36,8 @@ Every cron must be here; [brackets]: its name in ボット → Jobs ([bots.md](.
 ## 1. Deploy the UI
 A push touching `app/**` or `relay/src/**` (pages.yml's `paths`) runs *Deploy UI*
 ([testing.md](testing.md#ci-githubworkflowspagesyml)) with repo secrets `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`
-(*Cloudflare Pages → Edit*). By hand from `app/`: `npm run build`, `npx wrangler pages deploy build-pages
+(*Cloudflare Pages → Edit*); its wrangler is `tools/pages-deploy/`'s lockfile (`npm ci --ignore-scripts`; Dependabot
+weekly, a week's cooldown). By hand from `app/`: `npm run build`, `npx wrangler pages deploy build-pages
 --project-name island-fund --branch main`. `404.html` is `index.html` on purpose (the stale-chunk reload needs a real
 404). The build fails on a file over 20 MiB or past Pages' 20,000 files with the 3,000 kept chunks
 (`scripts/pages-files.ts`; static/'s share: `lib/static-budget.ts`). Not served: re-run the job. Before a model change:

@@ -65,11 +65,15 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
     open-pull-requests-limit: 2
-  # pages.yml's wrangler: one grouped PR
+  # pages.yml's wrangler: one grouped PR. (Outside .github/: Dependabot opens no npm PR for a manifest under it, "The
+  # request contains invalid or unauthorized changes", every week 11-26..12-17, wrangler held at 4.156.0)
   - package-ecosystem: npm
-    directory: /.github/deploy
+    directory: /tools/pages-deploy
     schedule:
       interval: weekly
+    # (a release a week old first, as the Workers': this job holds the Cloudflare token)
+    cooldown:
+      default-days: 7
     groups:
       all:
         patterns: ['*']

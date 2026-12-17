@@ -7,7 +7,7 @@ on:
     branches: [main]
     # (the relay's code its e2e and vitest run: e2e/record.ts, liveRoom.ts, the sqlite shim, its' contract examples;
     # the deploy job's pinned wrangler)
-    paths: &paths ['app/**', 'relay/src/**', 'relay/test/sqlite.ts', 'its/*.json', '.github/deploy/**', '.github/workflows/pages.yml', '.github/actions/node-app/**']
+    paths: &paths ['app/**', 'relay/src/**', 'relay/test/sqlite.ts', 'its/*.json', 'tools/pages-deploy/**', '.github/workflows/pages.yml', '.github/actions/node-app/**']
   # Pull requests (Dependabot's included) get the same checks, without the deploy.
   pull_request:
     paths: *paths
@@ -301,7 +301,7 @@ jobs:
             app/scripts/deploy-keep.ts
             app/src/lib/static-budget.ts
             app/scripts/relay-first.ts
-            .github/deploy/
+            tools/pages-deploy/
           sparse-checkout-cone-mode: false
       - if: steps.ready.outputs.go == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -327,10 +327,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELAY_HEALTH: https://island-fund-relay.island-fund-relay.workers.dev/health
         run: node app/scripts/relay-first.ts
-      # (wrangler alone, pinned by .github/deploy's lockfile, no install scripts: this job holds the Cloudflare token)
+      # (wrangler alone, pinned by tools/pages-deploy's lockfile, no install scripts: this job holds the Cloudflare token)
       - if: steps.ready.outputs.go == 'true'
         run: |
-          npm ci --prefix .github/deploy --ignore-scripts --no-audit --no-fund
+          npm ci --prefix tools/pages-deploy --ignore-scripts --no-audit --no-fund
       - if: steps.ready.outputs.go == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -358,7 +358,7 @@ jobs:
         # second upload sends only what the first didn't)
         run: |
           set -o pipefail
-          deploy() { "$GITHUB_WORKSPACE/.github/deploy/node_modules/.bin/wrangler" pages deploy ../site --project-name island-fund --branch main --commit-hash "$GITHUB_SHA" --commit-message "${GITHUB_SHA::12}" | tee "$RUNNER_TEMP/deploy.log"; }
+          deploy() { "$GITHUB_WORKSPACE/tools/pages-deploy/node_modules/.bin/wrangler" pages deploy ../site --project-name island-fund --branch main --commit-hash "$GITHUB_SHA" --commit-message "${GITHUB_SHA::12}" | tee "$RUNNER_TEMP/deploy.log"; }
           deploy || { echo "::warning::wrangler failed, once more in 15 s"; sleep 15; deploy; }
       # the site answers this build, with its headers, within 6 min; else this deployment's own URL serving it is
       # Cloudflare's alias lag, a warning (docs/ops/runbook.md §1)
@@ -377,7 +377,7 @@ jobs:
           if [ "$got" != "$want" ]; then
             own=$(grep -o 'https://[a-z0-9]*\.island-fund\.pages\.dev' "$RUNNER_TEMP/deploy.log" | tail -1)
             mine=$([ -n "$own" ] && ver "$own")
-            "$GITHUB_WORKSPACE/.github/deploy/node_modules/.bin/wrangler" pages deployment list --project-name island-fund --environment production 2>&1 | head -12 || true
+            "$GITHUB_WORKSPACE/tools/pages-deploy/node_modules/.bin/wrangler" pages deployment list --project-name island-fund --environment production 2>&1 | head -12 || true
             if [ -z "$mine" ] || [ "$mine" != "$want" ]; then
               echo "::error title=Deploy not served::island-fund.pages.dev answers '$got' and this deployment ($own) '$mine', not '$want'"
               exit 1

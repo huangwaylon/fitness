@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // CI installs from the public registry. A lockfile written behind a private npm mirror bakes in hosts the
 // GitHub runner can't reach, and `npm ci` fails with no useful message.
 // Every lockfile in the repo: the app's, the three Workers' and the deploy job's wrangler.
-const LOCKS = ['app', 'relay', 'gym', 'its/worker', '.github/deploy'].map((d) => `../../../${d}/package-lock.json`);
+const LOCKS = ['app', 'relay', 'gym', 'its/worker', 'tools/pages-deploy'].map((d) => `../../../${d}/package-lock.json`);
 
 describe('package-lock.json', () => {
   it('is every lockfile of the repo', () => {
