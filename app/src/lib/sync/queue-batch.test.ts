@@ -491,6 +491,17 @@ describe('a group (the shop’s ぜんぶ かう: relay store.ts group)', () => 
       ['queue.drop', { type: 'buy', err: 'bad_request', tries: 1, why: 'wallet_short' }, 3]
     ]);
   });
+
+  it('a farm batch the other phone beat to the same plots (taken, unripe, empty, ripe, watered) is info; a seed short stays an error (review ISL-01)', async () => {
+    logged.length = 0;
+    const why = ['farm taken', 'farm unripe', 'farm empty', 'farm ripe', 'farm watered', 'farm seed'];
+    const evs = why.map((_, i) => enqueue('farm', { d: '2026-12-17', ops: [i] }, T, 0));
+    answer = () => ({ ok: true, results: evs.map((e, i) => ({ id: e.id, ok: false, error: 'bad_request', detail: why[i] })) });
+    await flush(() => T + 10_000);
+    expect(logged.filter(([e]) => e === 'queue.drop').map(([, d, l]) => [d.why, l])).toEqual([
+      ['farm_taken', 1], ['farm_unripe', 1], ['farm_empty', 1], ['farm_ripe', 1], ['farm_watered', 1], ['farm_seed', 3]
+    ]);
+  });
 });
 describe('a batch sent twice (the hide\'s keepalive beside the flush under way: store/live.ts #hidden)', () => {
   it('one the record refuses is dropped and reported once, not by both replies (review X-06: its log and toast twice)', async () => {

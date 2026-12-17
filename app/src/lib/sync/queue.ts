@@ -274,6 +274,10 @@ const BATCH_CHARS = MAX_BODY_CHARS - 100_000;
  *  bytes (UTF-8: a Japanese character is 3); the events take what the page's budget has left (keepalive.ts: the log's
  *  leave shares it). */
 const KEEPALIVE_ENVELOPE = 1024;
+/** Refusals (`type:detail`) that mean another phone got there first, nothing lost: logged as info, not an error
+ *  (every other drop opens the alert issue: relay log.ts crit6h). The farm's are contract/farm.ts FARM_REFUSALS less
+ *  `seed` (a plant without the start in the pocket is this phone's mistake). */
+const OTHER_FIRST: ReadonlySet<string> = new Set(['sg_reward:reward paid', ...['taken', 'unripe', 'empty', 'ripe', 'watered'].map((w) => `farm:farm ${w}`)]);
 /** The relay's own failures (`unavailable`: its write threw) one event takes before it is set aside, ~8 minutes of
  *  backoff (30 was ~2 h, every later event waiting behind it; a relay that throws for an event does so
  *  every time, a passing fault clears in seconds). The network's failures never count. */
@@ -400,10 +404,11 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
       gone.add(ev.id);
     };
     const drop = (ev: QueuedEvent, error: ApiError, detail?: string) => {
-      // its reason (the record's rule, store.ts) once; a game's reward another phone of the table sent first (`reward
-      // paid`: every recipient paid it already) loses nothing, so not an error
+      // its reason (the record's rule, store.ts) once; the other phone first loses nothing, so not an error: a game's
+      // reward another phone of the table sent (`reward paid`: every recipient paid it already), or the shared farm's
+      // plots another phone harvested, planted or watered first (`farm taken|unripe|…`; the relay logs farm.refused)
       const why = detail?.replace(/ /g, '_');
-      log('queue.drop', { type: ev.type, err: error, tries: ev.tries + 1, ...(why ? { why } : {}) }, ev.type === 'sg_reward' && detail === 'reward paid' ? 1 : 3);
+      log('queue.drop', { type: ev.type, err: error, tries: ev.tries + 1, ...(why ? { why } : {}) }, OTHER_FIRST.has(`${ev.type}:${detail}`) ? 1 : 3);
       out.dropped.push(detail ? { ...ev, detail } : ev);
       gone.add(ev.id);
     };
