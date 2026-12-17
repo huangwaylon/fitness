@@ -5,6 +5,7 @@ import { DEFAULT_LOOKS } from './look.ts';
 import { PRICE_HALVED_MS } from './rules.ts';
 import { stockOf, buyPrice } from './stock.ts';
 import { validEvent } from './shopCheck.ts';
+import { snowboyPerfect } from './snow.ts';
 import { reduce } from '../model/state.ts';
 import type { EventRow } from './api.ts';
 
@@ -259,14 +260,14 @@ describe('validEventData: each type\'s shape', () => {
     expect(ok('farm', { d: '2026-11-05', ops: [water] })).toBe(false);
     expect(ok('farm', { ops: [] })).toBe(false);
     expect(ok('farm', { ops: [{ o: 'water', p: 'plot1' }] })).toBe(false);
-    const sb = (d: string, b = 90, h = 80) => ({ id: `sb-${d}`, d, at: [0, 0], b, h, perfect: b >= 85 && h >= 85 && h <= b * 0.95 && h >= b * 0.8 });
+    const sb = (d: string, b = 90, h = 80) => ({ id: `sb-${d}`, d, at: [0, 0], b, h, perfect: snowboyPerfect(b, h) });
     expect(ok('snowboy', sb('2026-11-05'))).toBe(true);
     expect(ok('snowboy', sb('2026-11-04'))).toBe(true);
     expect(ok('snowboy', sb('2026-11-06', 100, 90))).toBe(true);
     expect(ok('snowboy', sb('2026-11-07'))).toBe(false);
     expect(ok('snowboy', sb('2026-11-03'))).toBe(false);
     // (the verdict the phone claims must be the rule's: a perfect one gives a large snowflake)
-    expect(ok('snowboy', { ...sb('2026-11-05'), perfect: true })).toBe(false);
+    expect(ok('snowboy', { ...sb('2026-11-05'), perfect: !snowboyPerfect(90, 80) })).toBe(false);
     expect(ok('room_save', { sc: 't', n: 1, at: T, rm: true })).toBe(true);
     expect(ok('room_save', { sc: 't', n: 1, at: AHEAD, rm: true })).toBe(false);
     expect(ok('room_save', { sc: 't', n: 4, at: T, rm: true })).toBe(false);

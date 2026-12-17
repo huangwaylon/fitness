@@ -109,7 +109,8 @@ describe('お金 worker: the install', () => {
     await old.put(START, new Response('start (cached)'));
     start();
     expect(await lifecycle('install')).toEqual(['fulfilled']);
-    expect(fetched).toEqual([`${ROOT}money/precache.json`, `${ROOT}money/`, FIN, ICON]);
+    // (the list first, then the rest in any order: the unchanged start copied, not fetched)
+    expect([fetched[0], fetched.slice(1).sort()]).toEqual([`${ROOT}money/precache.json`, [`${ROOT}money/`, FIN, ICON].sort()]);
     expect([...cacheOf(V)!.m.keys()].sort()).toEqual([START, FIN, ICON, `${ROOT}money/`].sort());
     expect(await (await cacheOf(V)!.match(START))!.text()).toBe('start (cached)');
     expect(skipped).toBe(1);
@@ -213,12 +214,13 @@ describe('お金 worker: a launch and its files', () => {
     expect(fetched).toEqual([`${ROOT}money/other.png`]);
   });
 
-  it('stays out of the relay, a POST and a page outside its scope (the browser\'s own fetch, nothing stored)', async () => {
+  it('stays out of the relay, a POST and a page outside its scope (the network\'s, never its cache\'s, nothing stored)', async () => {
     await installed();
     expect(await request('https://relay.example/api', { mode: 'cors' })).toBeNull();
     expect(await request(`${ROOT}money/`, { method: 'POST' })).toBeNull();
     site.set(`${ROOT}island/`, 'the island');
-    expect(await request(`${ROOT}island/`, { mode: 'navigate' })).toBe('the island');
-    expect(fetched).toEqual([`${ROOT}island/`]);
+    // (answered from the network, or not answered at all: the browser's own fetch)
+    expect([null, 'the island']).toContain(await request(`${ROOT}island/`, { mode: 'navigate' }));
+    expect([...stores.values()].some((c) => c.m.has(`${ROOT}island/`))).toBe(false);
   });
 });

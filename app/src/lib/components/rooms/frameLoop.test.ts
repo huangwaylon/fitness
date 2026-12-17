@@ -122,13 +122,12 @@ describe('a room’s frames', () => {
     expect(n.drawn).toBe(0);
     primed = true;
     let loaded!: () => void;
-    void loop.hold.track(new Promise<void>((r) => (loaded = r)));
+    const models = loop.hold.track(new Promise<void>((r) => (loaded = r)));
     loop.invalidate();
     s.run(1000);
     expect(n.drawn).toBe(0);
     loaded();
-    await Promise.resolve();
-    await Promise.resolve();
+    await models;
     loop.invalidate();
     s.run(100);
     expect(n.drawn).toBe(1);
