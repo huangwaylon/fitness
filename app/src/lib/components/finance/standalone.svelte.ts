@@ -37,9 +37,10 @@ class StandaloneMoney implements MoneySource {
   /** The key stopped working (the record answered `unauthorized`: rotated, docs/finance-runbooks.md): the pairing asks
    *  for a new code, saying why; the queue and the copy are kept, so pairing again as the same member sends them. */
   rekey = $state(false);
-  /** An add the record refused for its category (FIN_NOT_CAT: Settings removed or renamed it after this phone's last
-   *  read, an add made offline): what was typed, for MoneyView to open its form on again to pick one, never lost. */
-  refusedAdd = $state.raw<FinEntry | null>(null);
+  /** The adds the record refused for their category (FIN_NOT_CAT: Settings removed or renamed it after this phone's last
+   *  read, adds made offline), oldest first: what was typed, for MoneyView to open its form on again, one at a time, to
+   *  pick one, never lost (several go in one flush; another can be refused while a form is up). */
+  #refused = $state.raw<FinEntry[]>([]);
   /** No copy kept and the first read on its way (MoneySource.loading). */
   loading = $state(false);
   #me = $state<PersonId>('A');
@@ -173,11 +174,10 @@ class StandaloneMoney implements MoneySource {
     // entry read again, so the form shows it as it now stands)
     // (an add refused for its category: its form again, MoneyView; an edit refused for a bank line's link, why)
     const stale = r.dropped.some((e) => isFin(e) && e.detail === FIN_STALE);
-    const recat = r.dropped.find((e) => e.type === 'fin_e' && !e.base && e.detail === FIN_NOT_CAT);
-    const add = recat ? finEntryOf(recat.data) : null;
-    if (add) this.refusedAdd = add;
+    const adds = r.dropped.flatMap((e) => (e.type === 'fin_e' && !e.base && e.detail === FIN_NOT_CAT ? (finEntryOf(e.data) ?? []) : []));
+    if (adds.length) this.#refused = [...this.#refused, ...adds];
     if (stale) finToast('fin.stale', 6000);
-    else if (add) finToast('fin.refused.cat', 6000);
+    else if (adds.length) finToast('fin.refused.cat', 6000);
     else if (r.dropped.some((e) => isFin(e) && e.detail === FIN_LINKED)) finToast('fin.refused.linked', 6000);
     else if (r.dropped.some(isFin)) finToast('fin.toast.failed', 4000);
     if (r.sent || stale) void this.#read();
@@ -240,10 +240,14 @@ class StandaloneMoney implements MoneySource {
     }
   }
 
-  /** The refused add (refusedAdd), taken: its form opens on it. */
+  /** The oldest add refused for its category, next for its form (null: none). */
+  get refusedAdd(): FinEntry | null {
+    return this.#refused[0] ?? null;
+  }
+  /** The oldest refused add, taken: its form opens on it (the next one once it closes, MoneyView). */
   takeRefused(): FinEntry | null {
-    const e = this.refusedAdd;
-    this.refusedAdd = null;
+    const [e = null, ...rest] = this.#refused;
+    this.#refused = rest;
     return e;
   }
 

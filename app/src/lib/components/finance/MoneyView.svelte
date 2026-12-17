@@ -116,7 +116,8 @@
     else (primeKeyboard(), (overlay = { kind: 'entry', opening: { from: 'instance', d }, id: d.id, editing: null }));
   }
   // an add the record refused for its category (/money: Settings changed it after this phone's last read): its form
-  // again, what was typed kept, the category to pick (entryDraft.ts draftFromInstance), once nothing else is up
+  // again, what was typed kept, the category to pick (entryDraft.ts draftFromInstance), once nothing else is up;
+  // several refused: the next as this one closes
   $effect(() => {
     if (!src.refusedAdd || overlay || ask) return;
     const d = untrack(() => src.takeRefused?.());

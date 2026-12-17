@@ -28,8 +28,8 @@ export interface MoneySource {
   send(type: FinType, data: Record<string, unknown>, base?: Record<string, unknown>): boolean;
   /** Read the record again (the header's ↻). */
   refresh(): Promise<void>;
-  /** An add the record refused for its category (/money's, standalone.svelte.ts): MoneyView opens its form on it again
-   *  (takeRefused), to pick one of Settings'. */
+  /** The oldest add the record refused for its category (/money's, standalone.svelte.ts, which keeps every one): MoneyView
+   *  opens its form on it again (takeRefused), to pick one of Settings', then the next. */
   readonly refusedAdd?: FinEntry | null;
   takeRefused?(): FinEntry | null;
 }

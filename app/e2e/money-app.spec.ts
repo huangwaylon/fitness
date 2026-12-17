@@ -279,17 +279,18 @@ test('an op the record refuses is said (保存できませんでした), not lef
   await ctx.close();
 });
 
-test('an add the record refuses for its category (Settings renamed it while the phone was offline): said, its form open again on what was typed, a category to pick', async ({ browser }) => {
+test('adds the record refuses for their category (Settings renamed it while the phone was offline): said, each one\'s form open again in turn on what was typed, a category to pick', async ({ browser }) => {
   const record = newRecord();
   record.event('A', 'fin_c', { id: 'cfg', cats: ['食費', '外食'], split: { A: 5000, B: 5000 }, notes: [] });
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
   await record.pair(ctx, 'A');
-  // (an add made offline under the old name, waiting in this phone's queue as the page opens)
+  // (two adds made offline under the old name, waiting in this phone's queue as the page opens)
   await ctx.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     const data = { id: 'e-recat', k: 'x', d: '2026-11-20', amt: 1500, payer: 'A', ps: 5000, desc: 'パン', cat: '食料品' };
-    localStorage.setItem('island.queue', JSON.stringify([{ id: 'q-recat', type: 'fin_e', data, queuedAt: 1, tries: 0, nextAt: 0 }]));
+    const two = { ...data, id: 'e-recat2', amt: 800, desc: '牛乳' };
+    localStorage.setItem('island.queue', JSON.stringify([data, two].map((d, i) => ({ id: `q-recat${i}`, type: 'fin_e', data: d, queuedAt: 1 + i, tries: 0, nextAt: 0 }))));
   });
   const page = await ctx.newPage();
   await page.goto('money/');
@@ -299,9 +300,15 @@ test('an add the record refuses for its category (Settings renamed it while the 
   await expect(page.locator('[data-fin-cat="食料品"]')).toHaveCount(0);
   await press(page.locator('[data-fin-cat="外食"]'));
   await press(page.locator('[data-fin-save]'));
-  await expect.poll(() => record.sent.filter((s) => s.type === 'fin_e' && s.ok).map((s) => [s.data.id, s.data.cat, s.data.amt])).toEqual([['e-recat', '外食', 1500]]);
+  // the second, as the first's form closes
+  await expect(page.locator('[data-fin-field="desc"]')).toHaveValue('牛乳');
+  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('800');
+  await press(page.locator('[data-fin-cat="外食"]'));
+  await press(page.locator('[data-fin-save]'));
+  await expect.poll(() => record.sent.filter((s) => s.type === 'fin_e' && s.ok).map((s) => [s.data.id, s.data.cat, s.data.amt]).sort()).toEqual([['e-recat', '外食', 1500], ['e-recat2', '外食', 800]]);
   await expect(page.locator('[data-fin-entry="e-recat"]')).toContainText(/[¥￥]1,500/);
-  await expect(page.locator('[data-fin-entry="e-recat"][data-fin-pending]')).toHaveCount(0);
+  await expect(page.locator('[data-fin-entry="e-recat2"]')).toContainText(/[¥￥]800/);
+  await expect(page.locator('[data-fin-entry^="e-recat"][data-fin-pending]')).toHaveCount(0);
   await ctx.close();
 });
 

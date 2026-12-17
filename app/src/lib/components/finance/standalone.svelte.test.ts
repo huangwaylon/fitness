@@ -316,6 +316,23 @@ describe('お金 (/money): pairing', () => {
     expect(toasts.current?.text).toBe('銀行の明細と結びついているため、支払った人と返金かどうかは変えられません。');
     expect(m.refusedAdd).toBeNull();
   });
+  it('several adds refused for their category (made offline, sent in one flush; one more while a form is up): every one kept, its form taken in turn', async () => {
+    const add = (id: string, n: number) => ({ id: `f${n}`, type: 'fin_e', data: JSON.parse(ent(id)), queuedAt: n, tries: 0, nextAt: 0 });
+    const local = kv({ ...paired(), [LIVE.queue]: JSON.stringify([add('x', 1), add('y', 2)]) });
+    const notCat = (id: string) => ({ id, ok: false, error: 'bad_request', detail: 'not a category' });
+    h.replies.push({ ok: true, now: '2026-11-29T00:00:00.000Z', results: [notCat('f1'), notCat('f2')] }, reply('2026-11-29T00:00:00.000Z', []));
+    const m = await fresh(local);
+    await m.start();
+    await vi.waitUntil(() => m.refusedAdd !== null);
+    // a third, refused before the first form was taken
+    h.replies.push({ ok: true, now: '2026-11-29T00:00:01.000Z', results: [notCat('z')] }, reply('2026-11-29T00:00:01.000Z', []));
+    m.send('fin_e', JSON.parse(ent('z')));
+    await vi.waitUntil(() => h.posts.filter((p) => p.action === 'events').length === 2);
+    await settle();
+    const ids = [m.takeRefused(), m.takeRefused(), m.takeRefused(), m.takeRefused()].map((e) => e?.id ?? null);
+    expect(ids).toEqual(['x', 'y', 'z', null]);
+    expect(m.refusedAdd).toBeNull();
+  });
   it('a key rotated (every send and read unauthorized): no retry loop; the code screen, said why, the queue kept; paired again as the same member, the op sent', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     try {
