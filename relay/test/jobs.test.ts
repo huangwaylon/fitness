@@ -133,10 +133,12 @@ describe('GitHub', () => {
     expect(b.rows['e2e-webkit']!.r[0]).toMatchObject({ id: 52, st: 'ok' });
   });
 
-  it('a schedule backstop that skipped itself (only `due` ran, the run green) is no run of the tier or the hunt; a schedule run that ran is', async () => {
+  it('a schedule backstop that skipped itself (only `due` ran, the run green) is no run of the tier or the hunt; a schedule run that ran is, and one whose `due` failed, red', async () => {
     // (12-17 01:58, 49955189577: the WebKit backstop 11 s, every job but due skipped; the hunt's 49946362496 the same)
-    const page = { workflow_runs: [gh(62, 1 * H), gh(61, 3 * H, { event: 'workflow_dispatch', conclusion: 'failure' }), gh(60, 13 * H)] };
+    const page = { workflow_runs: [gh(63, 30 * MIN, { conclusion: 'failure' }), gh(62, 1 * H), gh(61, 3 * H, { event: 'workflow_dispatch', conclusion: 'failure' }), gh(60, 13 * H)] };
     const jobs: Record<string, unknown> = {
+      // (`due` itself red, no runner in its 3 min: file skipped, the run failed; the tier didn't run: kept, red)
+      63: { jobs: [{ name: 'due', conclusion: 'failure' }, { name: 'file', conclusion: 'skipped' }] },
       62: { jobs: [{ name: 'due', conclusion: 'success' }, { name: 'file', conclusion: 'skipped' }] },
       61: { jobs: [{ name: 'file', conclusion: 'failure' }] },
       60: { jobs: [{ name: 'file', conclusion: 'success' }] }
@@ -151,14 +153,14 @@ describe('GitHub', () => {
       return Response.json(/\/(e2e-webkit|e2e-flake-hunt|pages)\.yml\//.test(url) ? page : { workflow_runs: [] });
     }) as unknown as typeof fetch;
     const a = await refreshExt(NO_EXT, { now: NOW, fetch: f, token: 'ghs_test' });
-    for (const id of ['e2e-webkit', 'e2e-flake-hunt'] as const) expect(a.rows[id]!.r.map((r) => [r.id, r.st])).toEqual([[61, 'fail'], [60, 'ok']]);
-    // (pages has no verdict job: its green schedule runs aren't read, all three its own)
-    expect(a.rows.pages!.r.map((r) => r.id)).toEqual([62, 61, 60]);
+    for (const id of ['e2e-webkit', 'e2e-flake-hunt'] as const) expect(a.rows[id]!.r.map((r) => [r.id, r.st])).toEqual([[63, 'fail'], [61, 'fail'], [60, 'ok']]);
+    // (pages has no verdict job: its green schedule runs aren't read, all its own)
+    expect(a.rows.pages!.r.map((r) => r.id)).toEqual([63, 62, 61, 60]);
     // read once: the next refresh asks nothing
     calls.length = 0;
     const b = await refreshExt(a, { now: NOW + 5 * MIN, fetch: f, token: 'ghs_test' });
     expect(calls.filter((u) => /\/actions\/runs\/\d+\/jobs/.test(u))).toEqual([]);
-    expect(b.rows['e2e-webkit']!.r.map((r) => r.id)).toEqual([61, 60]);
+    expect(b.rows['e2e-webkit']!.r.map((r) => r.id)).toEqual([63, 61, 60]);
   });
 
   it('a hand hunt in e2e-webkit.yml (its title "(hunt)") is not the tier: left off its row; other workflows untouched', async () => {

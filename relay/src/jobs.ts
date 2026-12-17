@@ -123,9 +123,10 @@ const ghRuns = (x: unknown): GhRun[] => (isRec(x) && Array.isArray(x.workflow_ru
 /** A workflow's row from its page of runs (newest first; the skipped dropped): the runs, and each run counted in its day
  *  once (`seen`); `v`: verdicts by run id (verdicts()), kept for the runs on the page. */
 export function wfRow(old: WfRing | undefined, all: readonly GhRun[], now: number, v?: Record<string, string>): WfRing {
-  // (a run whose jobs were all skipped, e2e logic full's for a gate that doesn't qualify, isn't one; nor one whose
-  // verdict job skipped: the WebKit tier's or the hunt's schedule backstop after a dispatched run, `due` alone green)
-  const page = all.filter((g) => g.conclusion !== 'skipped' && v?.[g.id] !== 'skipped');
+  // (a run whose jobs were all skipped, e2e logic full's for a gate that doesn't qualify, isn't one; nor a green one
+  // whose verdict job skipped: the WebKit tier's or the hunt's schedule backstop after a dispatched run, `due` alone
+  // green. A failed one whose verdict job skipped, `due` itself red: the tier didn't run, kept, red)
+  const page = all.filter((g) => g.conclusion !== 'skipped' && !(g.conclusion === 'success' && v?.[g.id] === 'skipped'));
   const runs = page.map((g) => ghRun(g, v?.[g.id]));
   let d = old?.d ?? [], seen = old?.seen;
   // (oldest first; none past one still under way: it is counted once it ends. One never started past STUCK_MS, GitHub's

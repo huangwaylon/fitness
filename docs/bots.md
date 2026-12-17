@@ -48,7 +48,8 @@ English only (`i18n/jobs.en.json`, `pinLocale`). Sources: the relay's `GET /jobs
   Late a day past `next`; detail: next run, items, 8 weeks, links.
 - The relay reads GitHub (`group: 'github'` jobs in `contract/jobs.ts`) on its tick or a read ≥ 5 min after the last.
   A run's outcome is its conclusion, but the WebKit tier's and the hunt's is their `file` job's (`VERDICT_JOB`): a shard
-  GitHub's macOS pool never started fails the run even when a retry ran it.
+  GitHub's macOS pool never started fails the run even when a retry ran it; a schedule backstop that skipped itself
+  (green, `file` skipped) is no run.
 - **Daily limits (Cloudflare)**, last (`UsageRow`, `relay/src/cfUsage.ts`; `FREE_LIMITS` in `contract/jobs.ts`): DO
   rows read 5M, written 100k, DO requests 100k, Worker requests 100k: used / max, a bar, "Resets in Xh" (09:00 JST).
   Green < 60 %, amber, red ≥ 85 % (「!」). From GraphQL Analytics (`CF_ANALYTICS_TOKEN`), cached 10 min; else "Usage
