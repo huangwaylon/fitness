@@ -556,6 +556,18 @@ describe('the money’s own snapshot (`kinds: fin`, the /money app)', () => {
     expect(busy.filter((e) => e === 'busy')).toHaveLength(1);
     expect(busy.at(-1)).toBe('busy');
   });
+  it('a write in the same ms as a read\'s reply comes in the next poll since that reply\'s `now` (the money\'s and the island\'s)', () => {
+    const ids = (r: Record<string, any>) => r.rows.events.map((x: unknown[]) => x[2]);
+    a('event', ev('e0', 'fin_e', entry('e0')));
+    a('event', ev('f0', 'find', { kind: 'fish', id: 'koi' }));
+    now += 5;
+    // B's poll, then A's write delivered within the same ms: its `at` may never be one B's cursor already covers
+    const fin = b('snapshot', { kinds: 'fin' }), isl = b('snapshot');
+    a('event', ev('e1', 'fin_e', entry('e1')));
+    a('event', ev('f1', 'find', { kind: 'fish', id: 'dab' }));
+    expect(ids(b('snapshot', { kinds: 'fin', since: fin.now }))).toEqual(['e1']);
+    expect(ids(b('snapshot', { since: isl.now }))).toEqual(['e1', 'f1']);
+  });
 });
 
 describe('pairing codes', () => {

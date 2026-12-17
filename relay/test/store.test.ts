@@ -561,7 +561,8 @@ describe('snapshot', () => {
     a('event', { id: 'e1', type: 'harvest', data: { week: '2026-10-26' } });
     b('event', { id: 'e2', type: 'harvest', data: { week: '2026-10-26' } });
     const full = b('snapshot');
-    expect(full).toMatchObject({ ok: true, me: 'B', now: '2026-11-02T03:00:00.000Z', rev: 'e1' });
+    // (its `now` on the record's clock: never before a row it brought, so the next write's `at` is after it)
+    expect(full).toMatchObject({ ok: true, me: 'B', now: '2026-11-02T03:00:00.002Z', rev: 'e1' });
     expect(full.rows.metrics).toEqual([['2026-11-02T03:00:00.000Z', 'A', '2026-10-01', 'steps', 5000]]);
     expect(full.rows.events.map((r: unknown[]) => r[0])).toEqual(['2026-11-02T03:00:00.001Z', '2026-11-02T03:00:00.002Z']);
     expect(a('snapshot', { since: '2026-11-02T03:00:00.001Z' }).rows).toEqual({ metrics: [], events: [full.rows.events[1]] });
@@ -597,6 +598,8 @@ describe('import (rows that already have their `at`)', () => {
   };
 
   it('keeps their `at`, drops high-fives and superseded cosmetic prefs, and is idempotent', () => {
+    // (the wall clock behind the rows': a read's `now` takes the record's clock, so this one's never moves it)
+    now = Date.parse('2026-11-01T00:00:00.000Z');
     expect(store.dumper.import(rows)).toEqual({ metrics: 3, events: 4, uploads: 1, skipped: 2 }); // n1, then n2 in its slot
     expect(store.dumper.import(rows)).toEqual({ metrics: 0, events: 0, uploads: 1, skipped: 2 });
     const snap = a('snapshot');
@@ -605,7 +608,6 @@ describe('import (rows that already have their `at`)', () => {
     expect(snap.rows.events[0]).toEqual(rows.events[2]);
     expect(store.dumper.counts()).toEqual({ metrics: 3, events: 3, ids: 4, uploads: 1, img: 0, share: 0, share_visit: 0, places: 0, ledger: 0, ledger_log: 0, fin_log: 0, cal: 0, cal_mark: 0 });
     // the clock continues after the newest imported `at`
-    now = Date.parse('2026-11-01T00:00:00.000Z');
     a('event', { id: 'e1', type: 'harvest', data: { week: '2026-10-26' } });
     expect(a('snapshot', { since: '2026-11-01T02:00:00.000Z' }).rows.events[0][0]).toBe('2026-11-01T02:00:00.001Z');
   });
@@ -641,8 +643,8 @@ describe('import (rows that already have their `at`)', () => {
     store.dumper.import(rows);
     store.bumpRev();
     store = make();
-    expect(a('snapshot').rev).toBe('e2');
     now = 0;
+    expect(a('snapshot').rev).toBe('e2');
     a('event', { id: 'e1', type: 'harvest', data: { week: '2026-10-26' } });
     expect(a('snapshot').rows.events.at(-1)[0]).toBe('2026-11-01T02:00:00.001Z');
   });

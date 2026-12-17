@@ -105,7 +105,10 @@ function run(seed: number, steps: number) {
   const polled = new Map<W, { since: string; ids: Set<string>; parts: Map<string, { seq: number; v: unknown }> }>(WHO.map((w) => [w, { since: '', ids: new Set(), parts: new Map() }]));
   const poll = (w: W) => {
     const p = polled.get(w)!;
-    const s = store.handle({ key: keyOf[w], action: 'snapshot', ...(p.since ? { since: p.since } : {}) }, 100) as { ok: boolean; rows: { events: string[][]; metrics: string[][] }; ledgers?: Record<string, Record<string, { seq: number; at: string; v: unknown }>> };
+    const body = { key: keyOf[w], action: 'snapshot', ...(p.since ? { since: p.since } : {}) };
+    const s = store.handle(body, 100) as { ok: boolean; rows: { events: string[][]; metrics: string[][] }; ledgers?: Record<string, Record<string, { seq: number; at: string; v: unknown }>> };
+    // (the twin read alike: a read's `now` is taken on the record's clock, so both clocks stay in step)
+    twin.handle(body, 100);
     expect(s.ok).toBe(true);
     for (const e of s.rows.events) {
       p.ids.add(e[2]);

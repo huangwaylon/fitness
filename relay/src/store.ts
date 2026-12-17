@@ -400,7 +400,9 @@ export class StoreCore {
       const field = this.ledger.fieldWire(since, fseq);
       return { ledgers: this.ledger.wire(undefined, since), ...(field ? { field } : {}) };
     };
-    const head = () => ({ ok: true, me, now: new Date(this.io.now()).toISOString(), rev: this.base.rev() });
+    // (`now`, the phone's next `since`, taken on the record's clock: the next write's `at` is after it (nextAt). A plain
+    // io.now() could be handed to a write in the same ms, and a poll since it (`at > since`) would never bring that row)
+    const head = () => ({ ok: true, me, now: new Date((this.base.lastAt = Math.max(this.base.lastAt, this.io.now()))).toISOString(), rev: this.base.rev() });
     // a cache from before a removal let go (tombPrune) may still hold its item: another `rev`, so the phone fetches
     // everything (an older build too: it starts over on any rev but its cache's)
     const cut = this.base.meta(TOMB_META);
