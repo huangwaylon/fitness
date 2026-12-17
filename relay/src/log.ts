@@ -26,6 +26,7 @@ import { countingSql } from './reqMeta.ts';
 import { API_SLOW_MS, errName, isLogId, levelOf, LOG_BATCH_MAX, LOG_V, type LogData, type LogLevel } from '../../app/src/lib/contract/log.ts';
 import { cleanAnyData, isLogEvent, ALL_LOG_EVENTS, type AnyLogEvent } from '../../app/src/lib/contract/logRelay.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
+import { FREE_LIMITS } from '../../app/src/lib/contract/jobs.ts';
 import type { Bind, Sql } from './sql.ts';
 
 export interface LogIO {
@@ -73,9 +74,9 @@ export const REQ_SAMPLE = 10;
 /** The actions sampled: the phones' volume (~95 % of `req`); the rare ones (whoami: the smoke reads its own back by
  *  `rid`; the calendar's, the shares', the money's) kept whole. */
 const REQ_SAMPLED = new Set(['ingest', 'event', 'events', 'snapshot']);
-/** The Free plan's rows written and read a day, the account's (every Durable Object's). */
-export const ROWS_DAY = 100_000;
-const READS_DAY = 5_000_000;
+/** The Free plan's rows written and read a day, the account's (every Durable Object's): the ボット page's figures too. */
+export const ROWS_DAY = FREE_LIMITS.doWrite;
+const READS_DAY = FREE_LIMITS.doRead;
 /** Past this share of READS_DAY (the account's, every Durable Object's, as Cloudflare last said with this copy's own
  *  since; not known, this copy's own: reads()) the optional reads are refused (`budget`): the logs and their report,
  *  dumps, the places' upkeep, the health stats' scan. The phones' /api, ingest and the room never are. Once the
