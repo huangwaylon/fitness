@@ -28,12 +28,15 @@ import jaVisitors from './visitors.ja.json';
 import { jaStrings as jaEnglishTable } from '#lib/english/i18n.ts';
 import { jaStrings as jaSugorokuTable } from '#lib/sugoroku/i18n.ts';
 import { jaStrings as jaSpeechTable } from '#lib/speech/i18n.ts';
+import { S as HS } from '#lib/hiking/strings.ts';
+import { S as PS } from '#lib/places/strings.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The feature tables of their own, a sheet's copy each, keyed by their prefix here: English Study (lib/english/i18n.ts),
 // 英語すごろく (lib/sugoroku/i18n.ts, its speaking step's as sugoroku.speak.*) and the speech test (lib/speech/i18n.ts).
 const keyed = (prefix: string, table: Record<string, string>) => Object.fromEntries(Object.entries(table).map(([k, v]) => [`${prefix}.${k}`, v]));
+const jaOf = (t: Record<string, { ja: string }>) => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.ja]));
 const jaEnglish = keyed('english', jaEnglishTable());
 const jaSugoroku = { ...keyed('sugoroku', jaSugorokuTable()), ...keyed('speech', jaSpeechTable()) };
 
@@ -133,8 +136,14 @@ describe('ja copy: one spelling per term, every sheet', () => {
   it('カテゴリー (never カテゴリ)', () => {
     expect(bad(/カテゴリ(?!ー)/)).toEqual([]);
   });
-  it('the calendar board: a cell with no mark is 未入力 (never 空欄), clearing is 消す (never クリア)', () => {
-    expect(bad(/空欄|クリア/).filter((k) => k.startsWith('calboard.'))).toEqual([]);
+  it('the calendar board: a cell with no mark is 未入力 (never 空欄)', () => {
+    expect(bad(/空欄/).filter((k) => k.startsWith('calboard.'))).toEqual([]);
+  });
+  it('clearing is 消す in every sheet (a date chip, the board\'s marks), a search field\'s ✕ 入力を消す (never クリア, 消去)', () => {
+    const tables = [...sheets, ...Object.entries({ ...keyed('hiking', jaOf(HS)), ...keyed('places', jaOf(PS)) })].map(([k, v]) => `${k}: ${v}`);
+    expect(tables.filter((x) => /クリア|消去/.test(x))).toEqual([]);
+    expect([jaWed['wed.clear'], HS.clear.ja, jaCalboard['calboard.fill.clear']]).toEqual(['消す', '消す', '消す']);
+    expect([jaFood['food.clear'], PS.clearText.ja]).toEqual(['入力を消す', '入力を消す']);
   });
   it('food data\'s sources are 資料, counted 件', () => {
     expect(bad(/件のデータ|\d*つの資料|\}つの資料/)).toEqual([]);

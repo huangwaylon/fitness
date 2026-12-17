@@ -2,7 +2,7 @@
   // A task's form (結婚式's ＋ and 編集), the kit's form sheet (ui/Sheet: ✕ in its title bar, 保存 its slim footer's verb;
   // Enter in a field saves, the checklist's adds an item): the title, the category (the board's
   // list as chips; one no longer in it stays a chip while it's this task's; a tap on the picked one clears it), the
-  // start day (optional, クリア) and the due day (必須), the checklist (renamed, removed and added here, all applied on
+  // start day (optional, 消す) and the due day (必須), the checklist (renamed, removed and added here, all applied on
   // 保存), and in 編集 the task's 削除 (the banner's 取り消す brings it back). ✕, the backdrop or Esc with anything changed
   // ask first (破棄する / 編集を続ける). Every missing field is said at once. A
   // task promoted from a checklist (it names a parent the board no longer holds) has no dates and no checklist.

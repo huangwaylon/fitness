@@ -178,7 +178,7 @@ test('the shop chips: typed, the results’ shops; a tap writes the name, the fi
   await expect(a.sheet.locator('[data-food-results] [data-item="kal:900004"]')).toBeVisible();
   // a shop named: no chips; ✕: the query gone, and none of mine yet: no よく行く店
   await expect(chips).toHaveCount(0);
-  await a.sheet.getByRole('button', { name: 'クリア' }).click();
+  await a.sheet.getByRole('button', { name: '入力を消す' }).click();
   await expect(q).toHaveValue('');
   await expect(a.sheet.locator('[data-food-recent], .note').first()).toBeVisible();
   await expect(chips).toHaveCount(0);

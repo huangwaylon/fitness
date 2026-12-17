@@ -18,7 +18,7 @@ export const S = {
   showAll: { ja: '全体を見る', en: 'Show all' },
   whole: { ja: '全体', en: 'all' },
   clearAll: { ja: '条件を全部外す', en: 'Clear all' },
-  clearText: { ja: '入力を消去', en: 'Clear text' },
+  clearText: { ja: '入力を消す', en: 'Clear text' },
   /** The location refused: the maps' note (map/strings.ts MS.refused), then this line. */
   pickHint: { ja: '地図を長押しで地点を選べます', en: 'Long-press the map to pick a spot' },
   empty: { ja: '保存した場所はまだありません', en: 'No saved places yet' },

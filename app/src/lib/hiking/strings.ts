@@ -168,7 +168,7 @@ export const S = {
   fHours: { ja: '時間', en: 'h' },
   fMins: { ja: '分', en: 'min' },
   required: { ja: '必須', en: 'Required' },
-  clear: { ja: 'クリア', en: 'Clear' },
+  clear: { ja: '消す', en: 'Clear' },
   needName: { ja: 'コース名を入力してください', en: 'Enter a name' },
   save: { ja: '保存', en: 'Save' },
   remove: { ja: '削除', en: 'Delete' },
