@@ -79,7 +79,7 @@
   .mine .chip { flex: 1; min-width: 0; padding: 0 6px; font-size: 20px; }
   .mine .clear { font-size: var(--fs-body); }
   .mine [data-m='o'] { color: var(--leaf-text); }
-  .mine [data-m='a'] { color: color-mix(in srgb, var(--c-gold-lip) 50%, var(--c-ink)); }
+  .mine [data-m='a'] { color: var(--gold-text); }
   section { display: grid; gap: 8px; }
   h4 { margin: 0; display: flex; align-items: center; gap: 6px; font: 700 var(--fs-body)/1.2 var(--font-ui); }
   h4 small { font: 600 var(--fs-s)/1 var(--font-num); color: var(--text-soft); }

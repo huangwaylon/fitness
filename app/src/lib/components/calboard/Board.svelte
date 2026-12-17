@@ -150,7 +150,7 @@
 {#if day}<DayDetail bind:open={detail} date={day} {dates} {data} me={sync.me} title={dayName(day)} onset={(v) => sync.set(day, v)} ongo={(d) => (day = d)} />{/if}
 
 <style>
-  .board { --gold-text: color-mix(in srgb, var(--c-gold-lip) 50%, var(--c-ink)); display: flex; flex-direction: column; }
+  .board { display: flex; flex-direction: column; }
   .pad { padding: 0 calc(12px + var(--safe-right)) calc(var(--safe-bottom) + 32px) calc(12px + var(--safe-left)); }
   .status { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
     font: 600 var(--fs-s)/14px var(--font-ui); color: var(--text-soft); }

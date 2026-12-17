@@ -43,6 +43,7 @@
   --scrim: rgba(74, 58, 44, .32);
   --hl: color-mix(in srgb, var(--c-yuzu) 30%, transparent); /* a highlighted strip / pressed row */
   --c-sky-text:#24609A; --sky-text: var(--c-sky-text); /* sky TEXT on the panel / card (5.2:1 on paper) */
+  --gold-text: color-mix(in srgb, var(--c-gold-lip) 50%, var(--c-ink)); /* gold TEXT (the calendar's △) on the panel / card */
   /* a warn / highlight surface on the card (a bot's 一部不調, 確認が必要, a load error, a tip): yuzu over cream.
      Stronger: a local yuzu mix over it */
   --warn-soft: color-mix(in srgb, var(--c-yuzu) 30%, var(--c-card));
