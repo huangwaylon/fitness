@@ -151,9 +151,11 @@ export default {
       wx.then(
         (r) => {
           // the log's `cron.wx`: a fetch that failed, and the weather's health once a Tokyo day (00:15; 46 ok fetches a
-          // day said nothing a reader used)
+          // day said nothing a reader used). A warn once it fails twice running (an hour's fetch missed) or the hours kept
+          // run thin: a single timeout heals at the next tick, the phones none the wiser (it was every WRN of a day).
           if ((r.fetched && !r.ok) || isWxDaily(ev.scheduledTime)) {
-            log([{ e: 'cron.wx', l: r.ok ? 1 : 2, d: { ok: r.ok, fetched: r.fetched, fail: r.fail, hours: r.health.hours, age: r.health.age, fails: r.health.fails, ms: Date.now() - t0 } }]);
+            const l = r.ok || (r.health.fails < 2 && r.health.hours >= 12) ? 1 : 2;
+            log([{ e: 'cron.wx', l, d: { ok: r.ok, fetched: r.fetched, fail: r.fail, hours: r.health.hours, age: r.health.age, fails: r.health.fails, ms: Date.now() - t0 } }]);
           }
           // the wet days into the record (the fields' rain: store.ts wetTick), every tick (the game mode's too)
           return kick('wet', record(env).wetTick(r.wet).then((kept) => void (kept.length && console.log('wet', kept.join(',')))));

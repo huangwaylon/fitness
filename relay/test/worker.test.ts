@@ -352,7 +352,7 @@ describe('the cron', () => {
   const TICK = Date.parse('2026-11-04T19:15:00.000Z'); // 04:15 Tokyo
   const run = (t: number, env = envOf()) => worker.scheduled({ scheduledTime: t, cron: '*/15 * * * *', noRetry() {} } as ScheduledController, env, ctx());
 
-  it('ticks the weather every time, logging a failed fetch and the health once a Tokyo day as `cron.wx`', async () => {
+  it('ticks the weather every time, logging a failed fetch and the health once a Tokyo day as `cron.wx`; a warn once it repeats or the hours run thin', async () => {
     await run(TICK);
     await settle();
     // (the cron's: its heartbeat kept, `cronAt`)
@@ -365,10 +365,19 @@ describe('the cron', () => {
     expect(calls['STORE.jobsTick']).toEqual([[expect.objectContaining({ t: TICK, wx: expect.objectContaining({ ok: true }), places: expect.objectContaining({ ok: true }) })]]);
     // an ok fetch: nothing (46 a day)
     expect(calls['LOG.add']).toBeUndefined();
-    room.weatherTick = () => Promise.resolve({ ok: false, fetched: true, fail: 'timeout', heard: 0, health: { ...WX, fails: 2 } });
+    // one timeout: the next tick fetches again and the phones keep their hours, an info line
+    room.weatherTick = () => Promise.resolve({ ok: false, fetched: true, fail: 'timeout', heard: 0, health: { ...WX, fails: 1 } });
     await run(TICK);
     await settle();
-    expect(added()).toEqual([{ e: 'cron.wx', l: 2, d: { ok: false, fetched: true, fail: 'timeout', hours: 48, age: 600_000, fails: 2, ms: 0 } }]);
+    expect(added()).toEqual([{ e: 'cron.wx', l: 1, d: { ok: false, fetched: true, fail: 'timeout', hours: 48, age: 600_000, fails: 1, ms: 0 } }]);
+    // a second in a row (an hour's fetch missed), or the hours kept running thin: a warn
+    for (const health of [{ ...WX, fails: 2 }, { ...WX, fails: 1, hours: 11 }]) {
+      calls['LOG.add'] = [];
+      room.weatherTick = () => Promise.resolve({ ok: false, fetched: true, fail: 'timeout', heard: 0, health });
+      await run(TICK);
+      await settle();
+      expect(added()).toEqual([{ e: 'cron.wx', l: 2, d: { ok: false, fetched: true, fail: 'timeout', hours: health.hours, age: 600_000, fails: health.fails, ms: 0 } }]);
+    }
   });
 
   it('says the weather\'s health at 00:15 Tokyo, fetched or not; an error for a tick that threw', async () => {
