@@ -8,7 +8,8 @@
 # code, never a pipe's. And the repo's growth: the blobs new to the remote, over 10 MB a warning, over 50 MB refused
 # (BIG_PUSH=1 to push them: a regenerated pack or images, each try kept in history for good). Installed by app's
 # `npm ci` (`prepare`: core.hooksPath .githooks, shared by every worktree). Skipped for a branch delete or nothing new.
-# Emergency bypass: `git push --no-verify` (or SKIP_VERIFY=1), then fix forward.
+# History sharing nothing with origin's main is refused (NEW_HISTORY=1 if meant), and a commit not under a noreply
+# address (ANY_AUTHOR=1). Emergency bypass: `git push --no-verify` (or SKIP_VERIFY=1), then fix forward.
 [ -n "$SKIP_VERIFY" ] && { echo "pre-push: SKIP_VERIFY set, checks skipped"; exit 0; }
 # (git runs the hook with GIT_DIR set and no GIT_WORK_TREE: a git command in app/ would take app/ for the top of the
 # tree, every file deleted (verify's stamp never written), or not find the repo; from the top, git finds it alone)
@@ -20,39 +21,43 @@ docs=0
 app_sha=
 app_base=
 blobs=$(mktemp) && trap 'rm -f "$blobs"' EXIT
-# (main as GitHub has it now: a clone that hasn't fetched since main's squash, 2026-12-17, lacks it, and anything it
-# pushes would carry the old history up with it; BIG_PUSH=1 for a push meant to)
+# (main as GitHub has it now, fetched when this clone lacks it: main moves in the seconds after a fetch (another
+# push, an App merge), and the history checks below need it here; refused only when the fetch fails)
 rmain=$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)
-if [ -n "$rmain" ] && ! git cat-file -e "$rmain^{commit}" 2>/dev/null && [ -z "$BIG_PUSH" ]; then
-  echo "pre-push: origin's main isn't in this clone: git fetch origin (main was squashed 2026-12-17: a clone from before resets onto it, git reset --hard origin/main); nothing pushed" >&2
-  exit 1
+if [ -n "$rmain" ] && ! git cat-file -e "$rmain^{commit}" 2>/dev/null; then
+  git fetch -q origin main 2>/dev/null
+  git cat-file -e "$rmain^{commit}" 2>/dev/null || { echo "pre-push: origin's main ($rmain) couldn't be fetched (the network?): try again; nothing pushed" >&2; exit 1; }
 fi
 while read -r _local local_sha _remote remote_sha; do
   [ "$local_sha" = "$zero" ] && continue
+  # (history sharing nothing with the remote's: a clone from before main's squash, 2026-12-17, would carry the old
+  # history up; refused, the remote sha known here (the usual push onto main) or not (a new branch); NEW_HISTORY=1 for
+  # one meant to, its commits then checked as any push's: those origin hasn't got)
+  base=
   if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
-    base=$(git merge-base "$local_sha" "${rmain:-origin/main}" 2>/dev/null) || {
-      [ -n "$BIG_PUSH" ] || { echo "pre-push: $local_sha shares no history with main (squashed 2026-12-17): reset onto origin/main; BIG_PUSH=1 if meant; nothing pushed" >&2; exit 1; }
-      app=1; app_sha=; continue; }
-  else
-    # (the remote's sha known here, the usual push onto main: still refused when they share no history, a clone's old
-    # main pushed over the squashed one; caught before only by the author check, which old noreply commits pass)
-    git merge-base "$local_sha" "$remote_sha" > /dev/null 2>&1 || {
-      [ -n "$BIG_PUSH" ] || { echo "pre-push: $local_sha shares no history with $remote_sha, the remote's (main squashed 2026-12-17): reset onto origin/main; BIG_PUSH=1 if meant; nothing pushed" >&2; exit 1; }
-      app=1; app_sha=; continue; }
+    base=$(git merge-base "$local_sha" "${rmain:-origin/main}" 2>/dev/null)
+  elif git merge-base "$local_sha" "$remote_sha" > /dev/null 2>&1; then
     base=$remote_sha
   fi
+  if [ -z "$base" ] && [ -z "$NEW_HISTORY" ]; then
+    echo "pre-push: $local_sha shares no history with origin's main (squashed 2026-12-17): git rebase --onto origin/main <your first unpushed commit>^, or cherry-pick what is unpushed onto origin/main; NEW_HISTORY=1 if meant; nothing pushed" >&2
+    exit 1
+  fi
+  if [ -n "$base" ]; then set -- "$base..$local_sha"; else set -- "$local_sha" --not --remotes=origin; fi
   # (the repo is public: commits under a noreply address, the account's, never a personal e-mail; both the author's and
   # the committer's, which a rebase or amend under another config sets alone; GitHub's own commits carry noreply@github.com;
   # ANY_AUTHOR=1 to push anyway)
-  bad=$(git log --format='%h author %ae%n%h committer %ce' "$base..$local_sha" | grep -vE '@users\.noreply\.github\.com$| noreply@github\.com$')
+  bad=$(git log --format='%h author %ae%n%h committer %ce' "$@" | grep -vE '@users\.noreply\.github\.com$| noreply@github\.com$')
   if [ -n "$bad" ] && [ -z "$ANY_AUTHOR" ]; then
     echo "pre-push: commits not under a noreply address (git config user.name waymu; git config user.email 15660492+waymu@users.noreply.github.com, then git commit --amend --reset-author, or git rebase --exec 'git commit --amend --no-edit --reset-author' origin/main for several):" >&2
     echo "$bad" | head -5 >&2
     exit 1
   fi
+  git rev-list --objects "$@" | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' | awk '$1 == "blob"' >> "$blobs"
+  # (new history: the whole verify)
+  [ -z "$base" ] && { app=1; app_sha=; continue; }
   [ -n "$(git diff --name-only "$base" "$local_sha" -- app)" ] && { app=1; app_sha=$local_sha; app_base=$base; }
   [ -n "$(git diff --name-only "$base" "$local_sha" -- docs README.md)" ] && docs=1
-  git rev-list --objects "$base..$local_sha" | git cat-file --batch-check='%(objecttype) %(objectsize) %(rest)' | awk '$1 == "blob"' >> "$blobs"
 done
 mb=$(awk '{ s += $2 } END { printf "%d", s / 1048576 }' "$blobs")
 if [ "$mb" -ge 10 ]; then

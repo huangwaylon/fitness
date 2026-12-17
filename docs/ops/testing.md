@@ -93,8 +93,9 @@ island's warm-up stalls another tab 2–12 s).
    is red unless `@internal (exported for the tests)` or `@public (who)`), vitest, quarantine owners, docs-check (rename
    a heading and its citations together). Steps: `scripts/verify.ts` header.
    - `.githooks/pre-push` runs it (`scripts/verifyPlan.ts`: nothing for a verified tree) and refuses > 50 MB of new
-     blobs or history sharing none with main's (a clone from before main's squash: `git fetch && git reset --hard
-     origin/main`) without `BIG_PUSH=1`, and a commit not under a noreply address without `ANY_AUTHOR=1`; then the
+     blobs without `BIG_PUSH=1`, history sharing none with main's (a clone from before main's squash: rebase or
+     cherry-pick the unpushed commits onto origin/main) without `NEW_HISTORY=1`, and a commit not under a noreply
+     address without `ANY_AUTHOR=1` (fetching main first when it moved since this clone's fetch); then the
      push's e2e (`scripts/verifyE2e.ts`: changed specs and those named after changed files, ~3 min, logic mode,
      Chromium and WebKit, no retry; `SKIP_E2E=1` skips). The viewer's (`npm run e2e:pub`, ~10 s after its build) only
      in the gate: run it by hand when touching `src/pub/` or a component it shares.

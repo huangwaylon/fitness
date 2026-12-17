@@ -67,6 +67,7 @@ if (import.meta.main) {
       process.exit(1);
     }
   }
+  let movedOnce = false;
   for (let i = 1; i <= tries; i++) {
     if (git('fetch', '-q', 'origin', 'main') === null) {
       console.error('push: git fetch origin main failed (the network?)');
@@ -91,7 +92,18 @@ if (import.meta.main) {
       console.log(`push: on main (try ${i})`);
       process.exit(0);
     }
+    // (a refusal while main moved under the push: the hook read a main this clone hadn't got, e.g. it couldn't fetch
+    // it; tried again once, rebased onto it)
+    const moved = () => {
+      const r = spawnSync('git', ['ls-remote', 'origin', 'refs/heads/main'], { encoding: 'utf8', timeout: 15_000 });
+      return r.status === 0 && r.stdout.split('\t')[0] !== git('rev-parse', 'origin/main');
+    };
     if (!/\[rejected\]|fetch first|non-fast-forward|cannot lock ref/.test(p.stdout)) {
+      if (!movedOnce && moved()) {
+        movedOnce = true;
+        console.log(`push: refused while main moved (try ${i} of ${tries}): fetching and rebasing onto it once`);
+        continue;
+      }
       console.error('push: refused');
       process.exit(1);
     }

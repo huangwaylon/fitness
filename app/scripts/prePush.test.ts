@@ -65,34 +65,54 @@ describe('pre-push: the history guards (main squashed 2026-12-17)', () => {
     expect([r.code, r.err.includes('committer someone@example.com')]).toEqual([1, true]);
   });
 
-  it('history sharing nothing with the remote main is refused, the remote sha known here or not; BIG_PUSH lets it through', () => {
+  it('history sharing nothing with the remote main is refused, the remote sha known here or not; NEW_HISTORY lets it through, BIG_PUSH not', () => {
     const { clone } = setup();
     const main = git(clone, 'rev-parse', 'origin/main');
     // (another root, as a clone from before the squash holds: its commits under the noreply address, as Dependabot's are)
     git(clone, 'checkout', '-q', '--orphan', 'old');
     git(clone, 'rm', '-q', '-rf', '.');
     const old = commit(clone, 'old.txt');
-    // pushed as a new branch (the remote sha zero)
-    expect(hook(clone, old, ZERO)).toMatchObject({ code: 1, err: expect.stringContaining('shares no history') });
-    // pushed onto main, whose sha this clone has (the usual push): was let through by everything but the author check
-    expect(hook(clone, old, main)).toMatchObject({ code: 1, err: expect.stringContaining('shares no history') });
-    // BIG_PUSH=1: past the guard, on to the whole verify as any history-carrying push (here: no app/node_modules to
-    // run it with, the step after the guards)
     for (const remote of [ZERO, main]) {
-      const big = hook(clone, old, remote, { BIG_PUSH: '1' });
-      expect([big.err.includes('shares no history'), big.err.includes('node_modules')]).toEqual([false, true]);
+      // pushed as a new branch (the remote sha zero), or onto main, whose sha this clone has (the usual push)
+      expect(hook(clone, old, remote)).toMatchObject({ code: 1, err: expect.stringContaining('shares no history') });
+      // BIG_PUSH=1 is for the size guard only
+      expect(hook(clone, old, remote, { BIG_PUSH: '1' })).toMatchObject({ code: 1, err: expect.stringContaining('shares no history') });
+      // NEW_HISTORY=1: past the guard, on to the whole verify as any history-carrying push (here: no app/node_modules
+      // to run it with, the step after the guards)
+      const meant = hook(clone, old, remote, { NEW_HISTORY: '1' });
+      expect([meant.err.includes('shares no history'), meant.err.includes('node_modules')]).toEqual([false, true]);
     }
   });
 
-  it("a clone lacking the remote's main (one from before the squash, never fetched) is refused", () => {
+  it('NEW_HISTORY still checks the e-mails of what origin has not got', () => {
+    const { clone } = setup();
+    git(clone, 'checkout', '-q', '--orphan', 'old');
+    git(clone, 'rm', '-q', '-rf', '.');
+    const old = commit(clone, 'old.txt', { GIT_AUTHOR_EMAIL: 'me@personal.example' });
+    expect(hook(clone, old, ZERO, { NEW_HISTORY: '1' })).toMatchObject({ code: 1, err: expect.stringContaining('author me@personal.example') });
+  });
+
+  it('main moved on the remote after this clone fetched (another push, an App merge): fetched, the push goes on', () => {
     const { root, origin, clone } = setup();
-    // main moved on the remote (a rewrite, here a new root) after this clone's last fetch
+    const main = git(clone, 'rev-parse', 'origin/main');
+    const other = join(root, 'other');
+    git(root, 'clone', '-q', origin, other);
+    commit(other, 'theirs.txt');
+    git(other, 'push', '-q', '--no-verify', origin, 'main');
+    const mine = commit(clone, 'b.txt');
+    // a new branch, and onto main at the sha this clone saw (the push itself then fails as non-fast-forward: npm run push rebases)
+    expect(hook(clone, mine, ZERO).code).toBe(0);
+    expect(hook(clone, mine, main).code).toBe(0);
+  });
+
+  it("a clone from before the squash, never fetched: fetched, then refused as history sharing nothing with main's", () => {
+    const { root, origin, clone } = setup();
+    // main rewritten on the remote (a new root) after this clone's last fetch
     const other = join(root, 'other');
     git(root, 'init', '-q', '-b', 'main', other);
-    commit(other, 'new-root.txt');
+    const rewritten = commit(other, 'new-root.txt');
     git(other, 'push', '-q', '--no-verify', '--force', origin, 'main');
-    const stale = git(clone, 'rev-parse', 'origin/main');
-    const r = hook(clone, commit(clone, 'b.txt'), stale);
-    expect([r.code, /isn't in this clone/.test(r.err)]).toEqual([1, true]);
+    // (git hands the hook the remote's sha as the remote has it: the rewritten main, not in this clone)
+    expect(hook(clone, commit(clone, 'b.txt'), rewritten)).toMatchObject({ code: 1, err: expect.stringContaining('shares no history') });
   });
 });
