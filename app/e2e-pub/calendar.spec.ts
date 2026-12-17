@@ -145,7 +145,7 @@ test('a tap cycles ○ → △ → ✕ → blank; three quick taps are one {t, m
   // (the hint till the first mark)
   await expect(page.locator('[data-cal-hint]')).toBeVisible();
   const cell = day(page, '2027-01-06');
-  await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：空欄');
+  await expect(cell).toHaveAttribute('aria-label', '1月6日（水）。自分：未入力');
   await cell.tap();
   await expect(cell).toHaveAttribute('data-mine', 'o');
   await expect(page.locator('[data-cal-hint]')).toHaveCount(0);
@@ -292,12 +292,12 @@ test('a finished calendar: past days keep their counts (soft), answered with no 
   await expect(page.locator('[data-cal-best-day]').first()).toHaveAttribute('data-cal-best-day', '2026-12-01');
 });
 
-test('この月をまとめて: four chips under the grid, one batch each, 取り消す takes it back; クリア brings the hint back', async ({ page, relay }) => {
+test('この月をまとめて: four chips under the grid, one batch each, 取り消す takes it back; 消す brings the hint back', async ({ page, relay }) => {
   await open(page);
   await pickName(page, 0);
   const bulk = page.locator('[data-cal-bulk]');
   await expect(bulk.locator('h3')).toHaveText('この月をまとめて');
-  await expect(bulk.locator('[data-action]')).toHaveText(['空欄を○', '平日を○', '土日を○', 'クリア']);
+  await expect(bulk.locator('[data-action]')).toHaveText(['未入力を○', '平日を○', '土日を○', '消す']);
   await bulk.locator('[data-action="weekdays-o"]').tap();
   await expect(day(page, '2027-01-04')).toHaveAttribute('data-mine', 'o');
   await expect(day(page, '2027-01-09')).toHaveAttribute('data-mine', 'none');
