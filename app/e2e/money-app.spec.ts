@@ -296,17 +296,19 @@ test('adds the record refuses for their category (Settings renamed it while the 
   await page.goto('money/');
   const banner = page.locator('.banner[role="status"]'), save = page.locator('[data-fin-save]');
   await expect(banner).toContainText('カテゴリーが変わっていたため');
+  // its 6 s banner stands over the form's bar (ui/Sheet's verb bar is a toast floor), never on 保存: a tap there saves
+  // at once, it doesn't hold the banner. (Measured first, while the banner is surely up: its 6 s run from the flush, and
+  // the checks after this would race them on a loaded shard)
+  await expect.poll(() => save.evaluate((b) => {
+    const n = document.querySelector('.banner[role="status"]')?.getBoundingClientRect();
+    if (!n) return 'no banner';
+    const s = b.getBoundingClientRect();
+    return { clear: n.bottom <= s.top, hit: b.contains(document.elementFromPoint(s.x + s.width / 2, s.y + s.height / 2)) };
+  })).toEqual({ clear: true, hit: true });
   await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('1,500');
   await expect(page.locator('[data-fin-field="desc"]')).toHaveValue('パン');
   await expect(page.locator('[data-fin-cat="食料品"]')).toHaveCount(0);
   await press(page.locator('[data-fin-cat="外食"]'));
-  // its 6 s banner stands over the form's bar (ui/Sheet's verb bar is a toast floor), never on 保存: a tap there saves
-  // at once, it doesn't hold the banner
-  await expect.poll(() => save.evaluate((b) => {
-    const s = b.getBoundingClientRect(), n = document.querySelector('.banner[role="status"]')!.getBoundingClientRect();
-    return { clear: n.bottom <= s.top, hit: b.contains(document.elementFromPoint(s.x + s.width / 2, s.y + s.height / 2)) };
-  })).toEqual({ clear: true, hit: true });
-  await expect(banner).toContainText('カテゴリーが変わっていたため');
   await press(save);
   // the second, as the first's form closes
   await expect(page.locator('[data-fin-field="desc"]')).toHaveValue('牛乳');
