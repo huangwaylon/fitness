@@ -85,11 +85,17 @@ function owner(file: string) {
   }
 }
 
-/** whether `sha` has `file`'s last change (`git merge-base --is-ancestor`). Not sure: yes. That is a commit not on
- *  this history (not an ancestor of HEAD or origin/main: rewritten away, or not fetched), whether or not its objects
- *  are in the clone, so CI (which may hold a rewritten-away commit) and a local clone agree. */
+/** A flake on a commit not on this history (rewritten away by main's squash, 2026-12-17: every commit from before it):
+ *  counted while its spec's last change is still a snapshot commit (`subject`: that change's, the squash's three end
+ *  "(snapshot)"), its spec unchanged since; not once the spec changed after the squash, which the old commit predates.
+ *  (Counted always before: a fix after the squash didn't end the count of its flakes from before it, 48 h of them.) */
+export const offHistoryCounts = (subject: string | null): boolean => !subject || /\(snapshot\)$/.test(subject);
+
+/** whether `sha` has `file`'s last change (`git merge-base --is-ancestor`). A commit not on this history (not an
+ *  ancestor of HEAD or origin/main: rewritten away, or not fetched), whether or not its objects are in the clone, so CI
+ *  (which may hold a rewritten-away commit) and a local clone agree: offHistoryCounts. Not sure otherwise: yes. */
 function lastChange() {
-  const last = new Map<string, string>();
+  const last = new Map<string, string>(), subjects = new Map<string, string>();
   const known = new Map<string, boolean>();
   const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   const ok = (args: string[]) => { try { git(args); return true; } catch { return false; } };
@@ -99,14 +105,16 @@ function lastChange() {
     return here.get(sha)!;
   };
   return (file: string, sha: string) => {
-    if (!onHistory(sha)) return true;
     if (!last.has(file)) {
       try {
-        last.set(file, git(['log', '-1', '--format=%H', '--', file]));
+        const [h = '', ...subject] = git(['log', '-1', '--format=%H %s', '--', file]).split(' ');
+        last.set(file, h);
+        subjects.set(file, subject.join(' '));
       } catch {
         last.set(file, '');
       }
     }
+    if (!onHistory(sha)) return offHistoryCounts(last.get(file) ? subjects.get(file) ?? null : null);
     const change = last.get(file)!;
     const k = `${change} ${sha}`;
     if (change && !known.has(k)) {

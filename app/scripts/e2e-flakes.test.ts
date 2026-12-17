@@ -1,6 +1,6 @@
 // The flaky ledger's tally (scripts/e2e-flakes.ts).
 import { describe, expect, it } from 'vitest';
-import { runnerTrouble, tally } from './e2e-flakes.ts';
+import { runnerTrouble, tally, offHistoryCounts } from './e2e-flakes.ts';
 
 describe('the flaky ledger', () => {
   const entry = (key: string) => ({ key, project: 'chromium', file: `e2e/${key.split(' › ')[0]}`, line: 1, error: 'boom' });
@@ -29,6 +29,20 @@ describe('the flaky ledger', () => {
     const later = tally(flakes, { current: (file, sha) => file !== 'e2e/a.spec.ts' || sha >= 'd' });
     expect(later.quarantined.map((q) => q.key)).toEqual(['b.spec.ts › y']);
     expect(later.all.find((q) => q.key === 'a.spec.ts › x')).toMatchObject({ fixed: 3 });
+  });
+
+  it("a flake on a commit from before main's squash counts only while its spec is unchanged since (its last change a snapshot)", () => {
+    expect(offHistoryCounts('Island Fund, December 2026 to date (snapshot)')).toBe(true);
+    expect(offHistoryCounts('Island Fund, November 2026 (snapshot)')).toBe(true);
+    // the spec changed after the squash (a fix): the old commit predates it, its flake no longer counted
+    expect(offHistoryCounts('e2e movement: the outing may stop behind a goal tree')).toBe(false);
+    // no history for the file at all: as before, counted
+    expect(offHistoryCounts(null)).toBe(true);
+    // in the tally: a.spec's two flakes on rewritten-away commits, then the spec fixed after the squash
+    const flakes = [run(1, 'old1', ['a.spec.ts › x']), run(2, 'old2', ['a.spec.ts › x'])];
+    const offHistory = (subject: string) => (_file: string, _sha: string) => offHistoryCounts(subject);
+    expect(tally(flakes, { current: offHistory('Island Fund, December 2026 to date (snapshot)') }).quarantined.map((q) => q.key)).toEqual(['a.spec.ts › x']);
+    expect(tally(flakes, { current: offHistory('e2e a.spec: the fix') })).toMatchObject({ quarantined: [] });
   });
 
   it("a shard that mostly broke, or 10 flaky at once, is the runner's: left out of the tally", () => {
