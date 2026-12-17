@@ -18,7 +18,8 @@ app's link row hides while marking; `FullTitle` shows a cut title whole.
 ## Saving
 
 Pending cells go 1.2 s after the last tap (62 a request, one in flight); unconfirmed cells lie over the reply. Hidden
-or disposed: a keepalive of the cells not in flight or kept. Offline retries 5 / 15 / 60 s, then on online, focus or
+or disposed: a keepalive of the cells not in flight or kept (taken after the close, its cells still leave the
+store: never resent over a newer mark). Offline retries 5 / 15 / 60 s, then on online, focus or
 a tap; busy (or a reply not ours) shows もう一度, retried once at 60 s; no timer runs hidden. Stale reads once; bad
 drops; gone: the link's card. Reads on visible or focus (≥ 15 s apart) and every 60 s while touched in the last
 3 min, never while writing.

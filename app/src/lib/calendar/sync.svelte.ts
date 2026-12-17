@@ -7,7 +7,8 @@
 //   - The page hidden (or the board disposed): a keepalive write of the pending cells that aren't in the request in
 //     flight or in a keepalive still out (one of those changed since stays pending, in the store, and goes first next
 //     time): a keepalive never overtakes an older value of a cell. Pending (each name's) and the name live in the store
-//     (CalStore: the viewer's under a hash of the token); a reload sends them first.
+//     (CalStore: the viewer's under a hash of the token); a reload sends them first. A write taken after the board
+//     closed still takes its cells out of the store (else the next opening would send an old value over a newer one).
 //   - Offline: retried after 5 s, 15 s and 60 s, then only at online / focus / shown or a tap; busy: `failed`
 //     (もう一度), retried once after 60 s; gone: pending dropped (the host shows its card: its CalIO sees the reply);
 //     stale: read again once (nothing sent meanwhile), the cells whose member or date went dropped, the rest sent again
@@ -165,12 +166,16 @@ class Sync implements CalSync {
     this.#touch();
   }
 
-  /** Input done: back to the results, what's waiting sent now (no batch wait; a failed send tried again). */
+  /** Input done: back to the results, what's waiting sent now (no batch wait; a failed send tried again; offline,
+   *  saving while it's out: the board says sent or offline by its answer, #fail sets offline back). */
   done(): void {
     this.#mode = 'results';
     this.#touch();
     if (this.#status === 'failed') this.retry();
-    else if (this.unsent) void this.#out();
+    else if (this.unsent) {
+      if (this.#status === 'offline') this.#status = 'saving';
+      void this.#out();
+    }
   }
 
   tap(date: string): void {
@@ -271,7 +276,7 @@ class Sync implements CalSync {
     if (this.#status !== 'offline') this.#status = 'saving';
     const r = await this.#io.write(m, [...cells]);
     this.#flight = null;
-    if (this.#gone) return;
+    if (this.#gone) return r.ok ? this.#forget(m, cells) : undefined;
     // (a read sent before this reply is older than it)
     this.#seq++;
     if (r.ok) {
@@ -375,6 +380,20 @@ class Sync implements CalSync {
     this.#timer[k] = null;
   }
 
+  /** Disposed, a write taken: the cells that went leave the STORE where they're still what was sent (a board opened since
+   *  shares it; this one's #pend is old), so the next opening neither resends them nor draws them over a newer mark. */
+  #forget(m: string, cells: Cells) {
+    const s = this.#store?.load();
+    const row = s?.me === m ? s.pending : s?.others?.[m];
+    if (!s || !isRec(row)) return;
+    const left = Object.fromEntries(Object.entries(row).filter(([d, v]) => cells.get(d) !== v));
+    if (Object.keys(left).length === Object.keys(row).length) return;
+    if (s.me === m) s.pending = left;
+    else if (Object.keys(left).length) s.others![m] = left;
+    else delete s.others![m];
+    this.#store!.save(s);
+  }
+
   #save() {
     const me = this.#me, c = me ? this.#pend.get(me) : undefined;
     const others = [...this.#pend].flatMap(([m, x]) => (m === me ? [] : [[m, Object.fromEntries(x)] as const]));
@@ -399,7 +418,7 @@ class Sync implements CalSync {
           const k = this.#kept.get(m);
           for (const d of chunk.keys()) k?.delete(d);
           if (!k?.size) this.#kept.delete(m);
-          if (this.#gone) return;
+          if (this.#gone) return r.ok ? this.#forget(m, chunk) : undefined;
           if (r.ok) this.#settle(m, chunk);
           // (stale, bad: the cells kept, the next send's reply says what to do)
           else if (r.error !== 'stale' && r.error !== 'bad') return this.#fail(r.error);

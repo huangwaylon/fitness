@@ -89,6 +89,24 @@ describe('calSync', () => {
     expect([s.status, s.unsent, s.mode]).toEqual(['saved', 0, 'results']);
   });
 
+  it('done() while offline: saving while its send is out (the board waits for it), offline again if it fails', async () => {
+    const r = relay();
+    const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
+    s.set('2027-01-02', 'o');
+    await vi.advanceTimersByTimeAsync(1200);
+    await r.writes[0].answer({ ok: false, error: 'offline' });
+    s.set('2027-01-03', 'a');
+    expect(s.status).toBe('offline');
+    s.done();
+    expect([s.status, r.writes.length]).toEqual(['saving', 2]);
+    await r.writes[1].answer({ ok: false, error: 'offline' });
+    expect(s.status).toBe('offline');
+    s.done();
+    await r.writes[2].answer(ok(cal({ [A]: { '2027-01': row('-oa') } })));
+    expect([s.status, s.unsent]).toEqual(['saved', 0]);
+    s.dispose();
+  });
+
   it('three quick taps are one write 1.2 s after the last; the reply replaces the data; saved', async () => {
     const r = relay(), store = memStore({ me: A, pending: {} });
     const s = calSync(r.io, cal(), store);
@@ -200,6 +218,38 @@ describe('calSync', () => {
     p.fire('online');
     await vi.advanceTimersByTimeAsync(600_000);
     expect([r.writes.length, r.reads.length]).toEqual([1, 0]);
+  });
+
+  it('disposed, a write the relay took leaves the store: the next opening neither resends it nor draws it over a newer mark', async () => {
+    page();
+    const r = relay();
+    const store = memStore({ me: A, pending: {} });
+    const s = calSync(r.io, cal(), store);
+    s.set('2027-01-02', 'o');
+    s.dispose();
+    await r.writes[0].answer(ok(cal({ [A]: { '2027-01': row('-o') } })));
+    expect(store.kept).toEqual({ me: A, pending: {} });
+    // (the friend's ✕ since, through the link: the reopened board shows it and sends nothing)
+    const again = calSync(r.io, cal({ [A]: { '2027-01': row('-x') } }), store);
+    expect([again.data.marks[A]['2027-01'][1], r.writes.length]).toEqual(['x', 1]);
+    again.dispose();
+  });
+
+  it('disposed with a send in flight (done(), then ✕): its ok reply leaves the store, a cell changed since stays', async () => {
+    page();
+    const r = relay();
+    const store = memStore({ me: A, pending: {} });
+    const s = calSync(r.io, cal(), store);
+    s.set('2027-01-02', 'o');
+    s.set('2027-01-03', 'a');
+    s.done();
+    s.set('2027-01-03', 'x');
+    s.dispose();
+    expect(r.writes.map((w) => w.args)).toEqual([{ m: A, cells: [['2027-01-02', 'o'], ['2027-01-03', 'a']] }]);
+    // (a board opened meanwhile writes the same key: only the cells unchanged since leave it)
+    store.kept = { me: A, pending: { '2027-01-02': 'o', '2027-01-03': 'x', '2027-01-04': 'o' } };
+    await r.writes[0].answer(ok(cal({ [A]: { '2027-01': row('-oa') } })));
+    expect(store.kept).toEqual({ me: A, pending: { '2027-01-03': 'x', '2027-01-04': 'o' } });
   });
 
   it('offline: retried after 5 s, 15 s and 60 s, then only at online / focus / shown', async () => {
