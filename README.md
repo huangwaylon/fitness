@@ -8,7 +8,9 @@ and two booking bots. A Japanese-first PWA on Cloudflare Pages with a Cloudflare
 **App:** https://island-fund.pages.dev/ · **How it fits together:** [docs/architecture.md](docs/architecture.md)
 
 ## First day
-1. Node ≥ 24; `gh auth login`; `npx wrangler login` (once per machine).
+1. Node ≥ 24; `gh auth login`; `npx wrangler login` (once per machine). In the clone: `git config user.name waymu`,
+   `git config user.email 15660492+waymu@users.noreply.github.com` (the repo is public; the pre-push hook refuses
+   another address).
 2. `cd app && npm ci` (also installs the pre-push hook, `.githooks/pre-push`); `cd relay && npm ci`;
    `npx playwright install webkit` in `app/`; Xcode's iOS Simulator for `npm run ios:check`.
 3. Keys from the password manager into the files below; `app/.env` from `.env.example` for a dev build on the relay.

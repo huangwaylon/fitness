@@ -1,6 +1,7 @@
 // The deploy's order guard (scripts/deploy-order.ts): never older code over newer, red when not sure.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decide, type Facts } from './deploy-order.ts';
+import { ghCompare } from './ci.ts';
 
 const f = (o: Partial<Facts>): Facts => ({ mine: 'm', live: 'l', liveFromMine: 'behind', mainFromMine: 'identical', dispatch: false, ...o });
 
@@ -34,5 +35,22 @@ describe('deploy order', () => {
   it('is red with no live commit, or an order it does not know', () => {
     expect(decide(f({ live: null }))).toHaveProperty('red');
     expect(decide(f({ liveFromMine: 'weird' as never }))).toHaveProperty('red');
+  });
+});
+
+describe('ghCompare', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (status: number, body: unknown) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })));
+  it('two commits with no history in common (one from before main\'s squash) are diverged; another 404 or a 5xx throws', async () => {
+    process.env.GITHUB_REPOSITORY ??= 'waymu/fitness';
+    process.env.GH_TOKEN ??= 'test';
+    answer(200, { status: 'ahead' });
+    expect(await ghCompare('a', 'b')).toBe('ahead');
+    answer(404, { message: 'No common ancestor between 657d4014f and main.', status: '404' });
+    expect(await ghCompare('657d4014f', 'main')).toBe('diverged');
+    answer(404, { message: 'Not Found', status: '404' });
+    await expect(ghCompare('nope', 'main')).rejects.toThrow(/^404 /);
+    answer(502, { message: 'Bad gateway' });
+    await expect(ghCompare('a', 'b')).rejects.toThrow(/^502 /);
   });
 });

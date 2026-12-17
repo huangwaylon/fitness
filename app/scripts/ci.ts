@@ -44,9 +44,16 @@ export function ghFetch(path: string, o: { signal?: AbortSignal; redirect?: Requ
 }
 export const ghJson = async <T>(path: string, o: { signal?: AbortSignal } = {}) => (await (await ghFetch(path, o)).json()) as T;
 
-/** How head stands to base (compare/{base}...{head}). */
+/** How head stands to base (compare/{base}...{head}). Two commits with no history in common (one from before main's
+ *  squash, 2026-12-17: GitHub's 404 "No common ancestor") are `diverged`. */
 export async function ghCompare(base: string, head: string): Promise<Order> {
-  const s = (await ghJson<{ status?: string }>(`compare/${base}...${head}?per_page=1`)).status;
+  let s: string | undefined;
+  try {
+    s = (await ghJson<{ status?: string }>(`compare/${base}...${head}?per_page=1`)).status;
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith('404 ') && e.message.includes('No common ancestor')) return 'diverged';
+    throw e;
+  }
   if (!['identical', 'ahead', 'behind', 'diverged'].includes(s ?? '')) throw new Error(`compare ${base}...${head}: status ${s}`);
   return s as Order;
 }

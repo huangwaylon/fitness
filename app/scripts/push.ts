@@ -70,6 +70,11 @@ if (import.meta.main) {
       process.exit(1);
     }
     if (git('merge-base', '--is-ancestor', 'origin/main', 'HEAD') === null) {
+      // (no history in common: a clone from before main's squash, 2026-12-17; a rebase would replay all of it)
+      if (git('merge-base', 'origin/main', 'HEAD') === null) {
+        console.error('push: HEAD shares no history with origin/main (main was squashed 2026-12-17): `git reset --hard origin/main`, then cherry-pick what is unpushed; nothing rebased, nothing pushed');
+        process.exit(1);
+      }
       const r = spawnSync('git', ['rebase', 'origin/main'], { stdio: 'inherit' });
       if (r.status !== 0) {
         console.error('push: the rebase stopped (a conflict?): resolve it and `git rebase --continue`, or `git rebase --abort`; then npm run push again');

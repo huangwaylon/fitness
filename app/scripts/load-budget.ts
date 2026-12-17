@@ -22,7 +22,7 @@ const BUILD = join(APP, 'build-pages');
 const MANIFEST = join(APP, '.svelte-kit/output/client/.vite/manifest.json');
 /** The first load's caps (gzipped, fflate's bytes) and the install-time precache's: by its file count, what an
  *  install's launch pays per entry, and its bytes (a fresh install's only: an update copies unchanged chunks). Why each
- *  is what it is: `git log -p` on this file. */
+ *  is what it is: docs/ops/testing.md "Load budget". */
 const FIRST_JS = 381 * 1024;
 const FIRST_JS_SOFT = 366 * 1024;
 const FIRST_CSS = 33 * 1024;

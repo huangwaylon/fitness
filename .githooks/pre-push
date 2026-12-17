@@ -20,12 +20,28 @@ docs=0
 app_sha=
 app_base=
 blobs=$(mktemp) && trap 'rm -f "$blobs"' EXIT
+# (main as GitHub has it now: a clone that hasn't fetched since main's squash, 2026-12-17, lacks it, and anything it
+# pushes would carry the old history up with it; BIG_PUSH=1 for a push meant to)
+rmain=$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)
+if [ -n "$rmain" ] && ! git cat-file -e "$rmain^{commit}" 2>/dev/null && [ -z "$BIG_PUSH" ]; then
+  echo "pre-push: origin's main isn't in this clone: git fetch origin (main was squashed 2026-12-17: a clone from before resets onto it, git reset --hard origin/main); nothing pushed" >&2
+  exit 1
+fi
 while read -r _local local_sha _remote remote_sha; do
   [ "$local_sha" = "$zero" ] && continue
   if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
-    base=$(git merge-base "$local_sha" origin/main 2>/dev/null) || { app=1; app_sha=; continue; }
+    base=$(git merge-base "$local_sha" "${rmain:-origin/main}" 2>/dev/null) || {
+      [ -n "$BIG_PUSH" ] || { echo "pre-push: $local_sha shares no history with main (squashed 2026-12-17): reset onto origin/main; BIG_PUSH=1 if meant; nothing pushed" >&2; exit 1; }
+      app=1; app_sha=; continue; }
   else
     base=$remote_sha
+  fi
+  # (the repo is public: commits under a noreply address, the account's, never a personal e-mail; ANY_AUTHOR=1 to push anyway)
+  bad=$(git log --format='%h %ae' "$base..$local_sha" | grep -v '@users\.noreply\.github\.com$')
+  if [ -n "$bad" ] && [ -z "$ANY_AUTHOR" ]; then
+    echo "pre-push: commits not under a noreply address (git config user.name waymu; git config user.email 15660492+waymu@users.noreply.github.com, then git commit --amend --reset-author):" >&2
+    echo "$bad" | head -5 >&2
+    exit 1
   fi
   [ -n "$(git diff --name-only "$base" "$local_sha" -- app)" ] && { app=1; app_sha=$local_sha; app_base=$base; }
   [ -n "$(git diff --name-only "$base" "$local_sha" -- docs README.md)" ] && docs=1
