@@ -50,7 +50,9 @@ test('an arch is walked under: a tap beyond it goes through its middle, a tap un
   expect(beyond).not.toBeNull();
   const far = beyond!;
   await tap(...(await px(page, ...far)));
-  await expect.poll(() => te(page, (t) => t.walking('A'))).toBe(true);
+  // (where the walk ends, not `walking` seen on the way: a short walk is over in a moment on the clock, and on a loaded
+  // runner the tap and the first poll can come after it)
+  await expect.poll(async () => { const [x, z] = await te(page, (t) => t.mine()); return Math.hypot(x - far[0], z - far[1]); }).toBeLessThan(1);
   // its way (the engine's: where it set out, its corners, its end) sampled along each leg: under the arch's middle,
   // never through a post, straight on, not round
   const way = (await te(page, (t) => t.way()))!;
@@ -60,15 +62,13 @@ test('an arch is walked under: a tap beyond it goes through its middle, a tap un
   expect(trail.filter(onPost)).toEqual([]);
   expect(trail.every(([x]) => Math.abs(x - mx) < 6), 'straight through').toBe(true);
   await idle(page);
-  const end = await te(page, (t) => t.mine());
-  expect(Math.hypot(end[0] - far[0], end[1] - far[1])).toBeLessThan(1);
 
   // a tap on the floor under it: floor, and my villager stands under it
   await tentStill(page, 10_000);
   const mid = await px(page, mx, mz);
   expect(await page.evaluate(([x, y]) => (window as unknown as W).__tent.hit(x, y), mid)).toMatchObject({ kind: 'floor' });
   await tap(...mid);
-  await expect.poll(() => te(page, (t) => t.walking('A'))).toBe(true);
+  await expect.poll(async () => under(await te(page, (t) => t.mine()))).toBe(true);
   await idle(page);
   expect(under(await te(page, (t) => t.mine()))).toBe(true);
   await tentStill(page, 10_000);

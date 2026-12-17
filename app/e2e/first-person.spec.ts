@@ -5,7 +5,7 @@
 // the head stays where the finger left it. A pinch at the eyes widens or narrows the lens (kept on this phone too).
 import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
-import { islandURL } from './island.ts';
+import { islandURL, pauseNow } from './island.ts';
 import { fingers, liftFingers, spreading } from './balloon.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -179,6 +179,10 @@ for (const room of ROOMS) {
 
   test(`${room.name}: a drag mid-walk turns the camera alone (the walk goes on to its spot); the walk never turns it`, { tag: '@logic', annotation: { type: 'logic', description: 'drawn: a wait sized for the game at full speed (an animation, a spawn, a sync within its seconds); software GL slows the game itself' } }, async ({ page }) => {
     test.setTimeout(60_000);
+    // (the page's clock held from the tap through the drag: the walk is 18 at PACE 45, 0.4 s on the clock, and the
+    // 12-16 hunt's loaded VM answered the click and the first poll after it was over; held, it's under way however
+    // long the runner takes)
+    await page.clock.install();
     await page.goto(room.path + Q + '&fpv=1');
     await page.waitForFunction((h) => ((window as unknown as Record<string, R | undefined>)[h]?.stats()?.frames ?? 0) > 0, room.hook);
     await expect.poll(() => r(page, (h) => h.fpv()?.inside)).toBe(true);
@@ -189,6 +193,7 @@ for (const room of ROOMS) {
     const [tx, ty] = await page.evaluate(([h, x, z]) => (window as unknown as Record<string, R>)[h].px(x, z), [room.hook, ...goal] as const);
     const box = (await page.locator('canvas').first().boundingBox())!;
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    await pauseNow(page);
     await page.mouse.click(tx, ty);
     await expect.poll(() => r(page, (h) => h.walking('A'))).toBe(true);
     // on the way: a drag right turns the head left by the drag's share of the lens (70° a canvas width)
@@ -197,6 +202,7 @@ for (const room of ROOMS) {
     await page.mouse.move(cx + 150, cy, { steps: 5 });
     await page.mouse.up();
     expect(await r(page, (h) => h.walking('A'))).toBe(true);
+    await page.clock.resume();
     await rest(page);
     const [mx, mz] = await r(page, (h) => h.mine());
     expect(Math.hypot(mx - goal[0], mz - goal[1])).toBeLessThan(3);

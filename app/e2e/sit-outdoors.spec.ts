@@ -5,7 +5,7 @@
 // moment, the earlier sit keeps it (sitting.ts yieldsSeat). The hammock is lain in. A tap on
 // another of the island's things (the pump) still answers where it stands: nobody walks.
 import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
-import { geo, islandUp, openNear, piece, quiet, tapOn, type W3 } from './island.ts';
+import { geo, islandUp, openNear, pauseNow, piece, quiet, tapOn, type W3 } from './island.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
 const DATE = PINNED_DATE;
@@ -51,13 +51,19 @@ async function toSpot(page: Page, id: string) {
 test('a bench: walked up to and sat on, the partner\'s tab sees it; two to a bench; a ground tap gets up, on both', async ({ browser }) => {
   test.setTimeout(90_000);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.clock.install();
   const a = await ctx.newPage(), b = await ctx.newPage();
   await open(a);
   await open(b, '&as=B');
   for (const p of [a, b]) await toSpot(p, 'bench-mae');
   // A taps the bench: off it walks (no sitting on the way), then on a seat of it, sitting in 3D
-  await tapOn(a, 'sit', 'bench-mae');
-  await expect.poll(() => v3(a, 'mine'), { timeout: 3000 }).toBe('walk');
+  // (the clock held from the tap till the walk is seen, stepped a frame at a time: the walk is under 1 s on the clock,
+  // and on the 12-16 hunt's loaded VM one poll's evaluate took 3.2 s. tapSeat, not tapOn: tapOn's frame lock waits for
+  // a frame, and the held clock runs none; held, no frame comes between tapSeat's read and its click either)
+  await pauseNow(a, ctx.clock);
+  await tapSeat(a, 'bench-mae');
+  await expect.poll(async () => { const s = await v3(a, 'mine'); if (s !== 'walk') await ctx.clock.runFor(16); return s; }, { timeout: 3000 }).toBe('walk');
+  await ctx.clock.resume();
   await expect.poll(() => seated(a, 'mine'), { timeout: 8000 }).toMatch(/^seatMae[LR]$/);
   const mine = (await seated(a, 'mine'))!;
   await expect.poll(() => v3(a, 'mine'), { timeout: 5000 }).toBe('sit');

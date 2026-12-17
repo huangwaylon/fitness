@@ -341,7 +341,9 @@ test('with the line out, a tap on the ground reels it in where my villager stand
   // after it), frame-locked; a click (a second touch at the same point this soon is a double tap's)
   await expect.poll(() => hooks(page, (h) => h.__world3d.camStill())).toBe(true);
   await tapWorld(page, ...to.at, { mouse: true });
-  await expect.poll(() => walking(page)).toBe(true);
+  // (where the walk ends, not `walking` seen on the way: 110 at a run is 0.4 s on the clock, and on a loaded runner the
+  // tap and the first poll can come after it)
+  await expect.poll(async () => { const [x, z] = await hooks(page, (h) => h.__world.mine()); return Math.hypot(x - to.at[0], z - to.at[1]); }).toBeLessThan(10);
 });
 
 /** The default island with its painted pond grass and a pond put down where one fits (the user's island has only ponds

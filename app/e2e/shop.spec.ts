@@ -668,7 +668,9 @@ test('the sign by the door opens the list; at the counter a tap on its top does,
   // the floor in front of the counter: a walk there
   const floor = (await page.evaluate(() => (window as unknown as { __shop: { px(x: number, z: number): [number, number] } }).__shop.px(40, 40)))!;
   await page.mouse.click(floor[0], floor[1]);
-  await expect.poll(() => hooks(page, (s) => s.walking())).toBe(true);
+  // (where the walk ends, 13 from the counter, not `walking` seen on the way: it's over in a moment on the clock, and on
+  // a loaded runner the click and the first poll can come after it)
+  await expect.poll(async () => { const m = await hooks(page, (s) => s.mine()); return m ? Math.hypot(m[0] - 40, m[1] - 40) : null; }).toBeLessThan(3);
   await expect(page.locator('[data-shop-panel]')).toHaveCount(0);
 });
 
