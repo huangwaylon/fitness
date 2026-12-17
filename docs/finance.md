@@ -139,7 +139,11 @@ shared-expense app's look: system fonts, 🐼 / 🐻 for A / B, no island chrome
 ## The /money app
 `/money/` (`routes/money`, `MoneyApp.svelte`) is bare: its own manifest and service worker (`service-worker/money.ts`,
 never `/api` or the island's precache). Data (`standalone.svelte.ts`): `snapshot {kinds: 'fin'}` paged, then polled
-`since`, kept in IndexedDB (`moneyCache.ts`). `?demo` (test mode only): made-up rows, `&as=G` the guest.
+`since`, kept in IndexedDB (`moneyCache.ts`). `?demo` (test mode only): made-up rows, `&as=G` the guest. Back online,
+shown again unreached, or ↻: the queue's backoff is cut short (`retryNow`; ↻ also sends what was set aside, `unpark`).
+A key the record refuses (`unauthorized`: rotated) takes it to the pairing, saying so; the queue and the copy stay, so
+a new code for the same member sends them. An add refused for a category Settings no longer has (`not a category`)
+opens its form again on what was typed.
 
 ## The desktop
 お金の管理 (`desk/DeskApp.svelte`, its own chunk): mouse and keyboard, online only, English. Tabs (in the URL):

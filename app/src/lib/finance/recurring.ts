@@ -74,9 +74,11 @@ export const unpaidRecurring = (templates: readonly FinTemplate[], ids: Ids, mon
   recurringRows(templates, ids, month).flatMap((r) => (r.draft ? [r.draft] : []));
 
 /** The entry one tap would write, its share the template's or else the PAYER's default (never an even split on an
- *  80/20 config); null when the form has to open instead (a variable amount, no category, a bad date). */
-export function recordableEntry(draft: FinDraft, config: Pick<FinConfig, 'split'>): FinEntry | null {
-  if (!isFinYen(draft.amt) || !draft.cat || !draft.d) return null;
+ *  80/20 config); null when the form has to open instead (a variable amount, a bad date, no category or one Settings
+ *  no longer has: Settings' "rows as they are" leaves a cost on a removed or renamed one, and the record refuses a new
+ *  entry of it, contract/finCats.ts). */
+export function recordableEntry(draft: FinDraft, config: Pick<FinConfig, 'split' | 'cats'>): FinEntry | null {
+  if (!isFinYen(draft.amt) || !config.cats.includes(draft.cat) || !draft.d) return null;
   return { ...draft, ps: draft.ps ?? defaultSplitFor(config, draft.payer) };
 }
 

@@ -2,8 +2,8 @@
 // demo's ledger at the pinned day; the guest refused (メンバー専用); long text and the largest amounts at 320 and 393
 // px; on a record of its own (e2e/record.ts, the relay's real code): a one-time code from the island pairs it, and an
 // add made with the relay out of reach waits in the queue (保存中…) and goes once it's back; the pairing's refusals
-// (busy, a wrong key, the guest's); in a browser tab, another person's island key replaced only when they say so; a paired launch opens on its copy, offline too; two phones recording one month's
-// cost are one entry; a refused op is said (in the island's sheet too, in お金's language while it shows, the island's
+// (busy, a wrong key, the guest's); a key rotated: the code screen says why and keeps what waits; in a browser tab, another person's island key replaced only when they say so; a paired launch opens on its copy, offline too; two phones recording one month's
+// cost are one entry; a refused op is said (an add refused for its category opens its form again; in the island's sheet too, in お金's language while it shows, the island's
 // once it closed; an island banner over お金 the island's, each read in its own `lang`); 設定's code and its 5 minutes;
 // 設定 → 言語, お金's own (the island's apart, both ways). The store's rules behind these (the
 // pairing's replies, paging, epochs, この端末を外す in the home-screen app): components/finance/standalone.svelte.test.ts.
@@ -135,10 +135,20 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   await press(page.locator('[data-confirm-no]'));
   await press(page.locator('[data-fin-sheet="money.settings"] [data-nav-close]'));
   await expect(page.locator('[data-fin-settings-sheet]')).toHaveCount(0);
-  // back: it goes (the phone's online event sends the queue), the record keeps it, the row settles
+  // a long time without signal: its wait grown to minutes (queue.ts RETRY, up to 5 min), as ~8 minutes offline leave it
+  // (set again until no try in flight overwrote it with a short one)
+  await expect.poll(() => page.evaluate(() => {
+    const q = JSON.parse(localStorage.getItem('island.queue') ?? '[]') as { type: string; tries: number; nextAt: number }[];
+    const far = Date.now() + 240_000, op = q.find((e) => e.type === 'fin_e')!;
+    if (op.nextAt > far - 30_000) return true;
+    localStorage.setItem('island.queue', JSON.stringify(q.map((e) => (e === op ? { ...e, tries: 9, nextAt: far } : e))));
+    return false;
+  })).toBe(true);
+  // back: it goes at once (the phone's online event cuts the wait short: never minutes more of 保存中…), the record
+  // keeps it, the row settles
   record.offline(false);
   await page.evaluate(() => dispatchEvent(new Event('online')));
-  await expect(row).not.toHaveAttribute('data-fin-pending', 'true', { timeout: 15_000 });
+  await expect(row).not.toHaveAttribute('data-fin-pending', 'true');
   expect(record.sent.filter((s) => s.type === 'fin_e' && s.ok && s.data.amt === 777)).toHaveLength(1);
   await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめからもらう分は[¥￥]388$/);
   // 設定 → この端末を外す: back to the pairing, the money gone. A browser tab shares the island's storage: its key stays
@@ -151,6 +161,36 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   expect(await kept()).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/), 0, '1']);
   await page.reload();
   await expect(page.locator('[data-fin-pair]')).toBeVisible();
+  await ctx.close();
+});
+
+test('a key rotated (the lost-phone runbook): the add is kept, the code screen says why, and a new code sends it', async ({ browser }) => {
+  const record = newRecord();
+  const { ctx, page } = await phone(browser, record, 'A');
+  await page.goto('money/');
+  await ready(page);
+  // the record no longer knows this phone's key: every keyed request answered unauthorized by the record itself
+  await page.route(`${RELAY_ORIGIN}/api`, (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}') as { key?: string };
+    return route.fallback(body.key ? { postData: JSON.stringify({ ...body, key: 'f'.repeat(64) }) } : {});
+  });
+  await press(page.locator('[data-fin-add]'));
+  await page.locator('[data-fin-field="amt"]').fill('640');
+  await press(page.locator('[data-fin-cat="食費"]'));
+  await press(page.locator('[data-fin-save]'));
+  // the code screen, saying why and that the add waits (never この端末を外す, which drops it)
+  await expect(page.locator('[data-fin-pair-rekey]')).toContainText('この端末のキーが使えなくなりました');
+  await expect(page.locator('[data-fin-pair-rekey]')).toContainText('1件');
+  expect(record.sent.filter((s) => s.type === 'fin_e')).toEqual([expect.objectContaining({ ok: false })]);
+  // the new key (a code from the other phone): the same member, so the add goes, once
+  await page.unroute(`${RELAY_ORIGIN}/api`);
+  await page.locator('[data-fin-pair-field]').fill(record.paircode('A'));
+  await press(page.locator('[data-fin-pair-go]'));
+  await ready(page);
+  await expect.poll(() => record.sent.filter((s) => s.type === 'fin_e' && s.ok && s.data.amt === 640).length).toBe(1);
+  const id = String(record.sent.find((s) => s.type === 'fin_e' && s.ok)!.data.id);
+  await expect(page.locator('[data-fin-entry][data-fin-pending]')).toHaveCount(0);
+  await expect(page.locator(`[data-fin-entry="${id}"]`)).toContainText(/[¥￥]640/);
   await ctx.close();
 });
 
@@ -236,6 +276,32 @@ test('an op the record refuses is said (保存できませんでした), not lef
   await expect(page.locator('.banner[role="status"]')).toContainText('保存できませんでした。');
   expect(record.sent.filter((s) => s.type === 'fin_e' && !s.ok)).toHaveLength(1);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').length)).toBe(0);
+  await ctx.close();
+});
+
+test('an add the record refuses for its category (Settings renamed it while the phone was offline): said, its form open again on what was typed, a category to pick', async ({ browser }) => {
+  const record = newRecord();
+  record.event('A', 'fin_c', { id: 'cfg', cats: ['食費', '外食'], split: { A: 5000, B: 5000 }, notes: [] });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
+  await record.pair(ctx, 'A');
+  // (an add made offline under the old name, waiting in this phone's queue as the page opens)
+  await ctx.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    const data = { id: 'e-recat', k: 'x', d: '2026-11-20', amt: 1500, payer: 'A', ps: 5000, desc: 'パン', cat: '食料品' };
+    localStorage.setItem('island.queue', JSON.stringify([{ id: 'q-recat', type: 'fin_e', data, queuedAt: 1, tries: 0, nextAt: 0 }]));
+  });
+  const page = await ctx.newPage();
+  await page.goto('money/');
+  await expect(page.locator('.banner[role="status"]')).toContainText('カテゴリーが変わっていたため');
+  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('1,500');
+  await expect(page.locator('[data-fin-field="desc"]')).toHaveValue('パン');
+  await expect(page.locator('[data-fin-cat="食料品"]')).toHaveCount(0);
+  await press(page.locator('[data-fin-cat="外食"]'));
+  await press(page.locator('[data-fin-save]'));
+  await expect.poll(() => record.sent.filter((s) => s.type === 'fin_e' && s.ok).map((s) => [s.data.id, s.data.cat, s.data.amt])).toEqual([['e-recat', '外食', 1500]]);
+  await expect(page.locator('[data-fin-entry="e-recat"]')).toContainText(/[¥￥]1,500/);
+  await expect(page.locator('[data-fin-entry="e-recat"][data-fin-pending]')).toHaveCount(0);
   await ctx.close();
 });
 

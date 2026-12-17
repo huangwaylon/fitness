@@ -146,7 +146,31 @@ describe('お金 (/money): reads', () => {
     const off = await fresh(kv(paired()));
     await off.start();
     await settle();
-    expect([off.state, off.offline, off.failed]).toEqual(['ready', true, false]);
+    expect([off.state, off.offline, off.rekey]).toEqual(['ready', true, false]);
+  });
+  it('back online: an op waiting out a long backoff (minutes offline) goes at once, not when its wait ends; ↻ sends a parked one too', async () => {
+    const { localDateAt } = await import('#lib/time/dates.ts');
+    // (~8 minutes without signal: 9 tries so far; one set aside, already woken once today)
+    const waiting = { id: 'f1', type: 'fin_e', data: JSON.parse(ent('x')), queuedAt: 1, tries: 9, nextAt: 0 };
+    const parked = { id: 'f2', type: 'fin_e', data: JSON.parse(ent('y')), queuedAt: 2, tries: 3, nextAt: 0, parked: true, parkedAt: 1, autoDay: localDateAt(Date.now()) };
+    const local = kv({ ...paired(), [LIVE.queue]: JSON.stringify([waiting, parked]) });
+    const m = await fresh(local);
+    const on: Record<string, () => void> = {};
+    vi.stubGlobal('addEventListener', (k: string, f: () => void) => void (on[k] = f));
+    vi.stubGlobal('document', { addEventListener: () => {}, hidden: false, visibilityState: 'visible' });
+    // opened still without signal (no reply: offline): its 10th try fails, the next minutes away
+    await m.start();
+    await settle();
+    const sent = () => h.posts.filter((p) => p.action === 'events').flatMap((p) => (p.events as { id: string }[]).map((e) => e.id));
+    const wait = (JSON.parse(local.m.get(LIVE.queue)!) as { id: string; nextAt: number }[]).find((e) => e.id === 'f1')!.nextAt - Date.now();
+    expect([sent(), wait > 200_000]).toEqual([['f1'], true]);
+    h.replies.push({ ok: true, now: '2026-11-29T00:00:01.000Z', results: [{ id: 'f1', ok: true }] }, reply('2026-11-29T00:00:01.000Z', []));
+    on.online();
+    await vi.waitUntil(() => sent().length > 1);
+    expect(sent()).toEqual(['f1', 'f1']);
+    h.replies.push({ ok: true, now: '2026-11-29T00:00:02.000Z', results: [{ id: 'f2', ok: true }] }, reply('2026-11-29T00:00:02.000Z', []));
+    await m.refresh();
+    expect(sent()).toEqual(['f1', 'f1', 'f2']);
   });
   it('offline: the phone’s (navigator.onLine) or the relay unreached; the network back while hidden: shown again, read at once (past the floor) and no longer offline', async () => {
     h.replies.push(reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:00:00.000Z', 'fin_e', ent('a'))]));
@@ -272,6 +296,46 @@ describe('お金 (/money): pairing', () => {
     expect(toasts.current?.text).toBe('ほかの端末で変更されていたため、保存できませんでした。内容を確認して、もう一度編集してください。');
     const at = h.posts.findIndex((p) => p.action === 'events');
     await vi.waitUntil(() => h.posts.slice(at + 1).some((p) => p.action === 'snapshot'));
+  });
+  it('an add the record refused for its category (Settings renamed it meanwhile): said, and kept for its form to open on again; one linked to a bank line said why', async () => {
+    const add = { id: 'f1', type: 'fin_e', data: JSON.parse(ent('x')), queuedAt: 2, tries: 0, nextAt: 0 };
+    const local = kv({ ...paired(), [LIVE.queue]: JSON.stringify([add]) });
+    h.replies.push({ ok: true, now: '2026-11-29T00:00:00.000Z', results: [{ id: 'f1', ok: false, error: 'bad_request', detail: 'not a category' }] }, reply('2026-11-29T00:00:00.000Z', []));
+    const m = await fresh(local);
+    const { toasts } = await import('#lib/ui-state/toast.svelte.ts');
+    await m.start();
+    await vi.waitUntil(() => toasts.current !== null);
+    expect(toasts.current?.text).toBe('カテゴリーが変わっていたため、保存できませんでした。カテゴリーを選び直してください。');
+    expect(m.refusedAdd).toEqual(JSON.parse(ent('x')));
+    expect(m.takeRefused()).toEqual(JSON.parse(ent('x')));
+    expect(m.refusedAdd).toBeNull();
+    // an edit of who paid, refused as its entry is linked to the other's bank line (the phone can't see the link)
+    h.replies.push({ ok: true, now: '2026-11-29T00:00:01.000Z', results: [{ ok: false, error: 'bad_request', detail: 'link disagrees' }] });
+    m.send('fin_e', { ...JSON.parse(ent('y')), payer: 'B' }, JSON.parse(ent('y')));
+    await vi.waitUntil(() => toasts.current?.text !== 'カテゴリーが変わっていたため、保存できませんでした。カテゴリーを選び直してください。');
+    expect(toasts.current?.text).toBe('銀行の明細と結びついているため、支払った人と返金かどうかは変えられません。');
+    expect(m.refusedAdd).toBeNull();
+  });
+  it('a key rotated (every send and read unauthorized): no retry loop; the code screen, said why, the queue kept; paired again as the same member, the op sent', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const money = { id: 'f1', type: 'fin_e', data: JSON.parse(ent('x')), queuedAt: 2, tries: 0, nextAt: 0 };
+      const local = kv({ ...paired(), [LIVE.queue]: JSON.stringify([money]) });
+      h.replies = Array.from({ length: 200 }, () => ({ ok: false, error: 'unauthorized' }));
+      const m = await fresh(local);
+      await m.start();
+      await vi.advanceTimersByTimeAsync(60_000);
+      const ids = () => (JSON.parse(local.m.get(LIVE.queue) ?? '[]') as { id: string }[]).map((e) => e.id);
+      const sends = () => h.posts.filter((p) => p.action === 'events').length;
+      expect([sends(), m.state, m.rekey, ids()]).toEqual([1, 'pair', true, ['f1']]);
+      // a new code from the other phone, redeemed: the same member, so the queue and copy stay and the op goes
+      h.replies = [{ ok: true, me: 'A', key: 'n'.repeat(64) }, { ok: true, now: '2026-11-29T00:00:00.000Z', results: [{ id: 'f1', ok: true }] }, reply('2026-11-29T00:00:00.000Z', [])];
+      expect(await m.redeem('ABCD-EFGH')).toBe('ok');
+      await vi.advanceTimersByTimeAsync(0);
+      expect([sends(), m.state, m.rekey, ids(), local.m.get(LIVE.key)]).toEqual([2, 'ready', false, [], 'n'.repeat(64)]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('a key: the guest’s is メンバー専用 and never kept; an unknown one wrong; unreachable offline, busy wait', async () => {
     const local = kv();

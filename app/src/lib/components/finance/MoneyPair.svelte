@@ -5,7 +5,7 @@
   // browser tab holding another person's island key, FinConfirm asks before it's replaced.
   import Phrases from '../ui/Phrases.svelte';
   import { standaloneMoney as money } from './standalone.svelte.ts';
-  import { tabOnly } from './pair.ts';
+  import { tabOnly, unsentMoney } from './pair.ts';
   import { finAccent } from './accent.svelte.ts';
   import './fin-palette.css';
   import './fin.css';
@@ -55,6 +55,8 @@
   const leadRuns = $derived(t('fin.pair.lead').split(/(「[^」]*」)/).filter(Boolean));
   /** This tab holds a desk key of its own (このセッションだけ), which this width can't send with. */
   const tab = tabOnly();
+  /** Here because the key stopped working (rotated): said, with what's still to send (kept: it goes once paired). */
+  const queued = money.rekey ? unsentMoney() : 0;
   function swap() {
     mode = mode === 'code' ? 'key' : 'code';
     value = '';
@@ -65,6 +67,7 @@
 <div class="pair fin" data-fin-accent={finAccent.current} {@attach withKeyboardInset}>
   <form class="fcard stack" onsubmit={submit} data-fin-pair={mode} data-kb-scroll>
     <p class="lead" data-fin-pair-lead>{#each leadRuns as r, i (i)}{#if r.startsWith('「')}<span class="nb">{r}</span>{:else}<Phrases text={r} />{/if}{/each}</p>
+    {#if money.rekey}<p class="field__hint" role="status" data-fin-pair-rekey><Phrases text={t('fin.pair.rekey')} />{#if queued}<br /><Phrases text={t('fin.pair.rekeyQueued', { count: queued })} />{/if}</p>{/if}
     {#if tab}<p class="field__hint" data-fin-pair-tab><Phrases text={t('fin.pair.tabOnly')} /></p>{/if}
     <div class="field">
       <label class="field__label" for="fin-pair">{t(mode === 'code' ? 'fin.pair.code' : 'fin.pair.key')}</label>

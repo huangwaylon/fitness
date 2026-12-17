@@ -74,7 +74,7 @@ describe('recurringRows', () => {
 });
 
 describe('recordableEntry', () => {
-  const config = { split: { A: 8000, B: 2000 } };
+  const config = { split: { A: 8000, B: 2000 }, cats: ['Home', 'Food'] };
 
   it('takes a blank share from the PAYER’s default, keeps a pinned one (0 too)', () => {
     expect(recordableEntry(instanceDraft(tpl(), '2026-09'), config)?.ps).toBe(8000);
@@ -87,6 +87,10 @@ describe('recordableEntry', () => {
     expect(recordableEntry(instanceDraft(tpl({ amt: null }), '2026-09'), config)).toBeNull();
     expect(recordableEntry(instanceDraft(tpl({ cat: '' }), '2026-09'), config)).toBeNull();
     expect(recordableEntry(instanceDraft(tpl(), '2026-13'), config)).toBeNull();
+  });
+
+  it('refuses a category Settings no longer has (removed or renamed, the costs left on it): the form, to pick one, never a write the record refuses', () => {
+    expect(recordableEntry(instanceDraft(tpl({ cat: 'Housing' }), '2026-09'), config)).toBeNull();
   });
 });
 

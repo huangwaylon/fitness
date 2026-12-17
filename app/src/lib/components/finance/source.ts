@@ -28,6 +28,10 @@ export interface MoneySource {
   send(type: FinType, data: Record<string, unknown>, base?: Record<string, unknown>): boolean;
   /** Read the record again (the header's ↻). */
   refresh(): Promise<void>;
+  /** An add the record refused for its category (/money's, standalone.svelte.ts): MoneyView opens its form on it again
+   *  (takeRefused), to pick one of Settings'. */
+  readonly refusedAdd?: FinEntry | null;
+  takeRefused?(): FinEntry | null;
 }
 
 /** An op of the money's (fin_e, fin_t, …): what お金's queue, its copy and この端末を外す pick out. */

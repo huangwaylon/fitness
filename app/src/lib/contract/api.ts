@@ -203,6 +203,13 @@ export const FIN_BASE_KEY = 'base';
 /** The `detail` of a money edit refused for its base (contract/finance.ts finBaseStale; a `bad_request`, never the
  *  acknowledgement StoreBase.stale gives other books' beaten ops): the phone reads the record again. @public (relay/src/store.ts) */
 export const FIN_STALE = 'stale';
+/** The `detail` of a money op refused for a category Settings doesn't have (contract/finCats.ts unknownCat: a new row of
+ *  it, or a change to it): /money opens the add's form again to pick one. @public (relay/src/store.ts) */
+export const FIN_NOT_CAT = 'not a category';
+/** The `detail` of an entry edit refused as a live bank line links it and the change breaks their agreement (payer,
+ *  sign: contract/finBank.ts linkAgrees): the phone can't see another member's lines, so it only says why.
+ *  @public (relay/src/store.ts) */
+export const FIN_LINKED = 'link disagrees';
 /** A batch that is one `group` alone may hold this many (a room's whole change at once, all or none: up to TENT_MAX
  *  removals, TENT_MAX placements, the wallpaper, the floor and the size, 243 at TENT_MAX 120).
  *  @public (relay/src/store.ts) */

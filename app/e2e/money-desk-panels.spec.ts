@@ -72,6 +72,24 @@ test('定期: the month grid shows what is recorded, a click records a due month
   await expect(page.locator('[data-recur-item="rent"]')).toContainText('until 2026-10');
 });
 
+test('定期: a cost whose category Settings dropped ("rows as they are") is never recorded as it is: its due month says pick a category, and opens the cost', async ({ page, context }) => {
+  const rec = await openDesk(page, context, { more: (r) => void r.event('A', 'fin_c', { id: 'cfg', cats: ['Groceries', 'Dining', 'Household', 'Travel', 'Other'], split: { A: 5000, B: 5000 }, notes: [] }) });
+  await page.locator('[data-tab="recurring"]').click();
+  const rent = page.locator('[data-grid-row="rent"]');
+  await expect(rent.locator('[data-cell="2026-11"]')).toHaveAttribute('data-state', 'due');
+  await expect(rent.locator('[data-cell="2026-11"] [data-cat-gone]')).toHaveAttribute('title', /“Rent” isn't in Settings/);
+  const n = rec.sent.length;
+  await rent.locator('[data-cell="2026-11"] [data-cat-gone]').click();
+  await expect(page.locator('[data-recur-form="rent"]')).toBeVisible();
+  expect(rec.sent.length).toBe(n);
+  await page.getByRole('combobox', { name: 'Category' }).selectOption('Household');
+  await page.locator('[data-r-save]').click();
+  await expect.poll(() => rec.sent.slice(n).map((s) => [s.type, s.data.cat, s.ok])).toEqual([['fin_t', 'Household', true]]);
+  await rent.locator('[data-cell="2026-11"] button').click();
+  await expect(rent.locator('[data-cell="2026-11"]')).toHaveAttribute('data-state', 'rec');
+  await expect.poll(() => rec.sent.slice(n).map((s) => [s.data.id, s.data.cat, s.ok])).toEqual([['rent', 'Household', true], ['rent#2026-11', 'Household', true]]);
+});
+
 test('a share stored to the hundredth (33.33 %) is shown and kept exact: 定期 and 設定 save only what changed; the grid\'s legend and its year', async ({ page, context }) => {
   const rec = await openDesk(page, context, {
     more: (r) => {

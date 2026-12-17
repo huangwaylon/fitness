@@ -23,7 +23,7 @@ import { parseShortcut } from './parse.ts';
 import { auditNotes, auditRow } from './audit.ts';
 import { eventSlot } from '../../app/src/lib/contract/record.ts';
 import { validEvent } from '../../app/src/lib/contract/shopCheck.ts';
-import { eventSubject, EVENTS_MAX, EVENT_TYPES, FIN_BASE_KEY, FIN_STALE, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, SNAPSHOT_PAGE_MAX, type Fail, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
+import { eventSubject, EVENTS_MAX, EVENT_TYPES, FIN_BASE_KEY, FIN_LINKED, FIN_NOT_CAT, FIN_STALE, GROUP_MAX, isActivityMetric, isId, isMetricKey, isPersonId, isWho, PROFILE_PREF_KEYS, SNAPSHOT_PAGE_MAX, type Fail, type RowsToday, type SnapshotRows, type PersonId, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { localDateAt, prevDay } from '../../app/src/lib/contract/tokyo.ts';
 import { isRoomScope, scopeMayWrite } from '../../app/src/lib/contract/layout.ts';
@@ -888,7 +888,7 @@ export class StoreCore {
     if (isOwnerType(type) && ownerOfId(data.id) !== me) return 'not yours';
     // a category from Settings, or the row's own unchanged (contract/finCats.ts; before any config is written, any)
     const cats = this.fin.cats();
-    if (cats && unknownCat(type, data, held, cats)) return 'not a category';
+    if (cats && unknownCat(type, data, held, cats)) return FIN_NOT_CAT;
     if (type === 'fin_e') {
       if (!held) return null;
       if (held.k !== data.k) return 'kind fixed';
@@ -898,7 +898,7 @@ export class StoreCore {
         const owner = ownerOfId(line.id)!;
         return linkAgrees(owner, line.yen, before) && !linkAgrees(owner, line.yen, after);
       });
-      return broken ? 'link disagrees' : null;
+      return broken ? FIN_LINKED : null;
     }
     if (type !== 'fin_b') return null;
     if (data.x === undefined) return null;
@@ -907,7 +907,7 @@ export class StoreCore {
     const e = rec ? finEntryOf(rec) : null;
     const line = finBankOf(data);
     if (!e || e.del !== undefined) return 'no such entry';
-    if (!line || !linkAgrees(me as 'A' | 'B', line.yen, e)) return 'link disagrees';
+    if (!line || !linkAgrees(me as 'A' | 'B', line.yen, e)) return FIN_LINKED;
     const slot = `fin_b|${line.id}`;
     return line.gone === undefined && this.fin.linksTo(e.id).some((l) => l.slot !== slot && ownerOfId(l.line.id) === me) ? 'entry linked' : null;
   }

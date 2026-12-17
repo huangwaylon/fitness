@@ -44,8 +44,12 @@ describe('the entry form (the phone’s outputs, unchanged)', () => {
     expect('refund' in draftOf({ from: 'entry', e: e() }, cfg)).toBe(false);
   });
   it('a recurring month opens empty when variable, following the default when blank', () => {
-    const d = draftOf({ from: 'instance', d: { id: 't#2026-11', k: 'x', d: '2026-11-15', amt: 0, payer: 'B', ps: null, desc: '電気代', cat: '光熱費' } }, cfg);
-    expect(d).toMatchObject({ amt: '', desc: '電気代', cat: '光熱費', held: null });
+    const d = draftOf({ from: 'instance', d: { id: 't#2026-11', k: 'x', d: '2026-11-15', amt: 0, payer: 'B', ps: null, desc: '電気代', cat: '外食' } }, cfg);
+    expect(d).toMatchObject({ amt: '', desc: '電気代', cat: '外食', held: null });
+    // its category gone from Settings (removed or renamed, the cost left on it): the first one, never the gone one (a
+    // save of it is refused); an add the record refused for it alike, a refund's size marked
+    expect(draftOf({ from: 'instance', d: { id: 't#2026-11', k: 'x', d: '2026-11-15', amt: 0, payer: 'B', ps: null, desc: '電気代', cat: '光熱費' } }, cfg).cat).toBe('食費');
+    expect(draftOf({ from: 'instance', d: e({ amt: -800, cat: '光熱費' }) }, cfg)).toMatchObject({ amt: '800', refund: true, cat: '食費' });
     // a fixed one with a pinned share: both shown, saved under the month's instance id
     const f = draftOf({ from: 'instance', d: { id: 't#2026-11', k: 'x', d: '2026-11-05', amt: 1490, payer: 'B', ps: 7000, desc: '動画', cat: '' } }, cfg);
     expect(f).toMatchObject({ amt: '1490', cat: '食費', held: { mode: 'custom', ps: 7000 } });

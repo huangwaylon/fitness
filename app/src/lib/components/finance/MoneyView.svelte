@@ -115,6 +115,13 @@
     if (e) saveEntry(src, e);
     else (primeKeyboard(), (overlay = { kind: 'entry', opening: { from: 'instance', d }, id: d.id, editing: null }));
   }
+  // an add the record refused for its category (/money: Settings changed it after this phone's last read): its form
+  // again, what was typed kept, the category to pick (entryDraft.ts draftFromInstance), once nothing else is up
+  $effect(() => {
+    if (!src.refusedAdd || overlay || ask) return;
+    const d = untrack(() => src.takeRefused?.());
+    if (d) overlay = { kind: 'entry', opening: { from: 'instance', d }, id: d.id, editing: null };
+  });
   async function refresh() {
     refreshing = true;
     try {

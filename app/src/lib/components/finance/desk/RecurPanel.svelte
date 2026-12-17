@@ -149,10 +149,15 @@
             <span role="cell" class="cell {c.state}" data-cell={c.month} data-state={c.state}>
               {#if c.state === 'rec'}<span>✓ {formatYen(c.amt)}</span>
               {:else if c.state === 'due'}
-                {#if row.t.amt !== null}
+                {#if row.t.amt === null}<span class="soft" title="Amount varies">• Due</span>
+                {:else if !config.cats.includes(row.t.cat)}
+                  <!-- (its category gone from Settings: the record refuses a new entry of it; the cost's form picks one) -->
+                  <button type="button" class="due" onclick={() => edit(row.t)} title={row.t.cat ? `Its category “${row.t.cat}” isn't in Settings any more: pick one for this cost first` : 'No category: pick one for this cost first'}
+                    aria-label="Pick a category for {row.t.desc}" data-cat-gone>• Pick a category</button>
+                {:else}
                   <button type="button" class="due" onclick={() => record(row.t, c.month)} title={c.again ? 'Its entry was deleted: record it again' : undefined}
                     aria-label="Record {row.t.desc} for {c.month}" data-again={c.again || null}>• Record</button>
-                {:else}<span class="soft" title="Amount varies">• Due</span>{/if}
+                {/if}
               {/if}
             </span>
           {/each}

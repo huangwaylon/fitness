@@ -1,13 +1,13 @@
 // お金's own app (/money/, docs/finance.md "The /money app"): the record's money slice (`snapshot {kinds: 'fin'}`, paged,
 // then polled `since`) in its own IndexedDB copy (moneyCache.ts) under this phone's queue (sync/queue.ts), with /money's
 // key (pair.ts; the guest's refused). `?demo` (test mode only): the made-up ledger (store/demo/fin.ts), nothing sent.
-import { FIN_STALE, type EventRow } from '#lib/contract/api.ts';
-import type { FinType } from '#lib/contract/finance.ts';
+import { FIN_LINKED, FIN_NOT_CAT, FIN_STALE, type EventRow } from '#lib/contract/api.ts';
+import { finEntryOf, type FinEntry, type FinType } from '#lib/contract/finance.ts';
 import { localDateAt } from '#lib/time/dates.ts';
 import { finFold, mergeFinRows, type FinQueued } from '#lib/finance/fold.ts';
 import { PEOPLE } from '#lib/config/people.ts';
 import { getKey, getStoredMe, storeMe } from '#lib/sync/storage.ts';
-import { ackedEvents, enqueue, flush, keepAcked, nextRetryAt, queued, type FlushOnly } from '#lib/sync/queue.ts';
+import { ackedEvents, enqueue, flush, keepAcked, nextRetryAt, queued, retryNow, unpark, type FlushOnly } from '#lib/sync/queue.ts';
 import { whoami } from '#lib/sync/transport.ts';
 import { testModeAsked } from '#lib/ui-state/testMode.ts';
 import { now as sceneNow } from '#lib/time/clock.ts';
@@ -34,8 +34,12 @@ class StandaloneMoney implements MoneySource {
   }
   /** The last send or read didn't reach the relay ('offline'); cleared by one that did. */
   #unreached = $state(false);
-  /** The last read failed (the copy shown). */
-  failed = $state(false);
+  /** The key stopped working (the record answered `unauthorized`: rotated, docs/finance-runbooks.md): the pairing asks
+   *  for a new code, saying why; the queue and the copy are kept, so pairing again as the same member sends them. */
+  rekey = $state(false);
+  /** An add the record refused for its category (FIN_NOT_CAT: Settings removed or renamed it after this phone's last
+   *  read, an add made offline): what was typed, for MoneyView to open its form on again to pick one, never lost. */
+  refusedAdd = $state.raw<FinEntry | null>(null);
   /** No copy kept and the first read on its way (MoneySource.loading). */
   loading = $state(false);
   #me = $state<PersonId>('A');
@@ -138,15 +142,21 @@ class StandaloneMoney implements MoneySource {
     return true;
   }
 
-  /** The header's ↻: the queue sent, then the rows read on. */
+  /** The header's ↻: the queue sent (what was set aside too, as the island's sync tap: queue.ts unpark), then the rows
+   *  read on. */
   refresh(): Promise<void> {
+    if (!this.#demo && this.state === 'ready') unpark();
     return this.sync();
   }
 
-  /** The queue sent (what can go), then the rows read on (`background`: not within READ_FLOOR_MS of the last). */
+  /** The queue sent (what can go), then the rows read on (`background`: not within READ_FLOOR_MS of the last). Asked
+   *  for (↻, back online, shown again with the relay unreached): a backoff not sat out (queue.ts retryNow: minutes
+   *  offline grow it to 5 min, and 保存中… stayed that long with the network back). */
   async sync(background = false): Promise<void> {
     if (this.#demo || this.state !== 'ready') return;
+    if (!background) retryNow();
     await this.#flush();
+    if (this.state !== 'ready') return;
     if (background && Date.now() - this.#readAt < READ_FLOOR_MS) return;
     await this.#read();
   }
@@ -161,10 +171,19 @@ class StandaloneMoney implements MoneySource {
     // (store/live.ts state.saveFailed): its 追加しました was only the queue's
     // (an edit made over a copy the other phone had changed meanwhile, FIN_STALE: said, never silent, and the
     // entry read again, so the form shows it as it now stands)
+    // (an add refused for its category: its form again, MoneyView; an edit refused for a bank line's link, why)
     const stale = r.dropped.some((e) => isFin(e) && e.detail === FIN_STALE);
+    const recat = r.dropped.find((e) => e.type === 'fin_e' && !e.base && e.detail === FIN_NOT_CAT);
+    const add = recat ? finEntryOf(recat.data) : null;
+    if (add) this.refusedAdd = add;
     if (stale) finToast('fin.stale', 6000);
+    else if (add) finToast('fin.refused.cat', 6000);
+    else if (r.dropped.some((e) => isFin(e) && e.detail === FIN_LINKED)) finToast('fin.refused.linked', 6000);
     else if (r.dropped.some(isFin)) finToast('fin.toast.failed', 4000);
     if (r.sent || stale) void this.#read();
+    // (the queue leaves an op refused `unauthorized` due at once: retried, it'd go every second for as long as the page
+    // is open; the code screen instead)
+    if (r.error === 'unauthorized') return this.#keyGone();
     // the next try when the queue says (a backoff), never a loop of our own
     if (this.#retry) clearTimeout(this.#retry);
     const at = nextRetryAt(Date.now(), isFin);
@@ -185,7 +204,7 @@ class StandaloneMoney implements MoneySource {
       const head = await readFin(['fin'], since, { stop: () => gen !== this.#gen });
       if (!head) return;
       if ('error' in head) {
-        this.failed = head.error !== 'offline';
+        if (head.error === 'unauthorized') return this.#keyGone();
         if (head.error === 'offline') this.#unreached = true;
         // the guest's key (pasted before this app refused it, or rotated): never the money
         if (head.error === 'forbidden') this.state = 'guest';
@@ -202,7 +221,6 @@ class StandaloneMoney implements MoneySource {
       if (since && this.#cache && !got.length) {
         this.#cache = { ...this.#cache, since: head.now };
         this.#readAt = Date.now();
-        this.failed = false;
         this.#unreached = false;
         const acked = ackedEvents(), kept = acked.filter((e) => !isFinOp(e) || (e.ackedAt ?? 0) >= started);
         if (kept.length !== acked.length) (keepAcked(kept), this.#tick++);
@@ -213,7 +231,6 @@ class StandaloneMoney implements MoneySource {
       this.#cache = { v: 1, me: head.me, rev: head.rev, since: head.now, rows };
       this.#rows = rows;
       this.#readAt = Date.now();
-      this.failed = false;
       this.#unreached = false;
       // the acked events this read began after: their rows are in (an older ack's row came with an earlier read)
       keepAcked(ackedEvents().filter((e) => !isFinOp(e) || (e.ackedAt ?? 0) >= started));
@@ -221,6 +238,23 @@ class StandaloneMoney implements MoneySource {
       await writeMoney(this.#cache);
       return;
     }
+  }
+
+  /** The refused add (refusedAdd), taken: its form opens on it. */
+  takeRefused(): FinEntry | null {
+    const e = this.refusedAdd;
+    this.refusedAdd = null;
+    return e;
+  }
+
+  /** The key refused (rotated): the code screen, saying why; nothing dropped (unpair's letGo would drop the queue). */
+  #keyGone(): void {
+    if (this.#retry) clearTimeout(this.#retry);
+    this.#retry = null;
+    this.#gen++;
+    this.#key = null;
+    this.rekey = true;
+    this.state = 'pair';
   }
 
   /** A one-time code from the island app (`ABCD-EFGH`): this member's key. */
@@ -248,6 +282,7 @@ class StandaloneMoney implements MoneySource {
       this.#rows = [];
     }
     this.#me = me;
+    this.rekey = false;
     this.state = 'ready';
     this.#firstRead();
     return 'ok';

@@ -103,9 +103,11 @@ export const settleDraft = (settle: { payer: PersonId; amt: number } | null, me:
 const draftFromEntry = (e: FinEntry, config: Pick<FinConfig, 'cats'>): Draft =>
   ({ k: e.k, amt: String(Math.abs(e.amt)), ...(e.amt < 0 && { refund: true as const }), desc: e.desc, cat: e.cat || (e.k === 's' ? '' : config.cats[0] ?? ''), payer: e.payer, d: e.d, held: e.k === 's' ? null : toSplit(e.ps) });
 
-/** A recurring month as an ADD (a variable amount opens empty; a blank share follows the payer's default). */
+/** A recurring month as an ADD (a variable amount opens empty; a blank share follows the payer's default), or an add the
+ *  record refused for its category (/money, standalone.svelte.ts refusedAdd: a refund's size marked). A category
+ *  Settings no longer has gives way to the first (a new entry of it is refused: contract/finCats.ts). */
 const draftFromInstance = (r: FinDraft, config: Pick<FinConfig, 'cats'>): Draft =>
-  ({ k: 'x', amt: r.amt ? String(r.amt) : '', desc: r.desc, cat: r.cat || (config.cats[0] ?? ''), payer: r.payer, d: r.d, held: r.ps === null ? null : toSplit(r.ps) });
+  ({ k: 'x', amt: r.amt ? String(Math.abs(r.amt)) : '', ...(r.amt < 0 && { refund: true as const }), desc: r.desc, cat: config.cats.includes(r.cat) ? r.cat : (config.cats[0] ?? ''), payer: r.payer, d: r.d, held: r.ps === null ? null : toSplit(r.ps) });
 
 /** What the phone's form opens on (MoneyView: built without this module, which loads with the form). */
 export type Opening = { from: 'new'; me: PersonId; day: string } | { from: 'entry'; e: FinEntry } | { from: 'instance'; d: FinDraft };

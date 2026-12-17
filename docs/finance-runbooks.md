@@ -57,7 +57,9 @@ Never rebuild the money from statements.
 1. Rotate the member's key ([runbook §3](ops/runbook.md#3-rotate-a-key)); every お金 app and desk on the old key stops
    at once.
 2. On each device: in the island's お金, 設定 → ホームに追加 → コードを発行 (5 minutes, single use). Type it in the
-   /money app or desk, or paste the new key.
+   /money app or desk, or paste the new key. The /money app goes to its code screen by itself (「この端末のキーが使えな
+   くなりました」), what was still 保存中 kept and sent once paired again as the same member: never この端末を外す first
+   (it drops them).
 
 ## An import that fails partway
 Each group is all or none and a line never spans groups, so the record holds whole lines only; the desk names the
