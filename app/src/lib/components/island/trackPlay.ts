@@ -2,8 +2,8 @@
 // where it is by now, so a phone that skipped its start (hidden, under a sheet, the slow mode) has the actor where
 // every other phone has it. Shown, a late join walks from where the actor stands along the rest of the leg, arriving
 // when the schedule does (a big gap: glided off, a little later); back from hidden (`jump`), it's put there and goes
-// on. Each later leg starts at its time on the director's timers, so a reaction that cancels the actor drops them
-// too, and the next sync joins again. Cheap: a few timers, no planning.
+// on. Each later leg starts at its time on the director's timers (one that fires late joins the leg as it is by
+// then), so a reaction that cancels the actor drops them too, and the next sync joins again. Cheap: a few timers.
 import { actors, later, livePos, place, setMotion, walkTo, type Facing } from '../motion/director.svelte.ts';
 import type { ActorId } from '../motion/reactions.ts';
 import { glideMs } from '#lib/world/speed.ts';
@@ -82,11 +82,19 @@ export function playTrack(id: ActorId, tr: Track, now: number, jump: boolean, on
     // (a leg under way too short to walk, under 1u: arrived all the same)
     if (cur && at.walking) onArrive(id, cur);
   }
+  // each later leg at its time on the track's clock: a timer that fires late (a busy main thread's, a stepped test
+  // clock's) joins the leg where it is by now, arriving when it does, so the actor never falls behind other phones'
+  const c0 = performance.now();
   for (let i = Math.max(0, at.leg + 1); i < tr.legs.length; i++) {
     const l = tr.legs[i];
     const c = later(id, Math.max(0, l.t0 - now), () => {
       timers.delete(c);
-      walkLeg(l);
+      const late = now + (performance.now() - c0) - l.t0;
+      if (late <= 0) return void walkLeg(l);
+      if (!joinWalk(id, { from: l.from, pts: l.pts, ms: l.ms, elapsed: late, face: l.face, then: () => onArrive(id, l) }, true)) {
+        settle(id, l.pts.at(-1) ?? l.from, false, l.face);
+        onArrive(id, l);
+      }
     }, () => timers.delete(c));
     timers.add(c);
   }

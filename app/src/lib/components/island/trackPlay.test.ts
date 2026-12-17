@@ -7,11 +7,12 @@ const d = vi.hoisted(() => ({
   pos: [0, 0] as [number, number],
   walking: false,
   placed: [] as [number, number][],
-  walks: [] as { pts: [number, number][]; ms: number; from?: [number, number]; then?: () => void }[]
+  walks: [] as { pts: [number, number][]; ms: number; from?: [number, number]; then?: () => void }[],
+  timers: [] as { ms: number; fn: () => void }[]
 }));
 vi.mock('../motion/director.svelte.ts', () => ({
   actors: new Proxy({}, { get: () => ({ walking: d.walking }) }),
-  later: () => () => {},
+  later: (_id: string, ms: number, fn: () => void) => (d.timers.push({ ms, fn }), () => {}),
   livePos: () => d.pos,
   place: (_id: string, x: number, z: number) => void d.placed.push([x, z]),
   setMotion: () => {},
@@ -25,6 +26,8 @@ beforeEach(() => {
   d.walking = false;
   d.placed = [];
   d.walks = [];
+  d.timers = [];
+  vi.restoreAllMocks();
 });
 
 describe('joinWalk (a walk already under way)', () => {
@@ -71,5 +74,35 @@ describe('playTrack', () => {
     d.pos = [10, 10];
     playTrack('partner', { key: 'k', legs: [leg], end: 6000 }, 500, false, onArrive);
     expect(onArrive).toHaveBeenCalledExactlyOnceWith('partner', leg);
+  });
+
+  // a later leg's timer firing late (a busy main thread, a stepped test clock): joined where the track has it by then,
+  // never walked from its start (that phone a leg behind every other's: e2e/ambient-sync, 12-17)
+  it('a later leg: on time walked whole; late joined on the track’s clock; past its end settled and arrived', () => {
+    const onArrive = vi.fn();
+    const leg0 = { t0: 0, from: [0, 0] as Pt, pts: [[100, 0] as Pt], ms: 1000, stay: 1000 };
+    const leg1 = { t0: 2000, from: [100, 0] as Pt, pts: [[200, 0] as Pt], ms: 1000, stay: 1000 };
+    const tr = { key: 'k', legs: [leg0, leg1], end: 4000 };
+    let clock = 10_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const fire = (late: number) => {
+      d.timers = [];
+      d.walks = [];
+      d.pos = [100, 0];
+      playTrack('partner', tr, 500, false, onArrive);
+      const t = d.timers.at(-1)!;
+      expect(t.ms).toBe(1500);
+      clock = 10_000 + t.ms + late;
+      d.walks = [];
+      t.fn();
+      clock = 10_000;
+      return d.walks.at(-1);
+    };
+    expect(fire(0)).toMatchObject({ pts: [[200, 0]], ms: 1000, from: [100, 0] });
+    expect(fire(400)).toMatchObject({ pts: [[200, 0]], ms: 600, from: [100, 0] });
+    onArrive.mockClear();
+    const past = fire(1200);
+    expect(past?.pts).toEqual([[200, 0]]);
+    expect(onArrive).toHaveBeenCalledWith('partner', leg1);
   });
 });

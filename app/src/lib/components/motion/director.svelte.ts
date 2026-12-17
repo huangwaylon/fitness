@@ -457,22 +457,25 @@ export function walkTo(id: ActorId, pts: readonly Pt[], o: WalkOpts = {}): numbe
   a.stepMs = len / Math.max(0.001, total / 1000) >= 180 ? 360 : 640;
   a.walking = true;
   a.busyUntil = Math.max(a.busyUntil, Date.now() + total + 200);
+  // (each segment on the walk's own clock, from its start: a timer that fires late, a busy main thread's or a stepped
+  // test clock's, puts the feet where the walk has them by then, never a walk that lags behind every other phone's)
+  const w0 = clock();
   let t = 0;
   at = from;
   pts.forEach((p, i) => {
     const ms = (total * lens[i]) / len;
-    const prev = at;
+    const prev = at, s0 = t;
     const seg = () => {
       if (Math.abs(p[0] - prev[0]) >= 3) a.face = p[0] < prev[0] ? 'l' : 'r';
-      a.from = t === 0 ? livePos(id) : prev;
-      a.t0 = clock();
+      a.from = s0 === 0 ? livePos(id) : prev;
+      a.t0 = w0 + s0;
       a.walkMs = Math.round(ms);
       a.x = p[0];
       a.y = p[1];
       moved?.(id);
     };
-    if (t === 0) seg();
-    else own(t, seg);
+    if (s0 === 0) seg();
+    else own(s0, seg);
     t += ms;
     at = p;
   });
