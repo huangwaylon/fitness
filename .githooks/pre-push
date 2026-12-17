@@ -41,10 +41,12 @@ while read -r _local local_sha _remote remote_sha; do
       app=1; app_sha=; continue; }
     base=$remote_sha
   fi
-  # (the repo is public: commits under a noreply address, the account's, never a personal e-mail; ANY_AUTHOR=1 to push anyway)
-  bad=$(git log --format='%h %ae' "$base..$local_sha" | grep -v '@users\.noreply\.github\.com$')
+  # (the repo is public: commits under a noreply address, the account's, never a personal e-mail; both the author's and
+  # the committer's, which a rebase or amend under another config sets alone; GitHub's own commits carry noreply@github.com;
+  # ANY_AUTHOR=1 to push anyway)
+  bad=$(git log --format='%h author %ae%n%h committer %ce' "$base..$local_sha" | grep -vE '@users\.noreply\.github\.com$| noreply@github\.com$')
   if [ -n "$bad" ] && [ -z "$ANY_AUTHOR" ]; then
-    echo "pre-push: commits not under a noreply address (git config user.name waymu; git config user.email 15660492+waymu@users.noreply.github.com, then git commit --amend --reset-author):" >&2
+    echo "pre-push: commits not under a noreply address (git config user.name waymu; git config user.email 15660492+waymu@users.noreply.github.com, then git commit --amend --reset-author, or git rebase --exec 'git commit --amend --no-edit --reset-author' origin/main for several):" >&2
     echo "$bad" | head -5 >&2
     exit 1
   fi

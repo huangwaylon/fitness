@@ -58,6 +58,13 @@ describe('pre-push: the history guards (main squashed 2026-12-17)', () => {
     expect([r.code, /noreply/.test(r.err)]).toEqual([1, true]);
   });
 
+  it('a commit whose committer alone is a personal e-mail (a rebase under another config) is refused', () => {
+    const { clone } = setup();
+    const main = git(clone, 'rev-parse', 'origin/main');
+    const r = hook(clone, commit(clone, 'b.txt', { GIT_COMMITTER_EMAIL: 'someone@example.com' }), main);
+    expect([r.code, r.err.includes('committer someone@example.com')]).toEqual([1, true]);
+  });
+
   it('history sharing nothing with the remote main is refused, the remote sha known here or not; BIG_PUSH lets it through', () => {
     const { clone } = setup();
     const main = git(clone, 'rev-parse', 'origin/main');
