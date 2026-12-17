@@ -146,9 +146,11 @@ export function useSnowballs(w: World, o: { enabled: () => boolean; say?: (name:
         const v = view[id];
         if (v && surfaceAt(v.x, v.z) === 'grass') cue('footstep-snow', { step: -5, gain: 1.4, ...(a.mine ? {} : { at: [v.x, v.z] as const }) });
       }, CRUNCH_MS);
-      anims.set(id, { ...a, roll, stop: w.moveStart('other'), crunch });
+      const an: Anim = { ...a, roll, stop: w.moveStart('other'), crunch };
+      anims.set(id, an);
       animRev++;
-      later(() => end(id), Math.max(0, a.t0 + a.ms - shared.serverNow()) + 40);
+      // (ends this roll only: one that replaced it, the partner's push heard during their glide, runs to its own end)
+      later(() => anims.get(id) === an && end(id), Math.max(0, a.t0 + a.ms - shared.serverNow()) + 40);
     }
 
     /** A roll over (or cut): mine goes to the relay as the ball's `roll`; another's glides to its roll if it differs. */
