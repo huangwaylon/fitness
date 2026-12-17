@@ -1,10 +1,15 @@
 // The snowballs' rolls on this phone (snowballs.svelte.ts): another's push walk heard while a glide of theirs is on
 // takes the ball over; the glide's end timer must not end the push (review ISL-02). The island's world, its 3D and
 // the ball's spawn are stubbed; the clock is the fake timers' own. vitest compiles .svelte.ts for the server (no
-// effects run, $effect.root's body neither), so the module is compiled for Svelte's client beside itself here (as
-// hiking/map/feed.test.ts does), its imports the same modules (and mocks) as the original's.
+// effects run, $effect.root's body neither), so the module is compiled for Svelte's client into a temp dir here (as
+// hiking/map/feed.test.ts does; never under src/, where svelte-check and knip running alongside would read it), its
+// imports pointed at the same files (and so the same mocks) as the original's.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { compileModule } from 'svelte/compiler';
 import { transformWithOxc } from 'vite';
 import type { World } from './camera.svelte.ts';
@@ -21,11 +26,14 @@ vi.mock('#lib/world/snowball.ts', async (orig) => {
   return { ...m, spawnsOn: () => [BALL], ballsNow: (sp: typeof BALL[]) => sp, stackedOf: () => null };
 });
 
-const gen = new URL(`./snowballs.client-${process.pid}.gen.ts`, import.meta.url);
-afterAll(() => rmSync(gen, { force: true }));
+const runtime = pathToFileURL(createRequire(import.meta.url).resolve('svelte/internal/client')).href;
+const dir = mkdtempSync(join(tmpdir(), 'snowballs-'));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+const lib = new URL('../../', import.meta.url);
+const at = (spec: string) => (spec === 'svelte/internal/client' ? runtime : new URL(spec.startsWith('#lib/') ? spec.slice(5) : spec, spec.startsWith('#lib/') ? lib : import.meta.url).href);
 const src = (await transformWithOxc(readFileSync(new URL('./snowballs.svelte.ts', import.meta.url), 'utf8'), 'snowballs.svelte.ts', { lang: 'ts' })).code;
-writeFileSync(gen, compileModule(src, { generate: 'client', filename: 'snowballs.svelte.js' }).js.code);
-const runtime = 'svelte/internal/client'; // (the generated module's own; untyped)
+const gen = pathToFileURL(join(dir, 'snowballs.mjs'));
+writeFileSync(gen, compileModule(src, { generate: 'client', filename: 'snowballs.svelte.js' }).js.code.replace(/(from\s*|import\s*)(['"])([^'"]+)\2/g, (_, k: string, _q, spec: string) => k + JSON.stringify(at(spec))));
 const $ = (await import(/* @vite-ignore */ runtime)) as { flush(): void };
 const flushSync = () => $.flush();
 const { world } = await import('#lib/store/world.svelte.ts');
