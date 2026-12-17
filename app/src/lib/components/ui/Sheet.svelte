@@ -216,7 +216,7 @@
       if (field) field.autofocus = true;
       d.classList.toggle('swapped', paper && swapping());
       dlg.showModal();
-      if (variant !== 'paper') untrack(() => (settle(d), whenUp(d)));
+      if (variant !== 'paper') untrack(() => (settle(d), ui.upWhenShown(d, id)));
       // else the sheet itself, not the first control (no stray focus ring); showModal's own focus on that control may
       // have scrolled it (the undo banner's 取り消す comes first), so start at the top
       if (!field) dlg.focus({ preventScroll: true });
@@ -235,13 +235,6 @@
     if (!open && dlg?.open && untrack(() => paper) && !swapping()) untrack(() => sinkSheet(dlg!));
   });
 
-  /** The sheet is up once its first frame is out (in ui.up while it stays open: the island hidden under it then, not in
-   *  the tap's frame, where restyling the island held up the sheet's first frame). */
-  function whenUp(d: HTMLDialogElement) {
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (d.open && !ui.up.includes(id)) ui.up = [...ui.up, id];
-    }));
-  }
   /** A full-height sheet shown at rest: the slide-ins and fades its content starts as it shows (a kept page back from
    *  display: none, a first mount, a chart drawn a moment later) end at once, for SETTLE_MS; anything looping plays on. */
   function settle(d: HTMLDialogElement) {

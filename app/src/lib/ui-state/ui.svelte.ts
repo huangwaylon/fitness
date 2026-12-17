@@ -25,6 +25,15 @@ class Ui {
     this.islandZ = null;
     return z;
   }
+  /** A full-height sheet (`id`, its dialog `d` just shown: ui/Sheet) joins `up` once its first frame is out, two frames
+   *  on (not in the tap's frame, where restyling the island held up the sheet's first frame), if it is still open on the
+   *  page then: a Sheet destroyed in between leaves `up` in its cleanup and its removed <dialog> keeps `open`, so
+   *  joining after that left its id in for good (every room entered after paused, never drawn: review I2UI-01). */
+  upWhenShown(d: HTMLDialogElement, id: number): void {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (d.open && d.isConnected && !this.up.includes(id)) this.up = [...this.up, id];
+    }));
+  }
   #overlay: () => boolean = () => false;
   /** The harvest overlay is up (read straight from the layout's state: no mirroring effect). */
   get overlay(): boolean {
