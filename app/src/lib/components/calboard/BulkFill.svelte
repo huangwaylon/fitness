@@ -1,6 +1,6 @@
 <script lang="ts">
   // この月をまとめて (docs/calendar.md "The board", input): under the grid, a heading and four chips that say what they do
-  // to the month shown, 空欄を○ · 平日を○ · 土日を○ · クリア, one batch each, then a 取り消す snackbar (undoBanner) that
+  // to the month shown, 未入力を○ · 平日を○ · 土日を○ · 消す, one batch each, then a 取り消す snackbar (undoBanner) that
   // takes it back. (Inline, never a lone button at the foot: that read as "save".)
   import type { CalFill, CalSync } from '#lib/calendar/sync.svelte.ts';
   import { t } from '#lib/i18n/index.ts';

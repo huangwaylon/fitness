@@ -133,6 +133,9 @@ describe('ja copy: one spelling per term, every sheet', () => {
   it('カテゴリー (never カテゴリ)', () => {
     expect(bad(/カテゴリ(?!ー)/)).toEqual([]);
   });
+  it('the calendar board: a cell with no mark is 未入力 (never 空欄), clearing is 消す (never クリア)', () => {
+    expect(bad(/空欄|クリア/).filter((k) => k.startsWith('calboard.'))).toEqual([]);
+  });
   it('food data\'s sources are 資料, counted 件', () => {
     expect(bad(/件のデータ|\d*つの資料|\}つの資料/)).toEqual([]);
   });
