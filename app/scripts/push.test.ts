@@ -12,6 +12,11 @@ describe('main red', () => {
     expect(l[1]).toContain('since the last green run (aaaaaaaaa)');
     expect(l.slice(2, 4)).toEqual(['    ccc the red one', '    aaax older']);
   });
+  it("a dispatched run counts as a push's (Dependabot's merges deploy so); other events don't", () => {
+    const ev = (r: ReturnType<typeof run>, event: string) => ({ ...r, event });
+    expect(redLines([ev(run(3, 'cccccccccc', 'failure'), 'workflow_dispatch'), ev(run(2, 'bbbbbbbbbb', 'success'), 'push')], jobs, log)![0]).toBe('push: main is red: Deploy UI run 3 (dispatched) on ccccccccc failed (e2e-gate (4))');
+    expect(redLines([ev(run(3, 'cccccccccc', 'failure'), 'pull_request'), ev(run(2, 'bbbbbbbbbb', 'success'), 'workflow_dispatch')], jobs, log)).toBeNull();
+  });
   it('green, nothing finished, or none at all: null', () => {
     expect(redLines([run(2, 'b', 'success'), run(1, 'a', 'failure')], jobs, log)).toBeNull();
     expect(redLines([run(1, 'a', '', 'queued')], jobs, log)).toBeNull();

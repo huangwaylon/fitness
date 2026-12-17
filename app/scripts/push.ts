@@ -1,11 +1,12 @@
 // Push HEAD to main through the race (docs/ops/testing.md "Before you push"): rebase onto origin/main, push (the hook
 // verifies), and when main moved meanwhile, rebase and push again: the hook then runs only what the commits that
 // landed touched (scripts/verifyPlan.ts `quick`), or nothing. A rebase that conflicts stops it, the conflict left as is.
-// The pace (soft, never a refusal): past PUSHES_PER_HOUR commits on main in the last hour, or the GitHub token short of
-// TOKEN_LOW requests, a note to batch commits (each push starts the gate's run on the workflow token's ~1,000/h; the
-// 2026-11-17/18 403s; the flaky ledger is read once a 10-minute slot: e2e-flakes.ts).
+// The pace (soft, never a refusal): past PUSHES_PER_HOUR commits on main in the last hour (the team's ~15 an hour: each
+// push starts the gate's run on the workflow token's ~1,000/h, which no local call can read; the 2026-11-17/18 403s; the
+// flaky ledger is read once a 10-minute slot: e2e-flakes.ts), or this gh login short of TOKEN_LOW requests (its own
+// quota, the watches' and these calls'), a note to batch commits.
 //
-// Main red (its newest finished gate run, a push's, failed): refused, naming that run, its red jobs and the commits
+// Main red (its newest finished gate run failed: a push's, or a dispatched one's, Dependabot's merges deploy so): refused, naming that run, its red jobs and the commits
 // since the last green one (whoever broke it is among them: a newer push replaces a waiting run, so a red commit's own
 // gate may never have finished, 12-10). Push the fix with `-- --red-ok`; the gh CLI unreadable, nothing refused.
 //
@@ -13,7 +14,7 @@
 import { spawnSync } from 'node:child_process';
 import { git } from './ci.ts';
 
-const PUSHES_PER_HOUR = 30, TOKEN_LOW = 500;
+const PUSHES_PER_HOUR = 15, TOKEN_LOW = 500;
 const args = process.argv.slice(2);
 
 /** A note when main's pace or the token's quota says to batch (best effort: either unreadable, nothing said). */
@@ -22,20 +23,22 @@ function pace(): void {
   if (n >= PUSHES_PER_HOUR) console.warn(`push: ${n} commits on main in the last hour (soft ceiling ${PUSHES_PER_HOUR}): batch the next ones`);
   const q = spawnSync('gh', ['api', 'rate_limit', '--jq', '.resources.core.remaining'], { encoding: 'utf8', timeout: 5_000 });
   const left = Number(q.stdout);
-  if (q.status === 0 && Number.isFinite(left) && left < TOKEN_LOW) console.warn(`push: the GitHub token has ${left} requests left this hour: watch runs with \`gh run watch -i 30\`, not the 3-s default`);
+  if (q.status === 0 && Number.isFinite(left) && left < TOKEN_LOW) console.warn(`push: this gh login has ${left} requests left this hour: watch runs with \`gh run watch -i 30\`, not the 3-s default`);
 }
 const tries = Number(args[args.indexOf('--tries') + 1]) || 6;
 
-type Run = { databaseId: number; headSha: string; status: string; conclusion: string };
+type Run = { databaseId: number; headSha: string; status: string; conclusion: string; event?: string };
+/** the gate runs of main: a push's and a dispatched one's (a Dependabot merge's, automerge.yml) */
+const GATE_EVENTS = ['push', 'workflow_dispatch'];
 /** Main's gate red: the run, its red jobs and the commits since the last green run, as lines; null when green, still
  *  running or unreadable. */
 export function redLines(runs: Run[], jobs: (id: number) => string[], log: (from: string, to: string) => string): string[] | null {
-  const done = runs.filter((r) => r.status === 'completed' && !['cancelled', 'skipped'].includes(r.conclusion));
+  const done = runs.filter((r) => (!r.event || GATE_EVENTS.includes(r.event)) && r.status === 'completed' && !['cancelled', 'skipped'].includes(r.conclusion));
   const [last] = done;
   if (!last || last.conclusion !== 'failure') return null;
   const green = done.find((r) => r.conclusion === 'success');
   return [
-    `push: main is red: Deploy UI run ${last.databaseId} on ${last.headSha.slice(0, 9)} failed (${jobs(last.databaseId).join(', ') || 'its jobs unread'})`,
+    `push: main is red: Deploy UI run ${last.databaseId}${last.event === 'workflow_dispatch' ? ' (dispatched)' : ''} on ${last.headSha.slice(0, 9)} failed (${jobs(last.databaseId).join(', ') || 'its jobs unread'})`,
     ...(green ? [`  the commits since the last green run (${green.headSha.slice(0, 9)}), one of them the cause:`, ...log(green.headSha, last.headSha).split('\n').filter(Boolean).map((l) => `    ${l}`)] : []),
     '  fix it first (the red is the next push\'s job), or push the fix with `npm run push -- --red-ok`'
   ];
@@ -45,7 +48,7 @@ function mainRed(): string[] | null {
     const r = spawnSync('gh', a, { encoding: 'utf8', timeout: 10_000 });
     return r.status === 0 ? r.stdout : null;
   };
-  const list = gh('run', 'list', '--workflow', 'pages.yml', '--branch', 'main', '--event', 'push', '--limit', '20', '--json', 'databaseId,headSha,status,conclusion');
+  const list = gh('run', 'list', '--workflow', 'pages.yml', '--branch', 'main', '--limit', '30', '--json', 'databaseId,headSha,status,conclusion,event');
   if (!list) return null;
   try {
     return redLines(JSON.parse(list) as Run[], (id) => (gh('run', 'view', String(id), '--json', 'jobs', '--jq', '.jobs[] | select(.conclusion == "failure") | .name') ?? '').split('\n').filter(Boolean),

@@ -105,7 +105,7 @@ island's warm-up stalls another tab 2–12 s).
      keep the display awake (`scripts/e2e-awake.ts`): macOS WebKit takes no input while it sleeps.
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
 3. `npm run push`: rebases and pushes, again if main moved; refused while main's newest finished gate is red (fix it,
-   or push the fix with `-- --red-ok`). Past 30 commits on main in an hour (or the gh token under 500) it says to
+   or push the fix with `-- --red-ok`; a dispatched gate run counts too). Past 15 commits on main in an hour (or the gh login under 500) it says to
    batch, never refuses.
 4. `gh run watch <id> -i 30 --exit-status` (the 3 s default spends the shared gh token).
 
