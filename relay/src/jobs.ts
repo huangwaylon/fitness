@@ -7,7 +7,8 @@
 //   copy), one refresh at a time. GitHub is never asked per request. Its token: the shared GitHub App's, narrowed to
 //   `actions: read` on fitness. Each workflow's days are counted once per run (`seen`: the newest run counted, none
 //   after one still under way), so the 14 days outlive the page of runs read. The WebKit tier and the hunt are judged
-//   by their `file` job (VERDICT_JOB), read once a failed run (`v`).
+//   by their `file` job (VERDICT_JOB), read once a failed or a green schedule run (`v`; skipped: the backstop skipped
+//   itself, no run).
 // - Logged: nothing (a refresh's failure is the copy's `err`, shown on the page).
 // - `usage`: the account's Cloudflare free-tier use (cfUsage.ts), joined to the answer, not kept.
 import { DAY_MS, localDateAt } from '../../app/src/lib/contract/tokyo.ts';
@@ -122,8 +123,9 @@ const ghRuns = (x: unknown): GhRun[] => (isRec(x) && Array.isArray(x.workflow_ru
 /** A workflow's row from its page of runs (newest first; the skipped dropped): the runs, and each run counted in its day
  *  once (`seen`); `v`: verdicts by run id (verdicts()), kept for the runs on the page. */
 export function wfRow(old: WfRing | undefined, all: readonly GhRun[], now: number, v?: Record<string, string>): WfRing {
-  // (a run whose jobs were all skipped, e2e logic full's for a gate that doesn't qualify, isn't one)
-  const page = all.filter((g) => g.conclusion !== 'skipped');
+  // (a run whose jobs were all skipped, e2e logic full's for a gate that doesn't qualify, isn't one; nor one whose
+  // verdict job skipped: the WebKit tier's or the hunt's schedule backstop after a dispatched run, `due` alone green)
+  const page = all.filter((g) => g.conclusion !== 'skipped' && v?.[g.id] !== 'skipped');
   const runs = page.map((g) => ghRun(g, v?.[g.id]));
   let d = old?.d ?? [], seen = old?.seen;
   // (oldest first; none past one still under way: it is counted once it ends. One never started past STUCK_MS, GitHub's
@@ -221,11 +223,13 @@ export interface ExtDeps {
 
 const ghGet = (d: ExtDeps, path: string) => ghFetch(d.fetch, d.token!, path);
 
-/** A VERDICT_JOB workflow's failed runs on its page: their verdict job's conclusion (`none`: no such job), the ones known
- *  (`old`) not read again; one GitHub refusing is left out (the run's own conclusion; asked again next time). */
+/** A VERDICT_JOB workflow's failed runs on its page, and its green schedule runs (a backstop that skipped itself is
+ *  green with only `due` run: its verdict job `skipped`, the run then not one, wfRow): their verdict job's conclusion
+ *  (`none`: no such job), the ones known (`old`) not read again; one GitHub refusing is left out (the run's own
+ *  conclusion; asked again next time). */
 async function verdicts(d: ExtDeps, job: string, page: readonly GhRun[], old: Record<string, string> = {}, errs: string[]): Promise<Record<string, string>> {
   const v: Record<string, string> = {};
-  await Promise.all(page.filter((g) => g.status === 'completed' && g.conclusion === 'failure').map(async (g) => {
+  await Promise.all(page.filter((g) => g.status === 'completed' && (g.conclusion === 'failure' || (g.conclusion === 'success' && g.event === 'schedule'))).map(async (g) => {
     if (old[g.id] !== undefined) return void (v[g.id] = old[g.id]);
     try {
       const res = await ghGet(d, `/actions/runs/${g.id}/jobs?filter=latest&per_page=100`);
