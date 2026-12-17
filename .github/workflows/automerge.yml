@@ -4,7 +4,7 @@
 # covered are dispatched. Event-driven only (one short run per check completion, a few API calls; no polling).
 # workflow_run runs main's copy of this file with the repo's token (a Dependabot-triggered pull_request run gets a
 # read-only one) and never checks out the PR's code. A merge with GITHUB_TOKEN starts no push workflow, hence the
-# dispatch (relay.yml and pages.yml deploy on workflow_dispatch; the rest are checks only). GITHUB_TOKEN can't merge a
+# dispatch (relay.yml, pages.yml, its.yml and gym.yml deploy on workflow_dispatch; the rest are checks only). GITHUB_TOKEN can't merge a
 # change to .github/workflows (the monthly github-actions PR): with the GitHub App's key in the Actions secrets
 # (GH_APP_ID, GH_APP_KEY; the App granted Workflows and Pull requests: write) the merge uses an App token instead; without
 # them that merge fails and the PR gets a comment. A merge refused because main moved under it ("Base branch was
@@ -110,8 +110,9 @@ jobs:
           echo "merged #$pr at $SHA" | tee -a "$GITHUB_STEP_SUMMARY"
           # its branch deleted (the repo keeps merged heads: 9 left on origin by 11-29); a failure only warns
           gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" > /dev/null 2>&1 || echo "::warning::$BRANCH not deleted"
-          # the deploys whose checks ran on the PR (a GITHUB_TOKEN merge pushes without starting them)
-          for wf in relay.yml pages.yml; do
+          # the deploys whose checks ran on the PR (a GITHUB_TOKEN merge pushes without starting them): its.yml and gym.yml
+          # deploy their Workers too (12-17: #86 and #89 merged and sat undeployed, the Workers on their old versions)
+          for wf in relay.yml pages.yml its.yml gym.yml; do
             if jq -e --arg p ".github/workflows/$wf" 'any(.[]; .path == $p)' runs.json > /dev/null; then
               gh workflow run "$wf" --ref main && echo "dispatched $wf" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
