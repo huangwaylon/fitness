@@ -22,7 +22,7 @@ type TripTab = 'days' | 'map' | 'prep' | 'pack';
 export const tripsSheet = (page: Page) => page.locator('dialog[open] [data-travel]');
 /** From the island already up: the menu's りょこう pill: the list (or the trip on now). */
 export async function openTrips(page: Page) {
-  // the island's first models in first: drawn (drawn(), software GL on CI) their load starved the menu's spring, and
+  // the island's first models in first: drawn (software GL on CI) their load starved the menu's spring, and
   // its unfold timed out. (A boolean, not island.ts is3d's wait: the JSHandle a waitForFunction returns to the island's
   // hooks object kept every island alive, which leaks.spec counts.)
   await page.waitForFunction(() => {
@@ -80,10 +80,11 @@ export async function fixtureTiles(page: Page): Promise<{ tiles: string[]; stray
 export const tilesOnlyOkinawa = (page: Page) =>
   page.route('https://tiles.openfreemap.org/planet', (r) => r.fulfill({ json: { ...TILEJSON, bounds: [127.8, 26.6, 128.0, 26.8] }, headers: { 'access-control-allow-origin': '*' } }));
 
-/** This page draws (the logic tier's `e2e.render: none` taken off: the map is made, not its stub). */
-export const drawn = (page: Page) => page.addInitScript(() => localStorage.removeItem('e2e.render'));
 /** Only the maps draw (`e2e.render: map`, ui-state/testMode.ts mapStub): the map made, the 3D island still in logic
- *  mode (drawn under CI's software GL it held the page's main thread past a 60 s test: csp.spec's trip map). */
+ *  mode. Drawn under CI's software GL the island held the page's main thread: past a 60 s test (csp.spec's trip map),
+ *  and in the drawn smoke 17 s to the island's warm-up and 6 s a click, the trip map's settle past its 30 s
+ *  (travel-map.spec, e2e-logic-full's e2e-render red on 12-16 and both runs of 12-17): every drawn map test draws only
+ *  its map. */
 export const mapsDrawn = (page: Page) => page.addInitScript(() => localStorage.setItem('e2e.render', 'map'));
 
 /** The trip map at rest (MapState.settled: no camera move under way, its tiles in). */

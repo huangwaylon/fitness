@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { PINNED_DATE, expect, howOf, test, type How, type Page, type Route } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { islandUp } from './island.ts';
-import { drawn, gotoTrips, mapReady, mapState, pickTrip, tripsSheet } from './trips.ts';
+import { gotoTrips, mapReady, mapState, pickTrip, tripsSheet, mapsDrawn } from './trips.ts';
 import { savedArea, storeKeys } from './swFiles.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
@@ -187,7 +187,7 @@ test.describe('with the worker', () => {
       const f = m && join(FIX, 'tiles', m[1], m[2], `${m[3]}.pbf`);
       return route.fulfill({ contentType: 'application/x-protobuf', body: f && existsSync(f) ? readFileSync(f) : Buffer.alloc(0), headers: CORS });
     });
-    await drawn(page);
+    await mapsDrawn(page);
     await page.goto(`?demo&date=${PINNED_DATE}`);
     await islandUp(page);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60_000 });

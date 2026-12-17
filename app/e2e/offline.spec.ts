@@ -8,7 +8,7 @@ import { fromMenu } from './hud.ts';
 import { BASE } from './island.ts';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { drawn, mapReady, mapSettled, mapsDrawn, mapState, pickTrip, tripsSheet } from './trips.ts';
+import { mapReady, mapSettled, mapsDrawn, mapState, pickTrip, tripsSheet } from './trips.ts';
 import { newRecord } from './record.ts';
 import { RELAY_ORIGIN } from './relay.ts';
 import { savedArea, storeKeys } from './swFiles.ts';
@@ -91,7 +91,7 @@ test.describe('offline after a visit', () => {
       // (no fixture: an empty tile, a 200 as OpenFreeMap's sea)
       return route.fulfill({ contentType: 'application/x-protobuf', body: f && existsSync(f) ? readFileSync(f) : Buffer.alloc(0), headers: cors });
     });
-    await drawn(page);
+    await mapsDrawn(page);
     await page.goto(URL_);
     await up(page);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60_000 });
@@ -232,7 +232,7 @@ test.describe('a map area saved ahead', () => {
   test('drawn: offline, the saved area draws from the store alone, with 「保存した範囲のみ」', { tag: ['@chromium', '@render'] }, async ({ page, context }) => {
     test.setTimeout(150_000);
     const net = await usgs(context);
-    await drawn(page);
+    await mapsDrawn(page);
     await saveTalapus(page);
     // the tiles the map drew online forgotten: what draws offline is the area's
     await storeKeys(page, 'tiles', true);

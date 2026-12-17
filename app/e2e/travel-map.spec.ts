@@ -7,7 +7,7 @@
 // ringed with the zoom kept, the map survives a tab switch (one map, idle while hidden); offline, the route alone with
 // a note; no tile yet, 「地図を読み込み中…」. Its context let go of on close: leaks.spec.
 import { expect, test, type Page, type Route } from './fixtures.ts';
-import { drawn, fixtureTiles, gotoTrip, mapReady, mapSettled, mapState, mapsDrawn } from './trips.ts';
+import { fixtureTiles, gotoTrip, mapReady, mapSettled, mapState, mapsDrawn } from './trips.ts';
 import { nz } from '../src/lib/travel/trips/nz.ts';
 import { okinawa } from '../src/lib/travel/trips/okinawa.ts';
 
@@ -188,7 +188,7 @@ test('the locate button refused: denied, a note says where to turn it on (two li
 });
 
 test('drawn: a day focused fits its route, 全体 the whole trip; a stop tapped is ringed with the zoom kept', { tag: '@render' }, async ({ page }) => {
-  await drawn(page);
+  await mapsDrawn(page);
   const net = await fixtureTiles(page);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -233,7 +233,7 @@ test('drawn: a day focused fits its route, 全体 the whole trip; a stop tapped 
 });
 
 test('drawn: the map kept across a tab switch (one map, its canvas the same), idle while hidden', { tag: '@render' }, async ({ page }) => {
-  await drawn(page);
+  await mapsDrawn(page);
   await fixtureTiles(page);
   await gotoTrip(page, 'okinawa');
   await mapReady(page);
@@ -254,7 +254,7 @@ test('drawn: the map kept across a tab switch (one map, its canvas the same), id
 });
 
 test('drawn, offline: the map chunk never asked for, a note; back online, drawn with no tiles: the route and a note, never "ready"', { tag: '@render' }, async ({ page, context }) => {
-  await drawn(page);
+  await mapsDrawn(page);
   await page.route('https://tiles.openfreemap.org/**', (r) => r.abort('internetdisconnected'));
   await gotoTrip(page, 'nz', 'days');
   // offline before a map ever drew (no service worker here: the chunk in no cache): a note (no retry: it would fail

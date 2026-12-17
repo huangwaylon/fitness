@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { PINNED_DATE, expect, howOf, test, type Browser, type How, type Locator, type Page, type Route } from './fixtures.ts';
 import { BASE, islandUp, loaded3d } from './island.ts';
 import { fromMenu } from './hud.ts';
-import { drawn } from './trips.ts';
+import { mapsDrawn } from './trips.ts';
 import { newIsland } from './liveRoom.ts';
 import { shot } from './shots.ts';
 import { finger } from './places.ts';
@@ -532,7 +532,7 @@ type TrailMapHook = { __trailMap?: { state(): { mode: string; track?: number; bo
 
 test('drawn: the track on the map of every trail opened, not just the first', { tag: '@render' }, async ({ page }) => {
   test.setTimeout(120_000);
-  await drawn(page);
+  await mapsDrawn(page);
   await page.route(/^https:\/\/(basemap\.nationalmap\.gov|cyberjapandata\.gsi\.go\.jp)\//, (r) => r.fulfill({ contentType: 'image/png', body: TILE, headers: { 'access-control-allow-origin': '*' } }));
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
