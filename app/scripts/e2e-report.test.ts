@@ -32,11 +32,13 @@ const STOP = ['\u001b[31mTimed out waiting 6600s for the test suite to run\u001b
 
 describe('e2e-report: a run stopped at its time limit', () => {
   it('stopped, nothing failed: said with the tests not run (never started, cut off, named; not a self-skipped one), VERDICT 0, STOPPED the count', () => {
-    const f = report([spec('quick', 2, [result('passed')]), spec('cut off', 3, [result('skipped')]), spec('never', 4, []), spec('webkit only', 5, [{ status: 'skipped', annotations: SKIP }], SKIP)], STOP);
+    const f = report([spec('quick', 2, [result('passed')]), spec('cut off', 3, [result('skipped')]), spec('never', 4, []), spec('webkit only', 5, [{ status: 'skipped', annotations: SKIP }], SKIP), spec('skipped at load', 6, [], SKIP)], STOP);
     const out = run(f).out;
     expect(out).toContain("**Stopped at the run's time limit (--global-timeout): 2 tests not run** (1 never started, 1 cut off).");
     expect(out).toContain('- cut off at the stop: `e2e/a.spec.ts:3` cut off');
+    // (neither self-skipped one counts: at run time, nor at load with no result, the stop never reaching it: I7-01)
     expect(out).not.toContain('webkit only');
+    expect(out).not.toContain('skipped at load');
     expect(run(f, { VERDICT: '1' }).code).toBe(0);
     expect(run(f, { STOPPED: '1' })).toEqual({ code: 0, out: '2' });
   });

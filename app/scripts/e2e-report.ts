@@ -41,11 +41,13 @@ for (const r of rows) {
   if (m && !m.error) m.error = r.error;
 }
 const list = [...merged.values()].filter((r) => r.failed).sort((a, b) => b.failed - a.failed);
-/** stopped at the run's time limit (Playwright's "Timed out waiting Ns for the test suite to run"): the tests with no
- *  run (the one cut off reports skipped too; a test skipped by its own condition counts as well) */
+/** stopped at the run's time limit (Playwright's "Timed out waiting Ns for the test suite to run"); the tests it didn't
+ *  run: never started (no result), or cut off (a result left skipped with no skip/fixme annotation). A test skipped by
+ *  its own condition is neither: at run time it has a skipped result with the annotation, and one skipped at load
+ *  (test.skip(…) static, a describe's condition) carries it on the test even with no result, the stop never reaching it */
 const stopped = (report.errors ?? []).some((e) => /Timed out waiting \S+ for the test suite to run/.test(clean(e.message ?? '')));
 const selfSkipped = (t: (typeof all)[number]) => [...t.annotations, ...t.results.flatMap((r) => r.annotations ?? [])].some((a) => a.type === 'skip' || a.type === 'fixme');
-const never = stopped ? all.filter((t) => !t.results.length) : [];
+const never = stopped ? all.filter((t) => !t.results.length && !selfSkipped(t)) : [];
 const cutOff = stopped ? all.filter((t) => t.results.length && t.results.every((r) => r.status === 'skipped') && !selfSkipped(t)) : [];
 const unrun = never.length + cutOff.length;
 if (process.env.STOPPED) {
