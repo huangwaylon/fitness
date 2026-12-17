@@ -23,7 +23,7 @@ export interface Engine {
   frame(box: Box): void;
   /** The px the 日本 · アメリカ switch covers at the top. */
   setTop(top: number): void;
-  /** The basemap's labels in `locale` (設定's switch while the map stays mounted). */
+  /** The basemap's labels in `locale` (the friends' viewer's language switch while the map is shown). */
   setLocale(locale: Locale): void;
   /** The specs' view: the pins drawn, the chosen one's ring, a pin's place on screen (px in the map), the labels' locale. */
   state(): { pins: number; ring: number; xy: Record<string, [number, number]>; settled: boolean; attrib: string; labels: Locale };

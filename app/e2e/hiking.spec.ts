@@ -633,13 +633,17 @@ test('drawn: the trails map opens on Japan, its labels follow 設定’s English
   await expect.poll(async () => (await trailsMap(page))?.settled, { timeout: 15_000 }).toBe(true);
   expect((await trailsMap(page))?.attrib).toContain('OpenStreetMap');
   await mapShot(page, 'shot-trails-map');
-  // 設定's English while the map stays mounted (the sheet's keep): the basemap's labels follow, no reload
+  // 設定's English: the closed sheet held no map (HikingSheet: let go at the close once 地図 was made), so the list
+  // again, and 地図 made afresh with English labels
   await page.keyboard.press('Escape');
+  await expect(page.locator('[data-trails-map]')).toHaveCount(0);
   await fromMenu(page, 'settings');
   await page.locator('dialog[open] select[data-pick="lang"]').selectOption('en');
   await page.locator('dialog[open] .titlebar .close').click();
   await fromMenu(page, 'hiking');
-  await expect(map).toBeVisible();
+  await expect(sheet(page).locator('[data-hike-tab="list"]')).toHaveAttribute('aria-current', 'page');
+  await sheet(page).locator('[data-hike-tab="map"]')[how]();
+  await expect(map.locator('[data-mode]')).toHaveAttribute('data-mode', 'ready', { timeout: 30_000 });
   await expect.poll(async () => (await trailsMap(page))?.labels).toBe('en');
 
   await map.locator('[data-frame="us"]')[how]();

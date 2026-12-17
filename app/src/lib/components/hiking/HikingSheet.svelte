@@ -3,7 +3,8 @@
   // the screens (Trails.svelte) on the app's source (appSource.ts). Each level has its NavBar, ✕ closing the whole
   // sheet from either; Esc first folds a trail's sheet down to its peek (on 地図, first closes a pin's card). The island
   // is paused under it (+page's sheetOpen); its open and close tunes are the panel's. The list is kept mounted between
-  // openings (Sheet's `keep`: a reopening at once, its chips and scroll as left); a trail's view never (its map and its
+  // openings (Sheet's `keep`: a reopening at once, its chips and scroll as left) till 地図 is made; a trail's view never,
+  // nor the list once 地図 was shown (a closed sheet holds no MapLibre map, as 旅行's: their maps and the trail's
   // location watch go with the close). The registered hikes' form (HikeForm) opens over either: ＋'s three ways in, a
   // hike's 編集; saved, its trail shows.
   import Sheet from '../ui/Sheet.svelte';
@@ -23,7 +24,7 @@
   let slug = $derived<string | null>(hikingSheet.ask?.arg ?? null);
   /** (a registered hike's from the record: an edit shows at once, a removal goes back to the list) */
   const sel = $derived(appSource.trail(slug));
-  let screens: { escape(): boolean } | undefined = $state();
+  let screens: { escape(): boolean; mapped(): boolean } | undefined = $state();
 
   const close = () => (open = false);
 
@@ -36,7 +37,7 @@
   };
 </script>
 
-<Sheet bind:open tunes label={pick(S.title, i18n.locale)} variant="full" ondismiss={() => !screens?.escape()} timed="hiking" keep={!sel}>
+<Sheet bind:open tunes label={pick(S.title, i18n.locale)} variant="full" ondismiss={() => !screens?.escape()} timed="hiking" keep={!sel && !screens?.mapped()}>
   <Trails bind:this={screens} source={appSource} bind:slug onclose={close} onadd={add} onedit={editHike} />
   {#key form.n}
     {#if form.n}<HikeForm bind:open={form.open} src={form.src} edit={form.edit} onsaved={(id) => (slug = userSlug(id))} onswitch={add} />{/if}

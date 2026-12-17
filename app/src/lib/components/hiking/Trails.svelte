@@ -58,6 +58,9 @@
   let overview: { escape(): boolean } | undefined = $state();
   /** The list's level's tab (the map made once first shown: KeptPane). */
   let tab = $state<'list' | 'map'>('list');
+  let mapMade = $state(false);
+  /** 地図 made (its MapLibre map lives till the screens go: HikingSheet lets them go at the close then). */
+  export const mapped = (): boolean => mapMade;
   const pickTab = (id: 'list' | 'map') => (tab = id);
   const tabs = $derived([
     { id: 'list' as const, label: pick(S.tabList, i18n.locale), icon: 'list' as const },
@@ -81,7 +84,7 @@
 <div class="hk sheet-copy kit" bind:this={root} lang={i18n.locale} data-hiking data-level={sel ? 'trail' : 'list'} data-ro={!source.app || undefined}>
   <div class="pane">
     <TrailList hidden={!!sel || tab !== 'list'} onopen={(t) => open(t, `button[data-trail="${t.slug}"], [data-trail="${t.slug}"] .hit`)} {onclose} tools={app || trailing ? tools : null} {bar} />
-    <KeptPane shown={tab === 'map' && !sel}><TrailsMap bind:this={overview} trails={source.trails} onopen={(t) => open(t, '[data-trail-float] [data-trail-open]')} {onclose} tools={app || trailing ? tools : null} /></KeptPane>
+    <KeptPane shown={tab === 'map' && !sel} bind:made={mapMade}><TrailsMap bind:this={overview} trails={source.trails} onopen={(t) => open(t, '[data-trail-float] [data-trail-open]')} {onclose} tools={app || trailing ? tools : null} /></KeptPane>
   </div>
   <div class="tabs" hidden={!!sel}><TabBar items={tabs} value={tab} label={pick(S.tabs, i18n.locale)} attr="hike-tab" onpick={pickTab} /></div>
   {#if sel}

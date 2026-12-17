@@ -1,8 +1,8 @@
 // The sheets kept mounted between openings (Sheet's `keep`, ui-state/keptSheets.ts): けんこう,
 // ごはん, けっこんしき, りょこう and トレイル's list. A reopening is the same content, not built again, and still as an opening
 // should be (けんこう on 1週 · かつどう at its top, its charts drawn in the first frame); at most three kept, the least
-// recently opened let go; a level holding a map (りょこう's 地図, a trail) let go at the close.
-import { expect, test, type Page } from './fixtures.ts';
+// recently opened let go; a level holding a map (りょこう's 地図, a trail, トレイル's 地図 once made) let go at the close.
+import { expect, howOf, test, type Page } from './fixtures.ts';
 import { loaded3d } from './island.ts';
 import { fromMenu, openFoodSheet } from './hud.ts';
 import { gotoTrip, tripsSheet } from './trips.ts';
@@ -166,4 +166,29 @@ test('りょこう: kept on a trip’s page, where it was left; on 地図 let go
   await closed(page);
   await expect(page.locator('[data-travel]')).toHaveCount(0);
   await expect(page.locator('[data-travel-map]')).toHaveCount(0);
+});
+
+test('トレイル: the list kept closed; once 地図 was made, let go at the close (no map held closed), kept again after', async ({ page }, info) => {
+  const how = howOf(info.project.name);
+  await page.goto('?demo&date=2026-11-04T12:30');
+  await loaded(page);
+  await fromMenu(page, 'hiking');
+  await tag(page, '[data-hiking]');
+  await closed(page);
+  await fromMenu(page, 'hiking');
+  await expect(sheet(page).locator('[data-hiking][data-kept-tag]')).toHaveCount(1);
+  // 地図 shown once, back on リスト (the map kept hidden beside it), closed: nothing left in the closed sheet
+  await sheet(page).locator('[data-hike-tab="map"]')[how]();
+  await expect(sheet(page).locator('[data-trails-map]')).toBeVisible();
+  await sheet(page).locator('[data-hike-tab="list"]')[how]();
+  await expect(sheet(page).locator('[data-trail-list]')).toBeVisible();
+  await closed(page);
+  await expect(page.locator('[data-hiking]')).toHaveCount(0);
+  await expect(page.locator('[data-trails-map]')).toHaveCount(0);
+  // built afresh, with no map: kept at the close again
+  await fromMenu(page, 'hiking');
+  await expect(sheet(page).locator('[data-hiking][data-kept-tag]')).toHaveCount(0);
+  await tag(page, '[data-hiking]');
+  await closed(page);
+  await expect(page.locator('dialog:not([open]) [data-hiking][data-kept-tag]')).toHaveCount(1);
 });
