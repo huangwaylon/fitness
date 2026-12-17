@@ -130,7 +130,9 @@ shared-expense app's look: system fonts, 🐼 / 🐻 for A / B, no island chrome
 - **Sheets:** one at a time, each its own chunk; 設定 shows the config read-only (the desk edits it), a pairing code,
   定期の支出 and 変更履歴.
 - **Text size** follows Dynamic Type on お金's roots only (`fin.css`). **Offline:** writes queue (`sync/queue.ts`),
-  shown as 保存中…. **Toasts:** plain, no figure, a refusal in お金's language (`finRefused`).
+  shown as 保存中…. **Toasts:** plain, no figure; each carries its text's `lang` (お金's: `finToast`; an island
+  banner over お金 keeps the island's); a refusal is said in お金's language while it shows, after it closed in the
+  island's (`finRefused`).
 - **アクセントカラー** and **言語** are per device (`accent.svelte.ts`, `lang.svelte.ts` `DEVICE.moneyLocale`, never
   synced); 言語 is apart from the island's and pins strings, dates and ui parts (`pinLocale`).
 

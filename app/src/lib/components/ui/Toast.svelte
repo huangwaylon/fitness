@@ -17,9 +17,7 @@
   // `plain` (toasts.plain: お金's screens): no figure, no reaction, no kit asked for; お金's colours (fin-palette.css on
   // the banner) and the system font; at the foot as the snackbar is (docs/finance.md "Toasts").
   import { islandKit, wantIslandKit } from './islandKit.svelte.ts';
-  import { scoped } from '#lib/i18n/index.ts';
-  // (a part pinned to its own language, お金's, holds its strings in it: i18n pinLocale)
-  const { t } = scoped();
+  import { t, type Locale } from '#lib/i18n/index.ts';
   import Phrases from './Phrases.svelte';
   import { staticUrl } from '#lib/staticUrl.ts';
 
@@ -50,8 +48,11 @@
     leaving?: boolean;
     /** お金's plain banner (toasts.plain). */
     plain?: boolean;
+    /** Its text's language (the store's Toast `lang`), its own ✕'s label in it: never the sheet's it shows in (an island
+     *  banner over お金 in English is read in the island's Japanese). */
+    lang?: Locale;
   }
-  let { text, person, npc, reaction, action, onclose, below = false, low = false, onhold, ondismiss, leaving = false, plain = false, ...rest }: Props & Record<`data-${string}`, unknown> = $props();
+  let { text, person, npc, reaction, action, onclose, below = false, low = false, onhold, ondismiss, leaving = false, plain = false, lang, ...rest }: Props & Record<`data-${string}`, unknown> = $props();
   /** The snackbar (an undo, a retry, a low confirmation): small, at the bottom over the floor; else the notice, high. */
   const snack = $derived((!!action || low) && !onclose);
   /** At the foot, over the floor: the snackbar, and every plain banner. */
@@ -136,13 +137,13 @@
 </script>
 
 {#if !gone}
-  <div bind:this={el} class="banner" class:snack class:plain class:fin-palette={plain} class:lasting={!!onclose} class:below class:leaving style:bottom={over === null ? undefined : `max(var(--snack-bottom), ${over}px)`} role="status" popover="manual" use:topLayer
+  <div bind:this={el} class="banner" class:snack class:plain class:fin-palette={plain} class:lasting={!!onclose} class:below class:leaving style:bottom={over === null ? undefined : `max(var(--snack-bottom), ${over}px)`} role="status" {lang} popover="manual" use:topLayer
     onpointerenter={hold(true)} onpointerleave={hold(false)} onfocusin={hold(true)} onfocusout={blur} {...rest}>
     <!-- With a button, a tap only holds the banner (so it can be read and undone: a near miss on 取り消す never sends it);
          a swipe down (toward where the snackbar sits) ends it. A swipe: a move while pressed, never a mouse passing
          over a banner that slid in under it. Then this layer is pointer-only (no "close" that does nothing for a screen
          reader or the keyboard): 取り消す is the one control, and the banner ends by itself. -->
-    {#if !onclose}<button type="button" class="hit" data-sfx={action ? 'none' : 'back'} aria-label={action ? undefined : t('common.close')} aria-hidden={action ? true : undefined}
+    {#if !onclose}<button type="button" class="hit" data-sfx={action ? 'none' : 'back'} aria-label={action ? undefined : t('common.close', undefined, lang)} aria-hidden={action ? true : undefined}
       tabindex={action ? -1 : undefined} onclick={() => !action && dismiss()}
       onpointerdown={(e) => (startY = e.clientY)} onpointermove={(e) => e.buttons > 0 && (foot ? e.clientY - startY > 12 : e.clientY - startY < -12) && dismiss()}></button>{/if}
     {#if !plain}<span class="pebble" aria-hidden="true">

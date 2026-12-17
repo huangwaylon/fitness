@@ -13,7 +13,8 @@ import type { PersonId } from '#lib/types.ts';
 import { PEOPLE } from '#lib/config/people.ts';
 import type { MoneySource } from './source.ts';
 import type { Names } from './view.ts';
-import { t } from './lang.svelte.ts';
+import { finLang, t } from './lang.svelte.ts';
+import { toasts } from '#lib/ui-state/toast.svelte.ts';
 
 const EMPTY = { ledger: ledgerOf([]), pending: new Set<string>() };
 
@@ -51,6 +52,8 @@ class IslandMoney implements MoneySource {
 }
 
 export const islandMoney = new IslandMoney();
-// (an お金 op the record refused says so in お金's language, as /money's own queue does: standalone.svelte.ts; one made
-// over a copy the other phone had changed, FIN_STALE, says that, and the sheet reads the entry again: store/live.ts)
-finRefused.say = (evs) => t(evs.some((e) => e.detail === FIN_STALE) ? 'fin.stale' : 'fin.toast.failed');
+// (an お金 op the record refused says so in お金's language while お金 shows (toasts.plain: its sheet up), as /money's own
+// queue does (standalone.svelte.ts); one made over a copy the other phone had changed, FIN_STALE, says that, and the
+// sheet reads the entry again (store/live.ts); come after it closed, the island's banner says it in the island's)
+finRefused.say = (evs) =>
+  toasts.plain ? { text: t(evs.some((e) => e.detail === FIN_STALE) ? 'fin.stale' : 'fin.toast.failed'), lang: finLang.locale } : null;

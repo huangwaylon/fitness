@@ -6,8 +6,8 @@ import { randomHex } from '#lib/contract/hex.ts';
 import { sameData } from '#lib/contract/sameData.ts';
 import type { Ledger } from '#lib/finance/ledger.ts';
 import type { PersonId } from '#lib/types.ts';
-import { toasts } from '#lib/ui-state/toast.svelte.ts';
-import { t } from './lang.svelte.ts';
+import { toasts, type ToastOptions } from '#lib/ui-state/toast.svelte.ts';
+import { finLang, t } from './lang.svelte.ts';
 import type { Names } from './view.ts';
 
 export interface MoneySource {
@@ -41,7 +41,9 @@ export const newEntryId = (): string => newId('', 32);
 /** A new recurring cost's id. */
 export const newTemplateId = (): string => newId('t', 16);
 
-const say = (ok: boolean, key: string) => toasts.show(t(ok ? key : 'fin.toast.failed'), 2600, { low: ok });
+/** An お金 banner: its words in お金's language, read in it (the toast's `lang`, never the island's). */
+export const finToast = (key: string, ms = 2600, opts: ToastOptions = {}): void => toasts.show(t(key), ms, { ...opts, lang: finLang.locale });
+const say = (ok: boolean, key: string) => finToast(ok ? key : 'fin.toast.failed', 2600, { low: ok });
 /** One op sent, its texts cleaned as the record keeps them (finClean): the phone's own copy folds through the
  *  contract's strict check, so an untidy note would vanish from the list until the record's row came back. Its base
  *  goes as the ledger has it: the record cleans it before comparing (contract/finance.ts finBaseStale). */
@@ -64,7 +66,7 @@ const merged = <T extends object>(now: T, opened: T, next: T): T =>
  *  entry as the ledger has it now; refused, said, when it was deleted since (an edit never brings it back). */
 export function saveEntry(src: MoneySource, e: FinEntry, opened?: FinEntry): void {
   const now = opened && src.ledger.all.get(e.id);
-  if (now?.del) return void toasts.show(t('fin.toast.entryGone'), 2600, { low: true });
+  if (now?.del) return void finToast('fin.toast.entryGone', 2600, { low: true });
   // (over the entry as the ledger has it now: its base)
   say(send(src, 'fin_e', { ...live(now && opened ? merged(now, opened, e) : e) }, now || undefined), opened ? 'fin.toast.saved' : 'fin.toast.added');
 }
@@ -80,7 +82,7 @@ export function restoreEntry(src: MoneySource, e: FinEntry): void {
  *  opened), only the fields `tpl` changes from it, over the cost as it is now; refused when it was deleted since. */
 export function saveTemplate(src: MoneySource, tpl: FinTemplate, key: string, opened?: FinTemplate): void {
   const now = opened && src.ledger.templates.find((x) => x.id === tpl.id);
-  if (opened && !now) return void toasts.show(t('fin.toast.tplGone'), 2600, { low: true });
+  if (opened && !now) return void finToast('fin.toast.tplGone', 2600, { low: true });
   const { del: _d, ...rest } = now && opened ? merged(now, opened, tpl) : tpl;
   say(send(src, 'fin_t', rest, now || undefined), key);
 }

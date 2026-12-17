@@ -23,7 +23,7 @@
 <div class="live" data-toast-live>
   {#if active && toasts.current}
     {@const c = toasts.current}
-    {#key c.id}<Toast text={c.text} person={c.person} npc={c.npc} reaction={c.reaction ?? 'happiness'} action={c.action} low={c.low} leaving={c.leaving} plain={toasts.plain}
+    {#key c.id}<Toast text={c.text} lang={c.lang} person={c.person} npc={c.npc} reaction={c.reaction ?? 'happiness'} action={c.action} low={c.low} leaving={c.leaving} plain={toasts.plain}
       onhold={(on) => (on ? toasts.pause() : toasts.resume())} ondismiss={() => toasts.dismiss()} />{/key}
   {/if}
   {#if active && lasting && !toasts.plain}

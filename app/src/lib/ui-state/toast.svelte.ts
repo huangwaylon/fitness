@@ -2,13 +2,16 @@
 // renders `toasts.current` (in the layout, or inside the topmost open sheet).
 import { untrack } from 'svelte';
 import type { Who } from '#lib/types.ts';
-import { t } from '#lib/i18n/index.ts';
+import { localeNow, t, type Locale } from '#lib/i18n/index.ts';
 import { inMemory } from '#lib/held.ts';
 import { onHidden } from '#lib/onReturn.ts';
 
 /** @internal (exported for the tests) */
 export interface Toast {
   text: string;
+  /** The language its text is in: its banner's `lang`, so VoiceOver reads it in it (an island banner over お金 in
+   *  another language too). Its caller's (お金's: finance/source.ts finToast), else the one t() reads as it's shown. */
+  lang: Locale;
   id: number;
   /** A button on the banner, e.g. 取り消す (undo). */
   action?: { label: string; run: () => void };
@@ -28,7 +31,7 @@ export interface Toast {
   leaving?: boolean;
 }
 
-type ToastOptions = Pick<Toast, 'action' | 'reaction' | 'person' | 'npc' | 'code' | 'hold' | 'low'>;
+export type ToastOptions = Partial<Pick<Toast, 'lang'>> & Pick<Toast, 'action' | 'reaction' | 'person' | 'npc' | 'code' | 'hold' | 'low'>;
 
 /** An undo's window: its banner's life, and how long the act it can take back is held before it is sent. */
 export const UNDO_MS = 4000;
@@ -71,12 +74,13 @@ export class Toasts {
   show(text: string, ms = 2600, opts: ToastOptions = {}): void {
     // (untracked: a show() from an effect must not make it depend on the banner it sets, or it loops)
     const cur = untrack(() => this.current);
+    const lang = opts.lang ?? localeNow();
     if (cur?.action && !cur.leaving && !opts.action && !opts.low && !opts.code) {
-      this.#waiting = { text, ms, opts, at: Date.now() };
+      this.#waiting = { text, ms, opts: { ...opts, lang }, at: Date.now() };
       return;
     }
     if (this.#paused) this.#hold(0); // its banner is gone, so its undo is too: send it
-    const toast: Toast = { text, id: ++seq, ...opts };
+    const toast: Toast = { text, id: ++seq, ...opts, lang };
     const act = opts.action;
     if (act) {
       toast.action = {

@@ -6,11 +6,12 @@ import { finFold } from '#lib/finance/fold.ts';
 import { ledgerOf, type FinRow } from '#lib/finance/ledger.ts';
 import { retiredTemplate, restoredTemplate } from '#lib/finance/recurring.ts';
 import '#lib/i18n/money.ts';
+import { finLang } from './lang.svelte.ts';
 import { deleteTemplate, newEntryId, newId, newTemplateId, removeEntry, restoreEntry, saveEntry, saveTemplate, type MoneySource } from './source.ts';
 
-const h = vi.hoisted(() => ({ toasts: [] as string[] }));
-vi.mock('#lib/ui-state/toast.svelte.ts', () => ({ toasts: { show: (text: string) => void h.toasts.push(text) } }));
-beforeEach(() => void (h.toasts = []));
+const h = vi.hoisted(() => ({ toasts: [] as string[], langs: [] as (string | undefined)[] }));
+vi.mock('#lib/ui-state/toast.svelte.ts', () => ({ toasts: { show: (text: string, _ms?: number, o?: { lang?: string }) => void (h.toasts.push(text), h.langs.push(o?.lang)) } }));
+beforeEach(() => void ((h.toasts = []), (h.langs = [])));
 
 function fakeSource(ok = true, rows: FinRow[] = []): MoneySource & { sent: { type: FinType; data: Record<string, unknown>; base?: Record<string, unknown> }[] } {
   const sent: { type: FinType; data: Record<string, unknown>; base?: Record<string, unknown> }[] = [];
@@ -103,6 +104,18 @@ describe('each action’s op and its toast', () => {
     saveEntry(src, e());
     deleteTemplate(src, tpl);
     expect(h.toasts).toEqual(['保存できませんでした。', '保存できませんでした。']);
+  });
+  it('each toast read in お金’s language (its `lang`), never the app’s: 日本語, the desk’s English', () => {
+    const src = fakeSource();
+    saveEntry(src, e());
+    finLang.desk = true;
+    try {
+      saveEntry(src, e({ id: 'e2' }));
+      saveEntry(fakeSource(false), e());
+    } finally {
+      finLang.desk = false;
+    }
+    expect(h.langs).toEqual(['ja', 'en', 'en']);
   });
   it('new ids: an entry’s 32 hex, a cost’s `t` and 16 hex, the desk’s its prefix and 20; each its own', () => {
     const ids = [newEntryId(), newEntryId(), newTemplateId(), newTemplateId(), newId('dkb'), newId('dkb')];

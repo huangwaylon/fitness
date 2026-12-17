@@ -5,7 +5,7 @@ import { resolve } from '$app/paths';
 import { FIN_STALE, type EventRow, type EventType } from '#lib/contract/api.ts';
 import { isFinType } from '#lib/contract/finSlot.ts';
 import { t } from '#lib/i18n/index.ts';
-import { toasts } from '#lib/ui-state/toast.svelte.ts';
+import { toasts, type Toast } from '#lib/ui-state/toast.svelte.ts';
 import { getKey, getStoredMe, onStorageProblem } from '#lib/sync/storage.ts';
 import { ackedEvents, enqueue, enqueueAll, flush, holdEvent, keepAcked, nextRetryAt, queued, releaseHeld, replaceHeld, retryNow, unpark, unqueue, type FlushResult, type QueuedEvent } from '#lib/sync/queue.ts';
 import { addOwnRows, addLedgers, addField, loadCache, refreshSnapshot, type SnapshotCache } from '#lib/sync/cache.ts';
@@ -55,9 +55,10 @@ const CURRENT_MAX_MS = 15 * 60_000;
 /** A record mark's identity. */
 const markOf = (r: RecordMark): string => `${r.rev}|${r.at}`;
 
-/** The words for refused お金 ops (given them: a stale edit's own word), in お金's own language: set by the island's お金 (components/finance/island.svelte.ts)
- *  when it loads; until then (or with any other op refused alongside), the island's. */
-export const finRefused: { say: ((evs: readonly { detail?: string }[]) => string) | null } = { say: null };
+/** The words for refused お金 ops while お金 shows (given them: a stale edit's own word), in お金's language and read in it
+ *  (`lang`): set by the island's お金 (components/finance/island.svelte.ts), null while it's closed. Then, before it
+ *  loads, or with any other op refused alongside: the island's (a banner reads in the language of what it shows over). */
+export const finRefused: { say: ((evs: readonly { detail?: string }[]) => Pick<Toast, 'text' | 'lang'> | null) | null } = { say: null };
 
 export class LiveBackend implements Backend {
   #host: Host;
@@ -487,8 +488,10 @@ export class LiveBackend implements Backend {
       }
       // any other refused: the island's word, or お金's in its language when they were all お金's (fin_*)
       const failed = r.dropped.filter((ev) => !short(ev) && ev.type !== 'farm' && ev.type !== 'listen' && ev.type !== 'sg_reward' && !(ev.type === 'buy' && ev.detail === 'owned'));
-      const fin = finRefused.say && failed.every((ev) => isFinType(ev.type)) ? finRefused.say : null;
-      if (failed.length) toasts.show(fin ? fin(failed) : t('state.saveFailed'), undefined, { code: 'save-failed', reaction: 'sheepishness' });
+      if (failed.length) {
+        const fin = failed.every((ev) => isFinType(ev.type)) ? finRefused.say?.(failed) : null;
+        toasts.show(fin?.text ?? t('state.saveFailed'), undefined, { code: 'save-failed', reaction: 'sheepishness', lang: fin?.lang });
+      }
       // (a money edit made over data since changed: read again, the sheet shows the entry as it stands)
       if (failed.some((ev) => isFinType(ev.type) && ev.detail === FIN_STALE)) void this.refresh({ fresh: true });
       this.#host.changed();

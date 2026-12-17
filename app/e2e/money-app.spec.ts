@@ -3,15 +3,16 @@
 // px; on a record of its own (e2e/record.ts, the relay's real code): a one-time code from the island pairs it, and an
 // add made with the relay out of reach waits in the queue (保存中…) and goes once it's back; the pairing's refusals
 // (busy, a wrong key, the guest's); in a browser tab, another person's island key replaced only when they say so; a paired launch opens on its copy, offline too; two phones recording one month's
-// cost are one entry; a refused op is said (in the island's sheet too, in お金's language); 設定's code and its 5
-// minutes; 設定 → 言語, お金's own (the island's apart, both ways). The store's rules behind these (the
+// cost are one entry; a refused op is said (in the island's sheet too, in お金's language while it shows, the island's
+// once it closed; an island banner over お金 the island's, each read in its own `lang`); 設定's code and its 5 minutes;
+// 設定 → 言語, お金's own (the island's apart, both ways). The store's rules behind these (the
 // pairing's replies, paging, epochs, この端末を外す in the home-screen app): components/finance/standalone.svelte.test.ts.
 // WebKit taps, Chromium clicks.
 import { expect, howOf, test, type Browser, type How, type Locator, type Page } from './fixtures.ts';
 import { newRecord } from './record.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
-import { KEY_OF } from './relay.ts';
+import { KEY_OF, RELAY_ORIGIN } from './relay.ts';
 import { DESK, cell, openDesk } from './moneyDesk.ts';
 import { editSaysSave, formOpensAtItsTop } from './moneyForm.ts';
 
@@ -428,24 +429,101 @@ test('お金 kept in English, its English not loadable (offline, none cached): J
   await ctx.close();
 });
 
-test('a お金 write the record refuses, in the island’s sheet, is said in お金’s language (English), the island’s Japanese', async ({ browser }) => {
-  const { record, ctx, page } = await paired(browser);
-  await page.addInitScript(() => localStorage.setItem('island.money.locale', '"en"'));
-  // (the record refuses every お金 op from now on, as it would a stale or malformed one)
+/** The record refuses every op `which` picks from now on, as it would a stale or malformed one. */
+const refuse = (record: ReturnType<typeof newRecord>, which: (type: string) => boolean) =>
   record.tamper((body, reply) => body.action !== 'events' || !Array.isArray(reply.results) ? reply
-    : { ...reply, results: (reply.results as unknown[]).map((x, i) => String((body.events as { type: string }[])[i]?.type).startsWith('fin_') ? { ok: false, error: 'bad_request' } : x) });
-  await page.goto('');
-  await islandUp(page);
-  await fromMenu(page, 'money', how);
-  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+    : { ...reply, results: (reply.results as unknown[]).map((x, i) => which(String((body.events as { type: string }[])[i]?.type)) ? { ok: false, error: 'bad_request' } : x) });
+const isFin = (type: string) => type.startsWith('fin_');
+/** The relay's reply to each `events` send holding an op `which` picks, held till `release()` (`reached`: the first
+ *  came); every other request as the record answers it. */
+async function holdSends(page: Page, which: (type: string) => boolean) {
+  let release!: () => void, came!: () => void;
+  const gate = new Promise<void>((r) => (release = r)), reached = new Promise<void>((r) => (came = r));
+  await page.route(`${RELAY_ORIGIN}/**`, async (route) => {
+    let body: { action?: string; events?: { type: string }[] } = {};
+    try {
+      body = JSON.parse(route.request().postData() ?? '{}');
+    } catch { /* not JSON */ }
+    if (body.action === 'events' && body.events?.some((e) => which(e.type))) (came(), await gate);
+    await route.fallback();
+  });
+  return { reached, release };
+}
+/** An expense of 777 added in the open お金. */
+async function addExpense(page: Page) {
   await press(page.locator('[data-fin-add]'));
   await page.locator('[data-fin-field="amt"]').fill('777');
   await press(page.locator('[data-fin-cat]').first());
   await press(page.locator('[data-fin-save]'));
-  await expect(page.locator('.banner[role="status"]')).toContainText('Could not save that.');
+}
+
+test('a お金 write the record refuses, in the island’s sheet, is said in お金’s language (English), the island’s Japanese', async ({ browser }) => {
+  const { record, ctx, page } = await paired(browser);
+  await page.addInitScript(() => localStorage.setItem('island.money.locale', '"en"'));
+  refuse(record, isFin);
+  await page.goto('');
+  await islandUp(page);
+  await fromMenu(page, 'money', how);
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await addExpense(page);
+  const banner = page.locator('.banner[role="status"]');
+  await expect(banner).toContainText('Could not save that.');
+  await expect(banner).toHaveAttribute('lang', 'en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   expect(record.sent.filter((s) => s.type === 'fin_e').map((s) => s.ok)).toEqual([false]);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').length)).toBe(0);
+  await ctx.close();
+});
+
+test('a お金 refusal that comes after its sheet closed is the island’s banner: the island’s Japanese words, read as ja (never お金’s English)', async ({ browser }) => {
+  const { record, ctx, page } = await paired(browser);
+  await page.addInitScript(() => localStorage.setItem('island.money.locale', '"en"'));
+  refuse(record, isFin);
+  const held = await holdSends(page, isFin);
+  await page.goto('');
+  await islandUp(page);
+  await fromMenu(page, 'money', how);
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await addExpense(page);
+  await held.reached;
+  await press(page.locator('[data-fin-close]'));
+  await expect(page.locator('dialog[open] [data-money]')).toHaveCount(0);
+  held.release();
+  const banner = page.locator('.banner[role="status"]');
+  await expect(banner).toHaveText('あとでもう一度お試しください');
+  await expect(banner).toHaveAttribute('lang', 'ja');
+  await expect(banner.locator('button').first()).toHaveAccessibleName('閉じる');
+  await expect.poll(() => record.sent.filter((s) => s.type === 'fin_e').map((s) => s.ok)).toEqual([false]);
+  await ctx.close();
+});
+
+test('an island banner over お金 in English is the island’s Japanese, read as ja; お金’s own in it English, read as en', async ({ browser }) => {
+  const { record, ctx, page } = await paired(browser);
+  await page.addInitScript(() => localStorage.setItem('island.money.locale', '"en"'));
+  // (the island's language pref refused, its reply held till お金 shows: the island's 保存 failure comes over お金)
+  const isPref = (type: string) => type === 'pref';
+  refuse(record, isPref);
+  const held = await holdSends(page, isPref);
+  await page.goto('');
+  await islandUp(page);
+  await islandLang(page, 'en');
+  await held.reached;
+  await islandLang(page, 'ja');
+  await fromMenu(page, 'money', how);
+  await expect(page.getByRole('dialog', { name: 'Money' })).toHaveAttribute('lang', 'en');
+  held.release();
+  const banner = page.locator('dialog[open] .banner[role="status"]');
+  await expect(banner).toHaveText('あとでもう一度お試しください');
+  await expect(banner).toHaveAttribute('lang', 'ja');
+  await expect(banner.locator('button').first()).toHaveAccessibleName('閉じる');
+  // お金's own banner in it: English, read as en
+  // (both switches' prefs refused and said: the queue empty)
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').length)).toBe(0);
+  refuse(record, () => false);
+  await addExpense(page);
+  await expect(banner).toHaveText('Added');
+  await expect(banner).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   await ctx.close();
 });
 

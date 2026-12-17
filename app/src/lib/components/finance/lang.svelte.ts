@@ -1,8 +1,9 @@
 // お金's language (docs/finance.md "Words"): its own on each device (設定 → 言語; sync/storage.ts moneyLocale), never
 // the island's, which it never changes either; the desk's English while it shows (routes/money: `desk`). お金's
 // strings (`t`), its shared words (`jaEn`: labels.ts, history.ts), its months and days (their helpers' `locale`) read
-// it; the ui parts in it (Sheet, NavButton, Toast, Lazy) through MoneySheet's pinLocale. The /money phone app's whole
-// page follows it (MoneyApp). A desk-only part writes its English directly.
+// it; the ui parts in it (Sheet, NavButton, Lazy) through MoneySheet's pinLocale, its banners by their `lang`
+// (source.ts finToast). The /money phone app's whole page follows it (MoneyApp). A desk-only part writes its English
+// directly.
 import { moneyEnglish } from '#lib/i18n/money.ts';
 import { t as appT, type Locale } from '#lib/i18n/index.ts';
 import { swallowed } from '#lib/quiet.ts';

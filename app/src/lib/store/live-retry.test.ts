@@ -229,7 +229,7 @@ describe('the write queue when the app comes back', () => {
     await vi.advanceTimersByTimeAsync(2100);
     await opening;
     const said: (readonly { detail?: string }[])[] = [];
-    finRefused.say = (evs) => (said.push(evs), 'stale!');
+    finRefused.say = (evs) => (said.push(evs), { text: 'stale!', lang: 'en' });
     refuse = true;
     refuseDetail = 'stale';
     const before = snaps;
@@ -237,7 +237,7 @@ describe('the write queue when the app comes back', () => {
     await settle();
     await vi.advanceTimersByTimeAsync(2100);
     expect(said.map((evs) => evs.map((e) => e.detail))).toEqual([['stale']]);
-    expect(toasts.current?.text).toBe('stale!');
+    expect([toasts.current?.text, toasts.current?.lang]).toEqual(['stale!', 'en']);
     expect(snaps).toBeGreaterThan(before);
     finRefused.say = null;
   });

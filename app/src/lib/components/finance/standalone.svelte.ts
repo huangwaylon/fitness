@@ -12,10 +12,8 @@ import { whoami } from '#lib/sync/transport.ts';
 import { testModeAsked } from '#lib/ui-state/testMode.ts';
 import { now as sceneNow } from '#lib/time/clock.ts';
 import type { PersonId } from '#lib/types.ts';
-import { toasts } from '#lib/ui-state/toast.svelte.ts';
-import { t } from './lang.svelte.ts';
 import { readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCache.ts';
-import { isFinOp, type MoneySource } from './source.ts';
+import { finToast, isFinOp, type MoneySource } from './source.ts';
 import { readFin } from './readFin.ts';
 import { keepKey, letGo, moneyKey, redeemCode, type Confirm, type PairResult } from './pair.ts';
 import { onReturn } from '#lib/onReturn.ts';
@@ -164,8 +162,8 @@ class StandaloneMoney implements MoneySource {
     // (an edit made over a copy the other phone had changed meanwhile, FIN_STALE: said, never silent, and the
     // entry read again, so the form shows it as it now stands)
     const stale = r.dropped.some((e) => isFin(e) && e.detail === FIN_STALE);
-    if (stale) toasts.show(t('fin.stale'), 6000);
-    else if (r.dropped.some(isFin)) toasts.show(t('fin.toast.failed'), 4000);
+    if (stale) finToast('fin.stale', 6000);
+    else if (r.dropped.some(isFin)) finToast('fin.toast.failed', 4000);
     if (r.sent || stale) void this.#read();
     // the next try when the queue says (a backoff), never a loop of our own
     if (this.#retry) clearTimeout(this.#retry);

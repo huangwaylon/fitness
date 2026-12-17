@@ -18,19 +18,22 @@ const dir = mkdtempSync(join(tmpdir(), 'toasts-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const src = readFileSync(new URL('./toast.svelte.ts', import.meta.url), 'utf8');
 const js = (await transformWithOxc(src, 'toast.svelte.ts', { lang: 'ts' })).code;
-// (the catalog's t a stand-in: the copied module can't resolve #lib from the temp dir)
-writeFileSync(join(dir, 'i18n.mjs'), 'export const t = (k) => k;');
-// (held.ts by its file: the test's own import of it the same module)
+// (the catalog's t a stand-in: the copied module can't resolve #lib from the temp dir; its localeNow `lang.now`, the
+// test's to set)
+writeFileSync(join(dir, 'i18n.mjs'), 'export const t = (k) => k; export const lang = { now: "ja" }; export const localeNow = () => lang.now;');
+// (it and held.ts by their file URLs: the test's own imports of them the same modules)
+const i18nUrl = pathToFileURL(join(dir, 'i18n.mjs')).href;
 const heldUrl = new URL('../held.ts', import.meta.url).href;
-writeFileSync(join(dir, 'toast.mjs'), compileModule(js, { generate: 'client', filename: 'toast.svelte.js' }).js.code.replaceAll("'svelte/internal/client'", JSON.stringify(runtime)).replace(/from ["']svelte["']/g, `from ${JSON.stringify(runtime)}`).replace(/from ["']#lib\/i18n\/index\.ts["']/, "from './i18n.mjs'").replace(/from ["']#lib\/held\.ts["']/, `from ${JSON.stringify(heldUrl)}`).replace(/from ["']#lib\/onReturn\.ts["']/, `from ${JSON.stringify(new URL('../onReturn.ts', import.meta.url).href)}`));
+writeFileSync(join(dir, 'toast.mjs'), compileModule(js, { generate: 'client', filename: 'toast.svelte.js' }).js.code.replaceAll("'svelte/internal/client'", JSON.stringify(runtime)).replace(/from ["']svelte["']/g, `from ${JSON.stringify(runtime)}`).replace(/from ["']#lib\/i18n\/index\.ts["']/, `from ${JSON.stringify(i18nUrl)}`).replace(/from ["']#lib\/held\.ts["']/, `from ${JSON.stringify(heldUrl)}`).replace(/from ["']#lib\/onReturn\.ts["']/, `from ${JSON.stringify(new URL('../onReturn.ts', import.meta.url).href)}`));
 // (the page's events caught: the modules listen at their load)
 const on: Record<string, (() => void)[]> = {};
 vi.stubGlobal('addEventListener', (type: string, f: () => void) => (on[type] ??= []).push(f));
 const pagehide = () => on.pagehide?.forEach((f) => f());
 type Mod = Pick<typeof import('./toast.svelte.ts'), 'toasts' | 'clipName'> & { Toasts: typeof ToastsT };
-const [{ Toasts, toasts, clipName }, { heldFor }, $] = (await Promise.all([
-  import(/* @vite-ignore */ pathToFileURL(join(dir, 'toast.mjs')).href), import(/* @vite-ignore */ heldUrl), import(/* @vite-ignore */ runtime)
-])) as [Mod, typeof import('../held.ts'), Client];
+const [{ Toasts, toasts, clipName }, { heldFor }, $, { lang }] = (await Promise.all([
+  import(/* @vite-ignore */ pathToFileURL(join(dir, 'toast.mjs')).href), import(/* @vite-ignore */ heldUrl), import(/* @vite-ignore */ runtime),
+  import(/* @vite-ignore */ i18nUrl)
+])) as [Mod, typeof import('../held.ts'), Client, { lang: { now: string } }];
 
 describe('a name on the one-line banner (clipName)', () => {
   it('kept whole up to its length; longer, cut to it with …, by character (an emoji one)', () => {
@@ -73,6 +76,31 @@ describe('お金’s plain banners (plainScope)', () => {
     expect(t.plain).toBe(true);
     page();
     expect(t.plain).toBe(false);
+  });
+});
+
+describe('each banner’s language (its `lang`: VoiceOver reads it in it, never the sheet’s it shows over)', () => {
+  it('its caller’s (お金’s), else the one t() reads as it’s shown; a notice that waited for an undo keeps the one it came in', () => {
+    vi.useFakeTimers();
+    try {
+      const t = new Toasts();
+      const scope = t.plainScope(); // (お金 up: an island banner over it is still the island’s)
+      t.show('あとでもう一度お試しください');
+      expect(t.current?.lang).toBe('ja');
+      t.show('Could not save that.', 2600, { lang: 'en' });
+      expect(t.current?.lang).toBe('en');
+      scope();
+      t.show('消しました', 2000, { action: { label: '取り消す', run: () => {} } });
+      t.show('うめが ハイタッチ！');
+      lang.now = 'en'; // (the island switched to English while it waited)
+      vi.advanceTimersByTime(2000 + 200);
+      expect(t.current).toMatchObject({ text: 'うめが ハイタッチ！', lang: 'ja' });
+      t.show('Please try again in a moment');
+      expect(t.current?.lang).toBe('en');
+    } finally {
+      lang.now = 'ja';
+      vi.useRealTimers();
+    }
   });
 });
 

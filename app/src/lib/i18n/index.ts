@@ -127,8 +127,11 @@ export function scoped(): { t: (key: string, params?: Params) => string; at: <T>
   return { t: (key, params) => at(() => t(key, params)), at };
 }
 
+/** The language t() reads now: an inLocale's, else the app's. */
+export const localeNow = (): Locale => pinned ?? i18n.locale;
+
 /** Translate `key`; falls back to Japanese, then to the key itself. */
-export function t(key: string, params?: Params, locale: Locale = pinned ?? i18n.locale): string {
+export function t(key: string, params?: Params, locale: Locale = localeNow()): string {
   void i18n.rev;
   const msg = catalogs[locale][key] ?? catalogs.ja[key];
   if (msg === undefined) return key;

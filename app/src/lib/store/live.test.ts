@@ -85,26 +85,33 @@ describe('LiveBackend refused events', () => {
     expect(queued()).toHaveLength(0);
     expect(toasts.current?.text).toBe(t('state.saveFailed'));
   });
-  it('refused お金 ops alone say お金’s word (its language’s: finRefused); with another op, or お金 not loaded, the island’s', async () => {
+  it('refused お金 ops alone, while お金 shows, say お金’s word, read in its language (finRefused); closed, with another op, or お金 not loaded: the island’s, in the island’s', async () => {
     configureStorage({ local: new Mem() });
     setKey('ab'.repeat(32), 'A');
     refusing();
     const entry = { id: 'e1', k: 'x', d: '2026-11-28', amt: 1200, payer: 'A', ps: 5000, desc: 'lunch', cat: 'Dining' };
     const b = new LiveBackend(host());
+    const said = () => ({ text: toasts.current?.text, lang: toasts.current?.lang, code: toasts.current?.code });
+    const island = { text: t('state.saveFailed'), lang: 'ja', code: 'save-failed' };
     b.send('fin_e', entry, {});
     await b.refresh({});
-    expect(toasts.current?.text).toBe(t('state.saveFailed'));
-    finRefused.say = () => 'Could not save that.';
+    expect(said()).toEqual(island);
+    finRefused.say = () => ({ text: 'Could not save that.', lang: 'en' });
     try {
       b.send('fin_e', { ...entry, id: 'e2' }, {});
       await b.refresh({});
       expect(queued()).toHaveLength(0);
-      expect(toasts.current?.text).toBe('Could not save that.');
+      expect(said()).toEqual({ text: 'Could not save that.', lang: 'en', code: 'save-failed' });
       b.send('fin_e', { ...entry, id: 'e3' }, {});
       b.send('harvest', { week: '2026-10-26' }, {});
       await b.refresh({});
       expect(queued()).toHaveLength(0);
-      expect(toasts.current?.text).toBe(t('state.saveFailed'));
+      expect(said()).toEqual(island);
+      // お金 closed by the time the refusal came (its hook says nothing then): the island’s banner, the island’s words
+      finRefused.say = () => null;
+      b.send('fin_e', { ...entry, id: 'e4' }, {});
+      await b.refresh({});
+      expect(said()).toEqual(island);
     } finally {
       finRefused.say = null;
     }
