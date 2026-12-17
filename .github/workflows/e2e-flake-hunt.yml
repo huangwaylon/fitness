@@ -191,7 +191,8 @@ jobs:
   # The night's verdict → the `flake` issue: a shard red (a test failed that wasn't the browser crashing), a shard that
   # ran with no verdict or the build broken (hunt_broken), one GitHub never gave a machine (no_machine:
   # .github/scripts/no-machine.sh); all clean closes it. Flakes are the hunt's finds, not its failure: the job fails on
-  # hunt_broken, and on no_machine when the issue already says it (the night before had none too); the Jobs page's
+  # hunt_broken, and on no_machine while the issue says hunt_broken or no_machine (nothing ran that could clear it; with
+  # no flake found the title keeps the old reason: "still open from before: ..."); the Jobs page's
   # strip reads this job, not the run (a cancelled shard fails the run though hunt-again ran it: relay/src/jobs.ts).
   file:
     needs: [due, hunt, unacquired, hunt-again]
@@ -244,8 +245,15 @@ jobs:
           [ "$red" = 0 ] || why=$(printf '%s\n' "$where" | node app/scripts/flake-why.ts)
           [ "$none" = 0 ] || why="${why:+$why; }hunt_broken: $none of 5 shards gave no verdict (the hunt: $HUNT)"
           [ "$nm" = 0 ] || why="${why:+$why; }no_machine: $nm of 5 shards (GitHub's macOS pool)"
+          # (no_machine settles nothing: after a hunt_broken or no_machine night the job stays red, and with no flake found
+          # the title keeps the reason a night with machines left, till one settles it)
           again=
-          [ "$nm" = 0 ] || case $(gh issue list --label flake --state open --json title --jq '.[].title | select(startswith("Ops: flake hunt:"))' 2>/dev/null) in *no_machine*) again=1 ;; esac
+          if [ "$nm" != 0 ] && [ "$none" = 0 ]; then
+            open=$(gh issue list --label flake --state open --json title --jq '.[].title | select(startswith("Ops: flake hunt: "))' 2>/dev/null) || open=
+            case $open in *hunt_broken*|*no_machine*) again=1 ;; esac
+            prev=$(printf '%s\n' "$open" | head -1 | sed -E 's/^Ops: flake hunt: //; s/^.*; still open from before: //; s/(^|; )no_machine: [^;]*//; s/^; //')
+            [ "$red" != 0 ] || [ -z "$prev" ] || why="$why; still open from before: $prev"
+          fi
           counts=$(cat flake/flake-*/summary.md 2>/dev/null | head -c 60000) || counts=
           WHY=$why COUNTS="${counts:-no summaries}" LOOK="docs/ops/testing.md \"CI\" (\`npm run e2e:flakes\`; quarantine: \`npm run e2e:quarantine\`; no_machine: GitHub's)" \
             .github/scripts/ops-issue.sh flake "flake hunt"

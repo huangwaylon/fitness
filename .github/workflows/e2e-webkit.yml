@@ -239,8 +239,9 @@ jobs:
 
   # The run's verdict → the `flake` label's "webkit tier" issue: a red shard (a test failed both tries, not the browser
   # crashing), one that ran with no verdict (tier_broken) or none GitHub gave a machine (no_machine:
-  # .github/scripts/no-machine.sh); all clean closes it. The job fails on the first two, and on no_machine only when the
-  # issue already says it (the run before had none too: the tier half blind a day); the Jobs page's strip reads this job,
+  # .github/scripts/no-machine.sh); all clean closes it. The job fails on the first two, and on no_machine while the
+  # issue is open (the run before red, or blind too: nothing ran that could clear it, and the title keeps the old reason:
+  # "still open from before: ..."); the Jobs page's strip reads this job,
   # not the run (a cancelled shard fails the run though a retry ran it: relay/src/jobs.ts VERDICT_JOB).
   file:
     needs: [due, e2e, unacquired, e2e-again, unacquired-2, e2e-again-2]
@@ -286,8 +287,17 @@ jobs:
           [ "$red" = 0 ] || why=$(printf '%s\n' "$where" | node app/scripts/flake-why.ts)
           [ "$none" = 0 ] || why="${why:+$why; }tier_broken: $none of $n shards gave no verdict"
           [ "$nm" = 0 ] || why="${why:+$why; }no_machine: $nm of $n shards (GitHub's macOS pool)"
+          # (no_machine alone settles nothing: with the issue open (a red, a tier_broken or a no_machine before), the job
+          # stays red and the title keeps the reason a run with machines left, till one settles it)
           again=
-          [ "$nm" = 0 ] || case $(gh issue list --label flake --state open --json title --jq '.[].title | select(startswith("Ops: webkit tier:"))' 2>/dev/null) in *no_machine*) again=1 ;; esac
+          if [ "$nm" != 0 ] && [ "$red" = 0 ] && [ "$none" = 0 ]; then
+            open=$(gh issue list --label flake --state open --json title --jq '.[].title | select(startswith("Ops: webkit tier: "))' 2>/dev/null) || open=
+            if [ -n "$open" ]; then
+              again=1
+              prev=$(printf '%s\n' "$open" | head -1 | sed -E 's/^Ops: webkit tier: //; s/^.*; still open from before: //; s/(^|; )no_machine: [^;]*//; s/^; //')
+              [ -z "$prev" ] || why="$why; still open from before: $prev"
+            fi
+          fi
           counts=$(cat wk/wk-*/summary.md 2>/dev/null | head -c 60000) || counts=
           WHY=$why COUNTS="${counts:-no summaries}" LOOK="docs/ops/testing.md \"CI\" (a WebKit-only failure: fix the app; Linux WebKit's own: e2e/quarantine-webkit.txt; no_machine: GitHub's)" \
             .github/scripts/ops-issue.sh flake "webkit tier"
