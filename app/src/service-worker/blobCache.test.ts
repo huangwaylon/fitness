@@ -74,6 +74,17 @@ describe("the room's and the art's files in IndexedDB (blobCache.ts)", () => {
     expect(await room.keys()).toEqual([]);
   });
 
+  it('an open that throws at once (a private window, a storage policy): a miss this time, the next ask opens it again', async () => {
+    const idb = new IDBFactory();
+    let throws = true;
+    configureFiles({ open: (...a: Parameters<IDBFactory['open']>) => { if (throws) throw new DOMException('no', 'InvalidStateError'); return idb.open(...a); } } as IDBFactory);
+    const room = blobCache('room');
+    expect(await room.match(U)).toBeUndefined();
+    throws = false;
+    await room.put(U, new Response('x'));
+    expect(await (await room.match(U))!.text()).toBe('x');
+  });
+
   it('a put the store refuses (full: its transaction fails) rejects, so the caller counts it and marks no bytes kept', async () => {
     const idb = new IDBFactory();
     const refusing = { open: (...a: Parameters<IDBFactory['open']>) => {

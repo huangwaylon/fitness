@@ -51,7 +51,11 @@ export function configureOffline(idb: IDBFactory | null): void {
   asks = new Map();
 }
 function open(): Promise<IDBDatabase | null> {
-  db ??= new Promise<IDBDatabase | null>((ok) => {
+  if (db) return db;
+  // (an open that throws at once: no database this time, the next ask tries again; its catch runs inside the
+  // executor, before `db` holds the promise, so the reset is here)
+  let thrown = false;
+  const p = new Promise<IDBDatabase | null>((ok) => {
     if (!factory) return ok(null);
     try {
       const r = factory.open(OFFLINE_DB, V);
@@ -72,11 +76,12 @@ function open(): Promise<IDBDatabase | null> {
       };
       r.onerror = r.onblocked = () => ((db = null), ok(null));
     } catch {
-      db = null;
+      thrown = true;
       ok(null);
     }
   });
-  return db;
+  db = thrown ? null : p;
+  return p;
 }
 const done = (t: IDBTransaction) => new Promise<void>((ok, no) => ((t.oncomplete = () => ok()), (t.onerror = t.onabort = () => no(t.error ?? new DOMException('aborted', 'AbortError')))));
 const result = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => ((r.onsuccess = () => ok(r.result)), (r.onerror = () => no(r.error))));

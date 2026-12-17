@@ -44,7 +44,11 @@ export function configureFiles(idb: IDBFactory | null): void {
   db = null;
 }
 function open(): Promise<IDBDatabase | null> {
-  db ??= new Promise<IDBDatabase | null>((ok) => {
+  if (db) return db;
+  // (an open that throws at once: no database this time, the next ask tries again; its catch runs inside the
+  // executor, before `db` holds the promise, so the reset is here)
+  let thrown = false;
+  const p = new Promise<IDBDatabase | null>((ok) => {
     if (!factory) return ok(null);
     try {
       const r = factory.open(DB, V);
@@ -60,11 +64,12 @@ function open(): Promise<IDBDatabase | null> {
       };
       r.onerror = r.onblocked = () => ((db = null), ok(null));
     } catch {
-      db = null;
+      thrown = true;
       ok(null);
     }
   });
-  return db;
+  db = thrown ? null : p;
+  return p;
 }
 const done = (t: IDBTransaction) => new Promise<boolean>((ok) => ((t.oncomplete = () => ok(true)), (t.onerror = t.onabort = () => ok(false))));
 

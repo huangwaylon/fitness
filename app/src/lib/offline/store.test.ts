@@ -79,7 +79,7 @@ describe('the saved areas in IndexedDB', () => {
         return r;
       }
     }) as unknown as IDBFactory;
-    for (const how of ['error', 'blocked'] as const) {
+    for (const how of ['error', 'blocked', 'throw'] as const) {
       opens = 0;
       configureOffline(flaky(how));
       expect(await areaRec('x'), how).toBeNull();
