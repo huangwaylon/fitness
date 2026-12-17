@@ -105,11 +105,9 @@ test('under すがた the tent draws no frames, a fan on behind it; closed, it d
   await tapPiece(a, wardrobe, touch);
   await expect(sheet(a).locator('[data-look-page]')).toBeVisible({ timeout: 8000 });
   await sheet(a).evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
+  // (a fan on always has its next frame asked for: none now, the loop paused; the pause's timing: frameLoop.test.ts)
   await expect.poll(() => te(a, (t) => t.stats().queued)).toBe(false);
   const f1 = await te(a, (t) => t.stats().frames);
-  // (30 display frames on: a fan's 30 a second drew ~15 in them)
-  await a.evaluate(() => new Promise<void>((r) => { let n = 30; const f = () => (--n ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); }));
-  expect(await te(a, (t) => t.stats().frames)).toBe(f1);
   const close = sheet(a).locator('.titlebar .close');
   await (touch ? close.tap() : close.click());
   await expect(sheet(a)).toHaveCount(0);
