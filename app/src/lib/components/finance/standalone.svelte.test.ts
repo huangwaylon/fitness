@@ -354,6 +354,43 @@ describe('お金 (/money): pairing', () => {
       vi.useRealTimers();
     }
   });
+  it('a key rotated, then a code for the other member redeemed: the queue and the log dropped before anything is sent (theirs, never under the new key)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const money = { id: 'f1', type: 'fin_e', data: JSON.parse(ent('x')), queuedAt: 2, tries: 0, nextAt: 0 };
+      const local = kv({ ...paired(), [LIVE.queue]: JSON.stringify([money]), [LIVE.outbox]: '{"k":"h","es":[]}' });
+      h.replies = [{ ok: false, error: 'unauthorized' }];
+      const m = await fresh(local);
+      await m.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([m.state, m.rekey]).toEqual(['pair', true]);
+      // (a browser tab: replacing another person's island key asked first, pair.ts keepKey; yes)
+      h.replies = [{ ok: true, me: 'B', key: 'n'.repeat(64) }, reply('2026-11-29T00:00:00.000Z', [])];
+      expect(await m.redeem('ABCD-EFGH', () => true)).toBe('ok');
+      await vi.advanceTimersByTimeAsync(0);
+      expect([m.state, m.me, local.m.get(LIVE.queue) ?? '[]', local.m.get(LIVE.outbox)]).toEqual(['ready', 'B', '[]', undefined]);
+      expect(h.posts.filter((p) => p.action === 'events')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('another tab of this browser paired as the other member meanwhile: an add here isn\'t sent under their key; the view opened again as theirs', async () => {
+    const local = kv(paired());
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', []));
+    const m = await fresh(local);
+    await m.start();
+    await settle();
+    expect([m.state, m.me]).toEqual(['ready', 'A']);
+    // (the other tab's pairing: pair.ts keepKey → storeKey, the queue cleared, the key and person replaced)
+    local.m.set(LIVE.key, 'b'.repeat(64));
+    local.m.set(LIVE.me, '"B"');
+    h.replies.push(reply('2026-11-29T00:00:01.000Z', []));
+    expect(m.send('fin_e', JSON.parse(ent('z')))).toBe(false);
+    await settle();
+    expect(h.posts.filter((p) => p.action === 'events')).toEqual([]);
+    expect(local.m.get(LIVE.queue) ?? '[]').toBe('[]');
+    expect([m.state, m.me]).toEqual(['ready', 'B']);
+  });
   it('a key: the guest’s is メンバー専用 and never kept; an unknown one wrong; unreachable offline, busy wait', async () => {
     const local = kv();
     const m = await fresh(local);

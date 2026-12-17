@@ -55,7 +55,8 @@
   const leadRuns = $derived(t('fin.pair.lead').split(/(「[^」]*」)/).filter(Boolean));
   /** This tab holds a desk key of its own (このセッションだけ), which this width can't send with. */
   const tab = tabOnly();
-  /** Here because the key stopped working (rotated): said, with what's still to send (kept: it goes once paired). */
+  /** Here because the key stopped working (rotated): said, with what's still to send (kept: it goes once paired again as
+   *  the same member; another's code drops it, sync/storeKey.ts). */
   const queued = money.rekey ? unsentMoney() : 0;
   function swap() {
     mode = mode === 'code' ? 'key' : 'code';
@@ -67,7 +68,7 @@
 <div class="pair fin" data-fin-accent={finAccent.current} {@attach withKeyboardInset}>
   <form class="fcard stack" onsubmit={submit} data-fin-pair={mode} data-kb-scroll>
     <p class="lead" data-fin-pair-lead>{#each leadRuns as r, i (i)}{#if r.startsWith('「')}<span class="nb">{r}</span>{:else}<Phrases text={r} />{/if}{/each}</p>
-    {#if money.rekey}<p class="field__hint" role="status" data-fin-pair-rekey><Phrases text={t('fin.pair.rekey')} />{#if queued}<br /><Phrases text={t('fin.pair.rekeyQueued', { count: queued })} />{/if}</p>{/if}
+    {#if money.rekey}<p class="field__hint" role="status" data-fin-pair-rekey><Phrases text={t('fin.pair.rekey')} />{#if queued}<br /><Phrases text={t('fin.pair.rekeyQueued', { count: queued, name: money.names[money.me] })} />{/if}</p>{/if}
     {#if tab}<p class="field__hint" data-fin-pair-tab><Phrases text={t('fin.pair.tabOnly')} /></p>{/if}
     <div class="field">
       <label class="field__label" for="fin-pair">{t(mode === 'code' ? 'fin.pair.code' : 'fin.pair.key')}</label>

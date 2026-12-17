@@ -135,7 +135,7 @@ class StandaloneMoney implements MoneySource {
   }
 
   send(type: FinType, data: Record<string, unknown>, base?: Record<string, unknown>): boolean {
-    if (this.state !== 'ready') return false;
+    if (this.state !== 'ready' || this.#moved()) return false;
     if (this.#demo) this.#demoEvents = [...this.#demoEvents, { id: `demo-${this.#demoEvents.length}`, type, data }];
     else enqueue(type, data, Date.now(), 0, undefined, base);
     this.#tick++;
@@ -154,7 +154,7 @@ class StandaloneMoney implements MoneySource {
    *  for (↻, back online, shown again with the relay unreached): a backoff not sat out (queue.ts retryNow: minutes
    *  offline grow it to 5 min, and 保存中… stayed that long with the network back). */
   async sync(background = false): Promise<void> {
-    if (this.#demo || this.state !== 'ready') return;
+    if (this.#demo || this.state !== 'ready' || this.#moved()) return;
     if (!background) retryNow();
     await this.#flush();
     if (this.state !== 'ready') return;
@@ -163,7 +163,7 @@ class StandaloneMoney implements MoneySource {
   }
 
   async #flush(): Promise<void> {
-    if (!queued().some(isFin)) return;
+    if (!queued().some(isFin) || this.#moved()) return;
     const r = await flush(Date.now, { only: isFin });
     this.#tick++;
     if (r.error === 'offline') this.#unreached = true;
@@ -249,6 +249,16 @@ class StandaloneMoney implements MoneySource {
     const [e = null, ...rest] = this.#refused;
     this.#refused = rest;
     return e;
+  }
+
+  /** The device's key changed under this ready view (another tab of this browser paired as the other member, or let
+   *  go): opened again on it, true. The queue sends with the device's key (getKey), and nothing ever compared it with
+   *  the one the view is for: an add made here went out under the other member's key. */
+  #moved(): boolean {
+    if (this.#demo || this.state !== 'ready' || usableKey() === this.#key) return false;
+    this.#gen++;
+    void this.#open();
+    return true;
   }
 
   /** The key refused (rotated): the code screen, saying why; nothing dropped (unpair's letGo would drop the queue). */

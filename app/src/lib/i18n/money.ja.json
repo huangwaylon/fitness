@@ -154,7 +154,7 @@
   "fin.pair.key": "キー",
   "fin.pair.tabOnly": "このタブのキーは広い画面（お金の管理）だけで使えます。この幅で使うには、この端末をつないでください。",
   "fin.pair.rekey": "この端末のキーが使えなくなりました。新しいペアリングコードを入れてください。",
-  "fin.pair.rekeyQueued": "まだ送れていない{count}件（保存中）は、つないだあとに送ります。",
+  "fin.pair.rekeyQueued": "まだ送れていない{count}件（保存中）は、{name}としてつなぎ直すと送ります。",
   "fin.members": "メンバー専用",
   "fin.membersSub": "お金は{a}と{b}だけが使えます。このブラウザのキーはゲストのものです。",
   "fin.membersBack": "島に戻る",
