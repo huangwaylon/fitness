@@ -1,6 +1,6 @@
 // The worker's caps and evictors: each store's bound (bytes, count, how long kept) and which entries go when it's past
 // it (least recently used first; a file's older version, a slice of an unused pack); pure.
-import { isMusic, ENGLISH_BANK, ENGLISH_SHARD, isPlacePic } from './paths.ts';
+import { isMusic, ENGLISH_BANK, ENGLISH_SHARD } from './paths.ts';
 
 const isKK = (path: string): boolean => path.includes('/audio/kk/');
 type AudioClass = 'music' | 'kk' | 'sfx';
@@ -87,10 +87,7 @@ export const FOOD_IMG_CAP_BYTES = 40_000_000;
 export const FOOD_IMG_CAP_N = 300;
 /** Which of the picture cache's sheets go: bytesEvict over the sheets alone (index.json is never let go). */
 export const foodImgEvict = (index: RoomIndex, now: number, cap = FOOD_IMG_CAP_BYTES, maxN = FOOD_IMG_CAP_N): string[] =>
-  bytesEvict(Object.fromEntries(Object.entries(index).filter(([u]) => {
-    const url = new URL(u, 'https://x/');
-    return url.pathname.endsWith('.webp') || isPlacePic(url);
-  })), now, cap, 0, maxN);
+  bytesEvict(Object.fromEntries(Object.entries(index).filter(([u]) => new URL(u, 'https://x/').pathname.endsWith('.webp'))), now, cap, 0, maxN);
 /** The on-use art cache's bound (index.ts VILLAGERS: the villagers' renders and icons, the critters, the finds, the
  *  ground's textures, the decor's pictures; static/art is ~23 MB with more villagers than anyone sees): past it the least
  *  recently used go, never one used within ART_KEEP_MS (what the island shows now). Unbounded,

@@ -5,8 +5,8 @@ import { putFailed } from './fetches.ts';
 
 /** The older shells kept besides the current one: the newest (a page one build behind, the next install's copies:
  *  copyChunks) and the shell of each open page's build (`live`: a page left running a few deploys behind, no reload
- *  while the app is in front: ui-state/update.svelte.ts, ~15-30 deploys a day, loads its lazy chunks from its own). ~3 MB and
- *  ~550 entries each: a cold worker's first cache read grows with the origin's entries (4 shells
+ *  while the app is in front: ui-state/update.svelte.ts, ~15-30 deploys a day, loads its lazy chunks from its own). ~3.5 MB and
+ *  the build's precache (~550 files) each: a cold worker's first cache read grows with the origin's entries (4 shells
  *  were ~half of them). A page whose build isn't known (not said yet): the same, the newest older one alone; a page further behind whose chunks went loads them from the network,
  *  else its chunk.fail reloads it once into the deployed build (ui-state/reload.ts reloadUnlessLeaving). Kept only till
  *  every open page has said its build and none runs an older one (index.ts dropOlder): one shell the build long. */

@@ -9,9 +9,10 @@ import { isShellOf } from './caches.ts';
  *  every launch on a slow network or lie-fi paid for a label: a deploy is learnt by the browser's worker update check
  *  and Kit's version check, and taken at a safe moment (ui-state/update.svelte.ts). */
 export const CHECK_MS = 10_000;
-/** No check at all when the network said this build was the deployed one this recently (ms; FRESH_KEY): the network's
- *  round trip saved on a quick relaunch (a third of cold opens come within minutes of a hide), a deploy in between taken
- *  at the next safe moment. */
+/** No check at all when the network said this build was the deployed one this recently (ms; FRESH_KEY): on a quick
+ *  relaunch (a third of cold opens come within minutes of a hide) the navigation preload's request has gone out all the
+ *  same (index.ts activate), but its body isn't read nor waited on (CHECK_MS's waitUntil); a deploy in between taken at
+ *  the next safe moment. */
 export const FRESH_MS = 5 * 60_000;
 /** The shell cache's entry saying when the network last named this build the deployed one (ms since the epoch). */
 export const FRESH_KEY = '__fresh';

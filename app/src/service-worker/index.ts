@@ -68,13 +68,13 @@ function island(): void {
         const cache = await caches.open(CACHE);
         // a hashed chunk an older shell holds is the very same file: copied over, not downloaded again (each deploy
         // fetched every chunk and font anew, ~3 MB; now only what changed); one this version's own cache holds already
-        // (a worker reinstalled under the same version: the e2e's deploy) kept as it is (it fetched all ~650 again)
+        // (a worker reinstalled under the same version: the e2e's deploy) kept as it is (it fetched every file again)
         const olds = await Promise.all(olderShells(await caches.keys(), CACHE).map((k) => caches.open(k)));
         const chunks = await copyChunks(CHUNKS, cache, olds, self.location.href);
         // the build's code all or nothing: a chunk not fetched fails the install (the page keeps its worker and asks
-        // again later: ui-state/reload.ts newWorker); the static files (the art, the manifest: ~300) each on its own, so
+        // again later: ui-state/reload.ts newWorker); the static files (the art, the manifest) each on its own, so
         // one that fails costs that file (served from the previous shell's copy or the network: `cached`), not the
-        // install (one flaky fetch of ~370 failed it, and every resume's update with it), an unchanged one copied from an
+        // install (one flaky fetch of hundreds failed it, and every resume's update with it), an unchanged one copied from an
         // older shell (caches.ts installStatics: by its content hash)
         await cache.addAll(chunks);
         // what this phone used of MapLibre and the features (an older shell holds it): an unchanged file copied, a

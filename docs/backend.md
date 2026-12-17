@@ -208,8 +208,9 @@ secret `VAPID_PRIVATE`.
 - **Updates** (`ui-state/update.svelte.ts`): a page takes a deploy only at a safe moment: back after 5 min away, before
   its first touch, nothing in hand; on a `COMPAT` break or a lost chunk also as it hides. A worker change must serve the
   previous build's page; deploys keep older hashed files 3 days (`scripts/deploy-keep.ts`).
-- **Stores:** the Cache API holds shells, audio, food data, English, fonts; IndexedDB (`blobCache.ts`) models, art,
-  tiles, photos; the saved map areas have their own (`lib/offline/store.ts`).
+- **Stores:** the Cache API holds shells, audio, food data, English, fonts, our own food photos (and those not
+  uploaded yet), トレイル's photos not uploaded yet, the map's TileJSON and the worker's counters (`counts.ts`); IndexedDB
+  (`blobCache.ts`) models, art, tiles, photos; the saved map areas have their own (`lib/offline/store.ts`).
 - **Navigations:** this version's shell at once from its cache; the network's page read in the background only to
   learn whether the build is still the deployed one (`launch.ts`).
 - **Offline:** what was shown once reads offline (`e2e/offline.spec.ts`); guides, maps and photos are kept as they
