@@ -99,11 +99,12 @@ export const offHistoryCounts = (subject: string | null): boolean => !subject ||
 
 /** whether `sha` has `file`'s last change (`git merge-base --is-ancestor`). A commit not on this history (not an
  *  ancestor of HEAD or origin/main: rewritten away, or not fetched), whether or not its objects are in the clone, so CI
- *  (which may hold a rewritten-away commit) and a local clone agree: offHistoryCounts. Not sure otherwise: yes. */
-function lastChange() {
+ *  (which may hold a rewritten-away commit) and a local clone agree: offHistoryCounts. Not sure otherwise: yes.
+ *  (`cwd`: the checkout, the current directory's by default) */
+export function lastChange(cwd?: string) {
   const last = new Map<string, string>(), subjects = new Map<string, string>();
   const known = new Map<string, boolean>();
-  const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const git = (args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   const ok = (args: string[]) => { try { git(args); return true; } catch { return false; } };
   const here = new Map<string, boolean>();
   const onHistory = (sha: string) => {

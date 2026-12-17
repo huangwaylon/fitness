@@ -1,6 +1,10 @@
 // The flaky ledger's tally (scripts/e2e-flakes.ts).
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { runnerTrouble, tally, offHistoryCounts, ownerOf } from './e2e-flakes.ts';
+import { lastChange, runnerTrouble, tally, offHistoryCounts, ownerOf } from './e2e-flakes.ts';
 
 describe('the flaky ledger', () => {
   const entry = (key: string) => ({ key, project: 'chromium', file: `e2e/${key.split(' › ')[0]}`, line: 1, error: 'boom' });
@@ -29,6 +33,38 @@ describe('the flaky ledger', () => {
     const later = tally(flakes, { current: (file, sha) => file !== 'e2e/a.spec.ts' || sha >= 'd' });
     expect(later.quarantined.map((q) => q.key)).toEqual(['b.spec.ts › y']);
     expect(later.all.find((q) => q.key === 'a.spec.ts › x')).toMatchObject({ fixed: 3 });
+  });
+
+  it("lastChange on a real history: a flake counts on a commit holding its spec's last change; off the history, only while that change is a snapshot", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'flakes-'));
+    try {
+      const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@users.noreply.github.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@users.noreply.github.com' };
+      const git = (...a: string[]) => execFileSync('git', a, { cwd: dir, env, encoding: 'utf8' }).trim();
+      const commit = (file: string, subject: string) => {
+        writeFileSync(join(dir, file), subject);
+        git('add', file);
+        git('commit', '-q', '-m', subject);
+        return git('rev-parse', 'HEAD');
+      };
+      git('init', '-q', '-b', 'main');
+      mkdirSync(join(dir, 'e2e'));
+      const snap = commit('e2e/a.spec.ts', 'Island Fund, December 2026 to date (snapshot)');
+      commit('e2e/b.spec.ts', 'e2e b: a later spec of its own');
+      // (a commit rewritten away by the squash: not on this history, its objects never here)
+      const gone = 'f'.repeat(40);
+      const before = lastChange(dir);
+      expect([before('e2e/a.spec.ts', snap), before('e2e/a.spec.ts', gone)]).toEqual([true, true]);
+      // a spec never committed: counted, on the history or off it
+      expect([before('e2e/none.spec.ts', snap), before('e2e/none.spec.ts', gone)]).toEqual([true, true]);
+      const fix = commit('e2e/a.spec.ts', 'e2e a: the fix');
+      const after = lastChange(dir);
+      // the fix: a flake from before it (the snapshot's, or the old history's) no longer counts; one on it does
+      expect([after('e2e/a.spec.ts', snap), after('e2e/a.spec.ts', gone), after('e2e/a.spec.ts', fix)]).toEqual([false, false, true]);
+      // b's last change isn't a snapshot: off the history its flake doesn't count
+      expect(after('e2e/b.spec.ts', gone)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("a quarantined test's owner: its spec's last commit, never a snapshot of main's squash", () => {
