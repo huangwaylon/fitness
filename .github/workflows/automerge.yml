@@ -1,15 +1,17 @@
 # Dependabot's PRs merged with no person (no PR waits on a human; docs/ops/runbook.md §0): when a check
 # workflow finishes green on one, every workflow run on its head commit is looked at; all done and green, the PR is
-# squash-merged at that commit (--match-head-commit: never a newer, unchecked one), then the deploys its checks
-# covered are dispatched. Event-driven only (one short run per check completion, a few API calls; no polling).
+# squash-merged at that commit (--match-head-commit: never a newer, unchecked one) and deployed. Event-driven only (one short run per check completion, a few API calls; no polling).
 # workflow_run runs main's copy of this file with the repo's token (a Dependabot-triggered pull_request run gets a
-# read-only one) and never checks out the PR's code. A merge with GITHUB_TOKEN starts no push workflow, hence the
-# dispatch (relay.yml, pages.yml, its.yml and gym.yml deploy on workflow_dispatch; the rest are checks only). GITHUB_TOKEN can't merge a
-# change to .github/workflows (the monthly github-actions PR): with the GitHub App's key in the Actions secrets
-# (GH_APP_ID, GH_APP_KEY; the App granted Workflows and Pull requests: write) the merge uses an App token instead; without
-# them that merge fails and the PR gets a comment. A merge refused because main moved under it ("Base branch was
-# modified": #60, 12-03) is tried again, up to 5 times. A red check workflow on its first attempt is re-run once (its
-# failed jobs: a flake); red again, the PR is left open (Dependabot's next run supersedes or rebases it).
+# read-only one) and never checks out the PR's code. The merge uses the GitHub App's token when its key is in the Actions
+# secrets (GH_APP_ID, GH_APP_KEY): an App merge is a real push, so the push workflows (relay.yml, pages.yml, its.yml,
+# gym.yml) start by themselves. The App is granted Actions, Contents and Issues (its/README.md "GitHub App"), so the token
+# asks for Contents: write only (asking for one permission it lacks fails the whole mint: CIH-09, 12-17); a failed mint
+# warns and the merge falls back to GITHUB_TOKEN, whose push starts no workflow, hence the dispatch of those four then
+# (the rest are checks only). Neither token can merge a change to .github/workflows (the monthly github-actions PR)
+# until the owner grants the App Workflows: write (then add permission-workflows here): that merge fails and the PR gets
+# a comment. A merge refused because main moved under it ("Base branch was modified": #60, 12-03) is tried again, up
+# to 5 times. A red check workflow on its first attempt is re-run once (its failed jobs: a flake); red again, the PR is
+# left open (Dependabot's next run supersedes or rebases it).
 name: Dependabot merge
 
 on:
@@ -60,7 +62,7 @@ jobs:
       BRANCH: ${{ github.event.workflow_run.head_branch }}
       HAS_APP: ${{ secrets.GH_APP_KEY != '' && secrets.GH_APP_ID != '' }}
     steps:
-      # (the App's token when its key is here: it may merge a change to .github/workflows; else GITHUB_TOKEN's)
+      # (the App's token when its key is here: its merge is a push that starts the deploys; else GITHUB_TOKEN's)
       - name: The App's token
         id: app
         if: env.HAS_APP == 'true'
@@ -70,11 +72,14 @@ jobs:
           app-id: ${{ secrets.GH_APP_ID }}
           private-key: ${{ secrets.GH_APP_KEY }}
           permission-contents: write
-          permission-pull-requests: write
-          permission-workflows: write
+      - name: A failed mint, loud
+        if: steps.app.outcome == 'failure'
+        run: |
+          echo "::warning::the App's token wasn't minted (the job log of the step above): merging with GITHUB_TOKEN, then dispatching the deploys"
+          echo "App token mint failed: merged with GITHUB_TOKEN, deploys dispatched (automerge.yml header)" >> "$GITHUB_STEP_SUMMARY"
       - name: All green, then merge and dispatch the deploys
         env:
-          MERGE_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           # the open PR whose head is this commit, opened by Dependabot
           pr=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" \
@@ -90,9 +95,9 @@ jobs:
           if [ "$(jq length runs.json)" = 0 ] || [ "$waiting" != 0 ]; then echo "#$pr: checks still running; the last to finish merges"; exit 0; fi
           if [ "$red" != 0 ]; then echo "::warning::#$pr: a check is red, not merged"; exit 0; fi
           # (main moving under the merge refuses it: "Base branch was modified"; tried again, the head still $SHA)
-          merged=0
+          merged=0 token=${APP_TOKEN:-$GH_TOKEN}
           for i in 1 2 3 4 5; do
-            if GH_TOKEN="$MERGE_TOKEN" gh pr merge "$pr" --squash --match-head-commit "$SHA" 2> err.txt; then merged=1; break; fi
+            if GH_TOKEN="$token" gh pr merge "$pr" --squash --match-head-commit "$SHA" 2> err.txt; then merged=1; break; fi
             cat err.txt
             grep -qiE 'base branch was modified|try the merge again|was submitted too quickly|502|503|timeout' err.txt || break
             sleep $((i * 10))
@@ -102,16 +107,17 @@ jobs:
             if ! gh api "repos/$GH_REPO/issues/$pr/comments" --jq '.[].body' | grep -qF "$mark"; then
               { echo "$mark"; echo "Checks green, but the automatic merge failed ([run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)):"
                 echo; echo '```'; head -c 1500 err.txt; echo; echo '```'
-                echo "A change to .github/workflows needs the App's token (secrets GH_APP_ID, GH_APP_KEY; the App with Workflows: write): GITHUB_TOKEN has no workflows permission."; } > body.md
+                echo "A change to .github/workflows needs the App granted Workflows: write (an owner's setting; then permission-workflows in automerge.yml): GITHUB_TOKEN has no workflows permission."; } > body.md
               gh pr comment "$pr" --body-file body.md
             fi
             echo "::error::#$pr: green but not merged"; exit 1
           fi
-          echo "merged #$pr at $SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "merged #$pr at $SHA ($([ -n "$APP_TOKEN" ] && echo "as the App: the push starts the deploys" || echo "with GITHUB_TOKEN"))" | tee -a "$GITHUB_STEP_SUMMARY"
           # its branch deleted (the repo keeps merged heads: 9 left on origin by 11-29); a failure only warns
           gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" > /dev/null 2>&1 || echo "::warning::$BRANCH not deleted"
-          # the deploys whose checks ran on the PR (a GITHUB_TOKEN merge pushes without starting them): its.yml and gym.yml
-          # deploy their Workers too (12-17: #86 and #89 merged and sat undeployed, the Workers on their old versions)
+          # a GITHUB_TOKEN merge pushes without starting the deploys: those whose checks ran on the PR, dispatched (its.yml and
+          # gym.yml deploy their Workers too: 12-17, #86 and #89 sat undeployed). Never after an App merge (twice otherwise)
+          [ -z "$APP_TOKEN" ] || exit 0
           for wf in relay.yml pages.yml its.yml gym.yml; do
             if jq -e --arg p ".github/workflows/$wf" 'any(.[]; .path == $p)' runs.json > /dev/null; then
               gh workflow run "$wf" --ref main && echo "dispatched $wf" | tee -a "$GITHUB_STEP_SUMMARY"

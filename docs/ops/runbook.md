@@ -30,7 +30,7 @@ Every cron must be here; [brackets]: its name in ボット → Jobs ([bots.md](.
 | kalori-scrape.yml [Chain menus] | `41 17 * * 2` | Wed 02:41; its-bot if missed | §13 | status.json |
 | kalori-watch.yml | `29 */6 * * *` | schedule only | §13: late, stuck, the deploy | → `kalori-alert` |
 | Deploy UI [Site deploy], e2e logic full [After-deploy checks], Relay checks [Relay deploy], ITS booker checks, Gym bot checks | — | a push | testing.md, §8; its-bot and gym-bot deploy themselves from main once green (its.yml, gym.yml `deploy`; skipped when the live Worker bundles the same files) | the red run, mailed |
-| automerge.yml | — | a Dependabot PR's check ends | merges it all-green (majors too; retried if main moved), dispatches relay.yml / pages.yml / its.yml / gym.yml | red: failed jobs re-run once, then the PR stays open; a failed merge comments. A workflows bump needs the App's token (`GH_APP_ID`, `GH_APP_KEY`). /app ignores TypeScript majors until svelte-check takes them |
+| automerge.yml | — | a Dependabot PR's check ends | merges it all-green (majors too; retried if main moved) as the App (its push deploys); after a GITHUB_TOKEN fallback, dispatches the deploys | red: re-run once, then left open; a failed merge comments. A workflows bump needs the App granted Workflows: write (the owner's). /app ignores TS majors till svelte-check takes them |
 | restore drill | — | by hand, monthly | §6 | — |
 
 ## 1. Deploy the UI
