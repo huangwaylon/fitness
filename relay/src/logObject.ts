@@ -48,6 +48,9 @@ export class IslandLog extends DurableObject<Env> {
 
   /** The account's rows written and read today, asked of Cloudflare in the background (at most every USAGE_TTL_MS). */
   private usageAt = 0;
+  /** The reading last applied (its `at`): a failed read hands back the day's last good one and a cached one may be the
+   *  same, and anchoring either to the own count now dropped the own rows since (the guards fell back to it). */
+  private appliedAt = 0;
   private usage(): void {
     const token = this.env.CF_ANALYTICS_TOKEN;
     if (!token || Date.now() - this.usageAt < USAGE_TTL_MS) return;
@@ -55,7 +58,9 @@ export class IslandLog extends DurableObject<Env> {
     this.ctx.waitUntil(cfUsage(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token, timeoutMs: USAGE_BG_TIMEOUT_MS, log: (e) => void this.core.add([e]) })
       .then((u) => {
         const w = u.limits.find((l) => l.k === 'doWrite'), r = u.limits.find((l) => l.k === 'doRead');
-        if (u.day && (w || r)) this.core.account(u.day, w ? w.used : -1, r?.used);
+        if (u.err || !u.day || u.at <= this.appliedAt || !(w || r)) return;
+        this.appliedAt = u.at;
+        this.core.account(u.day, w ? w.used : -1, r?.used);
       }, () => {}));
   }
 

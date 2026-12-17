@@ -21,6 +21,7 @@ import { SILENT_MS } from '../src/room.ts';
 import { LIVE_V } from '../../app/src/lib/contract/live-protocol.ts';
 import { IslandStore, twice } from '../src/storeObject.ts';
 import { IslandLog } from '../src/logObject.ts';
+import { newUsageCache, USAGE_CACHE, USAGE_TTL_MS } from '../src/cfUsage.ts';
 import { CAPS_SAVE_MS, LogCore, type RelayEvent } from '../src/log.ts';
 import { adminSecret, adminSig, PLACES_OPS, placesSecret } from '../src/sign.ts';
 import { resetLogRoute } from '../src/logRoute.ts';
@@ -785,6 +786,31 @@ describe('IslandLog', () => {
     expect(saves).toHaveBeenCalledTimes(1);
     // written: a new object (after an eviction) reads them back
     expect(new IslandLog(st.state, envOf()).stats().today).toBe(5);
+  });
+
+  it('a failed usage read keeps the own rows since the last good reading (it re-anchored the old figure to now)', async () => {
+    Object.assign(USAGE_CACHE, newUsageCache()); // (the isolate's copy: another test's reading)
+    let fail = false;
+    const reply = () => Response.json({ data: { viewer: { accounts: [{ w: [], r: [], d: [{ sum: { rowsRead: 1_000_000, rowsWritten: 50_000 }, dimensions: { namespaceId: 'x' } }] }] } } });
+    vi.stubGlobal('fetch', () => Promise.resolve(fail ? new Response('no', { status: 502 }) : reply()));
+    try {
+      const l = new IslandLog(fakeState().state, envOf({ CF_ANALYTICS_TOKEN: 't' }));
+      await settle();
+      l.writes();
+      await settle();
+      expect([l.writes().n, l.reads().n]).toEqual([50_000, 1_000_000]);
+      l.meter({ rw: 20_000, rr: 500_000 });
+      // ten minutes on, Cloudflare 502s: cfUsage hands back the day's last good figure (50k / 1M)
+      vi.setSystemTime(NOW + USAGE_TTL_MS + 1);
+      fail = true;
+      l.writes();
+      await settle();
+      expect(l.writes().n).toBeGreaterThanOrEqual(70_000);
+      expect(l.reads().n).toBeGreaterThanOrEqual(1_500_000);
+    } finally {
+      vi.unstubAllGlobals();
+      Object.assign(USAGE_CACHE, newUsageCache());
+    }
   });
 });
 
