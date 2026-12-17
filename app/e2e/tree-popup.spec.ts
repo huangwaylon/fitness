@@ -171,6 +171,35 @@ for (const [f, metric, tree] of [['pear', 'move', 'A'], ['cherry', 'stand', 'B']
   });
 }
 
+test('ごはん shown last, the app put away and back: a goal’s value opens 健康 with ごはん built closed behind it, no error; ごはん there on its tab', async ({ page }) => {
+  // (Food.svelte's reset ran from its closed mount before its LogFlow existed: a TDZ ReferenceError, prod log 12-17, B)
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  await pop(page).locator('[data-tree-pfc=A]').tap();
+  const sheet = page.locator('dialog[open]');
+  await expect(sheet.locator('[data-kenkou-tab=food]')).toHaveAttribute('aria-current', 'page');
+  await expect(sheet.locator('[data-food-sheet] [data-food-summary]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  // (keptSheets lets the closed sheet go on a hide: its next opening builds both tabs' content again)
+  await page.evaluate(() => {
+    let v = false;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (v ? 'visible' : 'hidden') });
+    document.dispatchEvent(new Event('visibilitychange'));
+    v = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  if (!(await pop(page).isVisible())) await tapOn(page, 'goal', 'A');
+  await settle(page);
+  await pop(page).locator('[data-row=pear] .amt').tap();
+  await expect(sheet.locator('[data-kenkou-tab=health]'), errors.join(' | ')).toHaveAttribute('aria-current', 'page');
+  await expect(sheet.locator('[data-metric=move]')).toBeInViewport();
+  await sheet.locator('[data-kenkou-tab=food]').click();
+  await expect(sheet.locator('[data-food-sheet] [data-food-summary]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 /** The three rows on one grid: each row's box, and per row its three items' label and status boxes. */
 async function rows(p: ReturnType<Page['locator']>) {
   return Promise.all(['[data-checks]', '[data-meals]', '[data-tree-pfc]'].map(async (sel) => {

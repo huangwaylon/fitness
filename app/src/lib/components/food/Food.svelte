@@ -182,9 +182,6 @@
     levels.reset();
     credits = false;
   }
-  $effect.pre(() => {
-    if (!open) untrack(reset);
-  });
 
   function setWho(w: Who) {
     if (w === who || !order.includes(w)) return;
@@ -239,6 +236,11 @@
   const rp = new RepeatFlow({
     levels, open: () => open, me: () => me, date: () => date, today: () => today, mine: () => mine, day: () => day, rev: () => catalogRev,
     kept: () => keptRecipes, recipes: () => allRecipes, customs: () => allCustoms, rf, cf
+  });
+  // (after the flows: a pre effect runs as it is made, and ごはん mounted closed behind 健康, a goal's ask on a fresh
+  // sheet, resets at once; above them it met `lf` before its line, a ReferenceError that kept the sheet from opening)
+  $effect.pre(() => {
+    if (!open) untrack(reset);
   });
 
   // ---- 最新の値にする (fresh.ts): my own day's entries (not a いつもの's) whose food has changed since they were logged
