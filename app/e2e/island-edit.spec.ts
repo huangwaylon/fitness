@@ -62,6 +62,30 @@ test('pick up a placed thing, drag it two tiles, ✓; red over the river; 🗑 n
   await expect(page.locator('[data-act="place"]')).toHaveAttribute('aria-disabled', 'true');
 });
 
+test('the other phone puts a piece where mine is held: mine goes red at once, ✓ off (review ISL-05)', async ({ context }) => {
+  const page = await context.newPage();
+  await openEdit(page);
+  await page.locator('[data-tab="furniture"]').click();
+  await page.locator('[data-island-item="park-bench"]').click();
+  await expect.poll(() => ie(page, (e) => e.sel()?.k ?? null)).toBe('park-bench');
+  expect(await ie(page, (e) => e.sel()!.why)).toBeNull();
+  const held = await ie(page, (e) => ({ x: e.sel()!.x, z: e.sel()!.z }));
+  // B, in the same view: their bench on the free tile nearest the middle, the one mine is held over
+  const other = await context.newPage();
+  await other.goto(`editor/${Q}&view=phone&edit&cam=300&as=B`);
+  await expect(other.locator('[data-island-edit]')).toBeVisible();
+  await other.waitForFunction(() => (window as unknown as { __islandEdit?: unknown }).__islandEdit);
+  await other.locator('[data-tab="furniture"]').click();
+  await other.locator('[data-island-item="park-bench"]').click();
+  await expect.poll(() => ie(other, (e) => e.sel()?.k ?? null)).toBe('park-bench');
+  expect(await ie(other, (e) => ({ x: e.sel()!.x, z: e.sel()!.z }))).toEqual(held);
+  await other.locator('[data-act="place"]').click();
+  await expect.poll(() => ie(other, (e) => e.sel())).toBeNull();
+  await page.bringToFront();
+  await expect.poll(() => ie(page, (e) => e.sel()?.why ?? null)).not.toBeNull();
+  await expect(page.locator('[data-act="place"]')).toBeDisabled();
+});
+
 test('the guest arranges the outdoors as a member does: its piece on both members’ islands', async ({ context }) => {
   const a = await context.newPage();
   await a.goto(`${Q}`);

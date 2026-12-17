@@ -14,6 +14,7 @@
   // one in the tray picks up the one there; the visitors' usual spot (spots.ts stageOf) shows as a dashed ring while
   // no plaza is put down, and a mark nobody can stand at now (something put on it) shows red, its reason in the bar.
   //   stage: the island's projection (world ⇄ the host's px) and the model to hide while it's held
+  import { untrack } from 'svelte';
   import Icon from '../ui/Icon.svelte';
   import { isMarker, kindDef, KIND_LIST, type KindDef } from '#lib/layout/catalog.ts';
   import { loadOutdoor, outdoorReady } from '#lib/layout/outdoor.ts';
@@ -388,6 +389,16 @@
       host.removeEventListener('pointercancel', onUp, opt);
       stage.hide?.([]);
     };
+  });
+
+  // another phone's change to the island (a partner's op, layout.attach): the held thing's green or red where it is
+  // now; a piece picked up here that they took away is let go (✓ would put it back)
+  $effect(() => {
+    const cur = store.current;
+    untrack(() => {
+      if (sel?.id && sel.orig && !cur.objects.has(sel.id)) cancel();
+      else if (sel) check();
+    });
   });
 
   $effect(() => {
