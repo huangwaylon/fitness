@@ -1,5 +1,6 @@
 # After the deploy: the drawn smoke, the unit tests' coverage floors and the gate's test times, on
-# the deployed commit, after each green *Deploy UI* push run and on demand (docs/ops/testing.md "CI"). Never holds a
+# the deployed commit, after each green *Deploy UI* push run, dispatched by a dispatched one's deploy (automerge's: a
+# GITHUB_TOKEN run fires no workflow_run) and on demand (docs/ops/testing.md "CI"). Never holds a
 # deploy back, so a failure is red: the next push's. (The Chromium logic tier itself is the gate since 2026-12-10.)
 name: e2e logic full
 
