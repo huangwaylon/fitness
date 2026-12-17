@@ -1,5 +1,6 @@
 # The flake hunt (docs/ops/testing.md "CI"): the logic tier in WebKit, each test several times, retries off; logic
-# mode, as the gate (the VM's software GL isn't the phones' Metal). 2 workers: a 3-core VM. Nightly: its-bot dispatches
+# mode, as the gate (the VM's software GL isn't the phones' Metal). 1 worker, each test 2 times: a test alone on its
+# 3-core, 7 GB VM (two workers starved each other, 12-16: ~49 timeouts of load; r4-hunt). Nightly: its-bot dispatches
 # it at 19:30 UTC (04:30 Tokyo, after the relay's 03:00 batch and places-details' 03:30; its/worker/src/dispatch.ts),
 # the schedule the backstop, skipping itself after a dispatched run in 20 h; and on demand. It gates nothing and stays
 # green: any test failing even once (or the hunt itself broken) opens or comments on the one `flake` issue with the
@@ -14,7 +15,7 @@ on:
     inputs:
       repeat:
         description: Runs of each test
-        default: '3'
+        default: '2'
         required: true
 
 permissions:
@@ -79,7 +80,10 @@ jobs:
   # (120 min: a shard's tests took 30-88 min on GitHub's macOS arm64 VMs, 12-09..12-15, 43 shards: the same ~950 tests,
   # a test's median 2.7-9.5 s by the machine; the slowest job 89.8 min, 12-14's hunt-again (1), under the old 90. The
   # shards are planned by the tests' times now, not Playwright's count (shard 4 had run 72-85 min, the others ~66),
-  # so a shard is ~1/5 of the ~5.5 h; 120 is the slowest VM's ~90 with a third to spare.)
+  # so a shard is ~1/5 of the ~5.5 h. 1 worker × 2 repeats since 12-17, from 2 × 3: one worker ~1.6-1.8× the wall time
+  # of two (r4-hunt), two thirds of the runs: ~1.1-1.2× the old shard, ~75 min from 12-13's 331 job-minutes, ~110 from
+  # 12-16's 483, its slowest night, much of which was the two workers' contention, gone now. Five shards stay: GitHub
+  # runs 5 macOS jobs at once, and a sixth would wait for a second wave into the tier's 22:00.)
   hunt:
     needs: build
     runs-on: macos-latest
@@ -111,16 +115,16 @@ jobs:
       - id: e2e
         continue-on-error: true
         env:
-          REPEAT: ${{ inputs.repeat || '3' }}
+          REPEAT: ${{ inputs.repeat || '2' }}
         run: |
           case "$REPEAT" in ''|*[!0-9]*) echo "::error::repeat is not a number"; exit 1;; esac
           if ! grep -q . shards/${{ matrix.shard }}.txt; then echo "nothing in this shard"; exit 0; fi
-          npx playwright test --project=webkit --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --repeat-each="$REPEAT" --retries=0 --workers=2 --timeout=60000 --grep-invert "@render|@quarantine" --trace=retain-on-first-failure
+          npx playwright test --project=webkit --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --repeat-each="$REPEAT" --retries=0 --workers=1 --timeout=60000 --grep-invert "@render|@quarantine" --trace=retain-on-first-failure
       - name: Report
         if: always()
         env:
           E2E: ${{ steps.e2e.outcome }}
-          REPEAT: ${{ inputs.repeat || '3' }}
+          REPEAT: ${{ inputs.repeat || '2' }}
         run: |
           mkdir -p flake/traces
           # (each failure's trace, its steps' times and the page's state: a one-off read from the run, never guessed)

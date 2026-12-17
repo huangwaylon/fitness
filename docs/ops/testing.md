@@ -36,7 +36,7 @@ Other workflows (none gates a deploy):
 |---|---|---|
 | *e2e logic full* (`e2e-logic-full.yml`) | after a green *Deploy UI* push run; after a dispatched run's deploy, its sha (Kalori's, a redeploy; no `timings`); on demand | `e2e-render` (advisory); `coverage` (`contract/`, `sync/`, `offline/`, `service-worker/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`); `timings` (red: `npm run e2e:timings`) |
 | *e2e WebKit* (`e2e-webkit.yml`) | 07:00 and 19:00 Tokyo (its-bot; the schedule a backstop, skipped after a dispatched tier in 11 h, a "(hunt)" not one), on demand | every logic test in macOS WebKit (5 shards × 2 workers, 60 s a test, one Linux build); a shard the macOS pool never started runs again, twice at most, then is `no_machine`; red → the `Ops: flake: webkit tier` issue |
-| *e2e flake hunt* (`e2e-flake-hunt.yml`) | nightly | WebKit as an iPhone 15, logic tier ×3, no retries, 5 shards planned from `e2e/timings.json` × 2 workers, 120 min a job; failures to the `flake` issue (`scripts/flake-why.ts`); a shard never started runs once more, then `no_machine` |
+| *e2e flake hunt* (`e2e-flake-hunt.yml`) | nightly | WebKit as an iPhone 15, logic tier ×2, no retries, 5 shards planned from `e2e/timings.json` × 1 worker, 120 min a job; failures to the `flake` issue (`scripts/flake-why.ts`); a shard never started runs once more, then `no_machine` |
 
 They follow the deploy: they need real GL, measure the suite (coverage: 3–5.5 min, a 17th runner), read the gate's
 results or repeat its tests; all else that tests shipped code is in the gate.
