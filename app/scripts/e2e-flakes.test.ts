@@ -1,6 +1,6 @@
 // The flaky ledger's tally (scripts/e2e-flakes.ts).
 import { describe, expect, it } from 'vitest';
-import { runnerTrouble, tally, offHistoryCounts } from './e2e-flakes.ts';
+import { runnerTrouble, tally, offHistoryCounts, ownerOf } from './e2e-flakes.ts';
 
 describe('the flaky ledger', () => {
   const entry = (key: string) => ({ key, project: 'chromium', file: `e2e/${key.split(' › ')[0]}`, line: 1, error: 'boom' });
@@ -29,6 +29,12 @@ describe('the flaky ledger', () => {
     const later = tally(flakes, { current: (file, sha) => file !== 'e2e/a.spec.ts' || sha >= 'd' });
     expect(later.quarantined.map((q) => q.key)).toEqual(['b.spec.ts › y']);
     expect(later.all.find((q) => q.key === 'a.spec.ts › x')).toMatchObject({ fixed: 3 });
+  });
+
+  it("a quarantined test's owner: its spec's last commit, never a snapshot of main's squash", () => {
+    expect(ownerOf('a1b2c3d4e 2026-12-17: e2e movement: the outing may stop behind a goal tree')).toBe('a1b2c3d4e 2026-12-17: e2e movement: the outing may stop behind a goal tree');
+    expect(ownerOf('fedfecc1f 2026-12-17: Island Fund, December 2026 to date (snapshot)')).toMatch(/^none after the squash/);
+    expect(ownerOf('')).toBe('');
   });
 
   it("a flake on a commit from before main's squash counts only while its spec is unchanged since (its last change a snapshot)", () => {

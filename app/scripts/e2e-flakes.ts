@@ -76,10 +76,16 @@ export function tally(ledgers: Ledger[], { minShas = MIN_SHAS, max = MAX_QUARANT
   return { all, quarantined: due.slice(0, max), over: due.slice(max), runner };
 }
 
-/** who owns a quarantined test: its spec's last commit (sha, date, subject); '' outside a git checkout */
+/** who owns a quarantined test, from its spec's last commit (`log`: "sha date: subject"): that commit, or, a snapshot
+ *  commit of main's squash (2026-12-17, its subject ends "(snapshot)": the whole month's tree, nobody's change), the
+ *  squash itself; '' for none */
+export const ownerOf = (log: string): string =>
+  /\(snapshot\)$/.test(log) ? 'none after the squash of 2026-12-17 (its spec unchanged since)' : log.slice(0, 100);
+
+/** owner(): '' outside a git checkout */
 function owner(file: string) {
   try {
-    return execFileSync('git', ['log', '-1', '--format=%h %cs: %s', '--', file], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().slice(0, 100);
+    return ownerOf(execFileSync('git', ['log', '-1', '--format=%h %cs: %s', '--', file], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
   } catch {
     return '';
   }
