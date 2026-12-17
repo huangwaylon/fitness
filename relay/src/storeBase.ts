@@ -45,8 +45,9 @@ export interface HeldRow { person: string; date: string; metric: string; value: 
 
 /** The record's shared state and writes (store.ts StoreCore holds one; its parts, storeBooks/storeShop/storeDump, share it). */
 export class StoreBase {
-  /** The record's clock: the last `at` handed out, kept in memory (a write a row cheaper than meta's). At start the
-   *  newest `at` stored (events, metrics, uploads, the ledgers', the money's logs). */
+  /** The record's clock: the last `at` handed out or a snapshot's `now` (store.ts head: a read's time, with no row at it,
+   *  FIN-02), kept in memory (a write a row cheaper than meta's). At start the newest `at` stored (events, metrics,
+   *  uploads, the ledgers', the money's logs). */
   lastAt: number;
   /** The places a corrupt row was skipped this request (each told once). */
   readonly told = new Set<string>();
@@ -276,7 +277,8 @@ export class StoreBase {
     return { n: take.length, more: seqs.length > take.length };
   }
 
-  /** The newest `at` in the record (for a notice after an import), or null. */
+  /** The record's clock (lastAt: at or after its newest row, a read's `now` possibly), for a notice after an import and
+   *  admin counts' `newest`, or null. */
   newestAt(): string | null {
     return this.lastAt ? new Date(this.lastAt).toISOString() : null;
   }

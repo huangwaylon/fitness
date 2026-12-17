@@ -164,7 +164,8 @@ export const LOG_EVENTS = {
   "auth.lost": { src: 'c', f: { from: ['refresh', 'flush', 'ws'], code: 'n' } },
   "sync.fail": { src: 'c', f: { err: LOG_STATUS, cached: 'b', ...AT } },
   "queue.retry": { src: 'c', f: { type: EV_TYPES, err: LOG_STATUS, tries: 'n', n: 'n' } },
-  // why: the record's rule when it named one (`owned`, `reward_paid`, `wallet_short`…: relay/src/store.ts)
+  // why: the record's rule when it named one (`owned`, `reward_paid`, `wallet_short`…: relay/src/store.ts); info when
+  // another phone got there first (sync/queue.ts OTHER_FIRST: a paid reward, the farm's races), else an error
   "queue.drop": { src: 'c', f: { type: EV_TYPES, err: LOG_STATUS, tries: 'n', why: 't' } },
   // an event set aside (the record failed it 30 times, or too large alone) / a batch refused whole, halved
   "queue.poison": { src: 'c', f: { type: EV_TYPES, err: LOG_STATUS, tries: 'n', b: 'n' } },

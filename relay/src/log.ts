@@ -524,8 +524,8 @@ export class LogCore {
     // (over the read budget: the day's scan skipped, its counts -1; `shed` the optional work refused, reads or writes)
     const r = this.reads(), shedNow = r.shed, w = this.writes();
     // (crit6h: the data-integrity events, each alone worth the alert (health.yml): a phone's write thrown away or parked
-    // (queue.drop, queue.poison: their errors; a paid reward's drop is info), a stored row unreadable, a ledger drift,
-    // a job's failure)
+    // (queue.drop, queue.poison: their errors; a drop another phone caused, sync/queue.ts OTHER_FIRST, is info), a stored
+    // row unreadable, a ledger drift, a job's failure)
     const c = r.logsShed ? { e1h: -1, e6h: -1, w6h: -1, u6h: -1, p24: -1, crit6h: -1 } : this.sql.exec<Record<string, number | null>>(
       `SELECT sum(id >= ? AND lvl = 3) AS e1h, sum(id >= ? AND lvl = 3 AND d NOT LIKE '%"leaving":true%') AS e6h, sum(id >= ? AND lvl = 2) AS w6h,
         sum(id >= ? AND ev = 'req' AND d LIKE '%"st":"unavailable"%') AS u6h, sum(src = 'c') AS p24,
