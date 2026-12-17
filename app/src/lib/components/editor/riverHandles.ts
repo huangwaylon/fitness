@@ -50,7 +50,7 @@ export function riverHit(v: View, knots: readonly PlanKnot[], px: number, py: nu
 /** A segment's "+": its middle's tile (where an inserted knot starts). */
 export const plusTile = (a: PlanKnot, b: PlanKnot): [number, number] => [Math.round((a.c + b.c) / 2), Math.round((a.r + b.r) / 2)];
 
-export interface RiverHandles {
+interface RiverHandles {
   knots: readonly PlanKnot[];
   hover: RiverHit | null;
   selected: number | null;

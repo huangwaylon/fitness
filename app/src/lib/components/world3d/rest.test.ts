@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const logged = vi.hoisted(() => [] as [string, Record<string, unknown>][]);
 vi.mock('#lib/sync/log.ts', () => ({ log: (e: string, d: Record<string, unknown>) => void logged.push([e, d]) }));
-import { REST_MS, watchRest, type RestClock } from './rest.ts';
+import { watchRest, type RestClock } from './rest.ts';
+import { REST_MS } from '#lib/ui-state/frameRate.ts';
 import { wakes } from './pace.ts';
 
 /** A clock by hand: timers in order of their time; hides and shows by hand. */

@@ -235,7 +235,7 @@ export function critterBugs(w: World, d: Bugged) {
   });
 
   /** A pill bug (or, in its hours, a centipede) crawls out from under the rock (Care's rock tap). */
-  function fromRock(_x?: number, _y?: number) {
+  function fromRock() {
     if (bugs.length >= MAX_BUGS) return;
     const { hour } = jst(now());
     const id: BugId = oddsAt(BUGS.centipede, 1, hour) > 0 ? 'centipede' : 'pill-bug';

@@ -4,9 +4,7 @@
 import { log } from '#lib/sync/log.ts';
 import { LOG_FULL_WHY } from '#lib/contract/log.ts';
 import { wakes } from './pace.ts';
-
-/** The engine's rest (engine.ts REST_MS: no finger for this long). */
-export const REST_MS = 2000;
+import { REST_MS } from '#lib/ui-state/frameRate.ts';
 /** A second at a time at least, in the island's frames; IDLE_TICK_MS with none drawn; a hide with less than MIN_S of
  *  rest logs nothing. */
 const TICK_MS = 1000, IDLE_TICK_MS = 5000, MIN_S = 3;

@@ -227,7 +227,7 @@
   $effect(() => {
     const m = CareM;
     if (!m) return;
-    const c = untrack(() => m.useCare(w, { enabled, rockBug: (x, z) => critters?.fromRock(x, z) }));
+    const c = untrack(() => m.useCare(w, { enabled, rockBug: () => critters?.fromRock() }));
     care = c;
     return () => {
       c.stop();

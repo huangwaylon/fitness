@@ -56,8 +56,8 @@ const WEED_U = 24, SPROUT_MS = 420, PULL_MS = 650;
  *  first load and calls this once it's in: `stop` with the scene). */
 export function useCare(w: World, o: {
   enabled: () => boolean;
-  /** A bug crawls out from under the rock (the critters; the rock's world x and z). */
-  rockBug?: (x: number, z: number) => void;
+  /** A bug crawls out from under the rock (the critters: at its foot). */
+  rockBug?: () => void;
 }): Care & { stop: () => void } {
   const { enabled } = o;
   let api!: Care;
@@ -157,7 +157,7 @@ export function useCare(w: World, o: {
       if (what === 'sparkle') {
         fx3d('sparkle', ROCK.x + 6, ROCK.y, ROCK.h);
         sceneSfx('glint', at);
-      } else if (what === 'bug') o.rockBug?.(ROCK.x, ROCK.y);
+      } else if (what === 'bug') o.rockBug?.();
     }
 
     // The partner's pulls and rock taps (the shared day's news): their villager turns to it and it plays where it is; the

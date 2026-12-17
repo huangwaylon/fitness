@@ -8,7 +8,7 @@ describe('the rest rate (effects.ts spawn: true asks the island for the full rat
   vi.stubGlobal('document', { baseURI: 'http://localhost/' });
   vi.stubGlobal('window', {});
   const fx = createEffects(new Scene(), () => 0);
-  it("a villager's floating mark is a small in-place move: drawn at the rest's 12 fps, never the full rate", () => {
+  it("a villager's floating mark is a small in-place move: drawn at the rest rate, never the full rate", () => {
     expect(fx.spawn('mark', 0, 0, 10, { v: 'sparkle', ms: 2200 })).toBe(false);
   });
   it('a flourish that travels still asks for the full rate', () => {

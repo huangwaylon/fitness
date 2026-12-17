@@ -663,8 +663,9 @@ export function animateModel(id: string, model: Object3D, seed = 0, kind: Kind =
       // villager of the kind uploads them again on its next frame)
       // (and its skeletons' bone textures: three gives each skinned mesh's skeleton a float texture on the GPU, kept
       // till the skeleton is disposed: ~5 a villager left on the island's renderer at each swap or visitor gone, and
-      // one a museum visit, its curator's). Only its own materials: a worn prop's are shared with the others wearing
-      // it (villagers.ts wearOf), disposed they'd compile again mid-frame.
+      // one a museum visit, its curator's). Only its own materials: a worn prop's and a held tool's are its own copies
+      // (ownProp), let go of by dropProp below; their textures are shared with the others wearing it (villagers.ts
+      // wearOf), disposed they'd upload again mid-frame.
       const res = new Set<Res>(faces.map((f) => f.tex));
       group.traverse((n) => {
         const m = n as SkinnedMesh;

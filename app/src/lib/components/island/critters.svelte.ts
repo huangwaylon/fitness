@@ -431,7 +431,7 @@ export type Critters = {
   fish(px: number, py: number, seen?: Seen): boolean;
   lineOut(): boolean;
   onCritter(px: number, py: number): boolean;
-  fromRock(x?: number, z?: number): void;
+  fromRock(): void;
   fromVillager(): void;
   fromBush(id: string): void;
 };

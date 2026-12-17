@@ -14,7 +14,7 @@ describe('a critter\'s fade (things.ts fadeStep)', () => {
     expect(fadeStep(0.2, 1, 16, true)).toBe(1);
     expect(fadeStep(0.7, 0, 16, true)).toBe(0);
   });
-  it('at the rest rate (12 a second) a fade in takes 8 frames, every step the same', () => {
+  it('at 12 frames a second (a slow phone’s 83 ms each) a fade in takes 8 frames, every step the same', () => {
     let a = 0;
     const steps: number[] = [];
     while (a < 1) steps.push((a = fadeStep(a, 1, 1000 / 12)));

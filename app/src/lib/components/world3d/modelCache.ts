@@ -27,7 +27,7 @@ export function freeModel(root: Object3D, close = false, seen = new Set<object>(
   }
 }
 
-export interface CacheOpts<T> {
+interface CacheOpts<T> {
   /** Let one go (default: a GLTF's scene, freeModel): `close` when evicted, `seen` what's let go of already. */
   free?: (v: T, close: boolean, seen: Set<object>) => void;
   /** Never let go of (a shared stand-in in the models: blank.ts WHITE). */

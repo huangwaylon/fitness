@@ -110,8 +110,8 @@ function hingeOf(root: Object3D): { at: Vector4; flaps: Map<Mesh, boolean> } {
 const SOIL = 'garden/crop-soil';
 const FADE_IN_MS = 600, FADE_OUT_MS = 600;
 const ARRIVALS = 400;
-/** A frame's step of a fade at most (ms): a slow frame never jumps it (a fade is never 0 → 1 in one frame); over the
- *  ambient rate's 83 ms at rest, so a fish's shadow fades in its time there. */
+/** A frame's step of a fade at most (ms): a slow frame never jumps it (a fade is never 0 → 1 in one frame); over a
+ *  slow phone's 83 ms frames (12 a second), so a fish's shadow still fades in its time there. */
 const FADE_STEP_MS = 90;
 /** A critter's opacity after `dt` ms of its fade toward `to` (1 shown, 0 hidden): FADE_IN_MS in, FADE_OUT_MS out, a
  *  frame's step at most FADE_STEP_MS (a long gap goes on smoothly, never jumps); `away` (out of view) at its end at once. */
