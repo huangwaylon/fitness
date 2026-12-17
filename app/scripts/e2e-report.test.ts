@@ -13,7 +13,9 @@ afterEach(() => {
   dirs = [];
 });
 const result = (status: string, message?: string) => ({ status, ...(message ? { error: { message } } : {}) });
-const spec = (title: string, line: number, results: object[]) => ({ title, file: 'a.spec.ts', line, tests: [{ results }] });
+const spec = (title: string, line: number, results: object[], annotations: object[] = []) => ({ title, file: 'a.spec.ts', line, tests: [{ results, annotations }] });
+/** a test skipped by its own condition (test.skip(…) at run time, or test.skip(…) static), as 1.66 writes it */
+const SKIP = [{ type: 'skip', description: 'not on this engine' }];
 /** a report of a.spec.ts's tests, the run's own errors */
 function report(specs: object[], errors: string[] = []) {
   const d = mkdtempSync(join(tmpdir(), 'e2e-report-'));
@@ -29,11 +31,22 @@ const run = (f: string, env: Record<string, string> = {}) => {
 const STOP = ['\u001b[31mTimed out waiting 6600s for the test suite to run\u001b[39m', '\u001b[31mTimed out waiting 6600s for the teardown for test suite to run\u001b[39m'];
 
 describe('e2e-report: a run stopped at its time limit', () => {
-  it('stopped, nothing failed: said with the tests not run, VERDICT 0 (what ran is clean), STOPPED the count', () => {
-    const f = report([spec('quick', 2, [result('passed')]), spec('cut off', 3, [result('skipped')]), spec('never', 4, [])], STOP);
-    expect(run(f).out).toContain("**Stopped at the run's time limit (--global-timeout): 2 tests not run or skipped.**");
+  it('stopped, nothing failed: said with the tests not run (never started, cut off, named; not a self-skipped one), VERDICT 0, STOPPED the count', () => {
+    const f = report([spec('quick', 2, [result('passed')]), spec('cut off', 3, [result('skipped')]), spec('never', 4, []), spec('webkit only', 5, [{ status: 'skipped', annotations: SKIP }], SKIP)], STOP);
+    const out = run(f).out;
+    expect(out).toContain("**Stopped at the run's time limit (--global-timeout): 2 tests not run** (1 never started, 1 cut off).");
+    expect(out).toContain('- cut off at the stop: `e2e/a.spec.ts:3` cut off');
+    expect(out).not.toContain('webkit only');
     expect(run(f, { VERDICT: '1' }).code).toBe(0);
     expect(run(f, { STOPPED: '1' })).toEqual({ code: 0, out: '2' });
+  });
+
+  it("no report (the shard's setup broke): STOPPED prints nothing, exit 0; the summary still says so", () => {
+    const f = join(mkdtempSync(join(tmpdir(), 'e2e-report-')), 'none.json');
+    dirs.push(join(f, '..'));
+    expect(run(f, { STOPPED: '1' })).toEqual({ code: 0, out: '' });
+    expect(run(f).out).toContain('No report');
+    expect(run(f, { VERDICT: '1' }).code).toBe(1);
   });
 
   it('stopped with a test failed: VERDICT 1 (red), the failure listed', () => {

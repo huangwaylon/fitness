@@ -245,8 +245,10 @@ jobs:
           red=0 none=0 nm=0 oot=0 left=0
           unrun=$(.github/scripts/no-machine.sh hunt) || unrun=
           for i in 1 2 3 4 5; do
-            # (a shard stopped at its 110 min: out_of_time, its tests not run summed; 6 shards or a later start)
-            if s=$(cat "flake/flake-$i/stopped" 2>/dev/null); then oot=$((oot + 1)); left=$((left + s)); fi
+            # (a shard stopped at its 110 min: out_of_time, its tests not run summed; 6 shards or a later start. Only a
+            # number counts: anything else in the file is no stop, never the script's end before the issue: I6-01)
+            s=$(cat "flake/flake-$i/stopped" 2>/dev/null) || s=
+            case "$s" in ''|*[!0-9]*) ;; *) oot=$((oot + 1)); left=$((left + s)) ;; esac
             v=$(cat "flake/flake-$i/verdict" 2>/dev/null) || v=
             case "$v" in ok) ;; red) red=$((red + 1)) ;; *) if printf '%s\n' "$unrun" | grep -qx "$i"; then nm=$((nm + 1)); else none=$((none + 1)); fi ;; esac
           done
