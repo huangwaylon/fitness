@@ -206,18 +206,22 @@ describe('お金の管理 (desk): a batch sent', () => {
     expect(s.undoStack).toEqual([]);
   });
 
-  it('refused over a later unsent batch of the same slot: the record’s row (read whole), never the refused batch’s before', async () => {
-    let answer: Reply = { ok: false, error: 'offline' };
-    relay(() => [row(e('a'))], () => answer);
+  it('a batch made over one not yet taken goes after it, in order (its base is that one\'s change): the first still away, the second kept unsent, never posted alone; back, all taken', async () => {
+    let held = e('a'), down = true;
+    relay(() => [row(held)], (c) => down ? { ok: false, error: 'offline' } : {
+      ok: true,
+      // (the record's base check, contract/finance.ts finBaseStale: an edit over anything but the slot as it is, refused)
+      results: (c.body.events as { data: FinEntry; base: FinEntry }[]).map((x) => JSON.stringify(x.base) === JSON.stringify(held) ? ((held = x.data), { ok: true }) : { ok: false, error: 'bad_request', detail: 'stale' })
+    });
     const s = await signedIn();
     await s.load();
-    const first = s.send(edit(e('a'), e('a', { amt: 2 }), 'dk1'));
-    await first;
-    answer = { ok: false, error: 'bad_request' };
-    await s.send(edit(e('a', { amt: 2 }), e('a', { amt: 3 }), 'dk2'));
-    // the record's row and the first, still unsent, over it: never dk2's before (2) put back by hand
-    expect(s.current('fin_e', 'a')?.amt).toBe(2);
-    expect(s.unsent.map((b) => b.id)).toEqual(['dk1']);
+    const posts = () => h.calls.filter((c) => c.action === 'events').map((c) => (c.body.events as { id: string }[]).map((x) => x.id));
+    await s.send(edit(e('a'), e('a', { amt: 2 }), 'dk1'));
+    expect(await s.send(edit(e('a', { amt: 2 }), e('a', { amt: 3 }), 'dk2'))).toMatchObject({ ok: false, refused: false });
+    expect([posts(), s.unsent.map((b) => b.id), s.current('fin_e', 'a')?.amt]).toEqual([[['dk1-0'], ['dk1-0']], ['dk1', 'dk2'], 3]);
+    down = false;
+    expect(await s.send(edit(e('a', { amt: 3 }), e('a', { amt: 4 }), 'dk3'))).toEqual({ ok: true });
+    expect([posts().slice(2), s.unsent, held.amt, s.status]).toEqual([[['dk1-0'], ['dk2-0'], ['dk3-0']], [], 4, 'ready']);
   });
 
   it('the record busy (unavailable) is unsent, not refused', async () => {

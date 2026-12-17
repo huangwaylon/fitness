@@ -173,13 +173,18 @@ export class DeskStore {
     this.#slots = s;
   }
 
+  /** The sends' posts one after another, in the order their batches were made. */
+  #line: Promise<unknown> = Promise.resolve();
+
   /** A batch sent (shown at once); true once the record took all of it. `undoable`: on the ⌘Z stack. */
   async send(sent: Batch, undoable = true): Promise<{ ok: boolean; error?: string }> {
     if (!sent.ops.length) return { ok: true };
     const b = cleanBatch(sent);
     this.#apply(b);
     this.unsent = [...this.unsent, b];
-    const r = await this.#post(b);
+    const turn = this.#line.then(() => this.#postAfter(b));
+    this.#line = turn.catch(() => {});
+    const r = await turn;
     // taken, or unsent (kept to resend): on the ⌘Z stack
     if (undoable && !r.refused) this.undoStack = [...this.undoStack.slice(1 - UNDO_MAX), b];
     if (r.ok || r.refused) this.unsent = this.unsent.filter((x) => x !== b);
@@ -202,6 +207,20 @@ export class DeskStore {
     // the record answered (took it or said no) or was out of reach: the badge says which
     this.away = !out.ok && !out.refused;
     return out;
+  }
+
+  /** `b` posted after the batches before it the record hasn't taken, those first, in order (the same ids again): `b`'s
+   *  base is their change (batches.ts eventsOf), so posted alone it was refused stale, the record still without them,
+   *  and the desk blamed another device. One of them still out of reach: `b` waits unsent too, not posted. */
+  async #postAfter(b: Batch): Promise<{ ok: boolean; refused?: boolean; error?: string }> {
+    for (const x of this.unsent) {
+      if (x === b) break;
+      const r = await this.#post(x);
+      if (!r.ok && !r.refused) return r;
+      this.unsent = this.unsent.filter((y) => y !== x);
+      if (r.refused) await this.refresh(true);
+    }
+    return this.#post(b);
   }
 
   /** 再送: every unsent batch again, in order (the same ids). */

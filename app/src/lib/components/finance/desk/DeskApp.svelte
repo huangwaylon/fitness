@@ -245,6 +245,15 @@
     };
   });
 
+  // the batches the record hasn't taken live in memory only: a reload or a closed tab would drop them unsaid, so the
+  // browser asks first while there are any
+  $effect(() => {
+    if (!store.unsent.length) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', ask);
+    return () => removeEventListener('beforeunload', ask);
+  });
+
   // ---- pairing (no key on this computer, or the guest's) ----
   let code = $state('');
   let pairSession = $state(true);
