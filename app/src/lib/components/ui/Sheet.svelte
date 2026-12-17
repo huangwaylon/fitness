@@ -48,7 +48,7 @@
   // first (a popover's `dismiss` stopEsc, `ondismiss` false). A paper sheet rises in 240 ms and sinks in 200 ms (a
   // 120 ms crossfade with reduced motion); one replacing another (`replaceSheet`, ActionSheet's follow-up) does neither.
   // `verb`: the form's one footer action, a slim bar (48 with its padding) above the keyboard, the verb a normal-size
-  // leaf button at its end (`wide`: the bar's width, a narrow form's), no キャンセル.
+  // leaf button at its end (`wide`: the bar's width, a narrow form's), no キャンセル; a banner at the foot stands over it.
   // A half-filled form in it (`dirty`, or one registered inside it: ui/discard.svelte.ts) makes every close ask first,
   // 「入力した内容を破棄しますか？」 [破棄する] [編集を続ける], in a paper sheet over it; a caller's own ✕ calls `close`.
   // The banner (ToastHost) is the topmost open sheet's; closing, its banner moves to the next host (the sheet under it,
@@ -334,7 +334,7 @@
       {@render children()}
     </div>
     {#if verb}
-      <div class="foot slim" class:wide={verb.wide}>
+      <div class="foot slim" class:wide={verb.wide} data-toast-floor>
         <button type="button" class="btn small" class:danger={verb.danger} aria-disabled={verb.disabled || undefined} data-sfx={verb.sfx ?? 'confirm'}
           {...verb.hook ? hook(verb.hook) : {}} onclick={() => verb.disabled || verb.onclick()}>{verb.label}</button>
       </div>
@@ -423,8 +423,9 @@
   dialog.bare.whole:global([data-kb-open]) > .inner { --kb: 0px; }
   /* A snackbar is up (Toast.svelte): the last row can scroll clear of it… */
   dialog.toasting > .inner { padding-bottom: calc(var(--safe-bottom) + 72px + var(--kb, 0px)); }
-  /* …and a footer's buttons (買う！, 保存) rise above it instead of sitting under it (the bar: 44px, 12px over the bottom) */
-  dialog.toasting > .foot { padding-bottom: calc(var(--pad-bottom) + 12px + 44px + var(--lip-s) + 8px); }
+  /* …and a footer's buttons (買う！) rise above it instead of sitting under it (the bar: 44px, 12px over the bottom); the
+     verb bar stays put, a floor every banner at the foot stands over (Toast.svelte), the plain ones too */
+  dialog.toasting > .foot:not(.slim) { padding-bottom: calc(var(--pad-bottom) + 12px + 44px + var(--lip-s) + 8px); }
   dialog.top.toasting > .inner, dialog.pop.toasting > .inner { padding-bottom: 0; }
   dialog.top.toasting, dialog.pop.toasting { --body-pad: calc(var(--safe-bottom) + 96px + var(--kb, 0px)); }
   /* the info sheets: the app's paper, the column edge to edge (the sheet's header and scroller pad themselves), dense
