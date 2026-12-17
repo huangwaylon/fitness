@@ -52,6 +52,12 @@ export function due(s: ArchiveState, now: number): 'run' | 'done' | 'wait' {
   return 'run';
 }
 
+/** When the next run is wanted (storeObject.ts arm): now when due, a failure's backoff's end, null when this slot is done. */
+export function nextRunAt(s: ArchiveState, now: number): number | null {
+  const d = due(s, now);
+  return d === 'run' ? now : d === 'wait' ? s.lastAt + backoff(s.fails) : null;
+}
+
 /** The dump's text gzipped as it comes (`gzip -d` reads it), and its size before. */
 export async function gzip(pieces: Iterable<string>): Promise<{ bytes: Uint8Array; raw: number }> {
   const cs = new CompressionStream('gzip');
@@ -262,10 +268,6 @@ export function after(s: ArchiveState, r: ArchiveRun, now: number): ArchiveState
   return { ...s, fails: s.fails + 1, lastAt: now };
 }
 
-/** When the alarm should try again after a run, or null (done, or nothing to retry till the cron's next kick). */
-export function retryAt(s: ArchiveState, r: ArchiveRun): number | null {
-  return r.ok || r.st === 'no_token' || r.st === 'no_config' ? null : s.lastAt + backoff(s.fails);
-}
 
 // The bots' state beside the record's dump (docs/decisions.md "The bots' state in the nightly backup"): its-bot's
 // `GET /its/status` (the settings, the bookings, the events, the seen names) and gym-bot's `GET /gym/state` (version 3, or 4/5 while a day has a gym),

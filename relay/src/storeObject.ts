@@ -17,7 +17,7 @@ import { isToken, scrubMsg } from '../../app/src/lib/contract/log.ts';
 import { errData, errName, ROWS_DAY, WRITE_SHED_PCT } from './log.ts';
 import type { ShareMarkIn, ShareMarkOut, ShareReadIn, SharePicAsk, SharePicOut } from './share.ts';
 import type { ShareReadReply, ShareToday } from '../../app/src/lib/contract/share.ts';
-import { after, backoff, BOTS as BOT_NAMES, due, nextSlotAt, NO_STATE, runArchive, runBots, slotOf, type ArchiveRun, type ArchiveState } from './archive.ts';
+import { after, BOTS as BOT_NAMES, due, nextRunAt, nextSlotAt, NO_STATE, runArchive, runBots, slotOf, type ArchiveRun, type ArchiveState } from './archive.ts';
 import { HPH_CURSOR, runHikePhotos } from './hikeBak.ts';
 import { IMG_KINDS, type ImgCursor, type ImgKindName } from './img.ts';
 import { Pusher, PUSH_HOSTS, type PushAnswer, type PushDeps } from './pusher.ts';
@@ -280,8 +280,7 @@ export class IslandStore extends DurableObject<Env> implements StoreRoom {
   private async arm(): Promise<void> {
     const now = Date.now(), auto = this.auto;
     const s = await this.archiveState();
-    const d = auto ? due(s, now) : 'done';
-    const backup = d === 'run' ? now : d === 'wait' ? s.lastAt + backoff(s.fails) : null;
+    const backup = auto ? nextRunAt(s, now) : null;
     let remind: number | null = null;
     try {
       remind = this.pusher.next(now);

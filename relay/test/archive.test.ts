@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Decrypter, generateX25519Identity, identityToRecipient } from 'age-encryption';
 import {
-  after, ARCHIVE_KEEP, assetName, backoff, due, encrypt, gzip, NO_STATE, openDump, retention, retryAt, RETRY_MAX_MS, RETRY_MIN_MS,
+  after, ARCHIVE_KEEP, assetName, backoff, due, encrypt, gzip, NO_STATE, nextRunAt, openDump, retention, RETRY_MAX_MS, RETRY_MIN_MS,
   botAsset, botCount, botDay, runArchive, runBots, slotOf, upload, type ArchiveIO, type ArchiveState, type BotsIO, type GitHub
 } from '../src/archive.ts';
 import { LogCore } from '../src/log.ts';
@@ -27,18 +27,18 @@ describe('the slot and its retries', () => {
     expect(slotOf(T3 + 24 * H - 1)).toBe('2026-11-11');
     expect(assetName('2026-11-11')).toBe('island-record-2026-11-11.json.gz.age');
   });
-  it('done once a slot; a failure waits its backoff (30 min doubling to 6 h); no token is said once a slot', () => {
-    expect(due(NO_STATE, T3)).toBe('run');
+  it('done once a slot; a failure waits its backoff (30 min doubling to 6 h); no token is said once a slot; the next run when it comes', () => {
+    expect([due(NO_STATE, T3), nextRunAt(NO_STATE, T3)]).toEqual(['run', T3]);
     const ok = after(NO_STATE, { ok: true, st: 'ok', slot: slotOf(T3), ms: 1 }, T3);
     expect([due(ok, T3 + H), due(ok, T3 + 23 * H), due(ok, T3 + 24 * H)]).toEqual(['done', 'done', 'run']);
-    expect(retryAt(ok, { ok: true, st: 'ok', slot: '', ms: 0 })).toBe(null);
+    expect(nextRunAt(ok, T3 + H)).toBe(null);
     let s: ArchiveState = NO_STATE;
     const fail = { ok: false, st: 'github', step: 'upload', http: 502, slot: slotOf(T3), ms: 1 };
     const waits: number[] = [];
     let t = T3;
     for (let i = 0; i < 6; i++) {
       s = after(s, fail, t);
-      const at = retryAt(s, fail)!;
+      const at = nextRunAt(s, t)!;
       expect(due(s, at - 1)).toBe('wait');
       expect(due(s, at)).toBe('run');
       waits.push(at - t);
@@ -50,7 +50,7 @@ describe('the slot and its retries', () => {
     s = after(s, { ok: true, st: 'ok', slot: slotOf(t), ms: 1 }, t);
     expect(s.fails).toBe(0);
     const none = after(NO_STATE, { ok: false, st: 'no_token', slot: slotOf(T3), ms: 0 }, T3);
-    expect(retryAt(none, { ok: false, st: 'no_token', slot: '', ms: 0 })).toBe(null);
+    expect(nextRunAt(none, T3)).toBe(null);
     expect([due(none, T3 + H), due(none, T3 + 24 * H)]).toEqual(['done', 'run']);
   });
 });
@@ -231,7 +231,7 @@ describe('a run', () => {
     const r = await runArchive(io({ gh: { fetch: bad.fetch, token: TOKEN, repo: 'o/r', tag: 'dumps' } }));
     expect(r).toMatchObject({ ok: false, st: 'github', step: 'upload', http: 403 });
     expect(JSON.stringify(r)).not.toContain(TOKEN);
-    expect(retryAt(after(NO_STATE, r, t), r)).toBe(t + RETRY_MIN_MS);
+    expect(nextRunAt(after(NO_STATE, r, t), t)).toBe(t + RETRY_MIN_MS);
     const thrown = await runArchive(io({ dump: () => { throw new TypeError('boom'); } }));
     expect(thrown).toMatchObject({ ok: false, st: 'TypeError', step: 'dump' });
   });
@@ -242,7 +242,7 @@ describe('a run', () => {
     const r = await runArchive(io({ gh: { fetch: hang, token: TOKEN, repo: 'o/r', tag: 'dumps' } }));
     spy.mockRestore();
     expect(r).toMatchObject({ ok: false, st: 'TimeoutError', step: 'github' });
-    expect(retryAt(after(NO_STATE, r, t), r)).toBe(t + RETRY_MIN_MS);
+    expect(nextRunAt(after(NO_STATE, r, t), t)).toBe(t + RETRY_MIN_MS);
   });
 });
 
