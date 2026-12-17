@@ -10,9 +10,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { ktx2Plugin } from './ktx2.ts';
 import { fetchBytes } from './fetchBytes.ts';
 import { swallowed } from '#lib/quiet.ts';
+import { isWebKit } from '#lib/standalone.ts';
 
-/** WebKit's Safari (GLTFLoader's own test): not Chrome's or Android's. */
-const WEBKIT = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+const WEBKIT = isWebKit();
 
 /** `loader`'s models' images as plain <img>s on WebKit (a no-op elsewhere). */
 function plainImages(loader: GLTFLoader): GLTFLoader {

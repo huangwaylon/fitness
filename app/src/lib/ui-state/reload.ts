@@ -10,6 +10,7 @@
 import { version } from '$app/env';
 import { leavingNow, log, markLeaving, persistLog } from '#lib/sync/logLite.ts';
 import { quiet } from '#lib/quiet.ts';
+import { isWebKit } from '#lib/standalone.ts';
 import { toasts } from './toast.svelte.ts';
 import { t } from '#lib/i18n/index.ts';
 import { SESSION, sessionKV } from '#lib/sync/storage.ts';
@@ -46,7 +47,7 @@ export async function reloadOnRepeat(tries: number, o: { module?: boolean; deplo
 
 /** Whether this engine keeps a failed import() for the page's life (WebKit: Safari and every iOS browser): there an
  *  import asked again in place fails the same, and only a reload asks again (reloadOnRepeat). */
-export const keepsFailedImports = (): boolean => /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+export const keepsFailedImports = isWebKit;
 
 /** A chunk a tap asked for didn't load (a sheet's: Lazy's `floating`, lazySheet): on a repeat online the page reloaded
  *  into a newer build (reloadOnRepeat), else the island's banner with もう一度 (`retry`), offline's or a failure's.
