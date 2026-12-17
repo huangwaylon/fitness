@@ -85,6 +85,9 @@ test("a clothes wardrobe opens すがた (the guest's own too); a fridge is stil
     await tapPiece(a, fridge, touch);
     await expect(balloon(a)).toContainText(/ひんやり|ジュース|アイス/);
     expect(await te(a, (t) => t.dressing())).toBe(false);
+    // (the fridge's door swung shut first: open, it stands in front of part of the wardrobe, and a tap point taken
+    // while it swings went to the fridge by the time the click landed, a second peek, no すがた: chromium gate 12-16)
+    await expect.poll(() => evalArg(a, (t, id) => t.reaction(id), fridge.id)).toBeNull();
     await tapPiece(a, wardrobe, touch);
     await expect(sheet(a).locator(`[data-look-page="${as}"]`)).toBeVisible({ timeout: 8000 });
     const close = sheet(a).locator('.titlebar .close');
