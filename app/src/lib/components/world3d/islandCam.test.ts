@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
-import { FOV, LIFT_BLUR, VIEW_W, ZOOM, backAt, backFor, dropPivot, endZooms, endsAt, fitZoomEnds, liftProfile, pitchAt, pose, stretchZoom, zoomOutOf } from './islandCam.ts';
+import { FOV, LIFT_BLUR, VIEW_W, ZOOM, backAt, backFor, dropPivot, endZooms, endsAt, fitEndsOn, fitZoomEnds, liftProfile, pitchAt, pose, stretchZoom, zoomOutOf } from './islandCam.ts';
 import { bendPoint } from './bend.ts';
 import { RECORD_ROWS, tieredLayout } from './tiered.cases.ts';
 import { defaultLayout, extentOf } from '#lib/layout/model.ts';
@@ -123,5 +123,27 @@ describe('islandCam: the scroll’s ends at every zoom', () => {
     expect(endsAt(e, 2.1).max).toBeCloseTo(1300, 6);
     expect(endsAt(e, 4)).toEqual({ min: 40, max: 1500 });
     expect(endsAt([{ k: 1, min: 5, max: 9 }], 2)).toEqual({ min: 5, max: 9 });
+  });
+});
+
+describe('fitEndsOn (Island3D fitEnds: a new layout, a resize)', () => {
+  it('puts the view back as it was, its x too: zoomed in and panned sideways, not back to the middle (review ISL-04)', () => {
+    // a camera whose x has room only zoomed in past the default (engine.ts xRoom, clampX); the screen y linear in camZ
+    const MID = 195;
+    const s = { camZ: 900, zoom: 2.2, camX: MID + 60 };
+    const cam = {
+      view: () => ({ ...s }),
+      setLimits: () => {},
+      go(z: number, k?: number, _free?: boolean, x?: number) {
+        if (k) s.zoom = k;
+        s.camZ = z;
+        const room = Math.max(0, (s.zoom - ZOOM.def) * 80);
+        s.camX = Math.max(MID - room, Math.min(MID + room, x ?? s.camX));
+      },
+      at: (_x: number, z: number, lift: number) => ({ sy: 420 + (s.camZ - z) * 0.5 - lift * 0.3 }),
+      zoomRange: () => ({ min: 0.79 })
+    };
+    fitEndsOn(cam, { midX: MID, shore: 0, canopy: [180, 200, 120], home: [200, 300, 90], edge: [195, 1400, 120], hud: 90, H: 844 }, -400, 2100);
+    expect(s).toEqual({ camZ: 900, zoom: 2.2, camX: MID + 60 });
   });
 });

@@ -33,7 +33,7 @@
   import { ambient3, echoes3, onFx3, poses3 } from '../island/to3d.svelte.ts';
   import PLACES from '#lib/world/models.json' with { type: 'json' };
   import { createIsland, islandRenderer, type At, type Island3 } from './engine.ts';
-  import { endZooms, fitZoomEnds } from './islandCam.ts';
+  import { fitEndsOn } from './islandCam.ts';
   import { keyModel, modelBounds } from './models3d.ts';
   import { attachGestures } from './gestures.ts';
   import { gymPose, idlePose, motionPose, pullLift } from './motion3d.ts';
@@ -816,7 +816,7 @@
    *  back of the island too"; zoomed in, "I can't scroll to the very back to see the trees"), at the default and wider
    *  also the goal tree's canopy clear of the HUD and ウェイ's home's door half way down. */
   function fitEnds(e: Island3) {
-    const v = e.view(), H = canvas?.clientHeight ?? 0;
+    const H = canvas?.clientHeight ?? 0;
     if (!H) return;
     const hud = Math.max(0, (document.querySelector('.ribbon-wrap')?.getBoundingClientRect().bottom ?? 0) - scene.getBoundingClientRect().top);
     const x = extentOf(sceneLayout()), midX = midXOf(x.land), lo = x.shore - 400, hi = Math.max(x.land.z1, x.home[1]) + 700;
@@ -824,11 +824,7 @@
     const ez = x.land.z1 - TILE / 2;
     let ex = midX;
     for (let cx = x.land.x0 + TILE / 2; cx < x.land.x1; cx += TILE) if (heightOf(cx, ez) > heightOf(ex, ez)) ex = cx;
-    e.setLimits([{ k: 1, min: lo, max: hi }]);
-    const marks = { midX, shore: x.shore, canopy: [GOAL_TREES.A[0], GOAL_TREES.A[1], TREE_H], home: [x.home[0], x.home[1], CAMPSITE.h], edge: [ex, ez, TREE_H], hud, H } as const;
-    const sy = (cz: number, k: number, px: number, pz: number, lift: number) => (e.go(cz, k), e.at(px, pz, lift).sy);
-    e.setLimits(fitZoomEnds(sy, marks, endZooms(e.zoomRange().min), lo, hi));
-    e.go(v.camZ, v.zoom);
+    fitEndsOn(e, { midX, shore: x.shore, canopy: [GOAL_TREES.A[0], GOAL_TREES.A[1], TREE_H], home: [x.home[0], x.home[1], CAMPSITE.h], edge: [ex, ez, TREE_H], hud, H }, lo, hi);
   }
 
   /** The launch's clock (boot.ts: the page's first mount only), the mount's timed (that, or the first return's), and

@@ -117,6 +117,25 @@ export function fitZoomEnds(sy: (camZ: number, k: number, x: number, z: number, 
     return { k, min, max: Math.max(min, max) };
   });
 }
+/** What fitting the ends asks of the island's camera (engine.ts Island3). */
+interface EndCam {
+  view(): { camZ: number; zoom: number; camX: number };
+  setLimits(ends: readonly ZoomEnds[]): void;
+  go(z: number, k?: number, free?: boolean, x?: number): void;
+  at(x: number, z: number, lift: number): { sy: number };
+  zoomRange(): { min: number };
+}
+/** The camera's ends for this screen (fitZoomEnds, measured through the camera's own projection: the pivot put at each
+ *  zoom of endZooms), searched within lo … hi; then the view as it was (a fling under way stops). */
+export function fitEndsOn(e: EndCam, m: EndMarks, lo: number, hi: number): void {
+  const v = e.view();
+  e.setLimits([{ k: 1, min: lo, max: hi }]);
+  const sy = (cz: number, k: number, px: number, pz: number, lift: number) => (e.go(cz, k), e.at(px, pz, lift).sy);
+  e.setLimits(fitZoomEnds(sy, m, endZooms(e.zoomRange().min), lo, hi));
+  // (its x too: measured at the widest zooms, where there's no room sideways, it was centred; a partner's edit in
+  // /editor moved my view to the middle: memory no-island-autoscroll)
+  e.go(v.camZ, v.zoom, false, v.camX);
+}
 /** How far below the screen's middle the pivot sits (a share of the height). */
 export const PIVOT_DROP = 0.16;
 /** The haze's start and end, as shares of the horizon's view depth: only what stands by the horizon fades a little. */
