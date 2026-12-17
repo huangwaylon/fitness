@@ -7,7 +7,8 @@ import type { Live } from '#lib/sync/live.ts';
 import type { Who } from '#lib/types.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { log } from '#lib/sync/log.ts';
-import { reloadOnRepeat } from '#lib/ui-state/reload.ts';
+import { keepsFailedImports, reloadOnRepeat } from '#lib/ui-state/reload.ts';
+import { chunkUnreachable } from '#lib/ui-state/lazySheet.svelte.ts';
 import { roomRelay } from '#lib/components/rooms/roomRelay.ts';
 import { hook } from '#lib/world/devHooks.ts';
 import { forceMini } from './mini/offer.ts';
@@ -38,7 +39,7 @@ class Online {
   here = $state.raw<Who[]>([]);
   view = $state.raw<(SgView & { who: Who }) | null>(null);
   /** The game's words, lines and mini-games' data (content.ts), once asked for (needContent) and in; `contentFailed`:
-   *  the last ask failed (the play screen's もう一度; the relay back asks again). */
+   *  the last ask failed (the play screen's もう一度; the relay back asks again, listen). */
   content = $state.raw<Content | null>(null);
   contentFailed = $state(false);
 }
@@ -138,17 +139,24 @@ function unsend(i: Intent, why: 'refused' | 'drop'): void {
 // the one fold of the online game (online.ts folder: kept up move by move), with the content it needs
 let fold: ReturnType<typeof import('./online.ts').folder> | null = null;
 let asking = false;
+/** The last failure is one this engine keeps for the page's life (reload.ts keepsFailedImports: WebKit): the relay back
+ *  doesn't ask again (it would fail at once, a `sg.fail` each time), only the play screen's もう一度, which reloads. */
+let kept = false;
 /** The rules and the content asked for (once in, kept). After a failure only from the play screen (`tries`: its asks
  *  before this one, 0 its opening's, then each もう一度's) or the relay back (listen): never again on each model change,
  *  offline. Each failure logged (`sg.fail`); a もう一度's online reloads the page (reloadOnRepeat, a module: WebKit keeps
- *  a failed import of the `sg` chunks for the page's life, so asking again fails the same till a reload). */
+ *  a failed import of the `sg` chunks for the page's life, so asking again fails the same till a reload). Offline with
+ *  no service worker to serve them (lazySheet chunkUnreachable): not asked, so nothing failed is kept for the relay
+ *  back's ask. */
 export function needContent(tries?: number): void {
   if (online.content || asking || (online.contentFailed && tries === undefined)) return;
+  if (chunkUnreachable()) return void (online.contentFailed = true);
   asking = true;
   online.contentFailed = false;
   Promise.all([import('./online.ts'), import('./content.ts').then((c) => c.loadContent())])
     .then(([o, c]) => ((fold ??= o.folder()), (online.content = c)), () => {
       online.contentFailed = true;
+      kept = keepsFailedImports();
       const on = navigator.onLine;
       log('sg.fail', { what: 'content', on, ...(tries !== undefined && { retry: tries }) }, on ? 2 : 1);
       if (tries) void reloadOnRepeat(tries, { module: true });
@@ -204,9 +212,11 @@ export function listen(eager = false): void {
   relay?.sgAt?.(() => (online.cur.g ? { g: online.cur.g, n: online.cur.log.length } : null));
   let here = new Set<Who>();
   relay?.onStatus((st) => {
+    const back = st.connected && !online.connected;
     online.connected = st.connected;
-    // (the relay back: the content asked for again where it failed, the play screen's LoadError then in, or failed again)
-    if (st.connected && online.contentFailed) needContent(0);
+    // (the relay back, once per reconnect, never on a presence or a page's ver: the content asked for again where it
+    // failed, the play screen's LoadError then in, or failed again; not where the failure is kept, WebKit's)
+    if (back && online.contentFailed && !kept) needContent(0);
     // someone just here (or me back): my turn's view again, whole (the frames go only on change)
     const now = new Set(st.connected ? st.here : []);
     if ([...now].some((w) => !here.has(w))) flushView(true);

@@ -44,6 +44,10 @@ export async function reloadOnRepeat(tries: number, o: { module?: boolean; deplo
   return !!o.module && !leavingNow() && navigator.onLine && safeReload(Date.now(), 'chunk');
 }
 
+/** Whether this engine keeps a failed import() for the page's life (WebKit: Safari and every iOS browser): there an
+ *  import asked again in place fails the same, and only a reload asks again (reloadOnRepeat). */
+export const keepsFailedImports = (): boolean => /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+
 /** A chunk a tap asked for didn't load (a sheet's: Lazy's `floating`, lazySheet): on a repeat online the page reloaded
  *  into a newer build (reloadOnRepeat), else the island's banner with もう一度 (`retry`), offline's or a failure's.
  *  Whether it reloaded. */
