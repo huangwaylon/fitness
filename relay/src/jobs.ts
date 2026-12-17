@@ -6,7 +6,8 @@
 //   the cron's tick, and by a phone's read finding it older than EXT_STALE_MS (in the background: the answer is the
 //   copy), one refresh at a time. GitHub is never asked per request. Its token: the shared GitHub App's, narrowed to
 //   `actions: read` on fitness. Each workflow's days are counted once per run (`seen`: the newest run counted, none
-//   after one still under way), so the 14 days outlive the page of runs read.
+//   after one still under way), so the 14 days outlive the page of runs read. The WebKit tier and the hunt are judged
+//   by their `file` job (VERDICT_JOB), read once a failed run (`v`).
 // - Logged: nothing (a refresh's failure is the copy's `err`, shown on the page).
 // - `usage`: the account's Cloudflare free-tier use (cfUsage.ts), joined to the answer, not kept.
 import { DAY_MS, localDateAt } from '../../app/src/lib/contract/tokyo.ts';
@@ -17,6 +18,8 @@ import { isNum, isRec } from '../../app/src/lib/contract/guards.ts';
 
 /** A job's history: its last runs (newest first) and its days' [ok, fail]. */
 export interface Ring { r: JobRun[]; d: JobDay[] }
+/** A GitHub row's: the newest run counted (`seen`); a failed run's verdict job's conclusion by run id (`v`, VERDICT_JOB). */
+export type WfRing = Ring & { seen?: number; v?: Record<string, string> };
 const EMPTY: Ring = { r: [], d: [] };
 /** The tick's key: the cron's own tick, the weather, the places' categories. */
 export type TickRings = Partial<Record<'tick' | 'wx' | 'places', Ring>>;
@@ -25,7 +28,7 @@ export interface Ext {
   at: number | null;
   by: 'app' | null;
   err: string | null;
-  rows: Partial<Record<JobId, Ring & { seen?: number }>>;
+  rows: Partial<Record<JobId, WfRing>>;
   alerts: JobAlert[];
 }
 export const NO_EXT: Ext = { at: null, by: null, err: null, rows: {}, alerts: [] };
@@ -49,6 +52,10 @@ const STUCK_MS = 6 * 60 * 60_000;
 /** A run's states before it started (GitHub's): only such a run, past STUCK_MS, is stuck; one in progress always holds the
  *  count (a long one, kalori-scrape's shards, may run past 6 h). */
 const NOT_STARTED = new Set(['queued', 'waiting', 'pending', 'requested']);
+/** The workflows judged by a job of theirs, not the run's conclusion: a shard GitHub's macOS pool never gave a machine is a
+ *  job cancelled with no step, and fails the run though a retry ran the shard and `file` (the tier's verdict) is green
+ *  (12-16 22:00, 49915498859). A failed run's jobs are read once; that job's conclusion stands for the run's. */
+const VERDICT_JOB: Partial<Record<JobId, string>> = { 'e2e-webkit': 'file', 'e2e-flake-hunt': 'file' };
 
 const counted = (st: RunSt): [number, number] => (st === 'ok' ? [1, 0] : st === 'fail' || st === 'warn' ? [0, 1] : [0, 0]);
 
@@ -96,23 +103,25 @@ interface GhRun { id: number; status: string; conclusion: string | null; event: 
 const BY: Record<string, RunBy> = { schedule: 's', workflow_dispatch: 'd', push: 'p', workflow_run: 'r' };
 const FAIL = new Set(['failure', 'timed_out', 'startup_failure', 'action_required']);
 
-/** A GitHub run as a job's run. */
-function ghRun(g: GhRun): JobRun {
+/** A GitHub run as a job's run; `verdict`: its verdict job's conclusion (VERDICT_JOB), when that job passed or failed. */
+function ghRun(g: GhRun, verdict?: string): JobRun {
   const t = Date.parse(g.run_started_at ?? g.created_at);
   const by = BY[g.event] ?? 'm';
   if (g.status !== 'completed') return { t, st: 'run', by, id: g.id };
-  const st: RunSt = g.conclusion === 'success' ? 'ok' : FAIL.has(g.conclusion ?? '') ? 'fail' : 'idle';
+  const end = g.conclusion === 'failure' && (verdict === 'success' || verdict === 'failure') ? verdict : g.conclusion;
+  const st: RunSt = end === 'success' ? 'ok' : FAIL.has(end ?? '') ? 'fail' : 'idle';
   const ms = Date.parse(g.updated_at) - t;
-  return { t, st, ...(ms >= 0 ? { ms } : {}), ...(st === 'ok' ? {} : { c: g.conclusion ?? 'none' }), by, id: g.id };
+  return { t, st, ...(ms >= 0 ? { ms } : {}), ...(st === 'ok' ? {} : { c: end ?? 'none' }), by, id: g.id };
 }
 
 const ghRuns = (x: unknown): GhRun[] => (isRec(x) && Array.isArray(x.workflow_runs) ? x.workflow_runs.filter((r): r is GhRun => isRec(r) && isNum(r.id) && typeof r.created_at === 'string' && typeof r.updated_at === 'string') : []);
 
-/** A workflow's row from its page of runs (newest first; the skipped dropped): the runs, and each run counted in its day once (`seen`). */
-export function wfRow(old: (Ring & { seen?: number }) | undefined, all: readonly GhRun[], now: number): Ring & { seen?: number } {
+/** A workflow's row from its page of runs (newest first; the skipped dropped): the runs, and each run counted in its day
+ *  once (`seen`); `v`: verdicts by run id (verdicts()), kept for the runs on the page. */
+export function wfRow(old: WfRing | undefined, all: readonly GhRun[], now: number, v?: Record<string, string>): WfRing {
   // (a run whose jobs were all skipped, e2e logic full's for a gate that doesn't qualify, isn't one)
   const page = all.filter((g) => g.conclusion !== 'skipped');
-  const runs = page.map(ghRun);
+  const runs = page.map((g) => ghRun(g, v?.[g.id]));
   let d = old?.d ?? [], seen = old?.seen;
   // (oldest first; none past one still under way: it is counted once it ends. One never started past STUCK_MS, GitHub's
   // stuck queued run, no longer holds the count: its outcome, if it ever ends, goes uncounted)
@@ -126,7 +135,7 @@ export function wfRow(old: (Ring & { seen?: number }) | undefined, all: readonly
     if (ok || fail) d = addDay(d, localDateAt(r.t), ok, fail, now);
     seen = g.id;
   }
-  return { r: runs.slice(0, RUNS_KEPT), d: trimDays([...d], now), ...(seen !== undefined ? { seen } : {}) };
+  return { r: runs.slice(0, RUNS_KEPT), d: trimDays([...d], now), ...(seen !== undefined ? { seen } : {}), ...(v ? { v } : {}) };
 }
 
 /** its-bot's dispatches: a cell per :15/:45 slot the pages cover, ok when a workflow_dispatch of a health workflow was
@@ -209,6 +218,25 @@ export interface ExtDeps {
 
 const ghGet = (d: ExtDeps, path: string) => ghFetch(d.fetch, d.token!, path);
 
+/** A VERDICT_JOB workflow's failed runs on its page: their verdict job's conclusion (`none`: no such job), the ones known
+ *  (`old`) not read again; one GitHub refusing is left out (the run's own conclusion; asked again next time). */
+async function verdicts(d: ExtDeps, job: string, page: readonly GhRun[], old: Record<string, string> = {}, errs: string[]): Promise<Record<string, string>> {
+  const v: Record<string, string> = {};
+  await Promise.all(page.filter((g) => g.status === 'completed' && g.conclusion === 'failure').map(async (g) => {
+    if (old[g.id] !== undefined) return void (v[g.id] = old[g.id]);
+    try {
+      const res = await ghGet(d, `/actions/runs/${g.id}/jobs?filter=latest&per_page=100`);
+      if (!res.ok) return void errs.push(`gh_${res.status}`);
+      const x: unknown = await res.json();
+      const j = isRec(x) && Array.isArray(x.jobs) ? x.jobs.find((j) => isRec(j) && j.name === job) : undefined;
+      v[g.id] = isRec(j) && typeof j.conclusion === 'string' ? j.conclusion : 'none';
+    } catch {
+      errs.push('gh_fetch');
+    }
+  }));
+  return v;
+}
+
 /** The copy read again: each workflow's runs, the dispatches, the alerts, the gym's checks. A part that fails keeps its
  *  old rows; the first failure's code is `err` (`no_token`, `gh_<status>`, `gh_fetch`, `gym_<status>`). Never throws. */
 export async function refreshExt(old: Ext, d: ExtDeps): Promise<Ext> {
@@ -226,7 +254,10 @@ export async function refreshExt(old: Ext, d: ExtDeps): Promise<Ext> {
         errs.push('gh_fetch');
       }
     }));
-    for (const wf of WORKFLOWS) if (pages[wf]) rows[wf] = wfRow(old.rows[wf], pages[wf], d.now);
+    await Promise.all(WORKFLOWS.map(async (wf) => {
+      const page = pages[wf], job = VERDICT_JOB[wf];
+      if (page) rows[wf] = wfRow(old.rows[wf], page, d.now, job ? await verdicts(d, job, page, old.rows[wf]?.v, errs) : undefined);
+    }));
     if (DISPATCHED.every((wf) => pages[wf])) rows.dispatch = dispatchRow(old.rows.dispatch, DISPATCHED.map((wf) => pages[wf]!), d.now);
   }
   let alerts = old.alerts;

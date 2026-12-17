@@ -100,6 +100,37 @@ describe('GitHub', () => {
     expect(again.d).toEqual([['2026-11-24', 1, 2]]);
   });
 
+  it('the WebKit tier and the hunt: a failed run reads its `file` job’s verdict, once (a shard GitHub never gave a machine fails the run, a retry recovering it)', async () => {
+    // (12-16 22:00, 49915498859: e2e (1) and (5) cancelled with no step, e2e-again ran both, `file` green, the run failure)
+    const page = { workflow_runs: [gh(52, 1 * H, { conclusion: 'failure' }), gh(51, 13 * H, { conclusion: 'failure' }), gh(50, 25 * H)] };
+    const jobs: Record<string, unknown> = {
+      52: { jobs: [{ name: 'e2e (1)', conclusion: 'cancelled' }, { name: 'e2e-again (1)', conclusion: 'success' }, { name: 'file', conclusion: 'success' }] },
+      51: { jobs: [{ name: 'file', conclusion: 'failure' }] }
+    };
+    const calls: string[] = [];
+    const f = (async (u: string) => {
+      const url = String(u);
+      calls.push(url);
+      const run = url.match(/\/actions\/runs\/(\d+)\/jobs\?/)?.[1];
+      if (run) return Response.json(jobs[run]);
+      if (url.includes('/issues')) return Response.json([]);
+      return Response.json(/\/(e2e-webkit|e2e-flake-hunt|pages)\.yml\//.test(url) ? page : { workflow_runs: [] });
+    }) as unknown as typeof fetch;
+    const read = () => calls.filter((u) => /\/actions\/runs\/\d+\/jobs/.test(u));
+    const a = await refreshExt(NO_EXT, { now: NOW, fetch: f, token: 'ghs_test' });
+    for (const id of ['e2e-webkit', 'e2e-flake-hunt'] as const) {
+      expect(a.rows[id]!.r.map((r) => [r.id, r.st, r.c])).toEqual([[52, 'ok', undefined], [51, 'fail', 'failure'], [50, 'ok', undefined]]);
+      expect(a.rows[id]!.d).toEqual([['2026-11-23', 1, 1], ['2026-11-24', 1, 0]]);
+    }
+    // (a workflow without a verdict job: its run's conclusion, no jobs read)
+    expect(a.rows.pages!.r[0]).toMatchObject({ id: 52, st: 'fail' });
+    expect(read().sort()).toEqual([51, 51, 52, 52].map((r) => expect.stringContaining(`/actions/runs/${r}/jobs?`)));
+    calls.length = 0;
+    const b = await refreshExt(a, { now: NOW + 5 * MIN, fetch: f, token: 'ghs_test' });
+    expect(read()).toEqual([]);
+    expect(b.rows['e2e-webkit']!.r[0]).toMatchObject({ id: 52, st: 'ok' });
+  });
+
   it('the alert issues: open ones with an alert label or an Ops: title, no pull requests', () => {
     const at = iso(NOW - H);
     expect(alertsOf([
