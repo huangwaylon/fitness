@@ -127,5 +127,7 @@ A lower layer never imports what draws or runs above it; the shell (`routes/AppS
   behaviour; never a retold spec or flow.
 - A doc comment states the contract (inputs, units, what null means, invariants), not what the code plainly does.
 - No history: no review dates, "the old app's", "ported from" or "retired" unless the line exists only for
-  compatibility; git holds the story, docs the decisions.
+  compatibility: a why that matters is stated in the line itself, docs hold the decisions (git keeps the months before
+  main's squash as one snapshot each; a 7–9-hex id in an older comment is such a commit, served at
+  github.com/waymu/fitness/commit/<id>, not by a clone).
 - A parenthesised aside only for a non-obvious why (a WebKit quirk, a budget), one line.

@@ -60,7 +60,7 @@ The target is iPhone 15 and 16 Safari, judged on the iOS Simulator and the phone
   `swi`, `chunkEnd`, `idb` the record cache's early read; `perf.sheet`; `app.show`). Compare like with like:
   relaunches whose build check was fresh (`shell` `skip`) run warm; a p95 of 20 launches is the slowest. The `idb`
   read's size isn't its cost (9k rows add ~5 ms over 3 to `data` on a Mac's WebKit): no cache format change pays.
-- **Sheets**: perf-sheets.ts at the `probes` git tag. **The relay**: `npm run latency` (~20 ms from Tokyo), `npm run
+- **Sheets**: `perf.sheet` in the phones' report (above). **The relay**: `npm run latency` (~20 ms from Tokyo), `npm run
   smoke`. The record's size: [backend](../backend.md#the-record) "Snapshot size".
 - **Launch at scale** (on demand, never asserts): `LAUNCH_SCALE=1 SCALE=3 ZZ_OUT=/tmp/x.jsonl npx playwright test
   zz-scale-probe --project webkit --workers 1`: a first launch and good/LTE/lie-fi relaunches on a record SCALE× the

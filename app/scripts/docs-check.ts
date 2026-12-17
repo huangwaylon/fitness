@@ -5,7 +5,7 @@
 //     §N / §Name is in it; so does a doc's `[x](y.md) "Heading"` and bare `y.md "Heading"`, and a `design/….md` named;
 //   - every doc keeps to its size budget (BUDGET_KB; README + docs/ together TOTAL_KB, a warning past TOTAL_SOFT_KB): a doc grows only on purpose;
 //   - every cron (relay, gym, its/worker wrangler.toml; the workflows' schedules) is in docs/ops/runbook.md §0's table.
-//   It also warns (never fails) on what bloats a doc: a date or "the user" (history is git's, a rule needs neither) and
+//   It also warns (never fails) on what bloats a doc: a date or "the user" (a rule needs neither, nor its history) and
 //   a line over LONG characters. Every tracked .md is checked (README.md, docs/, app/content, app/design, app/scripts).
 //   node scripts/docs-check.ts   (from app/; prints each broken pointer and warning, exits 1 if anything is broken)
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -145,8 +145,8 @@ const DEFAULT_KB = 24, TOTAL_SOFT_KB = 250, TOTAL_KB = 300;
 /** A line longer than this (characters) is a warning: wrap prose at ~120. */
 export const LONG = 400;
 
-/** What bloats a doc (warnings, never a failure): a date or "the user" outside a fence (history belongs in git, a rule
- *  needs neither), a line over LONG characters. */
+/** What bloats a doc (warnings, never a failure): a date or "the user" outside a fence (a rule needs neither, nor its
+ *  history), a line over LONG characters. */
 export function lint(file: string, md: string): Problem[] {
   const out: Problem[] = [];
   let fence = false;
@@ -155,7 +155,7 @@ export function lint(file: string, md: string): Problem[] {
     if (fence) return;
     const at = (msg: string) => out.push({ file, line: i + 1, msg });
     const date = /\b20\d\d-\d\d-\d\d\b/.exec(line.replace(/`[^`]*`/g, ''));
-    if (date) at(`a date (${date[0]}): history belongs in git`);
+    if (date) at(`a date (${date[0]}): state the rule, not its history`);
     if (/\bthe user\b/i.test(line)) at('"the user": say the rule, not who asked');
     const n = [...line].length;
     if (n > LONG) at(`a line of ${n} characters (wrap at ~120)`);

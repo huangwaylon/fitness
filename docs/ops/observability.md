@@ -86,7 +86,9 @@ both itself).
 - the oldest event > 32 days; no backup or nightly in 30 h (`backupH`, `nightlyH`); the places list unpulled 3 h
   (`placesH`);
 - the money check drifted (`finDrift`); the friends' daily budget reached (`shareFull`);
-- the relay, record or site down.
+- the relay, record or site down;
+- the friends' site unpublished 3 days (`umeway_publish_stale`, [runbook §14](runbook.md#14-the-friends-site)): the
+  issue only, the run stays green.
 
 A green run closes it. Token: `openssl rand -hex 32` → `npx wrangler secret put HEALTH_TOKEN` (and `--env test`),
 `gh secret set HEALTH_TOKEN`.

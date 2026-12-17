@@ -46,10 +46,11 @@ npm run verify     # every CI check but e2e
 
 **Secrets** (names only; never in this public repo):
 - Relay (`npx wrangler secret put`; test copy: `secret bulk .smoke-keys --env test`): `KEY_A`, `KEY_B`, `KEY_C` (guest),
-  `HEALTH_TOKEN`, the GitHub App's (its/README.md "GitHub App"). Rotation:
-  [runbook §3](docs/ops/runbook.md#3-rotate-a-key).
-- Repo (`gh secret set`): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `HEALTH_TOKEN`, the `ITS_*`
-  ([its/README.md](its/README.md) "Secrets"); the gym bot's: [gym/README.md](gym/README.md) "Secrets".
+  `HEALTH_TOKEN`, `PLACES_KEY`, `GYM_TOKEN`, `VAPID_PRIVATE`, `CF_ANALYTICS_TOKEN`, the GitHub App's (its/README.md
+  "GitHub App"). Rotation: [runbook §3](docs/ops/runbook.md#3-rotate-a-key).
+- Repo (`gh secret set`): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `HEALTH_TOKEN`, `GH_APP_ID`, `GH_APP_KEY`,
+  `RELAY_PLACES_KEY`, `RELAY_TEST_SMOKE_KEYS`, the `ITS_*` ([its/README.md](its/README.md) "Secrets"); the gym bot's:
+  [gym/README.md](gym/README.md) "Secrets".
 - On the Mac: `~/.config/island-fund/keys` (mode 600), `~/.config/island-fund/archive-age.key`, `relay/.smoke-keys`,
   `~/.config/gym-bot/secrets.env`, `~/.config/its-bot/`; a gitignored `app/.env.local` for real-data tests.
 

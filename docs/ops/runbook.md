@@ -61,9 +61,15 @@ and `its/worker/` (the old key fails at once); the person pastes it on the pairi
 **A lost or given-away device:** rotate that member's key (it also ends any お金 app or desk paired with a code);
 their other phones re-pair.
 
-**`KEY_C`** (guest, relay only): `secret put` / `secret delete KEY_C` ends guest access. **`PLACES_KEY`** (§9): `npx
-wrangler secret put PLACES_KEY` (and `--env test`), `gh secret set RELAY_PLACES_KEY`, a `PLACES_KEY=` line in the keys
-file; delete it to turn the places path off.
+**`KEY_C`** (guest): `secret put KEY_C` (rotate) / `secret delete KEY_C` (end guest access) from `relay/`, `gym/` and
+`its/worker/`, all three: each bot checks the key itself (unset on a bot = no guest there). Then the keys file's
+`KEY_C=` line, `.smoke-keys` for the test copy, and the bundle (§6; it holds the relay's: the bots' is the same value).
+Ending access: first have the guest turn its-bot's notifications off on their phone (the page unsubscribes while the
+key still works); else its-bot keeps pushing to that phone for up to 30 days (a subscription lapses only unrefreshed;
+`/its/status` `push.G` counts them).
+
+**`PLACES_KEY`** (§9): `npx wrangler secret put PLACES_KEY` (and `--env test`), `gh secret set RELAY_PLACES_KEY`, a
+`PLACES_KEY=` line in the keys file; delete it to turn the places path off.
 
 ## 4. A new epoch (rev)
 `rev` (`e1`, `e2`, …) changes on a restore (§9) or `node scripts/record.ts rev`; every phone then refetches all rows.
@@ -92,9 +98,8 @@ The record is the only copy of buys, settings and the shared money (`fin_*`, `fi
   of ≤ 8 MB (3 a night, a backlog the next) in release `dumps-photos` (test `dumps-test-photos`), kept for good; the
   cursor is the record's `hph_bak`, the counts (`hph*`) on `cron.backup` (a failure there makes the night's backup a
   warning, `photos`, on the bots tab). The release is made with the first bundle: none yet while `hph=none` and
-  `himgLive=0` (no hike photo stored, as of 12-17). Restore after the dump's `load`: `gh release
-  download dumps-photos -R waymu/fitness-archive -p 'hike-photos-*'`, then `record.ts photos-load <files…>`
-  (idempotent).
+  `himgLive=0`. Restore after the dump's `load`: `gh release download dumps-photos -R waymu/fitness-archive -p
+  'hike-photos-*'`, then `record.ts photos-load <files…>` (idempotent).
 
 **Restore:** a bookmark from before the bad change (§9), or `load <file>` into an empty record, then `rev`; then
 `fincheck` ([finance runbooks](../finance-runbooks.md#restore): a digest drift stays till understood and `ack`ed);
@@ -141,14 +146,14 @@ says the migrations run are the code's by id (`storeSchema.ts MIGRATION_IDS`: a 
 reverted one's; the smoke checks it on the test copy); false logs `do.error` `schema`. A migration that threw: `npm run
 logs -- --event do.error --since 1h`. Both: fix forward.
 
-**Is live main's?** After `git fetch`:
+**Is live main's?** From a checkout at `origin/main` (it reads HEAD; gh's token), exit 0 when live has the last relay
+commit:
 ```sh
-sha=$(curl -s https://island-fund-relay.island-fund-relay.workers.dev/health | jq -r .sha)
-git merge-base --is-ancestor "$(git log -1 --format=%h origin/main -- relay app/src/lib/contract)" "$sha" && echo current || echo behind
+RELAY_HEALTH=https://island-fund-relay.island-fund-relay.workers.dev/health RELAY_FIRST_ONCE=1 node app/scripts/relay-first.ts
 ```
-*Deploy UI* runs it (`app/scripts/relay-first.ts`), waits 15 min, then fails `Relay behind`: fix *Relay checks*,
-re-run. Never `wrangler delete`. **Roll back:** `npx wrangler rollback <version-id>` (migrations can't); the app:
-revert + push (`scripts/deploy-order.ts` refuses older runs) or Pages' *Rollback*.
+*Deploy UI* asks the same, waits 15 min, then fails `Relay behind`: fix *Relay checks*, re-run. Never `wrangler
+delete`. **Roll back:** `npx wrangler rollback <version-id>` (migrations can't); the app: revert + push
+(`scripts/deploy-order.ts` refuses older runs) or Pages' *Rollback*.
 
 ## 9. The record
 From `relay/`: `node scripts/record.ts <command>` (its header documents every command; it signs `POST /admin`) with
@@ -157,7 +162,7 @@ local one). Before running one:
 - `restore <bookmark>` (PITR, 30 days, from `bookmark [ms]`): `rev` only if the reply's `note` asks.
 - `dump > file.json`: never in the repo. `load <file>`: into an empty record only (a dump's ledger over one the record
   holds is refused `ledger held`, its rows still load; `--force` for a restore drill, logged).
-- `shopcheck`, `decorcheck`, `ledgercheck`: kept counts vs a full fold; `fix` takes the fold's
+- `shopcheck [fix]`, `decorcheck [fix]` (`fix` takes the recount), `ledgercheck` (read only): kept counts vs a full fold
   ([the ledger](../backend.md#the-ledger)).
 - **Only when asked:** `adjust <A|B|G> <v> <note>` ([backend](../backend.md#shop-adjust)), `walletset` (backup
   first). `ledger-retire [dry]`: once, dump and `dry` first.

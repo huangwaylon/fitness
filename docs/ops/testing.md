@@ -34,19 +34,17 @@ Other workflows (none gates a deploy):
 
 | Workflow | When | What |
 |---|---|---|
-| *e2e logic full* (`e2e-logic-full.yml`) | after each deploy | `e2e-render` (advisory); `coverage` (`contract/`, `sync/`, `offline/`, `service-worker/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`); `timings` (red: `npm run e2e:timings`) |
+| *e2e logic full* (`e2e-logic-full.yml`) | after a green *Deploy UI* push run; dispatched by a dispatched run's deploy (automerge's, a redeploy; no `timings`); on demand | `e2e-render` (advisory); `coverage` (`contract/`, `sync/`, `offline/`, `service-worker/`, `store/actions.ts`, `store/meals.ts` at 85 % or `scripts/coverage-floors.ts`); `timings` (red: `npm run e2e:timings`) |
 | *e2e WebKit* (`e2e-webkit.yml`) | 07:00 and 19:00 Tokyo (its-bot; the schedule a backstop, skipped after a dispatched run in 11 h), on demand | every logic test in macOS WebKit (5 shards × 2 workers, 60 s a test, one Linux build); a shard the macOS pool never started runs once more after the rest; red → the `Ops: flake: webkit tier` issue |
 | *e2e flake hunt* (`e2e-flake-hunt.yml`) | nightly | WebKit as an iPhone 15, logic tier ×3, no retries, 5 shards planned from `e2e/timings.json` × 2 workers, 120 min a job; failures to the `flake` issue (`scripts/flake-why.ts`) |
 
-These wait for a deploy because they need real GL, measure the suite rather than shipped code (coverage: 3–5.5 min,
-a 17th runner), read the gate's own results, or repeat its tests elsewhere; every other suite that tests shipped code
-runs in the gate.
+They follow the deploy: they need real GL, measure the suite (coverage: 3–5.5 min, a 17th runner), read the gate's
+results or repeat its tests; all else that tests shipped code is in the gate.
 
-By hand, *e2e WebKit* with `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts those tests alone (no retries, no issue);
-`-f runner=linux` runs Linux WebKit (the gate lane's, its quarantine run too); a hunt by hand (`specs`) uploads each
-failure's trace (its artifact's traces folder). A macOS shard with no steps is GitHub's
-arm64 capacity dropping it (queued up to ~2 h; a recovered run still reads failure); both macOS workflows' artifacts
-carry `runner.txt` and `crash/` (WebKit crash reports, swap, pageouts).
+By hand, *e2e WebKit* with `-f specs="e2e/x.spec.ts:12" -f repeat=10` hunts those tests alone (no retries, no issue;
+`-f runner=linux`: the gate lane's Linux WebKit, the quarantined too). A macOS shard with no steps is GitHub's arm64
+capacity dropping it (queued up to ~2 h; a recovered run still reads failure); both macOS workflows' artifacts carry
+`runner.txt` and `crash/` (WebKit crash reports, swap, pageouts).
 
 - **The gate** is the whole Chromium logic tier (a subset let through what the full tier found later). The push's
   **changed** specs run 3× unretried (`chromium-x3`; once each over `MAX_CHANGED` 8), the cheapest of them up to ~150 s
@@ -54,20 +52,17 @@ carry `runner.txt` and `crash/` (WebKit crash reports, swap, pageouts).
 - **Flakes**: CI `retries: 1`; a pass on retry is a flake (`npm run e2e:flakes`). Flaky on 2+ commits in 48 h:
   auto-quarantined out of the gate (max 5) till its spec changes or 48 h pass without a flake. Locally no retry. A
   WebKit failure that passes in macOS WebKit (the phones' engine) is Linux WebKit's own (no mic, slowness, fonts): an
-  entry in `e2e/quarantine-webkit.txt` under a `# owner: …, why` line (only the gate's Linux lane skips them), never a
-  retry or a longer timeout; else fix the app. Two sections: `## structural` (what Linux WebKit can't run: the fake mic
-  or camera, system fonts, a test past its waits every time, 0/5; kept, its header naming the macOS run that passed
-  them) and `## flaky, re-test by <date>` (by then re-run by hand, runner linux, repeat 5; out once 5/5).
-  `e2e-quarantine.ts` is red on an entry with no owner, no section or a past date. A failure's trace (its steps' times,
-  the page's state) is kept where one-offs surface, never on the gate (its speed): in the artifacts of the nightly hunt
-  (flake-N, its traces folder), of a hand e2e-webkit hunt with specs (wk-N, likewise) and of the drawn smoke
-  (e2e-render-traces, e2e-logic-full.yml).
+  entry in `e2e/quarantine-webkit.txt` (its header: the two sections, owners, re-test dates; only the gate's Linux lane
+  skips them), never a retry or a longer timeout; else fix the app. Failure traces, never on the gate (its speed): the
+  artifacts of the nightly hunt (flake-N), a hand e2e-webkit hunt with specs (wk-N), the drawn smoke
+  (e2e-render-traces).
 - **Tags**: `@render` drawn only; `@smoke` both; `@quarantine` out of the gate (annotation: owner, why; past 7 days the
   nightly hunt's `Ops: quarantine` issue hands it back to its owner, `scripts/quarantine-age.ts`, and closes itself);
   `@logic` never draws; `@chromium` not on WebKit (say why). WebKit's contexts are ephemeral and their IndexedDB
   refuses a Blob, so `blobCache.ts` (models, art, tiles, photos) keeps nothing there and a spec reading it is
   `@chromium` (`e2e/swFiles.ts storeKeys` throws on WebKit); the saved map areas keep ArrayBuffers and run on both.
-- **Logic mode** (`E2E_RENDER=none`, `ui-state/testMode.ts`): engines run, never draw; maps are stubs.
+- **Logic mode** (`E2E_RENDER=none`, `ui-state/testMode.ts`): engines run, never draw; maps are stubs. `e2e.render`
+  `map` (`e2e/trips.ts mapsDrawn`): the maps drawn, the island still in logic mode.
 - `BASE_PATH=/x` for build and e2e alike; `csp.spec.ts` fails on any CSP violation; map tiles answered locally.
 
 **Cost and the gate's speed** (measured and settled; don't re-derive). Queue time is the cost: batch pushes, measure
@@ -97,10 +92,11 @@ island's warm-up stalls another tab 2–12 s).
    is red unless `@internal (exported for the tests)` or `@public (who)`), vitest, quarantine owners, docs-check (rename
    a heading and its citations together). Steps: `scripts/verify.ts` header.
    - `.githooks/pre-push` runs it (`scripts/verifyPlan.ts`: nothing for a verified tree) and refuses > 50 MB of new
-     blobs without `BIG_PUSH=1`, plus the push's e2e (`scripts/verifyE2e.ts`: changed specs and those named after
-     changed files, ~3 min, logic mode, Chromium and WebKit, no retry; `SKIP_E2E=1` skips). The viewer's
-     (`npm run e2e:pub`, ~10 s after its build) only in the gate: run it by hand when touching `src/pub/` or a
-     component it shares.
+     blobs or history sharing none with main's (a clone from before main's squash: `git fetch && git reset --hard
+     origin/main`) without `BIG_PUSH=1`, and a commit not under a noreply address without `ANY_AUTHOR=1`; then the
+     push's e2e (`scripts/verifyE2e.ts`: changed specs and those named after changed files, ~3 min, logic mode,
+     Chromium and WebKit, no retry; `SKIP_E2E=1` skips). The viewer's (`npm run e2e:pub`, ~10 s after its build) only
+     in the gate: run it by hand when touching `src/pub/` or a component it shares.
    - The heavy steps go to mbp3 when `~/.local/bin/mbp3-run` answers, else run here. On a Mac the Playwright configs
      keep the display awake (`scripts/e2e-awake.ts`): macOS WebKit takes no input while it sleeps.
 2. Specs, 3D, tent or sync touched: `npm run e2e:ci-like -- --changed` (each test 5×; one failure: fix or quarantine).
