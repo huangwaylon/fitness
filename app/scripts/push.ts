@@ -6,7 +6,8 @@
 // flaky ledger is read once a 10-minute slot: e2e-flakes.ts), or this gh login short of TOKEN_LOW requests (its own
 // quota, the watches' and these calls'), a note to batch commits.
 //
-// Main red (its newest finished gate run failed: a push's, or a dispatched one's, Dependabot's merges deploy so): refused, naming that run, its red jobs and the commits
+// Main red (its newest finished gate run failed: a push's, or a dispatched one's: kalori-scrape.yml's deploy,
+// automerge's GITHUB_TOKEN fallback, a hand's redeploy): refused, naming that run, its red jobs and the commits
 // since the last green one (whoever broke it is among them: a newer push replaces a waiting run, so a red commit's own
 // gate may never have finished, 12-10). Push the fix with `-- --red-ok`; the gh CLI unreadable, nothing refused.
 //
@@ -28,7 +29,7 @@ function pace(): void {
 const tries = Number(args[args.indexOf('--tries') + 1]) || 6;
 
 type Run = { databaseId: number; headSha: string; status: string; conclusion: string; event?: string };
-/** the gate runs of main: a push's and a dispatched one's (a Dependabot merge's, automerge.yml) */
+/** the gate runs of main: a push's and a dispatched one's (kalori-scrape.yml's, automerge's fallback, a redeploy) */
 const GATE_EVENTS = ['push', 'workflow_dispatch'];
 /** Main's gate red: the run, its red jobs and the commits since the last green run, as lines; null when green, still
  *  running or unreadable. */

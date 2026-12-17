@@ -1,6 +1,6 @@
 # After the deploy: the drawn smoke, the unit tests' coverage floors and the gate's test times, on
-# the deployed commit, after each green *Deploy UI* push run, dispatched by a dispatched one's deploy (automerge's: a
-# GITHUB_TOKEN run fires no workflow_run) and on demand (docs/ops/testing.md "CI"). Never holds a
+# the deployed commit, after each green *Deploy UI* push run, dispatched by a dispatched one's deploy with its sha (a
+# GITHUB_TOKEN run fires no workflow_run: Kalori's deploys, automerge's fallback) and on demand (docs/ops/testing.md "CI"). Never holds a
 # deploy back, so a failure is red: the next push's. (The Chromium logic tier itself is the gate since 2026-12-10.)
 name: e2e logic full
 
@@ -10,6 +10,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      sha:
+        description: the commit to test (a dispatched Deploy UI's deployed one); empty = the ref's head
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -21,15 +26,17 @@ concurrency:
 
 jobs:
   # Whether to run, and on which commit: after a deploy (not after a red or cancelled gate, nor a pull request's: a fork's
-  # code, its own `main` too), its commit; on demand, the dispatch's. The tier's jobs need it: skipped, they skip.
+  # code, its own `main` too), its commit; on demand, the `sha` input's, else the dispatch's. The tier's jobs need it: skipped, they skip.
   go:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
-      sha: ${{ github.event.workflow_run.head_sha || github.sha }}
+      sha: ${{ github.event.workflow_run.head_sha || inputs.sha || github.sha }}
     steps:
-      - run: echo "the tier on ${{ github.event.workflow_run.head_sha || github.sha }}"
+      - env:
+          SHA: ${{ github.event.workflow_run.head_sha || inputs.sha || github.sha }}
+        run: echo "the tier on $SHA"
 
   # The unit tests' coverage floors (scripts/coverage-floors.ts: contract/, sync/, offline/, the service worker, store/actions.ts and meals.ts per file), on
   # the deployed commit: red when a file falls under its floor.

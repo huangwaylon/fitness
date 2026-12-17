@@ -389,10 +389,17 @@ jobs:
           fi
           curl -sSI --max-time 20 "$site/" | grep -i '^content-security-policy:.*frame-ancestors' > /dev/null || { echo "::error::no CSP header on $site"; exit 1; }
           echo "$site serves $want with its headers"
-      # a dispatched run (automerge's after a Dependabot merge, or a hand's) starts the post-deploy tier itself: a run a
-      # GITHUB_TOKEN started fires no workflow_run, so e2e-logic-full never followed a Dependabot deploy (svelte 5.61,
-      # playwright 1.66 went live without it, 12-17; CIH-02). A push run's tier comes by its workflow_run as before.
+      # a dispatched run (kalori-scrape.yml's deploy, automerge's after a GITHUB_TOKEN merge, a hand's redeploy) starts
+      # the post-deploy tier itself, on the commit it deployed: a run a GITHUB_TOKEN started fires no workflow_run, so
+      # e2e-logic-full never followed such a deploy (svelte 5.61, playwright 1.66 went live without it, 12-17; CIH-02). A
+      # push run's tier comes by its workflow_run as before. The site is live by now: a failed dispatch only warns (a red
+      # run would refuse every npm run push and send Kalori's deploy check redeploying: I2-CI-03).
       - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && steps.order.outputs.deploy == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run e2e-logic-full.yml --repo "$GITHUB_REPOSITORY" --ref main && echo "dispatched e2e-logic-full" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          if gh workflow run e2e-logic-full.yml --repo "$GITHUB_REPOSITORY" --ref main -f sha="$GITHUB_SHA"; then
+            echo "dispatched e2e-logic-full on $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=Post-deploy tier::not dispatched: gh workflow run e2e-logic-full.yml --ref main -f sha=$GITHUB_SHA"
+          fi
