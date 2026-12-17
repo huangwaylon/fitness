@@ -67,7 +67,9 @@ counters only); no background alert.
 - **No fix for a minute** (`SILENCE_MS`): the dot grey, 位置が更新されていません（N分） in the top slot, the arrival counted
   on; back on screen with a stale fix, no fork card, banner or arrival (`held`) till a fresh fix decides.
 - **Junction card** (`junction.ts`): the next fork within 150 m, direction from the track's bearings, never the
-  compass; every fork the file has; one passed (≤ 15 m) only while none is within 30 m ahead.
+  compass; every fork the file has; one passed (≤ 15 m) only while none is within 30 m ahead. Walking the route
+  backward, the fork behind only 20 s after the turn and while the fixes' own way bears it out (`Matcher.way`: a
+  hairpin's slide back along the leg beside gives none).
 - e2e: `hiking.spec.ts` fakes geolocation, compass, wake lock, clock.
 
 ## Screens

@@ -63,7 +63,12 @@ const MATCH = {
   /** Passes within this of the fix (m: a crossing, an out-and-back's two legs) make a whole-route match unsure. */
   twinM: 20,
   /** An unsure match is sure once the window has followed it this far (m). */
-  sureM: 50
+  sureM: 50,
+  /** The fixes' own way is read over their last this many metres (m: past GPS jitter), within `wayMs`. */
+  wayM: 40,
+  wayMs: 180_000,
+  /** A part of the route this far along from the place (m) is another pass of it (a hairpin's other leg). */
+  apartM: 50
 } as const;
 
 /** How far along the route a step between two fixes `ms` apart and `m` metres apart may go in the window (farther: a
@@ -113,6 +118,8 @@ export class Matcher {
   private prev: Match | null = null;
   /** (resumed `open`: the first whole-route search takes the pass nearest ahead of the kept place) */
   private open = false;
+  /** (the placed fixes of the last `wayMs`: their own way) */
+  private trail: (P & { t: number })[] = [];
   constructor(pr: Prepared, resumed?: Resumed | null) {
     this.pr = pr;
     // a resumed place has no position: the next fix searches the whole route from it (NaN: never a "short" jump)
@@ -123,6 +130,32 @@ export class Matcher {
    *  the window has followed it 50 m or a search finds one pass. */
   get sure(): boolean {
     return this.twin === null;
+  }
+
+  /** The fixes' own way over their last 40 m (null: they have not moved that far in 3 min) against the route:
+   *  `back`, whether it goes more the way of the route walked backward to the place than forward to it; `other`, the
+   *  place on another pass (over `apartM` along from it) within max(20 m, `acc`) of the last fix that goes their way
+   *  forward, or null. Two 30 m steps back turn `dir`, but correlated GPS error slides the match back along the route
+   *  now and then while the hiker walks on (the fixes then go forward again before `dir` turns back), and on a hairpin
+   *  whose legs are 15 m apart a bias toward the first slides it back along that leg while the hiker walks the second
+   *  forward (the fixes go the second leg's way): live.svelte.ts findJunction gives no card for the fork behind then. */
+  way(acc: number): { back: boolean; other: number | null } | null {
+    const q = this.trail.at(-1), d = this.at?.d;
+    const p = q && this.trail.findLast((f) => flatM([f.lon, f.lat], [q.lon, q.lat]) >= MATCH.wayM);
+    if (!q || !p || d === undefined) return null;
+    const pr = this.pr, k = mLon(q.lat), hx = (q.lon - p.lon) * k, hy = (q.lat - p.lat) * M_LAT;
+    const along = (ax: number, ay: number, bx: number, by: number) => hx * (bx - ax) * k + hy * (by - ay) * M_LAT;
+    const a = pointAt(pr, d - MATCH.wayM), o = pointAt(pr, d), b = pointAt(pr, d + MATCH.wayM);
+    let other: Match | null = null;
+    for (let i = 0; i < pr.pts.length - 1; i++) {
+      if (pr.d[i + 1] >= d - MATCH.apartM && pr.d[i] <= d + MATCH.apartM) continue;
+      if (along(pr.pts[i][0], pr.pts[i][1], pr.pts[i + 1][0], pr.pts[i + 1][1]) <= 0) continue;
+      const c = at(pr, i, onSeg(pr, i, q));
+      if (c.dist <= Math.max(MATCH.twinM, acc) && (!other || c.dist < other.dist)) other = c;
+    }
+    // (the route's 40 m walked backward to the place against its 40 m walked forward to it: on a hairpin's bend the
+    // fixes' last 40 m cross it, never along either leg)
+    return { back: along(b.lon, b.lat, o.lon, o.lat) > along(a.lon, a.lat, o.lon, o.lat), other: other && other.d };
   }
 
   /** A fix from the watch: placed only when its accuracy is 100 m or better (OFF.worstAcc: a cell fix can sit on the
@@ -151,6 +184,8 @@ export class Matcher {
       ((this.from = null), (this.step = null), (this.turns = 0), (this.leap = null));
     } else if (this.twin !== null && Math.abs(m!.d - this.twin) >= MATCH.sureM) this.twin = null;
     this.last = { d: m!.d, t: q.t, lon: q.lon, lat: q.lat };
+    while (this.trail.length && q.t - this.trail[0].t > MATCH.wayMs) this.trail.shift();
+    this.trail.push({ lon: q.lon, lat: q.lat, t: q.t });
     this.travel(m!.d, q.t);
     return (this.prev = m!);
   }

@@ -519,9 +519,10 @@ describe('the live map', () => {
     p.at({ lat: 35.0046, lon: 139.0001 });
     expect(p.live.junction!.to).toBeLessThan(j.to);
     expect(p.live.hl).toBe(hl);
-    // past fork 1 toward fork 2, then back down toward fork 1: the card for fork 1 again, walked backward
+    // past fork 1 toward fork 2, then back down toward fork 1: the card for fork 1 again, walked backward (once the
+    // turn is 20 s old: TURN_MS)
     for (let lat = 35.0047; lat <= 35.0065; lat += 0.0001) p.at({ lat, lon: 139.0001 }, 8, 5_000);
-    for (let lat = 35.0064; lat >= 35.0058; lat -= 0.0001) p.at({ lat, lon: 139.0001 }, 8, 5_000);
+    for (let lat = 35.0064; lat >= 35.0053; lat -= 0.0001) p.at({ lat, lon: 139.0001 }, 8, 5_000);
     const back = p.live.junction!;
     expect([back.fork, back.rev]).toEqual([0, true]);
     expect(back.br[0]).toMatchObject({ take: true, line: -1 });
@@ -548,6 +549,31 @@ describe('the live map', () => {
     p.at(north(500), 8, 900_000);
     expect(p.live.junction).toMatchObject({ dir: null, br: [] });
     expect(p.live.hl).toBeNull();
+  });
+
+  it('a hairpin whose legs are 15 m apart, a 12 m bias toward the first held while the second is walked (TRV-02): never the card for the fork behind', () => {
+    // north 300 m (a fork at 200 m, a path west), a 15 m bend, back south: the match slides back along the first leg
+    // and the direction turns, but the fixes go the second leg's way
+    const prep = path([[0, 0], [0, 300], [15, 300], [15, 0]]);
+    const c = north(200);
+    const net: NetFile = {
+      v: 1, src: 'osm', at: '2026-11-22', trk: trackHash(prep.pts), north: 'true',
+      lines: [{ c: [[c.lon, c.lat], [c.lon - 0.001, c.lat]], h: 'path', n: '西の道' }],
+      forks: [{ p: [c.lon, c.lat], pass: [{ at: 200, inDeg: 0, take: 1 }], br: [{ deg: 180, line: -1 }, { deg: 0, line: -1 }, { deg: 270, n: '西の道', line: 0 }] }]
+    };
+    const p = phone({ prep });
+    p.live.setNet(net);
+    p.live.startHike();
+    for (let y = 0; y <= 300; y++) p.at(north(y), 8, 1_000);
+    for (let x = 1; x <= 15; x++) p.at(north(300, x), 8, 1_000);
+    const dirs = new Set<number>(), rev: number[] = [];
+    for (let y = 299; y >= 100; y--) {
+      p.at(north(y, y >= 200 ? 3 : 15), 8, 1_000);
+      dirs.add(p.live.at!.d < 300 ? -1 : 1);
+      if (p.live.junction?.rev) rev.push(y);
+    }
+    expect(dirs.has(-1)).toBe(true); // (the slide: matched on the first leg)
+    expect(rev).toEqual([]);
   });
 
   it("resumed 11 h on at a lollipop's trailhead (the last hike never ended, kept 50 m from the end): placed at the start, not the end", () => {

@@ -28,6 +28,12 @@ type Geo = ConstructorParameters<typeof LocWatch>[1];
 const LOST_TICK_MS = 15_000;
 export type Slot = 'off' | 'toRoute' | 'lost' | 'fork' | 'back' | 'loc' | 'again' | 'compass' | 'calib' | 'notify';
 
+/** After a turn of the direction of travel, this long (ms) without a card for the fork behind. */
+const TURN_MS = 20_000;
+
+/** Two cards giving the same way at the same fork (the way to take first, its word and name). */
+const sameWay = (a: Junction, b: Junction | null) => !!b && a.fork === b.fork && a.dir === b.dir && a.br[0]?.name === b.br[0]?.name;
+
 /** The calibration hint counted once a session (a page load). */
 let calibCounted = false;
 
@@ -91,6 +97,8 @@ export class Live {
   private approach = false;
   private saved: { d: number; dir: 1 | -1; t: number; r?: boolean } | null = null;
   private forks: { net: NetFile | null; p: Prepared | null; ok: boolean } = { net: null, p: null, ok: false };
+  /** (when the direction of travel last turned) */
+  private turnAt = 0;
   private hlKey = '';
   private hlSure = true;
   /** stop() ran (the view left): an undo of 終了 after it is nothing (no watch started again with no one to stop it). */
@@ -322,10 +330,16 @@ export class Live {
   }
 
   /** The fork on the way walked, and its drawing (made again only for another fork). An unsure match (two passes near:
-   *  which one is a guess) gives no way: the card says the map's thick line, no names, no branch drawn. */
+   *  which one is a guess) gives no way: the card says the map's thick line, no names, no branch drawn. Walking the
+   *  route backward, a card only TURN_MS after the turn (a fresh one is the least sure: correlated GPS error slides
+   *  the match back now and then) and while the fixes' own way (Matcher.way: 40 m in 3 min) goes backward along the
+   *  route with no other pass near going their way forward with another card (a hairpin's leg beside; an
+   *  out-and-back's way down at its fork says the same). */
   private findJunction(): void {
     const ok = this.hiking && this.at && !this.off && !this.held && this.net && this.netShown && this.forksOk;
     let j = ok ? nextJunction(this.net!, this.at!.d, this.matcher?.dir ?? 1) : null;
+    const w = j?.rev ? this.matcher!.way(this.fix?.acc ?? 0) : null;
+    if (j?.rev && (this.now - this.turnAt < TURN_MS || !w?.back || (w.other !== null && !sameWay(j, nextJunction(this.net!, w.other, 1))))) j = null;
     const sure = this.matcher?.sure ?? true;
     const key = j ? `${j.fork}.${j.pass}.${j.rev}` : '';
     if (key !== this.hlKey || sure !== this.hlSure) {
@@ -375,7 +389,10 @@ export class Live {
     if (!this.hiking || !this.prep() || !m) return void (this.lost = null);
     const t = w.at || Date.now();
     this.now = t;
+    const dir = m.dir;
     const { at, g, placed } = m.fix({ lon: w.fix.lon, lat: w.fix.lat, acc: w.fix.acc, t });
+    // (a turn of the direction of travel: a hairpin's slide or an out-and-back's lock shows here, the place never sent)
+    if (m.dir !== dir) (count('act:hike.turn'), (this.turnAt = t));
     this.at = at;
     // (the route reached (reachedOn): the count from the walk to it starts again, so 40 m from it is no alert)
     const acc = w.fix.acc, good = acc <= OFF.worstAcc;
@@ -392,7 +409,7 @@ export class Live {
       // (a fix worse than 100 m: its accuracy circle's near edge, never its own distance)
       if (this.offr.off) off = { n: Math.max(10, Math.round((good ? g.dist : g.dist - acc) / 10) * 10), line, approach: !this.reached };
       if (ev === 'off' && this.reached) count('act:hike.offroute');
-      if (ev === 'back') this.flash('back', 4000);
+      if (ev === 'back') (count('act:hike.back'), this.flash('back', 4000));
     }
     // (a fix telling where the hiker is: placed on the route, or off it at 100 m or better or with its whole accuracy
     // circle over 50 m off. Held from a lock, only such a one lets go; till then a poor one shows nothing worked out
