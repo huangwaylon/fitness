@@ -5,6 +5,7 @@
   import { untrack } from 'svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import NavButton from '#lib/components/ui/NavButton.svelte';
+  import ToolButton from '#lib/components/ui/ToolButton.svelte';
   import Sheet from '#lib/components/ui/Sheet.svelte';
   import ConfirmSheet from '#lib/components/ui/ConfirmSheet.svelte';
   import ActionSheet from '#lib/components/ui/ActionSheet.svelte';
@@ -362,7 +363,7 @@
           </Board3D>{/key}
         </div>
         <div class="hud" bind:offsetHeight={hudH}>
-          {#snippet tools()}<NavButton kind="tool" icon="more" label={s('menu')} popup sfx="open" data-sg-menu onclick={() => (menuOpen = true)} />{/snippet}
+          {#snippet tools()}<ToolButton icon="more" label={s('menu')} popup sfx="open" data-sg-menu onclick={() => (menuOpen = true)} />{/snippet}
           {#snippet team()}
             <!-- the team's stars toward its goal (one number: a team game), and the round -->
             <span class="team" data-sg-team={teamStars(g)}>

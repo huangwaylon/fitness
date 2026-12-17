@@ -17,7 +17,7 @@
   import Sheet from '../ui/Sheet.svelte';
   import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import NavBar from '../ui/NavBar.svelte';
-  import NavButton from '../ui/NavButton.svelte';
+  import ToolButton from '../ui/ToolButton.svelte';
   import LoadError from '../ui/LoadError.svelte';
   import ActionSheet, { type Action } from '../ui/ActionSheet.svelte';
   import Phrases from '../ui/Phrases.svelte';
@@ -223,7 +223,7 @@
         <span class="meta">{over ? endedOf(r) : t('share.meta', { who: whoOf(r.by), date: slash(r.exp) })}</span>
         <span class="views" data-share-views={r.views}>{r.views ? `${t('share.views', { n: r.views, u: r.uniq })}${r.last ? ` · ${t('share.last', { date: dayOf(r.last) })}` : ''}` : t('share.noViews')}</span>
       </button>
-      <NavButton kind="tool" icon="more" label={t('share.acts', { name: nameOf(r) })} popup sfx="open" data-share-more onclick={() => more(r)} />
+      <ToolButton icon="more" label={t('share.acts', { name: nameOf(r) })} popup sfx="open" data-share-more onclick={() => more(r)} />
     </div>
     {#if fresh === r.id && !over}
       <div class="ctas">

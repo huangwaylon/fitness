@@ -35,6 +35,7 @@
   import IssueList from './IssueList.svelte';
   import IslandSize, { EDGE_NAME } from './IslandSize.svelte';
   import NavButton from '../ui/NavButton.svelte';
+  import ToolButton from '../ui/ToolButton.svelte';
   import NavBar from '../ui/NavBar.svelte';
   import { leave } from '#lib/ui-state/leave.ts';
   import Phrases from '../ui/Phrases.svelte';
@@ -873,7 +874,7 @@
         {:else if tool === 'place' && placing}
           {@const iu = placing.icon ? iconUrl(placing.icon) : null}
           <!-- (its ✕ the title bar's: 置くのをやめる, back to 選択) -->
-          {#snippet turn()}<NavButton kind="tool" icon="rotate" label="回す" data-turn onclick={() => turnPlacing(1)} />{/snippet}
+          {#snippet turn()}<ToolButton icon="rotate" label="回す" data-turn onclick={() => turnPlacing(1)} />{/snippet}
           <div data-placing={placing.k}>
             <NavBar title={labelOf(placing.k)} trailing={turn} onclose={() => setTool('select')} />
             {#if iu || placing.variants}
@@ -919,7 +920,7 @@
 
 {#snippet history()}
   {#if phone}
-    <!-- (the phone's bar: the kit's discs, as NavButton's tools; no room for words at 393) -->
+    <!-- (the phone's bar: the kit's discs, as ToolButtons; no room for words at 393) -->
     <button type="button" class="disc" data-undo onclick={undo} disabled={!hist.canUndo} title="Cmd+Z" aria-label="取り消す"><Icon name="undo" size={20} /></button>
     <button type="button" class="disc" data-redo onclick={redo} disabled={!hist.canRedo} title="Cmd+Shift+Z" aria-label="やり直す"><span class="flip"><Icon name="undo" size={20} /></span></button>
   {:else}

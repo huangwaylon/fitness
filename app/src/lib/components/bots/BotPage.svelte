@@ -6,7 +6,7 @@
   import type { Snippet } from 'svelte';
   import { shown, type BotVerdict } from '#lib/bots/types.ts';
   import type { BotState } from './useBot.svelte.ts';
-  import NavButton from '../ui/NavButton.svelte';
+  import ToolButton from '../ui/ToolButton.svelte';
   import StatusCard from './StatusCard.svelte';
   import StatusDot from './StatusDot.svelte';
   import AttentionCard from './AttentionCard.svelte';
@@ -78,7 +78,7 @@
       {:else}
         <span class="dotbtn" role="img" aria-label={dotName} {...dotAttr}><StatusDot tone={dot.tone} look={dot.look} stale={dim} /></span>
       {/if}
-      {#if menu}<span class="menu"><NavButton kind="tool" icon="more" label={menu.label} popup sfx="open" onclick={menu.onopen} {...{ [`data-${attr}-menu`]: '' }} /></span>{/if}
+      {#if menu}<span class="menu"><ToolButton icon="more" label={menu.label} popup sfx="open" onclick={menu.onopen} {...{ [`data-${attr}-menu`]: '' }} /></span>{/if}
     </div>
     {#if note}<div class="pnote">{@render note()}</div>{/if}
   {:else if verdict}

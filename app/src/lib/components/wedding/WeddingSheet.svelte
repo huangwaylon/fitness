@@ -15,7 +15,7 @@
   import NavBar from '../ui/NavBar.svelte';
   import TabBar from '../ui/TabBar.svelte';
   import type { IconName } from '../ui/Icon.svelte';
-  import NavButton from '../ui/NavButton.svelte';
+  import ToolButton from '../ui/ToolButton.svelte';
   import Head from './Head.svelte';
   import Plan from './Plan.svelte';
   import Notes from './Notes.svelte';
@@ -121,8 +121,8 @@
 
 
 {#snippet tools()}
-  <NavButton kind="tool" icon="plus" popup sfx="open" label={t('wed.add')} data-wed-add onclick={() => edit(null)} />
-  <NavButton kind="tool" icon="gear" sfx="open" label={t('wed.settings')} data-wed-settings onclick={() => levels.go({ k: 'settings' }, '[data-wed-settings]')} />
+  <ToolButton icon="plus" popup sfx="open" label={t('wed.add')} data-wed-add onclick={() => edit(null)} />
+  <ToolButton icon="gear" sfx="open" label={t('wed.settings')} data-wed-settings onclick={() => levels.go({ k: 'settings' }, '[data-wed-settings]')} />
 {/snippet}
 <Sheet bind:open tunes label={t('wed.title')} variant="full" onclose={closed} timed="wedding" keep>
   <div class="wd" bind:this={el}>

@@ -6,7 +6,7 @@
   // 経路, Googleマップ, コピー (name and address: 「住所をコピーしました」); 保存日. Google's details (the row's `det`, the
   // relay's): ★ and its count in the sub line, a line about the place under it, the hours, 電話 / the website in ⋯;
   // the photo band over the sub line once its links are in (places/pics.ts), no spinner before.
-  import NavButton from '../ui/NavButton.svelte';
+  import ToolButton from '../ui/ToolButton.svelte';
   import Icon from '../ui/Icon.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import HoursLine from './HoursLine.svelte';
@@ -94,7 +94,7 @@
 <section class="card-level" data-place-card={p.id} {@attach watch}>
   <div class="head" data-scrolled={scrolled || undefined}>
     <h2 class="name">{p.name}</h2>
-    <NavButton kind="tool" icon="more" popup label={pick(S.more, L)} data-place-more onclick={() => (more = true)} />
+    <ToolButton icon="more" popup label={pick(S.more, L)} data-place-more onclick={() => (more = true)} />
   </div>
   <div class="body">
     {#if photos.length}

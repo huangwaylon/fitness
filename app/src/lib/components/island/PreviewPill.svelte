@@ -3,7 +3,7 @@
   // look, it says which (「きせつ: ハロウィン」), so the island is never mistaken for the real day; a tap is もどす.
   import { week } from '#lib/store/week.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
-  import Icon from '../ui/Icon.svelte';
+  import Glyph from '../ui/Glyph.svelte';
   import { clearPreview, previewChoice } from '#lib/ui-state/preview.svelte.ts';
   import type { Choice } from '#lib/ui-state/preview.ts';
   import { previewLabel } from '../panel/previewLabel.ts';
@@ -18,7 +18,7 @@
 {#if label}
   <button type="button" class="chip" data-preview-chip aria-label={t('preview.chipLabel', { what: label })} data-sfx="back" onclick={clearPreview}>
     <span aria-hidden="true">{t('preview.chip', { what: label })}</span>
-    <Icon name="close" size={12} stroke={3.5} />
+    <Glyph name="close" size={12} stroke={3.5} />
   </button>
 {/if}
 

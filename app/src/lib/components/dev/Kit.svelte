@@ -4,6 +4,7 @@
   import Sheet from '#lib/components/ui/Sheet.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import NavButton from '#lib/components/ui/NavButton.svelte';
+  import ToolButton from '#lib/components/ui/ToolButton.svelte';
   import TabBar from '#lib/components/ui/TabBar.svelte';
   import Chip from '#lib/components/ui/Chip.svelte';
   import ChipRow from '#lib/components/ui/ChipRow.svelte';
@@ -40,7 +41,7 @@
       <b class="ttl">PhotoBand · NavBar over</b>
     </PhotoBand>
     <NavBar title="りょこう" closes="旅行" onclose={() => (open = false)} trailing={add} />
-    {#snippet add()}<NavButton kind="tool" icon="plus" label="add" onclick={() => {}} />{/snippet}
+    {#snippet add()}<ToolButton icon="plus" label="add" onclick={() => {}} />{/snippet}
     <!-- the bar's states (docs/design.md "Navigation"): a level (‹ named after the one below), a long title on one line,
          a top level with its tools; the world's discs (`float`) and a route's labelled pill -->
     <NavBar title="1日目" depth={1} backTo="沖縄" onback={() => {}} closes="旅行" onclose={() => (open = false)} />

@@ -6,7 +6,7 @@
   import TabBar from '#lib/components/ui/TabBar.svelte';
   import Lazy from '#lib/components/ui/Lazy.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
-  import NavButton from '#lib/components/ui/NavButton.svelte';
+  import ToolButton from '#lib/components/ui/ToolButton.svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { english } from '../open.svelte.ts';
@@ -101,7 +101,7 @@
 </script>
 
 <!-- the tabs' bar tool (each tab's own bar: ホーム, フレーズ, すごろく's menu and its loading bar) -->
-{#snippet gear()}<NavButton kind="tool" icon="gear" label={s('settings')} sfx="open" data-en-gear onclick={() => go({ k: 'settings' }, '[data-en-gear]')} />{/snippet}
+{#snippet gear()}<ToolButton icon="gear" label={s('settings')} sfx="open" data-en-gear onclick={() => go({ k: 'settings' }, '[data-en-gear]')} />{/snippet}
 
 <Sheet bind:open tunes label={s('title')} variant="full" timed="english" name="english">
   <div class="en" lang={i18n.locale} data-english data-level={top?.k ?? tab.current} bind:this={el}>

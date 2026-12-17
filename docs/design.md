@@ -116,7 +116,7 @@ One rule app-wide (`ui/nav.test.ts`; its v2 rules list the files still breaking 
   (`ui-state/leave.ts`). No per-level history (the viewer's levels excepted).
 - **Names:** ‹ 「〇〇に戻る」; a page's ✕ 「〇〇を閉じる」, a paper sheet's 閉じる. A push focuses the new level's heading, a
   pop what opened it (`ui-state/levels.svelte.ts`).
-- **Buttons:** `ui/NavButton` (`.disc`, 32 in 44); over a map or the world `float` (44 in 48). No words but the title.
+- **Buttons:** `ui/NavButton` (`.disc`, 32 in 44; a tool's ⚙ ＋ ⋯ `ui/ToolButton`); over a map or the world `float` (44 in 48). No words but the title.
 - **Tabs:** `TabBar` for sibling sections, `Segmented` for views of one content; the same bar tools on every tab; 設定
   is a ⚙ level, never a tab; the tab is kept for the session; tapping it scrolls to the top.
 - **Forms and confirms:** a form is ✕ + one verb in the footer (no キャンセル); an inline edit キャンセル + its verb. A
@@ -144,7 +144,7 @@ One look for every sheet: theme.css and `ui/` (shown on `/dev/kit`).
 - **The chevron** `.chev`: 22 on a control row, 18 on an information row. **Folds:** `details.card.dense >
   summary.row` or `.sec-label.fold`; the chevron points down, up once open.
 - **Language:** `Segmented` 日本語 | English; the viewer's bar 日本 | EN; each name carries its `lang`.
-- **Icons:** `ui/Icon` only (24 grid, 2px stroke); NH art only where named; no emoji in chrome but the health sheet's
+- **Icons:** `ui/Icon` only (24 grid, 2px stroke; its ‹ ✕ ↻ drawn by `ui/Glyph` in the first load, which leaves the table out); NH art only where named; no emoji in chrome but the health sheet's
   switches (💪 健康 · 🍙 ごはん, 👟 活動 · 🧸 体, 📝 記録 · 📊 グラフ), drawn by CSS.
 
 ## Economy

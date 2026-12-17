@@ -37,7 +37,7 @@
   import OfficialArt from '../characters/OfficialArt.svelte';
   import { packing } from './packing.svelte.ts';
   import { PlacesLayer } from '../map/places/layer.svelte.ts';
-  import NavButton from '../ui/NavButton.svelte';
+  import ToolButton from '../ui/ToolButton.svelte';
   import { openShares } from '../shares/open.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import type { Trip, TripId } from '#lib/travel/types.ts';
@@ -128,8 +128,8 @@
 </script>
 
 {#snippet tools()}
-  {#if week.view}<NavButton kind="tool" icon="share" label={t('travel.shareOpen')} sfx="open" data-share-disc onclick={() => openShares('trips', true)} />{/if}
-  <NavButton kind="tool" icon="gear" label={t('travel.settings')} sfx="open" data-travel-settings-open onclick={() => levels.go({ k: 'settings' }, '[data-travel-settings-open]')} />
+  {#if week.view}<ToolButton icon="share" label={t('travel.shareOpen')} sfx="open" data-share-disc onclick={() => openShares('trips', true)} />{/if}
+  <ToolButton icon="gear" label={t('travel.settings')} sfx="open" data-travel-settings-open onclick={() => levels.go({ k: 'settings' }, '[data-travel-settings-open]')} />
 {/snippet}
 
 <Sheet bind:open tunes label={t('travel.title')} variant="full" timed="travel" {keep} ondismiss={() => !(trailSlug ? trailView?.escape() : trip && view?.escape())}>

@@ -10,7 +10,7 @@
   import TrailsMap from './TrailsMap.svelte';
   import TabBar from '../ui/TabBar.svelte';
   import KeptPane from '../ui/KeptPane.svelte';
-  import NavButton from '../ui/NavButton.svelte';
+  import ToolButton from '../ui/ToolButton.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import TrailView from './TrailView.svelte';
   import type { HikeSrc } from '#lib/contract/hike.ts';
@@ -73,8 +73,8 @@
 </script>
 
 {#snippet tools()}
-  {#if app?.share}<NavButton kind="tool" icon="share" sfx="open" label={pick(S.share, L)} data-trail-share onclick={app.share} />{/if}
-  {#if app}<NavButton kind="tool" icon="plus" popup sfx="open" label={pick(S.add, L)} data-hike-add onclick={() => (adding = true)} />{/if}
+  {#if app?.share}<ToolButton icon="share" sfx="open" label={pick(S.share, L)} data-trail-share onclick={app.share} />{/if}
+  {#if app}<ToolButton icon="plus" popup sfx="open" label={pick(S.add, L)} data-hike-add onclick={() => (adding = true)} />{/if}
   {@render trailing?.()}
 {/snippet}
 

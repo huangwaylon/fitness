@@ -17,7 +17,7 @@
   import Phrases from '../ui/Phrases.svelte';
   import LoadError from '../ui/LoadError.svelte';
   import FoodOpen, { type Set } from './FoodOpen.svelte';
-  import NavButton from '../ui/NavButton.svelte';
+  import ToolButton from '../ui/ToolButton.svelte';
   import Icon from '../ui/Icon.svelte';
   import Chip from '../ui/Chip.svelte';
   import ChipRow from '../ui/ChipRow.svelte';
@@ -397,7 +397,7 @@
     <!-- one slot: the field's clear once typed (a small field button, never the bar's ✕ disc), else the barcode (the
          scanner and its decoder fetched on the press, before the tap opens it) -->
     {#if text}<span class="x"><button type="button" class="icon-btn clr" aria-label={t('food.clear')} data-sfx="tick" data-food-clear onclick={clear}><Icon name="close" size={14} stroke={3} /></button></span>
-    {:else if onscan}<span class="x" onpointerdown={warmScanner} role="presentation"><NavButton kind="tool" icon="barcode" label={t('food.scan.open')} sfx="open" data-food-scan onclick={onscan} /></span>{/if}
+    {:else if onscan}<span class="x" onpointerdown={warmScanner} role="presentation"><ToolButton icon="barcode" label={t('food.scan.open')} sfx="open" data-food-scan onclick={onscan} /></span>{/if}
   </form>
 
   {#if shops.length}
@@ -573,7 +573,7 @@
   }
   input::-webkit-search-cancel-button { display: none; }
   input::placeholder { color: color-mix(in srgb, var(--text-soft) 70%, transparent); font-weight: 500; }
-  /* the field's clear or the barcode (the app's NavButton tool) inside the pill's right end, 4px clear of the field's
+  /* the field's clear or the barcode (the app's ToolButton) inside the pill's right end, 4px clear of the field's
      outline (and its focus ring) */
   .x { display: flex; margin-right: -2px; }
   /* the shop chips: ChipRow's line, its sides at the field's */

@@ -17,7 +17,7 @@
   import KeyedText from './KeyedText.svelte';
   import StudySheet from './StudySheet.svelte';
   import CatchRound from './CatchRound.svelte';
-  import NavButton from '#lib/components/ui/NavButton.svelte';
+  import ToolButton from '#lib/components/ui/ToolButton.svelte';
   import { week } from '#lib/store/week.svelte.ts';
   import { videoFocus } from '#lib/sound/sound.svelte.ts';
   import { localDateAt } from '#lib/time/dates.ts';
@@ -351,7 +351,7 @@
     {:else}<NavBar pad title={clip.title} {onback} {backTo} {onclose} {closes} {trailing} />{/if}
   </div>
   {#snippet trailing()}
-    <NavButton kind="tool" icon="list" label={s('tools')} sfx="open" popup data-en-tools onclick={() => (tools = true)} />
+    <ToolButton icon="list" label={s('tools')} sfx="open" popup data-en-tools onclick={() => (tools = true)} />
   {/snippet}
   <Player video={clip.video} title={clip.title} bind:player />
   {#if scenes}<Scenes {scenes} {beats} {strip} bind:open={sceneList} onback={viaTools ? toTools : null} time={player?.time ?? 0} onplay={(t) => player?.play(t, null)} />{/if}

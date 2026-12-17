@@ -20,7 +20,7 @@
   import Sheet from '../ui/Sheet.svelte';
   import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import NavBar from '../ui/NavBar.svelte';
-  import NavButton from '../ui/NavButton.svelte';
+  import ToolButton from '../ui/ToolButton.svelte';
   import LoadError from '../ui/LoadError.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
   import Phrases from '../ui/Phrases.svelte';
@@ -192,9 +192,9 @@
 
 {#snippet tools()}
   {#if !top && cals?.length}
-    <NavButton kind="tool" icon="plus" label={t('cal.new')} sfx="open" data-cal-add onclick={newCal} />
+    <ToolButton icon="plus" label={t('cal.new')} sfx="open" data-cal-add onclick={newCal} />
   {:else if top?.k === 'cal' && shown}
-    <NavButton kind="tool" icon="more" label={t('cal.acts', { title: shown.cal.title })} popup sfx="open" data-cal-more onclick={() => (actsOpen = true)} />
+    <ToolButton icon="more" label={t('cal.acts', { title: shown.cal.title })} popup sfx="open" data-cal-more onclick={() => (actsOpen = true)} />
   {/if}
 {/snippet}
 
