@@ -440,7 +440,7 @@
   dialog.full > .inner { padding: 0; }
   /* `swipe`: the grabber over the top edge, and the grips taken from the page's own panning */
   .grab { position: absolute; z-index: 4; top: 0; left: 50%; width: 72px; height: 20px; margin-left: -36px; touch-action: none; }
-  .grab::before { content: ''; position: absolute; top: 6px; left: 18px; right: 18px; height: 5px; border-radius: 3px; background: var(--line-input, rgba(0, 0, 0, 0.18)); }
+  .grab::before { content: ''; position: absolute; top: 6px; left: 18px; right: 18px; height: 5px; border-radius: 3px; background: var(--stitch); }
   dialog.swipe :global([data-sheet-grip]) { touch-action: none; }
   /* the question before throwing input away (then 編集を続ける · 破棄する) */
   .ask { margin: 0; padding: 0 0 8px; text-align: center; font: 700 var(--fs-talk)/1.4 var(--font-ui); }

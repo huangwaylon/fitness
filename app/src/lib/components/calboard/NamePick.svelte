@@ -59,7 +59,7 @@
   .view { border-radius: var(--r-row); box-shadow: var(--sh-lip-s); color: var(--text-soft); }
   .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ck { flex: none; width: 20px; display: flex; color: var(--leaf-text); }
-  .search { position: sticky; top: 64px; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--r-row); background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line-input, rgb(0 0 0 / .18)); color: var(--text-soft); }
+  .search { position: sticky; top: 64px; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--r-row); background: var(--card); box-shadow: inset 0 0 0 2px var(--edge); color: var(--text-soft); }
   .search input { flex: 1; min-width: 0; border: 0; background: none; box-shadow: none; padding: 12px 0; font-size: var(--fs-input); color: var(--text); outline: none; }
   .list {
     list-style: none; margin: 0; padding: 0; border-radius: var(--r-row); box-shadow: var(--sh-lip-s); overflow: hidden auto; overscroll-behavior: contain;

@@ -30,3 +30,17 @@ it('every var(--x) without a fallback is defined somewhere in src/', () => {
   expect(uses.length).toBeGreaterThan(1000);
   expect(uses.filter((u) => !defined.has(u.name)).map((u) => `${u.at} ${u.name}`)).toEqual([]);
 });
+
+// お金's palette (finance/fin-palette.css) is scoped to `.fin` / `.fin-palette`: one of its own names read outside
+// お金's files always draws its fallback (the kit's grabber and the calendar's name search did, review UIK-06). The
+// toast and the version line are drawn inside お金 too: its look there, their fallback the kit's.
+it('お金’s own palette names are read only inside お金', () => {
+  const all = files(SRC).map((f) => ({ f: relative(SRC, f), s: readFileSync(f, 'utf8') }));
+  const fin = (f: string) => /^(lib\/components\/finance|routes\/money)\/|^lib\/components\/ui\/(Toast|AppVersion)\.svelte$/.test(f);
+  const palette = readFileSync(join(SRC, 'lib/components/finance/fin-palette.css'), 'utf8');
+  const elsewhere = new Set(all.filter((x) => !fin(x.f)).flatMap((x) => [...x.s.matchAll(/(--[\w-]+)['"`]?\s*:/g)].map((m) => m[1])));
+  const own = new Set([...palette.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]).filter((n) => !elsewhere.has(n)));
+  expect(own.size).toBeGreaterThan(5);
+  const leaks = all.filter((x) => !fin(x.f)).flatMap((x) => [...x.s.matchAll(/var\(\s*(--[\w-]+)/g)].filter((m) => own.has(m[1])).map((m) => `${x.f} ${m[1]}`));
+  expect(leaks).toEqual([]);
+});
