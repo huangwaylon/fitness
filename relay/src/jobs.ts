@@ -98,7 +98,10 @@ export function tickRuns(o: { t: number; ms: number; wx: { ok: boolean; fetched:
 // ---- GitHub ----
 
 /** A run as the Actions API lists it (the fields read). */
-interface GhRun { id: number; status: string; conclusion: string | null; event: string; created_at: string; run_started_at?: string; updated_at: string; triggering_actor?: { login?: string } | null }
+interface GhRun { id: number; status: string; conclusion: string | null; event: string; created_at: string; run_started_at?: string; updated_at: string; triggering_actor?: { login?: string } | null; display_title?: string }
+
+/** A hand hunt in e2e-webkit.yml (specs, or Chromium's: its run-name ends " (hunt)"): not the tier, left off its row. */
+const handHunt = (wf: JobId, g: GhRun) => wf === 'e2e-webkit' && g.display_title?.endsWith(' (hunt)') === true;
 
 const BY: Record<string, RunBy> = { schedule: 's', workflow_dispatch: 'd', push: 'p', workflow_run: 'r' };
 const FAIL = new Set(['failure', 'timed_out', 'startup_failure', 'action_required']);
@@ -249,7 +252,7 @@ export async function refreshExt(old: Ext, d: ExtDeps): Promise<Ext> {
       try {
         const res = await ghGet(d, `/actions/workflows/${wf}.yml/runs?per_page=${PER_PAGE}&exclude_pull_requests=true`);
         if (!res.ok) return void errs.push(`gh_${res.status}`);
-        pages[wf] = ghRuns(await res.json());
+        pages[wf] = ghRuns(await res.json()).filter((g) => !handHunt(wf, g));
       } catch {
         errs.push('gh_fetch');
       }

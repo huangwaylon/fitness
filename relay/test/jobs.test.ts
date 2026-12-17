@@ -14,10 +14,10 @@ const NOW = Date.parse('2026-11-24T03:20:00.000Z');
 const iso = (t: number) => new Date(t).toISOString().replace('.000', '');
 
 /** A GitHub run (the fields read), `ago` before NOW. */
-const gh = (id: number, ago: number, o: Partial<{ conclusion: string | null; status: string; event: string; login: string; ms: number }> = {}) => ({
+const gh = (id: number, ago: number, o: Partial<{ conclusion: string | null; status: string; event: string; login: string; ms: number; title: string }> = {}) => ({
   id, status: o.status ?? 'completed', conclusion: o.conclusion === undefined ? 'success' : o.conclusion, event: o.event ?? 'schedule',
   created_at: iso(NOW - ago), run_started_at: iso(NOW - ago), updated_at: iso(NOW - ago + (o.ms ?? 12_000)), triggering_actor: { login: o.login ?? 'waymu' },
-  head_commit: { message: 'ignored' }
+  head_commit: { message: 'ignored' }, ...(o.title ? { display_title: o.title } : {})
 });
 
 describe('the rings', () => {
@@ -129,6 +129,20 @@ describe('GitHub', () => {
     const b = await refreshExt(a, { now: NOW + 5 * MIN, fetch: f, token: 'ghs_test' });
     expect(read()).toEqual([]);
     expect(b.rows['e2e-webkit']!.r[0]).toMatchObject({ id: 52, st: 'ok' });
+  });
+
+  it('a hand hunt in e2e-webkit.yml (its title "(hunt)") is not the tier: left off its row; other workflows untouched', async () => {
+    // (12-17 14:19, 50074157018: a Chromium hunt, green, `file` skipped)
+    const page = { workflow_runs: [gh(53, 1 * H, { event: 'workflow_dispatch', title: 'e2e WebKit (hunt)', conclusion: 'failure' }), gh(52, 2 * H, { event: 'workflow_dispatch', title: 'e2e WebKit' }), gh(51, 13 * H, { title: 'e2e WebKit (hunt)' })] };
+    const f = (async (u: string) => {
+      const url = String(u);
+      if (/\/actions\/runs\/\d+\/jobs\?/.test(url)) return Response.json({ jobs: [{ name: 'file', conclusion: 'skipped' }] });
+      if (url.includes('/issues')) return Response.json([]);
+      return Response.json(/\/(e2e-webkit|pages)\.yml\//.test(url) ? page : { workflow_runs: [] });
+    }) as unknown as typeof fetch;
+    const a = await refreshExt(NO_EXT, { now: NOW, fetch: f, token: 'ghs_test' });
+    expect(a.rows['e2e-webkit']!.r.map((r) => r.id)).toEqual([52]);
+    expect(a.rows.pages!.r.map((r) => r.id)).toEqual([53, 52, 51]);
   });
 
   it('the alert issues: open ones with an alert label or an Ops: title, no pull requests', () => {
