@@ -25,12 +25,19 @@ describe('main red', () => {
 });
 
 describe('a failed push', () => {
-  it('main moved under it (git refused the ref): again; the hook refusing (a red check), however main moved: never again', () => {
-    expect(afterPush('To github.com:waymu/fitness.git\n!\tHEAD:refs/heads/main\t[remote rejected] (cannot lock ref ...)\nDone\n')).toBe('again');
-    expect(afterPush('!\tHEAD:refs/heads/main\t[rejected] (fetch first)\n')).toBe('again');
-    expect(afterPush('!\tHEAD:refs/heads/main\t[rejected] (non-fast-forward)\n')).toBe('again');
+  it("git's own line for main says main moved: again; the hook refusing (a red check), whatever its output quotes: never again", () => {
+    // (git 2.50's porcelain: "!<tab>local:remote<tab>[summary] (reason)", as this push got on 12-17)
+    expect(afterPush('To github.com:waymu/fitness.git\n!\tHEAD:refs/heads/main\t[remote rejected] (cannot lock ref \'refs/heads/main\': is at 1532 but expected 55bc)\nDone\n')).toBe('again');
+    expect(afterPush('!\tHEAD:refs/heads/main\t[rejected] (fetch first)\nDone\n')).toBe('again');
+    expect(afterPush('!\trefs/heads/x:refs/heads/main\t[rejected] (non-fast-forward)\n')).toBe('again');
     // (a failed hook: its own output only, no ref line; 12-17's retry re-ran a red verify or e2e when main had moved meanwhile)
     expect(afterPush('pre-push: npm run verify -- --push in app/\nred   e2e        212.4s\npre-push: verify is red, nothing pushed\n')).toBe('refused');
     expect(afterPush('')).toBe('refused');
+    // a red push.test or prePush.test in the hook: verify prints the step whole, vitest's frame quoting the words
+    expect(afterPush("FAIL  scripts/push.test.ts\n     31|     expect(afterPush('!\\tHEAD:refs/heads/main\\t[rejected] (fetch first)\\n')).toBe('again');\n")).toBe('refused');
+    expect(afterPush('    // a new branch, and onto main (the push itself then fails as non-fast-forward: npm run push rebases)\nerror: cannot lock ref in a fetch\n')).toBe('refused');
+    // a refusal a rebase can't fix: a rule, a protected branch, another ref
+    expect(afterPush('!\tHEAD:refs/heads/main\t[remote rejected] (push declined due to repository rule violations)\n')).toBe('refused');
+    expect(afterPush('!\tHEAD:refs/heads/other\t[rejected] (fetch first)\n')).toBe('refused');
   });
 });

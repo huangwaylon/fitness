@@ -59,11 +59,13 @@ function mainRed(): string[] | null {
   }
 }
 
-/** A failed push, from `git push --porcelain`'s stdout: main moved under it (git refused the ref: rebased and pushed
- *  again), else refused (the hook: a red check, an e-mail, the size; never tried again: a red e2e run twice would hide a
- *  flake, and the hook fetches a main that moved during it itself, 12-17). */
+/** A failed push, from `git push --porcelain`'s stdout: main moved under it (git's own status line for main says a
+ *  rebase fixes it: rejected or remote-rejected, fetch first / non-fast-forward / cannot lock ref) → rebased and pushed
+ *  again (porcelain's "!<tab>from:to<tab>[summary] (reason)"); else refused (the hook: a red check, an e-mail, the size; never tried again: a red e2e run twice would hide a
+ *  flake, and the hook fetches a main that moved during it itself, 12-17). Only that line: the stdout carries the hook's
+ *  too, verify's failed steps whole, and a test quoting these words would read as main moving (I4-01). */
 export const afterPush = (stdout: string): 'again' | 'refused' =>
-  /\[rejected\]|fetch first|non-fast-forward|cannot lock ref/.test(stdout) ? 'again' : 'refused';
+  /^!\t[^\t:]*:refs\/heads\/main\t\[(?:remote )?rejected\] \((?:fetch first|non-fast-forward|cannot lock ref)/m.test(stdout) ? 'again' : 'refused';
 
 if (import.meta.main) {
   pace();
