@@ -2,11 +2,12 @@
 // heard from and sent to the relay (`sg` intents) from the app's start, so an invitation comes anywhere (invite.svelte.ts).
 // Light (wire.ts only): the rules and content load only when needed; the game is the moves folded once here (onlineGame).
 import { untrack } from 'svelte';
-import type { Intent, Relayed, SgIntent, SgView } from '#lib/contract/live-protocol.ts';
+import { sgLetGo, type Intent, type Relayed, type SgIntent, type SgView } from '#lib/contract/live-protocol.ts';
 import type { Live } from '#lib/sync/live.ts';
 import type { Who } from '#lib/types.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { log } from '#lib/sync/log.ts';
+import { reloadOnRepeat } from '#lib/ui-state/reload.ts';
 import { roomRelay } from '#lib/components/rooms/roomRelay.ts';
 import { hook } from '#lib/world/devHooks.ts';
 import { forceMini } from './mini/offer.ts';
@@ -19,8 +20,9 @@ import type { Content } from './content.ts';
 import type { Game } from './game.ts';
 import { encode, fit, type View } from './view.ts';
 
-/** The game's id, its moves in order and those waiting for a gap, and its last move's time (`at`: the relay's clock). */
-interface Kept { g: string; log: Move[]; held: Move[]; at?: number }
+/** The game's id, its moves in order and those waiting for a gap, its last move's time (`at`: the relay's clock), and
+ *  whether the room said it no longer has it (`gone`: a move refused so). */
+interface Kept { g: string; log: Move[]; held: Move[]; at?: number; gone?: true }
 const EMPTY: Kept = { g: '', log: [], held: [] };
 const read = (): Kept => {
   const k = readJson<Kept>(localKV(), DEVICE.sugorokuOnline);
@@ -36,13 +38,17 @@ class Online {
   here = $state.raw<Who[]>([]);
   view = $state.raw<(SgView & { who: Who }) | null>(null);
   /** The game's words, lines and mini-games' data (content.ts), once asked for (needContent) and in; `contentFailed`:
-   *  the last ask failed (the play screen's もう一度; a relay back asks again). */
+   *  the last ask failed (the play screen's もう一度; the relay back asks again). */
   content = $state.raw<Content | null>(null);
   contentFailed = $state(false);
 }
 export const online = new Online();
 /** Whether the game held was started on another build's rules: it can't be played here (アプリを更新). */
 export const updateNeeded = (): boolean => otherRules(online.cur.log);
+/** Whether the room has let the game held go: its last move SG_KEEP_MS ago (contract sgLetGo, the room's own rule), or a
+ *  move of it refused as one the room no longer has (`gone`: the oldest past its count). Over here too: no game to join
+ *  or play (onlineGame null), a new one the way on. */
+export const gameGone = (): boolean => !!online.cur.g && (!!online.cur.gone || sgLetGo(online.cur.at ?? 0, clock()));
 let relay: Live | null = null;
 /** The relay's clock, a move's `t`'s (the tabs' local relay: the island's, clock.ts now(), a `?date=` moving it). */
 let clock = (): number => Date.now();
@@ -104,9 +110,10 @@ function hear(m: Relayed): void {
   pump();
 }
 
-/** My move the room refused (a race lost: what won, it sends me; else it goes from my log, those after it too); a
- *  mini-game's in flight answered either way (the next one goes, or it again). */
-function refused(i: Intent, ok: boolean): void {
+/** My move the room refused (a race lost: what won, it sends me; else it goes from my log, those after it too; a game
+ *  the room no longer has, `gone`: let go); a mini-game's in flight answered either way (the next one goes, or it again). */
+function refused(i: Intent, ok: boolean, gone = false): void {
+  if (gone && i.kind === 'sg' && i.g === untrack(() => online.cur.g)) keep({ ...untrack(() => online.cur), gone: true });
   if (!ok) unsend(i, 'refused');
   if (i.kind === 'sg' && i.g === untrack(() => online.cur.g) && isMiniMove(i)) {
     outbox = answered(outbox, i.i, ok);
@@ -131,20 +138,27 @@ function unsend(i: Intent, why: 'refused' | 'drop'): void {
 // the one fold of the online game (online.ts folder: kept up move by move), with the content it needs
 let fold: ReturnType<typeof import('./online.ts').folder> | null = null;
 let asking = false;
-/** The rules and the content asked for (once in, kept). After a failure only with `retry` (the play screen's) or a
- *  relay back (listen): never again on each model change, offline. */
-export function needContent(retry = false): void {
-  if (online.content || asking || (online.contentFailed && !retry)) return;
+/** The rules and the content asked for (once in, kept). After a failure only from the play screen (`tries`: its asks
+ *  before this one, 0 its opening's, then each もう一度's) or the relay back (listen): never again on each model change,
+ *  offline. Each failure logged (`sg.fail`); a もう一度's online reloads the page (reloadOnRepeat, a module: WebKit keeps
+ *  a failed import of the `sg` chunks for the page's life, so asking again fails the same till a reload). */
+export function needContent(tries?: number): void {
+  if (online.content || asking || (online.contentFailed && tries === undefined)) return;
   asking = true;
   online.contentFailed = false;
   Promise.all([import('./online.ts'), import('./content.ts').then((c) => c.loadContent())])
-    .then(([o, c]) => ((fold ??= o.folder()), (online.content = c)), () => (online.contentFailed = true))
+    .then(([o, c]) => ((fold ??= o.folder()), (online.content = c)), () => {
+      online.contentFailed = true;
+      const on = navigator.onLine;
+      log('sg.fail', { what: 'content', on, ...(tries !== undefined && { retry: tries }) }, on ? 2 : 1);
+      if (tries) void reloadOnRepeat(tries, { module: true });
+    })
     .finally(() => (asking = false));
 }
-/** The online game held, its moves folded (null: none, or the content not in yet). */
+/** The online game held, its moves folded (null: none, the content not in yet, or a game the room let go). */
 export function onlineGame(): Game | null {
   const c = online.content, cur = online.cur;
-  return c && fold && cur.g ? fold(cur.log, { ...c, name: nameOf }) : null;
+  return c && fold && cur.g && !gameGone() ? fold(cur.log, { ...c, name: nameOf }) : null;
 }
 /** The invitation, kept up with the game held (a minute's tick while one shows: a game left goes stale). */
 function watchInvite(): void {
@@ -184,15 +198,15 @@ export function listen(eager = false): void {
   clock = () => (local ? now().getTime() : r.now());
   r.own?.start();
   relay?.on(hear);
-  relay?.onAck?.(([i, ok]) => refused(i, ok));
+  relay?.onAck?.(([i, ok, , gone]) => refused(i, ok, gone));
   relay?.onDrop?.((i) => unsend(i, 'drop'));
   // (each hello says the game held and how many of its moves: the room replays it from there, across midnight too)
   relay?.sgAt?.(() => (online.cur.g ? { g: online.cur.g, n: online.cur.log.length } : null));
   let here = new Set<Who>();
   relay?.onStatus((st) => {
     online.connected = st.connected;
-    // (the relay back: the content asked for again where it failed and something asks)
-    if (st.connected) online.contentFailed = false;
+    // (the relay back: the content asked for again where it failed, the play screen's LoadError then in, or failed again)
+    if (st.connected && online.contentFailed) needContent(0);
     // someone just here (or me back): my turn's view again, whole (the frames go only on change)
     const now = new Set(st.connected ? st.here : []);
     if ([...now].some((w) => !here.has(w))) flushView(true);

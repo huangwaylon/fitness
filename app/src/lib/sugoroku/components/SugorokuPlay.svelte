@@ -33,7 +33,7 @@
   import { t } from '#lib/i18n/index.ts';
   import type { Who } from '#lib/types.ts';
   import { applyMove, lengthCode, seatsCode, type Move } from '../online.ts';
-  import { dropMiniPlays, listen, nameOf, needContent, online, onlineGame as foldedGame, relayNow, sendMove, sendView, startOnline, updateNeeded } from '../online.svelte.ts';
+  import { dropMiniPlays, gameGone, listen, nameOf, needContent, online, onlineGame as foldedGame, relayNow, sendMove, sendView, startOnline, updateNeeded } from '../online.svelte.ts';
   import { miniOn } from '../mini/turn.ts';
   import { openedAt } from '../mini/clock.ts';
   import { miniOpenedAt } from '../wire.ts';
@@ -58,8 +58,9 @@
   const close = () => onleave();
 
   // the words, lines and mini-games' data (online.svelte.ts needContent: content.ts's chunks, tried once more after 1 s,
-  // then LoadError's もう一度), asked for as the screen opens
-  const load = () => needContent(true);
+  // then LoadError's もう一度, which reloads the page when it fails again), asked for as the screen opens
+  let tries = 0;
+  const load = () => needContent(tries++);
   load();
   const words = $derived(online.content?.words ?? null);
   const lines = $derived(online.content?.lines ?? null);
@@ -423,10 +424,12 @@
     {:else if view === 'results' && g}
       <Results {g} {lastTotal} {shells} {lead} onagain={() => again(g)} />
     {:else if view === 'play'}
-      <!-- (no game to show yet: the online one's moves and the words on their way, or a game of another build's rules) -->
+      <!-- (no game to show yet: the online one's moves and the words on their way, a game of another build's rules, or
+           one the room has let go: 新しいゲーム back on the tab) -->
       <div class="top"><NavBar pad title={s('title')} {lead} /></div>
       <div class="body sheet-scroll">
         {#if mode === 'online' && updateNeeded()}<p class="card pad note" data-sg-update>{s('updateApp')}</p>
+        {:else if mode === 'online' && gameGone()}<p class="card pad note" data-sg-gone>{s('gameGone')}</p>
         {:else if failed}<LoadError text={s('offline')} onretry={load} />
         {:else}<p class="note centre">{s('loading')}</p>{/if}
       </div>

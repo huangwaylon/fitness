@@ -1,7 +1,8 @@
 // The game's written content in one load (docs/sugoroku.md): the words, the lines and みんなで！'s data, their own lazy
 // chunks (the `sg` group), asked for through online.svelte.ts needContent (the play screen, the menu's running-game card
 // and the invitation's check alike): a failure is tried once more after RETRY_MS while the phone is online (a request dropped on a
-// flaky network), and a second failure is the caller's (the play screen's もう一度). Kept once it loads.
+// flaky network: only where the engine forgets a failed import, Chromium; WebKit keeps it for the page's life, so there
+// the play screen's もう一度 reloads, needContent), and a second failure is the caller's. Kept once it loads.
 import { once } from '#lib/once.ts';
 import { loadWords, type Words } from './words.ts';
 import { loadSentences, type Line } from './sentences.ts';

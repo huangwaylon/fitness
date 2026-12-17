@@ -8,11 +8,12 @@ const h = vi.hoisted(() => ({
   sent: [] as object[],
   on: null as ((m: Relayed) => void) | null,
   drop: null as ((i: Intent) => void) | null,
-  ack: null as ((a: [Intent, boolean, number]) => void) | null,
+  ack: null as ((a: [Intent, boolean, number, boolean?]) => void) | null,
   sgAt: null as (() => SgAt | null) | null,
   status: null as ((s: LiveStatus) => void) | null,
   logs: [] as unknown[][],
-  load: null as unknown as Mock<() => Promise<unknown>>
+  load: null as unknown as Mock<() => Promise<unknown>>,
+  reload: null as unknown as Mock<(tries: number, o?: { module?: boolean }) => Promise<boolean>>
 }));
 vi.mock('#lib/components/rooms/roomRelay.ts', () => ({
   roomRelay: () => ({
@@ -21,7 +22,7 @@ vi.mock('#lib/components/rooms/roomRelay.ts', () => ({
     relay: {
       send: (i: object) => (h.sent.push(i), true),
       on: (f: (m: Relayed) => void) => ((h.on = f), () => {}),
-      onAck: (f: (a: [Intent, boolean, number]) => void) => ((h.ack = f), () => {}),
+      onAck: (f: (a: [Intent, boolean, number, boolean?]) => void) => ((h.ack = f), () => {}),
       onDrop: (f: (i: Intent) => void) => ((h.drop = f), () => {}),
       sgAt: (f: () => SgAt | null) => void (h.sgAt = f),
       onStatus: (f: (s: LiveStatus) => void) => ((h.status = f), () => {}),
@@ -34,6 +35,7 @@ vi.mock('#lib/world/devHooks.ts', () => ({ hook: () => undefined, hookOneOf: () 
 vi.mock('./invite.svelte.ts', () => ({ invite: { cur: null, answered: [] }, readAnswered: () => [], inviteWords: () => ({}) }));
 vi.mock('./content.ts', () => ({ loadContent: () => h.load() }));
 vi.mock('#lib/sync/log.ts', () => ({ log: (...a: unknown[]) => void h.logs.push(a) }));
+vi.mock('#lib/ui-state/reload.ts', () => ({ reloadOnRepeat: (n: number, o?: { module?: boolean }) => h.reload(n, o) }));
 
 type Mod = typeof import('./online.svelte.ts');
 let o: Mod;
@@ -42,9 +44,10 @@ const frames = () => h.sent.filter((m) => (m as { kind: string }).kind === 'sgv'
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: 1_800_000_000_000, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] });
-  Object.assign(h, { sent: [], logs: [], on: null, drop: null, ack: null, sgAt: null, status: null, load: vi.fn(() => Promise.reject(new Error('offline'))) });
+  Object.assign(h, { sent: [], logs: [], on: null, drop: null, ack: null, sgAt: null, status: null, load: vi.fn(() => Promise.reject(new Error('offline'))), reload: vi.fn(async () => false) });
   // (listen() runs in a browser only)
   vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('navigator', { onLine: true });
   vi.resetModules();
   o = await import('./online.svelte.ts');
   o.listen();
@@ -148,7 +151,7 @@ describe('online: the content, asked for once', () => {
   };
   const CONTENT = { words: { has: () => false, ja: () => '', from: () => [] }, lines: [], mini: { shop: { items: [], lists: [] }, replies: [] } };
 
-  it('offline: asked once, not again on each model change; again with retry (the play screen’s もう一度) or the relay back', async () => {
+  it('a failure: not asked again on each model change; again with a もう一度 (tries) or the relay back, which asks itself', async () => {
     o.needContent();
     o.needContent();
     await settle();
@@ -157,19 +160,39 @@ describe('online: the content, asked for once', () => {
     await settle();
     expect(h.load).toHaveBeenCalledTimes(1);
     expect(o.onlineGame()).toBeNull();
-    o.needContent(true);
+    o.needContent(1);
     await settle();
     expect(h.load).toHaveBeenCalledTimes(2);
-    // the relay back: asked again by the next caller, and in
+    // the relay back (any status while connected: a presence, a page's ver) asks again by itself, and it's in: the
+    // play screen calls nothing more, its もう一度 went with the failure
     h.load.mockImplementation(async () => CONTENT);
     status(['B']);
-    expect(o.online.contentFailed).toBe(false);
-    o.needContent();
     await settle();
     expect(h.load).toHaveBeenCalledTimes(3);
     expect(o.online.content).toBe(CONTENT);
-    o.needContent(true);
+    expect(o.online.contentFailed).toBe(false);
+    o.needContent(2);
+    status(['B', 'G']);
+    await settle();
     expect(h.load).toHaveBeenCalledTimes(3);
+  });
+
+  it('a もう一度 that fails again reloads (reloadOnRepeat, a module: WebKit keeps a failed import); the first ask and the relay back never; each failure logged', async () => {
+    o.needContent(0);
+    await settle();
+    expect(h.reload).not.toHaveBeenCalled();
+    status(['B']);
+    await settle();
+    expect(h.load).toHaveBeenCalledTimes(2);
+    expect(h.reload).not.toHaveBeenCalled();
+    o.needContent(1);
+    await settle();
+    expect(h.reload).toHaveBeenCalledExactlyOnceWith(1, { module: true });
+    expect(h.logs.filter((l) => l[0] === 'sg.fail')).toEqual([
+      ['sg.fail', { what: 'content', on: true, retry: 0 }, 2],
+      ['sg.fail', { what: 'content', on: true, retry: 0 }, 2],
+      ['sg.fail', { what: 'content', on: true, retry: 1 }, 2]
+    ]);
   });
 
   it('in: the online game folded once for every reader (the invitation, the menu’s card, the play screen)', async () => {
@@ -182,5 +205,45 @@ describe('online: the content, asked for once', () => {
     // (a move kept: folded on)
     o.sendMove({ a: 'end' });
     expect(o.onlineGame()?.phase.k).toBe('end');
+  });
+});
+
+describe('online: a game the room has let go', () => {
+  const settle = async () => {
+    await vi.dynamicImportSettled();
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  const CONTENT = { words: { has: () => false, ja: () => '', from: () => [] }, lines: [], mini: { shop: { items: [], lists: [] }, replies: [] } };
+  beforeEach(async () => {
+    h.load.mockImplementation(async () => CONTENT);
+    o.needContent();
+    await settle();
+  });
+
+  it('its last move two days ago (the room’s keep, contract sgLetGo): over here too, no game to join; a new one plays', () => {
+    expect(o.onlineGame()).not.toBeNull();
+    vi.setSystemTime(Date.now() + 2 * 86_400_000);
+    expect(o.gameGone()).toBe(false);
+    expect(o.onlineGame()).not.toBeNull();
+    vi.setSystemTime(Date.now() + 1);
+    expect(o.gameGone()).toBe(true);
+    expect(o.onlineGame()).toBeNull();
+    o.startOnline('A2B1', 's');
+    expect(o.gameGone()).toBe(false);
+    expect(o.onlineGame()?.players).toHaveLength(2);
+  });
+
+  it('a move the room refuses as a game it no longer has (`gone`: past its count of games): let go, kept so; a race lost isn’t', () => {
+    const [, roll] = h.sent as Intent[];
+    h.ack!([roll, false, 5]);
+    expect(o.gameGone()).toBe(false);
+    o.sendMove({ a: 'roll' });
+    h.ack!([h.sent.at(-1) as Intent, false, 6, true]);
+    expect(o.gameGone()).toBe(true);
+    expect(o.onlineGame()).toBeNull();
+    // (another game's: nothing)
+    o.startOnline('A2B1', 's');
+    h.ack!([{ ...roll, g: 'zzzzzzzzzz' } as Intent, false, 7, true]);
+    expect(o.gameGone()).toBe(false);
   });
 });

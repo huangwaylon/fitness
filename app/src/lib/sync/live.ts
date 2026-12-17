@@ -148,10 +148,10 @@ export interface Live {
   serverNow(): number;
   /** Counters (optional: the demo's relay has none). */
   metrics?(): LiveMetrics;
-  /** A numbered intent's `ack`: called with `[i, ok, t]`, the intent as sent, whether the room took it (`ok` false:
+  /** A numbered intent's `ack`: called with `[i, ok, t, gone]`, the intent as sent, whether the room took it (`ok` false:
    *  refused, a claim already made, a nest too soon, one it couldn't read, a music stage stale or over) and its stamp
-   *  `t` (optional: the demo's relay has none). */
-  onAck?(fn: (ack: [i: Intent, ok: boolean, t: number]) => void): () => void;
+   *  `t`; `gone`: a すごろく move for a game the room no longer has (optional: the demo's relay has none). */
+  onAck?(fn: (ack: [i: Intent, ok: boolean, t: number, gone?: boolean]) => void): () => void;
   /** A kept intent given up on without its ack (TRIES_MAX tries, pushed out of a full outbox, another day's): called
    *  with it as sent (optional: the demo's relay has none). The room may or may not have it. */
   onDrop?(fn: (i: Intent) => void): () => void;
@@ -286,7 +286,7 @@ export function createLive(o: LiveOptions): Live {
   const mx: LiveMetrics = { sent: 0, sentBytes: 0, recv: 0, recvBytes: 0, resent: 0, ackMs: [], pending: 0, held: 0, unacked: 0, closed: 0, busy: 0 };
   let sx = noCounts();
   const rejoins = emitter<Who>('live');
-  const acked = emitter<[Intent, boolean, number]>('live');
+  const acked = emitter<[Intent, boolean, number, boolean?]>('live');
   const drops = emitter<Intent>('live');
   let sgAt: (() => SgAt | null) | null = null;
   /** A kept intent given up on (no ack): out, and told. */
@@ -666,8 +666,9 @@ export function createLive(o: LiveOptions): Live {
           save();
           if (o.at) mx.ackMs = [...mx.ackMs, Date.now() - o.at].slice(-ACKS_KEPT);
           armAcks();
-          // (refused: a claim already made, a race lost whose winner this phone never heard, the room's ring past it)
-          acked.emit([o.m, m.ok, m.t]);
+          // (refused: a claim already made, a race lost whose winner this phone never heard, the room's ring past it; `gone`:
+          // a すごろく game the room no longer has)
+          acked.emit([o.m, m.ok, m.t, m.gone]);
           return;
         }
         case 'replay':

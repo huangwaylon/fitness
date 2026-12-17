@@ -47,11 +47,15 @@ after; never 判定 or 採点. `POST /grade` (`relay/src/gradeRoute.ts`): the wa
 (`online.ts foldMoves`); a move counts only from whose turn it is, and of racing moves the first of each `i` stands
 (`wire.ts`). Watching (`sgv`) mirrors my turn's panel, never kept. The start carries `RULES`; another version folds
 nothing (`updateNeeded()`), so bump RULES with any change to a fold. Invitations: an in-app banner once a game, no push.
+A game the room let go is over on the phone too (`gameGone()`: its last move past `sgLetGo`, the room's own 2-day rule,
+or a move refused with the ack's `gone`, the oldest past 12): no 参加 card, the play screen points to 新しいゲーム.
 
 ## Words
 `scripts/sugoroku-wordlist.py`, then `npm run sugoroku:words`: `accept.txt`, `words.txt` (hints), `everyday.json`
 (bonus words with Japanese), `sentences.json`; loaded as the `sg` chunk (`content.ts loadContent`). Credits: SCOWL,
-wordfreq, NGSL (CC BY-SA 4.0), CEFR-J, Norvig's count_1w; derived lists CC BY-SA 4.0.
+wordfreq, NGSL (CC BY-SA 4.0), CEFR-J, Norvig's count_1w; derived lists CC BY-SA 4.0. Not loaded: LoadError's もう一度
+(`needContent(tries)`; a second failure online reloads the page, `reloadOnRepeat` as a module: WebKit keeps a failed
+import for the page's life), asked again by itself when the relay comes back; each failure logs `sg.fail`.
 
 ## Saving
 After every step, on the phone (`save.ts`); one game a phone; a save of another `v`, `CONTENT` or `GEN` reads as none.

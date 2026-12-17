@@ -120,6 +120,7 @@ const S = {
   endAsk: { ja: 'ゲームを終了する？', en: 'End the game?' },
   endNote: { ja: 'ここまでの星で結果を見るよ', en: 'The stars so far make the result' },
   updateApp: { ja: '別のバージョンのアプリで始まったゲームだよ。みんなのスマホでアプリを更新してね', en: 'This game was started on another version of the app. Update the app on every phone' },
+  gameGone: { ja: 'しばらく遊ばなかったので、このゲームは終わったよ。新しいゲームで遊ぼう', en: 'This game was left a while, so it’s over. Start a new game' },
   endNoteOnline: { ja: '全員のゲームが終わるよ', en: 'This ends the game for everyone' },
   results: { ja: '結果', en: 'Results' },
   recap: { ja: '今日のことば', en: 'Today’s English' },

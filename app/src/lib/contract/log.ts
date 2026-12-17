@@ -217,6 +217,10 @@ export const LOG_EVENTS = {
   // `held` waiting), a move of mine not sent for it (wait), the relay's move taking the place of mine (clash: an end
   // before it, a resend's race), the relay refusing mine (refused), a start on another build's rules (version)
   "sg.sync": { src: 'c', f: { why: ['gap', 'wait', 'clash', 'refused', 'version', 'drop'], i: 'n', held: 'n' } },
+  // 英語すごろく's words, lines and mini-games' data not loaded (lib/sugoroku/online.svelte.ts needContent: its `sg` chunks),
+  // each failed ask: online or not, the play screen's asks before it (`retry`: 0 its opening's or the relay back's;
+  // none: the menu's or the invitation's)
+  "sg.fail": { src: 'c', f: { what: ['content'], on: 'b', retry: 'n' } },
   // 英語すごろく's みんなで！ (lib/sugoroku/components/mini), on each phone that plays one: its open and close, the game, the
   // seats dealt in, local or online; at the close, how long it ran here (ms). Never a play, a word or a name
   "sg.mini": { src: 'c', f: { act: ['open', 'close'], game: ['market', 'spell', 'together', 'sort', 'other'], seats: 'n', mode: ['local', 'online'], ms: 'n' } },
