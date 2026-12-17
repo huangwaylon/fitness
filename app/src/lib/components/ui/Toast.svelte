@@ -98,9 +98,12 @@
    *  every 150 ms its first second (what came with it settling), then every 500 ms and at a resize (each check a wake-up:
    *  ~7 a second the whole time it showed). */
   let over = $state<number | null>(null);
+  const bottomOf = (o: number | null) => (o === null ? undefined : `max(var(--snack-bottom), ${o}px)`);
   $effect(() => {
     if (!foot || !el) return;
     const scope: ParentNode = el.closest('dialog') ?? document;
+    const banner = el;
+    let first = true;
     const place = () => {
       let top = innerHeight;
       for (const f of scope.querySelectorAll(FLOOR)) {
@@ -111,7 +114,18 @@
         const r = f.getBoundingClientRect();
         if (r.width > 0 && r.height > 0 && r.top > 0 && r.top < top) top = r.top;
       }
-      over = top >= innerHeight ? null : innerHeight - top + (plain ? 12 : 8);
+      const o = top >= innerHeight ? null : innerHeight - top + (plain ? 12 : 8);
+      // its first place is where it comes up (up-in), not the end of a glide from the screen's foot: that crossed the
+      // floor's controls for ~3 frames, and a press on one then with the lift on the banner was lost (the tent bar's
+      // 取り消す: the gate's room-batch flakes, 12-16 and 12-17)
+      if (first && o !== null) {
+        banner.style.transition = 'none';
+        banner.style.bottom = bottomOf(o)!;
+        void banner.offsetHeight;
+        banner.style.removeProperty('transition');
+      }
+      first = false;
+      over = o;
     };
     place();
     const f = requestAnimationFrame(place); // the level under it may be rendered in the same update
@@ -137,7 +151,7 @@
 </script>
 
 {#if !gone}
-  <div bind:this={el} class="banner" class:snack class:plain class:fin-palette={plain} class:lasting={!!onclose} class:below class:leaving style:bottom={over === null ? undefined : `max(var(--snack-bottom), ${over}px)`} role="status" {lang} popover="manual" use:topLayer
+  <div bind:this={el} class="banner" class:snack class:plain class:fin-palette={plain} class:lasting={!!onclose} class:below class:leaving style:bottom={bottomOf(over)} role="status" {lang} popover="manual" use:topLayer
     onpointerenter={hold(true)} onpointerleave={hold(false)} onfocusin={hold(true)} onfocusout={blur} {...rest}>
     <!-- With a button, a tap only holds the banner (so it can be read and undone: a near miss on 取り消す never sends it);
          a swipe down (toward where the snackbar sits) ends it. A swipe: a move while pressed, never a mouse passing

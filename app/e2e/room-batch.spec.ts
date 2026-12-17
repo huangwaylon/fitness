@@ -107,6 +107,26 @@ test('a saved arrangement: 保存 in the tent, the room rearranged, 呼び出す
   await expect.poll(() => seen(b)).toEqual(changed);
 });
 
+test('the undo banner comes up in its place over the bar, never gliding up across its buttons: a tap on the bar’s 取り消す as it shows is the bar’s', async ({ page }) => {
+  // (it rose from the screen's foot to its place over the bar, bottom's 200 ms transition, lying across 取り消す for ~3
+  // frames: a press there before it came and the lift after went to the banner, and the undo was lost: the gate's
+  // room-batch flakes, 12-16 and 12-17, each a 取り消す that did nothing on A)
+  await page.addInitScript(() => localStorage.removeItem('island-demo.tent'));
+  await openRoom(page, 'A', 'A');
+  expect(await tent(page, (t) => t.fill(['f7341', 'f4081', 'f4053'], 3))).toBe(3);
+  await editing(page);
+  await page.locator('[data-tent-clear]').click();
+  // every transition the banner starts (transitionrun: one created, however short the runner's frames)
+  await page.evaluate(() => {
+    const w = window as unknown as { __runs: string[] };
+    w.__runs = [];
+    addEventListener('transitionrun', (e) => void ((e.target as Element).closest?.('.banner') && w.__runs.push(e.propertyName)), true);
+  });
+  await page.locator('[data-confirm-yes]').click();
+  await expect(page.locator('.banner')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __runs: string[] }).__runs)).not.toContain('bottom');
+});
+
 // ---- on a record: the clear and its undo each one group the record keeps whole, from the guest in ウェイ's room ----
 
 const phone = (browser: Browser, rec: ReturnType<typeof newRecord>, who: 'A' | 'B' | 'G', home: 'A' | 'B' | 'G') =>
