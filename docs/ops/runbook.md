@@ -222,5 +222,8 @@ too). The `KALORI_TAG` release must be published.
 ## 14. The friends' site
 `https://umeway.github.io/` ([sharing](../sharing.md#the-viewer), [its README](umeway-README.md)) reads the relay
 live. Published by umeway's **Publish** workflow ([`umeway-publish.yml`](umeway-publish.yml)): nightly (03:17 JST) or
-`gh workflow run publish.yml -R umeway/umeway.github.io`. Locally: `npm run build:pub && npx vite preview -c
+`gh workflow run publish.yml -R umeway/umeway.github.io` (waymu is a collaborator there). GitHub fires its schedule
+6-15 h late and turns it off after 60 days without a commit to that repo: Backend health's alert says
+`umeway_publish_stale` past 3 days; then `gh api -X PUT repos/umeway/umeway.github.io/actions/workflows/publish.yml/enable`
+and run it. Locally: `npm run build:pub && npx vite preview -c
 vite.pub.config.ts`, open `/#<token>`.

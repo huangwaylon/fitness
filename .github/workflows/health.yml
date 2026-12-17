@@ -98,8 +98,19 @@ jobs:
             m=$(( (now - c) / 60 ))
             [ "$m" -le 120 ] || why="${why:+$why; }relay_cron_stale: the relay's cron last ran $m min ago (runbook §2)"
           else m='?'; echo "::notice::the relay's /health has no cronAt yet"; fi
-          echo "dispatched $d min ago; the relay's cron $m min ago"
-          { echo "why=$why"; echo "counts=dispatched $d min ago; relay cron $m min ago"; } >> "$GITHUB_OUTPUT"
+          # the friends' site's nightly publish (umeway/umeway.github.io publish.yml, runbook §14): its newest green run over
+          # 3 days old (its schedule fires 6-15 h late; GitHub turns a public repo's schedule off after 60 days with no
+          # commit): in the alert, never red
+          u=$(gh api "repos/umeway/umeway.github.io/actions/workflows/publish.yml/runs?status=success&per_page=1" \
+            --jq '.workflow_runs[0].created_at // 0 | if . == 0 then 0 else fromdateiso8601 end' 2>/dev/null) || u=
+          uw=
+          if [ -z "$u" ]; then ud='?'; echo "::warning::umeway's publish runs could not be read"
+          else
+            ud=$(( (now - u) / 3600 ))
+            [ "$ud" -le 72 ] || uw="umeway_publish_stale: the friends' site last published $ud h ago (umeway.github.io publish.yml: re-enable its schedule or run it, runbook §14)"
+          fi
+          echo "dispatched $d min ago; the relay's cron $m min ago; umeway published $ud h ago"
+          { echo "why=$why"; echo "uw=$uw"; echo "counts=dispatched $d min ago; relay cron $m min ago; umeway published $ud h ago"; } >> "$GITHUB_OUTPUT"
 
       - name: The log's alert
         if: always()
@@ -111,6 +122,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           BEAT: ${{ steps.beat.outputs.why }}
           BEAT_COUNTS: ${{ steps.beat.outputs.counts }}
+          UMEWAY: ${{ steps.beat.outputs.uw }}
         run: |
           why=; counts=; down=
           [ "$RELAY_UP" = success ] || down="relay_down: the relay's /health or the record's /api did not answer ok (runbook §8/§9)"
@@ -147,6 +159,7 @@ jobs:
           echo "$counts"
           fi
           fi
+          why="$UMEWAY${UMEWAY:+${why:+; }}$why"
           why="$BEAT${BEAT:+${why:+; }}$why"
           why="$down${down:+${why:+; }}$why"
           counts="$counts$BEAT_COUNTS"
