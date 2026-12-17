@@ -110,7 +110,10 @@ jobs:
           path: app
       # (the shards by the committed times, as the WebKit tier's: scripts/e2e-shards.ts)
       - run: node scripts/e2e-shards.ts plan 5 shards e2e/timings.json -- --project=webkit --grep-invert "@render|@quarantine"
-      # (a test 60 s: the VM runs a test 2-3× its Linux time, and it hunts flakes, not speed)
+      # (a test 60 s: the VM runs a test 2-3× its Linux time, and it hunts flakes, not speed. The whole run 110 min
+      # (--global-timeout): a slow VM's shard stops with its results and traces, the Report step and the `file` job
+      # naming it out_of_time, before the job's 120 kill would lose them; 12-16's slowest shard was 104 min at 2 × 3,
+      # ~1.2× that at 1 × 2 would pass 120: I5-01)
       # (the dispatch's `repeat` reaches the shell through env, digits only)
       - id: e2e
         continue-on-error: true
@@ -119,7 +122,7 @@ jobs:
         run: |
           case "$REPEAT" in ''|*[!0-9]*) echo "::error::repeat is not a number"; exit 1;; esac
           if ! grep -q . shards/${{ matrix.shard }}.txt; then echo "nothing in this shard"; exit 0; fi
-          npx playwright test --project=webkit --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --repeat-each="$REPEAT" --retries=0 --workers=1 --timeout=60000 --grep-invert "@render|@quarantine" --trace=retain-on-first-failure
+          npx playwright test --project=webkit --test-list shards/${{ matrix.shard }}.txt --test-list-invert shards/${{ matrix.shard }}.skip.txt --repeat-each="$REPEAT" --retries=0 --workers=1 --timeout=60000 --global-timeout=6600000 --grep-invert "@render|@quarantine" --trace=retain-on-first-failure
       - name: Report
         if: always()
         env:
@@ -138,6 +141,9 @@ jobs:
           v=ok
           [ "$E2E" = success ] || VERDICT=1 node scripts/e2e-report.ts playwright-results.json verdict > /dev/null || v=red
           echo "$v" > flake/verdict
+          # (stopped at the 110 min: the count of tests not run, for the `file` job; the verdict is what ran)
+          s=$(STOPPED=1 node scripts/e2e-report.ts playwright-results.json) || s=
+          [ -z "$s" ] || echo "$s" > flake/stopped
       # (the machine, its memory since boot and the job's WebKit / jetsam crash reports, into the artifact:
       # .github/scripts/mac-runner.sh; package.json: checked out at the job's start)
       - if: always() && runner.os == 'macOS'
@@ -193,9 +199,9 @@ jobs:
     steps: *hunt-steps
 
   # The night's verdict → the `flake` issue: a shard red (a test failed that wasn't the browser crashing), a shard that
-  # ran with no verdict or the build broken (hunt_broken), one GitHub never gave a machine (no_machine:
-  # .github/scripts/no-machine.sh); all clean closes it. Flakes are the hunt's finds, not its failure: the job fails on
-  # hunt_broken, and on no_machine while the issue says hunt_broken or no_machine (nothing ran that could clear it; with
+  # ran with no verdict or the build broken (hunt_broken), one stopped at its 110 min (out_of_time), one GitHub never
+  # gave a machine (no_machine: .github/scripts/no-machine.sh); all clean closes it. Flakes are the hunt's finds, not its
+  # failure: the job fails on hunt_broken and out_of_time, and on no_machine while the issue says one of the three (nothing ran that could clear it; with
   # no flake found the title keeps the old reason: "still open from before: ..."); the Jobs page's
   # strip reads this job, not the run (a cancelled shard fails the run though hunt-again ran it: relay/src/jobs.ts).
   file:
@@ -236,9 +242,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           HUNT: ${{ needs.hunt.result }}
         run: |
-          red=0 none=0 nm=0
+          red=0 none=0 nm=0 oot=0 left=0
           unrun=$(.github/scripts/no-machine.sh hunt) || unrun=
           for i in 1 2 3 4 5; do
+            # (a shard stopped at its 110 min: out_of_time, its tests not run summed; 6 shards or a later start)
+            if s=$(cat "flake/flake-$i/stopped" 2>/dev/null); then oot=$((oot + 1)); left=$((left + s)); fi
             v=$(cat "flake/flake-$i/verdict" 2>/dev/null) || v=
             case "$v" in ok) ;; red) red=$((red + 1)) ;; *) if printf '%s\n' "$unrun" | grep -qx "$i"; then nm=$((nm + 1)); else none=$((none + 1)); fi ;; esac
           done
@@ -248,20 +256,21 @@ jobs:
           # the title says the specs' names ("9 tests failed: guest, gymbot, players, pond +4 more"); the places are in the body
           [ "$red" = 0 ] || why=$(printf '%s\n' "$where" | node app/scripts/flake-why.ts)
           [ "$none" = 0 ] || why="${why:+$why; }hunt_broken: $none of 5 shards gave no verdict (the hunt: $HUNT)"
+          [ "$oot" = 0 ] || why="${why:+$why; }out_of_time: $oot of 5 shards stopped at 110 min, $left tests not run"
           [ "$nm" = 0 ] || why="${why:+$why; }no_machine: $nm of 5 shards (GitHub's macOS pool)"
           # (no_machine settles nothing: after a hunt_broken or no_machine night the job stays red, and with no flake found
           # the title keeps the reason a night with machines left, till one settles it)
           again=
           if [ "$nm" != 0 ] && [ "$none" = 0 ]; then
             open=$(gh issue list --label flake --state open --json title --jq '.[].title | select(startswith("Ops: flake hunt: "))' 2>/dev/null) || open=
-            case $open in *hunt_broken*|*no_machine*) again=1 ;; esac
+            case $open in *hunt_broken*|*out_of_time*|*no_machine*) again=1 ;; esac
             prev=$(printf '%s\n' "$open" | head -1 | sed -E 's/^Ops: flake hunt: //; s/^.*; still open from before: //; s/(^|; )no_machine: [^;]*//; s/^; //')
             [ "$red" != 0 ] || [ -z "$prev" ] || why="$why; still open from before: $prev"
           fi
           counts=$(cat flake/flake-*/summary.md 2>/dev/null | head -c 60000) || counts=
           WHY=$why COUNTS="${counts:-no summaries}" LOOK="docs/ops/testing.md \"CI\" (\`npm run e2e:flakes\`; quarantine: \`npm run e2e:quarantine\`; no_machine: GitHub's)" \
             .github/scripts/ops-issue.sh flake "flake hunt"
-          [ "$none" = 0 ] && [ -z "$again" ]
+          [ "$none" = 0 ] && [ "$oot" = 0 ] && [ -z "$again" ]
       # A test tagged @quarantine over 7 days goes back to its owner: the `flake` label's "quarantine" issue names each
       # (place, age, owner); it closes itself once none is (scripts/quarantine-age.ts).
       - name: The quarantine issue

@@ -5,7 +5,9 @@
 // decides what a failure means. VERDICT=1 (for a run that failed): exit 0 only when every failed test failed for the
 // browser itself crashing under Playwright (ENV: the flake hunt's macOS WebKit, "Cannot find parent object
 // browser@…", or a page closed under a test in a report where that crash shows: e2e-verdict.ts), which the summary
-// names apart; else (or no report, or no failed test in it) 1.
+// names apart; else (or no report, or no failed test in it) 1. A run Playwright stopped at its --global-timeout (the
+// flake hunt's 110 min) says so and how many tests it never ran; stopped with no failed test, VERDICT is 0 (what ran is
+// clean; the caller reads the stop itself). STOPPED=1: only that count on stdout, nothing when the run wasn't stopped.
 import { existsSync, readFileSync } from 'node:fs';
 import { CRASH, isEnv } from './e2e-verdict.ts';
 import { eachTest, type PwReport } from './pwReport.ts';
@@ -34,6 +36,14 @@ for (const r of rows) {
   if (m && !m.error) m.error = r.error;
 }
 const list = [...merged.values()].filter((r) => r.failed).sort((a, b) => b.failed - a.failed);
+/** stopped at the run's time limit (Playwright's "Timed out waiting Ns for the test suite to run"): the tests with no
+ *  run (the one cut off reports skipped too; a test skipped by its own condition counts as well) */
+const stopped = (report.errors ?? []).some((e) => /Timed out waiting \S+ for the test suite to run/.test(clean(e.message ?? '')));
+const unrun = stopped ? [...eachTest(report)].filter((t) => !t.results.some((r) => r.status !== 'skipped')).length : 0;
+if (process.env.STOPPED) {
+  if (stopped) console.log(unrun);
+  process.exit(0);
+}
 /** the crash anywhere in this report (one shard's): a test's error, or the run's own */
 const crashSeen = rows.some((r) => r.errors.some((e) => CRASH.test(e))) || (report.errors ?? []).some((e) => CRASH.test(clean(e.message ?? '')));
 const env = list.filter((r) => isEnv(r.errors, crashSeen));
@@ -44,8 +54,9 @@ if (process.env.ANNOTATE) {
   }
 } else {
   console.log(`### ${heading}\n`);
+  if (stopped) console.log(`**Stopped at the run's time limit (--global-timeout): ${unrun} tests not run or skipped.**\n`);
   if (!list.length) console.log('None.');
   for (const r of list) console.log(`- \`${r.where}\` ${r.title}: failed ${r.failed} of ${r.runs}${env.includes(r) ? ' (the browser crashed: environment, not the test)' : ''}. ${r.error.replace(/`/g, "'")}`);
 }
-// (a run that failed with no failed test in its report broke some other way: red)
-if (process.env.VERDICT && (!list.length || list.length > env.length)) process.exit(1);
+// (a run that failed with no failed test in its report broke some other way: red; unless stopped at its time limit)
+if (process.env.VERDICT && ((!list.length && !stopped) || list.length > env.length)) process.exit(1);
