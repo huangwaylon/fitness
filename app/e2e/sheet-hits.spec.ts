@@ -1,7 +1,7 @@
 // The sheets' small controls (docs/design.md "Unified kit": a 32px chip, a 24px tick, drawn in a 44px hit): a tap
 // anywhere in the 44 × 44 box round each one's middle lands on it (elementFromPoint), its scroller or a neighbour never
 // taking an edge. Health plan C5: the wedding filters' row clipped their hits to 38px, km | mi's were 38–41px wide.
-import { expect, test, type Locator, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Locator, type Page } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { rowsLaidOut } from './rows.ts';
 
@@ -31,7 +31,7 @@ const all44 = async (l: Locator) => {
 };
 
 async function island(page: Page) {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await expect(page.getByRole('button', { name: 'けんこう', exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -51,9 +51,9 @@ test('けっこんしき’s filter chips and トレイル’s: a 44 × 44 hit e
 test('りょこう’s km | mi and a trip map’s day cells: a 44 × 44 hit each', async ({ page }) => {
   await island(page);
   await fromMenu(page, 'travel');
-  await page.locator('dialog[open] [data-travel-tab="settings"]').click();
+  await page.locator('dialog[open] [data-travel-settings-open]').click();
   await all44(page.locator('dialog[open] [data-units]'));
-  await page.locator('dialog[open] [data-travel-tab="trips"]').click();
+  await page.locator('dialog[open] [data-nav-back]').click();
   await page.locator('dialog[open] [data-trip="nz"]').click();
   await page.locator('dialog[open] [data-trip-tab="map"]').click();
   const days = page.locator('dialog[open] [data-map-day]');
@@ -63,7 +63,7 @@ test('りょこう’s km | mi and a trip map’s day cells: a 44 × 44 hit each
 
 // 設定's rows (docs/design.md "Rows"): the information rows (プロフィール, 姿) and the control rows (サウンド's two switches and
 // 音量, 言語, 図鑑), at an iPhone 15's size and an SE's; 音量 while both sounds are off is the same control row, its slider
-// disabled (never the sunk block). The controls by role and name, as VoiceOver reads them.
+// disabled (never the sunk block). The controls by role and name.
 test('設定’s rows: information and control rows, each ≥ 44px, none overlapping; the controls named by role', async ({ page }) => {
   await island(page);
   await fromMenu(page, 'settings');
@@ -72,7 +72,8 @@ test('設定’s rows: information and control rows, each ≥ 44px, none overlap
   await expect(dlg.getByRole('slider', { name: '音量' })).toBeDisabled();
   await expect(dlg.getByRole('combobox', { name: '言語' })).toHaveValue('ja');
   await expect(dlg.locator('[data-preview-toggle]')).toHaveAttribute('aria-expanded', 'false');
-  await expect(dlg.locator('[data-settings-zukan]')).toHaveAttribute('aria-haspopup', 'dialog');
+  // (図鑑 pushes a level of 設定, no dialog: its row claims no popup)
+  await expect(dlg.locator('[data-settings-zukan]')).not.toHaveAttribute('aria-haspopup');
   for (const size of [{ width: 393, height: 852 }, { width: 375, height: 667 }]) {
     await page.setViewportSize(size);
     await rowsLaidOut(dlg.locator('[data-settings] :is(.prow, .card.dense > .row, .season)'));

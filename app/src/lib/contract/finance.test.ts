@@ -1,9 +1,9 @@
-// The money contract (contract/finance.ts): the three ops read (known keys only, integer yen and basis points, the id
-// shapes, the import's mark), the texts cleaned as the record keeps them, the slots, the split's exact arithmetic and
+// The money contract (contract/finance.ts): the ops read (known keys only, integer yen and basis points, the id
+// shapes), the texts cleaned as the record keeps them, the slots, the split's exact arithmetic and
 // the all-time balance.
 import { describe, expect, it } from 'vitest';
 import {
-  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, FIN_RULES_MAX, finClean, finConfigOf, finEntryOf, finImportOf, finInstanceId, finNet, finSplit, finTemplateOf, type FinEntry
+  FIN_AMT_MAX, FIN_BP, FIN_CFG_DEFAULT, finBaseStale, finClean, finConfigOf, finEntryOf, finInstanceId, finNet, finSplit, finTemplateOf, finValid, type FinEntry
 } from './finance.ts';
 import { finSlot, isFinType } from './finSlot.ts';
 import { mulberry32 } from '../random.ts';
@@ -15,29 +15,31 @@ const tpl = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
 const cfg = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({ id: 'cfg', cats: ['Food', 'Home'], split: { A: 8000, B: 2000 }, notes: ['weekly shop'], ...extra });
 
 describe('the types', () => {
-  it('knows its three types', () => {
-    expect(['fin_e', 'fin_t', 'fin_c'].every(isFinType)).toBe(true);
-    for (const t of ['fin', 'fin_x', 'todo', 1, null]) expect(isFinType(t)).toBe(false);
+  it('knows its four types', () => {
+    expect(['fin_e', 'fin_t', 'fin_c', 'fin_b'].every(isFinType)).toBe(true);
+    for (const t of ['fin', 'fin_y', 'fin_x', 'todo', 1, null]) expect(isFinType(t)).toBe(false);
   });
 });
 
 describe('an entry', () => {
-  it('reads an expense, a settlement, a deleted one and an imported one (the import only)', () => {
+  it('reads an expense, a settlement, a deleted one; never one marked imp (the older import\'s)', () => {
     expect(finEntryOf(entry())).toEqual(entry());
     expect(finEntryOf(entry({ k: 's', ps: 0, cat: '' }))).toMatchObject({ k: 's', ps: 0 });
     expect(finEntryOf(entry({ del: T }))).toMatchObject({ del: T });
     expect(finEntryOf(entry({ id: 'rent-1#2026-02' }))).toMatchObject({ id: 'rent-1#2026-02' });
     expect(finEntryOf(entry({ desc: '' }))).toMatchObject({ desc: '' });
     expect(finEntryOf(entry({ imp: 1 }))).toBeNull();
-    expect(finEntryOf(entry({ imp: 1 }), { imp: true })).toMatchObject({ imp: 1 });
-    expect(finEntryOf(entry({ imp: true }), { imp: true })).toBeNull();
+    // a refund: an expense's negative amount (never a settlement's, never 0)
+    expect(finEntryOf(entry({ amt: -800 }))).toMatchObject({ amt: -800 });
+    expect(finEntryOf(entry({ amt: -FIN_AMT_MAX }))).not.toBeNull();
+    for (const bad of [entry({ amt: -FIN_AMT_MAX - 1 }), entry({ k: 's', ps: 0, amt: -5 }), entry({ amt: -0.5 })]) expect(finEntryOf(bad), JSON.stringify(bad)).toBeNull();
   });
 
   it('refuses anything malformed', () => {
     for (const extra of [
       { id: '' }, { id: 'x'.repeat(65) }, { id: 'a b' }, { id: 'a/b' }, { id: 7 },
       { k: 'e' }, { d: '2026-02-30' }, { d: '2026-11-3' },
-      { amt: 0 }, { amt: -5 }, { amt: 12.5 }, { amt: FIN_AMT_MAX + 1 }, { amt: '1200' },
+      { amt: 0 }, { amt: 12.5 }, { amt: FIN_AMT_MAX + 1 }, { amt: '1200' },
       { payer: 'G' }, { payer: 'a' },
       { ps: -1 }, { ps: 10001 }, { ps: 0.5 }, { ps: '5000' }, { ps: null },
       { k: 's', ps: 5000 },
@@ -92,31 +94,10 @@ describe('the config', () => {
   });
 });
 
-describe('the config\'s import rules (optional: an older config without them reads as before)', () => {
-  const rule = (o: Record<string, unknown> = {}) => ({ p: 'マーケット', m: 'share', ...o });
-  it('reads each rule\'s known keys; absent keys stay absent', () => {
-    expect(finConfigOf(cfg({ rules: [rule({ cat: 'Food', payer: 'B', ps: 7000, min: 100, max: 5000 }), { p: 'ATM', m: 'skip' }] }))).toEqual({
-      cats: ['Food', 'Home'], split: { A: 8000, B: 2000 }, notes: ['weekly shop'],
-      rules: [{ p: 'マーケット', m: 'share', cat: 'Food', payer: 'B', ps: 7000, min: 100, max: 5000 }, { p: 'ATM', m: 'skip' }]
-    });
-    expect(finConfigOf(cfg({ rules: [] }))).toMatchObject({ rules: [] });
-    expect(finConfigOf(cfg())).not.toHaveProperty('rules');
-  });
-  it('the bounds: 200 rules, a pattern 1…60 characters of one clean line, the modes, a share only on a shared rule, min ≤ max', () => {
-    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ p: `p${i}`, m: 'own' }));
-    const cases: [unknown, boolean][] = [
-      [many(FIN_RULES_MAX), true], [many(FIN_RULES_MAX + 1), false], [[rule({ p: 'お'.repeat(60) })], true], [[rule({ p: 'お'.repeat(61) })], false],
-      [[rule({ p: '' })], false], [[rule({ p: ' a' })], false], [[rule({ p: 'a\u200bb' })], false], [[rule({ m: 'settle' })], true], [[rule({ m: 'x' })], false],
-      [[rule({ ps: 0 })], true], [[rule({ ps: FIN_BP + 1 })], false], [[rule({ m: 'own', ps: 5000 })], false], [[rule({ cat: '' })], true],
-      [[rule({ cat: 'カ'.repeat(41) })], false], [[rule({ payer: 'G' })], false], [[rule({ min: 5, max: 5 })], true], [[rule({ min: 6, max: 5 })], false],
-      [[rule({ min: 0 })], false], [[rule({ max: FIN_AMT_MAX + 1 })], false], [[rule({ re: 'x' })], false], [['x'], false], [[null], false], [{}, false]
-    ];
-    for (const [rules, want] of cases) expect(finConfigOf(cfg({ rules })) !== null, JSON.stringify(rules).slice(0, 80)).toBe(want);
-  });
-  it('cleans a rule\'s texts as the record keeps them, idempotent, leaving what it can\'t read for the check', () => {
-    const c = finClean('fin_c', cfg({ rules: [rule({ p: '  マー\nケット ', cat: ' Food ' }), 7] }));
-    expect(c.rules).toEqual([rule({ p: 'マー ケット', cat: 'Food' }), 7]);
-    expect(finClean('fin_c', c)).toEqual(c);
+describe('the config: never import rules (retired with the bank lines)', () => {
+  it('a config with rules is refused (the rebuild wrote it without)', () => {
+    expect(finConfigOf(cfg({ rules: [] }))).toBeNull();
+    expect(finConfigOf(cfg())).not.toBeNull();
   });
 });
 
@@ -208,22 +189,9 @@ describe('cleaning: whatever is typed, the record keeps what it cleaned (a prope
   });
 });
 
-describe('an import\'s row (finImportOf: the relay\'s and record.ts\'s one parse)', () => {
-  it('cleans, marks an entry imp, checks it as its type\'s op, names its slot', () => {
-    expect(finImportOf({ type: 'fin_e', data: entry({ desc: ' lunch ' }) })).toEqual({
-      type: 'fin_e', d: entry({ imp: 1 }), slot: `fin_e|${UUID}`, entry: finEntryOf(entry({ imp: 1 }), { imp: true })
-    });
-    expect(finImportOf({ type: 'fin_t', data: tpl() })).toEqual({ type: 'fin_t', d: tpl(), slot: 'fin_t|rent-1', entry: null });
-    expect(finImportOf({ type: 'fin_c', data: cfg() })).toMatchObject({ slot: 'fin_c|cfg', entry: null });
-    // (a template or the config never marked)
-    expect(finImportOf({ type: 'fin_t', data: tpl() })?.d.imp).toBeUndefined();
-  });
-
-  it('refuses a row not {type, data}, a type not the money\'s, data its type refuses or with no slot', () => {
-    for (const bad of [null, 'x', [], {}, { type: 'fin_e' }, { type: 'fin_e', data: [] }, { type: 'food', data: entry() }, { type: 'fin_e', data: entry({ amt: 0 }) },
-      { type: 'fin_t', data: tpl({ id: 'a#b' }) }, { type: 'fin_c', data: cfg({ id: 'x' }) }, { type: 'fin_c', data: cfg({ cats: [1] }) }]) {
-      expect(finImportOf(bad), JSON.stringify(bad)).toBeNull();
-    }
+describe('finValid', () => {
+  it('a members\' op as its type\'s (never marked imp); a bank line is finBank.ts\'s', () => {
+    expect([finValid('fin_e', entry()), finValid('fin_e', entry({ imp: 1 })), finValid('fin_b', entry())]).toEqual([true, false, false]);
   });
 });
 
@@ -251,7 +219,7 @@ describe('the split', () => {
   });
 
   it('throws on anything but integer yen and basis points', () => {
-    for (const [a, p] of [[1.5, 5000], [-1, 5000], [NaN, 5000], [FIN_AMT_MAX + 1, 5000], [100, 0.5], [100, -1], [100, 10001], [100, NaN]] as const) {
+    for (const [a, p] of [[1.5, 5000], [-FIN_AMT_MAX - 1, 5000], [NaN, 5000], [FIN_AMT_MAX + 1, 5000], [100, 0.5], [100, -1], [100, 10001], [100, NaN]] as const) {
       expect(() => finSplit(a, p), `${a} ${p}`).toThrow(TypeError);
     }
   });
@@ -285,6 +253,27 @@ describe('the split never loses or invents a yen', () => {
   });
 });
 
+describe('the split is symmetric around zero (a refund cancels its expense to the yen)', () => {
+  it('finSplit(−amt) is −finSplit(amt), over many random amounts and shares; never −0', () => {
+    const r = mulberry32(20261205);
+    for (let i = 0; i < 20000; i++) {
+      const amt = 1 + Math.floor(r() * (i % 3 ? 1000 : FIN_AMT_MAX)), ps = Math.floor(r() * (FIN_BP + 1));
+      const pos = finSplit(amt, ps), neg = finSplit(-amt, ps);
+      expect([neg.payerYen, neg.otherYen]).toEqual([-pos.payerYen || 0, -pos.otherYen || 0]);
+      expect(neg.payerYen + neg.otherYen).toBe(-amt);
+    }
+    expect(Object.is(finSplit(-1, 0).payerYen, 0)).toBe(true);
+    expect(finSplit(-45, 7000)).toEqual({ payerYen: -31, otherYen: -14 });
+  });
+
+  it('an expense and its full refund net to 0, whatever the split', () => {
+    for (const ps of [0, 3333, 5000, 7000, 8000, FIN_BP]) {
+      const x = { amt: 4567, ps, payer: 'A' as const }, r = { ...x, amt: -4567 };
+      expect(finNet([x, r]), String(ps)).toBe(0);
+    }
+  });
+});
+
 describe('the balance', () => {
   const e = (payer: 'A' | 'B', amt: number, ps: number, extra: Partial<FinEntry> = {}): FinEntry => ({ ...(entry({ payer, amt, ps }) as unknown as FinEntry), ...extra });
 
@@ -294,5 +283,39 @@ describe('the balance', () => {
     expect(finNet([e('A', 1000, 5000), e('B', 3000, 8000)])).toBe(500 - 600);
     expect(finNet([e('A', 1000, 5000), e('B', 500, 0, { k: 's' })])).toBe(0);
     expect(finNet([e('A', 1000, 5000), e('A', 9999, 0, { del: T })])).toBe(500);
+  });
+});
+
+describe('finSplit, seeded: the parts always sum to amt, symmetric around zero, the payer\'s within half a yen of the exact share', () => {
+  // (it rounds |amt| × (ps / FIN_BP) as a double, the old app's arithmetic, deliberately: not integer half-up, so a
+  // half can fall either way (¥45 at 70 %: 31, the exact 31.5); every device runs this one function, so they agree)
+  it('2,000 random amounts and shares', () => {
+    let a = 31;
+    const r = () => ((a = (Math.imul(a, 1103515245) + 12345) >>> 0) / 4294967296);
+    for (let i = 0; i < 2000; i++) {
+      const amt = 1 + Math.floor(r() * FIN_AMT_MAX), ps = Math.floor(r() * (FIN_BP + 1));
+      const s = finSplit(amt, ps), neg = finSplit(-amt, ps);
+      expect(Math.abs(s.payerYen - (amt * ps) / FIN_BP), `${amt} ${ps}`).toBeLessThanOrEqual(0.5 + 1e-6);
+      expect(s.payerYen + s.otherYen).toBe(amt);
+      expect([neg.payerYen + neg.otherYen, neg.payerYen === 0 ? 0 : -neg.payerYen]).toEqual([-amt, s.payerYen]);
+    }
+    expect(finSplit(45, 7000).payerYen).toBe(31);
+  });
+});
+
+describe('finBaseStale: THE stale rule (the record refuses it; the desk previews it again)', () => {
+  const e = { id: 'e1', k: 'x', d: '2026-12-01', amt: 1000, payer: 'A', ps: 5000, desc: 'lunch with B', cat: 'Dining' };
+  it('stale only when the slot holds other data than the base, cleaned and in any key order', () => {
+    expect(finBaseStale('fin_e', e, { ...e, amt: 900 })).toBe(true);
+    expect(finBaseStale('fin_e', e, e)).toBe(false);
+    expect(finBaseStale('fin_e', e, { ...e, desc: ' lunch  with\nB ' })).toBe(false);
+    expect(finBaseStale('fin_e', e, Object.fromEntries(Object.entries(e).reverse()))).toBe(false);
+    expect(finBaseStale('fin_t', { id: 't1', amt: 1 }, { id: 't1', amt: 2 })).toBe(true);
+  });
+  it('never for an empty slot, no base, or a type without one', () => {
+    expect(finBaseStale('fin_e', null, e)).toBe(false);
+    expect(finBaseStale('fin_e', e, undefined)).toBe(false);
+    expect(finBaseStale('fin_e', e, null)).toBe(false);
+    expect(finBaseStale('fin_c', { id: 'cfg', cats: [] }, { id: 'cfg', cats: ['x'] })).toBe(false);
   });
 });

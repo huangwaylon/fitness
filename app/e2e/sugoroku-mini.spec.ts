@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { sgSheet as sheet } from './english.ts';
 import { DEMO_CTX, newIsland } from './liveRoom.ts';
 import seeds from '../src/lib/sugoroku/seeds.json' with { type: 'json' };
 import linesJson from '../src/lib/sugoroku/sentences.json' with { type: 'json' };
@@ -22,7 +23,6 @@ test.use({ viewport: { width: VW, height: VH }, hasTouch: true });
 
 const WORDS = readFileSync(join(import.meta.dirname, '../src/lib/sugoroku/words.txt'), 'utf8').split('\n').filter(Boolean);
 const LINES = linesJson as unknown as [string, string, number][];
-const sheet = (p: Page) => p.locator('[data-sugoroku]');
 const stage = (p: Page) => sheet(p).locator('[data-sg-mini-stage]');
 const SHOTS = process.env.SG_SHOTS ?? '', NIGHT = process.env.SG_SHOTS_NIGHT ? '&date=2026-11-18T22:00' : '';
 async function shot(p: Page, name: string) {
@@ -319,11 +319,11 @@ test.describe('みんなで！ passed round', () => {
     for (const w of ['A', 'B']) await expect(sheet(page).locator(`[data-sg-mini-seat="${w}"]`)).toContainText('2回返事した');
   });
 
-  // (each game left alone at むずかしい, every clock 3 s: it ends on its own clock or its steps' timers, the covers'
-  // 見る tapped as they come; the results shown)
+  // (each game left alone at むずかしい, every clock 1.5 s (伝えて当てて's rounds 1 s): it ends on its own clock or its
+  // steps' timers, the covers' 見る tapped as they come; the results shown)
   for (const id of ['market', 'spell', 'together', 'sort', 'chain', 'numbers', 'shopping', 'reply']) {
     test(`${id} at むずかしい ends on its own, untouched`, async ({ page }) => {
-      await page.goto(`sugoroku?m=local&demo&sgNew=A3B3&sgFast&sgSeed=e2e-end-${id}&sgMini=${id}&sgMiniMs=3000`);
+      await page.goto(`sugoroku?m=local&demo&sgNew=A3B3&sgFast&sgSeed=e2e-end-${id}&sgMini=${id}&sgMiniMs=1500&sgRoundMs=1000`);
       await expect(sheet(page)).toHaveAttribute('data-level', 'play');
       await landAndPick(page, id);
       const s = sheet(page), res = s.locator('[data-sg-mini-result]'), t0 = Date.now();
@@ -394,7 +394,7 @@ test.describe('みんなで！ online', () => {
     // races as the room does)
     const island = newIsland(), q = 'sgFast&sgMini=numbers&sgMiniMs=12000';
     const phones = await Promise.all((['A', 'B', 'G'] as const).map(async (who) => {
-      const context = await browser.newContext({ ...DEMO_CTX, viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+      const context = await browser.newContext({ ...DEMO_CTX, viewport: { width: 393, height: 852 }, hasTouch: true });
       await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
       await island.demo(context, who);
       return context.newPage();

@@ -2,7 +2,7 @@
 // review 2's track E: the card's text and details at once, the band when the links land, a photo that fails, the card
 // with its band under the overlap guard at both iPhone heights. Invented places only (e2e/places.ts), every request
 // route-fulfilled, the network held by gates, never a wall-clock wait.
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { expect, howOf, test, type BrowserContext, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -11,8 +11,6 @@ import type { Place } from '../src/lib/contract/places.ts';
 import { IPHONE, SAFARI_BAR, insets, noOverlaps, settle } from './overlap.ts';
 import { shot } from './shots.ts';
 
-type Tap = 'tap' | 'click';
-const howOf = (project: string): Tap => (project.startsWith('webkit') ? 'tap' : 'click');
 const view = (p: Page) => p.locator('dialog[open] [data-places]');
 const card = (p: Page) => view(p).locator('[data-place-card]');
 
@@ -30,7 +28,7 @@ async function phone(page: Page, context: BrowserContext, ins = IPHONE, rows: Pl
   return routePlaces(page, rows, o);
 }
 /** The places page, まぼろし寺's card (id 107: places.ts CARD_DET, two photos). */
-async function openTera(page: Page, how: Tap, name = 'まぼろし寺') {
+async function openTera(page: Page, how: How, name = 'まぼろし寺') {
   await page.goto('');
   await islandUp(page);
   await fromMenu(page, 'places', how);
@@ -78,7 +76,7 @@ for (const [h, ins] of [[852, IPHONE], [659, SAFARI_BAR]] as const) {
       await expect(c.locator('[data-place-photos] [data-photo-img]')).toHaveCount(2);
     });
 
-    const full = async (page: Page, context: BrowserContext, how: Tap) => {
+    const full = async (page: Page, context: BrowserContext, how: How) => {
       await phone(page, context, ins);
       await openTera(page, how);
       await expect(card(page).locator('[data-place-photos] [data-photo-img]')).toHaveCount(2);
@@ -126,7 +124,7 @@ for (const [h, ins] of [[852, IPHONE], [659, SAFARI_BAR]] as const) {
       await wrap.evaluate((e) => e.scrollTo(0, e.scrollHeight));
       await expect(c.locator('[data-place-route]')).toBeInViewport();
       expect(Math.abs((await head.boundingBox())!.y - wb.y)).toBeLessThan(1);
-      await c.locator('[data-place-back]')[how]();
+      await c.page().locator('dialog[open] [data-nav-back]:visible')[how]();
       await expect(card(page)).toHaveCount(0);
       await expect(view(page)).toHaveAttribute('data-level', 'list');
     });
@@ -156,7 +154,7 @@ test.describe('393×852', () => {
     await phone(page, context, IPHONE, withCard(), { pics: 'abort' });
     await openTera(page, howOf(info.project.name));
     const c = card(page);
-    await expect(c.locator('[data-place-photos] .cell.miss')).toHaveCount(2);
+    await expect(c.locator('[data-place-photos] [data-photo-img][data-missing]')).toHaveCount(2);
     await expect(c.locator('[data-photo-dots]')).toHaveCount(0);
     await expect(c.locator('[data-place-photos] .cred')).toHaveText('写真：Googleマップ');
   });
@@ -197,7 +195,7 @@ test.describe('393×852', () => {
     }
     await expect(v.locator('[data-photo-page] img')).toHaveCount(10);
     expect(Math.max(...asked)).toBe(9);
-    await v.locator('[data-photo-close]')[how]();
+    await v.locator('[data-nav-close]')[how]();
     await expect(v).toHaveCount(0);
     // the card's strip where the viewer left off; the card still open
     await expect(band.locator('[data-photo-dots] .dot').nth(9)).toHaveClass(/on/);
@@ -228,7 +226,7 @@ test.describe('393×852', () => {
     await openTera(page, how);
     await failed;
     await expect(card(page).locator('[data-place-photos]')).toHaveCount(0);
-    await card(page).locator('[data-place-back]')[how]();
+    await page.locator('dialog[open] [data-nav-back]:visible')[how]();
     await expect(card(page)).toHaveCount(0);
     await view(page).locator('[data-place-row]').first()[how]();
     await expect(card(page).locator('[data-place-photos] [data-photo-img]')).toHaveCount(2);
@@ -241,7 +239,7 @@ test.describe('393×852', () => {
     await expect(card(page).locator('[data-hours]')).toHaveAttribute('data-hours', 'shut');
     await expect(card(page).locator('[data-hours]')).toHaveText('休業中かも · 営業日の表示なし');
     await expect(card(page).locator('button[data-hours]')).toHaveCount(0);
-    await card(page).locator('[data-place-back]')[how]();
+    await page.locator('dialog[open] [data-nav-back]:visible')[how]();
     await expect(view(page).locator('[data-place-row]').first().locator('.hr')).toHaveText('休業中かも');
   });
 });

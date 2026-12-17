@@ -254,7 +254,8 @@ describe('webAct (the app’s act in the bot)', () => {
     });
     const r = await act({ a: 'any', days: days.map((d) => ({ d })) });
     expect(r.status).toBe(200);
-    expect(days.map((d) => bot.store.rule(d))).toEqual(['any', 'any']);
+    // (both applied, each a change; their rules then gone with the config read after, its clock past both days)
+    expect(bot.changes.map((c) => [c.d, c.a]).reverse()).toEqual(days.map((d) => [d, 'any']));
   });
 
   it('answers each refusal with its status, a cooldown with Retry-After', async () => {
@@ -291,6 +292,13 @@ describe('webAct (the app’s act in the bot)', () => {
     expect((await actions.config(bot)).changes.map((c) => c.text)).toEqual([
       '▶️ チェック再開（ウェイ）', '🔧 60分ごと（うめ）', `${label(inDays(10))}🔕 通知オフ（ウェイ）`
     ]);
+  });
+
+  it('an old page\'s away period in the changes is its own entry: a later stop still listed, worded as the gym change', async () => {
+    bot.changes = [{ t: NOW - 60_000, by: 'B', a: 'away', d: null }];
+    await act({ a: 'pause' });
+    expect(bot.changes.map((c) => c.a)).toEqual(['pause', 'away']);
+    expect((await actions.config(bot)).changes.map((c) => c.text)).toEqual(['⏸️ チェック停止（ウェイ）', '📍 ジムを変更（うめ）']);
   });
 
   it('keeps the newest CHANGES_KEPT', async () => {
@@ -362,5 +370,18 @@ describe('status (📋) and /gym/config', () => {
     expect(c.rows[24].day).toBe(inDays(24));
     expect(new Set(c.rows.map((r) => r.base)).size).toBeGreaterThan(1);
     expect(c).toMatchObject({ defaultDays: DAYS_TO_CHECK, intervals: [10, 15, 30, 60], checkReadyAt: NOW + 50_000, checking: false, changes: [] });
+  });
+});
+
+describe('unset (a fill\'s undo: the saved rule cleared, the rest kept)', () => {
+  it('clears only the rule: its ⏳ and announced times stay', async () => {
+    const d = inDays(1);
+    bot.store.setCheckFrom(d, at(d, '09:00'), today());
+    bot.store.setRule(d, 'any', today());
+    bot.store.markNotified([at(d, '12:00')]);
+    const r = await actions.apply(bot, { a: 'unset', d });
+    expect([actions.refused(r) ? r.code : r.changed, bot.store.rule(d), bot.store.checkFrom(d), bot.store.notified()]).toEqual([true, undefined, at(d, '09:00'), [at(d, '12:00')]]);
+    const again = await actions.apply(bot, { a: 'unset', d });
+    expect(actions.refused(again) ? again.code : again.changed).toBe(false);
   });
 });

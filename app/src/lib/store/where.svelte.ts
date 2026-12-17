@@ -47,12 +47,23 @@ class Where {
    *  a room already there says where its own villager is at once (walking in keeps one socket: no `came`, no replay). */
   heard(m: Relayed): boolean {
     if (m.kind !== 'tent') return false;
+    // (one message, several listeners: the world store from the boot, then the island's or a room's screen; the same
+    // news for each)
+    const told = this.#news.get(m);
+    if (told !== undefined) return told;
     this.#clear(m.who);
+    this.#said.add(m.who);
     this.#tents.set(m.who, m);
     const was = this.inTent[m.who] ? this.home[m.who] : null;
     this.#set(m.who, m.in ? (m.sc === 'u' ? 'B' : m.sc === 'v' ? 'G' : m.sc === 'm' ? 'M' : m.sc === 's' ? 'S' : m.sc === 'x' ? 'X' : 'A') : null, 'tent');
-    return m.in && this.home[m.who] !== was;
+    const news = m.in && this.home[m.who] !== was;
+    this.#news.set(m, news);
+    return news;
   }
+  #news = new WeakMap<Relayed, boolean>();
+  /** Who said where they are since this phone last had them off the relay: their presence coming after it (a late
+   *  opener: the room says their `tent` right after the welcome, before the island listens) needs no CONFIRM_MS. */
+  #said = new Set<Who>();
   /** `who`'s last `tent` heard while they're inside (where, the walk or the seat), else null. */
   tentOf(who: Who): Extract<Relayed, { kind: 'tent' }> | null {
     return this.inTent[who] ? (this.#tents.get(who) ?? null) : null;
@@ -74,11 +85,13 @@ class Where {
     if (on) {
       if (was) return;
       this.#here.add(who);
+      if (this.#said.has(who)) return;
       this.#clear(who);
       if (this.inTent[who]) this.#outIn(who, CONFIRM_MS);
       return;
     }
     this.#here.delete(who);
+    this.#said.delete(who);
     if (was) this.#clear(who);
     const t = this.#timers.get(who);
     if (!this.inTent[who] || dueMs === null || (t && t.due <= Date.now() + dueMs + 50)) return;
@@ -102,6 +115,8 @@ class Where {
   /** Forget (tests). */
   reset(): void {
     this.#tents.clear();
+    this.#said.clear();
+    this.#news = new WeakMap();
     for (const w of ['A', 'B', 'G'] as const) this.#clear(w);
     this.#here.clear();
     this.inTent = none();

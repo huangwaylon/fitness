@@ -3,12 +3,12 @@
   // waypoints as dashed yuzu lines, the range in the corner. Scrubbable: a press shows the readout (elevation and
   // distance along) with the scrub's violet dot that the map's dot follows; a drag moves it; let go and it stays; a tap while one is held clears
   // it. `held` is the inspected distance (m) or null. In hike mode `here` (m along) marks 「現在地」 in sky, the part
-  // walked faded (the scrub stays violet). The keyboard and VoiceOver scrub it as a slider (arrow keys, its value the
+  // walked faded (the scrub stays violet). The keyboard scrubs it as a slider (arrow keys, its value the
   // readout's words).
   import { PROF, pointAt, profilePaths, profileY, scrubDistance, type Prepared } from '#lib/hiking/track.ts';
   import { S } from '#lib/hiking/strings.ts';
-  import { fmtM, pick } from '../travel/text.ts';
-  import { fmtKm, units } from '../travel/units.ts';
+  import { pick } from '#lib/i18n/pair.ts';
+  import { fmtKm, units, fmtM } from '#lib/units.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { C } from './map/style.ts';
 
@@ -60,7 +60,7 @@
     if (raf) (cancelAnimationFrame(raf), (raf = 0));
     if (!moved && e.type !== 'pointercancel' && startHeld) held = null;
   }
-  // the keyboard's and VoiceOver's scrub (the chart a slider: an adjust is an arrow key): ← → (↓ ↑) a 50th of the
+  // the keyboard's scrub (the chart a slider: an adjust is an arrow key): ← → (↓ ↑) a 50th of the
   // way, Page a 10th, Home / End the ends, Esc lets go; its value said as the readout reads
   const STEPS = 50;
   function key(e: KeyboardEvent) {

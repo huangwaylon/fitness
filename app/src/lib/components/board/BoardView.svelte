@@ -10,11 +10,11 @@
   import { t } from '#lib/i18n/index.ts';
   import { BOARD_CHARS, BOARD_LINES, cleanText, textLength, type Post } from '#lib/contract/board.ts';
   import { board } from './posts.svelte.ts';
-  import { DRAFT_ID, FACE_H, FACE_W, PER_PAGE, noteRect } from './face.ts';
-  import { postDate } from './date.ts';
+  import { DRAFT_ID, FACE_H, FACE_W, PER_PAGE, noteRect, postDate } from './face.ts';
   import { BOARD_S, FACE, inFront, type BoardProj } from './spot.ts';
   import { keyboardInset, onKeyboardInset } from '../ui/keyboardInset.svelte.ts';
   import NavButton from '../ui/NavButton.svelte';
+  import { undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
 
   interface Props {
     canvas: HTMLCanvasElement;
@@ -66,7 +66,8 @@
   let edge = $state<HTMLElement>();
   /** Frame the face (again): under the HUD (or, writing, the visible part's top) and above the controls. */
   async function frame(ms: number) {
-    if (mode !== '3d' || !three?.focus || !bar || !root) return;
+    // (closing: the camera on its way back, never framed here again: the keyboard still going down, iOS's scroll)
+    if (leaving || mode !== '3d' || !three?.focus || !bar || !root) return;
     const [fx, fz] = inFront(at, FACE.z * BOARD_S);
     // in the canvas's px (the 3D island's: the engine frames in them; iOS's scroll moves it with the page)
     const c = (document.querySelector('[data-w3d]') ?? root).getBoundingClientRect();
@@ -82,11 +83,12 @@
     if (root) document.body.appendChild(root);
     if (mode === 'sheet' && slot) slot.appendChild(canvas);
     // the keyboard coming and going (its suggestions bar too), iOS's scroll, a rotation: the face kept in view
-    const offKb = onKeyboardInset(() => requestAnimationFrame(() => (mode === 'sheet' ? measure() : void frame(0))));
+    let raf = 0;
+    const offKb = onKeyboardInset(() => (cancelAnimationFrame(raf), (raf = requestAnimationFrame(() => (mode === 'sheet' ? measure() : void frame(0))))));
     const ro = new ResizeObserver(() => measure());
     if (mode === 'sheet') ro.observe(canvas);
     else void frame(EASE_MS).then(() => (ready = true));
-    requestAnimationFrame(measure);
+    const first = requestAnimationFrame(measure);
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
@@ -97,6 +99,8 @@
     window.addEventListener('keydown', key);
     return () => {
       offKb();
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(first);
       window.removeEventListener('keydown', key);
       ro.disconnect();
       canvas.remove();
@@ -142,13 +146,11 @@
   function pick(p: Post) {
     if (swiped) return void (swiped = false);
     face.selected = face.selected === p.id ? null : p.id;
-    removing = false;
   }
 
   // ---- writing: a new note, or mine again ----
   let writing = $state<{ id: string | null; text: string } | null>(null);
   let field = $state<HTMLTextAreaElement>();
-  let removing = $state(false);
   const left = $derived(writing ? BOARD_CHARS - textLength(writing.text) : BOARD_CHARS);
   const can = $derived(!!writing && !!cleanText(writing.text));
   async function startWriting(p: Post | null) {
@@ -193,10 +195,11 @@
     field?.blur();
     void frame(250);
   }
+  /** 削除: at once, 取り消す on the banner (docs/design.md "Navigation": act now, no tap-twice confirm). */
   function remove(p: Post) {
-    if (!removing) return void (removing = true);
-    removing = false;
-    if (board.remove(p.id)) face.selected = null;
+    const r = board.removeHeld(p.id, UNDO_MS);
+    if (r.ok) face.selected = null;
+    undoBanner(t('board.removed'), r);
   }
   const label = (p: Post) => t('board.note', { name: board.author(p.who).name, text: p.t });
 </script>
@@ -214,10 +217,10 @@
 
   <!-- writing, the face gets the room 「もどる」 had (やめる and Esc go back): from the visible part's top, under the safe area -->
   <span class="edge" bind:this={edge} aria-hidden="true"></span>
-  {#if !writing}<div class="back" data-board-back><NavButton kind="back" text={t('common.back')} onclick={back} /></div>{/if}
+  {#if !writing}<div class="back" data-board-back><NavButton kind="back" text={t('board.out')} to={t('board.out')} float onclick={back} /></div>{/if}
 
   {#if box && ready}
-    <!-- the notes: a button over each (its text for a screen reader; what's drawn is the canvas); inert while writing -->
+    <!-- the notes: a button over each (its text its name; what's drawn is the canvas); inert while writing -->
     <div class="notes" role="group" data-board-face-box inert={!!writing} aria-label={t('board.name')} style:left="{box.left}px" style:top="{box.top}px" style:width="{box.width}px" style:height="{box.height}px"
       onpointerdown={down} onpointerup={up} onpointercancel={() => (swipe = null)}>
       {#each shown as p, i (p.id)}
@@ -235,7 +238,7 @@
         <textarea bind:this={field} value={writing.text} oninput={typed} rows="4" maxlength={BOARD_CHARS * 2} aria-label={t('board.field')}
           placeholder={t('board.placeholder')} enterkeyhint="enter" data-sfx="none" data-board-field></textarea>
         <div class="row">
-          <span class="count" class:low={left <= 10} aria-live="polite">{t('board.left', { n: left })}</span>
+          <span class="count" class:low={left <= 10}>{t('board.left', { n: left })}</span>
           <button type="button" class="btn small paper" data-sfx="back" onclick={cancel}>{t('common.cancel')}</button>
           <button type="submit" class="btn small" data-sfx="confirm" aria-disabled={!can} data-board-post>{writing.id ? t('common.save') : t('board.post')}</button>
         </div>
@@ -243,13 +246,13 @@
     {:else if picked}
       <div class="read" data-board-read={picked.id}>
         <div class="who"><b>{board.author(picked.who).name}</b><span>{postDate(picked.p)}{picked.at > picked.p ? ` · ${t('board.edited')}` : ''}</span>
-          <NavButton kind="close" onclick={() => ((face.selected = null), (removing = false))} /></div>
+          <NavButton kind="close" to={t('board.field')} onclick={() => (face.selected = null)} /></div>
         <p class="text">{picked.t}</p>
         {#if board.mayEdit(picked) || board.mayRemove(picked)}
         <div class="row">
           {#if board.mayEdit(picked)}<button type="button" class="btn small paper" data-sfx="open" data-board-edit onclick={() => startWriting(picked)}>{t('board.edit')}</button>{/if}
           {#if board.mayRemove(picked)}
-            <button type="button" class="btn small paper" data-sfx={removing ? 'confirm' : 'tick'} data-board-remove onclick={() => remove(picked)}>{removing ? t('board.removeSure') : t('board.remove')}</button>
+            <button type="button" class="btn small paper" data-sfx="tick" data-board-remove onclick={() => remove(picked)}>{t('board.remove')}</button>
           {/if}
         </div>{/if}
       </div>
@@ -294,7 +297,7 @@
   .edge { position: absolute; left: 0; top: 0; width: 0; height: calc(var(--safe-top) + 8px); pointer-events: none; }
   .notes { position: fixed; z-index: 1; }
   .note { position: absolute; padding: 0; border: 0; background: none; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
-  .note:focus-visible { outline: 3px solid #F08A3C; }
+  .note:focus-visible { outline: 3px solid var(--focus); }
   /* at the visible part's foot: just above the keyboard (which covers the home indicator: no safe area then) */
   .bar {
     position: relative; flex: none; margin-top: auto; z-index: 2; padding: 10px var(--side) var(--pad-foot); box-sizing: border-box;
@@ -308,8 +311,9 @@
   .pager { justify-content: center; background: var(--c-cream); border-radius: var(--r-card); padding: 8px 8px 4px; box-shadow: 0 var(--lip-h) 0 var(--c-lip); }
   .pg { min-width: 56px; text-align: center; font: 700 var(--fs-body) / 1 var(--font-num); color: var(--c-ink); }
   .row .btn { flex: none; }
-  .btn.arrow { min-width: var(--hit); padding: 0; }
   .pager .btn.go { margin-left: 12px; }
+  /* (world UI: the paper button at the full 44, the arrow alone in it) */
+  .btn.arrow { min-width: var(--hit); padding: 0; }
   .read, .write { background: var(--c-card); color: var(--c-ink); border-radius: var(--r-card); padding: 12px 14px 8px; box-shadow: 0 var(--lip-h) 0 var(--c-lip), var(--sh-float); }
   .who { display: flex; align-items: center; gap: 8px; margin: -8px -10px 0 0; font-size: var(--fs-body); }
   .who span { margin-right: auto; }

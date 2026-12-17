@@ -83,7 +83,7 @@ class Kalori(unittest.TestCase):
         with mock.patch.object(fetch, 'get', get), mock.patch.object(fetch, 'RAW', self.dir), \
                 contextlib.redirect_stdout(io.StringIO()):
             fetch.kalori()
-        base = 'https://github.com/huangwaylon/fitness/releases/download/%s/' % fetch.KALORI_TAG
+        base = 'https://github.com/waymu/fitness/releases/download/%s/' % fetch.KALORI_TAG
         self.assertEqual(urls, [base + 'SHA256SUMS', base + 'kalori-data.tar.gz'])
         self.assertEqual(os.listdir(os.path.join(self.dir, 'kalori')), ['shard-0.jsonl'])
 

@@ -1,13 +1,15 @@
 // The gym bot's status (docs/bots.md: ボット's ジム tab): the Worker's public GET /status, read
 // as it is (the verdict is decided there; checked with contract/guards.ts), a failed read logged as gym.fail (public:
-// no key, so not lib/keyed.ts), with the page's view helpers so GymPage stays thin (the strip: lib/strip.ts).
+// lib/bots/fetchPublic.ts: keyed.ts open, no key), with the page's view helpers so GymPage stays thin (the strip: lib/strip.ts).
 import { t } from '#lib/i18n/index.ts';
-import { isNum, isRec } from '#lib/contract/guards.ts';
+import { isRec, numOrNull } from '#lib/contract/guards.ts';
 import { chain, stripTicks, type CardStrip, type CellState, type StripCell } from '#lib/strip.ts';
 import { fetchPublic, type PublicReply } from '#lib/bots/fetchPublic.ts';
-import { GYM_ORIGIN, takeEarly } from './early.ts';
+import { takeEarly } from './early.ts';
+import { GYM_ORIGIN } from '#lib/config/origins.ts';
 import type { BotTone, BotWord, Fact, VerdictView } from '#lib/bots/types.ts';
-import { timeOf } from '#lib/i18n/when.ts';
+import { neverOr, timeOf } from '#lib/i18n/when.ts';
+import { MIN_MS } from '#lib/contract/tokyo.ts';
 import { OUTCOMES, REASONS, VERDICTS, clockAt, type Check, type GymStatus, type Outcome, type Reason, type Verdict } from './contract.ts';
 import '#lib/i18n/gym.ts';
 import '#lib/i18n/bots.ts';
@@ -17,35 +19,40 @@ export type { Check, GymStatus };
 /** The Worker's origin; VITE_GYM_URL overrides it (empty = ボット's ジム tab hidden). vite.config.ts's CSP allows it. */
 export const GYM_URL: string = (import.meta.env?.VITE_GYM_URL as string | undefined) ?? GYM_ORIGIN;
 
-const PROGRAMS = ['training', 'pilates'] as const;
+/** A check's parts: 戸越銀座's two programs and the away gym's one lessons call (each there only when fetched). */
+const PARTS = ['training', 'pilates', 'lessons'] as const;
+type Part = (typeof PARTS)[number];
+/** The parts a check fetched, in order. */
+const partsOf = (c: Check): Part[] => PARTS.filter((p) => c.r?.[p] !== undefined);
 
-const num = (x: unknown): number | null => (isNum(x) ? x : null);
 /** At most this many checks read (the Worker keeps 150). */
 const CHECKS_MAX = 200;
 
 function parseCheck(x: unknown): Check | null {
-  if (!isRec(x) || num(x.t) === null || (x.by !== 'alarm' && x.by !== 'tap')) return null;
-  const r = isRec(x.r) && PROGRAMS.every((p) => OUTCOMES.includes((x.r as Record<string, Outcome>)[p])) ? (x.r as Check['r']) : undefined;
+  if (!isRec(x) || numOrNull(x.t) === null || (x.by !== 'alarm' && x.by !== 'tap')) return null;
+  // (each part optional: an away-only check has lessons alone; one at least, each a known outcome)
+  const rr = isRec(x.r) ? (x.r as Record<string, unknown>) : null;
+  const r = rr && PARTS.some((p) => rr[p] !== undefined) && PARTS.every((p) => rr[p] === undefined || OUTCOMES.includes(rr[p] as Outcome)) ? (rr as Check['r']) : undefined;
   if (x.idle !== true && !r) return null;
   const push = (['none', 'ok', 'held', 'failed'] as const).find((p) => p === x.push) ?? 'none';
-  return { t: x.t as number, by: x.by, ms: num(x.ms) ?? 0, ...(x.idle === true ? { idle: true } : { r }), open: num(x.open) ?? 0, fresh: num(x.fresh) ?? 0, push };
+  return { t: x.t as number, by: x.by, ms: numOrNull(x.ms) ?? 0, ...(x.idle === true ? { idle: true } : { r }), open: numOrNull(x.open) ?? 0, fresh: numOrNull(x.fresh) ?? 0, push };
 }
 
 /** A /status answer as the page reads it, or null when it isn't one (another version, a proxy's page, garbage). The
  *  verdict and the times must be there; a malformed check or an unknown reason is left out. */
 export function parseStatus(x: unknown): GymStatus | null {
-  if (!isRec(x) || x.v !== 1 || num(x.now) === null || !VERDICTS.includes(x.verdict as Verdict)) return null;
+  if (!isRec(x) || x.v !== 1 || numOrNull(x.now) === null || !VERDICTS.includes(x.verdict as Verdict)) return null;
   const line = isRec(x.line) ? x.line : {};
-  const err = isRec(x.lastError) && num(x.lastError.t) !== null && typeof x.lastError.code === 'string' ? (x.lastError as GymStatus['lastError']) : null;
+  const err = isRec(x.lastError) && numOrNull(x.lastError.t) !== null && typeof x.lastError.code === 'string' ? (x.lastError as GymStatus['lastError']) : null;
   return {
     v: 1, now: x.now as number, mode: x.mode === 'off' ? 'off' : 'bot', sha: typeof x.sha === 'string' ? x.sha : null,
     verdict: x.verdict as Verdict,
     reasons: Array.isArray(x.reasons) ? x.reasons.filter((r): r is Reason => REASONS.includes(r as Reason)) : [],
-    intervalMin: num(x.intervalMin) ?? 0, paused: x.paused === true,
-    nextCheck: num(x.nextCheck), lastCheck: num(x.lastCheck), lastOk: num(x.lastOk), lastError: err,
-    failures: num(x.failures) ?? 0, siteDownSent: x.siteDownSent === true, retryPending: x.retryPending === true,
+    intervalMin: numOrNull(x.intervalMin) ?? 0, paused: x.paused === true,
+    nextCheck: numOrNull(x.nextCheck), lastCheck: numOrNull(x.lastCheck), lastOk: numOrNull(x.lastOk), lastError: err,
+    failures: numOrNull(x.failures) ?? 0, siteDownSent: x.siteDownSent === true, retryPending: x.retryPending === true,
     checks: Array.isArray(x.checks) ? x.checks.slice(0, CHECKS_MAX).map(parseCheck).filter((c): c is Check => c !== null) : [],
-    line: { used: num(line.used), limit: num(line.limit), webhookOk: typeof line.webhookOk === 'boolean' ? line.webhookOk : null, asOf: num(line.asOf) }
+    line: { used: numOrNull(line.used), limit: numOrNull(line.limit), webhookOk: typeof line.webhookOk === 'boolean' ? line.webhookOk : null, asOf: numOrNull(line.asOf) }
   };
 }
 
@@ -85,7 +92,7 @@ export const reasonLines = (s: GymStatus): string[] =>
 
 /** How long a self-healing state stays dot-free (the bot's own retry, the hourly cron's re-arm) before it is an
  *  outage a person must look at: 遅れ past the next check by LATE_GRACE_MS, the site failing for SITE_GRACE_MS. */
-export const LATE_GRACE_MS = 90 * 60_000;
+export const LATE_GRACE_MS = 90 * MIN_MS;
 export const SITE_GRACE_MS = 6 * 3_600_000;
 
 /** Since when the site has failed in a row: the oldest of the newest `failures` alarm checks that failed, never
@@ -114,14 +121,12 @@ export function needsAttention(s: GymStatus, now: number = s.now): boolean {
   return since !== null && now - since >= SITE_GRACE_MS;
 }
 
-const at = (ms: number | null, now: number): string => (ms === null ? t('bots.key.never') : timeOf(ms, now));
-
 /** The card's edges (docs/bots.md): 次回 (the alarm; none while stopped or off) and the 成果 term (いま空き{n}枠, the
  *  open slots the last check saw, when any; 不調: 最後の成功). */
 export function edges(s: GymStatus, now: number): { next: string | null; outcome: string | null } {
   const c = s.checks[0];
   const next = s.nextCheck === null || s.paused || s.mode === 'off' ? null : t('bots.key.about', { time: timeOf(s.nextCheck, now) });
-  if (TONE[s.verdict] === 'bad') return { next, outcome: t('bots.strip.lastOk', { time: at(s.lastOk, now) }) };
+  if (TONE[s.verdict] === 'bad') return { next, outcome: t('bots.strip.lastOk', { time: neverOr(s.lastOk, now) }) };
   return { next, outcome: c?.r && c.open > 0 ? t('gym.strip.nowOpen', { n: c.open }) : null };
 }
 
@@ -130,7 +135,7 @@ export function edges(s: GymStatus, now: number): { next: string | null; outcome
 export function factRows(s: GymStatus, now: number): Fact[] {
   const { used, limit } = s.line;
   return [
-    ...(s.lastOk !== s.lastCheck && TONE[s.verdict] !== 'bad' ? [{ id: 'ok', label: t('bots.key.lastOk'), value: at(s.lastOk, now) }] : []),
+    ...(s.lastOk !== s.lastCheck && TONE[s.verdict] !== 'bad' ? [{ id: 'ok', label: t('bots.key.lastOk'), value: neverOr(s.lastOk, now) }] : []),
     ...(s.failures > 0 ? [{ id: 'failures', label: t('gym.failures'), value: t('gym.failuresN', { n: s.failures }) }] : []),
     { id: 'line', label: t('gym.line'), value: used === null ? t('gym.unknown') : limit === null ? t('gym.lineNoLimit', { used }) : t('gym.lineOf', { used, limit }) },
     { id: 'mode', label: t('bots.fact.mode'), value: t(`gym.mode.${s.mode}`) },
@@ -139,29 +144,28 @@ export function factRows(s: GymStatus, now: number): Fact[] {
 }
 
 // ---- The strip: the checks, one cell an interval (the shared strip: lib/strip.ts) ----
-const MIN_MS = 60_000;
 /** The strip's cells: 24 intervals (15 minutes: 6 hours). */
 const CELLS = 24;
 
-const outcome = (c: Check, p: (typeof PROGRAMS)[number]): string =>
-  c.r![p] === 'ok' ? `${t(`gym.prog.${p}`)}○` : `${t(`gym.prog.${p}`)}✕（${t(`gym.outcome.${c.r![p]}`)}）`;
+const outcome = (c: Check, p: Part): string =>
+  c.r![p] === 'ok' ? `${t(`gym.part.${p}`)}○` : `${t(`gym.part.${p}`)}✕（${t(`gym.outcome.${c.r![p]}`)}）`;
 
 /** A check's part of its cell's line: 「14:15 · トレーニング○ ピラティス○ · 空き2」, 手動 for a 🔎, what failed in words,
  *  a failed push; an alarm with no day to check: 「14:15 · 確認する日なし」. */
 function checkText(c: Check): string {
   const when = c.by === 'tap' ? `${clockAt(c.t)} ${t('gym.by.tap')}` : clockAt(c.t);
   if (!c.r) return [when, t('gym.strip.idle')].join(' · ');
-  return [when, PROGRAMS.map((p) => outcome(c, p)).join(' '), ...(c.open > 0 ? [t('gym.strip.open', { n: c.open })] : []), ...(c.push === 'failed' ? [t('gym.pushFailed')] : [])].join(' · ');
+  return [when, partsOf(c).map((p) => outcome(c, p)).join(' '), ...(c.open > 0 ? [t('gym.strip.open', { n: c.open })] : []), ...(c.push === 'failed' ? [t('gym.pushFailed')] : [])].join(' · ');
 }
 
-const failed = (c: Check): boolean => !!c.r && PROGRAMS.some((p) => c.r![p] !== 'ok');
-const allFailed = (c: Check): boolean => !!c.r && PROGRAMS.every((p) => c.r![p] !== 'ok');
+const failed = (c: Check): boolean => !!c.r && partsOf(c).some((p) => c.r![p] !== 'ok');
+const allFailed = (c: Check): boolean => !!c.r && partsOf(c).every((p) => c.r![p] !== 'ok');
 
 /** The last 24 intervals (`intervalMin`; 15 min: 6 hours), oldest first, a cell each, the checks in turn (lib/strip.ts
  *  chain: a check's jitter leaves no false gap); fail when both programs failed, warn when one did, else avail when a
  *  slot was open, else ok; idle when its checks were alarms with no day to check; none when nothing was checked
  *  (stopped, backed off, or before the kept checks). With its ticks (every 2 hours, Tokyo), 前回 (the newest check's
- *  cell, its time, idle or not), the states' words (idle's none: its cells' lines name it), its line for VoiceOver
+ *  cell, its time, idle or not), the states' words (idle's none: its cells' lines name it), its line (the slider's name)
  *  「直近6時間：確認24回、失敗1回、空き検出3回」 (the checks that fetched), and, never checked, 「まだ確認していません」 in its place. */
 export function checkStrip(s: GymStatus): Omit<CardStrip, 'next' | 'outcome'> {
   const width = (s.intervalMin > 0 ? s.intervalMin : 15) * MIN_MS;

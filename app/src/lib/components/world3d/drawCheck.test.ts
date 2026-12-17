@@ -3,7 +3,7 @@
 // missing"): every plain oak and every month's bush and hedge stood invisible on the phones (their look's key, `oak`
 // and `month-bush-a|b`, has no model: placeObjects made a card of 2D art the 3D island never loads), and the
 // decorations' kinds were cards (the brick well floated over the campfire in front of it).
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import RECORD from '#lib/layout/record-2026-11-03.json' with { type: 'json' };
 import { layoutOpOf, mergeLayout, type LayoutEntry } from '#lib/contract/layout.ts';
 import { defaultLayout, layoutOf } from '#lib/layout/model.ts';
@@ -57,7 +57,7 @@ describe("the record's layout", () => {
   test("every oak and bush is a model on the phones, in every season (the island's scenery looks passed in)", () => {
     const l = record();
     const oak = [...l.objects.values()].find((o) => o.k === 'oak')!.id;
-    for (const day of phoneDays(l)) {
+    for (const day of phoneDays(l, 2026)) {
       const { insts, standins } = placeObjects(l, day);
       const drawn = new Map(insts.map((i) => [i.id, i.model]));
       for (const o of l.objects.values())
@@ -69,30 +69,44 @@ describe("the record's layout", () => {
       expect(standins.map((s) => s.id).filter((id) => id !== 'board')).toEqual([]);
       // an oak in winter is NH's snowy one, the season's otherwise
       expect(drawn.get(oak)).toBe({ spring: 'oak-spring', summer: 'oak-summer', autumn: 'oak-fall', winter: 'trees/oak-winter' }[day.season]);
+      // and so are the goal trees (no swap of their own: they kept the summer oak in the snow till 12-11)
+      for (const g of [...l.objects.values()].filter((o) => o.k === 'goal-tree'))
+        expect(drawn.get(g.id), `${g.id} in ${day.season}`).toBe(day.season === 'winter' ? 'trees/oak-winter' : drawn.get(oak));
     }
   });
 
   test("the brick well and the tanuki are NH's models (no card to float over the campfire in front)", () => {
-    const l = record(), { insts } = placeObjects(l, phoneDays(l)[2]);
+    const l = record(), { insts } = placeObjects(l, phoneDays(l, 2026)[2]);
     const well = [...l.objects.values()].find((o) => o.k === 'brick-well')!;
     expect(insts.find((i) => i.id === well.id)?.model).toBe('decor/brick-well');
     expect(insts.find((i) => i.id === 'm-dfix040')?.model).toBe('decor/tanuki');
   });
 
   test('the consistency check finds nothing undrawn on it, nor on the default', () => {
-    expect(undrawn(record())).toEqual([]);
-    expect(undrawn(defaultLayout())).toEqual([]);
+    expect(undrawn(record(), phoneDays(record(), 2026))).toEqual([]);
+    expect(undrawn(defaultLayout(), phoneDays(defaultLayout(), 2026))).toEqual([]);
   });
 });
 
 describe('the consistency check (/editor/?check)', () => {
   test('names a kind it has no idea of, and a card', () => {
     const l = layoutOf([{ sc: 'o', id: 'ogazebo1', at: 1.8e12, k: 'gazebo', x: 8, z: 20, f: 0, who: 'A' }]);
-    expect(undrawn(l)).toEqual([expect.objectContaining({ id: 'ogazebo1', why: 'unknown-kind', seasons: ['spring', 'summer', 'autumn', 'winter'] })]);
+    expect(undrawn(l, phoneDays(l, 2026))).toEqual([expect.objectContaining({ id: 'ogazebo1', why: 'unknown-kind', seasons: ['spring', 'summer', 'autumn', 'winter'] })]);
     // a swap to a look with no model falls back to the kind's own model, never to nothing
     const d = defaultLayout(), oak = [...d.objects.values()].find((o) => o.k === 'oak')!;
     const { insts } = placeObjects(d, { season: 'summer', foliage: 'summer', month: 7, swaps: { [oak.id]: { key: 'trees/no-such-tree', h: 90 } } });
     expect(insts.find((i) => i.id === oak.id)?.model).toBe('oak-summer');
+  });
+});
+
+describe('the buildings in winter', () => {
+  test("the museum and the shop wear NH's settled snow (their -winter models) in winter, their own the rest of the year", () => {
+    const d = defaultLayout();
+    const day = (season: 'winter' | 'summer' | 'autumn' | 'spring') => placeObjects(d, { season, foliage: season, month: season === 'winter' ? 1 : 7 }).insts;
+    const of = (season: Parameters<typeof day>[0]) => ['museum', 'shop'].map((id) => day(season).find((i) => i.id === id)?.model);
+    expect(of('winter')).toEqual(['museum-winter', 'shop-winter']);
+    for (const s of ['spring', 'summer', 'autumn'] as const) expect(of(s)).toEqual(['museum', 'shop']);
+    for (const m of ['museum-winter', 'shop-winter']) expect(modelBounds(m), m).toBeTruthy();
   });
 });
 
@@ -106,4 +120,14 @@ describe("winter's flowers", () => {
     expect(caps.every((c) => (c.lift ?? 0) > 5 && c.scale > 1 && !!modelBounds(c.model))).toBe(true);
     expect(day('summer').some((i) => i.model === 'proc/snow-cap')).toBe(false);
   });
+});
+
+test('the phones\' days are this year\'s in Tokyo (2027 from its New Year, not 2026 for good)', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(Date.parse('2026-12-31T15:30:00Z')); // 2027-01-01 00:30 in Tokyo
+    expect(phoneDays(record()).map((d) => d.date.slice(0, 4))).toEqual(['2027', '2027', '2027', '2027']);
+  } finally {
+    vi.useRealTimers();
+  }
 });

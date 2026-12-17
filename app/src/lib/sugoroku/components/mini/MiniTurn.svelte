@@ -1,13 +1,7 @@
 <script lang="ts">
-  // 英語すごろく's みんなで！ in the turn's sheet (docs/sugoroku.md "みんなで！"): the lander's pick of the two options (each
-  // its name, one line and its time), then the game picked (each its own screen) on its clock (mini/clock.ts: the 3-2-1,
-  // one bar drained by a CSS animation, 「あと5秒！」), till its close. Online, every seat dealt in plays on its own phone
-  // at once (a seat back after the open watches); the close (`mc`) goes from the lander's phone 1 s after the end, from
-  // the others a moment later if it hasn't come. Passed round: a game with private info goes seat by seat behind a cover
-  // (「スマホをBに渡してね」 [見る]): the races (ことばの市場, なかま分け, 数字キャッチ) a turn's bar each (`turnMs`), the
-  // stepped ones a step each (伝えて当てて the speller's, then each finder's; おつかい the お客さん's list, then the shop's
-  // basket); the shared ones (みんなで一文, しりとり, 返事はどれ？) on the one phone, every hand in its seat's colour.
-  // `?sgMiniMs=` (dev/test only) is every one of these lengths.
+  // 英語すごろく's みんなで！ in the turn's sheet (docs/sugoroku.md "みんなで！"): the lander's pick of two, then the game
+  // picked on its clock (mini/clock.ts). Online every seat plays on its own phone, the close (`mc`) from the lander's 1 s
+  // after the end; passed round, a game with private info goes seat by seat behind a cover. `?sgMiniMs=`: test only.
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import { onDestroy, untrack } from 'svelte';
   import { testHooks } from '#lib/ui-state/testMode.ts';
@@ -249,14 +243,17 @@
     {:else if ctx}
       {@const live = stage === 'play'}
       {@const over = stage === 'over'}
-      {#if on.id === 'market'}<Market s={on.s} {ctx} {seat} {live} {nameOf} {play} />
-      {:else if on.id === 'spell'}<Spell s={on.s} {seat} {live} {mode} {nameOf} {play} {views} {onview} {seatIdx} roundMs={lenRound} />
-      {:else if on.id === 'together'}<Together s={on.s} {seat} {live} {mode} {nameOf} {play} {here} {me} />
-      {:else if on.id === 'sort'}<Sort s={on.s} {seat} {live} {over} {play} {views} {onview} />
-      {:else if on.id === 'chain'}<Chain s={on.s} {ctx} {seat} {live} {mode} {nameOf} {play} {seatIdx} turnMs={lenOf(CHAIN_TURN_MS)} />
-      {:else if on.id === 'numbers'}<Numbers s={on.s} {seat} {live} {over} {play} {views} {onview} />
-      {:else if on.id === 'shopping'}<Shopping s={on.s} {seat} {live} {mode} {nameOf} {play} {seatIdx} askMs={lenOf(SHOP_ASK_MS)} fillMs={lenOf(SHOP_FILL_MS)} />
-      {:else if on.id === 'reply'}<Reply s={on.s} {seat} {live} {mode} {nameOf} {play} {seatIdx} turnMs={lenOf(REPLY_TURN_MS)} />{/if}
+      <!-- (a new seat at the phone: each game mounted again, its own state from the start) -->
+      {#key seat}
+        {#if on.id === 'market'}<Market s={on.s} {ctx} {seat} {live} {nameOf} {play} />
+        {:else if on.id === 'spell'}<Spell s={on.s} {seat} {live} {mode} {nameOf} {play} {views} {onview} {seatIdx} roundMs={lenRound} />
+        {:else if on.id === 'together'}<Together s={on.s} {seat} {live} {mode} {nameOf} {play} {here} {me} />
+        {:else if on.id === 'sort'}<Sort s={on.s} {seat} {live} {over} {play} {views} {onview} />
+        {:else if on.id === 'chain'}<Chain s={on.s} {ctx} {seat} {live} {mode} {nameOf} {play} {seatIdx} turnMs={lenOf(CHAIN_TURN_MS)} />
+        {:else if on.id === 'numbers'}<Numbers s={on.s} {seat} {live} {over} {play} {views} {onview} />
+        {:else if on.id === 'shopping'}<Shopping s={on.s} {seat} {live} {mode} {nameOf} {play} {seatIdx} askMs={lenOf(SHOP_ASK_MS)} fillMs={lenOf(SHOP_FILL_MS)} />
+        {:else if on.id === 'reply'}<Reply s={on.s} {seat} {live} {mode} {nameOf} {play} {seatIdx} turnMs={lenOf(REPLY_TURN_MS)} />{/if}
+      {/key}
     {:else}<p class="note">{s('loading')}</p>{/if}
   {/if}
 </section>

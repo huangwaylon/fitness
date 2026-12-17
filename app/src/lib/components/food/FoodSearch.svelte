@@ -1,29 +1,8 @@
 <script lang="ts">
-  // ごはん's search (a level over the day, for one meal): a 16px search field (focused by the ＋ that opened it, in the
-  // tap: Food's openSearch), then さいきん (my latest entry of each food, as I last had it, its portion with it) until
-  // something is typed, or the catalog's best matches (each: its category's tile (FoodThumb), the name, a product's
-  // brand (a chain menu's shop, after a storefront mark, then 販売終了かも if Kalori says it may be gone; its picture Kalori's, hotlinked), its everyday name (glossOf; a food in its states: then its states after a wide space), a food in its states once (its name without the state, the state shown filled
-  // and the others after it: 「(生) 焼き ゆで」, past four 「ほか N」), its default portion's kcal, ✓n when n independent sources agree on it; one row per name and kcal: search.ts, a brand's copy of another's too). The
-  // catalog not loading (offline): もういちど, and さいきん still under it (they need no catalog). Japanese IME-safe: half-composed text (「なt」) is
-  // never searched; the search runs on each committed change. A row opens the amount. From a meal's ＋, マイレシピ
-  // too (everyone's recipes: all of them after さいきん, the matching ones before the catalog's); a recipe opens its own.
-  // マイ食品 (everyone's custom foods) likewise from both a meal and a recipe's ingredient: all of them after さいきん, the
-  // matching ones above the catalog's (a product mine was made from by 直す: its row gone, mine there instead); one opens its amount. Under the field, side by side: ＋ レシピを つくる (a meal's
-  // search: the recipe editor) and ＋ 食品を つくる (the custom food editor, the typed text its name); nothing matching,
-  // a card says so, with じぶんで つくる (the same editor). From a meal's ＋ (`onquick`), each food row has a ＋ of its
-  // own beside it: one tap logs it as it comes (its default portion; a recent one as I had it), the field cleared and
-  // focused for the next; the foods added on this trip (`added`) are listed under the field, each with ✕, with おわり
-  // (back to the day), each's amount a ▾ to switch in place (`onamount`). Nothing found, a meal's search offers カロリーだけ記録 (`onquicknew`: クイック, the query its name), and a
-  // kcal typed (「650」) offers itself as a quick entry above the catalog's rows (its row the form, its ＋ logged at once).
-  // In a meal's search (`inline`) a food row (さいきん's, マイ食品's, the catalog's) opens in place instead (FoodOpen: the
-  // food's line, the amount's controls, its nutrients, くわしく › and 追加; the row's own states and amount hidden meanwhile, its kcal
-  // the live one): one at a time, kept in
-  // view (scrolled under the field when it would run past the screen; a row closed above it never shifts it), closed by
-  // its row again, Esc, or a new query; its 追加 logs it and clears and focuses the field, as the amount's does.
-  // Its くわしく › opens the amount level; ‹ from there (or from any level over the search) finds it as it was left: the
-  // query, the row open at what it was set to, every row drawn and the scroll (`keep`, on the search's level: Levels
-  // restores the scroll, so the rows are drawn in the first frame, from the catalog already held). A meal's search has
-  // バーコードで探す at the field's right end (`onscan`: the scanner level, FoodScan).
+  // ごはん's search (a level over the day, for a meal or a recipe's ingredient; docs/design.md "Gohan" Search): さいきん
+  // until something is typed, else マイレシピ, マイ食品 and the catalog's matches (one row per name and kcal: search.ts).
+  // Japanese IME-safe: half-composed text is never searched. `keep`: ‹ back from a level over it finds it as left.
+  import { online } from '#lib/ui-state/online.svelte.ts';
   import type { Who } from '#lib/types.ts';
   import type { FoodCustom, FoodEntry, FoodSnap } from '#lib/contract/food.ts';
   import type { Recipe } from '#lib/model/food.ts';
@@ -36,16 +15,18 @@
   import FoodThumb from './FoodThumb.svelte';
   import ShopMark from './ShopMark.svelte';
   import Phrases from '../ui/Phrases.svelte';
+  import LoadError from '../ui/LoadError.svelte';
   import FoodOpen, { type Set } from './FoodOpen.svelte';
   import NavButton from '../ui/NavButton.svelte';
+  import Icon from '../ui/Icon.svelte';
   import Chip from '../ui/Chip.svelte';
   import ChipRow from '../ui/ChipRow.svelte';
   import { catOf, keptRows, nothingFound, searchComing, recentShops, shopChips, stemName, glossOf, itemOf, snapGloss, plateOf, recipeOfEntry } from './foodUi.ts';
   import { amountSteps, amountText, defaultPortion } from './portions.ts';
-  import Pick from '../health/Pick.svelte';
+  import Pick from '../chart/Pick.svelte';
   import { customItem, janOf, servingText, typedKcal } from './drafts.ts';
   import { foodDb, held as kept, wantImages } from './dbHold.svelte.ts';
-  import type { Kept } from './levels.svelte.ts';
+  import type { Kept } from './levels.ts';
   import { warmScanner } from './scanner.ts';
   import { count } from '#lib/sync/log.ts';
 
@@ -93,7 +74,7 @@
       add: (item: Item, f: FoodEntry['f'] | undefined, v: Set) => void;
       more: (item: Item, f: FoodEntry['f'] | undefined, v: Set) => void;
     };
-    /** The search's state on its level (levels.svelte.ts Kept): read as it mounts, written as it changes. */
+    /** The search's state on its level (levels.ts Kept): read as it mounts, written as it changes. */
     keep?: Kept;
     /** バーコードで探す (a meal's search: the scanner level, FoodScan); none: no button. */
     onscan?: () => void;
@@ -341,7 +322,7 @@
 
 {#snippet customRows()}
   {#if myFoods.length}
-    <h3 class="lh">{t('food.my.head')}</h3>
+    <h3 class="sec-label">{t('food.my.head')}</h3>
     <ul class="list" data-food-customs>
       {#each myFoods as c (c.id)}
         {#snippet cells()}
@@ -386,12 +367,12 @@
 
 <!-- a row's own ＋: logged as it comes, in one tap; hidden while its row is open (one add there: FoodOpen's 追加) -->
 {#snippet qa(name: string, run: () => void, key?: string)}
-  <button type="button" class="qa" class:off={!!inline && key !== undefined && open === key} data-sfx="confirm" data-quick aria-label={t('food.quickAdd', { name })} onclick={() => quick(run)}>{@render plus()}</button>
+  <button type="button" class="disc qa" class:off={!!inline && key !== undefined && open === key} data-sfx="confirm" data-quick aria-label={t('food.quickAdd', { name })} onclick={() => quick(run)}><Icon name="plus" size={20} /></button>
 {/snippet}
 
 {#snippet recipeRows()}
   {#if onrecipe && myRecipes.length}
-    <h3 class="lh">{t('food.rcp.mine')}</h3>
+    <h3 class="sec-label">{t('food.rcp.mine')}</h3>
     <ul class="list" data-food-recipes>
       {#each myRecipes as r (r.id)}
         <li><button type="button" class="card it tt" data-sfx="page" data-recipe={r.id} onclick={() => onrecipe(r)}>
@@ -408,13 +389,14 @@
 <svelte:window onkeydown={onEsc} />
 
 <div class="search">
-  <form class="box" bind:this={box} role="search" onsubmit={(e) => { e.preventDefault(); input?.blur(); }}>
+  <form class="box input-box" bind:this={box} role="search" onsubmit={(e) => { e.preventDefault(); input?.blur(); }}>
     <svg class="glass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15 L20 20" /></svg>
     <input bind:this={input} bind:value={text} type="search" data-sfx="none" data-food-q enterkeyhint="search" autocomplete="off"
       autocapitalize="off" spellcheck="false" aria-label={t('food.search')} placeholder={t('food.searchHint')}
       oninput={onInput} oncompositionend={() => setQ(text)} />
-    <!-- one slot: ✕ once typed, else the barcode (the scanner and its decoder fetched on the press, before the tap opens it) -->
-    {#if text}<span class="x"><NavButton kind="close" label={t('food.clear')} sfx="tick" onclick={clear} /></span>
+    <!-- one slot: the field's clear once typed (a small field button, never the bar's ✕ disc), else the barcode (the
+         scanner and its decoder fetched on the press, before the tap opens it) -->
+    {#if text}<span class="x"><button type="button" class="icon-btn clr" aria-label={t('food.clear')} data-sfx="tick" data-food-clear onclick={clear}><Icon name="close" size={14} stroke={3} /></button></span>
     {:else if onscan}<span class="x" onpointerdown={warmScanner} role="presentation"><NavButton kind="tool" icon="barcode" label={t('food.scan.open')} sfx="open" data-food-scan onclick={onscan} /></span>{/if}
   </form>
 
@@ -435,7 +417,7 @@
   {#if onfinish && added.length}
     <section class="card added" data-food-added aria-labelledby="fs-added">
       <header>
-        <h3 id="fs-added">{t(addedHead, { n: added.length })}</h3>
+        <h3 id="fs-added" class="card-title">{t(addedHead, { n: added.length })}</h3>
         <button type="button" class="btn small" data-sfx="confirm" data-food-finish onclick={onfinish}>{t('food.finish')}</button>
       </header>
       <ul>
@@ -451,7 +433,7 @@
               <small class="meta">{amountText(e)}</small>
             {/if}
             <b class="kc money">{kcalText(entryKcal(e))}</b>
-            <span class="un"><NavButton kind="close" label={t('food.unadd', { name: e.f.n })} sfx="undo" data-unadd={e.id} onclick={() => onunadd?.(e.id)} /></span>
+            <span class="un"><button type="button" class="icon-btn" aria-label={t('food.unadd', { name: e.f.n })} data-sfx="undo" data-unadd={e.id} onclick={() => onunadd?.(e.id)}><Icon name="close" size={18} /></button></span>
           </li>
         {/each}
       </ul>
@@ -481,7 +463,7 @@
   <!-- 最近's heading, the つくる chips at its right end (one short row: さいきん, the 1-tap path, stays high over the
        keyboard); hidden while typing (nothing found: its card's 自分で作る) -->
   <div class="rh">
-    <h3 class="lh">{t('food.recent')}</h3>
+    <h3 class="sec-label">{t('food.recent')}</h3>
     {#if (onnewrecipe || oncreate) && !text}
       <div class="new">
         {#if onnewrecipe}<button type="button" class="chip make" data-sfx="page" data-recipe-new aria-label={t('food.rcp.make')} onclick={onnewrecipe}>{@render plus()}{t('food.new.recipe')}</button>{/if}
@@ -499,7 +481,7 @@
           {@const shop = ci?.shop && ci.brand}
           <FoodThumb cat={ci?.cat ?? catOf(db, e.f.id)} img={imgOf(imgs, e.f.id, 48)} src={kaloriImg(ci, 48)} plate={r ? plateOf(r, imgs, db, 48) : null} />
           <span class="nm"><Phrases text={e.f.n} name /></span>
-          <small class="meta"><span class="as">{amountText(e)}{#if gl || shop}{' · '}{/if}</span>{#if shop}<span class="sr-only">{t('food.shop')}</span><ShopMark /><span class="br" data-brand>{shop}</span>{:else if gl}<span class="gl" data-gloss>{gl}</span>{/if}</small>
+          <small class="meta"><span class="as">{amountText(e)}{#if gl || shop}{' · '}{/if}</span>{#if shop}<ShopMark /><span class="br" data-brand>{shop}</span>{:else if gl}<span class="gl" data-gloss>{gl}</span>{/if}</small>
           <b class="kc money">{kcalText(entryKcal(e))}</b>
         {/snippet}
         {@const item = () => itemOf(e.f, db, e.g)}
@@ -533,7 +515,7 @@
   {#snippet cells()}
     <FoodThumb cat={it.cat} img={imgOf(imgs, it.id, 48)} src={kaloriImg(it, 48)} />
     <span class="nm"><Phrases text={vs.length ? stemName(it) : it.name} name />{#if ok && !solo}{@render verified(ok, true)}{/if}</span>
-    <small class="meta">{#if it.brand}{#if it.shop}<span class="sr-only">{t('food.shop')}</span><ShopMark />{/if}<span class="br" data-brand>{it.brand}</span>{#if it.ended || gl}{' · '}{/if}{/if}{#if it.ended}<span data-food-ended>{t('food.kal.ended')}</span>{#if gl}{' · '}{/if}{/if}{#if gl}<span class="gl" data-gloss>{gl}</span>{/if}{#if vs.length}{#if gl || it.brand || it.ended}{'\u3000'}{/if}{@render states(it, vs)}{:else if solo}{#if ok}{@render verified(ok)}{:else}{'\u00a0'}{/if}{/if}</small>
+    <small class="meta">{#if it.brand}{#if it.shop}<ShopMark />{/if}<span class="br" data-brand>{it.brand}</span>{#if it.ended || gl}{' · '}{/if}{/if}{#if it.ended}<span data-food-ended>{t('food.kal.ended')}</span>{#if gl}{' · '}{/if}{/if}{#if gl}<span class="gl" data-gloss>{gl}</span>{/if}{#if vs.length}{#if gl || it.brand || it.ended}{'\u3000'}{/if}{@render states(it, vs)}{:else if solo}{#if ok}{@render verified(ok)}{:else}{'\u00a0'}{/if}{/if}</small>
     <span class="kc"><b class="money">{kcalText(p.kcal)}</b><small>{p.label}</small></span>
   {/snippet}
   {@render row({ key: `f:${it.id}`, data: { 'data-item': it.id, 'data-per100': it.kcal }, name: it.name, item: () => it, pick: () => onpick(it),
@@ -542,10 +524,7 @@
 
 {#snippet catalog()}
   {#if failed}
-    <div class="fail">
-      <p class="note" role="status"><Phrases text={t('food.loadFail')} /></p>
-      <button type="button" class="btn paper small" data-sfx="tick" data-food-retry onclick={() => tries++}>{t('state.retry')}</button>
-    </div>
+    <LoadError offline={!online.current} onretry={() => tries++} data-food-fail />
     {@render recentRows()}
   {:else if !db}
     <p class="note" role="status"><Phrases text={t('food.loading')} /></p>
@@ -562,13 +541,13 @@
         {#if onquicknew}<button type="button" class="btn paper small make" data-sfx="page" data-quick-new onclick={() => onquicknew(undefined, q.trim())}>{@render bolt()}{t('food.quick.make')}</button>{/if}
       </section>
       {#if near.length}
-        <h3 class="lh">{t('food.near')}</h3>
+        <h3 class="sec-label">{t('food.near')}</h3>
         <ul class="list" data-food-near>{#each near as it (it.id)}{@render food(it)}{/each}</ul>
       {/if}
     {/if}
   {:else}
     <!-- (under マイレシピ / マイ食品: its own heading, so the catalog's rows don't read as more of mine) -->
-    {#if myRecipes.length || myFoods.length}<h3 class="lh" data-food-found>{t('food.found')}</h3>{/if}
+    {#if myRecipes.length || myFoods.length}<h3 class="sec-label" data-food-found>{t('food.found')}</h3>{/if}
     <ul class="list" data-food-results>
       {#each results.slice(0, drawn) as it (it.id)}
         {@render food(it)}
@@ -587,7 +566,6 @@
     position: sticky; top: -6px; z-index: 2; display: flex; align-items: center; gap: 6px; margin: 0; min-height: var(--hit);
     padding: 0 6px 0 12px; border-radius: var(--r-pill); background: var(--ctl); box-shadow: var(--sh-ctl);
   }
-  .box:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
   .glass { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--text-soft); stroke-width: 2.6; stroke-linecap: round; }
   input {
     flex: 1; min-width: 0; height: var(--hit); border: 0; padding: 0; background: transparent; color: var(--text);
@@ -595,14 +573,13 @@
   }
   input::-webkit-search-cancel-button { display: none; }
   input::placeholder { color: color-mix(in srgb, var(--text-soft) 70%, transparent); font-weight: 500; }
-  /* ✕ or the barcode: the app's NavButton inside the pill's right end, its disc 4px clear of the field's outline (and
-     its focus ring) */
+  /* the field's clear or the barcode (the app's NavButton tool) inside the pill's right end, 4px clear of the field's
+     outline (and its focus ring) */
   .x { display: flex; margin-right: -2px; }
   /* the shop chips: ChipRow's line, its sides at the field's */
   .shops { margin: -6px -12px; min-width: 0; }
   .slot { height: var(--hit); }
   .sl { flex: none; margin-right: 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
-  .lh { margin: 4px 2px 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .it {
     appearance: none; border: 0; cursor: pointer; width: 100%; text-align: left; font: inherit; color: var(--text);
@@ -632,13 +609,11 @@
   .meta:has(.gl) { display: flex; min-width: 0; white-space: pre; }
   .gl, .meta:has(.gl) .br { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta:has(.gl) > :not(.gl, .br) { flex: none; }
-  .fail { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .fail .btn { margin: 0; }
   .kc { grid-area: kc; display: grid; justify-items: end; gap: 3px; font-size: var(--fs-body); white-space: nowrap; }
   .kc small { font-size: var(--fs-xs); font-weight: 700; color: var(--text-soft); max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
   /* 最近's heading and the つくる chips on one line (theme.css .chip: 36 px drawn, 44 px to tap) */
   .rh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; margin-bottom: -2px; }
-  .rh .lh { margin: 0 2px; }
+  .rh .sec-label { margin: 0 2px; }
   .new { display: flex; gap: 6px; }
   .make { margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   .new .make { gap: 3px; padding: 0 10px; white-space: nowrap; }
@@ -654,18 +629,11 @@
   .it[aria-expanded='true'] .sts { visibility: hidden; }
   .it[aria-expanded='true'] > .kc:not(.lk) { display: none; }
   .it[aria-expanded='true'] .as { display: none; }
-  .qa {
-    appearance: none; border: 0; cursor: pointer; width: var(--hit); height: var(--hit); border-radius: var(--r-btn); flex: none;
-    display: grid; place-items: center; background: var(--c-card); color: var(--c-ink); box-shadow: var(--sh-obj); margin-bottom: var(--lip-h);
-  }
-  /* (its room kept: the row doesn't widen under the finger) */
+  /* a row's ＋: the kit's .disc; (its room kept while hidden: the row doesn't widen under the finger) */
   .qa.off { visibility: hidden; }
-  .qa:active { transform: translateY(2px); box-shadow: var(--sh-obj-press); }
-  .qa svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
   /* this trip's foods: a meal card's rows, each with ✕; おわり at the header's end */
   .added { display: grid; gap: 2px; padding: 8px 14px; }
   .added header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--hit); }
-  .added h3 { margin: 0; font-size: var(--fs-body); font-weight: 700; }
   .added header .btn { margin: 0 0 var(--lip-h); }
   .added ul { list-style: none; margin: 0; padding: 0; }
   .added li {
@@ -676,7 +644,10 @@
   .added .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* its amount a small dropdown (Pick's compact: 34 px drawn in the 44 px hit), at the line's start, iOS's own picker */
   .added .pk { display: flex; min-width: 0; margin: -4px 0 -6px -6px; color: var(--text); }
-  .un { grid-area: un; display: flex; margin-right: -6px; }
+  .un { grid-area: un; display: flex; margin-right: -10px; }
+  /* a field's own small button (clear the field, take one of this trip's back): theme.css .icon-btn; the field's clear a
+     small soft disc, as iOS's (never the title bar's ✕ disc: that closes the sheet) */
+  .clr :global(svg) { width: 22px; height: 22px; padding: 4px; box-sizing: border-box; border-radius: 50%; color: var(--surface); background: var(--text-soft); }
   .none { display: grid; gap: 8px; padding: 12px 14px; }
   .none .note { margin: 0 2px; }
   .more { height: 1px; }

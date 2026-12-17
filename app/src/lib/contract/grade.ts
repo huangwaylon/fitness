@@ -26,7 +26,7 @@ const KANA = /[ぁ-んァ-ン]/;
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, S_MAX) : '');
 /** A recast fit to show: English (printable ASCII and curly quotes), no placeholder, at most twice the sentence. */
 const fine = (x: string, s: string): boolean => !!x && !/\.\.\.|…/.test(x) && !/[^\x20-\x7e’‘“”]/.test(x) && x.length <= Math.max(40, s.length * 2);
-/** A tip fit to show: Japanese, short, kind. @public (relay/) */
+/** A tip fit to show: Japanese, short, kind. @public (relay/test) */
 export const safeTip = (tip: string): boolean => KANA.test(tip) && !TIP_BANNED.test(tip) && [...tip].length <= TIP_MAX;
 
 /** An answer's fields made safe for `s` (null: no verdict, not an answer). Strings trimmed and capped; a recast that

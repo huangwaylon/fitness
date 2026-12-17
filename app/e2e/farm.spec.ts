@@ -48,8 +48,8 @@ const pops = (page: Page) => page.evaluate(() => (window as unknown as { __pops:
 const farmRows = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('island-demo.events') ?? '{"events":[]}').events as { id: string; type: string; data: { ops: { o: string; p: string; n?: number }[] } }[])
   .filter((e) => e.type === 'farm' && !e.id.startsWith('seed-')).flatMap((e) => e.data.ops));
 
-/** A 3 × 2 field a tile west of FIELD's (tiles 9–11 × 17–18; an older build's variant, its owner ignored) and its plots. */
-const WIDE: Seed = ['decor', { sc: 'o', id: 'field-A', at: 1.79e12, k: 'field', x: 9, z: 17, f: 0, s: 'b-3x2' }, 'A'];
+/** A 3 × 2 field a tile west of FIELD's (tiles 9–11 × 17–18) and its plots. */
+const WIDE: Seed = ['decor', { sc: 'o', id: 'field-A', at: 1.79e12, k: 'field', x: 9, z: 17, f: 0, s: 'f-3x2' }, 'A'];
 const wide = (i: number, j = 0) => ({ ...plot(i - 1, j), p: `fd:field-A.${i}.${j}` });
 const plants = (ps: string[], c = 'tomato') => ps.map((p) => ({ o: 'plant', p, c, src: 'start' }));
 const water = (ps: string[]) => ps.map((p) => ({ o: 'water', p }));
@@ -392,11 +392,13 @@ test('a growing plant’s word offers ほる to anyone (44 pt, at the word’s r
   const dig = page.locator('[data-farm-dig]');
   await expect(dig).toBeVisible();
   await expect(page.locator('[data-farm-pop]')).toHaveText('カボチャ・あと 5じかん 40ぷん');
-  const [d, w] = [await dig.boundingBox(), await page.locator('[data-farm-pop]').boundingBox()];
-  expect(Math.min(d!.width, d!.height)).toBeGreaterThanOrEqual(44);
+  // (both read in one task: the tag rises 4 px into place as it shows, farm-pop-long's first 150 ms, so two boxes read a
+  // round trip apart were up to 4 px out of line, 3 px in a loaded run)
+  const [d, w] = await dig.evaluate((el) => [el, document.querySelector('[data-farm-pop]')!].map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+  expect(Math.min(d.width, d.height)).toBeGreaterThanOrEqual(44);
   // inline at the word's right end, not over the plots behind it
-  expect(d!.x).toBeGreaterThanOrEqual(w!.x + w!.width);
-  expect(Math.abs(d!.y + d!.height / 2 - (w!.y + w!.height / 2))).toBeLessThan(2);
+  expect(d.x).toBeGreaterThanOrEqual(w.x + w.width);
+  expect(Math.abs(d.y + d.height / 2 - (w.y + w.height / 2))).toBeLessThan(2);
   // it takes taps 300 ms on (a quick second tap meant for the field goes through)
   await expect(dig).toHaveCSS('pointer-events', 'auto');
   const tag = page.locator('.farm-pop');
@@ -405,7 +407,7 @@ test('a growing plant’s word offers ほる to anyone (44 pt, at the word’s r
     await page.screenshot({ path: `${SHOTS}/dig-button.png` });
   }
   // a finger on it holds its clock
-  await page.mouse.move(d!.x + d!.width / 2, d!.y + d!.height / 2);
+  await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
   await page.mouse.down();
   await expect.poll(() => tag.evaluate((el) => el.getAnimations().map((a) => a.playState).join())).toBe('paused');
   await page.mouse.up();

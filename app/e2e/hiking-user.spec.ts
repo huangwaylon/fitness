@@ -7,18 +7,16 @@
 // plain page); a link not YAMAP's and a private activity's lines. Day and night shots at 393×659 (SHOTS=<dir>).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Browser, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Browser, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { newIsland } from './liveRoom.ts';
 import { fromMenu } from './hud.ts';
 import { shot } from './shots.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN } from './relay.ts';
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 
 type Island = ReturnType<typeof newIsland>;
-type How = 'tap' | 'click';
 const VIEW = { width: 393, height: 659 };
-const howOf = (name: string): How => (name.startsWith('webkit') ? 'tap' : 'click');
 const GPX = join(import.meta.dirname, 'fixtures', 'hiking', 'tiny.gpx');
 const TRACK = toTrack(readFileSync(GPX, 'utf8'));
 /** An invented activity as the relay answers it (contract/yamap.ts HikeImportReply). */
@@ -26,11 +24,11 @@ const META = { name: 'テスト尾根の周回', area: '架空県', status: 'don
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Allow-Methods': 'POST' };
 
 async function phone(browser: Browser, island: Island, who: 'A' | 'G', how: How) {
-  const context = await browser.newContext({ viewport: VIEW, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: how === 'tap' });
+  const context = await browser.newContext({ viewport: VIEW, hasTouch: how === 'tap' });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.pair(context, who);
   // (after the record's route: the later route wins) the relay's YAMAP import, by the link's id
-  await context.route(`${RELAY}/hiking`, async (r) => {
+  await context.route(`${RELAY_ORIGIN}/hiking`, async (r) => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
     const url = String((r.request().postDataJSON() as { url?: string }).url ?? '');
     if (url.includes('/activities/90000002')) return r.fulfill({ status: 404, headers: CORS, json: { ok: false, error: 'not_found' } });
@@ -167,7 +165,7 @@ test('a YAMAP import still on its way as its form closes: its late answer opens 
   let asked = () => {};
   const askedP = new Promise<void>((r) => (asked = r));
   let answered = false;
-  await a.route(`${RELAY}/hiking`, async (r) => {
+  await a.route(`${RELAY_ORIGIN}/hiking`, async (r) => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
     asked();
     await held;
@@ -243,7 +241,7 @@ test('by hand as the guest, offline (no track: the plain page; on the record onc
   await dayAndNight(g, 'trail-user-plain', info.project.name);
   await view(g).locator('.nav.back')[how]();
   expect(await sectionOf(g, 'いつか行く山')).toBe('planned');
-  await expect(mine(g).locator('.band.ph')).toHaveCount(1);
+  await expect(mine(g).locator('.band.photo-ph')).toHaveCount(1);
   await dayAndNight(g, 'trail-user-list-planned', info.project.name);
   // YAMAP's link needs the network
   await add(g, how, 'yamap');
@@ -313,7 +311,7 @@ test("a hike's track that reaches the record after the hike: the open page draws
   let hold = true;
   island.ctl.drop = (who, text) => hold && who === 'G' && text.includes('"hike_trk"');
   const g = await phone(browser, island, 'G', how);
-  await g.context().route(`${RELAY}/**`, (r) => (hold && (r.request().postData() ?? '').includes('"hike_trk"') ? r.abort('internetdisconnected') : r.fallback()));
+  await g.context().route(`${RELAY_ORIGIN}/**`, (r) => (hold && (r.request().postData() ?? '').includes('"hike_trk"') ? r.abort('internetdisconnected') : r.fallback()));
   await add(g, how, 'gpx');
   await top(g).locator('[data-hike-file]').setInputFiles(GPX);
   await top(g).locator('[data-hike-field="name"]').fill('あとから届く軌跡');

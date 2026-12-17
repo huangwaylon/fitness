@@ -159,11 +159,6 @@ export function fruitArt(fruit: RingFruit): string {
 }
 
 
-/** Money UI: 'bells' (the Bells bag) or 'leaf'. */
-export function moneyArt(kind: 'bells' | 'leaf'): string {
-  return kind === 'bells' ? 'money/bells' : 'money/leaf';
-}
-
 /** NH reaction-wheel icons (mostly a grey cat face + coloured accents): しずえ's bubble; villagers use
  *  only the colour glyphs among them (`villagerEmote`). */
 export const REACTIONS = [
@@ -206,7 +201,7 @@ export function treeArt(f: Foliage): string {
   return `trees/${OAK[f]}`;
 }
 
-/** The hedge's bushes (island/scene.ts builds `bushes/<id>`). */
+/** The hedge's bushes (world/scene.ts builds `bushes/<id>`). */
 export type BushId =
   | 'pink-azalea' | 'white-azalea' | 'blue-hydrangea' | 'pink-hydrangea' | 'red-hibiscus' | 'yellow-hibiscus'
   | 'orange-tea-olive' | 'yellow-tea-olive' | 'holly' | 'pink-camellia' | 'red-camellia';

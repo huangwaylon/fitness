@@ -21,7 +21,8 @@
   import GoalEdit from '../health/GoalEdit.svelte';
   import { goalOver } from '#lib/contract/goals.ts';
   import { GOAL_SPECS, goalLabel } from '../health/goals.ts';
-  import { foodLast, goalChip } from './foodUi.ts';
+  import { goalChip } from './foodUi.ts';
+  import { foodLast } from '../health/session.svelte.ts';
   import PfcBar from './PfcBar.svelte';
   import Phrases from '../ui/Phrases.svelte';
 
@@ -60,11 +61,10 @@
   const over = (k: (typeof LINE)[number]) => goals[k] !== null && goalOver(k, day[k], goals[k]!);
 </script>
 
-<section class="card sum p{who}" data-food-summary aria-labelledby="fs-h">
-  <!-- the kcal large at the left of its title row (この日のカロリー its name for a screen reader), the goal at its right;
+<section class="card sum p{who}" data-food-summary>
+  <!-- the kcal large at the left of its title row, the goal at its right;
        the bar under it with あと N kcal at its end: three short rows, so the meals' ＋ show on opening -->
   <header>
-    <h3 id="fs-h" class="sr-only">{t('food.kcalHead')}</h3>
     {#if empty && when === 'past'}
       <b class="total none" data-food-total data-food-none>{t('food.noLog')}</b>
     {:else}
@@ -83,8 +83,8 @@
   {#if !empty}<details class="more" bind:open={foodLast.more} data-food-more>
   <!-- folded: one line of P · F · C · 塩分 (a value past its ceiling coral), so the meals' ＋ show on opening; open: the tiles and the PFC balance -->
   <summary class="hit44" data-sfx="tick">
-    <span class="line money">{#each LINE as k (k)}<span class="nv" class:over={over(k)} data-line={k}><span aria-hidden="true">{k === 's' ? t('food.s') : k === 'fa' ? 'F' : k.toUpperCase()}</span><span class="sr-only">{t(`food.${k}`)}</span> {#if partial(k)}<span data-partial title={why(k)}>≥</span><span class="sr-only">{why(k)}</span>{/if}{t('food.g', { n: day[k].toFixed(1) })}</span>{/each}</span>
-    <span class="tg">{t('food.details')}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></span>
+    <span class="line money">{#each LINE as k (k)}<span class="nv" class:over={over(k)} data-line={k}>{k === 's' ? t('food.s') : k === 'fa' ? 'F' : k.toUpperCase()} {#if partial(k)}<span data-partial title={why(k)}>≥</span>{/if}{t('food.g', { n: day[k].toFixed(1) })}</span>{/each}</span>
+    <span class="tg">{t('food.details')}<span class="chev" aria-hidden="true"></span></span>
   </summary>
   <dl class="cells">
     {#each cells as c (c.k)}
@@ -134,9 +134,7 @@
   .nv { white-space: nowrap; }
   .nv.over { color: var(--coral-text); }
   .tg { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--text-soft); }
-  .tg svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: rotate 160ms var(--ease-soft); }
-  .more[open] .tg svg { rotate: 180deg; }
-  /* three a row: protein, fat and carbs on the first, salt and fibre on the second (the user 2026-11-19) */
+  /* three a row: protein, fat and carbs on the first, salt and fibre on the second */
   .cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 2px 0 0; }
   dd.unknown { color: var(--text-soft); }
   .cell { min-width: 0; padding: 8px 8px 6px; border-radius: var(--r-chip); background: color-mix(in srgb, var(--lip) 22%, transparent); }

@@ -13,6 +13,7 @@ import { doorOf, facingVec, footOf, objMid, originOf, type Layout, type Obj } fr
 import { goesIn, kindDef } from './catalog.ts';
 import { outdoorPiece, outdoorSeatOn } from './outdoor.ts';
 import { cellsOf as passCells } from '#lib/pass.ts';
+import { dist } from '#lib/math.ts';
 
 type Pt = readonly [number, number];
 /** A box (u; y is z, as world/geom.ts's). */
@@ -66,9 +67,6 @@ const cellOf = (x: number, z: number): [number, number] => [Math.floor((x - GRID
 const cellMid = (i: number, j: number): Pt => [GRID.x0 + (i + 0.5) * CELL, GRID.z0 + (j + 0.5) * CELL];
 const inCells = (i: number, j: number) => i >= 0 && j >= 0 && i < COLS && j < ROWS;
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-/** The distance between two points (u). */
-export const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-
 /** An object's block box (u, unpadded): its kind's trunk or its whole footprint. */
 export function blockBox(layout: Layout, o: Obj): Box | null {
   const def = kindDef(o.k);
@@ -474,20 +472,11 @@ export function findPath(g: LayoutNav, from: Pt, to: Pt, extra?: Extra): Pt[] | 
   return out;
 }
 
-/** @public (world/nav.ts's) A route's length from `from`. */
-export function pathLength(from: Pt, pts: readonly Pt[]): number {
-  let len = 0, at = from;
-  for (const p of pts) {
-    len += dist(at, p);
-    at = p;
-  }
-  return len;
-}
-
 // ---- snapping a tap ---------------------------------------------------------------------------------------------------
 
-/** @public (world/nav.ts's) The water at a point, or null (a bridge's deck is none). */
-export function waterAt(g: LayoutNav, x: number, z: number): WaterKind | null {
+/** The grid's water at a point (sea, river, pond), or null (a bridge's deck is none); the critters' by surface (river,
+ *  mouth, clifftop) is world/critterBits.ts waterAt. */
+function gridWaterAt(g: LayoutNav, x: number, z: number): WaterKind | null {
   const k = cellIndex([x, z]);
   if (k >= 0 && g.open[k]) return null;
   const c = Math.floor((x - GRID.x0) / TILE), r = Math.floor((z - GRID.z0) / TILE);
@@ -511,7 +500,7 @@ export function snapTap(g: LayoutNav, x: number, z: number, extra?: Extra): Snap
   }
   const building = buildingAt(g, x, z);
   if (building) return { to: g.doors[building].at, kind: 'door', building };
-  const water = waterAt(g, x, z);
+  const water = gridWaterAt(g, x, z);
   if (water) {
     const to = nearestWalkable(g, x, z, SNAP_BANK, extra, true);
     return to && { to, kind: 'bank', water, face: face(to) };

@@ -9,7 +9,7 @@
 //   asleep  00:00–06:00 (after the show too): nodded off on his stool, zzz; a tap wakes him groggily and he'll still
 //           play one (the user: "everyone should be able to request songs at any time"), awake while it plays
 // Anyone may ask (A, B or the guest), whatever ミュージック is: picking a song turns it on (kk.svelte.ts). The song is
-// this phone's own, as a stereo's is (nothing of it goes through the relay).
+// the island stage's (request('isl'): heard on every phone, docs/sound-sync.md).
 // island/kk.svelte.ts draws and plays him; the 3D island poses NH's model of him sitting on the stool (the villagers'
 // code, slot `kk`, the director's actor `kk`).
 import { pickOne } from '#lib/random.ts';
@@ -27,7 +27,7 @@ const KK_ID = 'kk-slider';
  *  looked to be standing on the spot with no stool: the user, "the stool should follow where K.K. Slider is placed"). */
 export const KK_STOOL_H = 30;
 /** Its seat's top (u over the ground): the log stool's own seat (villager3d/seats3d.json) at that height. */
-export const KK_SEAT = ((mu) => anchorsOf(shapeOf('island', 'log-stool'), { x: 0, z: 0, y: 0, yaw: 0, s: KK_STOOL_H / mu })[0]?.y ?? KK_STOOL_H * 0.66)(
+export const KK_SEAT = ((mu) => anchorsOf(shapeOf('log-stool'), { x: 0, z: 0, y: 0, yaw: 0, s: KK_STOOL_H / mu })[0]?.y ?? KK_STOOL_H * 0.66)(
   (MODELS as unknown as Record<string, { mu: [number, number] }>)['deco/log-stool']?.mu[1] ?? 6.3
 );
 

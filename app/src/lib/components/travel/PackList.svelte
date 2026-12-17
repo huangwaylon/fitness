@@ -5,28 +5,40 @@
   // the text and its note in the reader's language, and on the right who has packed it (each name by their colour's
   // dot). 編集 (once the phone knows who I am): no ticks on the rows; a row or a category tapped opens its actions
   // (ActionSheet: 名前を変更 · 上へ · 下へ · 削除), 「＋ 追加」 under each category, a new category, チェックをリセット
-  // (mine only). An item's 削除 is at once with とりけす on the banner; a category's and the reset ask first, then
-  // とりけす too. The guest adds, and changes only what it added. A trip that's over (when.ts readOnly) is frozen: the
+  // (mine only). An item's 削除 is at once with 取り消す on the banner; a category's and the reset ask first, then go
+  // at once. Everyone, the guest too, changes anything (docs/travel.md). A trip that's over (when.ts readOnly) is frozen: the
   // final list as everyone left it, 「終わった旅」 and its count, who packed what, no ticks, no 編集 (packing.svelte.ts
   // sends nothing for it). The name form: the kit's form sheet (ui/Sheet, 保存 in its footer; the return key saves too).
-  //   <PackList trip={nz} />
+  // The friends' viewer's (no `store`: src/pub/trips/TripShare) is read-only: `list`, the share's snapshot, its
+  // count, the rows' text and notes with the relay's hidden runs as 🔒 (Redacted); no ticks, no who, no 編集.
+  //   <PackList trip={nz} store={packing} Art={OfficialArt} />      <PackList trip={nz} list={sharedPackList(…)} />
   import Icon from '../ui/Icon.svelte';
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Tick from '../ui/Tick.svelte';
   import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import ActionSheet, { type Action } from '../ui/ActionSheet.svelte';
-  import OfficialArt from '../characters/OfficialArt.svelte';
-  import { packing } from './packing.svelte.ts';
+  import Phrases from '../ui/Phrases.svelte';
+  import Redacted from './Redacted.svelte';
+  import type { Packing } from './packing.svelte.ts';
   import { catIcon, clip, myProgress, packView, type PackCatView } from './packView.ts';
-  import { PACK_NAME } from '#lib/contract/pack.ts';
+  import { PACK_NAME, type PackCat } from '#lib/contract/pack.ts';
   import type { Trip } from '#lib/travel/types.ts';
   import type { Who } from '#lib/types.ts';
-  import { week } from '#lib/store/week.svelte.ts';
-  import { undoBanner, UNDO_MS } from '#lib/store/actions.ts';
-  import { villagerNameOf } from '#lib/ui-state/viewer.ts';
+  import { undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
+  import type { Component, Snippet } from 'svelte';
 
-  let { trip }: { trip: Trip } = $props();
+  interface Props {
+    trip: Trip;
+    /** The app's packing store (none: read-only, the viewer's). */
+    store?: Packing;
+    /** The read-only list (the share's snapshot). */
+    list?: readonly PackCat[];
+    /** A category's NH item art (the app's OfficialArt; none: the guide's icon). */
+    Art?: Component<{ key: string; size: number; fallback?: Snippet }>;
+  }
+  let { trip, store, list = [], Art }: Props = $props();
 
   /** A name on the one-line undo banner at most (characters). */
   const BANNER_NAME = 12;
@@ -34,13 +46,15 @@
   const TONE: Record<Who, string> = { A: 'var(--person-a)', B: 'var(--person-b)', G: 'var(--text-soft)' };
 
   const locale = $derived(i18n.locale);
+  /** The viewer's: read-only, the share's snapshot. */
+  const shared = $derived(!store);
   /** The trip is over: the list frozen. */
-  const frozen = $derived(packing.frozen(trip.id));
-  const me = $derived(frozen ? null : packing.me);
+  const frozen = $derived(!store || store.frozen(trip.id));
+  const me = $derived(frozen ? null : (store?.me ?? null));
   const seed = $derived(trip.packing);
-  const view = $derived(packView(packing.list(trip.id, seed), me, locale));
+  const view = $derived(packView(store ? store.list(trip.id, seed) : list, me, locale));
   const prog = $derived(myProgress(view));
-  const nameOf = (w: Who): string => (week.view ? villagerNameOf(week.view, w) : w);
+  const nameOf = (w: Who): string => store?.nameOf(w) ?? w;
 
   let editing = $state(false);
 
@@ -56,11 +70,11 @@
     target
       ? [
           [
-            { id: 'rename', label: t('travel.pack.renameAct'), icon: 'edit' },
+            { id: 'rename', label: t('travel.pack.renameAct'), icon: 'edit', swap: true },
             { id: 'up', label: t('travel.pack.upAct'), icon: 'up', off: target.i === 0 },
             { id: 'down', label: t('travel.pack.downAct'), icon: 'down', off: target.i === target.n - 1 }
           ],
-          [{ id: 'del', label: t('travel.pack.delAct'), icon: 'trash', danger: true }]
+          [{ id: 'del', label: t('travel.pack.delAct'), icon: 'trash', danger: true, swap: target.kind === 'cat' }]
         ]
       : []
   );
@@ -69,8 +83,8 @@
     const x = target;
     if (!x) return;
     const id = x.kind === 'cat' ? x.cat.id : x.id;
-    if (a === 'up') packing.move(trip.id, seed, id, x.i - 1);
-    else if (a === 'down') packing.move(trip.id, seed, id, x.i + 1);
+    if (a === 'up') store!.move(trip.id, seed, id, x.i - 1);
+    else if (a === 'down') store!.move(trip.id, seed, id, x.i + 1);
     else if (a === 'rename') openForm({ kind: 'rename', id, text: targetName });
     else if (a === 'del') {
       if (x.kind === 'cat') {
@@ -80,7 +94,7 @@
     }
   }
   function remove(id: string, name: string) {
-    undoBanner(t('travel.pack.removed', { name: clip(name, BANNER_NAME) }), packing.removeHeld(trip.id, seed, id, UNDO_MS));
+    undoBanner(t('travel.pack.removed', { name: clip(name, BANNER_NAME) }), store!.removeHeld(trip.id, seed, id, UNDO_MS));
   }
 
   // ---- the form sheet: a rename, an item added to a category, a new category
@@ -91,20 +105,23 @@
     !form ? '' : form.kind === 'rename' ? t('travel.pack.renameAct') : form.kind === 'add' ? t('travel.pack.addItemIn', { cat: form.catName }) : t('travel.pack.addCat')
   );
   const can = $derived(!!form?.text.trim());
+  /** What was in the field when it opened (a rename's name): changed, a close asks first. */
+  let was = '';
   function openForm(f: Form) {
     form = f;
+    was = f.text;
     formOpen = true;
   }
   function save(): boolean {
     const f = form;
     if (!f || !f.text.trim()) return false;
-    if (f.kind === 'rename') packing.rename(trip.id, seed, f.id, f.text, locale);
-    else if (f.kind === 'add') return !!packing.addItem(trip.id, seed, f.cat, f.text, locale);
-    else return !!packing.addCat(trip.id, seed, f.text, locale);
+    if (f.kind === 'rename') store!.rename(trip.id, seed, f.id, f.text, locale);
+    else if (f.kind === 'add') return !!store!.addItem(trip.id, seed, f.cat, f.text, locale);
+    else return !!store!.addCat(trip.id, seed, f.text, locale);
     return true;
   }
-  function submit(e: SubmitEvent) {
-    e.preventDefault();
+  function submit(e?: SubmitEvent) {
+    e?.preventDefault();
     if (can && save()) formOpen = false;
   }
 
@@ -115,18 +132,20 @@
   const askNote = $derived(
     !ask ? undefined : ask.kind === 'cat' ? (ask.cat.total ? t('travel.pack.catAskItems', { n: ask.cat.total }) : undefined) : t('travel.pack.resetNote')
   );
-  function yes(a: string) {
+  function yes() {
     const x = ask;
-    if (a !== 'yes' || !x) return;
-    if (x.kind === 'cat') remove(x.cat.id, x.cat.name);
-    else undoBanner(t('travel.pack.resetDone'), packing.resetHeld(trip.id, UNDO_MS));
+    asking = false;
+    if (!x) return;
+    // (bulk, asked first: sent at once, no 取り消す as well)
+    if (x.kind === 'cat') store!.removeHeld(trip.id, seed, x.cat.id, 0);
+    else store!.reset(trip.id);
   }
 </script>
 
 <div class="pack" data-pack={trip.id} data-pack-frozen={frozen || undefined} data-pack-editing={editing || undefined} data-pack-mine={prog.mine} data-pack-total={prog.total}>
   <div class="prog">
     {#if frozen}
-      <span class="sticker coral" data-pack-past>{t('travel.pack.past')}</span><span class="pastl">{t('travel.pack.items', { n: prog.total })}</span>
+      {#if !shared}<span class="sticker coral" data-pack-past>{t('travel.pack.past')}</span>{/if}<span class="pastl"><Phrases text={t('travel.pack.items', { n: prog.total })} /></span>
     {:else if editing}
       <span class="eh" data-pack-editbar>{t('travel.pack.editing')}</span>
     {:else}
@@ -140,20 +159,20 @@
     {/if}
   </div>
 
-  {#if !view.length}<p class="card dense empty" data-pack-empty>{t('travel.pack.empty')}</p>{/if}
+  {#if !view.length}<p class="card dense empty" data-pack-empty><Phrases text={t('travel.pack.empty')} /></p>{/if}
 
   {#each view as c, ci (c.id)}
     <section class="card dense cat" data-pack-cat={c.id} aria-labelledby="pc-{c.id}">
       {#snippet catHead()}
         {@const ic = catIcon(c.icon)}
         <span class="ci" aria-hidden="true">
-          {#if 'emoji' in ic}{ic.emoji}{:else if 'art' in ic}<OfficialArt key={ic.art} size={26}>{#snippet fallback()}<Icon name="shopping-bag" size={18} />{/snippet}</OfficialArt>{:else}<Icon name={ic.icon} size={18} />{/if}
+          {#if 'emoji' in ic}{ic.emoji}{:else if 'art' in ic}{#if Art}<Art key={ic.art} size={26}>{#snippet fallback()}<Icon name="shopping-bag" size={18} />{/snippet}</Art>{:else}<Icon name="shopping-bag" size={18} />{/if}{:else}<Icon name={ic.icon} size={18} />{/if}
         </span>
-        <span class="cn" id="pc-{c.id}">{c.name}</span>
-        {#if editing}{#if c.editable}<span class="mo"><Icon name="more" size={20} /></span>{/if}{:else if frozen}<span class="cc">{c.total}</span>{:else}<span class="cc" data-pack-cat-mine={c.mine}>{t('travel.pack.count', { n: c.mine, m: c.total })}</span>{/if}
+        <span class="cn" id="pc-{c.id}">{@render txt(c.name)}</span>
+        {#if editing}<span class="mo"><Icon name="more" size={20} /></span>{:else if frozen}<span class="cc">{c.total}</span>{:else}<span class="cc" data-pack-cat-mine={c.mine}>{t('travel.pack.count', { n: c.mine, m: c.total })}</span>{/if}
       {/snippet}
       {#if editing}
-        <button type="button" class="row ch" class:sel={acting && target?.kind === 'cat' && target.cat.id === c.id} aria-disabled={c.editable ? undefined : 'true'} aria-label={t('travel.pack.actsOf', { name: c.name })} data-pack-acts={c.id} data-sfx="open"
+        <button type="button" class="row ch" class:sel={acting && target?.kind === 'cat' && target.cat.id === c.id} aria-label={t('travel.pack.actsOf', { name: c.name })} data-pack-acts={c.id} data-sfx="open"
           onclick={() => act({ kind: 'cat', cat: c, i: ci, n: view.length })}>{@render catHead()}</button>
       {:else}
         <h3 class="row ch">{@render catHead()}</h3>
@@ -163,24 +182,24 @@
         <div class="row pr" class:mine={r.mine} class:er={editing} data-pack-item={r.id} data-mine={r.mine || undefined} data-ticks={r.item.ticks.join('')}>
           {#if frozen}
             <span class="dot" aria-hidden="true"></span>
-            <span class="tx"><span class="it">{r.text}</span>{#if r.note}<small>{r.note}</small>{/if}</span>
-            {@render by(r.item.ticks, false)}
+            <span class="tx"><span class="it">{@render txt(r.text)}</span>{#if r.note}<small>{@render txt(r.note)}</small>{/if}</span>
+            {#if !shared}{@render by(r.item.ticks, false)}{/if}
           {:else if !editing}
-            <Tick checked={r.mine} onchange={(v) => packing.tick(trip.id, r.id, v)}
+            <Tick checked={r.mine} onchange={(v) => store!.tick(trip.id, r.id, v)}
               label={r.item.ticks.length ? `${r.text} ${t('travel.pack.packedBy', { names: r.item.ticks.map(nameOf).join(locale === 'ja' ? '、' : ', ') })}` : r.text} />
             <span class="tx"><span class="it">{r.text}</span>{#if r.note}<small>{r.note}</small>{/if}</span>
             {@render by(r.item.ticks, true)}
           {:else}
-            <button type="button" class="eb" class:sel={acting && target?.kind === 'item' && target.id === r.id} aria-disabled={r.editable ? undefined : 'true'} aria-label={t('travel.pack.actsOf', { name: r.text })} data-pack-acts={r.id} data-sfx="open"
+            <button type="button" class="eb" class:sel={acting && target?.kind === 'item' && target.id === r.id} aria-label={t('travel.pack.actsOf', { name: r.text })} data-pack-acts={r.id} data-sfx="open"
               onclick={() => act({ kind: 'item', id: r.id, name: r.text, i: ri, n: c.rows.length })}>
               <span class="grip" aria-hidden="true"><Icon name="grip" size={20} stroke={2.6} /></span>
               <span class="tx"><span class="it">{r.text}</span></span>
-              {#if r.editable}<span class="mo"><Icon name="more" size={20} /></span>{/if}
+              <span class="mo"><Icon name="more" size={20} /></span>
             </button>
           {/if}
         </div>
       {:else}
-        <p class="row none">{t('travel.pack.emptyCat')}</p>
+        <p class="row none"><Phrases text={t('travel.pack.emptyCat')} /></p>
       {/each}
 
       {#if editing}
@@ -201,6 +220,9 @@
   {/if}
 </div>
 
+<!-- a typed text: the viewer's with the relay's hidden runs as 🔒 -->
+{#snippet txt(s: string)}{#if shared}<Redacted {s} />{:else}{s}{/if}{/snippet}
+
 <!-- who has packed it (on the live list the Tick's label says it; a frozen row has none, so read it here) -->
 {#snippet by(ticks: Who[], hidden: boolean)}
   {#if ticks.length}
@@ -208,20 +230,22 @@
   {/if}
 {/snippet}
 
-<ActionSheet name="pack.acts" bind:open={acting} title={targetName} groups={actions} onpick={picked} />
-<ActionSheet name="pack.ask" bind:open={asking} title={askTitle} note={askNote} label={ask?.kind === 'cat' ? t('travel.pack.catAsk', { name: ask.cat.name }) : t('travel.pack.reset')}
-  groups={[[{ id: 'yes', label: ask?.kind === 'reset' ? t('travel.pack.resetAct') : t('travel.pack.delAct'), icon: ask?.kind === 'reset' ? 'refresh' : 'trash', danger: true }]]} onpick={yes} />
-<Sheet bind:open={formOpen} title={formTitle} focusField name="pack.form">
-  {#if form}
-    <form id="pack-form" onsubmit={submit}>
-      <input class="input" type="text" data-sfx="none" data-pack-field maxlength={PACK_NAME} enterkeyhint="done" autocomplete="off" aria-label={formTitle}
-        placeholder={form.kind === 'cat' ? t('travel.pack.addCat') : t('travel.pack.addItem')} bind:value={form.text} />
-    </form>
-  {/if}
-  {#snippet footer()}
-    <button type="submit" form="pack-form" class="btn" aria-disabled={can ? undefined : 'true'} data-pack-save data-sfx="confirm">{t('common.save')}</button>
-  {/snippet}
-</Sheet>
+<!-- 編集's sheets: the app's alone (the viewer's list is read-only) -->
+{#if store}
+  <ActionSheet name="pack.acts" bind:open={acting} title={targetName} groups={actions} onpick={picked} />
+  <ConfirmSheet name="pack.ask" bind:open={asking} title={askTitle} verb={ask?.kind === 'reset' ? t('travel.pack.resetAct') : t('travel.pack.delAct')} danger onyes={yes}>
+    {#if askNote}<p class="ask"><Phrases text={askNote} /></p>{/if}
+  </ConfirmSheet>
+  <Sheet bind:open={formOpen} title={formTitle} focusField name="pack.form" dirty={() => !!form && form.text !== was}
+    verb={{ label: t('common.save'), disabled: !can, hook: 'pack-save', onclick: () => submit() }}>
+    {#if form}
+      <form id="pack-form" onsubmit={submit}>
+        <input class="input" type="text" data-sfx="none" data-pack-field maxlength={PACK_NAME} enterkeyhint="done" autocomplete="off" aria-label={formTitle}
+          placeholder={form.kind === 'cat' ? t('travel.pack.addCat') : t('travel.pack.addItem')} bind:value={form.text} />
+      </form>
+    {/if}
+  </Sheet>
+{/if}
 
 <style>
   .pack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -265,7 +289,7 @@
   }
   .eb:active { background: var(--hl); }
   .eb:focus-visible { outline-offset: -3px; }
-  .eb[aria-disabled='true'], .ch[aria-disabled='true'] { opacity: .55; }
+  /* can't act (another's): the dense row's look (theme.css), its text soft */
   .grip { color: var(--edge); display: flex; flex: none; margin-right: -2px; }
   /* the row (or category) whose actions are open */
   .sel { background: var(--hl); }
@@ -273,4 +297,5 @@
   .reset { color: var(--text-soft); gap: 8px; }
   .none { margin: 0; font-size: var(--fs-s); color: var(--text-soft); }
   form { display: grid; padding-top: 4px; }
+  .ask { margin: 0; color: var(--text-soft); text-align: center; }
 </style>

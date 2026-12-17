@@ -3,8 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { EVENT_MUSIC_IDS, eventMusicAt, msToNextEdge } from './events.ts';
 import { nthWeekday } from '#lib/time/dates.ts';
 import { AUDIO } from './manifest.ts';
-import ja from '#lib/i18n/ja.json';
-import en from '#lib/i18n/en.json';
+import jaCore from '#lib/i18n/ja.json';
+import jaIsland from '#lib/i18n/island.ja.json';
+const ja = { ...jaCore, ...jaIsland };
+import enCore from '#lib/i18n/en.json';
+import enIsland from '#lib/i18n/island.en.json';
+const en = { ...enCore, ...enIsland };
 
 const at = (s: string) => eventMusicAt(new Date(`${s}+09:00`));
 

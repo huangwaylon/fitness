@@ -1,8 +1,8 @@
 # Observability: the log, its reader, the alert
 
 What the phones and the relay log, how to read it, and what the relay costs against the Free plan. Code:
-`app/src/lib/contract/log.ts` (schema, the phones' registry), `logRelay.ts` (the relay's events), `app/src/lib/sync/log.ts` (phone), `relay/src/log.ts` · `logRoute.ts`
-· `reqMeta.ts` · `logObject.ts` (relay), `relay/scripts/logs.ts` (reader).
+`contract/log.ts` (schema, the phones' registry), `logRelay.ts` (the relay's events), `sync/log.ts` (phone),
+`relay/src/log.ts` · `logRoute.ts` · `reqMeta.ts` · `logObject.ts`, `relay/scripts/logs.ts` (reader).
 
 ## Pieces
 | Piece | Holds | Kept | Read with |
@@ -14,46 +14,51 @@ What the phones and the relay log, how to read it, and what the relay costs agai
 Not used: Logpush, Analytics Engine, the record's SQLite, invocation logs ([decisions](../decisions.md)).
 
 ## The event
-`POST /log` (text/plain JSON, `keepalive` when leaving): `{v: 1, key, b, s, build, os, es: [{t, l, e, q, r?, d}]}`.
-Stored: `id`, `ct` (phone clock), `lvl` (0 debug · 1 info · 2 warn · 3 error), `ev` (a registry name, else dropped),
-`src`, `role` (from the key; the key is never kept), `sid` (session), `rid` (request, joins `api.*` to the relay's
-`req`), `q`, `build`, `os`, `d` (only the registry's fields, enforced by the relay).
+`POST /log` (text/plain JSON, `keepalive` when leaving; the batch format: `contract/log.ts`). Stored: `id`, `ct`
+(phone clock), `lvl` (0 debug · 1 info · 2 warn · 3 error), `ev` (a registry name, else dropped), `src`, `role` (from
+the key, never kept), `sid` (session), `rid` (request: joins `api.*` to the relay's `req`), `q`, `build`, `os`, `d`
+(only the registry's fields).
 
-**What we log:** every event, level and field is in `LOG_EVENTS` (`contract/log.ts` the phones', `contract/logRelay.ts` the relay's own:
-apart, off the phones' first load). Names `area.verb` /
-`area.noun`, never renamed. Error = lost data or a bug; warn = degraded or refused; info = lifecycle and samples; debug
-= polls. An ok path is sampled (`api.ok`: 10 %, every one ≥ 1 s `API_SLOW_MS`, the report weighs them back) or a daily
-summary; routine failures `swallow:<name>`, user actions `act:<name>` counters. `api.*` carry the request's resource
-timing phases (`pre` before the network, `dns`, `con` TCP + TLS, `ttfb`, `dl`; the rest of `ms` the parse: the relay's
-`Timing-Allow-Origin` opens them; sync/apiLog.ts).
+**What we log.** Every event, level and field is in `LOG_EVENTS` (`contract/log.ts` for the phones, `logRelay.ts` for
+the relay, off the phones' first load). Names are `area.verb` / `area.noun`, never renamed. Error = lost data or a
+bug; warn = degraded or refused; info = lifecycle and samples. An ok path is sampled (`api.ok`: 10 %, plus every call
+≥ `API_SLOW_MS` 1 s, weighed back in the report) or a daily summary. Routine failures are `swallow:<name>` counters,
+user actions `act:<name>`; `api.*` carry the request's timing phases (`sync/apiLog.ts`).
 
 **Never logged:** keys, health values, food names, board text, names, e-mails, URL queries or fragments, IPs, user
-agents, the record's `detail` / `warnings`. `js.error` messages scrubbed (120 chars), stacks four frames. Tests:
-`contract/log.test.ts`, `relay/test/log.test.ts` ("privacy"), `sync/log.test.ts`, `e2e/log.spec.ts`. Only the signed
-`/admin` ops (`logs`, `logstats`, `logpurge`) read the log.
+agents, the record's `detail` / `warnings`. `js.error` messages are scrubbed (120 chars), stacks cut to four frames.
+Tests: `contract/log.test.ts`, `relay/test/log.test.ts` ("privacy"), `sync/log.test.ts`, `e2e/log.spec.ts`. Only the
+signed `/admin` ops (`logs`, `logstats`, `logpurge`) read the log.
 
 ## The phone
-`sync/log.ts`: a bounded ring persisted to `island.log`; caps per session and UTC day (`DAY_MAX` 900), drops counted
-(`log.drop`). Batches kept until acked: errors flush in 5 s, warnings 30 s, info at hide (`keepalive`). Errors carry
-`sheet`. Off in the demo and under automation (unless `?log=on`). `/api` requests carry `rid` and `sid`.
+`sync/log.ts` (its header: caps, timings): a ring persisted to `island.log`, capped a session and a UTC day (`DAY_MAX`
+900), drops counted (`log.drop`); batches kept till acked; errors flush in 5 s, warnings in 30 s, info at hide (within
+the 64 KiB keepalive budget it shares with the write queue, `sync/keepalive.ts`). Errors carry `sheet`. Off in the
+demo and under automation (unless `?log=on`).
 
 ## The relay
-- `POST /log`: origin, size and key checked before the object; a capped role answered by the Worker till midnight UTC.
-  `LOG_OFF=1`: acked, nothing kept.
-- `/api` requests log as `req` (`reqMeta.ts`; not a keyless `health`); `admin` ops that change or export; refusals
-  `room.refused` / `admin.refused`, ≤ a line a minute.
-- Recovered failures: warn `do.error`; a cron's or job's: error (a job's once a day), scrubbed `msg`; a lost alarm
-  `do.alarm`. `cron.backup` carries the App's mint failure and the bots' counts. `dv` joins `ws.hello`, `room.*`,
-  `ws.close`. `cron.places`: a pull's change or refusal. `cf.usage`: Jobs' usage read failing or well again.
-- **The money** (counts only): `fin.import` (a run's dry / added / dup / bad, ms), `fin.pair` (a code minted
-  or redeemed; the minute's first `busy`), `req` `forbidden` `why: 'fin'` (a guest at the gate).
-- **Nightly jobs** (`nightly.ts`): ledger check, the money check (`fin.check`: each slot against its last fin_log row and the log's SHA-256 digest, its head's 8 hex; an error on a drift; `finDrift` the drifted slots), link
-  sweep, prunes; one `cron.nightly`; `/health/log` `nightlyH`.
-- **Caps** (UTC day, `LOG_CAPS`, 8,000 total): over one, dropped, `log.cap` once. Retention: `relay/src/log.ts` header.
+- `POST /log`: origin, size and key checked before the object; a capped role is answered by the Worker till midnight
+  UTC; `LOG_OFF=1` acks and keeps nothing. **Caps** (UTC day, `LOG_CAPS`): a phone 1,000, the relay's own 4,000,
+  8,000 in all; past one, `log.cap` once. Retention: `relay/src/log.ts` header.
+- `req` for each `/api` request (`reqMeta.ts`; not a keyless `health`) and each `admin` op that changes or exports. A
+  fast ok `ingest`, `event(s)` or `snapshot` is kept 1 in 10 per action, weighed `sw` (row budgets count rows whole),
+  so most `--rid` joins of such a call find no relay row.
+- Refusals `room.refused`, `admin.refused`, `gate.refused`, each ≤ a line a minute; the gate (`relay/src/gate.ts`)
+  sheds the keyless `/share`, `/share/p`, `/img/<id>`, `/himg/<id>` before any object past 60 % of the account's
+  Worker or DO requests (`day`) or a network's minute (`net`).
+- Failures: warn `do.error` (recovered); error for a cron's or job's (a job's once a day), scrubbed `msg`; `do.alarm`
+  a lost alarm. `dv` joins `ws.hello`, `room.*`, `ws.close`.
+- By area: `share`, `share.budget` ([sharing](../sharing.md#guardrails)); `cron.backup` (the App's mint failure, the
+  bots' counts); `cron.places`; `cf.usage` (Jobs' usage read); `fin.import`, `fin.pair` (counts only), `req`
+  `forbidden` `why: 'fin'` (a guest at the money's gate); `cron.nightly` (`nightly.ts`: ledger check, `fin.check`
+  [money check](../finance.md#the-nightly-check), link sweep, prunes).
+- **The bare pages** (`/money`, `/gym`, the friends' viewer) have no log of their own, by design: the report's "Bare
+  pages" table reads them from `req`'s `k` (`fin` the /money app and desk, `bank` the desk's lines), gym-bot's
+  `gymViews` / `gymPageViews` on `cron.backup`, and `share`.
 
 ## Reading
-From `relay/`; keys from `KEYS_FILE` or `~/.config/island-fund/keys` (`.smoke-keys` with `--test`). Times `90m`, `2h`,
-`7d`, ISO or ms; printed in Tokyo time. Over ~50k rows read needs `--force`.
+From `relay/`. Keys come from `KEYS_FILE` or `~/.config/island-fund/keys` (`.smoke-keys` with `--test`). Times: `90m`,
+`2h`, `7d`, ISO or ms; printed in Tokyo time. Reading over ~50k rows needs `--force`.
 ```sh
 npm run logs -- --since 2h --level warn                    # newest last; --limit 200 (≤ 1000)
 npm run logs -- --since 1d --event js.error --person A     # an event or a prefix (--event api.)
@@ -63,52 +68,70 @@ npm run logs -- stats                                      # the alert's numbers
 npm run logs -- purge --before … [--person A]              # delete before 30 days
 ```
 **Investigating:** `stats` (incl. `rowsPct`, `rowsReadPct`), then `report --since 1d` (what fails, for whom, since
-which build), then `--level warn`, `--sid`, `--rid`; live `npx wrangler tail`. Off switch: `LOG_OFF = "1"` in
-`[vars]`, deploy. Keep `--since` to a day: a report reads every row of its window.
+which build), then `--level warn`, `--sid`, `--rid`; live: `npx wrangler tail`. Keep `--since` to a day (a report reads
+every row of its window; each scan prints its rows-read estimate first, on stderr). Off switch: `LOG_OFF = "1"` in
+`[vars]`, deploy.
+
+The report's performance and "Storage" tables count only the phones' Home Screen app: a Mac's rows, a desktop
+`/editor` tab's and a Safari tab's are left out (by the session's `app.open` `route` / `pwa`; `storage.use` carries
+both itself).
 
 ## The alert
 `health.yml` ([runbook §0](runbook.md#0-scheduled-work), §2) reads `/health/log` and opens `alert` when, in the last
-6 h: errors > 20, `unavailable` > 5, a cap reached, the day's events > 50 % of the cap, rows written or read > 50 % of
-the Free plan's, the oldest event > 32 days, no backup or nightly in 30 h (`backupH`, `nightlyH`), the list unpulled
-3 h (`placesH`), the money check drifted (`finDrift`), or the relay, record or site down. A green run closes it. Token: `openssl rand -hex 32` → `npx
-wrangler secret put HEALTH_TOKEN` (and `--env test`), `gh secret set HEALTH_TOKEN`.
+6 h, any of these holds:
+- errors > 20, `unavailable` > 5, a cap reached, the day's events > 50 % of the cap;
+- rows written or read > 50 % of the Free plan's (the account's, every object's, once Cloudflare has said);
+- any data-integrity event (`crit6h`: a phone's write dropped or parked, `store.corrupt`, `ledger.drift`, a job's
+  `do.error`);
+- the oldest event > 32 days; no backup or nightly in 30 h (`backupH`, `nightlyH`); the places list unpulled 3 h
+  (`placesH`);
+- the money check drifted (`finDrift`); the friends' daily budget reached (`shareFull`);
+- the relay, record or site down.
+
+A green run closes it. Token: `openssl rand -hex 32` → `npx wrangler secret put HEALTH_TOKEN` (and `--env test`),
+`gh secret set HEALTH_TOKEN`.
+
+**Who watches the alert:** the relay notes each `/health/log` read (`health|read`, ≤ every 30 min). Its 03:00 cron
+opens `Ops: alerting: no health run in 3 h` when the last read is older (`relay/src/deadman.ts`, the App's token
+narrowed to `issues: write`; one issue, commented each night, closed by a fresh read). Its GitHub calls time out after
+10 s (`relay/src/gh.ts`). Failures: `do.error` `where: deadman` (`no_token`, the App's mint error, `gh_<status>`:
+`gh_403` the App lacks Issues).
 
 ## Costs
 ### The rows-read budget (the account's 5M a day)
 Past 5M every Durable Object throws until midnight UTC (the phones go offline). Heavy readers: long log scans, the
-record, smokes against the test copy (same quota: keep it to a few rows).
-- **The guard** (log.ts `reads`, `SHED_PCT` 60; test copy `READS_SHED_PCT` 10): past it the optional admin ops get
-  **429 `budget`** (all but storeObject.ts `ESSENTIAL_OPS`), the places tick waits, `/health/log` skips its scan
-  (`shed`). `logs` also stops past `LOG_READS_MAX` (1M). Phones' `/api`, ingest and the room are never refused.
+record, smokes against the test copy (same quota: keep them to a few rows).
+- **The guard** (log.ts `reads`) watches the account's rows read: Cloudflare's last figure (GraphQL, every 10 min)
+  plus this copy's own since. Production sheds at `SHED_PCT` 75, the test copy at `READS_SHED_PCT` 60 (it yields
+  first); without the account figure (no `CF_ANALYTICS_TOKEN`: the test copy) on its own reads at
+  `READS_OWN_SHED_PCT` 20.
+- Shed: optional admin ops get **429 `budget`** (all but storeObject.ts's `essential`), the places tick waits,
+  `/health/log` skips its scan (`shed`); `logs` also stops past `LOG_READS_MAX` (2M of the log's own). The phones'
+  `/api`, ingest and the room are never refused. A `logs` page seeks to its cursor (log.ts `query`).
 - Per object: GraphQL `durableObjectsPeriodicGroups` (never print the token). At a glance: ボット → Jobs → **Daily
-  limits (Cloudflare)** (the relay with `CF_ANALYTICS_TOKEN`, 10 min cached; amber 60 %, red 85 %: [bots.md](../bots.md)).
+  limits (Cloudflare)** (cached 10 min; amber 60 %, red 85 %: [bots.md](../bots.md)).
 
 ### The rows-written budget (the account's 100k a day)
-An `events` row writes ~8 rows (row, index entries, `ids`, a replaced slot); **a new index writes a row per existing
-row** (budget a migration); an editor session ~6k an hour; places-details ~3.5k a run.
-- **The guard** (log.ts `writes`, `WRITE_SHED_PCT` 80; test copy `WRITES_SHED_PCT` 20): past it (the account's count
-  from Cloudflare every 10 min, else the log's own) the log keeps only errors and optional writing admin ops get **429
-  `budget`**; `/health/log` says `wshed`. Phones' writes go on.
+A slot op writes ~11–12 rows: the new row and its 4 index entries, its `ids` row, the replaced row and its 4 entries
+deleted (storeBase.ts). **A new index writes a row per existing row**
+([decisions](../decisions.md#the-events-schema-is-frozen)). An editor session writes ~6k an hour; places-details ~3.5k a
+run.
+- **The guard** (log.ts `writes`, `WRITE_SHED_PCT` 80; test copy `WRITES_SHED_PCT` 20) uses the account's count, else
+  the log's own. Shed: the log keeps only errors, optional writing admin ops get **429 `budget`**, `/health/log` says
+  `wshed`; the phones' writes go on.
+- **Bulk writes** (an `events` group past `EVENTS_MAX` 50: the desk's import, a tool's) are refused **`budget`** past
+  the guard or when the log doesn't answer; a phone's batch never asks. A keyed `{"action":"health"}` says
+  `rows {n, cap, shedPct}`; the desk's import and `fin-rules.ts` warn when ops × 12 (`ROWS_PER_OP`) would pass it.
+- **Measured and kept** (re-propose only with new numbers): the log's `log_ev` index, ~0.3–0.8k rows a day (a partial
+  warn+ one saves < 0.5 % of the cap but makes an info `--event` lookup scan 30 days); the room's ghost watch
+  (`sweepSilent`, an alarm every 25–45 s while anyone is in), ~25–70 rows an hour connected, 1.8k on a day with games
+  (a coarser one gives up the 45 s ghost latency).
 
 ### Request budget
 Free plan, daily: 100k Worker requests; 100k DO requests (a WebSocket connect is one, incoming messages 20:1), 13,000
-GB-s (hibernated free), 5M rows read, 100k written, 5 GB. A generous day for three:
-
-| Source | Worker req | DO req | DO GB-s | Rows read | Rows written |
-|---|---|---|---|---|---|
-| Sockets (2 × 60 shows) | 120 | 120 | ~150 | | |
-| Liveness (auto-answered heartbeat) | 0 | ≤ 36 | ~60 | | |
-| Intents (~2,000) and nudges | 0 | 100 | ~100 | | ~2,000 |
-| Snapshots (~300) | 300 | 300 | ~30 | ~3,000 | |
-| `events` writes (~100 batches) | 100 | 200 | ~10 | ~1,000 | ~1,000 |
-| Shortcut ingests (~50) | 50 | 100 | ~5 | ~15,000 | ~1,500 |
-| Weather tick (48) | 0 | ~96 | ~10 | | ~48 |
-| The log (~150 batches, a `req` per `/api`) | ~150 | ~790 | ~10 | ~2,000 | ~2,500 |
-| 英語すごろく online (an hour) | 0 | ~30 | ~250 | ~50 | ~260 |
-| **Total** | **~720 (0.7 %)** | **~1,770 (1.8 %)** | **~630 (4.8 %)** | **~22,050 (0.4 %)** | **~7,310 (7 %)** |
+GB-s (hibernated sockets are free), 5M rows read, 100k written, 5 GB. A generous day for three uses ~0.4–7.5 % of each
+(rows written the most: the room's intents, Shortcut ingests, the log).
 
 ### Account-wide
-Shared by relay, relay-test, gym-bot and its-bot; 5 cron triggers, 4 used. A day: gym-bot ~110 Worker req, ~120 DO
-req, ~100 rows written ([gym/README](../../gym/README.md#quotas)); its-bot with a runner all day ~3,500, ~6,000,
-~6,500 + ~2,900 alarm writes ([its/README](../../its/README.md#quotas)). Busiest measured day: ~7k Worker, ~21k DO
-requests, ~38k of 100k rows written.
+Shared by relay, relay-test, gym-bot and its-bot ([gym](../../gym/README.md#quotas), [its](../../its/README.md#quotas)
+quotas); 5 cron triggers, 4 used. Busiest measured day: ~7k Worker, ~21k DO requests, ~38k of 100k rows written.

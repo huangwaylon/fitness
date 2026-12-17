@@ -2,15 +2,15 @@
 // Pages serves it; the same policy in index.html's <meta>, vite.config.ts `csp`): a click-through of the island, its
 // sheets, the music, the shop, the museum, the tent, the editor and the trip map with no violation (every `securitypolicyviolation`
 // event and every console line of a refused load, the page's and its workers').
-import { expect, pinnedClock, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, pinnedClock, test, type Page } from './fixtures.ts';
+import { close } from './nav.ts';
 import { fromMenu, openKenkou } from './hud.ts';
 import { is3d, nav } from './island.ts';
 import { roomUp } from './rooms.ts';
 import { fixtureTiles, gotoTrip, mapReady, mapsDrawn } from './trips.ts';
-import { routeShare, TOKEN } from './share.ts';
 import { fakeGym, routeGym } from './gymbot.ts';
 
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 async function watch(page: Page): Promise<string[]> {
   const seen: string[] = [];
@@ -53,7 +53,7 @@ test('the menu’s sheets (ベル, ずかん, りょこう, 設定): no CSP viol
   const seen = await island(page);
   for (const which of ['bells', 'zukan', 'travel', 'settings'] as const) {
     await fromMenu(page, which);
-    await page.keyboard.press('Escape');
+    await close(page, 'x'); // (✕: Esc is ‹ where one shows, ずかん's from 設定)
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   }
   await none(page, seen);
@@ -89,7 +89,7 @@ for (const [name, path, up] of rooms)
 // raw.githubusercontent.com is (both routed: only the policy can refuse).
 test('connect-src: the Kalori status.json only, no other raw.githubusercontent.com file', async ({ page }) => {
   const seen = await island(page);
-  const RAW = 'https://raw.githubusercontent.com/huangwaylon/fitness';
+  const RAW = 'https://raw.githubusercontent.com/waymu/fitness';
   await page.route(`${RAW}/**`, (r) => r.fulfill({ status: 200, contentType: 'text/plain', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }));
   const get = (u: string) => page.evaluate((x) => fetch(x).then((r) => r.status, () => 'refused'), u);
   expect(await get(`${RAW}/kalori-status/status.json`)).toBe(200);
@@ -117,23 +117,6 @@ test('the trip map: its worker, fonts, tiles and the location dot, no CSP violat
   expect(net.tiles.length).toBeGreaterThan(0);
   expect(net.stray).toEqual([]);
   expect(seen).toEqual([]);
-});
-
-// 共有リンク's page (routes/s, its own shell build-pages/s.html: the same policy): the relay's /share read, the trip and
-// its map: no violation, and the page served 200 with noindex.
-test('the shared link page (/s): its read, the trip and its map, no CSP violation', async ({ page }) => {
-  const seen = await watch(page);
-  await mapsDrawn(page);
-  const net = await fixtureTiles(page);
-  await routeShare(page, () => ({ ok: true, kind: 'trip', ref: 'okinawa', exp: '2027-11-20T03:00:00.000Z', data: {} }));
-  const res = await page.goto(`s?demo#${TOKEN}`);
-  expect(res?.status()).toBe(200);
-  expect(res?.headers()['x-robots-tag']).toBe('noindex, nofollow');
-  await expect(page.locator('[data-share-trip="okinawa"]')).toBeVisible();
-  await page.locator('[data-trip-tab="map"]').click();
-  await mapReady(page);
-  expect(net.stray).toEqual([]);
-  await none(page, seen);
 });
 
 // the LINE link's ジム (routes/gym, build-pages/gym.html): its inline early reads (lib/gym/early.ts) under the policy

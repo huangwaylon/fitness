@@ -6,12 +6,16 @@ import { execSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { carried, contentHash, precachable } from './src/service-worker/caches.ts';
+import { GYM_ORIGIN, ITS_ORIGIN, RELAY_ORIGIN, RELAY_SOCKET } from './src/lib/config/origins.ts';
+import { contentHash } from './src/service-worker/caches.ts';
+import { carried, precachable } from './src/service-worker/paths.ts';
 import { basisModuleCode } from './src/lib/components/world3d/basisModule.ts';
 import { catalogNameKeys, pack, packRefs, tentCodes, tentNameKeys } from './src/lib/packedKeys.ts';
 import { encodeLine } from './src/lib/travel/polyline.ts';
+import { stampOf } from './src/lib/ui-state/appVersion.ts';
 import { bankOf, bankPath, deckOf, metaOf, shardPath, shardsOf, withCatch, withScenes, withTranscript } from './src/lib/english/catalog.ts';
-import { captionWords, catchLinesOf } from './src/lib/english/catch-build.ts';
+import { catchLinesOf } from './src/lib/english/catch-build.ts';
+import { captionWords } from './src/lib/english/json3.ts';
 import { fnv } from './src/lib/english/hash.ts';
 import { planOf } from './src/lib/english/plan.ts';
 import type { Bank, CatchLine, Clip, JaTranscriptFile, ScenesFile, TranscriptFile, TranscriptLine } from './src/lib/english/types.ts';
@@ -29,9 +33,19 @@ function appVersion(): string {
   return `${new Date().toISOString().slice(0, 10)}.${sha}`;
 }
 const VERSION = appVersion();
+/** The build's commit time in Tokyo, `12/10 14:03` (ui/AppVersion.svelte's line; now when git can't say). */
+function appTime(): string {
+  let sec = NaN;
+  try {
+    sec = Number(execSync('git log -1 --format=%ct', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim());
+  } catch {
+    /* no git: now */
+  }
+  return stampOf(Number.isFinite(sec) && sec > 0 ? sec * 1000 : Date.now());
+}
 /** The seat tables' version (the live hello's `sv`, sync/live.ts): a hash of what a seated villager's pose is read from,
  *  so a phone whose tables differ from its partner's is told to update (ui-state/peerVer.ts). */
-const SEATS_V = fnv(['src/lib/components/villager3d/seats3d.json', 'src/lib/components/tent/seats-more.json'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'));
+const SEATS_V = fnv(['src/lib/components/villager3d/seats3d.json', 'src/lib/components/tent/seats-own.json', 'src/lib/components/tent/seats-more.json'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n'));
 
 /** The art manifest is bundled into the main chunk (lib/art.ts): ship only each key's size, packed per folder (a
  *  file is `<key>.webp`, so the path is implied, but for a key sharing another's picture: `same`, key → that key,
@@ -142,9 +156,10 @@ const packedKeys: Plugin = {
 };
 
 /** The model tables the first load carries ship without what only the scripts and the tests read: each file's KB
- *  and triangles (`kb`, `tris`: the budgets' checks) and the readme (`_`) of world3d/assets.json, tent/items.json and
- *  player3d/parts.json (~2 KB of gzip). In the build only: the tests read the tables whole. */
-const SLIM_TABLES = /\/src\/lib\/components\/(world3d\/assets|tent\/items|player3d\/parts)\.json$/;
+ *  and triangles (`kb`, `tris`: the budgets' checks) and the readme (`_`) of world3d/assets.json, tent/items.json,
+ *  player3d/parts.json (~2 KB of gzip), villager3d/villagers.json (its rows' height and hash kept), layout/homes.json
+ *  (0.6 KB) and layout/structures.json (the 3D island's). In the build only: the tests read the tables whole. */
+const SLIM_TABLES = /\/src\/lib\/(components\/(world3d\/assets|tent\/items|player3d\/parts|villager3d\/villagers)|layout\/(homes|structures))\.json$/;
 const slimModelTables: Plugin = {
   name: 'slim-model-tables',
   apply: 'build',
@@ -174,11 +189,54 @@ const preloadListenersOff: Plugin = {
   }
 };
 
-/** The service worker's `$app/manifest` carries only what it precaches (service-worker/caches.ts precachable): Kit's
+/** A lazy import's preload list (`__vite__mapDeps`: every chunk the imported one reaches, statically) leaves out the
+ *  chunks its own chunk already imports statically: those have loaded before the import can run, so preloading them
+ *  again did nothing. Vite lists them all, so each lazy sheet's opener carried most of the first load's file names:
+ *  ~5.5 KB of the first load's JS gzipped (CI 355.0 → 349.5 KB, 2026-12-08: the 共有 opener's 74 names took it over
+ *  its cap). Only a JS host's list is trimmed (CSS entries kept as they are). The bundle is read as Vite's import analysis runs (its generateBundle, after this one's). */
+const preloadSkipLoaded = (): Plugin => {
+  let bundle: Record<string, { type: string; imports?: string[] }> = {};
+  let mapping: Record<string, string> = {};
+  const loaded = new Map<string, Set<string>>();
+  /** A chunk and what it imports statically, transitively (the import map's keys as its files). */
+  const closure = (host: string): Set<string> => {
+    let seen = loaded.get(host);
+    if (seen) return seen;
+    seen = new Set();
+    const queue = [host];
+    while (queue.length) {
+      const f = queue.pop()!;
+      const c = bundle[f];
+      if (seen.has(f) || c?.type !== 'chunk') continue;
+      seen.add(f);
+      for (const i of c.imports ?? []) queue.push(mapping[i] ?? i);
+    }
+    loaded.set(host, seen);
+    return seen;
+  };
+  return {
+    name: 'preload-skip-loaded',
+    apply: 'build',
+    config: () => ({ build: { modulePreload: { resolveDependencies: (_file, deps, { hostId, hostType }) => (hostType === 'js' && bundle[hostId] ? deps.filter((d) => !closure(hostId).has(d)) : deps) } } }),
+    generateBundle: {
+      order: 'pre',
+      handler(_opts, out) {
+        bundle = out as typeof bundle;
+        loaded.clear();
+        const map = out['importmap.json'];
+        const imports = map?.type === 'asset' ? (JSON.parse(String(map.source)) as { imports: Record<string, string> }).imports : {};
+        const base = this.environment.config.base;
+        mapping = Object.fromEntries(Object.entries(imports).map(([k, v]) => [k.slice(base.length), v.slice(base.length)]));
+      }
+    }
+  };
+};
+
+/** The service worker's `$app/manifest` carries only what it precaches (service-worker/paths.ts precachable): Kit's
  *  lists every file of the build (~11,700: the art, the rooms, the fonts' subsets), which the worker filtered as it
  *  started, 560 KB of script (56 KB gzipped) fetched with each update check that finds a deploy. The lists are Kit's
  *  defines, set on the worker's environment just before its build; its manifest module names them, and here they're
- *  written in already filtered. The chunks kept on first use (caches.ts carried: MapLibre, the features) stay listed:
+ *  written in already filtered. The chunks kept on first use (paths.ts carried: MapLibre, the features) stay listed:
  *  each install carries them on. The static files' entries carry their content hash. */
 const swPrecacheOnly: Plugin = {
   name: 'sw-precache-only',
@@ -214,14 +272,14 @@ const globsUncached: Plugin = {
 
 /** The maps' MapLibre chunk and its CSS under a stable name (`_app/immutable/chunks/maplibre.<hash>.js`,
  *  `assets/maplibre.<hash>.css`; its worker is `workers/maplibre-gl-worker-<hash>.js` already), so the service worker
- *  leaves them out of its precache (caches.ts isMapLibre: kept once a map draws). So are the maps' engines (travel's,
- *  トレイル's and 保存した場所's map/engine.ts: their basemap, fonts and layers, ~40 KB gzipped) and any chunk of the
+ *  leaves them out of its precache (paths.ts isMapLibre: kept once a map draws). So are the maps' engines (travel's,
+ *  トレイル's (its trail's and its overview's) and 保存した場所's map/engine.ts: their basemap, fonts and layers, ~40 KB gzipped) and any chunk of the
  *  shared GL modules (MAP_CORE), which import MapLibre and run only with it; the bundle's check keeps any other chunk
  *  from importing MapLibre. Kit enforces its own file names in the client build; this wraps them. */
 /** English Study's data (docs/english.md "Data"): clips/'s files stay the source; `clips/index.ts?english-index` is
  *  the library's index (lib/english/catalog.ts ClipMeta, in the sheet's chunk, in the shared plan's order: plan.ts),
  *  and each bank a file of its own (catalog.ts bankOf: its retired questions cut to what この動画のフレーズ shows), `english/c/<id>.<v>.json` (catalog.ts bankPath), written into the build (served by
- *  the dev server), never bundled nor precached (caches.ts isEnglishData). A clip with scenes/<video>.json (場面のあらすじ)
+ *  the dev server), never bundled nor precached (paths.ts isEnglishData). A clip with scenes/<video>.json (場面のあらすじ)
  *  has them in its bank (`scenes`, and `beats` when the file has them), their version in the file's name. A clip with
  *  transcripts/<video>.en.json (セリフ) has its lines in its bank too, each with the ja file's translation when in,
  *  held to the clip's length, their version in the file's name as well. フレーズ's deck (catalog.ts deckOf) is SHARDS
@@ -317,7 +375,7 @@ const englishData = (): Plugin => {
   };
 };
 
-const MAP_ENGINE = /\/src\/lib\/components\/(?:(travel|hiking|places)\/map|travel\/whole)\/engine\.ts$/;
+const MAP_ENGINE = /\/src\/lib\/components\/(?:(travel|hiking|places)\/map|travel\/whole|hiking\/overview)\/engine\.ts$/;
 /** The maps' shared GL modules (components/map/gl*.ts, map/places/layer.ts): only the engines import them, so a chunk
  *  holding one (shared by two engines but not the third: not MapLibre's own) is a map chunk too. */
 const MAP_CORE = /\/src\/lib\/components\/map\/(gl[^/]*|places\/layer)\.ts$/;
@@ -347,9 +405,9 @@ const mapLibreNames: Plugin = {
 
 /** What a phone may never open, under stable names (`_app/immutable/chunks/<name>.<hash>.js`): the English catalogs
  *  (`en`, `en-<part>`: lib/i18n's *.en.json, loaded only with English on), the wedding board's sheet (`wedding`),
- *  ごはん's barcode scanner and its decoder (`scan`), 英語すごろく's word lists (`sg`: ~150 KB on the wire), お金
- *  (`fin`), the museum's inside (`museum`) and the island's editor (`editor`), so
- *  the service worker leaves them out of its precache (caches.ts carried: kept once used, an install carrying a changed
+ *  ごはん's barcode scanner and its decoder (`scan`), 英語すごろく (`sg`: its word lists, ~150 KB on the wire, and its code), お金
+ *  (`fin`), the museum's inside (`museum`), the island's editor (`editor`), 保存した場所 (`places`) and the calendar (`cal`), so
+ *  the service worker leaves them out of its precache (paths.ts carried: kept once used, an install carrying a changed
  *  one by its name). Not トレイル's: a trail never opened works offline on the mountain
  *  (offline.spec). A chunk is named only if all of it is the feature's; nothing outside the feature imports one
  *  statically (the bundle's check). */
@@ -364,15 +422,24 @@ const FEATURE_CHUNK: [RegExp, (m: RegExpExecArray) => string][] = [
   // game opens)
   [/\/src\/lib\/sugoroku\/(?:words\.txt|accept\.txt|everyday\.json|sentences\.json|mini\/data\/[\w-]+\.json)$/, () => 'sg'],
   // お金 (docs/finance.md): the sheet's and the /money app's own code and strings, kept in the island's shell once used,
-  // never its precache (the /money app's own worker precaches its own: service-worker/money.ts)
-  [/\/src\/lib\/(?:components\/finance|finance)\/|\/src\/lib\/i18n\/money\.(?:ts|ja\.json)$|\/src\/routes\/money\//, () => 'fin'],
+  // never its precache (the /money app's own worker precaches its own: service-worker/money.ts); the bank lines' contract
+  // (statement files read, the source adapters, keys, memos, the fold, the line's checks, the import rules: the desk's alone among the
+  // app's code)
+  [/\/src\/lib\/(?:components\/finance|finance)\/|\/src\/lib\/contract\/(?:(?:table|bankKey|bankMemo|fold|finBank|finRules|statement|chain|sameData)\.ts$|sources\/)|\/src\/lib\/i18n\/money\.(?:ts|ja\.json)$|\/src\/routes\/money\//, () => 'fin'],
   // はくぶつかん's inside (routes/museum loads MuseumRoom lazily): drawn only with its models, which are the room cache's
-  // on first use (caches.ts isRoomAsset), never precached, so its code is kept once used too (~85 KB on the wire)
+  // on first use (paths.ts isRoomAsset), never precached, so its code is kept once used too (~85 KB on the wire)
   // (but artIds.ts: the island's catalog and finds name its pictures)
   [/\/src\/lib\/components\/museum\/(?!artIds\.ts$)/, () => 'museum'],
   // しまの エディター (routes/editor loads its page lazily: a big screen's or the phone's preview, online with the relay)
-  // and what only it imports (layout/resize.ts, riverPath.ts); but liveBadge.ts: お金's desk shows it too
-  [/\/src\/lib\/(?:components\/(?:editor\/(?!liveBadge\.ts$)|layoutEdit\/)|layout\/(?:resize|riverPath)\.ts$)/, () => 'editor']
+  // and what only it imports (layout/resize.ts, riverPath.ts) (liveBadge.ts too: お金's desk had it till 12-04, which
+  // kept the editor's whole page, ~41 KB on the wire, in the precache)
+  [/\/src\/lib\/(?:components\/editor\/|layout\/(?:resize|riverPath)\.ts$)/, () => 'editor'],
+  // The rarely opened, precached till 12-10 (DECISIONS L4: the core precached, the rest kept on first use; the phone's
+  // most used made ready at idle, ui-state/featureUse.ts): 英語すごろく's code (a few games a month) with the speech
+  // test's grading it shares (routes/speech, A's), 保存した場所 (one phone's) and 予定調整カレンダー with its board
+  [/\/src\/lib\/sugoroku\/(?!(?:.*\/)?open\.svelte\.ts$)|\/src\/lib\/speech\/|\/src\/lib\/contract\/grade\.ts$/, () => 'sg'],
+  [/\/src\/lib\/(?:components\/places|places)\/(?!open\.svelte\.ts$)/, () => 'places'],
+  [/\/src\/lib\/(?:components\/(?:calendar|calboard)|calendar)\/(?!open\.svelte\.ts$)|\/src\/lib\/i18n\/cal(?:endar|board)\.(?:ts|ja\.json)$|\/src\/lib\/contract\/calendar\.ts$/, () => 'cal']
 ];
 /** A chunk's feature: all its modules one feature's (or a package's only it uses: svelte/transition with the board). */
 const featureOf = (ids: readonly string[]): string | null => {
@@ -389,26 +456,40 @@ const featureNames: Plugin = {
   name: 'feature-names',
   applyToEnvironment: (env) => env.name === 'client',
   outputOptions(o) {
-    const chunk = o.chunkFileNames;
-    if (typeof chunk !== 'function') throw new Error("vite.config.ts feature-names: Kit's client chunk names changed; recheck the features' names");
+    const chunk = o.chunkFileNames, asset = o.assetFileNames;
+    if (typeof chunk !== 'function' || typeof asset !== 'function') throw new Error("vite.config.ts feature-names: Kit's client file names changed; recheck the features' names");
     return {
       ...o,
       chunkFileNames: (c) => {
         const name = featureOf(c.moduleIds);
         return name ? chunk(c).replace('[hash]', `${name}.[hash]`) : chunk(c);
+      },
+      // a feature's component's stylesheet by its name too (`assets/<name>.<hash>.css`, told by the component it's
+      // from: a chunk's CSS has no module ids), carried with its chunks: the desk's, the editor's and the wedding
+      // sheet's were ~20 KB of the precache (the bundle's check below: only the feature's chunks load one)
+      assetFileNames: (a) => {
+        const name = a.names.some((n) => n.endsWith('.css')) && a.originalFileNames.length ? featureOf(a.originalFileNames.map((f) => `/${f}`)) : null;
+        const f = asset(a);
+        return name ? f.replace('[name]', name) : f;
       }
     };
   },
   generateBundle(_, bundle) {
     // (a feature's own: its chunks, the English ones each other's)
-    const groupOf = (f: string) => /(?:^|\/)(en|wedding|scan|sg|fin|museum|editor)(?:-[\w-]+)?\.[\w-]+\.js$/.exec(f)?.[1] ?? null;
+    const groupOf = (f: string) => /(?:^|\/)(en|wedding|scan|sg|fin|museum|editor|places|cal)(?:-[\w-]+)?\.[\w-]+\.js$/.exec(f)?.[1] ?? null;
     const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
-    for (const want of ['en', 'wedding', 'scan', 'sg', 'fin', 'museum', 'editor']) if (!chunks.some((c) => groupOf(c.fileName) === want)) throw new Error(`vite.config.ts feature-names: no ${want} chunk named; recheck FEATURE_CHUNK`);
-    // (the /money app's own route: its entry's first load is お金's, precached by its own worker)
-    const moneyRoute = (c: { moduleIds: readonly string[] }) => c.moduleIds.some((id) => id.includes('/src/routes/money/'));
+    for (const want of ['en', 'wedding', 'scan', 'sg', 'fin', 'museum', 'editor', 'places', 'cal']) if (!chunks.some((c) => groupOf(c.fileName) === want)) throw new Error(`vite.config.ts feature-names: no ${want} chunk named; recheck FEATURE_CHUNK`);
+    // (a feature's own route may load it: the /money app's, whose entry's first load is お金's, precached by its own
+    // worker; すごろく's pages, the game opened online once before it opens offline)
+    const ROUTES: Record<string, string[]> = { fin: ['/src/routes/money/'], sg: ['/src/routes/sugoroku/', '/src/routes/dev/sugoroku3d/', '/src/routes/speech/'] };
+    const routeOf = (c: { moduleIds: readonly string[] }, g: string | null) => !!g && (ROUTES[g] ?? []).some((r) => c.moduleIds.some((id) => id.includes(r)));
+    // (a feature's stylesheet: `assets/<name>.<hash>.css`)
+    const cssGroupOf = (f: string) => /(?:^|\/)assets\/(en|wedding|scan|sg|fin|museum|editor|places|cal)(?:-[\w-]+)?\.[\w-]+\.css$/.exec(f)?.[1] ?? null;
     for (const c of chunks) {
-      const bad = c.imports.find((f) => groupOf(f) && groupOf(f) !== groupOf(c.fileName) && !(groupOf(f) === 'fin' && moneyRoute(c)));
-      if (bad) throw new Error(`vite.config.ts feature-names: ${c.fileName} imports ${bad} statically (offline before it's used, it wouldn't load); load the feature lazily`);
+      const bad = c.imports.find((f) => groupOf(f) && groupOf(f) !== groupOf(c.fileName) && !routeOf(c, groupOf(f)));
+      if (bad) throw new Error(`vite.config.ts feature-names: ${c.fileName} (outside the feature: ${c.moduleIds.filter((id) => id.includes('/src/') && featureOf([id]) !== groupOf(bad)).slice(0, 3).join(', ')}) imports ${bad} statically (offline before it's used, it wouldn't load); load the feature lazily`);
+      const css = [...(c.viteMetadata?.importedCss ?? [])].find((f) => cssGroupOf(f) && cssGroupOf(f) !== groupOf(c.fileName) && !routeOf(c, cssGroupOf(f)));
+      if (css) throw new Error(`vite.config.ts feature-names: ${c.fileName} (precached; outside the feature: ${c.moduleIds.filter((id) => id.includes('/src/') && featureOf([id]) !== cssGroupOf(css)).slice(0, 3).join(', ')}) loads ${css}, a feature's stylesheet (carried: offline before it's used, the import would fail); recheck FEATURE_CHUNK`);
     }
   }
 };
@@ -421,6 +502,15 @@ const basisModule: Plugin = {
   transform: (code, id) => (id.endsWith('/three/examples/jsm/libs/basis/basis_transcoder.js') ? { code: basisModuleCode(code), map: null } : null)
 };
 
+/** The workers never load the outdoor catalogue (layout/outdoor.ts loadOutdoor: the island's and the editor's, on the
+ *  page): the fields' worker reaches outdoor.ts through the layout's code, so its lazy import of outdoor.json was a
+ *  second copy of the table in the workers' chunks, precached (~18 KB on the wire) and never fetched. An empty one in
+ *  its place. */
+const workerNoOutdoor: Plugin = {
+  name: 'worker-no-outdoor',
+  load: (id) => (id.split('?')[0].endsWith('/src/lib/layout/outdoor.json') ? '{"pieces":{}}' : null)
+};
+
 // A static SPA (GitHub Pages). The backend is the relay: the record at its /api (lib/sync/transport.ts), the room at /room.
 // Output goes to build-pages/.
 export default defineConfig({
@@ -431,6 +521,7 @@ export default defineConfig({
     packedKeys,
     tripLines,
     preloadListenersOff,
+    preloadSkipLoaded(),
     swPrecacheOnly,
     globsUncached,
     mapLibreNames,
@@ -455,14 +546,15 @@ export default defineConfig({
           // Topo, GSI 地理院タイル; fetched, then decoded from blob:); ボット's メニュー reads the Kalori scraper's status.json
           // raw from GitHub (lib/kalori/status.ts KALORI_STATUS_URL: that one file, nothing else on the host); ごはん's barcode
           // scan asks Open Food Facts' product API for a code our data lacks (lib/scan/off.ts OFF_API: that path only);
-          // the service worker keeps 保存した場所's photos (caches.ts isPlacePic: Google's lh3 grass-cs path only)
-          'connect-src': ['self', 'https://world.openfoodfacts.org/api/v2/product/', 'wss://island-fund-relay.island-fund-relay.workers.dev', 'https://island-fund-relay.island-fund-relay.workers.dev', 'https://gym-bot.island-fund-relay.workers.dev', 'https://its-bot.island-fund-relay.workers.dev', 'https://raw.githubusercontent.com/huangwaylon/fitness/kalori-status/status.json', 'https://tiles.openfreemap.org', 'https://basemap.nationalmap.gov', 'https://cyberjapandata.gsi.go.jp', 'https://lh3.googleusercontent.com/grass-cs/', 'blob:'],
+          // the service worker keeps 保存した場所's photos (paths.ts isPlacePic: Google's lh3 grass-cs path only)
+          'connect-src': ['self', 'https://world.openfoodfacts.org/api/v2/product/', RELAY_SOCKET, RELAY_ORIGIN, GYM_ORIGIN, ITS_ORIGIN, 'https://raw.githubusercontent.com/waymu/fitness/kalori-status/status.json', 'https://tiles.openfreemap.org', 'https://basemap.nationalmap.gov', 'https://cyberjapandata.gsi.go.jp', 'https://lh3.googleusercontent.com/grass-cs/', 'blob:'],
           // the tent's models carry their textures inside (three.js decodes them from blob: URLs); a member's chain
           // menus show Kalori's pictures hotlinked (lib/food/images.ts kaloriImg); English Study's thumbnails are YouTube's own
           // stills, hotlinked (lib/english/components/Thumb.svelte; no referrer); 英語すごろく's 絵 are Google's Noto Emoji,
           // hotlinked from its CDN (lib/sugoroku/pictures.ts: that path only); 保存した場所's photos are Google's (contract
-          // picUrl: the lh3 grass-cs path only)
-          'img-src': ['self', 'data:', 'blob:', 'https://assets.kalori.jp', 'https://i.ytimg.com', 'https://fonts.gstatic.com/s/e/notoemoji/', 'https://lh3.googleusercontent.com/grass-cs/'],
+          // picUrl: the lh3 grass-cs path only); トレイル's photos are the relay's (components/hiking/photos.svelte.ts: its
+          // /himg/ path only)
+          'img-src': ['self', 'data:', 'blob:', 'https://assets.kalori.jp', 'https://i.ytimg.com', 'https://fonts.gstatic.com/s/e/notoemoji/', 'https://lh3.googleusercontent.com/grass-cs/', `${RELAY_ORIGIN}/himg/` as const],
           // the hourly music plays from blob: URLs (lib/sound/engine.ts), and the first tap's silent unlock clip
           'media-src': ['self', 'blob:'],
           // English Study's clips: YouTube's privacy-enhanced embed (lib/english/player.svelte.ts, driven over
@@ -482,9 +574,9 @@ export default defineConfig({
   // index.html): a changed chunk is the only file a deploy changes, not every chunk that imports it, and theirs, by its
   // new name (a deploy's update fetched ~250 KB of chunks that differed only in the names they import; review 11/10 r2).
   // (the page's build and seat tables in its live hello: sync/live.ts APP_BUILD, SEATS_V)
-  define: { __APP_BUILD__: JSON.stringify(VERSION), __SEATS_V__: JSON.stringify(SEATS_V) },
+  define: { __APP_BUILD__: JSON.stringify(VERSION), __APP_TIME__: JSON.stringify(appTime()), __SEATS_V__: JSON.stringify(SEATS_V) },
   environments: { client: { build: { chunkImportMap: true } } },
-  worker: { format: 'es', plugins: () => [basisModule] },
+  worker: { format: 'es', plugins: () => [basisModule, workerNoOutdoor] },
   build: {
     // The two phones it's for: an iPhone 15 and an iPhone 16 (shipped with iOS 17 and 18), on Safari.
     target: ['safari17', 'ios17'],
@@ -498,5 +590,5 @@ export default defineConfig({
   // CI's 4 vCPU, 2026-11-08)
   // (src/no-network.setup.ts: a real request fails the test.) (coverage: `npm run coverage`, scripts/coverage-floors.ts). A timeout catches a hang: 15 s, not vitest's 5, since the
   // CPU-bound tests (1.5-2.5 s alone: fields, museum visitors, terrain) passed 5 s on a loaded Mac (2026-11-13).
-  test: { include: ['src/**/*.test.ts'], setupFiles: ['src/no-network.setup.ts'], pool: 'threads', testTimeout: 15_000, coverage: { include: ['src/**/*.ts'], reporter: ['json-summary', 'text-summary'] } }
+  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'], setupFiles: ['src/no-network.setup.ts', 'src/web-locks.setup.ts'], pool: 'threads', testTimeout: 15_000, coverage: { include: ['src/**/*.ts'], reporter: ['json-summary', 'text-summary'] } }
 });

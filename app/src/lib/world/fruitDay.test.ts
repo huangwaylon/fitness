@@ -3,7 +3,7 @@ import { configureStorage, type KV } from '#lib/sync/storage.ts';
 import { fruitDay, fruitGoods, fruitId, fruitMet, greyAt, markDropped, markPicked, stageOf } from './fruitDay.ts';
 import { sellPrice } from '#lib/contract/shop.ts';
 import { pickMaySend } from '#lib/contract/live-protocol.ts';
-import { TREE_FRUIT } from '../components/island/scene.ts';
+import { TREE_FRUIT } from './scene.ts';
 import { RING_FRUITS } from '#lib/config/rules.ts';
 
 function memKV(): KV {

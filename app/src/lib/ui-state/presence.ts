@@ -1,4 +1,4 @@
-// Who is awake on the island (docs/design.md "Sleep"; the user, 2026-11-09: "if online, then awake; if offline, then
+// Who is awake on the island (docs/design.md "Sleep": "if online, then awake; if offline, then
 // asleep"): a villager is awake while its person's app is open (the relay's `here`), for GRACE_MS after it closed (a
 // reload, a backgrounded tab, a dropped socket) and for WAKE_MS after a tap woke it (`act wake`, its `at`). Every input
 // is the relay's and on its clock (the room's `gone` stamps, a wake's `at`), never a phone's own view, so every open
@@ -6,9 +6,9 @@
 import type { Who } from '#lib/types.ts';
 import type { Gone } from '#lib/contract/live-protocol.ts';
 
-/** One who left stays online this long (ms, the relay's clock): no flicker for a reload or a moment in another app. */
+/** One who left stays online this long (ms, the relay's clock): no flicker for a reload or a moment in another app. @internal (exported for the tests) */
 export const GRACE_MS = 45_000;
-/** A tap keeps a sleeping villager up this long (ms), in the island's life, then it sleeps where it ends up. */
+/** A tap keeps a sleeping villager up this long (ms), in the island's life, then it sleeps where it ends up. @internal (exported for the tests) */
 export const WAKE_MS = 60_000;
 
 /** The two spans (ms): the e2e's shorter (`?grace=`, `?wake=`: cast.ts setSpans). */

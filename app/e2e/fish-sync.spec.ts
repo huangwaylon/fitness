@@ -4,7 +4,7 @@
 // shadow at it is the angler's while it is (another's float by it, it never notices). A phone coming while a line is
 // out hears its step again; an angler whose phone goes is no longer fishing. The demo's players are two
 // tabs of one browser (sync/live-local.ts plays the room).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { islandURL } from './island.ts';
 import { castIn, is3d, reelOnBite, tapOn, toTheWater } from './island';
 import { overHead, type Mark } from './biteMark.ts';
@@ -19,14 +19,17 @@ type H = {
   __villagers3?: { last(slot: string): { angling: { phase: string | null; x: number; z: number } } | null };
 };
 const h = <R,>(page: Page, fn: (h: H) => R) => page.evaluate(`(${fn.toString()})(window)`) as Promise<R>;
-const Q = 'critter=fish&date=2026-11-04T12:00';
+const Q = `critter=fish&date=${PINNED_DATE}`;
 
 /** A phone on the island, its 3D island up; `fish`: and a shadow in the sea to cast at. */
 async function open(page: Page, as = '', fish = true) {
   await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
   await page.goto(`?demo${as}&${Q}`);
   expect(await is3d(page)).toBe(true);
-  if (fish) await expect.poll(() => h(page, (w) => w.__fish?.fish().some((f) => f.water === 'sea') ?? false), { timeout: 15_000 }).toBe(true);
+  // (window.__fish comes with the critters' chunk, lazy: after the 3D island's loaded() at times, fish-sync:84's red
+  // reading __fish.lines() on B)
+  await page.waitForFunction(() => !!(window as unknown as { __fish?: unknown }).__fish, null, { timeout: 15_000 });
+  if (fish) await expect.poll(() => h(page, (w) => w.__fish.fish().some((f) => f.water === 'sea')), { timeout: 15_000 }).toBe(true);
 }
 /** A casts at its shadow from the beach by it (NH casts from where it stands): where its float went (world). A's tab
  *  in front first (the tab opened last is; a hidden tab's island takes no taps: the cast never came, fish-sync:121 red
@@ -97,7 +100,7 @@ test('a tab coming while a line is out sees it; the angler’s tab gone, its lin
   await ctx.close();
 });
 
-/** Through the museum's door (a button: no tap on the ground reels a line in first), and back out (‹ しまへ). */
+/** Through the museum's door (a button: no tap on the ground reels a line in first), and back out (‹ しま). */
 async function intoMuseum(page: Page) {
   const door = await page.evaluate(() => (window as unknown as { __world: { site(): { doors: Record<string, [number, number]> } } }).__world.site().doors.museum);
   await page.evaluate(`window.__world.go(${door[1] - 120})`);
@@ -110,7 +113,7 @@ async function intoMuseum(page: Page) {
   await expect(page).toHaveURL(/\/museum\/?\?/, { timeout: 20_000 });
 }
 async function outOfMuseum(page: Page) {
-  await page.getByRole('button', { name: 'しまへ' }).click();
+  await page.getByRole('button', { name: 'しまに戻る' }).click();
   await expect(page).toHaveURL(islandURL());
   expect(await is3d(page)).toBe(true);
 }

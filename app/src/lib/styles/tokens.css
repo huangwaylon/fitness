@@ -12,6 +12,7 @@
   --c-ink:#4A3A2C;   --c-ink-soft:#6B5544;              /* text (never black) */
   --c-cream:#FFF9E3; --c-paper:#F5E4BC; --c-lip:#E0C48A; /* surfaces + the lip under them. Paper is
                                                            NH's tan list panel, a step darker than the cards */
+  --c-paper-ink:#A88B68;                                 /* an empty photo's glyph on paper (.photo-ph, photoFallback) */
   --c-card:#FFFCF2;                                      /* the white-cream card / button on a panel */
   --c-edge:#937047;                                      /* the brown outline + lip of a tappable cream thing
                                                            (>= 3:1 on paper, cream, card and yuzu) */
@@ -57,6 +58,8 @@
   --tile-hiking: var(--c-moss);
   --tile-wedding: color-mix(in srgb, var(--c-rose) 60%, color-mix(in srgb, var(--c-grape), var(--c-coral-text)));
   --tile-bots: var(--c-slate); --tile-settings: var(--c-edge);
+  --tile-calendar: #1F6F78; /* カレンダー: a deep teal under the white calendar, darker than お金's (5.8:1 to white) */
+  --tile-shares: color-mix(in srgb, var(--c-coral-text) 85%, var(--c-gold)); /* 共有: a terracotta, 4.9:1 to white */
   --tile-money: #2E8484; /* お金 (a member's ほか): a deep teal under the white purse, never ベル's gold (4.4:1 to white) */
   --pfc-tint-1: 18%; --pfc-tint-2: 40%; /* きろく's P · F · C tints: their colour's share over the card */
   --stitch: color-mix(in srgb, var(--edge) 35%, transparent);     /* the 1.5px dashed stitch between dense rows, a ticket's perforation */
@@ -102,6 +105,9 @@
   --ease-out:cubic-bezier(.2,.8,.2,1);   /* a sheet / level arriving (design.md "Motion"), a bar filling, a fold turning */
   --dur-tap:90ms; --dur-quick:140ms; --dur-base:260ms; --dur-pop:360ms; --dur-emote:2200ms;
   --dur-sheet:240ms;  /* a sheet up, a level pushed in (with --ease-out) */
+  /* a level's way sideways (if-lvl; docs/design.md "Navigation": push 240 / pop 200, run by ui-state/levels.svelte.ts
+     levelMotion, its 32px this; prefers-reduced-motion: 0, below) */
+  --nav-shift:32px;
 
   /* ---------- platform + layout ---------- */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -124,6 +130,11 @@
   /* The one tap-target floor. min-height (and min-width for icon-only controls) on anything
      tappable; a smaller visual can keep its size and grow an ::after hit area to --hit. */
   --hit: 44px;
+  /* The world's disc (the HUD's, a map screen's floating ‹ ✕, a room's 「‹ しま」: NavButton `float`): 44 drawn in a 48
+     hit, the object's edge; --chrome-x its inset from the screen's sides (past the safe area: calc(var(--chrome-x) +
+     var(--safe-left)) / --safe-right), its top var(--hud-top) */
+  --disc-world: 44px;
+  --chrome-x: 12px;
   /* The island's HUD row (Hud.svelte: the dumbbell, the meal bowl, the leaf menu): as high as the safe area lets it (under the status bar or the Dynamic Island in
      the Home Screen app, under Safari's top bar in the browser), all in the sky, well over the horizon (world.ts SKY,
      21% down). The island page sets --hud-bottom (its lip) from it; the banners on 島 go under it. */
@@ -191,8 +202,18 @@
 /* ---------- chrome keyframes (prefix if-; if-pop / if-hop live in the Builder A block) ---------- */
 /* letter reveal: each glyph */
 @keyframes if-letter { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
-/* a sheet's level pushed in from the right (the panel's day, 図鑑's kinds, ごはん's levels, りょこう's trip) */
-@keyframes if-lvl { from { opacity: 0; transform: translateX(24%); } to { opacity: 1; transform: none; } }
+/* a part of a sheet in from the right (the panel's day, English's levels): --dur-sheet --ease-out; a NavLevels
+   level's push and pop are ui-state/levels.svelte.ts levelMotion's */
+@keyframes if-lvl { from { opacity: 0; transform: translateX(var(--nav-shift)); } to { opacity: 1; transform: none; } }
+/* a paper sheet up (--dur-sheet --ease-out; its scrim fading in); down is ui/sheetGhost.ts's picture, in JS (200ms) */
+@keyframes if-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes if-fade-in { from { opacity: 0; } }
+/* Reduced motion (the one variant: docs/design.md "Navigation"): every push, pop, rise and sink a 120ms crossfade */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-sheet: 120ms; --nav-shift: 0px; }
+  @keyframes if-lvl { from { opacity: 0; } }
+  @keyframes if-sheet-up { from { opacity: 0; } }
+}
 
 /* ======================================================================================
    Builder A: scene + fx + keyframes (design.md "Motion").
@@ -260,10 +281,10 @@
 }
 /* Pause every scene animation while the tab is hidden (design.md "Particles and events"). */
 .if-scene[data-paused] *, .if-scene[data-paused] *::before, .if-scene[data-paused] *::after { animation-play-state: paused !important; }
-/* Under a sheet (the panel, a card) the endless loops hold still too: clouds, sea glints, stars, fireflies and the
+/* Under a sheet (the panel, a card) the endless loops hold still too: clouds, stars and the
    villagers' idle bob, so the compositor draws no frames for a scene nobody is looking at. One-off motions (a hop,
    an emote) still finish. */
-.if-scene[data-covered] :is(.cloud, .glints, .star, .ff, .body.bob) { animation-play-state: paused !important; }
+.if-scene[data-covered] :is(.cloud, .star, .body.bob) { animation-play-state: paused !important; }
 /* Under a full-height sheet (the panel, けんこう, ごはん, りょこう…: IslandScene's data-sheet, set once the sheet's open
    animation is done) nothing of the island is seen: every animation in it holds (a one-off finishes once the sheet
    closes), so no layer behind the sheet asks the compositor for a frame while it's open; and where the sheet's column

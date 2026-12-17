@@ -2,6 +2,7 @@
 // batch id, backoff, the capped day, and that nothing but the key field carries the key (and no health value goes out).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIVE } from './storage.ts';
+import { keepaliveHold, keepaliveLeft } from './keepalive.ts';
 import {
   clearLog, configureLog, count, DAY_MAX, FLUSH_INFO_MS, FLUSH_MS, flushLog, leaving, log, logError, osOf, persistLog, PIN, restoreLog, RING_MAX, SESSION_ERRORS, SESSION_MAX, sheetShown, swCounts
 } from './log.ts';
@@ -141,6 +142,16 @@ describe('the ring', () => {
     expect(evs().map((e) => [e.e, e.d])).toEqual([['api.ok', { ms: 2 }], ['use', { 'sheet:island.food': 2, 'act:tally': 1 }]]);
   });
 
+  it('past 40 counters a flush, the rest go with the next one, none lost (R9c SY-L5)', async () => {
+    for (let i = 0; i < 45; i++) count(`act:a${i}`);
+    await flushLog();
+    const first = evs().filter((e) => e.e === 'use').map((e) => Object.keys(e.d ?? {}).length);
+    sent = [];
+    await flushLog();
+    const second = evs().filter((e) => e.e === 'use').map((e) => Object.keys(e.d ?? {}));
+    expect([first, second]).toEqual([[40], [['act:a40', 'act:a41', 'act:a42', 'act:a43', 'act:a44']]]);
+  });
+
   it('a swallowed failure (quiet.ts) is a `swallow:` counter, the caller given its fallback', async () => {
     expect(await quiet(Promise.reject(new Error('offline')), 'food.verify', null)).toBe(null);
     expect(await quiet(Promise.resolve(3), 'food.verify', null)).toBe(3);
@@ -205,6 +216,24 @@ describe('where and how often', () => {
       await flushLog();
       expect(evs().filter((e) => e.e === 'use').map((e) => e.d)).toEqual([{ 'act:sw.push': 2, 'swallow:sw.put': 1 }]);
     });
+  });
+
+  it('leaving sends only what the page\'s keepalive budget has left (the write queue\'s leave holding some): the rest kept for the next open, nothing dropped (B-02)', async () => {
+    const batch = (s: string, pad: number) => ({ b: `b${s}00000`, s: `s${s}00000`, build: 'b1', os: 'ios18.7', es: [{ t: T0, l: 1, e: 'app.show', q: 1, d: { tag: 'x'.repeat(pad) } }] });
+    kv.setItem(LIVE.log, JSON.stringify({ v: 1, s: 'old0000001', build: 'b1', os: 'o', ring: [], pending: [batch('a', 8_000), batch('b', 8_000)], day: { d: '2026-11-05', n: 10 } }));
+    restoreLog();
+    reply = () => null;
+    const give = keepaliveHold(50 * 1024); // (the queue's held tally rows in flight)
+    leaving();
+    await vi.advanceTimersByTimeAsync(0);
+    const bytes = sent.filter((x) => x.keepalive).reduce((n, x) => n + JSON.stringify(x.body).length, 0);
+    expect(sent.filter((x) => x.keepalive).map((x) => x.body.s)).toEqual(['sa00000']);
+    expect(bytes).toBeLessThanOrEqual(14 * 1024);
+    expect(JSON.parse(kv.getItem(LIVE.log)!).pending.map((p: { s: string }) => p.s)).toEqual(expect.arrayContaining(['sa00000', 'sb00000']));
+    expect(evs().some((e) => e.e === 'log.drop')).toBe(false);
+    give();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(keepaliveLeft()).toBe(64 * 1024); // (each request's hold given back as it settled)
   });
 
   it('leaving sends every unacked batch at once (one at a time left an update reload\'s sessions behind) and saves their acks; a restore sends every batch again within 60 KB, counting only what it drops', async () => {
@@ -290,7 +319,7 @@ describe('sending', () => {
     expect(sent.length).toBe(3);
   });
 
-  it('offline, past three unacked batches the newest takes more (else the ring waits): none of their events dropped', async () => {
+  it('offline, past three unacked batches this session\'s newest takes more: none of their events dropped', async () => {
     reply = () => null;
     for (let i = 0; i < 6; i++) {
       log('app.show', { awayS: i });
@@ -303,6 +332,26 @@ describe('sending', () => {
     const shown = evs().filter((e) => e.e === 'app.show').map((e) => (e.d as { awayS: number }).awayS);
     expect(shown).toEqual([0, 1, 2, 3, 4, 5]);
     expect(evs().some((e) => e.e === 'log.drop')).toBe(false);
+  });
+
+  it('a cold-killed phone (its hides\' replies never land): each session still goes, past other sessions\' unacked batches (2026-12-07: ウェイ\'s phone lost 18 of 69 sessions in 10 days)', async () => {
+    reply = () => null; // the hide's keepalive reaches the relay, the app is killed before its reply
+    for (let i = 0; i < 6; i++) {
+      configureLog({ reset: true, on: true });
+      restoreLog();
+      log('app.show', { awayS: i });
+      leaving();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sent.at(-1)!.body.es.map((e) => (e.d as { awayS?: number } | undefined)?.awayS)).toContain(i);
+      now += 3_600_000;
+    }
+    // the next launch with the relay answering: what is still unacked goes in the foreground, 5 s in
+    configureLog({ reset: true, on: true });
+    restoreLog();
+    reply = () => ({ ok: true });
+    sent = [];
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(new Set(evs().filter((e) => e.e === 'app.show').map((e) => (e.d as { awayS: number }).awayS))).toEqual(new Set([0, 1, 2, 3, 4, 5]));
   });
 
   it('the hide\'s batch goes with keepalive even while a send is in flight: that batch again with it (the relay drops the second by id)', async () => {

@@ -1,9 +1,7 @@
-// ごはん's pictures drawn off their sheets (images.ts: a cell of a 512² thumbnail sheet or a 1152² detail sheet) into
-// each box's own canvas, at the screen's pixels. A sheet is fetched once (its bytes kept, the last few dozen), decoded
-// with createImageBitmap (off the main thread where the browser can), each of its cells drawn, and the decoded sheet
-// let go of a moment after its last draw. An <img> of the sheet held the whole sheet decoded while its row showed: a
-// search's 24 rows held 10-15 sheets (~1 MB each), the amount's one picture a 1152² sheet (5.3 MB); now a row's box
-// holds its 128² canvas (64 KB), the amount's 104 px one 312² (0.4 MB) (docs/ops/perf.md).
+// ごはん's pictures drawn off their sheets (images.ts) into each box's own canvas, at the screen's pixels: a sheet fetched
+// once (its bytes kept, the last few dozen), decoded with createImageBitmap and let go of a moment after its last draw
+// (an <img> of a sheet held the whole sheet decoded while its row showed: docs/ops/perf.md).
+import { memo } from '#lib/once.ts';
 import type { FoodImg } from './images.ts';
 
 /** A decoded sheet is kept this long after its last draw (the next keystroke's rows, the amount's after its row's). */
@@ -24,12 +22,9 @@ function ask(canvas: HTMLCanvasElement): () => boolean {
 const decoded = new Map<string, { p: Promise<CanvasImageSource & { close?: () => void }>; users: number; timer: ReturnType<typeof setTimeout> | 0 }>();
 
 function blobOf(url: string): Promise<Blob> {
-  let p = bytes.get(url);
-  if (p) bytes.delete(url); // (to the end: the most recent)
-  else {
-    p = fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`${url}: ${r.status}`))));
-    p.catch(() => bytes.get(url) === p && bytes.delete(url));
-  }
+  const p = memo(bytes, url, () => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`${url}: ${r.status}`)))));
+  // (to the end: the most recent)
+  bytes.delete(url);
   bytes.set(url, p);
   while (bytes.size > BYTES_MAX) bytes.delete(bytes.keys().next().value!);
   return p;
@@ -131,7 +126,14 @@ export function plateRects(k: number, n: number, gap: number): [number, number, 
 const ZOOM = 1.35;
 /** Plates drawn, kept to draw again at once (a row scrolled back, the search re-rendered): the last few dozen. */
 const PLATES_MAX = 48;
-const plates = new Map<string, Promise<{ src: CanvasImageSource; whole: boolean }>>();
+type Plate = Promise<{ src: HTMLCanvasElement; whole: boolean }>;
+const plates = new Map<string, Plate>();
+/** A plate let go (evicted, or not whole): out of the map, and its canvas shrunk as freeCanvas does once it is painted
+ *  (a `then` after the draws already waiting on it: they resolve first, in order). */
+function dropPlate(key: string, p: Plate): void {
+  plates.delete(key);
+  void p.then(({ src }) => void (src.width = src.height = 0), () => {});
+}
 const newCanvas = (n: number): HTMLCanvasElement | null => {
   const c = globalThis.document?.createElement('canvas');
   if (c) c.width = c.height = n;
@@ -154,9 +156,9 @@ export async function drawPlate(canvas: HTMLCanvasElement, cells: readonly Plate
     p.catch(() => plates.get(key) === p && plates.delete(key));
   }
   plates.set(key, p);
-  while (plates.size > PLATES_MAX) plates.delete(plates.keys().next().value!);
+  while (plates.size > PLATES_MAX) dropPlate(...plates.entries().next().value!);
   const { src, whole } = await p;
-  if (!whole && plates.get(key) === p) plates.delete(key);
+  if (!whole && plates.get(key) === p) dropPlate(key, p);
   if (!latest()) return;
   if (canvas.width !== n) canvas.width = canvas.height = n;
   const g = canvas.getContext('2d');
@@ -164,7 +166,7 @@ export async function drawPlate(canvas: HTMLCanvasElement, cells: readonly Plate
   g.clearRect(0, 0, n, n);
   g.drawImage(src, 0, 0);
 }
-async function paintPlate(cells: readonly PlateCell[], n: number): Promise<{ src: CanvasImageSource; whole: boolean }> {
+async function paintPlate(cells: readonly PlateCell[], n: number): Plate {
   const c = newCanvas(n);
   if (!c) throw new Error('no canvas');
   const g = c.getContext('2d');

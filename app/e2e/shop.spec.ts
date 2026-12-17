@@ -4,21 +4,16 @@
 // piece in my もようがえ; the guest's pocket and かいがら its own; overselling and overspending refused. On `?demo` (no
 // backend): the demo's events in localStorage, as a catch writes them. In by its door and back out: positions.spec
 // (both islands).
-import { expect, test, type Page } from './fixtures.ts';
+import { SHARED_FROM } from '../src/lib/contract/owned.ts';
+import { buyPrice } from '../src/lib/contract/stock.ts';
+import { PINNED_DATE, expect, seedDemo, test, type DemoSeed, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 const Q = `?demo&date=${DATE}`;
-type Seed = [type: string, data: object, who: 'A' | 'B' | 'G'];
 /** The demo's events (as a catch, a sell or a buy writes them). */
-const seed = (page: Page, events: Seed[]) =>
-  page.addInitScript((list) => {
-    if (localStorage.getItem('island-demo.events')) return;
-    const at = Date.parse('2026-11-04T09:00:00+09:00');
-    const rows = list.map(([type, data, person], i) => ({ id: `seed-${i}`, type, data, queuedAt: at + i, tries: 0, nextAt: 0, ackedAt: at + i, person }));
-    localStorage.setItem('island-demo.events', JSON.stringify({ day: '2026-11-04', events: rows }));
-  }, events);
+const seed = (page: Page, events: DemoSeed[]) => seedDemo(page, '2026-11-04', events);
 const shells = async (page: Page) => Number(await page.locator('[data-shop]').getAttribute('data-shells'));
 const stock = (page: Page) => page.locator('[data-shop-stock] [data-shop-item]');
 /** The first piece of the day's stock whose price is `ok`: its code and price. */
@@ -28,7 +23,7 @@ const pieceOf = async (page: Page, ok: (price: number) => boolean): Promise<[str
   return all.find(([, p]) => ok(p))!;
 };
 const SHOTS = process.env.SHOTS;
-const tally = (counts: Record<string, number>, who: 'A' | 'B' | 'G' = 'A'): Seed => ['tally', { date: '2026-11-04', counts }, who];
+const tally = (counts: Record<string, number>, who: 'A' | 'B' | 'G' = 'A'): DemoSeed => ['tally', { date: '2026-11-04', counts }, who];
 /** The counter's list over the room (as a tap on the twins: the 3D tests tap them), on うる or かう. */
 const openList = async (page: Page, tab: 'sell' | 'buy') => {
   await page.waitForFunction(() => !!(window as unknown as { __shop?: object }).__shop);
@@ -56,11 +51,11 @@ test('a catch is in my pocket; sold, かいがら rise; a piece bought from the 
   await expect(page.locator('[data-shop]')).toBeVisible();
   expect(await shells(page)).toBe(0);
   // the room's wallet says the word (its cowrie is a 貝 for sale too)
-  await expect(page.locator('[data-shop-wallet]')).toHaveText('0かいがら');
+  await expect(page.locator('[data-shop-wallet]')).toHaveText('0 かいがら');
   await openList(page, 'sell');
   // (one wallet on screen: the list's title bar's while it's open)
   await expect(page.locator('[data-shop-wallet]')).toHaveCount(0);
-  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('0かいがら');
+  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('0 かいがら');
   // the pocket by its sections (むし, さかな, …, かいがら), each dearest first
   const pocket = page.locator('[data-shop-pocket] [data-shop-catch]');
   await expect(pocket).toHaveCount(3);
@@ -179,6 +174,26 @@ test('a piece found or bought today stays in the day’s stock till tomorrow, th
   await expect(page.locator('[data-shop-sold-out]')).toHaveCount(0);
 });
 
+// (from SHARED_FROM the pieces are the island's, the user's 12-16 call: one stock for all three, a piece anyone has
+// shown 持っている and never sold twice; shop/stock.test pins the rules)
+test('from SHARED_FROM a piece is the island’s: B’s buy this morning stays in A’s stock, 持っている', async ({ page }) => {
+  const Q2 = `?demo&date=${SHARED_FROM}T12:00`, morning = Date.parse(`${SHARED_FROM}T09:00:00+09:00`);
+  await page.goto(`shop${Q2}`);
+  await openList(page, 'buy');
+  await expect(stock(page)).toHaveCount(24);
+  const x = (await stock(page).nth(0).getAttribute('data-shop-item'))!;
+  await expect(stock(page).nth(0)).toHaveAttribute('data-owned', 'false');
+  // B bought it this morning: still the day's, 持っている for me too, its かう off
+  await page.evaluate(() => localStorage.removeItem('island-demo.events'));
+  await seedDemo(page, SHARED_FROM, [tally({ 'fish:whale-shark': 2 }, 'B'), ['sell', { species: 'fish:whale-shark', n: 2, v: 1300 }, 'B', morning], ['buy', { item: x, price: buyPrice(x)!, d: SHARED_FROM }, 'B', morning + 1]]);
+  await page.reload();
+  await openList(page, 'buy');
+  await expect(stock(page)).toHaveCount(24);
+  await expect(stock(page).nth(0)).toHaveAttribute('data-shop-item', x);
+  await expect(stock(page).nth(0)).toHaveAttribute('data-owned', 'true');
+  await expect(page.locator('[data-shop-all-owned]')).toHaveCount(0);
+});
+
 test('overspending is refused: a piece past my かいがら is dimmed with how many short, its かう disabled; a forged sell past the pocket counts for nothing', async ({ page }) => {
   // a sell of more koi than were caught (the record would refuse it): ignored, no かいがら
   await seed(page, [tally({ 'fish:sea-bass': 1 }), ['sell', { species: 'fish:koi', n: 5, v: 200 }, 'A'], ['sell', { species: 'fish:sea-bass', n: 1, v: 4 }, 'A']]);
@@ -241,7 +256,7 @@ test('an empty pocket: うる says it’s empty, no 売る bar; かう has the d
 const banner = (page: Page) => page.locator('.banner[role="status"]');
 const confirmSheet = (page: Page) => page.locator('[data-shop-confirm]');
 /** `v` かいがら of mine (sea bass caught and sold), for 全部買う. */
-const funds = (v: number, who: 'A' | 'G' = 'A'): Seed[] => [tally({ 'fish:sea-bass': 999 }, who), ['sell', { species: 'fish:sea-bass', n: 999, v }, who]];
+const funds = (v: number, who: 'A' | 'G' = 'A'): DemoSeed[] => [tally({ 'fish:sea-bass': 999 }, who), ['sell', { species: 'fish:sea-bass', n: 999, v }, who]];
 
 test('全部売る: the line says what all of it comes to; its confirm counts, totals and keeps the starts; キャンセル sells nothing; then all of it at once, one 取り消す', async ({ page }) => {
   await seed(page, [tally({ 'fish:whale-shark': 2, 'goods:wood': 30, 'bug:tarantula': 1, 'fish:koi': 1 }),
@@ -252,7 +267,6 @@ test('全部売る: the line says what all of it comes to; its confirm counts, t
   await openList(page, 'sell');
   const all = page.locator('[data-shop-all="sell"]');
   await expect(page.locator('[data-shop-all-row="sell"] [data-shop-all-line]')).toHaveText(`全部で33個・${V.toLocaleString('ja-JP')}かいがら`);
-  await expect(all).toHaveAccessibleDescription(`全部で33個・${V.toLocaleString('ja-JP')}かいがら`);
   await all.click();
   await expect(confirmSheet(page)).toBeVisible();
   await expect(page.locator('[data-shop-confirm-lead]')).toHaveText(`33個を${V.toLocaleString('ja-JP')}かいがらで売ります`);
@@ -278,7 +292,7 @@ test('全部売る: the line says what all of it comes to; its confirm counts, t
   await expect(page.locator('[data-shop-pocket] [data-shop-catch]')).toHaveCount(4);
 });
 
-test('全部売る / 全部買う off with nothing to do: an empty pocket; the stock all mine; not one piece covered (the line says how far)', async ({ page }) => {
+test('全部買う off with nothing to do, the line saying how far; an empty pocket has no 全部売る', async ({ page }) => {
   await seed(page, []);
   await page.goto(`shop${Q}`);
   await openList(page, 'buy');
@@ -288,11 +302,10 @@ test('全部売る / 全部買う off with nothing to do: an empty pocket; the s
   await expect(page.locator('[data-shop-all-row="buy"] [data-shop-all-line]')).toHaveText(`あと${cheapest.toLocaleString('ja-JP')}かいがら足りません`);
   await buyAll.click({ force: true });
   await expect(confirmSheet(page)).toHaveCount(0);
+  // (an empty pocket: no 全部売る at all, only 「ポケットは空です」)
   await page.locator('[data-shop-tab="sell"]').click();
-  const sellAll = page.locator('[data-shop-all="sell"]');
-  await expect(sellAll).toHaveAttribute('aria-disabled', 'true');
-  await sellAll.click({ force: true });
-  await expect(confirmSheet(page)).toHaveCount(0);
+  await expect(page.locator('[data-shop-empty]')).toBeVisible();
+  await expect(page.locator('[data-shop-all="sell"]')).toHaveCount(0);
 });
 
 test('全部買う: covered, every piece at once (one 取り消す), then 「すべて持っています」 and off; short, the most pieces my かいがら cover, cheapest first', async ({ page }) => {
@@ -319,9 +332,9 @@ test('全部買う: covered, every piece at once (one 取り消す), then 「す
   await expect(page.locator('[data-shop-confirm-row]')).toHaveCount(want.length);
   expect(await page.locator('[data-shop-confirm-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-shop-confirm-row')))).toEqual(want);
   // the title and the go say what it does; the prices their unit
-  await expect(page.getByRole('dialog').getByRole('heading')).toHaveText(`${want.length}点を買う`);
+  await expect(page.locator('dialog[open]').last().getByRole('heading')).toHaveText(`${want.length}点を買う`);
   await expect(page.locator('[data-shop-confirm-go]')).toHaveText(`${want.length}点を買う`);
-  await expect(page.locator('[data-shop-confirm-row] .cv').first()).toHaveText(/^\d[\d,]*かいがら$/);
+  await expect(page.locator('[data-shop-confirm-row] .cv').first()).toHaveText(/^\d[\d,]* かいがら$/);
   await expect(page.locator('[data-shop-confirm-after]')).toHaveAttribute('data-shop-confirm-after', String(1000 - total));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/shop-buy-all-part.png`, animations: 'disabled' });
   await page.locator('[data-shop-confirm-go]').click();
@@ -447,7 +460,7 @@ test('苗: another crop’s held starts never fill a row’s tap; + held down re
   // a 2 × 2 field, four carrot starts dug up and held
   await seed(page, [['decor', { sc: 'o', id: 'field-A', at: 1.79e12, k: 'field', x: 10, z: 17, f: 0, s: 'f-2x2' }, 'A'], tally({ 'fish:sea-bass': 5 }),
     ['sell', { species: 'fish:sea-bass', n: 5, v: 100 }, 'A'], ['buy_starts', { crop: 'carrot', n: 4, v: 56 }, 'A']]);
-  await page.clock.install({ time: new Date('2026-11-04T12:00:00+09:00') });
+  await page.clock.install({ time: new Date(`${PINNED_DATE}:00+09:00`) });
   await page.goto(`shop${Q}`);
   await openList(page, 'buy');
   const row = (c: string) => page.locator(`[data-shop-start="${c}"]`), more = page.locator('[data-shop-more="tomato"]');
@@ -581,15 +594,15 @@ test('a tap on the twins opens the list on its last tab (an empty pocket’s か
   // the list at once, on うる (something to sell), titled, my かいがら on its bar
   await expect(page.locator('[data-shop-panel]')).toHaveAttribute('data-shop-panel', 'sell');
   await expect(page.locator('[data-shop-panel] h2').first()).toHaveText('タヌキ商店');
-  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('0かいがら');
+  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('0 かいがら');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/shop3d-twins.png`, animations: 'disabled' });
   await page.locator('[data-shop-catch="fish:whale-shark"]').click();
   await page.locator('[data-shop-sell]').click();
   await expect.poll(() => shells(page)).toBe(6500);
-  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('6,500かいがら');
+  await expect(page.locator('[data-shop-wallet-chip]')).toHaveText('6,500 かいがら');
   // the last tab kept: かう, closed, the twins again: かう (and the pocket empty now: かう anyway)
   await page.locator('[data-shop-tab="buy"]').click();
-  await page.locator('[data-shop-close]').click();
+  await page.locator('[data-shop-panel] [data-nav-close]').click();
   await expect(page.locator('[data-shop-panel]')).toHaveCount(0);
   await roomIn(page);
   const again = (await hooks(page, (s) => s.twin('timmy')))!;
@@ -643,7 +656,7 @@ test('the sign by the door opens the list; at the counter a tap on its top does,
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/shop-sign.png`, animations: 'disabled' });
   await sign.click();
   await expect(page.locator('[data-shop-panel]')).toHaveAttribute('data-shop-panel', 'buy');
-  await page.locator('[data-shop-close]').click();
+  await page.locator('[data-shop-panel] [data-nav-close]').click();
   // at the counter: its top (between the twins and me) talks, my villager stays
   const counter = await page.evaluate(() => (window as unknown as { __shop: { counter(): [number, number] } }).__shop.counter());
   await page.evaluate(([x, z]) => (window as unknown as { __shop: { walkTo(x: number, z: number): void } }).__shop.walkTo(x, z), counter);
@@ -651,7 +664,7 @@ test('the sign by the door opens the list; at the counter a tap on its top does,
   const top = (await page.evaluate(() => (window as unknown as { __shop: { px(x: number, z: number, y?: number): [number, number] } }).__shop.px(50, 30, 10)))!;
   await page.mouse.click(top[0], top[1]);
   await expect(page.locator('[data-shop-panel]')).toBeVisible();
-  await page.locator('[data-shop-close]').click();
+  await page.locator('[data-shop-panel] [data-nav-close]').click();
   // the floor in front of the counter: a walk there
   const floor = (await page.evaluate(() => (window as unknown as { __shop: { px(x: number, z: number): [number, number] } }).__shop.px(40, 40)))!;
   await page.mouse.click(floor[0], floor[1]);

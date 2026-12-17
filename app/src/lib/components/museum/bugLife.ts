@@ -8,7 +8,7 @@
 import { mulberry32, smallHash } from '#lib/random.ts';
 import { BUGS, type BugId, type Flight, type Patch } from '#lib/world/critters.ts';
 import { BOB, FLY_UPS, PACE, bugAt, bugLegs, type Flying, type Leg, type P3, type Ways } from '../island/critterPath.ts';
-import { turn } from '#lib/world/glide.ts';
+import { turnToward } from '#lib/world/glide.ts';
 import { FLAPS, wingBeat, type Beat } from '../world3d/wings.ts';
 import W3D from '../world3d/models.json' with { type: 'json' };
 import M from './models.json' with { type: 'json' };
@@ -388,12 +388,12 @@ export function bugLife(id: string, hab: Habitat, slot: number, seed: number, si
       if (flight === 'flower') {
         // turning on its bloom now and then
         const want = (seed % 6) + Math.floor(ms / 4000 + (seed % 3)) * 1.2;
-        yaw = turn(yaw, want, dt, 400);
+        yaw = turnToward(yaw, want, dt, 400);
       } else if (ups > 4) {
         // (on its bark its head kept up within TILT: it backs down)
-        yaw = trunk ? turn(yaw, clamp(Math.atan2(p.vz, Math.abs(p.vx)), -TILT, TILT), dt, 300) : turn(yaw, Math.atan2(p.vx, p.vz), dt, 90);
+        yaw = trunk ? turnToward(yaw, clamp(Math.atan2(p.vz, Math.abs(p.vx)), -TILT, TILT), dt, 300) : turnToward(yaw, Math.atan2(p.vx, p.vz), dt, 90);
         rest = yaw;
-      } else if (stalks && out.sat) yaw = turn(yaw, rest + Math.sin(ms / 5000 + seed) * 0.5, dt, 900); // (a stalker turns about, watching)
+      } else if (stalks && out.sat) yaw = turnToward(yaw, rest + Math.sin(ms / 5000 + seed) * 0.5, dt, 900); // (a stalker turns about, watching)
       if (trunk) {
         // on its bark: up it is its x, round it its z; its back out from it, its head the way it crawls (up at rest)
         const a = around + z / trunk.r, nx = Math.sin(a), nz = Math.cos(a);

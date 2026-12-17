@@ -1,7 +1,7 @@
 // The pages' compatibility epoch (compat.ts) follows the live protocol: a page of an older build speaks only its own
 // LIVE_V and ROOM_PROTOCOL, so a change of either (or of the versions the relay speaks) without a COMPAT bump leaves
 // open pages talking to a relay that drops them. Bumping COMPAT: add its row here.
-// And every change of live-protocol.ts's code (2026-11-22: it changed 32 times with no word of what an older page does
+// And every change of live-protocol.ts's code (it once changed 32 times with no word of what an older page does
 // with it) is a new LIVE_REV, its fingerprint and its note here: what a page of an older build makes of it (it reads a
 // newer one's messages as well as it can, intentOf `lax`, and its person is told to update: ui-state/peerVer.ts), and
 // whether it needs COMPAT (no older page can work with it) or LIVE_VS (the relay speaks both) as well.
@@ -31,6 +31,30 @@ const REVS: Record<number, { fp: string; note: string }> = {
   2: {
     fp: '8d1d96c21f63',
     note: 'cleanSay / cleanViewText strip invisible characters before NFC (2026-11-29: cleaning twice could change a phrase with a zero-width character inside a combining sequence). An older page cleans such a phrase once more and may show it composed; every ordinary phrase reads the same; no COMPAT'
+  },
+  3: {
+    fp: '9f9c3b5074ab',
+    note: 'a `decor` op is checked by the record\'s own parsers (decorOpOf, tentOpOf, layoutOpOf; 2026-12-10, R9c H2/M6): an outdoor op\'s table top `on` now relayed (dropped before: the partner kept it on the ground), and what the record refuses (an unknown decoration, a switch with a place\'s fields, `p` after `at`) no longer relayed. An older page reading an `on` it drops shows the thing on its tile until the record\'s row (a tie: the ground) — as before; no COMPAT'
+  },
+  4: {
+    fp: 'aa9dcf98297e',
+    note: 'no wire change (2026-12-10, R9c CT-L3): the contract\'s one helper each (ops.ts isInt for `within`, api.ts isWho and Who, guards.ts oneOf, tokyo.ts ZONE_OFFSET_MS and DAY_MS, island.ts\'s ids), cleanSay and cleanViewText one liveText. Every message reads as before; no COMPAT'
+  },
+  5: {
+    fp: '7ac5e85ce61c',
+    note: 'snowballs (2026-12-11, docs/design.md "Snowballs"): `roll` {id, at, s, end}, kept by the room per ball (the last), and a walk\'s `b` (the ball it pushes). An older page drops a `roll` (an unknown kind, live and in the replay) and reads a walk without its `b` (lax: its villager walks as ever, the ball stays put there); it shows no snowballs; no COMPAT'
+  },
+  6: {
+    fp: 'c9877d5afbfd',
+    note: 'the snowball throw (2026-12-11, docs/design.md "Snowballs"): `snow` {to, s}, presence only (never kept, acked or replayed), one a person each SNOW_GAP_MS. An older page drops it (an unknown kind): the throw isn\'t seen there, nothing else changes; no COMPAT'
+  },
+  7: {
+    fp: '1cd79c878a20',
+    note: 'a snowboy\'s large snowflake (2026-12-11, contract/snow.ts): pickMaySend keeps a `pick` of `sf:<person>:…` to that person, as a goal fruit\'s. An older page never sends one; the room refuses another\'s; no COMPAT'
+  },
+  8: {
+    fp: 'c043e74264d6',
+    note: 'a room\'s message may be SERVER_BYTES (MAX_BYTES + 48, 2026-12-12, review R-01): an intent at its largest relayed with `who` and `t` passed 256 and its partner dropped it. An older page still drops such a one (as it did); every other message reads as before; no COMPAT'
   }
 };
 

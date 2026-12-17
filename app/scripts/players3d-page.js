@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { loadPlayer, bitmap, straight, normalMaps, bake, useFiles } from '/player.js';
+import { canvasOf } from '/kit.js';
 
 const MAX = 256;
 let FILES = {}, P = null;
@@ -31,7 +32,6 @@ async function px(folder, file, w, h) {
   }
   return out;
 }
-const canvasOf = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').putImageData(img, 0, 0); return c; };
 /** A canvas (or image) at ≤ MAX px, as PNG. */
 function png(src, max = MAX) {
   const s = Math.min(1, max / Math.max(src.width, src.height));
@@ -222,10 +222,11 @@ window.meshGltf = async (folder, file, textured, more) => {
     let mat = new THREE.MeshStandardMaterial({ name: n, roughness: 1, metalness: 0 });
     if (textured) {
       const skinPart = /HairSkin$/.test(n);
-      const b = skinPart ? await bake.tint(n, folder, n, '#ffffff', true) : await bake.hair(n, folder, '#ffffff', n === 'mHair' ? 'mHair' : n);
+      // (the shaved layer: its stubble grey, the skin's share in its alpha, player3d.ts's lerp)
+      const b = skinPart ? await bake.hairSkin(n, folder, n, '#ffffff', '#ffffff', true) : await bake.hair(n, folder, '#ffffff', n === 'mHair' ? 'mHair' : n);
       mat = b;
       mat.name = n;
-      mat.userData = { tint: skinPart ? 'skin' : 'hair' };
+      mat.userData = { tint: skinPart ? 'hairSkin' : 'hair' };
     }
     m.material = mat;
     mats[n] = true;

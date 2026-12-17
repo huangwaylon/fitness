@@ -14,7 +14,7 @@
 //   WebGL context. Reading its stack formats it, which lets the frames go.
 import {
   addProtocol, AttributionControl, getGlobalDispatcher, LngLatBounds, Map as GLMap, setWorkerUrl,
-  type GeoJSONSource, type LngLatBoundsLike, type MapGeoJSONFeature, type MapLibreEvent, type StyleSpecification
+  type GeoJSONSource, type LngLatBoundsLike, type MapGeoJSONFeature, type MapLibreEvent, type PaddingOptions, type StyleSpecification
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 // (bundled as our own worker chunk, a .js: a raw .mjs is served as application/octet-stream by some hosts, which a
@@ -39,7 +39,7 @@ export interface MakeMap {
   /** Two-finger rotation (the trail's); drag-rotate, keyboard rotation and pitch are always off. */
   rotate?: boolean;
   /** The first view: a centre and zoom, or a box fitted. */
-  view: { center: [number, number]; zoom: number } | { bounds: LngLatBoundsLike; padding?: number; maxZoom?: number };
+  view: { center: [number, number]; zoom: number } | { bounds: LngLatBoundsLike; padding?: number | PaddingOptions; maxZoom?: number };
 }
 
 let protocol = false;
@@ -206,7 +206,7 @@ export function styleLife(map: GLMap, load: (first: boolean) => void, lost: () =
  *  with each): 'offline' after FAILS_OFFLINE tiles in a row with none coming between, or a source error that is no
  *  tile's (the TileJSON: no tile will come at all). */
 const FAILS_OFFLINE = 3;
-export function watchMode(map: GLMap, base: string, where: 'places' | 'trip' | 'hike', mode: (m: EngineMode) => void, tile?: () => void): () => void {
+export function watchMode(map: GLMap, base: string, where: 'places' | 'trip' | 'hike' | 'trails', mode: (m: EngineMode) => void, tile?: () => void): () => void {
   let loaded = false, lost = false, fails = 0, first = !!tile, told = false;
   let tiles: 'wait' | 'ok' | 'down' = 'wait';
   const report = () => loaded && mode(lost ? 'lost' : tiles === 'down' ? 'offline' : 'ready');

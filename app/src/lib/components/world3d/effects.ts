@@ -4,7 +4,7 @@
 // the net's and the shovel's swing, a dive spot's bubbles; and the ambient ones that keep coming (`tag`): the season's
 // falling leaves, petals or snow, a summer night's fireflies. Each a few particles of the fx/* models
 // (static/room/world3d/fx: the flat ones turned to the camera) or of the island's own (a ring, a glyph drawn on a
-// canvas, a bubble), unlit (they're light), fading. The island's modules spawn them (world/fx3d.ts).
+// canvas, a bubble), unlit (they're light), fading. The island's modules spawn them (island/to3d.svelte.ts fx3d).
 import {
   NormalBlending, Scene, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion,
   RingGeometry, SphereGeometry, SRGBColorSpace, Texture, type Camera, type MeshStandardMaterial, type Side
@@ -12,10 +12,10 @@ import {
 import { bend, glow as addLight } from './bend.ts';
 import { WHITE, withMaps } from './blank.ts';
 import { splitSides } from './sides.ts';
-import { MODELS } from './models3d.ts';
+import { member, modelUrl } from './models3d.ts';
 import { pace } from './pace.ts';
 import { HOP_MS, POP_IN_MS, POP_OUT_MS, popIn } from './biteMark.ts';
-import { glbLoader } from './gltf.ts';
+import { glbLoader, modelFailed } from './gltf.ts';
 import { testHooks } from '#lib/ui-state/testMode.ts';
 
 export type FxKind =
@@ -40,7 +40,7 @@ export interface FxOpts {
   /** An ambient one's kind (count() counts them). */
   tag?: string;
   /** A small in-place flourish (a villager's sparkles, hearts, notes): a flourish as any (shown() counts it) drawn at
-   *  the ambient rate, 12 fps at rest (r3 L6: the user's small in-place moves at 12, 2026-11-11). */
+   *  the ambient rate, not counted as the full rate's. */
   calm?: boolean;
   /** Which way (a swing's side: −1 left). */
   dir?: number;
@@ -136,9 +136,9 @@ const SCALE: Record<string, number> = {
 };
 /** The high five's star flying between the two, u across at its full size (the DOM zap's, IslandScene's .zap). */
 const ZAP_U = 26;
-/** A villager's mark over its head (NH's float: about a third of its head across), world units across. */
 /** A watered flower's glint across (u: the 2D island's was 8 u). */
 const GLINT_U = 8;
+/** A villager's mark over its head (NH's float: about a third of its head across), world units across. */
 const MARK_U: Record<string, number> = { sparkle: 16, heart: 15, note: 14, zzz: 15, bang: 14, sweat: 11 };
 /** A 「！」's hop's height (u: a bug's rear; the bite's is biteMark.ts's, its pop the same). */
 const HOP_U = 1.6;
@@ -212,8 +212,6 @@ function glow(): Texture {
 /** `onLoad`: a part's model is in (a frame to show it); `fresh`: with a material new to the renderer (the frame looks
  *  for programs to compile first), false when all its materials came back from the pool. */
 export function createEffects(scene: Scene, ground: (x: number, z: number) => number, onLoad?: (fresh: boolean) => void): Effects {
-  const loader = glbLoader({ ktx2: true });
-  const base = new URL(`room/world3d/`, new URL(document.baseURI)).href;
   const got = new Map<string, Promise<Src | null>>();
   const white = new Color(0xffffff);
   const quad = new PlaneGeometry(2, 2);
@@ -248,7 +246,9 @@ export function createEffects(scene: Scene, ground: (x: number, z: number) => nu
     else if (name.startsWith('img:')) p = picture(imgs.get(name));
     else {
       const m = MODEL[name];
-      p = loader.loadAsync(`${base}${m}.glb?v=${MODELS[m]?.v ?? 0}`).then((g) => {
+      p = glbLoader({ ktx2: true }).loadAsync(modelUrl(m)).then((pack) => {
+        const g = member(pack, m);
+        if (!g) return null;
         const out: Src = [];
         g.scene.updateMatrixWorld(true);
         g.scene.traverse((n) => {
@@ -258,7 +258,7 @@ export function createEffects(scene: Scene, ground: (x: number, z: number) => nu
           out.push({ geo: mesh.geometry, map: s.map, color: s.color.clone(), m: mesh.matrixWorld.clone(), vc: !!mesh.geometry.attributes.color });
         });
         return out;
-      }, () => null);
+      }, (e: unknown) => modelFailed('world3d: fx', m, e));
     }
     got.set(name, p);
     return p;
@@ -518,8 +518,7 @@ export function createEffects(scene: Scene, ground: (x: number, z: number) => nu
         return;
       case 'mark': {
         // a villager's floating mark: pops in over its head, bobs a little, fades (Emote.svelte's float). A small
-        // in-place move, drawn at the rest's 12 fps as a reaction's picture is (`calm`): the villagers' ambient emotes
-        // kept the resting island at 30 fps for 2.2 s each (perf.rest's top `fx1` on the phones, 11-26..29)
+        // in-place move, drawn at the ambient rate as a reaction's picture is (`calm`)
         const m = o.v && MODEL[o.v] ? o.v : 'sparkle', src = m === 'sparkle' ? 'star' : m, s = (MARK_U[m] ?? 14) / ((SCALE[src] ?? 5) * 2) * k;
         part(src, x, y, z, { life: o.ms ?? 2200, s0: s * 0.4, s1: s, vy: 2, sway: 0.6, face: true, calm: true });
         return;
@@ -635,11 +634,11 @@ export function createEffects(scene: Scene, ground: (x: number, z: number) => nu
     }
     // (the ambient ones, the season's fall and the fireflies, are no motion to keep the island at full rate: the
     // water's 30 a second carries them)
-    // (and the critters' moves drawn from their live spots, pace.ts and critters.svelte.ts: their ambience here, their
-    // full rate the engine's own `crit-*`, so perf.rest tells a dart from a flourish)
+    // (and the critters' moves drawn from their live spots, pace.ts and critters.svelte.ts: their ambience here while
+    // some are in view, their full rate the engine's own `crit-*`, so perf.rest tells a dart from a flourish)
     const busy = parts.find((p) => !p.tag && !p.calm);
     busyKind = busy ? (busy.kind ?? null) : null;
-    return busy ? true : parts.length || pace.ambient > 0 ? 'ambient' : false;
+    return busy ? true : parts.length || (pace.ambient > 0 && (pace.seen?.() ?? true)) ? 'ambient' : false;
   }
 
   return {

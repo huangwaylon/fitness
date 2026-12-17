@@ -1,6 +1,6 @@
 // English Study's strings (i18n.ts): every key in both languages, non-empty, with the same {placeholders}.
-import { describe, expect, it, vi } from 'vitest';
-import { i18n, setLocale } from '#lib/i18n/index.ts';
+import { describe, expect, it } from 'vitest';
+import { loadEnglish, setLocale } from '#lib/i18n/index.ts';
 import { jaStrings, s } from './i18n.ts';
 
 /** Every placeholder filled with its own name, ‹name›: what a string asks for, read back from its output. */
@@ -13,7 +13,7 @@ describe('english i18n', () => {
     setLocale('ja');
     const ja = keys.map((k) => s(k, named));
     setLocale('en');
-    await vi.waitUntil(() => i18n.locale === 'en');
+    await loadEnglish(); // (the switch's load awaited, not polled: waitUntil's 1 s deadline races a loaded machine)
     const en = keys.map((k) => s(k, named));
     setLocale('ja');
     keys.forEach((k, i) => {

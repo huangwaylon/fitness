@@ -1,11 +1,10 @@
-// The money app's figures, pure folds over entries (contract/finance.ts FinEntry), ported from the shared-expense
-// app's balance.js. A deleted entry (`del`) counts in none of them. The balance is all time and counts settlements
-// (they're how it comes back to 0); every spend figure is expenses only (a settlement is money moving between the two,
-// not leaving the household: counted, it doubles what the expense already counted). Every share goes through finSplit,
-// so the two people's parts always add back to the amount.
+// The money app's figures, pure folds over entries (contract/finance.ts FinEntry; docs/finance.md "Balance math"). A
+// deleted entry counts in none; the balance is all time and counts settlements, every spend figure expenses only (a
+// settlement moves money between the two, it doesn't leave the household). Every share goes through finSplit.
 import { finNet, finSplit, type FinEntry } from '#lib/contract/finance.ts';
 import type { PersonId } from '#lib/types.ts';
 import { sumYen } from './money.ts';
+import { partnerOf } from '#lib/types.ts';
 import { isRecurringInstance, type FinDraft } from './recurring.ts';
 
 /** Newest first, for keys that sort as they date: the one comparator. */
@@ -28,11 +27,11 @@ export function balanceOf(entries: readonly FinEntry[]): Balance {
   return { net, debtor: net > 0 ? 'B' : 'A', creditor: net > 0 ? 'A' : 'B', amt: Math.abs(net) };
 }
 
-/** The money that left the household (yen): expenses only. */
+/** The money that left the household (yen): expenses only. @internal (exported for the tests) */
 export const totalSpend = (entries: readonly FinEntry[]): number => sumYen(expenses(entries).map((e) => e.amt));
 
 /** Spend per category, biggest first, ties by code point (never localeCompare: two phones would disagree). Expenses
- *  only; no category is '' (the UI names it). */
+ *  only; no category is '' (the UI names it). @internal (exported for the tests) */
 export function spendByCategory(entries: readonly FinEntry[]): { cat: string; amt: number }[] {
   const by = new Map<string, number[]>();
   for (const e of expenses(entries)) {
@@ -43,7 +42,8 @@ export function spendByCategory(entries: readonly FinEntry[]): { cat: string; am
   return [...by].map(([cat, list]) => ({ cat, amt: sumYen(list) })).sort((a, b) => b.amt - a.amt || descending(b.cat, a.cat));
 }
 
-/** What each person paid out of pocket (the cash flow, not the fair share). Expenses only. */
+/** What each person paid out of pocket (the cash flow, not the fair share). Expenses only.
+ *  @internal (exported for the tests) */
 export function spendByPerson(entries: readonly FinEntry[]): Record<PersonId, number> {
   const out = { A: 0, B: 0 };
   for (const e of expenses(entries)) out[e.payer] += e.amt;
@@ -51,13 +51,13 @@ export function spendByPerson(entries: readonly FinEntry[]): Record<PersonId, nu
 }
 
 /** Each person's share once every split is applied: the two add back to totalSpend exactly (a percentage per person
- *  would invent a yen on every odd split). Expenses only. */
+ *  would invent a yen on every odd split). Expenses only. @internal (exported for the tests) */
 export function shareByPerson(entries: readonly FinEntry[]): Record<PersonId, number> {
   const out = { A: 0, B: 0 };
   for (const e of expenses(entries)) {
     const { payerYen, otherYen } = finSplit(e.amt, e.ps);
     out[e.payer] += payerYen;
-    out[e.payer === 'A' ? 'B' : 'A'] += otherYen;
+    out[partnerOf(e.payer)] += otherYen;
   }
   return out;
 }
@@ -71,7 +71,7 @@ export function monthFigures(entries: readonly FinEntry[], month: string): { tot
   return { total: totalSpend(m), byCat: spendByCategory(m), paid: spendByPerson(m), share: shareByPerson(m) };
 }
 
-/** Every month with a live entry, newest first. */
+/** Every month with a live entry, newest first. @internal (exported for the tests) */
 export const monthsPresent = (entries: readonly FinEntry[]): string[] => [...new Set(live(entries).map((e) => e.d.slice(0, 7)))].sort(descending);
 
 /** The month to open on: the newest with data when `current` has none; null to stay (current has data, or nothing
@@ -92,7 +92,8 @@ export interface DayGroup {
   total: number;
 }
 
-/** Live entries by day, newest day first; a day's total its spend (settlements listed, not counted). */
+/** Live entries by day, newest day first; a day's total its spend (settlements listed, not counted).
+ *  @internal (exported for the tests) */
 export function groupByDate(entries: readonly FinEntry[]): DayGroup[] {
   const by = new Map<string, FinEntry[]>();
   for (const e of live(entries)) {

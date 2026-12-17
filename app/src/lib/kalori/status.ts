@@ -1,15 +1,16 @@
-// The Kalori scraper's status (docs/bots.md: ボット › 定期処理's メニューの更新 row, once its own tab): status.json on the `kalori-status` branch,
+// The Kalori scraper's status (docs/bots.md: ボット › 定期処理's メニューの更新 row): status.json on the `kalori-status` branch,
 // written by the scrape and merge workflows (the shape: their contract, `v: 1`; unknown fields and reason codes
 // tolerated), read raw from GitHub (public: no key), a failed read logged as kalori.fail; with the page's view helpers
 // so 定期処理's row (lib/jobs/status.ts, JobRow) stays thin. The verdict is the file's, but for 遅れ: the app's own clock says so too once the
 // scheduled run is a day overdue with no newer run (the workflows can't write a file when they never start).
-import { t } from '#lib/i18n/index.ts';
-import { formatNum } from '#lib/i18n/index.ts';
-import { isNum, isRec, isText } from '#lib/contract/guards.ts';
+import { formatNum, t } from '#lib/i18n/index.ts';
+import { isNum, isRec, isText, numOrNull } from '#lib/contract/guards.ts';
+import { DAY_MS } from '#lib/contract/tokyo.ts';
+import { repoLink, workflowUrl } from '#lib/contract/jobs.ts';
 import type { CardStrip, CellState, StripCell } from '#lib/strip.ts';
 import { fetchPublic, type PublicReply } from '#lib/bots/fetchPublic.ts';
 import type { BotTone, BotWord, Fact, VerdictView } from '#lib/bots/types.ts';
-import { shortDayAt, shortDay, durationOf, mdOf, timeOf, whenOf } from '#lib/i18n/when.ts';
+import { shortDayAt, shortDay, durationOf, mdOf, neverOr, whenOf } from '#lib/i18n/when.ts';
 import '#lib/i18n/kalori.ts';
 import '#lib/i18n/bots.ts';
 
@@ -55,9 +56,9 @@ export interface KaloriStatus {
 }
 
 /** The raw file (a fork or e2e passes its own). vite.config.ts's CSP allows the host. */
-const KALORI_STATUS_URL = 'https://raw.githubusercontent.com/huangwaylon/fitness/kalori-status/status.json';
+const KALORI_STATUS_URL = 'https://raw.githubusercontent.com/waymu/fitness/kalori-status/status.json';
 /** The workflow ⋯ opens. */
-const WORKFLOW = 'kalori-scrape.yml';
+const WORKFLOW = 'kalori-scrape';
 
 const VERDICTS: readonly Verdict[] = ['healthy', 'running', 'held', 'failing', 'late', 'none'];
 const RESULTS: readonly RunResult[] = ['published', 'held', 'failed', 'running', 'cancelled'];
@@ -71,23 +72,22 @@ export const REASONS = [
 ] as const;
 const HISTORY_MAX = 12;
 
-const num = (x: unknown): number | null => (isNum(x) ? x : null);
 /** A short text (a tag, a sha, a code), at most `max` characters. */
 const str = (x: unknown, max = 80): string | null => (isText(x, max) ? x : null);
-/** The repo's own pages only (a run, a release, a PR): another host, a scheme, a long string is dropped. */
-const REPO = 'https://github.com/huangwaylon/fitness/';
-const link = (x: unknown): string | null => (isText(x, 300) && x.startsWith(REPO) && !/[\s"'<>\\]/.test(x) ? x : null);
+/** The repo's own pages only (contract/jobs.ts repoLink: a run, a release, a PR; a link from before the rename read as
+ *  the new name's). */
+const link = (x: unknown): string | null => repoLink(x);
 /** A time the file can mean: 2020 on, at most 400 days ahead of the phone (none else: a 1e300 `next`). */
 const T_MIN = Date.UTC(2020, 0, 1);
-const AHEAD_MS = 400 * 86_400_000;
+const AHEAD_MS = 400 * DAY_MS;
 const ts = (x: unknown, now: number): number | null => (isNum(x) && x >= T_MIN && x <= now + AHEAD_MS ? x : null);
 const pick = <T extends string>(x: unknown, list: readonly T[]): T | null => (list.includes(x as T) ? (x as T) : null);
 
 function parseRun(x: unknown, now: number): Run | null {
-  if (!isRec(x) || num(x.id) === null || ts(x.startedAt, now) === null) return null;
+  if (!isRec(x) || numOrNull(x.id) === null || ts(x.startedAt, now) === null) return null;
   return {
-    id: x.id as number, url: link(x.url), event: str(x.event), round: num(x.round) ?? 1, result: pick(x.result, RESULTS) ?? 'failed',
-    startedAt: x.startedAt as number, endedAt: ts(x.endedAt, now), shardsDone: num(x.shardsDone) ?? 0, shardsTotal: num(x.shardsTotal) ?? 20
+    id: x.id as number, url: link(x.url), event: str(x.event), round: numOrNull(x.round) ?? 1, result: pick(x.result, RESULTS) ?? 'failed',
+    startedAt: x.startedAt as number, endedAt: ts(x.endedAt, now), shardsDone: numOrNull(x.shardsDone) ?? 0, shardsTotal: numOrNull(x.shardsTotal) ?? 20
   };
 }
 
@@ -95,7 +95,7 @@ const BAND_KEYS = ['added', 'gone', 'values', 'est', 'ended', 'renamed', 'items'
 function parseTripped(x: unknown): Tripped[] | null {
   if (!Array.isArray(x)) return null;
   return x.flatMap((r): Tripped[] => isRec(r) && typeof r.code === 'string' && (REASONS as readonly string[]).includes(r.code) && BAND_KEYS.includes(r.key as string)
-    ? [{ code: r.code, key: r.key as string, share: num(r.share), limit: num(r.limit) }] : []);
+    ? [{ code: r.code, key: r.key as string, share: numOrNull(r.share), limit: numOrNull(r.limit) }] : []);
 }
 
 function parseShares(x: unknown): Partial<Record<ShareKey, number>> {
@@ -107,8 +107,8 @@ function parseShares(x: unknown): Partial<Record<ShareKey, number>> {
 function parseWeek(x: unknown, now: number): Week | null {
   if (!isRec(x) || ts(x.t, now) === null) return null;
   return {
-    t: x.t as number, result: pick(x.result, WEEK_RESULTS) ?? 'none', tag: str(x.tag), added: num(x.added) ?? 0, gone: num(x.gone) ?? 0,
-    valuesChanged: num(x.valuesChanged) ?? 0, endedChanged: num(x.endedChanged) ?? 0, ms: num(x.ms), runUrl: link(x.runUrl)
+    t: x.t as number, result: pick(x.result, WEEK_RESULTS) ?? 'none', tag: str(x.tag), added: numOrNull(x.added) ?? 0, gone: numOrNull(x.gone) ?? 0,
+    valuesChanged: numOrNull(x.valuesChanged) ?? 0, endedChanged: numOrNull(x.endedChanged) ?? 0, ms: numOrNull(x.ms), runUrl: link(x.runUrl)
   };
 }
 
@@ -123,16 +123,16 @@ export function parseStatus(x: unknown, now = Date.now()): KaloriStatus | null {
     reasons: Array.isArray(x.reasons) ? [...new Set(x.reasons.filter((r): r is string => (REASONS as readonly string[]).includes(r as string)))] : [],
     run: parseRun(x.run, now),
     next: ts(x.next, now),
-    dataset: isRec(d) && str(d.tag) ? { tag: d.tag as string, date: typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : null, url: link(d.url), items: num(d.items), shops: num(d.shops), ended: num(d.ended) } : null,
+    dataset: isRec(d) && str(d.tag) ? { tag: d.tag as string, date: typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : null, url: link(d.url), items: numOrNull(d.items), shops: numOrNull(d.shops), ended: numOrNull(d.ended) } : null,
     diff: isRec(f)
       ? {
-          added: num(f.added) ?? 0, gone: num(f.gone) ?? 0, renamed: num(f.renamed) ?? 0, valuesChanged: num(f.valuesChanged) ?? 0, estChanged: num(f.estChanged) ?? 0,
-          endedChanged: num(f.endedChanged) ?? 0, itemsDelta: num(f.itemsDelta) ?? 0, shares: parseShares(f.shares), limits: parseShares(f.limits),
+          added: numOrNull(f.added) ?? 0, gone: numOrNull(f.gone) ?? 0, renamed: numOrNull(f.renamed) ?? 0, valuesChanged: numOrNull(f.valuesChanged) ?? 0, estChanged: numOrNull(f.estChanged) ?? 0,
+          endedChanged: numOrNull(f.endedChanged) ?? 0, itemsDelta: numOrNull(f.itemsDelta) ?? 0, shares: parseShares(f.shares), limits: parseShares(f.limits),
           tripped: parseTripped(f.tripped)
         }
       : null,
     coverage: isRec(c)
-      ? { complete: c.complete === true, fetched: num(c.fetched), discovered: num(c.discovered), shopsTracked: num(c.shopsTracked), noNutrition: num(c.noNutrition), failed: num(c.failed) }
+      ? { complete: c.complete === true, fetched: numOrNull(c.fetched), discovered: numOrNull(c.discovered), shopsTracked: numOrNull(c.shopsTracked), noNutrition: numOrNull(c.noNutrition), failed: numOrNull(c.failed) }
       : null,
     merge: isRec(m) ? { sha: str(m.sha), deploy: pick(m.deploy, DEPLOYS), pr: link(m.pr) } : null,
     alert: isRec(a) && str(a.text, 300) ? { text: a.text as string, since: ts(a.since, now), runUrl: link(a.runUrl), prUrl: link(a.prUrl) } : null,
@@ -149,13 +149,10 @@ export const fetchStatus = (signal?: AbortSignal, url = KALORI_STATUS_URL): Prom
   fetchPublic(url, 'kalori.fail', (x) => parseStatus(x), { signal, cache: 'no-cache' });
 
 // ---- Time, Tokyo's ----
-const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 /** 遅れ: the scheduled run this long overdue with no newer one. */
 const LATE_MS = DAY_MS;
 
-/** `4時間12分`; under an hour `38分`. */
-const duration = (ms: number): string => durationOf(ms, false);
 const pct = (f: number): string => `${(Math.round(f * 1000) / 10).toFixed(1)}%`;
 
 // ---- The page's view ----
@@ -171,7 +168,6 @@ const overdue = (s: KaloriStatus, now: number): boolean => s.next !== null && no
 
 const TONE: Record<Verdict, BotTone> = { healthy: 'good', running: 'busy', held: 'warn', late: 'warn', failing: 'bad', none: 'idle' };
 const WORD: Record<Verdict, BotWord> = { healthy: 'healthy', running: 'fetching', held: 'held', late: 'late', failing: 'failing', none: 'none' };
-
 
 const isBand = (r: string): boolean => r.startsWith('band_');
 /** The bands of the changes themselves (保留's 変更が多すぎる); the others (item and shop counts, drops): いつもと違う. */
@@ -245,7 +241,7 @@ const prLink = (s: KaloriStatus, now: number): string | null => (verdictOf(s, no
 export const menuLinks = (s: KaloriStatus, now: number): { id: 'run' | 'pr' | 'workflow'; href: string }[] => [
   ...(runLink(s, now) ? [{ id: 'run' as const, href: runLink(s, now)! }] : []),
   ...(prLink(s, now) ? [{ id: 'pr' as const, href: prLink(s, now)! }] : []),
-  { id: 'workflow', href: `${REPO}actions/workflows/${WORKFLOW}` }
+  { id: 'workflow', href: workflowUrl(WORKFLOW) }
 ];
 
 /** The card's edges (docs/bots.md): 次回 (the run's day) and the 成果 term (the accepted data's 品目 and 店; 不調:
@@ -254,7 +250,7 @@ export function edges(s: KaloriStatus, now: number): { next: string | null; outc
   const next = s.next === null ? null : mdOf(s.next);
   if (verdictOf(s, now) === 'failing') {
     const ok = s.history.findLast((w) => w.result === 'merged');
-    return { next, outcome: t('bots.strip.lastOk', { time: ok ? timeOf(ok.t, now) : t('bots.key.never') }) };
+    return { next, outcome: t('bots.strip.lastOk', { time: neverOr(ok?.t, now) }) };
   }
   const d = s.dataset;
   if (d?.items == null) return { next, outcome: null };
@@ -282,7 +278,7 @@ export function factRows(s: KaloriStatus, now: number): Fact[] {
     d ? { id: 'data', label: t('kalori.fact.data'), value: d.tag, ...(d.url ? { href: d.url } : {}) } : null,
     c ? { id: 'coverage', label: t('kalori.fact.coverage'), value: coverageText(c) } : null,
     run && !runLink(s, now) ? { id: 'run', label: t('kalori.fact.run'), value: `#${run.id}`, ...(run.url ? { href: run.url } : {}) } : null,
-    run ? { id: 'took', label: t('kalori.fact.took'), value: duration((run.endedAt ?? now) - run.startedAt) } : null,
+    run ? { id: 'took', label: t('kalori.fact.took'), value: durationOf((run.endedAt ?? now) - run.startedAt, false) } : null,
     run ? { id: 'rounds', label: t('kalori.fact.rounds'), value: t('kalori.roundsN', { n: run.round }) } : null,
     rates.length && !held ? { id: 'rate', label: t('kalori.fact.rate'), value: rates.join(', ') } : null,
     m?.pr && !held ? { id: 'pr', label: t('kalori.fact.pr'), value: `#${m.pr.match(/\/pull\/(\d+)/)?.[1] ?? 'PR'}`, href: m.pr } : null,
@@ -291,7 +287,7 @@ export function factRows(s: KaloriStatus, now: number): Fact[] {
   return rows.filter((r): r is Fact => r !== null);
 }
 
-/** 最新の更新's bar: added leaf, 値の変更 yuzu, 終了 hatched, 削除 sunk; its one line for VoiceOver. */
+/** 最新の更新's bar: added leaf, 値の変更 yuzu, 終了 hatched, 削除 sunk; its one line (the picture's name). */
 export function changeParts(d: Diff): { parts: { id: string; tone: 'leaf' | 'yuzu' | 'hatch' | 'sunk'; label: string; n: number }[]; summary: string } {
   const parts = [
     { id: 'added', tone: 'leaf' as const, label: t('kalori.change.added'), n: d.added },
@@ -311,13 +307,13 @@ const CELL: Record<WeekResult, CellState> = { merged: 'ok', held: 'warn', failed
 /** A run's part of its cell's line: 「11/14（土）· 公開 · 追加12 値38 終了3 · 4時間12分」. */
 function weekText(w: Week): string {
   const counts = w.result === 'none' ? [] : [t('kalori.strip.counts', { a: formatNum(w.added), v: formatNum(w.valuesChanged), e: formatNum(w.endedChanged) })];
-  return t('kalori.fmt.lead', { day: shortDayAt(w.t), rest: [t(`kalori.strip.${w.result}`), ...counts, ...(w.ms ? [duration(w.ms)] : [])].join(' · ') });
+  return t('kalori.fmt.lead', { day: shortDayAt(w.t), rest: [t(`kalori.strip.${w.result}`), ...counts, ...(w.ms ? [durationOf(w.ms, false)] : [])].join(' · ') });
 }
 
 /** The last 8 weeks, oldest first, a cell each, around the Wednesday run (`next`, stepped a week at a time until the
  *  newest cell holds `now`): green 公開, yellow capped 保留, coral hatched 失敗, a low tick no run (each week's newest
  *  run decides it; all of them are named in its line). Ticks every other week (the run's day), 前回 (the newest run's
- *  week, its day), the states' words, VoiceOver's line 「直近8週：公開7回、保留1回、失敗0回」; no run ever kept:
+ *  week, its day), the states' words, its line (the slider's name) 「直近8週：公開7回、保留1回、失敗0回」; no run ever kept:
  *  「最初の更新は11/19ごろ」 in its place. */
 export function weekStrip(s: KaloriStatus, now: number): Omit<CardStrip, 'next' | 'outcome'> {
   // the first week's end past now, on the run's weekly grid (arithmetic: never a loop over the file's numbers)
@@ -339,7 +335,7 @@ export function weekStrip(s: KaloriStatus, now: number): Omit<CardStrip, 'next' 
   const i = h ? cells.findIndex((c) => h.t >= c.start && h.t < c.end) : -1;
   return {
     cells, ticks, last: i < 0 ? null : { i, label: mdOf(h!.t) }, summary: t('kalori.strip.summary', n),
-    words: { ok: t('kalori.strip.legend.ok'), warn: t('kalori.strip.legend.avail'), fail: t('kalori.strip.legend.fail') },
+    words: { ok: t('kalori.strip.legend.ok'), warn: t('kalori.strip.legend.held'), fail: t('kalori.strip.legend.fail') },
     empty: s.history.length ? null : { text: t('kalori.strip.first', { time: s.next === null ? t('kalori.unknown') : mdOf(s.next) }) }
   };
 }

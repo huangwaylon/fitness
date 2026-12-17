@@ -1,10 +1,9 @@
 <script lang="ts">
   // The speech test (docs/speech-test.md): read a sentence (or say anything), the relay's Whisper writes it down, and
-  // the page shows what was heard, each word matched, and each step's time. ‹ goes back to English Study (its ⚙ opens it).
+  // the page shows what was heard, each word matched, and each step's time. 「‹ 英語」 goes back to English Study's ⚙ (its
+  // row opens this page; ui-state/leave.ts: history.back() when entered from the island, no stray entry).
   import { onDestroy, onMount } from 'svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { english } from '#lib/english/open.svelte.ts';
   import { log } from '#lib/sync/log.ts';
   import { getKey } from '#lib/sync/storage.ts';
@@ -14,7 +13,12 @@
   import { missText, s as say } from '#lib/speech/i18n.ts';
   import Icon from '#lib/components/ui/Icon.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
+  import NavButton from '#lib/components/ui/NavButton.svelte';
+  import { leave } from '#lib/ui-state/leave.ts';
+  import { t } from '#lib/i18n/index.ts';
   import { audioState, micFocus } from '#lib/sound/sound.svelte.ts';
+  import { median } from '#lib/math.ts';
+  import { isStandalone } from '#lib/standalone.ts';
 
   type Done = { k: number; asked: string; heard: Extract<Heard, { ok: true }>; match: ReturnType<typeof matchOf> | null };
   let k = $state(0);
@@ -29,9 +33,9 @@
   // what the log says about the phone's mic (docs/speech-test.md "What's logged"): the home-screen app or Safari, the
   // island's audio context and audio session as the page opened (WebKit refuses the mic under 'ambient'), the mic's
   // permission as the Permissions API says
-  type AudioSessionNav = Navigator & { audioSession?: { type: string }; standalone?: boolean };
+  type AudioSessionNav = Navigator & { audioSession?: { type: string } };
   const nav = navigator as AudioSessionNav;
-  const pwa = matchMedia('(display-mode: standalone)').matches || !!nav.standalone;
+  const pwa = isStandalone();
   let opened = { ctx: 'none', sess: 'none' };
   onMount(() => {
     const ctx = audioState();
@@ -48,10 +52,9 @@
     }
   };
   const env = () => ({ pwa, md: !!navigator.mediaDevices, ...opened, sessNow: nav.audioSession?.type ?? 'none' });
-  const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : 0);
   const summary = $derived.by(() => {
     const read = takes.filter((t) => t.match);
-    return { n: takes.length, tot: median(takes.map((t) => t.heard.totMs)), match: median(read.map((t) => t.match!.score)) };
+    return { n: takes.length, tot: median(takes.map((t) => t.heard.totMs)) || 0, match: median(read.map((t) => t.match!.score)) || 0 };
   });
 
   async function tap() {
@@ -84,11 +87,11 @@
     log('speech.test', { ...times, ok: true, lvl, ...cap, ...(match ? { match: Math.round(match.score * 100) } : {}) });
   }
 
-  function leave() {
-    // (back to English Study's home: its ⚙ row opens this page, ?from=en)
+  function out() {
+    // (back to English Study's ⚙: its row opens this page, ?from=en)
     const q = new URLSearchParams(location.search);
     q.delete('from');
-    void goto(`${resolve('/')}${q.size ? `?${q}` : ''}`).then(() => english.show());
+    leave({ query: q.toString(), restore: () => english.show('settings') });
   }
   const step = (d: number) => {
     if (rec.phase !== 'idle') return;
@@ -98,7 +101,8 @@
 </script>
 
 <div class="screen kit" data-speech>
-  <div class="top"><NavBar pad title={say('title')} onback={leave} /></div>
+  <div class="top"><NavBar pad title={say('title')} lead={pill} /></div>
+  {#snippet pill()}<NavButton kind="back" text={t('panel.english')} to={t('panel.english')} data-speech-back onclick={out} />{/snippet}
 
   <main class="body">
     {#if !paired}
@@ -107,9 +111,9 @@
 
     <section class="card pad ask">
       <div class="nav">
-        <button type="button" class="btn small paper arrow" aria-label={say('prev')} data-sfx="tick" onclick={() => step(-1)} aria-disabled={rec.phase !== 'idle'}><Icon name="back" /></button>
+        <button type="button" class="disc" aria-label={say('prev')} data-sfx="tick" onclick={() => step(-1)} aria-disabled={rec.phase !== 'idle'}><Icon name="back" size={20} /></button>
         <span class="count" data-speech-at={free ? 'free' : k}>{free ? say('free') : `${k + 1} / ${SENTENCES.length}`}</span>
-        <button type="button" class="btn small paper arrow" aria-label={say('next')} data-sfx="tick" onclick={() => step(1)} aria-disabled={rec.phase !== 'idle'}><Icon name="chevron-right" /></button>
+        <button type="button" class="disc" aria-label={say('next')} data-sfx="tick" onclick={() => step(1)} aria-disabled={rec.phase !== 'idle'}><Icon name="chevron-right" size={20} /></button>
       </div>
       {#if free}
         <p class="en">{say('freeAsk')}</p>
@@ -158,7 +162,6 @@
   .top { padding: 0 calc(var(--side) - 6px); }
   .body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px calc(var(--side) + var(--safe-right)) var(--pad-foot) calc(var(--side) + var(--safe-left)); }
   .nav { display: flex; align-items: center; justify-content: space-between; }
-  .nav .arrow { width: 44px; padding: 0; margin: 0; }
   .count { font: 600 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); }
   .en { margin: 6px 0 2px; font: 700 var(--fs-talk)/1.35 var(--font-body); text-align: center; text-wrap: pretty; }
   .ja { margin: 0; text-align: center; font-size: var(--fs-s); color: var(--text-soft); }

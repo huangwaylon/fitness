@@ -11,6 +11,7 @@
 //   (the shared stages: K.K., the stereos, stage.svelte.ts request / hush; the player plays the one where I am)
 //   eventJingle(['turkey-cooking-start', …])             // a cut-in of my own (events.ts CutInId: Franklin's)
 //   setPlace('shop') · setPlace(null)                     // a building's room plays its own track (places.ts)
+import { once } from '#lib/once.ts';
 import type { SoundId } from './ids.ts';
 import type { Weather } from './hourly.ts';
 import type { CutInId } from './events.ts';
@@ -42,22 +43,21 @@ export const floor = { video: false, mic: false, place: null as PlaceId | null, 
 
 type Player = typeof import('./player.svelte.ts');
 let player: Player | null = null;
-let loading: Promise<Player> | null = null;
 /** startSound's options while started (the player starts with them once loaded), and the player's cleanup. */
 let started: { muffled: () => boolean; launched?: Promise<void> } | null = null;
 let stopPlayer: (() => void) | null = null;
 /** しずえ's announcement asked for before the player loaded (its time). */
 let announceAt = 0;
 
-function load(): Promise<Player> {
-  return (loading ??= import('./player.svelte.ts').then((p) => {
-    player = p;
-    if (announceAt) p.heldAnnounce(announceAt);
-    if (started) stopPlayer = p.startSound(started);
-    p.refocus();
-    return p;
-  }));
-}
+/** The player's chunk, once (a failed load, offline before it was cached or a lost chunk, is tried again at the next
+ *  gesture: once.ts). */
+const load = once(() => import('./player.svelte.ts').then((p) => {
+  player = p;
+  if (announceAt) p.heldAnnounce(announceAt);
+  if (started) stopPlayer = p.startSound(started);
+  p.refocus();
+  return p;
+}));
 
 /** A tap anywhere (capture, from the launch): the player's unlock, or (sound off) its load, so a setting turned on later
  *  finds it here and its tap unlocks. */
@@ -121,12 +121,17 @@ export const musicNow = (): { key: string | null; pos: number | null; sched: num
  *  the opening theme before the hour's track (NH's title screen). Before the player is here (a setting turned on
  *  before any tap): kept, and played once it loads. */
 export function setSound(patch: Partial<SoundSettings>): void {
-  if (player) return player.setSound(patch);
+  const prev = takeSettings(patch);
+  if (player) player.settingsChanged(prev);
+  else if (!silent(sound.settings)) void load().then((p) => p.settingsChanged(prev));
+}
+/** `patch` over the settings, kept on the phone; the settings before. (Exported for cutIns.test: the player's
+ *  settingsChanged told at once, without setSound's load of the player in between.) */
+export function takeSettings(patch: Partial<SoundSettings>): SoundSettings {
   const prev = sound.settings;
-  const next = sanitize({ ...prev, ...patch });
-  sound.settings = next;
-  saveSound(localKV(), next);
-  if (!silent(next)) void load().then((p) => p.settingsChanged(prev));
+  sound.settings = sanitize({ ...prev, ...patch });
+  saveSound(localKV(), sound.settings);
+  return prev;
 }
 
 /** The scene is covered (world cues wait; cues.ts). */

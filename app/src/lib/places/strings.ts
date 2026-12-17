@@ -1,11 +1,10 @@
 // 保存した場所's chrome strings and formats (docs/places.md): pairs beside the data like トレイル's (its own chunk, not
 // the island's catalogs), normal Japanese with kanji as every sheet. The hours line and the sync's age said here.
 import type { Locale } from '#lib/i18n/index.ts';
+import type { Pair } from '#lib/i18n/pair.ts';
 import type { HoursNow } from './hours.ts';
 import { hm } from './hours.ts';
 import type { Sort } from './search.ts';
-
-type L = { ja: string; en: string };
 
 export const S = {
   title: { ja: '保存した場所', en: 'Saved places' },
@@ -13,8 +12,6 @@ export const S = {
   loading: { ja: '読み込み中…', en: 'Loading…' },
   mapOffline: { ja: '地図はオフラインです（場所のみ表示）', en: 'Map offline (places only)' },
   offline: { ja: 'オフライン', en: 'Offline' },
-  firstOffline: { ja: 'オフラインのため読み込めませんでした', en: "Couldn't load: you're offline" },
-  failed: { ja: '読み込めませんでした', en: "Couldn't load" },
   none: { ja: '見つかりませんでした', en: 'Nothing found' },
   inView: { ja: 'この範囲', en: 'In view' },
   noneInView: { ja: 'この範囲に保存した場所はありません', en: 'No saved places in this area' },
@@ -40,7 +37,6 @@ export const S = {
   copy: { ja: 'コピー', en: 'Copy' },
   copied: { ja: '住所をコピーしました', en: 'Address copied' },
   web: { ja: 'ウェブサイト', en: 'Website' },
-  tel: { ja: '電話', en: 'Call' },
   photos: { ja: '写真：Googleマップ', en: 'Photos: Google Maps' },
   noteHint: { ja: 'メモはGoogleマップで編集', en: 'Edit notes in Google Maps' },
   added: { ja: '保存日', en: 'Saved' },
@@ -48,9 +44,9 @@ export const S = {
   dayOff: { ja: '定休日', en: 'Closed' },
   layer: { ja: '保存した場所', en: 'Saved places' },
   close: { ja: '閉じる', en: 'Close' }
-} as const satisfies Record<string, L>;
+} as const satisfies Record<string, Pair>;
 
-export const SORT_LABEL: Record<Sort, L> = {
+export const SORT_LABEL: Record<Sort, Pair> = {
   near: { ja: '近い順', en: 'Nearest' },
   new: { ja: '保存が新しい順', en: 'Newest saved' },
   rate: { ja: '評価順', en: 'Top rated' }
@@ -85,7 +81,7 @@ export const SF = {
   note: { ja: 'メモ：', en: 'Note: ' },
   desc: { ja: '説明：', en: 'About: ' },
   rating: { ja: '評価{r}、{n}件', en: 'Rated {r}, {n} reviews' }
-} as const satisfies Record<string, L>;
+} as const satisfies Record<string, Pair>;
 
 const WD_JA = '日月火水木金土', WD_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const weekday = (d: number, L: Locale): string => (L === 'ja' ? `${WD_JA[d]}曜` : WD_EN[d]);
@@ -128,6 +124,11 @@ export function photosOf(name: string, L: Locale): string {
 export function photoOf(name: string, i: number, n: number, L: Locale): string {
   return L === 'ja' ? `${name}の写真 ${i + 1}/${n}` : `${name}, photo ${i + 1} of ${n}`;
 }
+
+/** The meta line's sync: '同期 2時間前' / 'Synced 2 h ago'. */
+export const synced = (ms: number, now: number, L: Locale): string => (L === 'ja' ? `同期 ${ago(ms, now, L)}` : `Synced ${ago(ms, now, L)}`);
+/** A count of places: '3,412件' / '3,412'. */
+export const count = (n: string, L: Locale): string => (L === 'ja' ? `${n}件` : n);
 
 /** The sync's age: 'たった今', '5分前', '2時間前', '2日前'. */
 export function ago(ms: number, now: number, L: Locale): string {

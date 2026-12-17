@@ -9,11 +9,11 @@
 //   after one still under way), so the 14 days outlive the page of runs read.
 // - Logged: nothing (a refresh's failure is the copy's `err`, shown on the page).
 // - `usage`: the account's Cloudflare free-tier use (cfUsage.ts), joined to the answer, not kept.
-import { localDateAt } from '../../app/src/lib/contract/tokyo.ts';
+import { DAY_MS, localDateAt } from '../../app/src/lib/contract/tokyo.ts';
 import { DAYS_KEPT, JOBS, RUNS_KEPT, WORKFLOWS, type JobAlert, type JobDay, type JobId, type JobRow, type JobRun, type JobsStatus, type RunBy, type RunSt, type Usage } from '../../app/src/lib/contract/jobs.ts';
-import { bearerOf, corsOf } from './auth.ts';
+import { keyedRoute, type KeyedEnv } from './auth.ts';
+import { ghFetch } from './gh.ts';
 import { isNum, isRec } from '../../app/src/lib/contract/guards.ts';
-import type { Who } from '../../app/src/lib/contract/api.ts';
 
 /** A job's history: its last runs (newest first) and its days' [ok, fail]. */
 export interface Ring { r: JobRun[]; d: JobDay[] }
@@ -35,9 +35,6 @@ export const KEY = { tick: 'jobs|tick', nightly: 'jobs|nightly', backup: 'jobs|b
 /** A read finds the copy stale after this (then refreshes it); the cron's tick after EXT_CRON_MS. */
 export const EXT_STALE_MS = 5 * 60_000;
 export const EXT_CRON_MS = 4 * 60_000;
-const REPO = 'huangwaylon/fitness';
-const API = `https://api.github.com/repos/${REPO}`;
-const UA = 'island-fund-relay (huangwaylon/fitness relay)';
 /** The labels (and a title prefix) of the alert issues the workflows open. */
 const ALERT_LABELS = ['alert', 'its-alert', 'gym-alert', 'flake'];
 const OPS_TITLE = /^ops:/i;
@@ -46,7 +43,12 @@ const PER_PAGE = 30;
 /** its-bot dispatches at :15 and :45 (its/worker/src/dispatch.ts dueHealth): a slot's dispatch is created in its first minutes. */
 const SLOT_MS = 30 * 60_000, SLOT_OFF_MS = 15 * 60_000, DISPATCH_WINDOW_MS = 5 * 60_000;
 const DISPATCHED: readonly JobId[] = ['health', 'its-health', 'places-pull'];
-const DAY_MS = 86_400_000;
+/** A run under way this long is stuck, not running: a hosted job ends by 6 h. (GitHub once left e2e-flake-hunt's dispatch
+ *  queued, no job started: it held that workflow's days for 36 h and more.) */
+const STUCK_MS = 6 * 60 * 60_000;
+/** A run's states before it started (GitHub's): only such a run, past STUCK_MS, is stuck; one in progress always holds the
+ *  count (a long one, kalori-scrape's shards, may run past 6 h). */
+const NOT_STARTED = new Set(['queued', 'waiting', 'pending', 'requested']);
 
 const counted = (st: RunSt): [number, number] => (st === 'ok' ? [1, 0] : st === 'fail' || st === 'warn' ? [0, 1] : [0, 0]);
 
@@ -112,9 +114,10 @@ export function wfRow(old: (Ring & { seen?: number }) | undefined, all: readonly
   const page = all.filter((g) => g.conclusion !== 'skipped');
   const runs = page.map(ghRun);
   let d = old?.d ?? [], seen = old?.seen;
-  // (oldest first; none past one still under way: it is counted once it ends)
+  // (oldest first; none past one still under way: it is counted once it ends. One never started past STUCK_MS, GitHub's
+  // stuck queued run, no longer holds the count: its outcome, if it ever ends, goes uncounted)
   const asc = page.map((g, i) => ({ g, r: runs[i] })).sort((a, b) => a.g.id - b.g.id);
-  const open = asc.find((x) => x.r.st === 'run')?.g.id ?? Infinity;
+  const open = asc.find((x) => x.r.st === 'run' && !(NOT_STARTED.has(x.g.status) && now - x.r.t >= STUCK_MS))?.g.id ?? Infinity;
   for (const { g, r } of asc) {
     if (g.id >= open) break;
     if (seen !== undefined && g.id <= seen) continue;
@@ -204,9 +207,7 @@ export interface ExtDeps {
   gym?: () => Promise<Response>;
 }
 
-const ghGet = (d: ExtDeps, path: string) => d.fetch(`${API}${path}`, {
-  headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${d.token}`, 'User-Agent': UA, 'X-GitHub-Api-Version': '2022-11-28' }
-});
+const ghGet = (d: ExtDeps, path: string) => ghFetch(d.fetch, d.token!, path);
 
 /** The copy read again: each workflow's runs, the dispatches, the alerts, the gym's checks. A part that fails keeps its
  *  old rows; the first failure's code is `err` (`no_token`, `gh_<status>`, `gh_fetch`, `gym_<status>`). Never throws. */
@@ -267,20 +268,16 @@ export function jobsStatus(s: { tick?: TickRings; nightly?: Ring; backup?: Ring;
 /** `GET /jobs`: a person's key (the guest's too), CORS for the app's origin; the record's answer with the account's
  *  Cloudflare free-tier use (`usage`: cfUsage.ts, read beside it, never from an object) added, the record failing
  *  too (503 `unavailable` with `usage`). */
-export async function jobsRoute(req: Request, env: { allowed: string; roleOf(key: string): Who | null; read(): Promise<string>; usage?: () => Promise<Usage> }): Promise<Response> {
-  const cors = corsOf(req.headers.get('Origin'), env.allowed);
-  if (!cors) return new Response('forbidden', { status: 403 });
-  const base = { ...cors, 'Cache-Control': 'private, no-store' };
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...base, 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Allow-Headers': 'Authorization, X-Request-Id', 'Access-Control-Max-Age': '86400' } });
-  if (req.method !== 'GET') return new Response('method not allowed', { status: 405, headers: { ...base, Allow: 'GET' } });
-  const json = (body: unknown, status = 200) => Response.json(body, { status, headers: base });
-  if (!env.roleOf(bearerOf(req))) return json({ ok: false, error: 'unauthorized' }, 401);
+export async function jobsRoute(req: Request, env: KeyedEnv & { read(): Promise<string>; usage?: () => Promise<Usage> }): Promise<Response> {
+  const k = keyedRoute(req, env, { method: 'GET', allow: 'Authorization, X-Request-Id', cache: 'private, no-store' });
+  if (k instanceof Response) return k;
+  const { json } = k;
   const usage = env.usage?.().catch(() => null) ?? Promise.resolve(null);
   try {
     const body = await env.read(), u = await usage;
     // (the record's answer is one JSON object: the usage joins it as its last key)
     const out = u && body.endsWith('}') ? `${body.slice(0, -1)},"usage":${JSON.stringify(u)}}` : body;
-    return new Response(out, { headers: { ...base, 'Content-Type': 'application/json' } });
+    return json(out);
   } catch {
     // (the record unreadable, its objects over a limit most likely: the usage still says which)
     const u = await usage;

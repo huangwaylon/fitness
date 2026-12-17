@@ -2,12 +2,13 @@
 // queue, fetch rows `since` the last seen server time), with undo windows.
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { movesWallet, type EventRow, type EventType } from '#lib/contract/api.ts';
+import { FIN_STALE, type EventRow, type EventType } from '#lib/contract/api.ts';
+import { isFinType } from '#lib/contract/finSlot.ts';
 import { t } from '#lib/i18n/index.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
-import { getKey, getStoredMe, onStorageProblem, type StorageProblem } from '#lib/sync/storage.ts';
+import { getKey, getStoredMe, onStorageProblem } from '#lib/sync/storage.ts';
 import { ackedEvents, enqueue, enqueueAll, flush, holdEvent, keepAcked, nextRetryAt, queued, releaseHeld, replaceHeld, retryNow, unpark, unqueue, type FlushResult, type QueuedEvent } from '#lib/sync/queue.ts';
-import { addOwnRows, addWallets, addLedgers, addField, dropWallets, loadCache, refreshSnapshot, type SnapshotCache } from '#lib/sync/cache.ts';
+import { addOwnRows, addLedgers, addField, loadCache, refreshSnapshot, type SnapshotCache } from '#lib/sync/cache.ts';
 import { keyFromHash } from '#lib/sync/pairing.ts';
 import { LIVE_URL, liveRelay, type Live, type SheetChange } from '#lib/sync/live.ts';
 import type { RecordMark } from '#lib/contract/live-protocol.ts';
@@ -17,6 +18,7 @@ import { world } from './world.svelte.ts';
 import { HOLD_MAX_MS, type Backend, type Host, type SendOptions, type SendResult } from './backend.ts';
 import { persistOnce, storageDaily } from '#lib/sync/persist.ts';
 import { quiet } from '#lib/quiet.ts';
+import { onHidden } from '#lib/onReturn.ts';
 
 /** Background refreshes (app becoming visible) at most this often. */
 const REFRESH_FLOOR_MS = 30_000;
@@ -26,7 +28,7 @@ const KICK_FLOOR_MS = 30_000;
 /** After acked writes the record stored no row for (a duplicate), re-read so server rows replace the optimistic ones. */
 const RECONCILE_MS = 1500;
 /** A send within this of the last flush's start waits for one trailing flush, which takes everything gathered meanwhile
- *  (review 5: an editor burst went as one request per op, past the record's 120 a minute for a person, then backed off
+ *  (an editor burst went as one request per op, past the record's 120 a minute for a person, then backed off
  *  `busy`). The first send after a quiet spell goes at once. */
 const SEND_PACE_MS = 600;
 /** Sheet changes arriving together (a burst of pushes) make one refresh. */
@@ -38,11 +40,11 @@ const MINE_WAIT_MS = 30_000;
 const MINE_MAX_MS = 120_000;
 /** A partner's change of only what the island doesn't draw (the relay's `calm`: a meal, a listen row, a packing list, the
  *  wedding board) while the socket is up: one trailing fetch this long after the last, at most CALM_MAX_MS after the
- *  first (a meal logged every ~5 s was 12 fetches in 80 s; r3 L9). The island's own (a catch, the farm) at once. */
+ *  first (a meal logged every ~5 s was 12 fetches in 80 s). The island's own (a catch, the farm) at once. */
 const CALM_WAIT_MS = 10_000;
 const CALM_MAX_MS = 30_000;
 /** A failed fetch while the socket is up (a push's or a welcome's: the change it would bring waits otherwise for the
- *  next push, show or `online`; review 11-13 B1) is tried again after these, the last repeated while it keeps failing
+ *  next push, show or `online`) is tried again after these, the last repeated while it keeps failing
  *  and the socket stays up; a fetch that works starts over. */
 const FAIL_RETRY_MS = [10_000, 30_000, 60_000] as const;
 /** How long opening waits for the relay's welcome (its `rec`) before fetching anyway. */
@@ -52,6 +54,10 @@ const CURRENT_MAX_MS = 15 * 60_000;
 
 /** A record mark's identity. */
 const markOf = (r: RecordMark): string => `${r.rev}|${r.at}`;
+
+/** The words for refused お金 ops (given them: a stale edit's own word), in お金's own language: set by the island's お金 (components/finance/island.svelte.ts)
+ *  when it loads; until then (or with any other op refused alongside), the island's. */
+export const finRefused: { say: ((evs: readonly { detail?: string }[]) => string) | null } = { say: null };
 
 export class LiveBackend implements Backend {
   #host: Host;
@@ -71,15 +77,13 @@ export class LiveBackend implements Backend {
   /** When the last flush started (SEND_PACE_MS), and the trailing flush armed meanwhile. */
   #flushedAt = -Infinity;
   #paceTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The relay socket (docs/backend.md#push): the record's changes in, `saved` nudges out. */
+  /** The relay socket (docs/backend.md#push): the record's changes in. */
   #live: Live | null = null;
-  /** The record's push (`changed`) reached this phone this session, so it covers events too: no `saved` nudges. */
-  #pushWorks = false;
   #started = false;
   /** The first refresh of this session (the app opening) has run. */
   #opened = false;
   /** Storage problems already shown this session. */
-  #told = new Set<StorageProblem>();
+  #told = new Set<string>();
   /** A fetch of the record is under way (#fetch); a welcome meanwhile is looked at again once it's done. */
   #fetching = false;
   #recheck = false;
@@ -121,10 +125,9 @@ export class LiveBackend implements Backend {
       void this.refresh({ background: !this.#host.offline });
     });
     // hidden (the phone locked, another app) or left: the day rows still held go now, in a request that outlives the page
-    addEventListener('pagehide', () => this.#hidden());
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.#hidden());
+    onHidden(() => this.#hidden());
     // The relay: while the app is on screen, a change to the record (the partner's tap, a Shortcut's upload) is fetched
-    // at once instead of on the next open. Polling stays as it was, so a relay outage only loses the immediacy.
+    // at once instead of on the next show. The fetches on launch, show and `online` stay, so a relay outage only loses the immediacy.
     if (LIVE_URL) {
       this.#live = liveRelay();
       this.#live.onChange((c) => this.#sheetChanged(c));
@@ -135,7 +138,7 @@ export class LiveBackend implements Backend {
         if (s.connected && !up) {
           this.#kick();
           // the pill says offline (a fetch or a send failed) and the network is back without an `online` (iOS skips it
-          // after a suspend): fetch now, which clears it once it works; it stayed till the next show (review 11-24 R3)
+          // after a suspend): fetch now, which clears it once it works; it stayed till the next show
           if (this.#host.offline && this.#opened && !this.#fetching) void this.refresh({});
           else this.#welcomed();
         }
@@ -146,10 +149,13 @@ export class LiveBackend implements Backend {
       this.#live.start();
     }
     // Full storage or private mode: the app works from memory, but say so once.
-    onStorageProblem((p) => {
+    onStorageProblem((p, store) => {
+      // (logged once per store and kind: an IndexedDB quota isn't localStorage's; said once per kind)
+      if (this.#told.has(`${store}:${p}`)) return;
+      this.#told.add(`${store}:${p}`);
+      log('storage.fail', { store, kind: p }, 2);
       if (this.#told.has(p)) return;
       this.#told.add(p);
-      log('storage.fail', { store: 'ls', kind: p }, 2);
       toasts.show(t(p === 'full' ? 'state.storageFull' : 'state.storageUnavailable'), 8000, { reaction: 'sheepishness' });
     });
   }
@@ -159,8 +165,8 @@ export class LiveBackend implements Backend {
     if (!getKey() || keyFromHash(location.hash)) {
       // Not paired yet, or opened from a `#key=…` link: the pair page takes it from here (and keeps the hash).
       h.status = 'ready';
-      // replaceState: the `/#key=…` entry must not stay in back/forward history
-      await goto(resolve('/pair') + (keyFromHash(location.hash) ? location.hash : ''), { replaceState: true });
+      // replace: the `/#key=…` entry must not stay in back/forward history
+      await goto(resolve('/pair') + (keyFromHash(location.hash) ? location.hash : ''), { replace: true });
       return;
     }
     this.#start();
@@ -234,7 +240,8 @@ export class LiveBackend implements Backend {
       h.status = 'ready';
       log('auth.lost', { from: 'refresh' }, 2);
       persistLog();
-      await goto(resolve('/pair'));
+      // (replacing this page: back never returns to an island that can't load without its key)
+      await goto(resolve('/pair'), { replace: true });
       return;
     }
     // offline is the phone's (a train, a lift): info; anything else a warning
@@ -261,16 +268,16 @@ export class LiveBackend implements Backend {
     this.#opened = false;
     keepAcked([]);
     this.#lastFetch = 0;
-    this.#pushWorks = false;
     this.#fetchedFor = '';
-    if (this.#mineTimer) clearTimeout(this.#mineTimer);
-    if (this.#failTimer) clearTimeout(this.#failTimer);
-    this.#mineTimer = this.#failTimer = null;
+    for (const t of [this.#mineTimer, this.#failTimer, this.#pushTimer, this.#reconcileTimer, this.#paceTimer, this.#retryTimer]) if (t) clearTimeout(t);
+    this.#mineTimer = this.#failTimer = this.#pushTimer = this.#reconcileTimer = this.#paceTimer = this.#retryTimer = null;
     this.#fails = 0;
-    // paired as someone else: the socket speaks for the old key
+    // paired as someone else: the socket speaks for the old key, and the shared world for the old person (its rows,
+    // claims and `who` stamped as them; attach clears the day when `me` changes)
     if (this.#live) {
       this.#live.stop();
       this.#live.start();
+      world.attach(this.#live, getStoredMe());
     }
   }
 
@@ -281,8 +288,9 @@ export class LiveBackend implements Backend {
    * is a partner's run of calm ones (CALM_WAIT_MS). A relay from before `sid`: all of mine skipped, as then.
    */
   #sheetChanged(c: SheetChange): void {
-    if (c.at) this.#pushWorks = true;
-    else if (this.#pushWorks) return; // a nudge, and the push already brings events
+    // (a `saved` nudge from an older phone: the relay's own push, `changed` with its `at`, brings every write of the
+    // record to every socket, the writer's too, so nudges are neither sent nor heeded)
+    if (!c.at) return;
     const cache = this.#cache;
     const mine = !!c.at && !!cache && c.who === cache.me && c.what === 'event';
     if (mine && (!c.sid || c.sid === sessionId())) return;
@@ -368,7 +376,7 @@ export class LiveBackend implements Backend {
    */
   send(type: EventType, data: Record<string, unknown>, opts: SendOptions): SendResult {
     const holdMs = opts.holdMs ?? 0;
-    const ev = enqueue(type, data, Date.now(), holdMs, opts.group);
+    const ev = enqueue(type, data, Date.now(), holdMs, opts.group, opts.base);
     this.#host.changed();
     this.#paced();
     if (holdMs <= 0) return { ok: true };
@@ -411,7 +419,32 @@ export class LiveBackend implements Backend {
     }, wait);
   }
 
-  async #flush(reconcile: boolean): Promise<void> {
+  /** The flush under way (its outcome shown too: #flushed), and the one trailing flush asked for meanwhile (whatever
+   *  came since goes in it; every caller meanwhile waits for it), with whether any of them reconciles. Overlapping
+   *  callers each ran #flushed on the one shared result: its toasts, ledgers and rows twice. */
+  #flushing: Promise<void> | null = null;
+  #trailing: Promise<void> | null = null;
+  #trailReconcile = false;
+
+  #flush(reconcile: boolean): Promise<void> {
+    if (!this.#flushing) {
+      const p = this.#flushOnce(reconcile).finally(() => {
+        if (this.#flushing === p) this.#flushing = null;
+      });
+      this.#flushing = p;
+      return p;
+    }
+    this.#trailReconcile ||= reconcile;
+    const next = () => {
+      this.#trailing = null;
+      const r = this.#trailReconcile;
+      this.#trailReconcile = false;
+      return this.#flush(r);
+    };
+    return (this.#trailing ??= this.#flushing.then(next, next));
+  }
+
+  async #flushOnce(reconcile: boolean): Promise<void> {
     if (this.#retryTimer) clearTimeout(this.#retryTimer);
     this.#retryTimer = null;
     // (only a flush with something to send paces: a refresh's over an empty queue sends nothing)
@@ -420,18 +453,12 @@ export class LiveBackend implements Backend {
     await this.#flushed(await flush(Date.now, { paced: true }), reconcile);
   }
 
-  /** A flush's outcome on screen: the acks, the wallets, a refusal's toast, the retry. */
+  /** A flush's outcome on screen: the acks, the ledgers, a refusal's toast, the retry. */
   async #flushed(r: FlushResult, reconcile: boolean): Promise<void> {
     // Only events the server acked stay on screen until the snapshot has them (flush keeps them: ackedEvents()). An
     // event that left the queue because it was undone mid-flush must not come back.
-    // the かいがら wallets the acks carried, at once (a refused buy's too: the number snaps back to the record's); none
-    // for an acked event that may move one: an older relay's ack, so the phone folds the rows again
-    const withWallets = r.wallets ? addWallets(r.wallets) : r.acked.some((ev) => movesWallet(ev.type)) ? dropWallets() : null;
-    if (withWallets && withWallets !== this.#cache) {
-      this.#cache = withWallets;
-      this.#host.changed();
-    }
-    // (and the stored ledgers' parts they moved: the pocket, the pieces, the ずかん's totals as the record keeps them)
+    // the stored ledgers' parts the acks moved, at once: the かいがら (a refused buy's too: the number snaps back to the
+    // record's), the pocket, the pieces, the ずかん's totals as the record keeps them
     const withLedgers = r.ledgers ? addLedgers(r.ledgers) : null;
     if (withLedgers && withLedgers !== this.#cache) {
       this.#cache = withLedgers;
@@ -458,13 +485,19 @@ export class LiveBackend implements Backend {
         toasts.show(t(farm.every((ev) => ev.detail === 'farm seed') ? 'world.farm.seedGone' : 'world.farm.changed'), undefined, { code: 'farm-refused', reaction: 'surprise' });
         if (!r.field) void this.refresh({ fresh: true });
       }
-      if (r.dropped.some((ev) => !short(ev) && ev.type !== 'farm' && ev.type !== 'listen' && ev.type !== 'sg_reward' && !(ev.type === 'buy' && ev.detail === 'owned'))) toasts.show(t('state.saveFailed'), undefined, { code: 'save-failed', reaction: 'sheepishness' });
+      // any other refused: the island's word, or お金's in its language when they were all お金's (fin_*)
+      const failed = r.dropped.filter((ev) => !short(ev) && ev.type !== 'farm' && ev.type !== 'listen' && ev.type !== 'sg_reward' && !(ev.type === 'buy' && ev.detail === 'owned'));
+      const fin = finRefused.say && failed.every((ev) => isFinType(ev.type)) ? finRefused.say : null;
+      if (failed.length) toasts.show(fin ? fin(failed) : t('state.saveFailed'), undefined, { code: 'save-failed', reaction: 'sheepishness' });
+      // (a money edit made over data since changed: read again, the sheet shows the entry as it stands)
+      if (failed.some((ev) => isFinType(ev.type) && ev.detail === FIN_STALE)) void this.refresh({ fresh: true });
       this.#host.changed();
     }
     if (r.error === 'unauthorized') {
       log('auth.lost', { from: 'flush' }, 2);
       persistLog();
-      await goto(resolve('/pair'));
+      // (replacing this page: back never returns to an island that can't load without its key)
+      await goto(resolve('/pair'), { replace: true });
       return;
     }
     if (r.error) this.#host.offline = true;
@@ -477,8 +510,6 @@ export class LiveBackend implements Backend {
         this.#host.changed();
       }
     }
-    // the partner's phone fetches now (until the record's push is seen to work)
-    if (r.sent > 0 && !this.#pushWorks) this.#live?.send({ kind: 'saved' });
     if (r.sent > r.stored.length && reconcile) {
       if (this.#reconcileTimer) clearTimeout(this.#reconcileTimer);
       // fresh: a fetch that started before the ack may not have the rows yet
@@ -487,14 +518,15 @@ export class LiveBackend implements Backend {
     if (r.remaining > 0) this.#scheduleRetry();
   }
 
-  /** The page is being hidden: the held tally and island rows go (queue.ts releaseHeld), and what waits for the pace's
-   *  trailing flush (a look changed just before the phone locked), keepalive. */
+  /** The page is being hidden: the held tally and island rows go (queue.ts releaseHeld), what waits for the pace's
+   *  trailing flush (a look changed just before the phone locked) and what a flush under way carries, keepalive. */
   #hidden(): void {
     const paced = this.#paceTimer !== null;
     if (paced) clearTimeout(this.#paceTimer!);
     this.#paceTimer = null;
-    if (!releaseHeld() && !paced) return;
-    // (its outcome as a flush's: a refusal at hide toasts too, 2026-11-21)
+    // (a send in flight goes again too: iOS may cut it as the page sleeps, the record acks a repeat as a duplicate)
+    if (!releaseHeld() && !paced && !this.#flushing) return;
+    // (its outcome as a flush's: a refusal at hide toasts too)
     void flush(Date.now, { keepalive: true }).then((r) => this.#flushed(r, false));
   }
 

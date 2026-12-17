@@ -9,7 +9,8 @@
 // Shared by the record (relay/src/store.ts), the model (model/state.ts) and the sheet; pure and dependency-free.
 import type { Who } from '../types.ts';
 import { isLocalDate, type EventRow } from './api.ts';
-import { BREAKS, cleanLine, STRIP } from './text.ts';
+import { cleanLine, cleanNote, isClean } from './text.ts';
+import { isRec, oneOf } from './guards.ts';
 import { AHEAD_MS, isInt, isMs, newOpId, only } from './ops.ts';
 import { beats, Book, foldOnce, type Queued, type Verdict } from './book.ts';
 import type { TrackFile } from './hikeTrack.ts';
@@ -28,7 +29,7 @@ const HIKE_MAX = 300;
 /** A hike's status, source and difficulty, each one of these. @public (the hike sheet's choices) */
 export const HIKE_STATUS = ['done', 'planned', 'want'] as const;
 /** @public (the hike sheet) */
-export const HIKE_SRC = ['yamap', 'gpx', 'manual'] as const;
+const HIKE_SRC = ['yamap', 'gpx', 'manual'] as const;
 /** @public (the hike sheet's choices) */
 export const HIKE_DIFF = ['easy', 'moderate', 'hard', 'veryhard'] as const;
 /** @public (the hike sheet) */
@@ -40,7 +41,6 @@ export type HikeDiff = (typeof HIKE_DIFF)[number];
 const ID = /^h[0-9a-z]{6,24}$/;
 /** A YAMAP activity's (`a`) or model course's (`m`) id (contract/yamap.ts YamapMeta `ref`). */
 const REF = /^[am][1-9][0-9]{0,11}$/;
-const TIME = /^[0-9]{1,2}:[0-5][0-9]$/;
 const KEYS = ['id', 'at', 'name', 'area', 'status', 'date', 'src', 'ref', 'km', 'gainM', 'downM', 'time', 'diff', 'notes'];
 const isHikeId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
 
@@ -56,33 +56,25 @@ export type HikeOp = HikeSet | HikeRm;
 /** A `hike` row as the record holds it, with who sent it. */
 export type HikeRow = { type: 'hike'; who: Who; op: HikeOp };
 
-/** Notes as the record keeps them: STRIP stripped, line breaks one kind, each line's end trimmed, no runs of blank
- *  lines, trimmed, at most HIKE_NOTES characters. Idempotent. */
-function cleanNotes(raw: string): string {
-  const lines = raw.replace(BREAKS, '\n').replace(STRIP, '').normalize('NFC').replace(/\t/g, ' ').split('\n').map((l) => l.replace(/\s+$/u, ''));
-  const s = lines.filter((l, i) => l !== '' || (i > 0 && lines[i - 1] !== '')).join('\n').replace(/^\s+|\s+$/gu, '');
-  const cps = Array.from(s);
-  return cps.length > HIKE_NOTES ? cps.slice(0, HIKE_NOTES).join('').replace(/\s+$/u, '') : s;
-}
-
 /** An op's data with its texts cleaned as the record keeps them (the name and area one clean line, the notes
- *  cleanNotes, empty notes left out): the record cleans what it's sent, then checks it (hikeOpOf). */
+ *  text.ts cleanNote, empty notes left out): the record cleans what it's sent, then checks it (hikeOpOf). */
 export function hikeClean(d: Rec): Rec {
   if (d.rm !== undefined) return d;
   const out: Rec = { ...d };
   if (typeof d.name === 'string') out.name = cleanLine(d.name, HIKE_NAME);
   if (typeof d.area === 'string') out.area = cleanLine(d.area, HIKE_AREA);
   if (typeof d.notes === 'string') {
-    const n = cleanNotes(d.notes);
+    const n = cleanNote(d.notes, HIKE_NOTES);
     if (n) out.notes = n;
     else delete out.notes;
   }
   return out;
 }
 
-const isLine = (v: unknown, max: number, empty = false): v is string => typeof v === 'string' && (empty || v !== '') && cleanLine(v, max) === v;
-const oneOf = <T extends string>(v: unknown, xs: readonly T[]): v is T => (xs as readonly unknown[]).includes(v);
-const isKm = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000;
+/** A hike's figures as the record keeps them (the share's too): its km, its climbs (m) and its time 'H:MM'. */
+export const isKm = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000;
+export const isClimb = (v: unknown): v is number => isInt(v, 0, 20_000);
+export const isHikeTime = (v: unknown): v is string => typeof v === 'string' && /^[0-9]{1,2}:[0-5][0-9]$/.test(v);
 
 /** A `hike` op's data, its known keys only, each well-formed (texts already clean), or null. `now`: the record's
  *  clock (an `at` more than a day past it is refused); omitted, no bound. */
@@ -90,14 +82,14 @@ export function hikeOpOf(d: Rec, now?: number): HikeOp | null {
   if (!isHikeId(d.id) || !isMs(d.at) || (now !== undefined && d.at > now + AHEAD_MS)) return null;
   const id = d.id, at = d.at;
   if (d.rm !== undefined) return d.rm === true && only(d, ['id', 'at', 'rm']) ? { id, at, rm: true } : null;
-  if (!only(d, KEYS) || !isLine(d.name, HIKE_NAME) || !isLine(d.area, HIKE_AREA, true) || !oneOf(d.status, HIKE_STATUS) || !oneOf(d.src, HIKE_SRC)) return null;
+  if (!only(d, KEYS) || !isClean(d.name, HIKE_NAME) || !isClean(d.area, HIKE_AREA, true) || !oneOf(HIKE_STATUS)(d.status) || !oneOf(HIKE_SRC)(d.src)) return null;
   if (d.date !== undefined && !isLocalDate(d.date)) return null;
   if (d.ref !== undefined && (d.src !== 'yamap' || typeof d.ref !== 'string' || !REF.test(d.ref))) return null;
   if (d.km !== undefined && !isKm(d.km)) return null;
-  if ((d.gainM !== undefined && !isInt(d.gainM, 0, 20_000)) || (d.downM !== undefined && !isInt(d.downM, 0, 20_000))) return null;
-  if (d.time !== undefined && (typeof d.time !== 'string' || !TIME.test(d.time))) return null;
-  if (d.diff !== undefined && !oneOf(d.diff, HIKE_DIFF)) return null;
-  if (d.notes !== undefined && (typeof d.notes !== 'string' || d.notes === '' || cleanNotes(d.notes) !== d.notes)) return null;
+  if ((d.gainM !== undefined && !isClimb(d.gainM)) || (d.downM !== undefined && !isClimb(d.downM))) return null;
+  if (d.time !== undefined && !isHikeTime(d.time)) return null;
+  if (d.diff !== undefined && !oneOf(HIKE_DIFF)(d.diff)) return null;
+  if (d.notes !== undefined && (typeof d.notes !== 'string' || d.notes === '' || cleanNote(d.notes, HIKE_NOTES) !== d.notes)) return null;
   const op: HikeSet = { id, at, name: d.name, area: d.area, status: d.status, src: d.src };
   for (const k of ['date', 'ref', 'km', 'gainM', 'downM', 'time', 'diff', 'notes'] as const) if (d[k] !== undefined) (op as Rec)[k] = d[k];
   return op;
@@ -161,16 +153,24 @@ const LON = 180, LAT = 90;
 const isCoord = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const isEle = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= -1000 && v <= 10_000;
 
-/** A `hike_trk`'s data, its known keys only, each well-formed (at least two points, at most 30 waypoints), or null. */
-export function hikeTrkOf(d: Rec): (TrackFile & { id: string }) | null {
-  if (!isHikeId(d.id) || !only(d, ['id', 'v', 'len', 'pts', 'wpts']) || d.v !== 1 || !isInt(d.len, 0, 1e7)) return null;
+/** A track file (contract/hikeTrack.ts TrackFile: a `hike_trk`'s data without its id), its known keys only, each
+ *  well-formed (at least two points, at most 30 waypoints), or null (the share's reader's too: contract/share.ts). */
+export function trackFileOf(d: unknown): TrackFile | null {
+  if (!isRec(d) || !only(d, ['v', 'len', 'pts', 'wpts']) || d.v !== 1 || !isInt(d.len, 0, 1e7)) return null;
   if (!Array.isArray(d.pts) || d.pts.length < 2 || !Array.isArray(d.wpts) || d.wpts.length > 30) return null;
   for (const p of d.pts as unknown[]) if (!Array.isArray(p) || p.length !== 3 || !isCoord(p[0], LON) || !isCoord(p[1], LAT) || !isEle(p[2])) return null;
   for (const w of d.wpts as unknown[]) {
-    const x = w as Rec;
-    if (typeof w !== 'object' || w === null || !only(x, ['lon', 'lat', 'name']) || !isCoord(x.lon, LON) || !isCoord(x.lat, LAT) || !isLine(x.name, HIKE_NAME, true)) return null;
+    if (!isRec(w) || !only(w, ['lon', 'lat', 'name']) || !isCoord(w.lon, LON) || !isCoord(w.lat, LAT) || !isClean(w.name, HIKE_NAME, true)) return null;
   }
-  return { id: d.id, v: 1, len: d.len, pts: d.pts as TrackFile['pts'], wpts: d.wpts as TrackFile['wpts'] };
+  return { v: 1, len: d.len, pts: d.pts as TrackFile['pts'], wpts: d.wpts as TrackFile['wpts'] };
+}
+
+/** A `hike_trk`'s data: its hike's id and its track file (trackFileOf), or null. */
+export function hikeTrkOf(d: Rec): (TrackFile & { id: string }) | null {
+  if (!isHikeId(d.id)) return null;
+  const { id: _, ...file } = d;
+  const t = trackFileOf(file);
+  return t ? { id: d.id, ...t } : null;
 }
 
 /** Whether the record keeps a `hike_trk`: only for a hike it holds standing, and only the first. */
@@ -197,8 +197,7 @@ export function hikeTrackOf(rows: readonly EventRow[], id: string): TrackFile | 
   } catch {
     return null;
   }
-  const t = typeof d === 'object' && d !== null && !Array.isArray(d) ? hikeTrkOf(d as Rec) : null;
-  if (!t || t.id !== id) return null;
-  const { id: _, ...track } = t;
-  return track;
+  if (!isRec(d) || d.id !== id) return null;
+  const { id: _, ...file } = d;
+  return trackFileOf(file);
 }

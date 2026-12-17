@@ -1,7 +1,7 @@
 // What the rooms' engines (the tent's and the museum's) share of a walk and of their screen: a walk's legs and where
 // it has a villager by now, a room point on the page (the bubbles, the cards, the taps), the room's box on the screen
 // and the two-finger pan on the camera (roomView: rooms/pan.ts's range, offset, way home and the gesture's pixel
-// ratio). Pure but for three's camera, and no allocation per call (the bubbles ask every frame).
+// ratio). Pure but for three's camera and the canvas's box (kept), no allocation per call (the bubbles ask every frame).
 import { Vector2, Vector3, type Camera, type PerspectiveCamera, type Raycaster } from 'three';
 import { wrapAngle } from '#lib/math.ts';
 import { roomPan, type PanBox } from './pan.ts';
@@ -74,9 +74,28 @@ export function along(P: Walk, t: number): { p: [number, number]; d: [number, nu
   return { p: [P.from[0], P.from[1]], d: [0, 0], done: true };
 }
 
-/** A room's camera on its canvas: a room point on the page, whether it's in view, and a tap's ray. */
+/** A room's camera on its canvas: a room point on the page, whether it's in view, and a tap's ray. The canvas's box is
+ *  read once and kept till it may have moved (its size changed, the page or the visual viewport scrolled: iOS's
+ *  keyboard): the bubbles ask every drawn frame, two each, right after the last frame's style writes, and a read then
+ *  was a style and layout recalc each time (the pan is the camera's, setViewOffset: it moves nothing on the page).
+ *  `dispose` lets go of the listeners. */
 export function roomScreen(camera: Camera, canvas: HTMLCanvasElement) {
   const v = new Vector3(), ndc = new Vector2();
+  let box: DOMRect | null = null;
+  const moved = () => void (box = null);
+  const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(moved);
+  ro?.observe(canvas);
+  // (each taken off by name in dispose: the leak specs count removeEventListener's, e2e/memory.ts)
+  const on = (add: boolean) => {
+    if (typeof window === 'undefined') return;
+    const vv = window.visualViewport, o = { capture: true, passive: true };
+    for (const t of [window, vv] as const) for (const type of ['scroll', 'resize']) {
+      if (add) t?.addEventListener(type, moved, o);
+      else t?.removeEventListener(type, moved, o);
+    }
+  };
+  on(true);
+  const rect = () => (box ??= canvas.getBoundingClientRect());
   /** The point projected (three's normalised device coordinates, in `v`). */
   const ndcOf = (x: number, y: number, z: number) => v.set(x, y, z).project(camera);
   const onPage = (r: DOMRect): [number, number] => [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
@@ -84,12 +103,12 @@ export function roomScreen(camera: Camera, canvas: HTMLCanvasElement) {
     /** A room point on the page (client px), wherever it is (behind the camera too). */
     client(x: number, y: number, z: number): [number, number] {
       ndcOf(x, y, z);
-      return onPage(canvas.getBoundingClientRect());
+      return onPage(rect());
     },
     /** A room point on the page, or null when it's behind the camera or past its far plane. */
     project(x: number, y: number, z: number): [number, number] | null {
       ndcOf(x, y, z);
-      return v.z > 1 || v.z < -1 ? null : onPage(canvas.getBoundingClientRect());
+      return v.z > 1 || v.z < -1 ? null : onPage(rect());
     },
     /** Whether a room point is on screen (a little past its edges counts). */
     inView(x: number, y: number, z: number): boolean {
@@ -98,9 +117,13 @@ export function roomScreen(camera: Camera, canvas: HTMLCanvasElement) {
     },
     /** `ray` from the camera through the page point (cx, cy). */
     aim(ray: Raycaster, cx: number, cy: number): void {
-      const r = canvas.getBoundingClientRect();
+      const r = rect();
       ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
+    },
+    dispose(): void {
+      on(false);
+      ro?.disconnect();
     }
   };
 }
@@ -132,6 +155,9 @@ const AT_DEF = 0.02;
 /** At the default turn, tilt and zoom (the turn the shortest way round), the pan aside. */
 export const atAim = (v: Aim, d: Aim) =>
   Math.abs(wrapAngle(v.az - d.az)) < AT_DEF && Math.abs(v.pitch - d.pitch) < AT_DEF && Math.abs(v.k - d.k) < AT_DEF;
+/** A room's box's eight corners (its floor x0…x1 × z0…z1, its walls `h` tall): the pan's range (roomView corners). */
+export const boxCorners = (x0: number, x1: number, z0: number, z1: number, h: number): [number, number, number][] =>
+  [[x0, 0, z0], [x1, 0, z0], [x0, 0, z1], [x1, 0, z1], [x0, h, z0], [x1, h, z0], [x0, h, z1], [x1, h, z1]];
 /** The way home (ms: the recentre button's ease, the turn's and the pan's alike). */
 export const HOME_MS = 420;
 /** How long after a gesture a room keeps its lighter pixel ratio (ms): one buffer resize at the start and one at the

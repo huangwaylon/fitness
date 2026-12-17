@@ -5,43 +5,39 @@ name: Deploy UI
 on:
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/pages.yml']
+    # (the relay's code its e2e and vitest run: e2e/record.ts, liveRoom.ts, the sqlite shim, its' contract examples;
+    # the deploy job's pinned wrangler)
+    paths: &paths ['app/**', 'relay/src/**', 'relay/test/sqlite.ts', 'its/*.json', '.github/deploy/**', '.github/workflows/pages.yml', '.github/actions/node-app/**']
   # Pull requests (Dependabot's included) get the same checks, without the deploy.
   pull_request:
-    paths: ['app/**', '.github/workflows/pages.yml']
-  # `urgent`: deployed at once, not after the quiet window (scripts/deploy-quiet.ts; a commit's `Urgent:` trailer alike).
+    paths: *paths
+  # (a redeploy, or a rerun of the gate)
   workflow_dispatch:
-    inputs:
-      urgent:
-        description: Deploy at once (skip the 20-minute quiet window)
-        type: boolean
-        default: false
 
 # Least privilege: the jobs that run dependency code (vite plugins, svelte-check, Playwright) can only read; only the
 # deploy job can publish.
 permissions:
   contents: read
 
-# One run at a time per ref, the newest commit's waiting (docs/ops/testing.md "CI"): in a push storm GitHub keeps one
-# pending run in the group and cancels the one it replaces, so a gate covers every commit since the live one
-# (e2e-impact.ts diffs from the site) and runs finish, deploys included, in push order. A pull request's alike, on
-# its own ref.
+# One run at a time per ref, the newest commit's waiting (docs/ops/testing.md "CI"): runs finish, deploys included,
+# in push order, so an older build never lands over a newer one; a push during a run (~8 min, the deploy ~1 of them)
+# waits for it, and in a storm GitHub keeps one pending run and cancels the one it replaces: the newest commit carries
+# them all. Every green run deploys at once (no window since 2026-12-10). A pull request's alike, on its own ref.
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  # The gate's plan, once for all 4 shards (each choosing its own could disagree); the shards and the deploy wait on
+  # The gate's plan, once for all 12 shards (each choosing its own could disagree); the shards and the deploy wait on
   # it by `needs`, never by polling the API (the workflow token's quota is per repo and hourly: 2026-11-11's polls ran
   # it out and every gate went red).
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # (the flaky ledger's artifacts, and the deployments: the commit live on the site)
+    # (the flaky ledger's artifacts)
     permissions:
       contents: read
       actions: read
-      deployments: read
     defaults:
       run:
         working-directory: app
@@ -49,7 +45,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-          # (the base to diff against, and where a force-pushed one meets HEAD: the history, without its old blobs)
+          # (the push's own commits to diff, and the specs' last changes for the flaky ledger: the history, without its old blobs)
           fetch-depth: 0
           filter: blob:none
           # (without app/static/ and english-captions/: 550 of the tree's 600 MB, 10 s of the plan's checkout; the plan
@@ -59,11 +55,7 @@ jobs:
             !/app/static/
             !/english-captions/
           sparse-checkout-cone-mode: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: app/package-lock.json
+      - uses: ./.github/actions/node-app
       # (the flaky ledger's artifacts already read, kept from run to run: each run fetches only the new ones, as the
       # whole window each run ran the token's hourly quota out, 2026-11-18; scripts/e2e-flakes.ts FLAKY_CACHE)
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -73,22 +65,24 @@ jobs:
           restore-keys: flaky-ledgers-
       - env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          # (the specs the push changed, ×3: a push's own commits, a pull request's since its base; over 8, none)
+          FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
           E2E_RENDER: none
           FLAKY_CACHE: ${{ runner.temp }}/flaky-cache
         run: |
-          node scripts/e2e-impact.ts ${BASE:+--base "$BASE"} --out sel >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p sel
+          node scripts/e2e-changed.ts --range "$FROM" HEAD > sel/x3.txt
+          node scripts/e2e-changed.ts --range "$FROM" HEAD --budget 150000 > sel/wk2.txt
+          { echo "### Changed specs, each test 3× (Chromium); in WebKit 2×"; echo; if [ -s sel/x3.txt ]; then sed 's/^/- /' sel/x3.txt; else echo "None."; fi; echo; echo "WebKit: $(tr '\n' ' ' < sel/wk2.txt)"; echo; } >> "$GITHUB_STEP_SUMMARY"
           node scripts/e2e-flakes.ts --out sel/quarantine.txt >> "$GITHUB_STEP_SUMMARY"
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      # (the selected files unquoted: the list splits into them; chromium* takes in chromium-x3; --lead: shard 1 uploads
-      # `site` before its tests, ~9 s of its 3 workers)
+      # (every test: the gate is the whole Chromium logic tier, A.md 2026-12-10; chromium* takes in chromium-x3, the
+      # changed specs ×3; --lead: shard 1 uploads `site` before its tests, ~9 s of its 3 workers)
       - env:
           E2E_RENDER: none
         run: |
           E2E_X3="$(tr '\n' ' ' < sel/x3.txt)"
           export E2E_X3
-          # shellcheck disable=SC2046
-          node scripts/e2e-shards.ts plan 4 shards e2e/timings.json --lead 27000 -- --project='chromium*' --grep-invert "@render|@quarantine" --test-list-invert sel/quarantine.txt $(cat sel/specs.txt sel/x3.txt)
+          node scripts/e2e-shards.ts plan 12 shards e2e/timings.json --lead 27000 -- --project='chromium*' --grep-invert "@render|@quarantine" --test-list-invert sel/quarantine.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-plan
@@ -98,10 +92,10 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The checks. With app/static/: Kit types asset() by its files.
+  # The checks and the unit tests. With app/static/: Kit types asset() by its files.
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: app
@@ -109,53 +103,32 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: ./.github/actions/node-app
       - run: npm run check
       - run: npm run knip
       # the e2e quarantine in the summary; red when a quarantined test has no owner (docs/ops/testing.md "Tags")
       - run: node scripts/e2e-quarantine.ts >> "$GITHUB_STEP_SUMMARY"
       # the docs' links, anchors and paths, and the code's citations of them (docs/ops/testing.md "Before you push")
       - run: node scripts/docs-check.ts
+      # vitest in this job (~2-3 min; the checks' ~1.5 min before it), inside the e2e shards' ~5 min: three jobs of
+      # their own held 2 more of the account's 20 runners for nothing (the gate's 12 e2e shards take most). Run even
+      # when a check above is red, so a push learns both at once.
+      - if: success() || failure()
+        run: npx vitest run
 
-  # vitest in 3 shards (by file): one job's ~110-180 s was the gate's longest; a shard's ~50 s beside the e2e's
-  # (review 11-24 R6). `unit` in GATE is the matrix as a whole: red when any shard is.
-  unit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx vitest run --shard=${{ matrix.shard }}/3
-
-  # The gate's e2e (docs/ops/testing.md "The gate"), on the plan.
+  # The gate's e2e: every Chromium logic test (docs/ops/testing.md "The gate"), on the plan.
   e2e-gate:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # (a pull request's 4 at a time: a Dependabot batch of 3 PRs at 12 each held all 20 runners and main's gate queued
+      # behind them, 12-10; main's gate all 12 at once)
+      max-parallel: ${{ github.event_name == 'pull_request' && 4 || 12 }}
       matrix:
-        # (each shard is named in the deploy's GATE: a shard added here, red deploys till it is there too)
-        shard: [1, 2, 3, 4]
+        # (`e2e-gate` in the deploy's GATE is the matrix as a whole: red when any shard is)
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     defaults:
       run:
         working-directory: app
@@ -165,21 +138,9 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: ./.github/actions/node-app
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: app/package-lock.json
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - id: pw
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - id: browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-headless-shell
-      - if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --only-shell chromium
+          playwright: chromium-shell
       - run: npm run build
       # shard 1's build is the deployable one, `site` (the build reads only GITHUB_SHA; E2E_RENDER is the tests'): what
       # is deployed and what the full tier tests (already-compressed webp/glb/m4a: stored, not zipped again)
@@ -191,7 +152,7 @@ jobs:
           include-hidden-files: true
           compression-level: 0
           retention-days: 1
-      # (sel/: specs.txt, x3.txt (the changed specs: E2E_X3), quarantine.txt; shards/: the plan)
+      # (sel/: x3.txt (the changed specs: E2E_X3), wk2.txt (the WebKit lane's), quarantine.txt; shards/: the plan)
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: gate-plan
@@ -207,6 +168,16 @@ jobs:
           E2E_FLAKY_FILE: flaky.json
       - if: failure() && steps.e2e.outcome == 'failure'
         run: node scripts/e2e-report.ts playwright-results.json "Failed in the gate, shard ${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
+      # (each test's time: e2e-logic-full.yml's timings job folds them into e2e-timings, the shards' spread)
+      - if: always() && steps.e2e.outcome != 'skipped'
+        run: cp playwright-results.json timings-${{ matrix.shard }}.json 2>/dev/null || true
+      - if: always() && steps.e2e.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: timings-${{ matrix.shard }}
+          path: app/timings-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          retention-days: 1
       # the flaky ledger's entry (a run with a flaky test writes one)
       - if: always() && steps.e2e.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -216,15 +187,81 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # The gate's WebKit lane (docs/ops/testing.md "The gate"): the push's changed specs, the cheapest up to ~150 s of their
+  # Chromium time (scripts/e2e-changed.ts --budget; Linux WebKit runs ~2× as long), each test 2× in WebKit, never
+  # retried: the phones' engine, where a Chromium-green sheet once froze (memory: test-webkit-new-sheets). Linux
+  # WebKit's own failures stay out (e2e/quarantine-webkit.txt). No changed spec: green in seconds.
+  e2e-webkit:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    env:
+      E2E_RENDER: none
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gate-plan
+          path: app
+      - id: any
+        run: if grep -q . sel/wk2.txt; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "no changed spec for WebKit"; fi
+      - if: steps.any.outputs.go == 'true'
+        uses: ./.github/actions/node-app
+        with:
+          playwright: webkit
+      - if: steps.any.outputs.go == 'true'
+        run: npm run build
+      - if: steps.any.outputs.go == 'true'
+        id: e2e
+        # (the quarantine's lines name the webkit project; the lane's are webkit-x2 and webkit-x2-solo)
+        run: |
+          E2E_WK2="$(tr '\n' ' ' < sel/wk2.txt)"
+          export E2E_WK2
+          for p in webkit-x2 webkit-x2-solo; do sed -E "s/^\[webkit\] › /[$p] › /" e2e/quarantine-webkit.txt; done > wk2-skip.txt
+          npx playwright test --project='webkit-x2*' --test-list-invert wk2-skip.txt --grep-invert "@render|@quarantine" --workers=2 --max-failures=10
+      - if: failure() && steps.e2e.outcome == 'failure'
+        run: node scripts/e2e-report.ts playwright-results.json "Failed in the gate's WebKit lane" >> "$GITHUB_STEP_SUMMARY"
+
+  # The friends' viewer (docs/sharing.md "The viewer"): its own build of app/ code and suite (`npm run e2e:pub`, WebKit,
+  # the relay mocked; ~2 min beside the shards' ~6). It shares the app's components (the calendar board, the trails'
+  # map) and the umeway site builds main nightly: a change that breaks it is red in its own push's gate, not after.
+  e2e-pub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          # (the umeway checkout's files: static/ but the viewer's two folders)
+          sparse-checkout: |
+            /*
+            !/app/static/
+            /app/static/hiking/
+            /app/static/travel/
+            !/english-captions/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/node-app
+        with:
+          playwright: webkit
+      - run: npm run e2e:pub
+
   # Once the gate is green, `site` to Cloudflare Pages (secrets: docs/ops/runbook.md §1): `needs` every gate job
   # (`always()`, so a red one is reported here, not skipped), then scripts/deploy-gate.ts on their results, before
   # anything is fetched.
   deploy:
-    needs: [plan, checks, unit, e2e-gate]
+    needs: [plan, checks, e2e-gate, e2e-webkit, e2e-pub]
     if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    # (the quiet window's 20 min, the relay guard's 15 at most, the deploy's own)
-    timeout-minutes: 50
+    # (the relay guard's 15 at most, the deploy's own and its 6-min served check)
+    timeout-minutes: 30
     # (the deployments, for the order guard)
     permissions:
       contents: read
@@ -257,22 +294,23 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           sparse-checkout: |
+            app/scripts/ci.ts
             app/scripts/deploy-gate.ts
             app/scripts/deploy-order.ts
-            app/scripts/deploy-quiet.ts
             app/scripts/deploy-keep.ts
+            app/src/lib/static-budget.ts
             app/scripts/relay-first.ts
             .github/deploy/
           sparse-checkout-cone-mode: false
       - if: steps.ready.outputs.go == 'true'
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # The gate, failing closed (scripts/deploy-gate.ts): every job this one needs, each `success`. GATE is the one list
       # of the gate's jobs (a job added to `needs` and not here is red).
       - if: steps.ready.outputs.go == 'true'
         env:
-          GATE: plan,checks,unit,e2e-gate
+          GATE: plan,checks,e2e-gate,e2e-webkit,e2e-pub
           NEEDS: ${{ toJSON(needs) }}
         run: |
           printf '%s' "$NEEDS" > "$RUNNER_TEMP/needs.json"
@@ -281,16 +319,6 @@ jobs:
             green) echo "the gate is green: $GATE" ;;
             *) echo "::error::the gate isn't green, nothing deployed (${verdict#red: })"; exit 1 ;;
           esac
-      # The quiet window (scripts/deploy-quiet.ts): at most a deploy every 20 min, so a push storm isn't a phone update
-      # each; the run queued behind this one carries what is pushed meanwhile. Urgent (a dispatch's `urgent`, or a
-      # commit since the live one with an `Urgent:` trailer): at once. Fails open.
-      - if: steps.ready.outputs.go == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PAGES_PROJECT: island-fund
-          URGENT: ${{ inputs.urgent }}
-        run: node app/scripts/deploy-quiet.ts
       # The relay guard (scripts/relay-first.ts): the live relay has the last commit of what it bundles, else a phone
       # drops what an older relay refuses; waits up to 15 min for it (relay.yml deploys it; docs/ops/runbook.md §8), then red.
       - if: steps.ready.outputs.go == 'true'

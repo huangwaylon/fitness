@@ -72,3 +72,30 @@ describe('a speech balloon by its speaker (NH’s rule)', () => {
     expect(p.x - 60).toBeGreaterThanOrEqual(100);
   });
 });
+
+describe('the guards: one look a task', () => {
+  it('a placement’s tiers and a wander’s candidates read the page and the tap areas once; the next task looks again', async () => {
+    const { guardsU, provideAreaGuards, uiBoxes } = await import('./placement.ts');
+    let scans = 0, areas = 0;
+    const rect = (l: number, t: number, w: number, h: number) => ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h });
+    const button = (r: ReturnType<typeof rect>, hud = false) => ({ classList: { contains: () => false }, closest: (s: string) => (s === '.stage' && !hud ? {} : null), matches: () => false, checkVisibility: () => true, getBoundingClientRect: () => r });
+    const doc = { querySelectorAll: () => (scans++, [button(rect(10, 10, 40, 40), true), button(rect(100, 300, 50, 50))]) };
+    const had = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = doc;
+    provideAreaGuards(() => (areas++, [{ x0: 200, x1: 260, y0: 400, y1: 480, kind: 'villager', id: 'A' }, { x0: 0, x1: 50, y0: 600, y1: 650, kind: 'building', id: 'museum' }]));
+    try {
+      const g = { r: rect(0, 0, 390, 844), k: 1, left: 0, right: 390, bottom: 844, w: 390 } as Parameters<typeof guardsU>[0];
+      expect(uiBoxes()).toHaveLength(4);
+      for (let i = 0; i < 30; i++) guardsU(g, 0, undefined, (k, id) => !(k === 'villager' && id === 'A'));
+      expect(guardsU(g, 0, undefined, (k) => k !== 'building')).toHaveLength(3);
+      expect(uiBoxes((el) => !!el.closest('.stage'))).toHaveLength(3); // (the stage's button left out)
+      expect([scans, areas]).toEqual([1, 1]);
+      await Promise.resolve();
+      uiBoxes();
+      expect([scans, areas]).toEqual([2, 2]);
+    } finally {
+      provideAreaGuards(null);
+      (globalThis as { document?: unknown }).document = had;
+    }
+  });
+});

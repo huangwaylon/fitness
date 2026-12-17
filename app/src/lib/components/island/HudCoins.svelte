@@ -16,7 +16,7 @@
   import CoinFlow, { type Flight } from './CoinFlow.svelte';
   import { localKV, readJson, SCENE, writeJson } from '#lib/sync/storage.ts';
   import { cue } from '#lib/sound/cues.ts';
-  import { FRUIT_SPOTS, fruitLean } from './scene.ts';
+  import { FRUIT_SPOTS, fruitLean } from '#lib/world/scene.ts';
   import { site } from './site.svelte.ts';
   import { GOAL_TREES } from '#lib/world/world.ts';
   import { live } from './camera.svelte.ts';
@@ -56,7 +56,7 @@
     const [tx, tz] = GOAL_TREES[p];
     const x = tx + fruitLean(tx, site.midX) + FRUIT_SPOTS[i][0], z = tz + FRUIT_SPOTS[i][1];
     const w = live(), k = stage ? 390 / stage.width : 1;
-    if (!w) return [x, 600];
+    if (!w) return [195, 600]; // (the stage's foot, its middle: off the island's view, no tree to rise under)
     const [sx, sy] = w.screenU(x, z);
     return [sx, Math.min(sy, w.view.vh * k)];
   };

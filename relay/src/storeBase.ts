@@ -1,14 +1,18 @@
 // The record's primitives (store.ts): its clock, meta, revision, the rows' writes and reads every part shares.
-import type { ApiError, Fail, Who } from '../../app/src/lib/contract/api.ts';
+import { isWho, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import type { Keys } from './auth.ts';
-import { keepMetrics, MIGRATIONS, SCHEMA, type Bind, type Sql } from './storeSchema.ts';
+import type { RelayEvent } from './log.ts';
+import { keepMetrics, MIGRATION_IDS, MIGRATIONS, SCHEMA } from './storeSchema.ts';
+import type { Bind, Rec, Sql } from './sql.ts';
 
-export type Rec = Record<string, unknown>;
+/** The ids of the migrations the record ran (migrate). */
+const SCHEMA_IDS = 'schema_ids';
+
 /** A store reply. */
 export type Reply = Rec & { ok: boolean };
-export const fail = (error: ApiError, detail?: string): Fail => (detail ? { ok: false, error, detail } : { ok: false, error });
+
 
 export interface StoreIO {
   sql: Sql;
@@ -20,14 +24,19 @@ export interface StoreIO {
   now(): number;
   /** Tell the open phones the record changed (the room's `changed`); best effort, after the commit. `guest`: whether
    *  the guest may hear of it (an ingest that brought activity rows; room.ts guestNotice). */
-  notify(n: Notice, guest?: boolean): void;
+  /** `to`: only that person's devices (a write of owner rows alone: contract/finSlot.ts FIN_AUDIENCE). */
+  notify(n: Notice, guest?: boolean, to?: Who): void;
   /** A stored row that isn't JSON (or not an object) was skipped, at `where` (a fold's name): the log's warning
    *  (`store.corrupt`), once a request per place. */
   corrupt?(where: string): void;
-  /** Events to the log: the stored ledger's (ledgerReady's `ledger.seed`, ledgerCheck's `ledger.drift`, farmKept's `farm.refused`), todoMigrate's `todo.migrate`, the money's (finance.ts: `fin.check`, `fin.import`, `fin.pair`). */
-  log?(e: 'ledger.seed' | 'ledger.drift' | 'farm.refused' | 'share' | 'todo.migrate' | 'fin.check' | 'fin.import' | 'fin.pair', d: Record<string, string | number | boolean>): void;
+  /** Events to the log: the stored ledger's (ledgerReady's `ledger.seed`, ledgerCheck's `ledger.drift`, farmKept's `farm.refused`), todoMigrate's `todo.migrate`, 共有's `share.budget`, the money's (finance.ts: `fin.check`, `fin.import`, `fin.pair`). */
+  log?(e: RelayEvent['e'], d: Record<string, string | number | boolean>): void;
   /** A `todo` row was kept (やること's reminders: the object re-arms its alarm, pusher.ts). */
   onTodo?(): void;
+  /** The object's small storage (storage.kv): 共有's friends' day (share.ts ShareDay). None: memory only. */
+  kv?: { get<T>(k: string): T | undefined; put<T>(k: string, v: T): void };
+  /** 共有's friends' reads a Tokyo day (share.ts; default SHARE_DAY_MAX). */
+  shareDayMax?: number;
 }
 
 /** A value an ingest held back (metrics_held): first held at `at`, last seen at `last`, `n` times; `promoted` when the
@@ -36,7 +45,8 @@ export interface HeldRow { person: string; date: string; metric: string; value: 
 
 /** The record's shared state and writes (store.ts StoreCore holds one; its parts, storeBooks/storeShop/storeDump, share it). */
 export class StoreBase {
-  /** The record's clock (meta `last_at`): the last `at` handed out. */
+  /** The record's clock: the last `at` handed out, kept in memory (a write a row cheaper than meta's). At start the
+   *  newest `at` stored (events, metrics, uploads, the ledgers', the money's logs). */
   lastAt: number;
   /** The places a corrupt row was skipped this request (each told once). */
   readonly told = new Set<string>();
@@ -46,19 +56,53 @@ export class StoreBase {
     this.io = { ...io, sql: keepMetrics(io.sql) };
     for (const s of SCHEMA) this.io.sql.exec(s);
     this.migrate();
-    this.lastAt = Number(this.meta('last_at') ?? 0);
+    this.lastAt = this.storedLastAt();
     if (this.meta('rev') === null) this.setMeta('rev', 'e1');
   }
 
-  /** The migrations not run yet, in order (meta `schema_v`), each with its mark in one transaction. */
+  /** The newest `at` the record holds, in ms (each table's max read by its `at` index: a row each). */
+  private storedLastAt(): number {
+    // (and the writes with no events row: a walletset, a seed, the field (the ledger: a row a part); the ledger's and
+    // the money's logs by their newest seq, a row each)
+    const r = this.io.sql.exec<{ e: string | null; m: string | null; u: string | null; l: string | null; ll: string | null; f: string | null }>(
+      `SELECT (SELECT max(at) FROM events) AS e, (SELECT max(at) FROM metrics) AS m, (SELECT max(at) FROM uploads) AS u, (SELECT max(at) FROM ledger) AS l,
+        (SELECT at FROM ledger_log ORDER BY seq DESC LIMIT 1) AS ll, (SELECT at FROM fin_log ORDER BY seq DESC LIMIT 1) AS f`
+    ).toArray()[0];
+    let ms = 0;
+    for (const at of [r?.e, r?.m, r?.u, r?.l, r?.ll, r?.f]) {
+      const t = at ? Date.parse(at) : NaN;
+      if (t > ms) ms = t;
+    }
+    return ms;
+  }
+
+  /** Whether the migrations the record ran are the code's (migrate: meta `schema_ids`); keyless `health` says it. */
+  schemaOk = true;
+
+  /** The migrations not run yet, in order (meta `schema_v`), each with its mark and its id (meta `schema_ids` `{pre,
+   *  ids}`) in one transaction; then whether the ids run are the code's (MIGRATION_IDS), else `do.error` `schema`. A
+   *  record from before the ids (none kept) is taken as it is up to its `schema_v` (`pre`, `schema.seed`): only the
+   *  ones run after are checked. */
   private migrate(): void {
     const v = Number(this.meta('schema_v') ?? 0);
+    const kept = this.metaJson<{ pre?: unknown; ids?: unknown }>(SCHEMA_IDS);
+    const rec = kept && Number.isInteger(kept.pre) && Array.isArray(kept.ids) ? { pre: kept.pre as number, ids: kept.ids.map(String) } : null;
+    const ids = rec ?? { pre: v, ids: [] as string[] };
+    if (!rec) {
+      this.setMetaJson(SCHEMA_IDS, ids);
+      if (v > 0) this.io.log?.('schema.seed', { pre: v });
+    }
     for (let i = v; i < MIGRATIONS.length; i++) {
       this.io.tx(() => {
         MIGRATIONS[i](this.io.sql);
         this.setMeta('schema_v', String(i + 1));
+        this.setMetaJson(SCHEMA_IDS, { pre: ids.pre, ids: [...ids.ids, MIGRATION_IDS[i]] });
       });
+      ids.ids.push(MIGRATION_IDS[i]);
     }
+    const sv = this.schemaV();
+    this.schemaOk = sv <= MIGRATIONS.length && ids.pre + ids.ids.length === sv && ids.ids.every((id, k) => MIGRATION_IDS[ids.pre + k] === id);
+    if (!this.schemaOk) this.io.log?.('do.error', { where: 'schema', name: 'mismatch', msg: '' });
   }
 
   /** The schema's version (the migrations run): `counts` says it. */
@@ -88,17 +132,30 @@ export class StoreBase {
   setMeta(k: string, v: string): void {
     this.io.sql.exec('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', k, v);
   }
+  /** A meta key's JSON object (a kept count), or null: none, or not one (rowRec: told as the key). */
+  metaJson<T extends object = Rec>(k: string): T | null {
+    const raw = this.meta(k);
+    return raw ? (this.rowRec(raw, k) as T | null) : null;
+  }
+  setMetaJson(k: string, v: object): void {
+    this.setMeta(k, JSON.stringify(v));
+  }
+  /** Meta keys let go (a kept count: counted again from the rows when next asked). */
+  dropMeta(...ks: string[]): void {
+    this.io.sql.exec(`DELETE FROM meta WHERE k IN (${ks.map(() => '?').join(', ')})`, ...ks);
+  }
 
   /** The data revision (docs/backend.md#revision): an epoch, changed only when the record is rebuilt (an import over it, a restore). */
   rev(): string {
     return this.meta('rev') ?? 'e1';
   }
 
-  /** Start a new epoch: every phone drops its cache and fetches everything, at once when it is open (the notice). */
-  bumpRev(): string {
+  /** Start a new epoch: every phone drops its cache and fetches everything, at once when it is open (the notice;
+   *  `tell` false: the caller tells them, after its transaction). */
+  bumpRev(tell = true): string {
     const n = Number(/^e(\d+)$/.exec(this.rev())?.[1] ?? 0) + 1;
     this.setMeta('rev', `e${n}`);
-    this.tellAll();
+    if (tell) this.tellAll();
     return `e${n}`;
   }
 
@@ -111,7 +168,6 @@ export class StoreBase {
   /** The next `at`: strictly after every one handed out before. */
   nextAt(): string {
     this.lastAt = Math.max(this.io.now(), this.lastAt + 1);
-    this.setMeta('last_at', String(this.lastAt));
     return new Date(this.lastAt).toISOString();
   }
 
@@ -120,7 +176,6 @@ export class StoreBase {
     const ms = Date.parse(at);
     if (ms > this.lastAt) {
       this.lastAt = ms;
-      this.setMeta('last_at', String(ms));
       return false;
     }
     return ms < this.lastAt;
@@ -166,8 +221,13 @@ export class StoreBase {
 
   /** An op beaten by the one held (a board's, a book's, a food's, a decoration's): only its id kept, acknowledged. */
   stale(id: string): Reply {
-    this.io.sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
+    this.markId(id);
     return { ok: true, duplicate: true };
+  }
+
+  /** An op's id known without its row (beaten, or its row kept already): a resend is a duplicate. */
+  markId(id: string): void {
+    this.io.sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
   }
 
   known(id: string): boolean {
@@ -185,6 +245,25 @@ export class StoreBase {
   /** A slot's row (its sender, type and data), or null. */
   slotRow(slot: string): { person: string; type: string; data: string } | null {
     return this.io.sql.exec<{ person: string; type: string; data: string }>('SELECT person, type, data FROM events WHERE slot = ?', slot).toArray()[0] ?? null;
+  }
+
+  /** A slot's row with its data as an object (rowRec: a corrupt one skipped, told as `tag`), or null. */
+  slotRec(slot: string, tag: string): { person: string; type: string; d: Rec } | null {
+    const r = this.slotRow(slot);
+    const d = r ? this.rowRec(r.data, tag) : null;
+    return d && r ? { person: r.person, type: r.type, d } : null;
+  }
+
+  /** The `events` rows `where` matches (`b` its binds) that a person sent, each one's data as an object (rowRec: a
+   *  corrupt one skipped, told as `tag`), as `parse` makes it (null: left out). */
+  rows<T>(tag: string, where: string, b: Bind[], parse: (d: Rec, r: { seq: number; person: Who; type: string }) => T | null | undefined): T[] {
+    const out: T[] = [];
+    for (const r of this.io.sql.exec<{ seq: number; person: string; type: string; data: string }>(`SELECT seq, person, type, data FROM events WHERE ${where}`, ...b).toArray()) {
+      const d = this.rowRec(r.data, tag);
+      const v = d && isWho(r.person) ? parse(d, { seq: Number(r.seq), person: r.person, type: r.type }) : null;
+      if (v != null) out.push(v);
+    }
+    return out;
   }
 
   /** At most `max` of the `events` rows `where` matches deleted (their seqs read first: a bounded write), and whether

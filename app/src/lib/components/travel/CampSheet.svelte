@@ -10,8 +10,8 @@
   import Stats from './Stats.svelte';
   import Links from './Links.svelte';
   import Txt from './Txt.svelte';
-  import { pick } from './text.ts';
-  import { fmtKm } from './units.ts';
+  import { pick } from '#lib/i18n/pair.ts';
+  import { fmtKm } from '#lib/units.ts';
 
   let { open = $bindable(), camp, note }: { open: boolean; camp: Camp | null; note: Record<string, string> | null } = $props();
   const name = $derived(camp ? pick(camp.name, i18n.locale) : '');

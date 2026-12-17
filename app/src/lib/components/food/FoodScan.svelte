@@ -1,20 +1,7 @@
 <script lang="ts">
-  // ごはん's barcode scanner (a level over a meal's search, 「バーコード」; docs/design.md "Gohan" Barcode): the back
-  // camera live in a 4:3 black box, a guide band (four white corners, the rest dimmed), one status line, and the number
-  // field with 検索 always under it (every camera failure's way on). The camera opens with the level (the tap that
-  // pushed it: no screen before iOS's own prompt); a frame's band is read every TICK_MS (lib/scan: camera.ts, the
-  // decoder decode.ts in its own chunk; this level is a chunk of its own too: Food's Lazy), never per frame. A read: the
-  // frame frozen, the corners leaf for FLASH_MS, the camera off at once, then what the code is (a マイ食品 of mine made
-  // from it first: scan.ts ownFood; then lookupCode: our
-  // products, waited for, else Open Food Facts online; the code and the wait on one line): found, `onfound` (Food swaps
-  // this level for the amount); not found or unreached, a line and もう一度 · 名前で探す (found nowhere: この商品を登録 above
-  // them, a マイ食品 keeping the code, `oncreate`). The products (lazy) are asked
-  // for with the decoder, so a read soon after the open waits less. A code whose check digit fails never reads
-  // (scanning goes on); a typed one says so under its field. 13 digits search at once.
-  // The camera stops on every way out: the level left (‹, ✕, Esc, the sheet closed), the page hidden (and starts
-  // again on the show, still reading), a code read, IDLE_MS without one (タップして再開 in the box); the decoder's
-  // memory is let go with the level. Timings as performance marks (scan:open → scan:frame → scan:live → scan:read,
-  // scan:decode), for the e2e and Web Inspector, and once a session as the log's perf.scan (lib/scan/timing.ts).
+  // ごはん's barcode scanner (a level over a meal's search; docs/design.md "Gohan" Barcode): the back camera, its guide
+  // band read every TICK_MS (never per frame), and the number field always under it (every camera failure's way on).
+  // The camera stops on every way out (the level left, the page hidden, a read, IDLE_MS idle); timings lib/scan/timing.ts.
   import { onMount } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import Phrases from '../ui/Phrases.svelte';
@@ -26,7 +13,7 @@
   import { ScanTiming } from '#lib/scan/timing.ts';
   import { log } from '#lib/sync/log.ts';
   import { foodDb, held } from './dbHold.svelte.ts';
-  import { lookupCode, ownFood } from './scan.ts';
+  import { lookupCode, ownFood } from '#lib/scan/lookup.ts';
 
   interface Props {
     /** A code's food (ours or Open Food Facts'): its amount. */
@@ -54,8 +41,9 @@
    *  asked `online`), `none` / `offline` / `late` nothing found. */
   let phase = $state<'start' | 'reading' | 'idle' | 'look' | 'none' | 'offline' | 'late'>('start');
   let look = $state<'wait' | 'loading' | 'online'>('wait');
-  /** Why there's no camera (none: it's fine, or still opening). */
-  let cam = $state<'denied' | 'nocam' | null>(null);
+  /** Why there's no camera, or no reading (`offline`: the decoder's wasm didn't come, offline before its first use;
+   *  none: it's fine, or still opening). */
+  let cam = $state<'denied' | 'nocam' | 'offline' | null>(null);
   let slow = $state(false);
   let flash = $state(false);
   let frozen = $state(false);
@@ -98,8 +86,9 @@
     frozen = false;
     performance.mark('scan:open');
     times.open();
-    const dec = decoder();
-    dec.then((m) => m.warm()).catch(() => {});
+    // (the decoder ready: its wasm fetched and compiled while the camera starts)
+    const dec = decoder().then((m) => m.warm());
+    dec.catch(() => {});
     // (our products, lazy: in by the read, mostly; the search has usually asked already, and this is no second fetch)
     void foodDb().then((db) => db.wantMore(['off'])).catch(() => {});
     try {
@@ -120,12 +109,13 @@
         phase = 'idle';
         times.end = 'idle';
       }, IDLE_MS);
-      await dec;
+      const ready = await dec.then(() => true, () => false);
+      if (my !== gen) return;
+      if (!ready) return void ((cam = 'offline'), stop());
       performance.mark('scan:live');
       loop(my);
     } catch (e) {
       if (my !== gen) return;
-      // (the decoder not fetched, offline before its first use: no reading either)
       stop();
       cam = camFailOf(e) === 'denied' ? 'denied' : 'nocam';
       phase = 'reading';
@@ -242,13 +232,13 @@
     {#if phase === 'idle'}
       <button type="button" class="msg resume" data-sfx="tick" data-scan-idle onclick={retry}><b>{t('food.scan.resume')}</b></button>
     {:else if cam}
-      <p class="msg" data-scan-cam={cam}><b>{t(cam === 'denied' ? 'food.scan.denied' : 'food.scan.noCam')}</b>{#if cam === 'denied'}<small>{t('food.scan.deniedHow')}</small>{/if}</p>
+      <p class="msg" data-scan-cam={cam}><b>{t(cam === 'denied' ? 'food.scan.denied' : cam === 'offline' ? 'food.scan.noReader' : 'food.scan.noCam')}</b>{#if cam === 'denied'}<small>{t('food.scan.deniedHow')}</small>{/if}</p>
     {:else}
       <div class="band" class:hit={flash} aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     {/if}
   </div>
 
-  <p class="st" class:code={phase === 'look'} aria-live="polite" data-scan-status>{status}</p>
+  <p class="st" class:code={phase === 'look'} data-scan-status>{status}</p>
   {#if result}
     <p class="num-line selectable" data-scan-code>{code}</p>
     {@const make = phase === 'none' && !!oncreate}
@@ -267,11 +257,11 @@
   {#if phase !== 'none'}<form class="num" onsubmit={(e) => { e.preventDefault(); submit(); }}>
     <div class="row">
       <input class="input jan" value={typed} inputmode="numeric" pattern="[0-9]*" enterkeyhint="search" autocomplete="off" maxlength="13" data-sfx="none"
-        placeholder={t('food.scan.num')} aria-label={t('food.scan.numLabel')} aria-invalid={bad} aria-describedby={bad ? 'scan-bad' : undefined} data-scan-num oninput={onType} />
+        placeholder={t('food.scan.num')} aria-label={t('food.scan.numLabel')} aria-invalid={bad} data-scan-num oninput={onType} />
       <button type="submit" class="btn small" data-sfx="confirm" data-scan-find aria-disabled={!okLen || phase === 'look'}>{t('food.scan.find')}</button>
     </div>
     <!-- (a typed number's own error: the status line keeps the camera's and the lookup's) -->
-    {#if bad}<p class="bad" id="scan-bad" role="alert" data-scan-bad>{t('food.scan.bad')}</p>{/if}
+    {#if bad}<p class="bad" role="alert" data-scan-bad>{t('food.scan.bad')}</p>{/if}
   </form>{/if}
 </div>
 

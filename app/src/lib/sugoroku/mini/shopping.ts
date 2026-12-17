@@ -14,7 +14,7 @@
 import { seeded, shuffle } from '#lib/random.ts';
 import type { Who } from '#lib/types.ts';
 import { PICTURES } from '../pictures.ts';
-import { isStage } from './hands.ts';
+import { isStage, landerAt } from './hands.ts';
 import { capStars } from './stars.ts';
 import type { Ctx, Deal, Hand, MiniGame, MiniMade, Play, Result } from './types.ts';
 
@@ -93,7 +93,7 @@ function dealRounds(d: Deal, { items: ITEMS, lists: LISTS }: Ctx['mini']['shop']
   // (a list's level: やさしい・ふつう countable things only, むずかしい lists with a container)
   const listsFor = (level: number): number[] => LISTS.map((_, k) => k).filter((k) => linesOf(LISTS[k]).some((l) => !!ITEM.get(l.w)!.box) === (level >= 3));
   const r = seeded(`${d.seed}:shopping`), n = d.seats.length;
-  const from = Math.max(0, d.seats.findIndex((s) => s.who === d.lander));
+  const from = landerAt(d.seats, d.lander);
   const taken = new Set<number>(), rounds: ShopRound[] = [];
   for (let k = 0; k < SHOP_ROUNDS; k++) {
     const asker = d.seats[(from + k) % n];

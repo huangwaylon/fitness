@@ -63,9 +63,9 @@ interface Hike {
   pass: L;
   /** Where the trailhead is ('Granite Falls, WA'). */
   where: L;
-  /** The trail map (huangwaylon.github.io/hiking-trails: トレイル's own trail opens in the app, hiking/slugs.ts
-   *  hikeSlugOf; the old /gpx site is gone). */
-  gpx?: string;
+  /** トレイル's own trail for the hike, its slug (lib/hiking/slugs.ts: trips.test pins it one; opened in the app,
+   *  travel/Itinerary.svelte; the share page shows none). */
+  trail?: string;
 }
 
 export interface Day {

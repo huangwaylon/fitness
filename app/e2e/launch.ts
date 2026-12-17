@@ -10,7 +10,10 @@ import type { BrowserContext, Page, Route } from './fixtures.ts';
 
 /** The four networks: none (airplane), slow (400 ms a round trip, 400 kbps shared), lie-fi (connected, nothing ever
  *  answers), good (the local preview as is). */
-export type Profile = 'offline' | 'slow' | 'liefi' | 'good';
+export type Profile = 'offline' | 'slow' | 'liefi' | 'good' | 'lte';
+/** Flaky LTE (the scale probe's, zz-scale-probe.spec.ts): 300 ms a round trip, every 10th request stalled 5 s more. */
+let lteN = 0;
+const lte = () => new Promise((ok) => setTimeout(ok, 300 + (++lteN % 10 === 0 ? 5000 : 0)));
 export const PROFILES: readonly Profile[] = ['offline', 'slow', 'liefi', 'good'];
 const RTT_MS = 400;
 const BYTES_PER_MS = 400_000 / 8 / 1000;
@@ -44,6 +47,7 @@ export async function shapedOrigin(target: string, profile: () => Profile): Prom
       const body = Buffer.concat(chunks);
       r.bytes = body.length;
       if (p === 'slow') await new Promise((ok) => setTimeout(ok, RTT_MS + wait(body.length)));
+      if (p === 'lte') await lte();
       res.writeHead(back.statusCode ?? 502, back.headers);
       res.end(body);
       r.end = Date.now();
@@ -116,6 +120,7 @@ export async function relayProxy(relay: string, answer: ReturnType<typeof relayR
     if (!got) return ((r.how = 'aborted'), (r.end = Date.now()), req.socket.destroy());
     r.bytes = got.body.length;
     if (p === 'slow') await new Promise((ok) => setTimeout(ok, RTT_MS + wait(got.body.length + body.length)));
+    if (p === 'lte') await lte();
     res.writeHead(got.status, { ...cors, ...Object.fromEntries(Object.entries(got.headers).map(([k, v]) => [k.toLowerCase(), v])) });
     res.end(got.body);
     r.end = Date.now();
@@ -133,7 +138,7 @@ export async function relayProxy(relay: string, answer: ReturnType<typeof relayR
       if (socket.destroyed) return;
       socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       tls.emit('connection', socket);
-    }, p === 'slow' ? RTT_MS : 0);
+    }, p === 'slow' ? RTT_MS : p === 'lte' ? 300 : 0);
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
   return {

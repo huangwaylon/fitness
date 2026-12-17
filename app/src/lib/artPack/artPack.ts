@@ -3,7 +3,7 @@
 // object URL cut from its pack. The index (each pack's keys and their bytes, ~8 KB on the wire; its hash bundled:
 // packs.json) is fetched with the first catalogue key asked for and kept for the page's life; a pack once at a time
 // (packStore.ts: Pages ignores a Range), held a little while (its icons' object URLs are made as they're asked for and
-// kept for the page's life, ~2 KB each). The service worker keeps both in the art cache (caches.ts isCritterArt; a
+// kept for the page's life, ~2 KB each). The service worker keeps both in the art cache (paths.ts isCritterArt; a
 // pack's older hash let go: artEvict). Every other key is its own file (art.ts artUrl): only a catalogue key (art.ts
 // isCatalogKey) can be packed.
 import { art, artUrl, isCatalogKey } from '#lib/art.ts';

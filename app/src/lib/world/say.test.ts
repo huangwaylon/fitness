@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RECENT_MAX, SAY_GAP_MS, recentSays, rememberSay, sayGate } from './say.ts';
 import { DEVICE, type KV } from '#lib/sync/storage.ts';
-import ja from '#lib/i18n/ja.json';
-import en from '#lib/i18n/en.json';
+import jaCore from '#lib/i18n/ja.json';
+import jaIsland from '#lib/i18n/island.ja.json';
+const ja = { ...jaCore, ...jaIsland };
+import enCore from '#lib/i18n/en.json';
+import enIsland from '#lib/i18n/island.en.json';
+const en = { ...enCore, ...enIsland };
 import { SAY_MAX } from '#lib/contract/live-protocol.ts';
 import { REACTIONS } from '../components/motion/reactions.ts';
 

@@ -3,9 +3,10 @@ import { mulberry32 } from '#lib/random.ts';
 import { MOTION_MS } from '../motion/reactions.ts';
 import { VISITORS } from '#lib/world/visitors.ts';
 import {
-  BEHAVIOUR, EDGE_FADE_MS, GULLIVER_WAKE, MEET_GAP, VISITOR_SPEED, WAY_MS, nudge, pickAct, pickEmote, strollSpots, tapMotion, wayMs,
+  BEHAVIOUR, EDGE_FADE_MS, GULLIVER_WAKE, MEET_GAP, WAY_MS, nudge, pickAct, pickEmote, strollSpots, tapMotion, wayMs,
   type BeatState, type VisitorAct
 } from './visitorLife.ts';
+import { SPEED } from '#lib/world/speed.ts';
 import { COLOUR_GLYPHS, isMark } from '#lib/art.ts';
 import ja from '#lib/i18n/visitors.ja.json';
 import en from '#lib/i18n/visitors.en.json';
@@ -109,7 +110,7 @@ describe('visitor life (NH behaviours)', () => {
     }
   });
   it('arrivals and departures: walkers from the campsite at their pace plus the fade at its door, the rest their own length', () => {
-    expect(wayMs('walk', 160)).toBe(Math.round((160 / VISITOR_SPEED.arrive) * 1000) + EDGE_FADE_MS);
+    expect(wayMs('walk', 160)).toBe(Math.round((160 / SPEED.wander) * 1000) + EDGE_FADE_MS);
     expect(wayMs('hop', 90)).toBe(1000 + EDGE_FADE_MS);
     expect(wayMs('float')).toBe(WAY_MS.float);
     expect(wayMs('fly')).toBeLessThan(wayMs('float')); // Wisp drifts down slower than Celeste flies

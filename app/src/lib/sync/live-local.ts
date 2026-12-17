@@ -8,16 +8,18 @@
 // and each answered (onAck) once the other tabs have heard it (a ping each answers after what came before it), so a
 // race lost is known: as the relay's room and acks, which a mini-game's moves from every seat need (wire.ts Outbox).
 import { DEMO, localKV, readJson, writeJson } from './storage.ts';
-import { LIVE_V, NEST_GAP_MS, claimOf, isStored, musicAt, musicBeats, musicLive, scopeMaySend, tokyoDayNum, type Gone, type Intent, type MusicRec, type MusicSrc, type Relayed, type Who } from '../contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import { LIVE_V, NEST_GAP_MS, claimOf, isStored, musicAt, musicBeats, musicLive, scopeMaySend, tokyoDayNum, type Gone, type Intent, type MusicRec, type MusicSrc, type Relayed } from '../contract/live-protocol.ts';
 import { peerOf, type Live, type LiveStatus } from './live.ts';
 import { now } from '#lib/time/clock.ts';
+import { emitter } from '#lib/emitter.ts';
 
 /** The other tab is there while its hello came within this (it says hello every HELLO_MS). */
 const HELLO_MS = 4000;
 const GONE_MS = 10_000;
 const MAX = 400;
 
-type Wire = { k: 'hi'; who: Who } | { k: 'bye'; who: Who } | { k: 'm'; m: Relayed } | { k: 'ping' | 'pong'; who: Who; c: string };
+type Wire = { k: 'hi'; who: Who; id: string } | { k: 'bye'; who: Who } | { k: 'm'; m: Relayed } | { k: 'ping' | 'pong'; who: Who; c: string };
 
 /** What an intent claims in the demo's room: the world's (claimOf), a すごろく move its game's index. */
 const claim = (m: Intent): string | null => claimOf(m) ?? (m.kind === 'sg' ? `sg:${m.g}:${m.i}` : null);
@@ -35,10 +37,16 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
   let timer: ReturnType<typeof setInterval> | null = null;
   /** When each other player's tab last said hello (the guest's `?demo&as=G` too). */
   const heard = new Map<Who, number>();
+  /** This one's name in its hellos (each start's own), and the others' heard: a tab runs more than one (the island's,
+   *  すごろく's, a room's), all under its player, so a newcomer is a new one of these, not a new player (answered by
+   *  player, the island's came after すごろく's and went unanswered: it never had the other tab here, and a line of
+   *  theirs it heard outlived their bye, fish-sync:84's red). */
+  let myId = '';
+  const ids = new Set<string>();
   let st: LiveStatus = { connected: false, me: null, peer: false, here: [] };
-  const subs = new Set<(m: Relayed) => void>();
-  const statusSubs = new Set<(s: LiveStatus) => void>();
-  const ackSubs = new Set<(i: Intent, ok: boolean, t: number) => void>();
+  const relayed = emitter<Relayed>('live.demo');
+  const statuses = emitter<LiveStatus>('live.demo');
+  const acked = emitter<[Intent, boolean, number]>('live.demo');
   /** My すごろく moves waiting for their answer, by claim: the tabs still to answer, whether another's beat it. */
   const asked = new Map<string, { i: Intent; t: number; need: Set<Who>; lost: boolean; timer: ReturnType<typeof setTimeout> }>();
   const answer = (c: string) => {
@@ -46,7 +54,7 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
     if (!a) return;
     asked.delete(c);
     clearTimeout(a.timer);
-    for (const f of ackSubs) f(a.i, !a.lost, a.t);
+    acked.emit([a.i, !a.lost, a.t]);
   };
   let lastT = 0;
 
@@ -54,7 +62,7 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
     const next = { ...st, ...s };
     if (next.connected === st.connected && next.me === st.me && next.peer === st.peer && next.here.join() === st.here.join() && JSON.stringify(next.gone) === JSON.stringify(st.gone)) return;
     st = next;
-    for (const f of statusSubs) f(st);
+    statuses.emit(st);
   };
   const read = (): Log => {
     const today = tokyoDayNum(now().getTime());
@@ -67,22 +75,14 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
     if (fresh.log.length) writeJson(localKV(), DEMO.relay, fresh);
     return fresh;
   };
-  const deliver = (m: Relayed) => {
-    for (const f of subs) {
-      try {
-        f(m);
-      } catch (e) {
-        console.error('live (demo):', e);
-      }
-    }
-  };
+  const deliver = relayed.emit;
   /** The room's rules on the day's log: false when it refuses (claimed already, a nest within the hour). */
   const keep = (m: Relayed): boolean => {
     const l = read();
     const c = claim(m);
     if (c && l.log.some((x) => claim(x) === c)) return false;
     if (m.kind === 'shake' && m.drop === 'nest' && l.log.some((x) => x.kind === 'shake' && x.drop === 'nest' && x.tree === m.tree && m.t - x.t < NEST_GAP_MS)) return false;
-    const log = m.kind === 'walk' ? l.log.filter((x) => !(x.kind === 'walk' && x.who === m.who)) : l.log;
+    const log = m.kind === 'walk' ? l.log.filter((x) => !(x.kind === 'walk' && x.who === m.who)) : m.kind === 'roll' ? l.log.filter((x) => !(x.kind === 'roll' && x.id === m.id)) : l.log;
     writeJson(localKV(), DEMO.relay, { day: l.day, log: [...log, m].slice(-MAX) });
     return true;
   };
@@ -111,11 +111,12 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
     const w = e.data;
     if (!w || typeof w !== 'object') return;
     if (w.k === 'hi' && w.who !== me) {
-      const was = heard.has(w.who);
+      const known = ids.has(w.id);
+      ids.add(w.id);
       heard.set(w.who, Date.now());
       left.delete(w.who);
       present();
-      if (!was) post({ k: 'hi', who: me }); // answer a newcomer at once
+      if (!known) hello(); // answer a newcomer at once
     } else if (w.k === 'bye' && w.who !== me) {
       heard.delete(w.who);
       gone(w.who, Date.now());
@@ -138,8 +139,9 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
   const relog = (m: Relayed) => {
     const l = read();
     if (l.day !== tokyoDayNum(m.t) || l.log.some((x) => x.who === m.who && x.t === m.t && x.kind === m.kind)) return;
-    const log = m.kind === 'walk' ? l.log.filter((x) => !(x.kind === 'walk' && x.who === m.who && x.t < m.t)) : l.log;
+    const log = m.kind === 'walk' ? l.log.filter((x) => !(x.kind === 'walk' && x.who === m.who && x.t < m.t)) : m.kind === 'roll' ? l.log.filter((x) => !(x.kind === 'roll' && x.id === m.id && x.t < m.t)) : l.log;
     if (m.kind === 'walk' && log.some((x) => x.kind === 'walk' && x.who === m.who)) return; // a newer walk is there
+    if (m.kind === 'roll' && log.some((x) => x.kind === 'roll' && x.id === m.id)) return; // a newer roll of it is there
     writeJson(localKV(), DEMO.relay, { day: l.day, log: [...log, m].sort((x, y) => x.t - y.t).slice(-MAX) });
   };
   /** When each other tab left (its bye, or its last hello when it went quiet; at the start, the tabs' own record of
@@ -150,6 +152,7 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
     if (who !== me) left.set(who, t);
     writeJson(localKV(), DEMO.gone, { ...(readJson<Gone>(localKV(), DEMO.gone) ?? {}), [who]: t });
   };
+  const hello = () => post({ k: 'hi', who: me, id: myId });
   const bye = () => {
     post({ k: 'bye', who: me });
     gone(me, Date.now());
@@ -172,6 +175,7 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
     start() {
       if (bc || typeof BroadcastChannel === 'undefined') return;
       bc = new BroadcastChannel(channel);
+      myId = Math.random().toString(36).slice(2);
       bc.onmessage = onWire;
       // when each tab last left (mine: my last time here, kept in the status for this start, as the relay's welcome
       // has it: the status stays the same till someone comes or goes), then I'm here
@@ -180,9 +184,9 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
       const { [me]: _mine, ...rest } = was;
       writeJson(localKV(), DEMO.gone, rest);
       setStatus({ connected: true, me, gone: Object.fromEntries([...left].sort()) });
-      post({ k: 'hi', who: me });
+      hello();
       timer = setInterval(() => {
-        post({ k: 'hi', who: me });
+        hello();
         for (const [w, t] of heard) if (Date.now() - t > GONE_MS) heard.delete(w), gone(w, t);
         present();
       }, HELLO_MS);
@@ -213,6 +217,7 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
       bc?.close();
       bc = null;
       heard.clear();
+      ids.clear();
       left.clear();
       for (const c of [...asked.keys()]) answer(c);
       setStatus({ connected: false, peer: false, here: [], gone: undefined });
@@ -225,7 +230,7 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
       const sg = m.kind === 'sg' ? claim(m)! : null;
       if (isStored(m) && !keep(m)) {
         // refused by the room: it went, and nobody hears it (a すごろく move answered so)
-        if (sg) queueMicrotask(() => { for (const f of ackSubs) f(i, false, m.t); });
+        if (sg) queueMicrotask(() => acked.emit([i, false, m.t]));
         return true;
       }
       if (m.kind === 'music' && !stageKeep(m)) return true;
@@ -239,19 +244,13 @@ export function createLocalLive(me: Who, channel = 'island-demo-relay'): Live {
       }
       return true;
     },
-    on(fn) {
-      subs.add(fn);
-      return () => void subs.delete(fn);
-    },
+    on: relayed.on,
     onChange: () => () => {},
-    onAck(fn) {
-      ackSubs.add(fn);
-      return () => void ackSubs.delete(fn);
-    },
+    onAck: acked.on,
     onStatus(fn) {
-      statusSubs.add(fn);
+      const off = statuses.on(fn);
       fn(st);
-      return () => void statusSubs.delete(fn);
+      return off;
     },
     status: () => st,
     // the island's clock is the shared day's: the store adds this phone's offset from the relay (none: one browser)

@@ -1,0 +1,15 @@
+// The calendar board's month grid (docs/calendar.md "The board"): a chosen month's weeks, Monday first, the days of
+// the months around it blanks; which month the board opens on; a day's column. Pure.
+import { isoWeekday, monthWeeks } from '#lib/time/dates.ts';
+
+/** A month's weeks (`YYYY-MM`), Monday first: each day's date, or null for a day of the month before or after. */
+export const calWeeks = (month: string): (string | null)[][] => monthWeeks(month).map((w) => w.map((d) => (d.inMonth ? d.date : null)));
+
+/** The month the board opens on: today's when it's chosen, else the first chosen one after today, else the last. */
+export function firstMonth(months: readonly string[], today: string): string {
+  const now = today.slice(0, 7);
+  return months.find((m) => m >= now) ?? months[months.length - 1];
+}
+
+/** A date's column: 0 Monday … 5 Saturday, 6 Sunday. */
+export const dayCol = (date: string): number => isoWeekday(date) - 1;

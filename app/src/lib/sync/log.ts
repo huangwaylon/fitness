@@ -5,11 +5,12 @@
 //   the PIN events before each error (the trail that explains it). Caps: SESSION_MAX a session (SESSION_ERRORS errors,
 //   one message folded into `n`), DAY_MAX a UTC day on this phone (under the relay's 1,000 a phone, so the phone's
 //   drops are counted, not the relay's silent ones); what is dropped is counted (`log.drop`).
-// - Persisted to localStorage (`island.log`, ≤ PERSIST_MAX characters: the errors and warnings first) when idle, and at
+// - Persisted to localStorage (`island.log`: the ring ≤ PERSIST_MAX characters, the errors and warnings first, beside the
+//   unacked batches, ≤ KEEPALIVE_MAX, the newest kept and the oldest counted as `log.drop pending`) when idle, and at
 //   once when the page is hidden, left or reloaded by the app; read back on the next load, so a killed page loses
 //   nothing it had. A quota error drops the log, never the user's data (no storage banner for it).
 // - Flushed FLUSH_ERROR_MS after an error, FLUSH_MS after a warning, FLUSH_INFO_MS after only info (it waits for the
-//   hide's batch), at FLUSH_AT events, and when hidden (with `keepalive`: the unacked batches at once, ≤ KEEPALIVE_MAX in
+//   hide's batch), at FLUSH_AT events, a restored backlog FLUSH_ERROR_MS after the load, and when hidden (with `keepalive`: the unacked batches at once, ≤ KEEPALIVE_MAX in
 //   flight, a batch in flight sent again with them); never at once on a show. A batch stays stored until the relay acks its id; a re-sent one is
 //   dropped there (`dup`). Failure: backoff 5 s → 5 min; offline: wait for `online`. A capped day (`closed`): only
 //   errors until it reopens.
@@ -18,9 +19,12 @@ import {
   baseName, cleanData, isLogId, keyedEp, logRoute, LOG_BATCH_MAX, LOG_BODY_MAX, LOG_EVENTS, LOG_V,
   type LogBatch, type LogData, type LogEventIn, type LogEventName, type LogLevel, type LogSheet
 } from '#lib/contract/log.ts';
-import { getKey, LIVE } from './storage.ts';
+import { DEVICE, getKey, LIVE } from './storage.ts';
+import { logSink, isLeaving, logId, renewSession, sessionId } from './logLite.ts';
 import { quietSink } from '#lib/quiet.ts';
+import { keepaliveHold, keepaliveLeft } from './keepalive.ts';
 import { keyedSink } from '#lib/keyed.ts';
+import { isStandalone } from '#lib/standalone.ts';
 
 type Ev = LogEventIn & { pin?: true };
 /** The relay's answer to a batch. */
@@ -34,7 +38,8 @@ const PERSIST_MAX = 24_000, PENDING_MAX = 3, FLUSH_ERROR_MS = 5_000, FLUSH_AT = 
 /** A batch's request given up after this (a dead connection that looks up would hold `sending`, and every flush, for good). */
 const SEND_TIMEOUT_MS = 20_000;
 const BACKOFF_MIN = 5_000, BACKOFF_MAX = 300_000;
-/** The bodies sent at once as the page goes (WebKit's keepalive budget: 64 KB in flight). */
+/** The unacked batches kept (their bodies' characters): what one leave may send, the page's keepalive budget
+ *  (keepalive.ts, shared with the write queue's) permitting. */
 const KEEPALIVE_MAX = 60_000;
 /** One error's events a session (the same message and frame; past it only dropped, counted): a handler throwing every
  *  frame says so a few times, not 50. */
@@ -63,16 +68,11 @@ const env: Env = {
   key: getKey
 };
 
-/** A short random id (session, request, batch): 10 of [0-9a-z]. */
-export function logId(): string {
-  const a = new Uint8Array(10);
-  typeof globalThis.crypto?.getRandomValues === 'function' ? crypto.getRandomValues(a) : a.forEach((_, i) => (a[i] = Math.floor(env.rand() * 256)));
-  return Array.from(a, (x) => (x % 36).toString(36)).join('');
-}
+// (the ids and the page's going: logLite.ts's, the first load's; the session's id the log's batches carry)
+export { leavingNow, logId, markLeaving, sessionId } from './logLite.ts';
 
 const st = {
   on: false,
-  sid: logId(),
   q: 0,
   build: 'dev',
   os: 'other',
@@ -104,8 +104,6 @@ const st = {
   dirty: false
 };
 
-/** This app session's id (sent with each `/api` request as `sid`). */
-export const sessionId = (): string => st.sid;
 /** Whether the log is on (started, not the demo or automation). */
 export const logOn = (): boolean => st.on;
 
@@ -113,19 +111,12 @@ export const logOn = (): boolean => st.on;
 const today = () => new Date(env.now()).toISOString().slice(0, 10);
 
 /** Tests: the environment, and a fresh state. */
-/** The page is going: a pagehide, or the app's own reload (ui-state/reload.ts safeReload). Imports in flight are cut
- *  off by the navigation (13:52 on 11-11: 4 chunk.fail and a js.error 256 ms after an update's reload): no chunk.fail
- *  then, and an error is a warning `leaving`. */
-const isLeaving = { now: false };
-export const markLeaving = (): void => void (isLeaving.now = true);
-/** Whether the page is going (markLeaving, a pagehide): nothing more is asked of the network (ui-state/reload.ts). */
-export const leavingNow = (): boolean => isLeaving.now;
-
 export function configureLog(o: Partial<Env> & { reset?: boolean; on?: boolean }): void {
   const { reset, on, ...rest } = o;
   Object.assign(env, rest);
   if (reset) {
-    Object.assign(st, { sid: logId(), q: 0, ring: [], pending: [], counters: new Map(), n: 0, errors: 0, dropped: { cap: 0, full: 0, day: 0, pending: 0 }, day: { d: '', n: 0 }, folded: new Map(), fps: new Map(), chunk: null, chunkAt: 0, closedUntil: 0, tries: 0, nextTry: 0, sending: false, leavingSend: false, due: 0, dirty: false });
+    renewSession();
+    Object.assign(st, { q: 0, ring: [], pending: [], counters: new Map(), n: 0, errors: 0, dropped: { cap: 0, full: 0, day: 0, pending: 0 }, day: { d: '', n: 0 }, folded: new Map(), fps: new Map(), chunk: null, chunkAt: 0, closedUntil: 0, tries: 0, nextTry: 0, sending: false, leavingSend: false, due: 0, dirty: false });
     sheets.length = 0;
     if (st.timer) clearTimeout(st.timer);
     if (st.idle) clearTimeout(st.idle);
@@ -185,6 +176,10 @@ export function log(e: LogEventName, d: Record<string, unknown> = {}, l: LogLeve
 }
 /** How soon an event's level wants the batch sent. */
 const flushFor = (l: LogLevel): number => (l === 3 ? FLUSH_ERROR_MS : l === 2 ? FLUSH_MS : FLUSH_INFO_MS);
+
+/** Where the page runs, as its app.open says (`route`; `pwa`: the Home Screen app, else a browser tab), for an event
+ *  read apart from its session's app.open: storage.use (the report keeps a desktop /editor tab's out of the phones'). */
+export const logWhere = (): { route: ReturnType<typeof logRoute>; pwa: boolean } => ({ route: logRoute(st.route() ?? '/'), pwa: isStandalone() });
 
 /**
  * A thrown thing or a rejection as `js.error` (folded: the same message and frame, while unsent, counts up `n`; at most
@@ -285,7 +280,7 @@ export function persistLog(): void {
     return [...loud, ...quiet].sort((a, b) => a.q - b.q);
   };
   let ring = keep(st.ring);
-  const save = (r: Ev[]): string => JSON.stringify({ v: 1, s: st.sid, build: st.build, os: st.os, ring: r, pending: st.pending, day: st.day } satisfies Saved);
+  const save = (r: Ev[]): string => JSON.stringify({ v: 1, s: sessionId(), build: st.build, os: st.os, ring: r, pending: st.pending, day: st.day } satisfies Saved);
   let text = save(ring);
   while (text.length > PERSIST_MAX && ring.length) {
     ring = ring.slice(Math.ceil(ring.length / 4));
@@ -317,15 +312,22 @@ export function restoreLog(): void {
   for (let i = 0; i < saved.ring.length; i += LOG_BATCH_MAX) {
     all.push({ b: logId(), s: saved.s, build: saved.build, os: saved.os, es: saved.ring.slice(i, i + LOG_BATCH_MAX).map(({ pin: _p, ...e }) => e) });
   }
-  // all sent again, the newest kept within KEEPALIVE_MAX (what one leave sends): a batch a page sent as it left, its
-  // ack never saved, is a re-send the relay drops by id (`dup`), not a loss; past it the oldest go, their events
-  // counted (log.drop pending: lost)
-  let size = 0, keep = all.length;
-  while (keep > 0 && (size += JSON.stringify(all[keep - 1]).length) <= KEEPALIVE_MAX) keep--;
-  for (const x of all.slice(0, keep)) st.dropped.pending += x.es.length;
-  st.pending = all.slice(keep);
+  st.pending = all;
+  keepNewest();
   if (saved.day?.d === today()) st.day = saved.day;
   st.dirty = true;
+  // (a backlog goes in the foreground, 5 s in: a hide's send is often cut off with the app, its reply never seen)
+  if (st.pending.length) schedule(FLUSH_ERROR_MS);
+}
+
+/** The unacked batches within KEEPALIVE_MAX (what one leave sends), the newest kept: past it the oldest go, their
+ *  events counted (log.drop pending; often already on the relay, a re-send it would have dropped by id). */
+function keepNewest(): void {
+  let size = 0, keep = st.pending.length;
+  while (keep > 0 && (size += JSON.stringify(st.pending[keep - 1]).length) <= KEEPALIVE_MAX) keep--;
+  if (!keep) return;
+  for (const x of st.pending.slice(0, keep)) st.dropped.pending += x.es.length;
+  st.pending = st.pending.slice(keep);
 }
 
 /** Paired as someone else: the old person's events are not the new one's to send. */
@@ -359,8 +361,8 @@ function schedule(ms: number): void {
 function gather(): void {
   if (st.counters.size) {
     const d: LogData = {};
-    for (const [k, v] of [...st.counters].slice(0, 40)) d[k] = v;
-    st.counters.clear();
+    // (a `use` carries 40 at most, contract/log.ts: the rest wait for the next gather, never dropped)
+    for (const [k, v] of [...st.counters].slice(0, 40)) (d[k] = v), st.counters.delete(k);
     st.ring.push({ t: env.now(), l: 1, e: 'use', q: ++st.q, d: cleanData('use', d) });
   }
   for (const [why, n] of Object.entries(st.dropped)) {
@@ -375,12 +377,12 @@ function cut(): void {
   if (!st.ring.length) return;
   // a capped day: only errors until it opens
   if (st.closedUntil > env.now()) st.ring = st.ring.filter((e) => e.l === 3);
-  // PENDING_MAX unacked (offline, or replies lost): the newest takes more when it's this session's, a new id (the relay
-  // may have taken it); else the ring waits, persisted with the page (dropping the oldest lost ~10 batches a day). The
-  // trade: if the relay did take the old id (its ack lost), that batch's events land twice. Rare (3 unacked: offline)
-  // and accepted.
-  const last = st.pending.length >= PENDING_MAX ? st.pending.at(-1)! : null;
-  if (last && (last.s !== st.sid || last.build !== st.build || last.os !== st.os)) return;
+  // PENDING_MAX unacked (offline, or replies lost): this session's newest takes more (a new id: the relay may have
+  // taken the old one; if it did, its events land twice: rare and accepted). Another session's never: this one gets a
+  // batch of its own, the oldest past KEEPALIVE_MAX going (keepNewest): a phone iOS kills before its hides' replies
+  // land kept re-sending three old batches, and every later session waited behind them till it was lost
+  const own = (p: Pending) => p.s === sessionId() && p.build === st.build && p.os === st.os;
+  const last = st.pending.length >= PENDING_MAX && own(st.pending.at(-1)!) ? st.pending.at(-1)! : null;
   const es: LogEventIn[] = last ? [...last.es] : [];
   let size = es.reduce((n, e) => n + JSON.stringify(e).length + 1, 200);
   const had = es.length;
@@ -394,7 +396,8 @@ function cut(): void {
   }
   if (es.length === had) return;
   if (last) st.pending[st.pending.length - 1] = { ...last, b: logId(), es };
-  else st.pending.push({ b: logId(), s: st.sid, build: st.build, os: st.os, es });
+  else st.pending.push({ b: logId(), s: sessionId(), build: st.build, os: st.os, es });
+  keepNewest();
   st.dirty = true;
 }
 
@@ -444,7 +447,7 @@ export async function flushLog(o: { keepalive?: boolean } = {}): Promise<boolean
         continue;
       }
       st.tries++;
-      st.nextTry = env.now() + Math.min(BACKOFF_MAX, BACKOFF_MIN * 2 ** (st.tries - 1));
+      st.nextTry = env.now() + Math.min(BACKOFF_MAX, BACKOFF_MIN * 2 ** (st.tries - 1)); // (math.ts backoffMs's, inline: the gym page's font subset holds no math.ts)
       return false;
     }
   } finally {
@@ -469,25 +472,29 @@ function acked(p: Pending, r: Reply | null): r is Reply {
   return true;
 }
 
-/** The page is going: the unacked batches, oldest first, all at once while their bodies fit KEEPALIVE_MAX (one at a
+/** The page is going: the unacked batches, oldest first, all at once while their bodies fit KEEPALIVE_MAX and the page's keepalive budget (one at a
  *  time, an update reload's several sessions left batches that never went: log.drop pending). True when all went. */
 async function sendAll(key: string): Promise<boolean> {
+  // (the page's keepalive budget as it is now, in bytes: the write queue's leave may hold some; a body's UTF-8)
+  const most = Math.min(KEEPALIVE_MAX, keepaliveLeft()), utf8 = new TextEncoder();
   let size = 0;
-  const go: { p: Pending; body: string }[] = [];
+  const go: { p: Pending; body: string; n: number }[] = [];
   for (const p of st.pending) {
-    const body = JSON.stringify({ v: LOG_V, key, b: p.b, s: p.s, build: p.build, os: p.os, es: p.es } satisfies LogBatch);
-    if (go.length && size + body.length > KEEPALIVE_MAX) break;
-    size += body.length;
-    go.push({ p, body });
+    const body = JSON.stringify({ v: LOG_V, key, b: p.b, s: p.s, build: p.build, os: p.os, es: p.es } satisfies LogBatch), n = utf8.encode(body).length;
+    if (size + n > most) break;
+    size += n;
+    go.push({ p, body, n });
   }
-  await Promise.all(go.map(async ({ p, body }) => {
+  await Promise.all(go.map(async ({ p, body, n }) => {
     let r: Reply | null = null;
+    const give = keepaliveHold(n);
     try {
       const res = await env.fetch(env.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: true, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
       r = res.ok ? ((await res.json()) as Reply) : null;
     } catch {
       r = null;
     }
+    give();
     acked(p, r);
   }));
   return st.pending.length === 0;
@@ -547,8 +554,6 @@ function frames(ms: number): Promise<{ p50: number; p95: number; fps: number; lo
   });
 }
 
-/** localStorage: when this phone last hid the app (ms; gone once it's shown again): app.open's `coldS`. */
-const HIDDEN_AT = 'island.hiddenAt';
 /** The page hidden at some point since it loaded (startLog on: perf.boot's `hid`, a reload out of sight). */
 let hidOnce = false;
 export const pageHid = (): boolean => hidOnce;
@@ -556,20 +561,16 @@ export const pageHid = (): boolean => hidOnce;
 function markHidden(hidden: boolean) {
   hidOnce ||= hidden;
   try {
-    if (hidden) localStorage.setItem(HIDDEN_AT, String(env.now()));
-    else localStorage.removeItem(HIDDEN_AT);
+    if (hidden) env.kv?.setItem(DEVICE.hiddenAt, String(env.now()));
+    else env.kv?.removeItem(DEVICE.hiddenAt);
   } catch {
     /* no local storage */
   }
 }
-/** localStorage: when the app reloaded itself as it was hidden, to take a deploy (ui-state/update.ts; ms): the next
- *  load's app.open says so (`hr`, `hrS`), and its `vis` whether it loaded still hidden (the reload ran out of sight) or
- *  only once the player was back (iOS froze it first). */
-const HIDDEN_RELOAD = 'island.hiddenReload';
-/** The app reloads now as it is hidden (AppShell.svelte: a build it can't work with, or a chunk lost, taken at a hide). */
+/** The app reloads now as it is hidden (ui-state/update.svelte.ts: a build it can't work with, or a chunk lost, taken at a hide). */
 export function noteHiddenReload(): void {
   try {
-    localStorage.setItem(HIDDEN_RELOAD, String(env.now()));
+    env.kv?.setItem(DEVICE.hiddenReload, String(env.now()));
   } catch {
     /* no local storage */
   }
@@ -604,8 +605,6 @@ interface LogStart {
   readyOn?(changed: () => void): () => void;
   /** The write queue: how many wait and the oldest's age (ms). */
   queue(): { n: number; ageMs: number };
-  /** The load is the boot watchdog's rescue (ui-state/bootWatch.ts: `?shell=cache`, stripped before this): `act:boot.rescue`. */
-  rescued?: boolean;
 }
 
 /** Start: the error listeners, the lifecycle (open, ready, shown, hidden), the frames sample. Returns the stop. */
@@ -619,7 +618,6 @@ export function startLog(o: LogStart): () => void {
   st.os = osOf(navigator.userAgent);
   restoreLog();
   for (const go of early.splice(0)) go();
-  if (o.rescued) count('act:boot.rescue');
   swCounts();
   const route = () => logRoute(o.route());
   st.route = o.route;
@@ -628,16 +626,16 @@ export function startLog(o: LogStart): () => void {
   // a fresh load after a hide (not one of our reloads): how long since; iOS's background kills are the short ones
   let coldS: number | undefined;
   try {
-    const at = Number(localStorage.getItem(HIDDEN_AT) ?? 0);
+    const at = Number(env.kv?.getItem(DEVICE.hiddenAt) ?? 0);
     if (nav === 'navigate' && at > 0) coldS = Math.max(0, Math.round((env.now() - at) / 1000));
   } catch {
     /* no local storage */
   }
   let hrS: number | undefined;
   try {
-    const at = Number(localStorage.getItem(HIDDEN_RELOAD) ?? 0);
+    const at = Number(env.kv?.getItem(DEVICE.hiddenReload) ?? 0);
     if (at > 0) hrS = Math.max(0, Math.round((env.now() - at) / 1000));
-    localStorage.removeItem(HIDDEN_RELOAD);
+    env.kv?.removeItem(DEVICE.hiddenReload);
   } catch {
     /* no local storage */
   }
@@ -646,7 +644,7 @@ export function startLog(o: LogStart): () => void {
   const types = (globalThis.PerformanceObserver as { supportedEntryTypes?: readonly string[] } | undefined)?.supportedEntryTypes ?? [];
   const q = o.queue();
   log('app.open', {
-    nav, route: route(), pwa: matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true,
+    nav, route: route(), pwa: isStandalone(),
     w: innerWidth, h: innerHeight, dpr: devicePixelRatio, lt: types.includes('long-animation-frame') || types.includes('longtask'),
     q: q.n, qAgeS: Math.round(q.ageMs / 1000), ...(coldS !== undefined ? { coldS } : {}), vis: shownAs, ...(hrS !== undefined ? { hr: true, hrS } : {})
   });
@@ -706,12 +704,18 @@ export function startLog(o: LogStart): () => void {
     isLeaving.now = true;
     leaving();
   };
+  // (back from the back/forward cache: the page didn't go after all. Left set, the chunk-reload rescue stayed off,
+  // chunk.fail unlogged and every error a `leaving` warning for the rest of its life)
+  const back = (e: PageTransitionEvent) => {
+    if (e.persisted) isLeaving.now = false;
+  };
   const online = () => {
     st.nextTry = 0;
     void flushLog();
   };
   document.addEventListener('visibilitychange', vis);
   addEventListener('pagehide', gone);
+  addEventListener('pageshow', back);
   addEventListener('online', online);
   return () => {
     stop = true;
@@ -723,6 +727,10 @@ export function startLog(o: LogStart): () => void {
     removeEventListener('vite:preloadError', chunk);
     document.removeEventListener('visibilitychange', vis);
     removeEventListener('pagehide', gone);
+    removeEventListener('pageshow', back);
     removeEventListener('online', online);
   };
 }
+
+// (the calls the first load made before this module loaded, and every one from now: logLite.ts)
+logSink({ log, count, routeError, persistLog, clearLog });

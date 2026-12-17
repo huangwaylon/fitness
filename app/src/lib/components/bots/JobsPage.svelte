@@ -5,19 +5,9 @@
 </script>
 
 <script lang="ts">
-  // ボット's Jobs tab (docs/bots.md "Jobs"), English only whatever the app's language (the user's ask, 2026-11-24: the
-  // page pins it, lang="en" for VoiceOver; its strings one English catalog, i18n/jobs.ts): every recurring job as the
-  // relay's GET /jobs reports it, Chain menus by the Kalori scraper's status.json, the Gym and ITS bots as their tabs
-  // read them (useBot; ServiceRow) and the Cloudflare daily limits (UsageRow), laid out by lib/jobs/status.ts: the
-  // verdict card (StatusCard, BotPage: one sentence of what to do, over every row but the flake hunt's), Needs you
-  // (only while something does: the person's steps — open alerts, Chain menus' PR — then the rows in trouble from
-  // anywhere, red then amber), Bots · Data for the app · Your data · Behind the scenes · Releases (the last two folded
-  // while healthy: a summary row, a tap unfolds, kept this session) · Daily limits (Cloudflare), always last (its
-  // amber and red rows copied into Needs you). A home heading counts the rows that moved up (「· 1 above」). A row
-  // (JobRow: name, cadence, age, dot, last runs' strip) unfolds its detail on a tap, one at a time; くわしく only
-  // while GitHub's read failed. Read while shown; offline, the last copy (lastKnown) under LoadError; while /jobs
-  // fails with the usage (the record over a limit), the limits from that. `openRow`: a row unfolded at first (an old
-  // link to メニュー, a bot page's dot), its fold opened.
+  // ボット's Jobs tab (docs/bots.md "Jobs"), English whatever the app's language (pinLocale; lang="en";
+  // i18n/jobs.ts), laid out by lib/jobs/status.ts. Read while shown; offline, the last copy (lastKnown.ts).
+  // `openRow`: a row unfolded at first (a bot page's dot), its fold opened.
   import { untrack } from 'svelte';
   import { inLocale, pinLocale, t } from '#lib/i18n/index.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
@@ -28,7 +18,8 @@
   import { driver as gymDriver } from '#lib/gym/bot.ts';
   import { checkStrip, edges as gymEdges, factRows as gymFacts, reasonLines, type GymStatus } from '#lib/gym/status.ts';
   import { driver as itsDriver } from '#lib/its/bot.ts';
-  import { attentionLines, bookingRows, edges as itsEdges, factRows as itsFacts, minuteCells, scanStrip } from '#lib/its/view.ts';
+  import { attentionLines, edges as itsEdges, factRows as itsFacts, minuteCells, scanStrip } from '#lib/its/view.ts';
+  import { bookingRows } from '#lib/its/bookings.ts';
   import type { ItsStatus } from '#lib/its/contract.ts';
   import type { BotId } from './registry.ts';
   import { botTabs } from './open.svelte.ts';
@@ -42,7 +33,9 @@
 
   let { onopen, openRow = null }: { onopen?: (tab: BotId) => void; openRow?: RowKey | null } = $props();
 
-  pinLocale('en');
+  // (the getter form: pinned without loadEnglish's every part; the page's English, bots.* and the shared catalog, is
+  // i18n/jobs.ts's ask)
+  pinLocale(() => 'en');
   const bot = useBot<JobsView>('jobs', driver);
   // the bots this phone has (BotsSheet's tabs): read while Jobs is shown, as their own tabs read them
   const tabs = botTabs();
@@ -82,7 +75,7 @@
 
 {#snippet rowOf(x: Item, copy: boolean)}
   {#if x.kind === 'job'}
-    <JobRow row={x.row} h={x.h} kalori={x.key === 'kalori-scrape' ? (data?.kalori ?? null) : null} issue={x.key === 'e2e-flake-hunt' && flake ? issueUrl(flake.n) : null} {now}
+    <JobRow row={x.row} h={x.h} kalori={x.key === 'kalori-scrape' ? (data?.kalori ?? null) : null} issue={(x.key === 'e2e-flake-hunt' || x.key === 'e2e-webkit') && flake ? issueUrl(flake.n) : null} {now}
       open={openId === x.key} ontoggle={() => toggle(x.key)} onopen={(tab) => onopen?.(tab)} />
   {:else if x.kind === 'svc'}
     {@const sv = services[x.id]}
@@ -123,7 +116,7 @@
           <div class="card fcard">
             <button type="button" class="head" aria-expanded={!shut} aria-controls="jobs-l-{g.id}" aria-label={t('jobs.fold.label', { name, summary: g.summary })} data-sfx="tick" data-jobs-fold={g.id}
               onclick={() => (unfolded[g.id] = shut)}>
-              <StatusDot tone={g.tone} size={10} /><b class="sum" data-jobs-fold-sum>{g.summary}</b><span class="chev" class:up={!shut} aria-hidden="true"></span>
+              <StatusDot tone={g.tone} size={10} /><b class="sum" data-jobs-fold-sum>{g.summary}</b><span class="chev" aria-hidden="true"></span>
             </button>
             {#if !shut}<ul class="jobs" id="jobs-l-{g.id}">{#each g.items as x (x.key)}{@render rowOf(x, false)}{/each}</ul>{/if}
           </div>
@@ -141,6 +134,24 @@
 <style>
   .jobs { list-style: none; margin: 0; padding: 0; overflow: hidden; }
   .jobs > :global(li + li) { border-top: 1.5px dashed var(--stitch); }
+  /* a row's (JobRow, ServiceRow, UsageRow): its head (a button: the dot, the name, the age, the chevron; the words under),
+     its detail once unfolded and the detail's facts */
+  .jobs :global(.job > .head) {
+    appearance: none; display: grid; gap: 4px; width: 100%; min-height: var(--hit); margin: 0; padding: 10px 12px;
+    border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  }
+  .jobs :global(.job.cf > .head) { gap: 6px; }
+  .jobs :global(.job > .head:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; border-radius: var(--r-card); }
+  .jobs :global(.job .l1) { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .jobs :global(.job .name) { flex: 1; min-width: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jobs :global(.job .age) { flex: none; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .jobs :global(.job .l2) { display: flex; flex-wrap: wrap; gap: 0 10px; padding-left: 18px; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
+  .jobs :global(.job > .detail) { display: grid; gap: 8px; padding: 0 12px 12px 30px; }
+  .jobs :global(.job .about) { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); color: var(--text-soft); text-wrap: pretty; }
+  .jobs :global(.job .kv) { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+  .jobs :global(.job .kv div) { display: contents; }
+  .jobs :global(.job .kv dt) { font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
+  .jobs :global(.job .kv dd) { margin: 0; min-width: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .hrow { display: flex; align-items: baseline; gap: 6px; }
   .hrow .above { letter-spacing: 0; }
   .hrow .n { margin-left: auto; letter-spacing: 0; font-variant-numeric: tabular-nums; }
@@ -160,7 +171,5 @@
   }
   .fcard .head:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; border-radius: var(--r-card); }
   .sum { flex: 1; min-width: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); }
-  .fcard .chev { margin-right: 0; }
-  .fcard .chev.up { rotate: 225deg; margin-top: 4px; }
   .fcard .jobs { border-top: 1.5px dashed var(--stitch); }
 </style>

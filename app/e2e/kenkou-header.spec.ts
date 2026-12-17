@@ -2,10 +2,9 @@
 // place, ✕ at the right, no tab bar; one whose for both tabs, synced both ways; the guest's phone: 健康 shows a member
 // and says so; both tabs' range rows at one height; nothing past the edge at 393 or 320.
 import { expect, test, type Page } from './fixtures.ts';
-import { openKenkou } from './hud.ts';
+import { dlg, openKenkou } from './hud.ts';
 
 const DATE = '2026-11-04T12:30';
-const dlg = (page: Page) => page.locator('dialog[open]');
 const bar = (page: Page) => dlg(page).locator('.titlebar .navbar');
 const whoSel = (page: Page) => bar(page).locator('select[data-pick=who]');
 const tab = (page: Page, id: string) => dlg(page).locator(`[data-kenkou-tab=${id}]`);

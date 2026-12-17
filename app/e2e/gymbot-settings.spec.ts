@@ -1,6 +1,6 @@
 // ボット → ジム's settings (docs/bots.md; the brief's app half): the verdict's ⋯ (its rows per state; stop asks
 // first, restart at once, 確認の間隔, 今すぐ確認 with its cooldown in the label and its answer on the result line), the
-// calendar (the whole month, Monday first, 今月 · 来月; the 4-day default, VoiceOver's grid and its arrow keys, 44px), the day editor (instant, 取り消す, the slot chips, 通知の開始's start day and time: Fri from Tue 18:00,
+// calendar (the whole month, Monday first, 今月 · 来月; the 4-day default, the grid and its arrow keys, 44px), the day editor (instant, 取り消す, the slot chips, 通知の開始's start day and time: Fri from Tue 18:00,
 // moved, cleared, the bot's refusals), select mode and one bulk
 // act, a 409 stale, quick edits sent in turn, the bot's refusals in its words, a failure with もう一度, and a poll's change
 // flashed. The Worker is e2e/gymbot.ts's stand-in (page.route; every act's body kept), at the record's pinned time
@@ -12,14 +12,12 @@ import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
 import { CONFIG, fakeGym, routeGym } from './gymbot.ts';
 import { at } from '../src/lib/gym/contract.ts';
+import { fulfillJson } from './relay.ts';
 
 /** `ahead`: the bot's clock that many days on (its rows reach next month). */
 async function phone(page: Page, context: BrowserContext, arrange: (gym: ReturnType<typeof fakeGym>) => void = () => {}, ahead = 0) {
   const rec = newRecord();
-  await context.addInitScript(() => {
-    localStorage.setItem('e2e.render', 'none');
-    localStorage.setItem('island.botsTab', 'gym');
-  });
+  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await rec.pair(context, 'A');
   const now = () => rec.now() + ahead * 86_400_000;
   const gym = fakeGym(now);
@@ -35,7 +33,7 @@ async function phone(page: Page, context: BrowserContext, arrange: (gym: ReturnT
   return { gym, calls, sheet, day, editor, rec };
 }
 
-test('the calendar: the whole month from Monday, next month, the 4-day default and why, a grid VoiceOver reads, 44px', async ({ page, context }) => {
+test('the calendar: the whole month from Monday, next month, the 4-day default and why, a grid, 44px', async ({ page, context }) => {
   const { sheet, day, gym } = await phone(page, context, (g) => {
     g.lineTap(g.days[5], 'any');
     g.setFrom(g.days[5], Date.parse('2026-11-09T18:00:00+09:00'));
@@ -504,11 +502,11 @@ test('⋯: its rows per state; stopping asks first, restarting doesn’t; 確認
   const ask = page.getByRole('dialog', { name: '確認を停止しますか？' });
   await expect(ask).toContainText('確認を停止しますか？');
   await expect(ask).toContainText('再開するまで、空きのお知らせは届きません。');
-  await ask.locator('[data-action="cancel"]').click();
+  await ask.locator('[data-confirm-no]').click();
   expect(gym.acts).toEqual([]);
   await menuRows(page, sheet);
   await page.locator('dialog[open] [data-action="stop"]').click();
-  await ask.locator('[data-action="stop"]').click();
+  await ask.locator('[data-confirm-yes]').click();
   await expect.poll(() => gym.acts).toEqual([{ a: 'pause' }]);
   // stopped: 確認を再開 first (at once), 今すぐ確認 off
   rows = await menuRows(page, sheet);
@@ -533,7 +531,8 @@ test('今すぐ確認: its answer on the result line with the cooldown’s tail,
   const result = sheet.locator('.pnote [data-gym-result]'); // under the head
   await expect(result).toContainText('12:00の確認：空き1枠');
   const open = sheet.locator('[data-gym-open]');
-  await expect(open.locator('[data-gym-open-slot]')).toHaveText(['11/5（木） 12:00〜12:30トレーニング']);
+  await expect(open.locator('[data-gym-open-day] h4')).toHaveText(['11/5（木）']);
+  await expect(open.locator('[data-gym-open-slot]')).toHaveText(['12:00〜12:30トレーニング']);
   await expect(open.locator('[data-gym-book]')).toHaveAttribute('href', /hacomono\.jp\/reserve\/schedule\/56\/44\/$/); // the booking page's href only read, never opened
   await expect(open.locator('[data-gym-book]')).toHaveAttribute('target', '_blank');
   const tail = result.locator('[data-gym-wait]');
@@ -573,7 +572,7 @@ test('今すぐ確認 over a settings read begun before it: the older read, arri
     const before = JSON.stringify(gym.config());
     asked();
     await held;
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: before });
+    return fulfillJson(route, before);
   }, { times: 1 });
   await page.evaluate(() => dispatchEvent(new Event('online'))); // a read now (poll.svelte.ts)
   await askedP;

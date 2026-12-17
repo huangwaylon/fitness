@@ -110,7 +110,7 @@ const kindOf = (name: string): string => DATED.exec(name)?.[1] ?? '';
 const dayOf = (name: string): string => DATED.exec(name)?.[2] ?? '';
 
 /** A GitHub call that failed: its step and status only (its body may say anything). */
-class ArchiveError extends Error {
+export class ArchiveError extends Error {
   readonly step: string;
   readonly http: number;
   constructor(step: string, http: number) {
@@ -154,7 +154,8 @@ async function call<T>(gh: GitHub, step: string, method: string, url: string, bo
  * first, then the old deleted and the new renamed: the slot always has one), the same day's in the other format
  * deleted once it is up, then the dumps past `keep` deleted.
  */
-export async function upload(gh: GitHub, name: string, bytes: Uint8Array, keep = ARCHIVE_KEEP): Promise<{ kept: number; del: number; replaced: boolean }> {
+export async function upload(gh: GitHub, name: string, bytes: Uint8Array): Promise<{ kept: number; del: number; replaced: boolean }> {
+  const keep = ARCHIVE_KEEP;
   const rel = (await call<Release>(gh, 'release', 'GET', `/releases/tags/${gh.tag}`))
     ?? (await call<Release>(gh, 'release', 'POST', '/releases', JSON.stringify({ tag_name: gh.tag, name: gh.tag, body: `Encrypted daily record dumps (age), from the relay. The last ${keep} are kept.` })))!;
   const assets: Asset[] = [];
@@ -185,6 +186,20 @@ export async function upload(gh: GitHub, name: string, bytes: Uint8Array, keep =
   return { kept: retention(names, 0, kind).length - gone.length, del: gone.length, replaced: !!old };
 }
 
+/** A file into the release (made if missing, `body` its note) under a name never used twice: `had` when one of that
+ *  name is there already (GitHub's 422: a run that uploaded it, then failed to say so). Nothing else is touched. */
+export async function putOnce(gh: GitHub, name: string, bytes: Uint8Array, body: string): Promise<'up' | 'had'> {
+  const rel = (await call<Release>(gh, 'release', 'GET', `/releases/tags/${gh.tag}`))
+    ?? (await call<Release>(gh, 'release', 'POST', '/releases', JSON.stringify({ tag_name: gh.tag, name: gh.tag, body })))!;
+  try {
+    await call<Asset>(gh, 'upload', 'POST', `${rel.upload_url.replace(/\{.*$/, '')}?name=${encodeURIComponent(name)}`, bytes as BodyInit, 'application/octet-stream');
+    return 'up';
+  } catch (e) {
+    if (e instanceof ArchiveError && e.http === 422) return 'had';
+    throw e;
+  }
+}
+
 /** What a run did (the log's `cron.backup`): never the dump or the token. */
 export interface ArchiveRun {
   ok: boolean;
@@ -207,8 +222,9 @@ export interface ArchiveRun {
 }
 
 export interface ArchiveIO {
-  /** The rows counted, and the dump's text a page at a time (store.ts dumpText, read once). */
-  dump(): { pieces: Iterable<string>; metrics: number; events: number };
+  /** The dump's text a page at a time (store.ts dumpText, read once); `empty`: no metrics or no events (EXISTS: never a
+   *  count(*) over the record); `rows` the metrics and events streamed, read once the text is out. */
+  dump(): { pieces: Iterable<string>; empty: boolean; rows: { metrics: number; events: number } };
   gh: Omit<GitHub, 'token'> & { token?: string };
   recipient?: string;
   now(): number;
@@ -224,14 +240,15 @@ export async function runArchive(io: ArchiveIO): Promise<ArchiveRun> {
   let step = 'dump';
   try {
     const d = io.dump();
-    if (!d.metrics || !d.events) return end({ ok: false, st: 'empty', metrics: d.metrics, events: d.events });
+    if (d.empty) return end({ ok: false, st: 'empty' });
     const z = await gzip(d.pieces);
+    const { metrics, events } = d.rows;
     step = 'encrypt';
     const bytes = await encrypt(z.bytes, io.recipient);
     const t2 = io.now();
     step = 'github';
     const u = await upload({ ...io.gh, token: io.gh.token }, assetName(slot), bytes);
-    return end({ ok: true, st: 'ok', kB: Math.round(bytes.length / 1024), rawkB: Math.round(z.raw / 1024), metrics: d.metrics, events: d.events, kept: u.kept, del: u.del, upMs: io.now() - t2 });
+    return end({ ok: true, st: 'ok', kB: Math.round(bytes.length / 1024), rawkB: Math.round(z.raw / 1024), metrics, events, kept: u.kept, del: u.del, upMs: io.now() - t2 });
   } catch (e) {
     if (e instanceof ArchiveError) return end({ ok: false, st: 'github', step: e.step, http: e.http });
     return end({ ok: false, st: e instanceof Error && /^\w{1,40}$/.test(e.name) ? e.name : 'Error', step });
@@ -251,7 +268,7 @@ export function retryAt(s: ArchiveState, r: ArchiveRun): number | null {
 }
 
 // The bots' state beside the record's dump (docs/decisions.md "The bots' state in the nightly backup"): its-bot's
-// `GET /its/status` (the settings, the bookings, the events, the seen names) and gym-bot's `GET /gym/state` (version 3),
+// `GET /its/status` (the settings, the bookings, the events, the seen names) and gym-bot's `GET /gym/state` (version 3, or 4/5 while a day has a gym),
 // read through a service binding (the relay's KEY_A for its-bot, the GYM_TOKEN copy for gym-bot), encrypted to the
 // same recipient, uploaded as `its-YYYY-MM-DD.json.age` and `gym-YYYY-MM-DD.json.age` to the same release, the last
 // ARCHIVE_KEEP of each kept. After the record's run, never instead of it: a bot's failure is its own field on the
@@ -275,7 +292,7 @@ export function botCount(bot: Bot, x: unknown): number | null {
 const BOT_DAY_HEADER = 'X-Bot-Day';
 const BOT_DAY: Record<Bot, Record<string, string>> = {
   its: { rep: 'itsRep', runErr: 'itsRunErr', disp: 'itsDisp', dispFail: 'itsDispFail', inc: 'itsInc', alert: 'itsAlert', push: 'itsPush', pushFail: 'itsPushFail' },
-  gym: { checks: 'gymChecks', fail: 'gymFail', down: 'gymDown', push: 'gymPush', pushFail: 'gymPushFail', acts: 'gymActs' }
+  gym: { checks: 'gymChecks', fail: 'gymFail', down: 'gymDown', push: 'gymPush', pushFail: 'gymPushFail', acts: 'gymActs', views: 'gymViews', pageViews: 'gymPageViews' }
 };
 
 /** A bot's header's counts for `day` (the slot's Tokyo day before), its line's names; none when it's another day's or

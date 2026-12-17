@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { toTrack } from '#lib/contract/hikeTrack.ts';
 import { forksFresh, parseNet, trackHash, type NetFile } from './net.ts';
+import { mulberry32 } from '#lib/random.ts';
 import { loadNet, loadTrack } from './load.ts';
 import { quietSink } from '#lib/quiet.ts';
 import { TRAILS } from './trails.ts';
@@ -79,5 +80,21 @@ describe('reference trails: the net file', () => {
       expect(forksFresh(net!, pts), `${slug}: rebuilt track, run npm run hiking:net ${slug}`).toBe(true);
       expect(gzipSync(raw).length, slug).toBeLessThan(30 * 1024);
     }
+  });
+});
+
+// S-11: trackHash is random.ts fnv1a now; a net file names its track by it (forksFresh): byte-identical to the copy.
+describe('trackHash: the same names as its own FNV copy made', () => {
+  const before = (pts: readonly (readonly number[])[]) => {
+    let h = 0x811c9dc5;
+    const s = pts.map((p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join(';');
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+    return (h >>> 0).toString(16).padStart(8, '0');
+  };
+  it('over seeded tracks (none, one point, west and south, long)', () => {
+    const r = mulberry32(73);
+    const tracks: number[][][] = [[], [[139.7, 35.68]], [[-0.12345678, 51.5], [-70.1, -33.4]]];
+    for (let i = 0; i < 200; i++) tracks.push(Array.from({ length: Math.floor(r() * 80) }, () => [r() * 360 - 180, r() * 180 - 90]));
+    for (const t of tracks) expect(trackHash(t)).toBe(before(t));
   });
 });

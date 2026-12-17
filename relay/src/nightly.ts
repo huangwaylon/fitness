@@ -4,7 +4,7 @@
 // Logged only on a failure (`do.error`, once a job a Tokyo day: a job that keeps throwing would say it each tick, ~40 a
 // day) and once a day when the last of them finishes (`cron.nightly`). Free of the
 // Workers runtime (test/nightly.test.ts).
-import { localDateAt } from '../../app/src/lib/contract/tokyo.ts';
+import { DAY_MS, localDateAt, ZONE_OFFSET_MS } from '../../app/src/lib/contract/tokyo.ts';
 
 const NIGHTLY = ['ledgercheck', 'fincheck', 'sharesweep', 'islandprune', 'ledgerprune', 'tombprune'] as const;
 export type Job = (typeof NIGHTLY)[number];
@@ -15,7 +15,6 @@ const PRUNES: ReadonlySet<Job> = new Set(['islandprune', 'ledgerprune', 'tombpru
 export const PRUNE_BATCH = 2000;
 /** The ticks re-run a job not done today from this Tokyo minute (04:15: the 03:00 batch's own run first). */
 const CATCHUP_MIN = 4 * 60 + 15;
-const TOKYO_MS = 9 * 3_600_000;
 
 /** A run's outcome: the rows it took (deleted, swept, the drifts found) and whether a batch was left over. */
 interface JobOut {
@@ -48,7 +47,7 @@ export interface NightlyDeps {
 }
 
 /** Whether a tick at `t` may catch up (Tokyo 04:15 to midnight). */
-export const isCatchup = (t: number): boolean => Math.floor(((t + TOKYO_MS) % 86_400_000) / 60_000) >= CATCHUP_MIN;
+export const isCatchup = (t: number): boolean => Math.floor(((t + ZONE_OFFSET_MS) % DAY_MS) / 60_000) >= CATCHUP_MIN;
 
 function stampOf(raw: string | undefined): Stamp | null {
   try {

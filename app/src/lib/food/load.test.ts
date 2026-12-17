@@ -435,7 +435,7 @@ describe('loadFoodDb', () => {
   });
 });
 
-// 近いもの (search.ts nearby): what people type, not the catalog's name; nothing holds it whole (review 11/10 r3 N3)
+// 近いもの (search.ts nearby): what people type, not the catalog's name; nothing holds it whole
 describe('a query nothing holds whole', () => {
   it('the foods whose names hold the most of it first', () => {
     const q = 'とんこつ醤油ラーメン味玉チャーシュー増し';

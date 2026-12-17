@@ -4,11 +4,11 @@
 // two, one villager a seat; a tap on the ground gets up and walks there, on both tabs; two taking one seat at the same
 // moment, the earlier sit keeps it (sitting.ts yieldsSeat). The hammock is lain in. A tap on
 // another of the island's things (the pump) still answers where it stands: nobody walks.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { geo, islandUp, openNear, piece, quiet, tapOn, type W3 } from './island.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 
 type W = { go(z: number): void; at(x: number, z: number): [number, number]; mine(): [number, number]; seated(id: string): string | null; idle(): boolean };
 const world = <R,>(page: Page, fn: (w: W) => R) => page.evaluate(`(${fn.toString()})(window.__world)`) as Promise<R>;

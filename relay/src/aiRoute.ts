@@ -1,21 +1,49 @@
-// The Workers AI routes' shared opening (`/stt` sttRoute.ts, `/grade` gradeRoute.ts): CORS and the method (auth.ts
-// corsRoute), the off switch or no binding (503), any of the three keys (else 401), then the route's body
+// The Workers AI routes' shared opening (`/stt` sttRoute.ts, `/grade` gradeRoute.ts): auth.ts keyedRoute (CORS and the
+// method, the off switch or no binding: 503, any of the three keys: else 401), then the route's body
 // with a `done` that answers and logs the route's one event. Only a person's calls are logged (a stranger's flood
 // never spends the log's requests); a refusal by the cap is level 1, any other failure 2.
-import { bearerOf, corsRoute } from './auth.ts';
+import { keyedRoute, type KeyedEnv } from './auth.ts';
 import type { RelayEvent } from './log.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 
-export interface AiEnv<A> {
-  allowed: string;
+export interface AiEnv<A> extends KeyedEnv {
   off: boolean;
-  /** The key's owner (auth.ts keyOwner), or null. */
-  roleOf(key: string): Who | null;
-  /** One of the role's calls today (log.ts spend), or false when spent. */
+  /** One of the role's calls today (index.ts capOf: log.ts spend), false when spent; never rejects. */
   spend(role: Who): Promise<boolean>;
   ai: A | undefined;
   log(evs: RelayEvent[]): void;
   now(): number;
+}
+
+/** A Workers AI text model (the `AI` binding): /grade's and the places' categories. */
+export interface AiModel {
+  run(model: string, input: Record<string, unknown>): Promise<unknown>;
+}
+
+/** A text model's input for one JSON answer: the system and user messages, the answer's JSON schema, temperature 0,
+ *  no thinking, at most `maxTokens`. */
+export const aiJsonInput = (system: string, user: string, schema: object, maxTokens: number): Record<string, unknown> => ({
+  messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+  response_format: { type: 'json_schema', json_schema: schema },
+  chat_template_kwargs: { enable_thinking: false },
+  temperature: 0,
+  max_tokens: maxTokens
+});
+
+/** The model's answer as an object: Workers AI gives `response` parsed (json_schema) or as text, or an OpenAI-style
+ *  `choices`; null when it isn't a JSON object. */
+export function aiAnswer(out: unknown): Record<string, unknown> | null {
+  const o = out as { response?: unknown; choices?: { message?: { content?: unknown } }[] } | null;
+  let r: unknown = o?.response ?? o?.choices?.[0]?.message?.content;
+  if (typeof r === 'string') {
+    const a = r.indexOf('{'), b = r.lastIndexOf('}');
+    try {
+      r = a >= 0 && b > a ? JSON.parse(r.slice(a, b + 1)) : null;
+    } catch {
+      return null;
+    }
+  }
+  return r && typeof r === 'object' && !Array.isArray(r) ? (r as Record<string, unknown>) : null;
 }
 
 type AiErr = 'off' | 'too_large' | 'bad_request' | 'capped' | 'ai';
@@ -30,16 +58,12 @@ export interface AiCall<A> {
 }
 
 export async function aiRoute<A>(req: Request, env: AiEnv<A>, event: 'stt' | 'grade', body: (c: AiCall<A>) => Promise<Response>): Promise<Response> {
-  const headers = corsRoute(req, env.allowed, 'Authorization, Content-Type');
-  if (headers instanceof Response) return headers;
-  const json = (o: object, status: number) => new Response(JSON.stringify(o), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
-  const ai = env.ai;
-  if (env.off || !ai) return json({ ok: false, error: 'off' }, 503);
-  const role = env.roleOf(bearerOf(req));
-  if (!role) return json({ ok: false, error: 'unauthorized' }, 401);
+  const k = keyedRoute(req, env, { off: env.off || !env.ai });
+  if (k instanceof Response) return k;
+  const { role, headers, json } = k;
   const t0 = env.now();
   return body({
-    ai,
+    ai: env.ai!,
     role,
     done: (status, d, err, out = { ok: false, error: err }) => {
       env.log([{ e: event, l: err && err !== 'capped' ? 2 : 1, role, d: { ms: env.now() - t0, ...d, ok: !err, ...(err ? { err } : {}) } }]);

@@ -3,13 +3,10 @@
 // amount shows it (the photo without the イメージ badge, the illustration with it), the enlarged view likewise (the
 // photo without the 「生成」 line), and the day's entry once logged; a picture the relay doesn't answer keeps the tile.
 import { expect, test, type Page } from './fixtures.ts';
-import { openFood } from './hud.ts';
+import { dlg, foodSheet as sheet, openFood, slid } from './hud.ts';
 
 const RELAY_IMG = 'https://island-fund-relay.island-fund-relay.workers.dev/img/';
 const A1 = 'de0000000000000000000000000000a1', B1 = 'de0000000000000000000000000000b1';
-const dlg = (page: Page) => page.locator('dialog[open]');
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
-const slid = (page: Page) => dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
 
 /** A 384 px JPEG drawn in the page (a plate of colour: no file in the repo), as bytes. */
 async function jpegOf(page: Page, colour: string): Promise<Buffer> {
@@ -65,7 +62,7 @@ test('a custom food\'s picture: its row, its amount (a photo: no イメージ; a
   const pic = s.locator('[data-food-pic]');
   await expect(pic.locator('[data-thumb]')).toHaveAttribute('data-thumb', 'img');
   await expect(pic.locator('.badge')).toHaveText('イメージ');
-  await dlg(page).getByRole('button', { name: '戻る', exact: true }).tap();
+  await dlg(page).locator('[data-nav-back]').tap();
   await slid(page);
   // the photo's: none, enlarged without the badge or the generated line
   await s.locator('[data-food-customs] [data-custom=mdemoa1]').tap();

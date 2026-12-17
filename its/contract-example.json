@@ -38,7 +38,7 @@
  "report": {
   "v": 1,
   "runId": "19283746",
-  "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/19283746",
+  "runUrl": "https://github.com/waymu/fitness/actions/runs/19283746",
   "sha": "f9f980c8",
   "host": "actions",
   "startedAt": 1794541800000,
@@ -181,7 +181,7 @@
   },
   "runner": {
    "runId": "19283746",
-   "runUrl": "https://github.com/huangwaylon/fitness/actions/runs/19283746",
+   "runUrl": "https://github.com/waymu/fitness/actions/runs/19283746",
    "sha": "f9f980c8",
    "host": "actions",
    "startedAt": 1794541800000,

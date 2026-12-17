@@ -1,9 +1,7 @@
 <script lang="ts">
-  // 聞けたセリフ (docs/english.md "聞けたセリフ"), a level from home's row: the count of lines I now hear as is (a return
-  // caught first try at full speed with no tile given: it only ever grows), then every line caught in 聞き取りチャレンジ,
-  // the latest met first: the line, its Japanese, how it was caught then → how now (or when it's back), and ▶ for its
-  // segment. One player for the page, mounted at the first ▶ (pinned under the bar), the next clip cued into it. Never a
-  // miss shown: a line not heard this time just says when it's back.
+  // 聞けたセリフ (docs/english.md "聞けたセリフ"), a level from home's row: the count of lines heard, then every caught line,
+  // the latest met first, how it was caught then → now (or when it's back) and ▶ its segment. One player for the page,
+  // mounted at the first ▶, the next clip cued into it. Never a miss shown.
   import { tick, untrack } from 'svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
@@ -13,18 +11,17 @@
   import { backOn, cardsOf, heardCount, shelfOf, type Key, type Met } from '../shelf.ts';
   import { count } from '#lib/sync/log.ts';
   import { s } from '../i18n.ts';
+  import { md } from '#lib/i18n/format.ts';
   import type { YtPlayer } from '../player.svelte.ts';
   import type { Who } from '#lib/types.ts';
 
-  let { onback, onclose }: { onback: () => void; onclose: () => void } = $props();
+  let { onback, onclose, backTo, closes }: { onback: () => void; onclose: () => void; backTo?: string; closes?: string } = $props();
 
   const me = untrack(() => (week.model?.me ?? 'A') as Who);
   const shelf = shelfOf(me);
   const cards = cardsOf(shelf);
   const heard = heardCount(shelf);
 
-  /** 11/20 */
-  const md = (d: string) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
   const metText = (m: Met) => `${md(m.d)} ${!m.slow && !m.h ? s('shelfClean') : [m.slow && s('shelfSlow'), m.h && s('shelfHints', { n: m.h })].filter(Boolean).join('・')}`;
 
   let player = $state<YtPlayer>();
@@ -49,7 +46,7 @@
 </script>
 
 <section class="screen" data-en-shelf>
-  <div class="top"><NavBar pad title={s('shelfTitle')} {onback} {onclose} /></div>
+  <div class="top"><NavBar pad title={s('shelfTitle')} {onback} {backTo} {onclose} {closes} /></div>
   {#if cur}<div class="video"><Player video={cur.video} title={cur.title} bind:player /></div>{/if}
   <div class="body sheet-scroll">
     <article class="card pad hero">

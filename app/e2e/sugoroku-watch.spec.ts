@@ -5,14 +5,13 @@
 // the demo's local relay, each game's id pinned (its board, dice and stones the same every run: A's first stone a
 // ことば, a ぶん, a 絵). The views heard on B's tab are counted (frames, bytes). WebKit with taps.
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { sgSheet as sheet } from './english.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
-import { RELAY } from './relay.ts';
-import { heldFor, standInMic } from './mic.ts';
+import { heldFor, speechRelay, standInMic } from './mic.ts';
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
 
-const sheet = (p: Page) => p.locator('[data-sugoroku]');
 /** B's watched panel (inert) and its head, 「Xが考え中…」. */
 const watched = (p: Page) => sheet(p).locator('[data-sg-watch]');
 
@@ -124,14 +123,10 @@ test('the speaking step: B sees 録音中…, 聞こえた文 and the feedback (
   // A's phone: a person's key (the step's), the mic stood in (e2e/mic.ts), /stt and /grade mocked
   await ctx.addInitScript(() => localStorage.setItem('island.key', 'ab'.repeat(16)));
   await standInMic(ctx);
-  await ctx.routeWebSocket(/\/room/, () => {});
-  const json = { contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' } };
-  await ctx.route(`${RELAY}/**`, (r) => r.fulfill({ ...json, status: 200, body: '{"ok":true}' }));
-  await ctx.route(`${RELAY}/stt`, (r) => r.fulfill({ ...json, status: 200, body: JSON.stringify({ ok: true, text: 'I eated an apple.', aiMs: 0 }) }));
-  await ctx.route(`${RELAY}/grade`, (r) => r.fulfill({
-    ...json, status: 200,
-    body: JSON.stringify({ ok: true, verdict: 'tip', fixed: 'I ate an apple.', natural: 'I ate an apple.', also: '', tip: 'eat の「食べた」は ate だよ', used: true, src: 'ai', aiMs: 0 })
-  }));
+  await speechRelay(ctx, {
+    stt: () => ({ text: 'I eated an apple.' }),
+    grade: () => ({ verdict: 'tip', fixed: 'I ate an apple.', natural: 'I ate an apple.', also: '', tip: 'eat の「食べた」は ate だよ', used: true, src: 'ai', aiMs: 0 })
+  });
   const { a, b } = await table(ctx, 'e2ev500000', 'picture', '&speak=1');
   // A spells the picture (ふつう: its first letter given)
   const word = (await sheet(a).locator('[data-sg-picture]').getAttribute('data-sg-picture'))!;

@@ -2,7 +2,7 @@
 // rugs and 306 wallpapers from もようがえ, their pictures and models cut from packs fetched whole (never a Range); a
 // ceiling piece (a find) on 天井, hung over the floor's pieces on a layer of its own; a critter's tank from the ずかん's
 // catch on 生き物; and a piece NH never sells (a gyroid) bought at its made-up price (scripts/shop-prices.ts MADE_UP).
-import { expect, test, type Page } from './fixtures.ts';
+import { expect, seedDemo, test, type DemoSeed, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 import { stockOf, buyPrice } from '../src/lib/contract/stock.ts';
 import base from '../src/lib/components/tent/items.json' with { type: 'json' };
@@ -12,22 +12,16 @@ import more from '../src/lib/components/tent/more.json' with { type: 'json' };
 const ITEMS = { ...base.items, ...more.items } as Record<string, { rug?: number; gy?: number; pk?: unknown }>;
 const RUGS = Object.keys(ITEMS).filter((c) => ITEMS[c].rug);
 const WALLS = [...base.walls, ...more.walls];
+/** The tray's tab as it stands: its pieces' codes, sorted (held to the catalogue's, never to a number of them). */
+const tabCodes = (page: Page) => page.locator('[data-tent-items] [data-tent-item]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tent-item')!).sort());
 
 test.use({ viewport: { width: 393, height: 852 } });
 
 type Piece = { id: string; item: string; x: number; z: number; f: number };
 type T = { pieces(): Piece[]; surfaces(): { wall: string | null; floor: string | null }; loading(): number; still(): boolean; edit(): { why: string | null } | null };
 const te = <R,>(page: Page, fn: (t: T) => R) => page.evaluate(`(${fn.toString()})(window.__tent)`) as Promise<R>;
-type Seed = [type: string, data: object, who: 'A' | 'B' | 'G'];
 /** The demo's events (as a find, a catch or a buy writes them), the room empty. */
-const seed = (page: Page, day: string, events: Seed[]) =>
-  page.addInitScript(([day, list]) => {
-    localStorage.removeItem('island-demo.tent');
-    if (localStorage.getItem('island-demo.events')) return;
-    const at = Date.parse(`${day}T09:00:00+09:00`);
-    const rows = list.map(([type, data, person], i) => ({ id: `seed-${i}`, type, data, queuedAt: at + i, tries: 0, nextAt: 0, ackedAt: at + i, person }));
-    localStorage.setItem('island-demo.events', JSON.stringify({ day, events: rows }));
-  }, [day, events] as const);
+const seed = (page: Page, day: string, events: DemoSeed[]) => seedDemo(page, day, events, { emptyRoom: true });
 /** The room open, its editing tray up and settled. */
 async function openTent(page: Page, day = '2026-11-04') {
   await page.goto(`tent?demo&date=${day}T12:00`);
@@ -48,9 +42,9 @@ test('a packed rug and a packed wallpaper from もようがえ: placed and on th
   const asked = packs(page);
   await seed(page, '2026-11-04', []);
   await openTent(page);
-  // NH's 209 rugs in ラグ (the starter set's first); the last is packed
+  // every one of NH's rugs in ラグ (the starter set's first); the last is packed
   await page.locator('[data-tab="rugs"]').click();
-  await expect(page.locator('[data-tent-items] [data-tent-item]')).toHaveCount(209);
+  await expect.poll(() => tabCodes(page)).toEqual([...RUGS].sort());
   const rug = RUGS.at(-1)!;
   expect(ITEMS[rug].pk).toBeDefined();
   const it = page.locator(`[data-tent-item="${rug}"]`);
@@ -64,7 +58,7 @@ test('a packed rug and a packed wallpaper from もようがえ: placed and on th
   expect(asked.some((a) => a.startsWith('i-rug'))).toBe(true);
   // a wallpaper past the tent's first set (NH's aurora wall: packed, with its glow)
   await page.locator('[data-tab="wall"]').click();
-  await expect(page.locator('[data-tent-items] [data-tent-item]')).toHaveCount(WALLS.length);
+  await expect.poll(() => tabCodes(page)).toEqual([...WALLS].sort());
   const wall = page.locator('[data-tent-item="w13609"]');
   await wall.scrollIntoViewIfNeeded();
   await wall.click();

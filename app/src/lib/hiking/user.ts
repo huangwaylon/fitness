@@ -4,7 +4,7 @@
 // climb. Pure.
 import type { HikeDiff, HikeView } from '#lib/contract/hike.ts';
 import { smooth, type TrackFile, type TrackPt } from '#lib/contract/hikeTrack.ts';
-import { hav } from './track.ts';
+import { distM } from '#lib/contract/geo.ts';
 import type { Region, Route, Trail } from './types.ts';
 
 /** A registered hike's slug: `u-<its id>` (the guide's slugs never start so). */
@@ -51,9 +51,9 @@ export function diffOf(km: number, gainM: number): HikeDiff {
  *  points meet (it walks back on itself), else a loop. */
 export function routeOf(t: TrackFile): Route {
   const p = t.pts, a = p[0], b = p.at(-1)!;
-  if (hav(a[1], a[0], b[1], b[0]) >= 120) return 'p2p';
+  if (distM(a, b) >= 120) return 'p2p';
   const q = p[Math.floor(p.length / 4)], r = p[Math.floor((p.length * 3) / 4)];
-  return hav(q[1], q[0], r[1], r[0]) < 150 ? 'out' : 'loop';
+  return distM(q, r) < 150 ? 'out' : 'loop';
 }
 
 const centreOf = (t: TrackFile): { lat: number; lon: number } => {

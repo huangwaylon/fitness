@@ -41,7 +41,8 @@
     {@render nm(name)}
     {#if owned}<span class="price owned-tag">{t('shop.owned')}</span>
     {:else}<span class="price"><span class="mini" aria-hidden="true"><OfficialArt key={findArt('cowrie')} size={14} /></span>{formatNum(price)}</span>
-      {#if short > 0}<small class="short-by" data-short={short}>{t('shop.shortBy', { n: formatNum(short) })}</small>{/if}{/if}
+      <!-- (how many short, but not with an empty wallet: it would be the price again) -->
+      {#if short > 0 && short < price}<small class="short-by" data-short={short}>{t('shop.shortBy', { n: formatNum(short) })}</small>{/if}{/if}
   </button>
 </li>
 

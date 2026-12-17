@@ -1,14 +1,18 @@
 // The map areas saved on this phone (offline phase B, docs/backend.md "Service worker" › Offline): their state for the
-// save buttons (SaveButton.svelte: each area's save, and its 削除). A registry in localStorage
-// mirrors each area's manifest (save.ts), so an area whose cache Safari evicted is still listed, as gone. One save at a
-// time; it goes on while the phone shows anything else in the app (the page's), and a reload resumes it on the next tap.
-import type { L } from '#lib/travel/types.ts';
+// save buttons (SaveButton.svelte: each area's save, and its 削除) and 旅行's 設定 list (OfflineMaps.svelte). The store
+// (store.ts, IndexedDB) is the truth; a mirror in localStorage keeps each area's entry, so an area the browser evicted
+// is still listed, as gone. Nothing is ever deleted because a list reads empty (an unreadable registry once
+// meant every area's tiles deleted): only 削除 deletes, and an area in the store but not the mirror is listed again.
+// One save at a time; it goes on while the phone shows anything else in the app (the page's), and a reload resumes it on the next tap.
+import type { L } from '#lib/contract/pack.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { overCaps, TOTAL_CAP_BYTES, type Plan, type Source } from './plan.ts';
-import { deleteArea, readManifest, saveArea, type Manifest } from './save.ts';
+import { saveArea } from './save.ts';
+import { allAreas, areaRec, deleteArea, type AreaRec } from './store.ts';
 import { quiet } from '#lib/quiet.ts';
 import { log } from '#lib/sync/log.ts';
 import { staticUrl } from '#lib/staticUrl.ts';
+import { heldFor, type HeldAct } from '#lib/held.ts';
 
 interface Entry {
   name: L;
@@ -37,13 +41,16 @@ export function saveWhy(e: unknown, aborted: boolean): SaveWhy {
   return name === 'QuotaExceededError' ? 'quota' : msg.startsWith('tilejson') ? 'tilejson' : name === 'TypeError' ? 'net' : 'other';
 }
 /** The log's offline.save (counts only: never the area, its id or a place). */
-export function saveReport(plan: Pick<Plan, 'source' | 'tiles'>, m: Pick<Manifest, 'stored' | 'empty' | 'bytes' | 'done'> | null, why: SaveWhy | undefined, ms: number) {
+export function saveReport(plan: Pick<Plan, 'source' | 'tiles'>, m: Pick<AreaRec, 'stored' | 'empty' | 'bytes' | 'done'> | null, why: SaveWhy | undefined, ms: number) {
   const stored = m?.stored ?? 0, empty = m?.empty?.length ?? 0;
   return {
     src: plan.source, ok: !!m?.done, tiles: plan.tiles.length, stored, empty, failed: Math.max(0, plan.tiles.length - stored - empty),
     kB: Math.round((m?.bytes ?? 0) / 1024), ms, ...(why ? { why } : {})
   };
 }
+
+/** An area's entry from its record (its name the mirror's, else the record's). */
+const entryOf = (r: AreaRec, name?: L): Entry => ({ name: name ?? r.name, source: r.source, bytes: r.bytes, at: r.at, done: r.done, tileVersion: r.tileVersion });
 
 /** An OpenFreeMap area older than this offers 更新 (the week's builds move on; its tiles are kept as they were). */
 const STALE_MS = 30 * 24 * 3600_000;
@@ -53,6 +60,8 @@ class Areas {
   list = $state<Record<string, Entry>>(readJson(localKV(), DEVICE.offlineAreas) ?? {});
   /** Areas whose cache is gone (checked by refresh()). */
   gone = $state<Record<string, true>>({});
+  /** Areas deleted and held for their 取り消す (removeHeld): shown as gone, the tiles kept till the banner ends. */
+  held = $state<Record<string, true>>({});
   /** The save running. */
   job = $state<{ id: string; done: number; total: number; bytes: number } | null>(null);
   private abort: AbortController | null = null;
@@ -71,7 +80,7 @@ class Areas {
   state(id: string, now = Date.now()): AreaState {
     if (this.job?.id === id) return { k: 'saving', done: this.job.done, total: this.job.total, bytes: this.job.bytes };
     const e = this.list[id];
-    if (!e) return { k: 'none' };
+    if (!e || this.held[id]) return { k: 'none' };
     if (this.gone[id]) return { k: 'gone' };
     if (!e.done) return { k: 'partial', bytes: e.bytes };
     return { k: 'saved', bytes: e.bytes, at: e.at, stale: e.source === 'ofm' && now - e.at > STALE_MS };
@@ -80,21 +89,26 @@ class Areas {
   /** Bytes of every area kept (a gone one counts nothing). */
   total(): number {
     let n = 0;
-    for (const [id, e] of Object.entries(this.list)) if (!this.gone[id]) n += e.bytes;
+    for (const [id, e] of Object.entries(this.list)) if (!this.gone[id] && !this.held[id]) n += e.bytes;
     return n;
   }
 
-  /** Each listed area's cache still there (and its manifest's numbers): once per page. */
+  /** Each area as the store has it (its numbers; one the mirror lost listed again), a listed one the store hasn't
+   *  marked gone: once per page. */
   async refresh(): Promise<void> {
-    if (this.checked || typeof caches === 'undefined') return;
+    if (this.checked) return;
     this.checked = true;
+    // (a 削除 cut off as the page went: finished now, never listed again)
+    const deleting = readJson<string[]>(localKV(), DEVICE.offlineDeleting) ?? [];
+    for (const id of deleting) await deleteArea(id).catch(() => false);
+    if (deleting.length) writeJson(localKV(), DEVICE.offlineDeleting, []);
+    // (a failed read: nothing marked gone, asked again by the next refresh)
+    const all = await quiet(allAreas(), 'offline.manifest', null);
+    if (!all) return void (this.checked = false);
+    const recs = all.filter((r) => !deleting.includes(r.id));
+    for (const r of recs) if (this.job?.id !== r.id) this.list[r.id] = entryOf(r, this.list[r.id]?.name);
     const gone: Record<string, true> = {};
-    for (const id of Object.keys(this.list)) {
-      if (this.job?.id === id) continue;
-      const m = await quiet(readManifest(caches, id), 'offline.manifest', null);
-      if (!m) gone[id] = true;
-      else this.list[id] = { ...this.list[id], bytes: m.bytes, done: m.done, at: m.at };
-    }
+    for (const id of Object.keys(this.list)) if (this.job?.id !== id && !recs.some((r) => r.id === id)) gone[id] = true;
     this.gone = gone;
     this.keep();
   }
@@ -127,15 +141,15 @@ class Areas {
     let ended!: () => void;
     this.running = new Promise<void>((r) => (ended = r));
     this.job = { id: plan.id, done: 0, total: plan.tiles.length, bytes: 0 };
-    const entry = (m: Pick<Manifest, 'bytes' | 'done' | 'at' | 'tileVersion'>): Entry => ({ name, source: plan.source, bytes: m.bytes, at: m.at, done: m.done, tileVersion: m.tileVersion });
+    const entry = (m: Pick<AreaRec, 'bytes' | 'done' | 'at' | 'tileVersion'>): Entry => ({ name, source: plan.source, bytes: m.bytes, at: m.at, done: m.done, tileVersion: m.tileVersion });
     this.list[plan.id] = entry({ bytes: this.list[plan.id]?.bytes ?? 0, done: false, at: Date.now(), tileVersion: this.list[plan.id]?.tileVersion ?? null });
     delete this.gone[plan.id];
     this.keep();
     const t0 = Date.now();
-    let m: Manifest | null = null, why: SaveWhy | undefined;
+    let m: AreaRec | null = null, why: SaveWhy | undefined;
     try {
       const fileUrl = (path: string) => new URL(staticUrl(path), location.href).href;
-      m = await saveArea(plan, { fetch: (...a) => fetch(...a), caches, controlled: !!navigator.serviceWorker?.controller, fileUrl }, (p) => {
+      m = await saveArea(plan, { fetch: (...a) => fetch(...a), controlled: !!navigator.serviceWorker?.controller, fileUrl, name }, (p) => {
         if (this.job?.id === plan.id) this.job = { id: plan.id, ...p };
       }, this.abort.signal);
       this.list[plan.id] = entry(m);
@@ -143,7 +157,7 @@ class Areas {
     } catch (e) {
       // stopped or the TileJSON not had: what's stored stays, 一部のみ
       why = saveWhy(e, !!this.abort?.signal.aborted);
-      m = this.removing === plan.id ? null : await quiet(readManifest(caches, plan.id), 'offline.manifest', null);
+      m = this.removing === plan.id ? null : await quiet(areaRec(plan.id), 'offline.manifest', null);
       if (m) this.list[plan.id] = entry(m);
       else delete this.list[plan.id];
     } finally {
@@ -162,6 +176,19 @@ class Areas {
     this.abort?.abort();
   }
 
+  /** An area deleted at once to the eye, its tiles kept for `ms` (the banner's 取り消す: held.ts heldFor,
+   *  ui-state/toast.svelte.ts undoBanner; the page hiding deletes it then), then removed. A save running for it stops first. */
+  removeHeld(id: string, ms: number): HeldAct {
+    if (this.job?.id === id) this.stop();
+    this.held = { ...this.held, [id]: true };
+    const unhold = () => {
+      const { [id]: _, ...rest } = this.held;
+      this.held = rest;
+    };
+    const h = heldFor(ms, () => void this.remove(id).finally(unhold));
+    return { ...h, undo: () => h.undo() && (unhold(), true) };
+  }
+
   /** An area deleted; mid-save, the save stopped first and waited for (its last manifest write or read after the
    *  cache's deletion listed the area again, or left its cache). */
   async remove(id: string): Promise<void> {
@@ -171,10 +198,15 @@ class Areas {
       await this.running;
       this.removing = null;
     }
-    await deleteArea(caches, id).catch(() => false);
+    // (unlisted and marked first: a delete cut off as the page goes is finished by the next refresh(); its files and
+    // record go in one transaction)
+    const marked = readJson<string[]>(localKV(), DEVICE.offlineDeleting) ?? [];
+    writeJson(localKV(), DEVICE.offlineDeleting, [...new Set([...marked, id])]);
     delete this.list[id];
     delete this.gone[id];
     this.keep();
+    await deleteArea(id).catch(() => false);
+    writeJson(localKV(), DEVICE.offlineDeleting, (readJson<string[]>(localKV(), DEVICE.offlineDeleting) ?? []).filter((x) => x !== id));
   }
 }
 

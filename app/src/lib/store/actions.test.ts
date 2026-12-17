@@ -24,7 +24,7 @@ const view = (balance: number, viewer = 'A') =>
   ({ viewer, me: 'A', wallet: { balance, today: 0, people: { A: { balance, today: 0 }, B: { balance: 999, today: 0 } } } }) as unknown as WeekView;
 
 
-/** This phone as `me` (its model empty): setGoal sets only my own goals (the user, 2026-11-24). */
+/** This phone as `me` (its model empty): setGoal sets only my own goals. */
 async function as(me: 'A' | 'B' | 'G') {
   const { reduce } = await import('#lib/model/state.ts');
   week.model = { state: reduce({ metrics: [], events: [] }), me, now: Date.parse('2026-11-18T12:00:00.000Z') } as unknown as typeof week.model;
@@ -104,8 +104,8 @@ describe('the settings’ and the island’s small sends', () => {
   });
 
   it('the harvest of the week open, the decorations once the model is there, the banner of an undoable send', async () => {
-    const { confirmHarvest, sendDecor, sendDecors, undoBanner } = await import('./actions.ts');
-    const { toasts } = await import('#lib/ui-state/toast.svelte.ts');
+    const { confirmHarvest, sendDecor, sendDecors } = await import('./actions.ts');
+    const { toasts, undoBanner } = await import('#lib/ui-state/toast.svelte.ts');
     week.view = null;
     week.model = null;
     expect(confirmHarvest().ok).toBe(false);
@@ -676,6 +676,22 @@ describe('recurring meals (いつもの)', () => {
     await model();
     const { repeats } = await import('#lib/model/food.ts');
     expect(repeats(week.model!.state, 'A').map((r) => [r.id, r.to])).toEqual([[id, '2026-11-18'], [lunch, '2026-11-18']]);
+  });
+
+  it('resumeRepeat: a stop taken back starts it again tomorrow, as it was; refused while another fills the meal', async () => {
+    const { resumeRepeat, startRepeat, stopRepeat } = await import('./meals.ts');
+    const { repeats } = await import('#lib/model/food.ts');
+    await breakfast('2026-11-16');
+    const { id } = startRepeat({ meal: 'b', date: '2026-11-16', w: 31 });
+    await model();
+    const was = repeats(week.model!.state, 'A').find((r) => r.id === id)!;
+    expect(stopRepeat(id!).ok).toBe(true);
+    await model();
+    const back = resumeRepeat(was);
+    expect(back.ok).toBe(true);
+    expect(reps().at(-1)).toMatchObject({ id: back.id, from: '2026-11-19', w: 31, it: was.it });
+    await model();
+    expect(resumeRepeat(was).ok).toBe(false);
   });
 });
 

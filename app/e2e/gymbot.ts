@@ -6,7 +6,8 @@
 // is 409 stale). No network.
 import type { Page } from './fixtures.ts';
 import type { GymStatus } from '../src/lib/gym/status.ts';
-import { at, localDateAt, fromLimit, fromRefusal, fromWindow, isWeekend, weekday, type ActInput, type Change, type DayRow, type GymConfig, type Rule } from '../src/lib/gym/contract.ts';
+import { at, addDays, fillsOn, localDateAt, fromLimit, fromRefusal, fromWindow, isWeekend, weekday, HOME_GYM, type ActBody, type ActInput, type Change, type DayRow, type GymConfig, type GymId, type OpenSlot, type Rule } from '../src/lib/gym/contract.ts';
+import { fulfillJson } from './relay.ts';
 
 const ORIGIN = 'https://gym-bot.island-fund-relay.workers.dev';
 export const STATUS = `${ORIGIN}/status`;
@@ -46,7 +47,17 @@ export function fakeGym(now: () => number) {
   const announced = new Map<string, string[]>();
   const versions = new Map<string, number>();
   const s = { paused: false, intervalMin: 15, checkAt: null as number | null, changes: [] as Change[] };
-  const acts: ActInput[] = [];
+  /** Each day's gym, HOME_GYM's days absent (gym v2: the gym is part of the day's setting). */
+  const gyms = new Map<string, GymId>();
+  const gymOf = (d: string): GymId => gyms.get(d) ?? HOME_GYM;
+  const setGym = (d: string, g: GymId) => void (g === HOME_GYM ? gyms.delete(d) : gyms.set(d, g));
+  /** An old page's away act still checks its base: the days' gyms, hashed (v2: the period itself is gone, config.away null). */
+  const awayBase = () => {
+    let h = 0;
+    for (const [d, g] of [...gyms].sort()) for (const c of `${d}${g}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return h.toString(36);
+  };
+  const acts: ActBody[] = [];
   let next: Answer | null = null;
   let gate: Promise<void> | null = null;
   const bump = (d: string) => versions.set(d, (versions.get(d) ?? 0) + 1);
@@ -67,8 +78,16 @@ export function fakeGym(now: () => number) {
     const a = announced.get(d) ?? [];
     return {
       day: d, rule: saved ?? (isWeekend(d) ? 'skip' : null), usual: saved === null && Array.isArray(usual(d)), weekend: isWeekend(d),
-      from: froms.get(d) ?? null, announced: a, resettable: saved !== null || froms.has(d) || a.length > 0, base: `v${versions.get(d) ?? 0}`
+      from: froms.get(d) ?? null, announced: a, resettable: saved !== null || froms.has(d) || a.length > 0, base: `v${versions.get(d) ?? 0}`, ...(gyms.has(d) ? { gym: gymOf(d) } : {})
     };
+  }
+
+  /** 🔎's slots: days[1]'s at its gym; one 千種 lesson (a :15 start) on the first 名古屋 day shown, if another. */
+  function openSlots(): OpenSlot[] {
+    const out: OpenSlot[] = [{ day: days[1], start: '12:00', end: '12:30', programs: ['training'], gym: gymOf(days[1]) }];
+    const d = days.find((x) => gymOf(x) === 'chikusa');
+    if (d && d !== days[1]) out.push({ day: d, start: '12:15', end: '12:45', programs: ['training'], gym: 'chikusa', kind: 'weight' });
+    return out;
   }
 
   function config(): GymConfig {
@@ -79,7 +98,7 @@ export function fakeGym(now: () => number) {
       lastCheck: t - 6 * MIN, nextCheck: s.paused ? null : t + 9 * MIN, rows: days.map(row), defaultDays: 4, intervals: [10, 15, 30, 60],
       checkReadyAt: s.checkAt !== null && s.checkAt + MIN > t ? s.checkAt + MIN : null, checking: false, changes: s.changes,
       // いま空いている枠: the slot 🔎 finds, once it ran
-      open: s.checkAt === null ? [] : [{ day: days[1], start: '12:00', end: '12:30', programs: ['training'] }], openAt: s.checkAt
+      open: s.checkAt === null ? [] : openSlots(), openAt: s.checkAt, away: null, awayBase: awayBase()
     };
   }
 
@@ -89,17 +108,19 @@ export function fakeGym(now: () => number) {
     else if (input.a === 'range') setRule(d, [input.s, input.e]);
     else if (input.a === 'reset') [rules, froms, announced].forEach((m) => m.delete(d));
     else if (input.a === 'unfrom') froms.delete(d);
+    else if (input.a === 'unset') rules.delete(d); // (a gym act's fill undone: the saved rule only)
     else if (input.a === 'from') {
       froms.set(d, typeof input.at === 'number' ? input.at : at(d, input.at));
       if (rules.get(d) === 'skip' || (!rules.has(d) && !Array.isArray(usual(d)))) setRule(d, ['12:00', '13:00']);
     }
+    if ('gym' in input && input.gym) setGym(d, input.gym);
     bump(d);
     const kept = s.changes.filter((c) => c.d !== d); // one a day, as the bot keeps them
     const what = input.a === 'range' ? { s: input.s, e: input.e } : input.a === 'from' ? { at: froms.get(d)! } : {};
     s.changes = [{ t: now(), by: 'A' as const, who: 'ウェイ', a: input.a, d, ...what, text: `${label(d)}（ウェイ）` }, ...kept].slice(0, 12);
   }
 
-  function act(input: ActInput): Answer {
+  function act(input: ActBody): Answer {
     acts.push(input);
     if (next) {
       const n = next;
@@ -114,10 +135,31 @@ export function fakeGym(now: () => number) {
       }
       s.checkAt = now();
       const lines = ['🟢 いま空いている枠', `${md(days[1])}（木）`, '・12:00〜12:30　💪 パーソナルトレーニング'];
-      return { status: 200, body: { ok: true, changed: false, reply: lines.join('\n'), config: config(), lines, partial: false, slots: [{ day: days[1], start: '12:00', end: '12:30', programs: ['training'] }] } };
+      return { status: 200, body: { ok: true, changed: false, reply: lines.join('\n'), config: config(), lines, partial: false, slots: openSlots() } };
     }
     if (input.a === 'pause' || input.a === 'resume') s.paused = input.a === 'pause';
     else if (input.a === 'interval') s.intervalMin = input.m;
+    else if (input.a === 'away') {
+      // an old page's period (v1): applied as each day's gym, its base still checked
+      if (input.base !== undefined && input.base !== awayBase()) return { status: 409, body: { ok: false, error: 'stale', hint: 'ほかの人が先に変更しました。', config: config() } };
+      if ('clear' in input) for (const d of days) { if (gymOf(d) === 'chikusa') (setGym(d, HOME_GYM), bump(d)); }
+      else for (let d = localDateAt(now()); d <= input.to; d = addDays(d, 1)) if (days.includes(d)) (setGym(d, input.gym), bump(d));
+      return { status: 200, body: { ok: true, changed: true, reply: '👍', config: config() } };
+    } else if (input.a === 'gym') {
+      const list = 'days' in input ? input.days : [{ d: input.d, base: input.base }];
+      if (list.some((x) => x.base !== undefined && x.base !== row(x.d).base)) {
+        return { status: 409, body: { ok: false, error: 'stale', hint: 'ほかの人が先に変更しました。', config: config() } };
+      }
+      const filled: string[] = [];
+      for (const { d } of list) {
+        setGym(d, input.gym);
+        if (input.fill && fillsOn(row(d))) (setRule(d, 'any'), filled.push(d));
+        bump(d);
+        const ch: Change = { t: now(), by: 'A', who: 'ウェイ', a: 'gym', d, g: input.gym, ...(filled.includes(d) ? { filled: true as const } : {}), text: `${label(d)}（ウェイ）` };
+        s.changes = [ch, ...s.changes.filter((c) => c.d !== d)].slice(0, 12);
+      }
+      return { status: 200, body: { ok: true, changed: true, reply: '👍', config: config(), filled } };
+    }
     else {
       const list = 'days' in input ? input.days : [{ d: input.d, base: input.base }];
       if (list.some((x) => x.base !== undefined && x.base !== row(x.d).base)) {
@@ -157,6 +199,11 @@ export function fakeGym(now: () => number) {
       bump(d);
     },
     announce: (d: string, clocks: string[]) => void announced.set(d, clocks),
+    /** A day's gym set from elsewhere (the other member's app): its base moves. */
+    otherGym(d: string, g: GymId) {
+      setGym(d, g);
+      bump(d);
+    },
     setFrom: (d: string, ms: number) => void froms.set(d, ms)
   };
 }
@@ -167,7 +214,7 @@ export async function routeGym(page: Page, gym: FakeGym, now: () => number) {
   const calls = { status: 0, config: 0, act: 0 };
   await page.route(STATUS, (route) => {
     calls.status++;
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(statusPayload(now())) });
+    return fulfillJson(route, statusPayload(now()));
   });
   await page.route(CONFIG, (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
@@ -178,7 +225,7 @@ export async function routeGym(page: Page, gym: FakeGym, now: () => number) {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     calls.act++;
     await gym.gate();
-    const a = gym.act(route.request().postDataJSON() as ActInput);
+    const a = gym.act(route.request().postDataJSON() as ActBody);
     return route.fulfill({ status: a.status, contentType: 'application/json', headers: { ...CORS, 'Access-Control-Expose-Headers': 'Retry-After', ...a.headers }, body: JSON.stringify(a.body) });
   });
   return calls;

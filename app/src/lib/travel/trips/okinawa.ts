@@ -1,5 +1,5 @@
-// The okinawa guide (docs/travel.md "Content"), ported from the old travel-plans site (its page, map tables and OSRM
-// legs) and edited here since. Private values are {p:key} tokens (the trip note on the relay).
+// The okinawa guide (docs/travel.md "Content"): its page, map tables and OSRM
+// legs. Private values are {p:key} tokens (the trip note on the relay).
 //
 // The trip's facts (from the old repo's TRIPS.md; docs/travel.md "Trip facts"): what the markup can't show, what was
 // verified, and the decisions that would otherwise get undone by accident. They bind every edit here.

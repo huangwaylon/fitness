@@ -13,9 +13,9 @@ vi.mock('cloudflare:workers', () => ({
   }
 }));
 
-import { GymBot, MAX_BACKOFF_MINUTES } from '../src/bot.ts';
+import { GymBot, MAX_BACKOFF_MINUTES, chunksOf } from '../src/bot.ts';
 import type { Env } from '../src/env.ts';
-import { CheckFailed, HacomonoError, PROGRAMS, RateLimited } from '../src/hacomono.ts';
+import { CheckFailed, HacomonoError, LESSONS_PATH, PROGRAMS, RateLimited } from '../src/hacomono.ts';
 import { Line, LineError } from '../src/line.ts';
 import * as messages from '../src/messages.ts';
 import { ANY, SKIP, type Rule } from '../src/store.ts';
@@ -23,6 +23,7 @@ import { CHECKS_KEPT, CHECKS_MS, FAILURES_BEFORE_WARNING } from '../src/status.t
 import { at, isoJst, type Day } from '../src/time.ts';
 import { GROUP, NOON, NOW, fakeState, inDays, today } from './fakeBot.ts';
 import { DAYS_TO_CHECK } from '../src/config.ts';
+import { ASK_GAP_MS, CHECK_ACT_MS, CHECK_ASKS_MAX, DAYS_SHOWN } from '../../app/src/lib/gym/contract.ts';
 
 const MIN = 60_000;
 const INTERVAL = 15 * MIN;
@@ -39,6 +40,7 @@ function schedule(...starts: number[]): object {
 /** The gym API: `responses[program key]` is a schedule, a Response, or an error to throw. */
 let responses: Record<string, unknown>;
 let ranges: [Day, Day][];
+let lessonRanges: [Day, Day][];
 const down = (error: unknown = new HacomonoError('HTTP 500')) => {
   for (const p of PROGRAMS) responses[p.key] = error;
 };
@@ -80,9 +82,17 @@ beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   responses = {};
   ranges = [];
+  lessonRanges = [];
   slept = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const u = new URL(url);
+    if (u.pathname === LESSONS_PATH) { // an away gym's lessons (responses.lessons)
+      const q = JSON.parse(u.searchParams.get('query')!);
+      lessonRanges.push([q.date_from, q.date_to]);
+      const r = responses.lessons;
+      if (r instanceof Error) throw r;
+      return r instanceof Response ? r : Response.json(r);
+    }
     const program = PROGRAMS.find((p) => String(p.id) === u.searchParams.get('program_id'))!;
     const query = JSON.parse(u.searchParams.get('query')!);
     ranges.push([query.date_from, query.date_to]);
@@ -476,6 +486,16 @@ describe('the day’s counts (X-Bot-Day: the relay’s 03:00 backup line, 2026-1
     gym = await start();
     expect(JSON.parse((await gym.dayLine())!)).toEqual({ d: day, checks: 3, down: 1, push: 1, pushFail: 1 });
   });
+
+  it('the config\'s reads: the app\'s sheet (views) and /gym from the LINE menu\'s link (pageViews), kept across an eviction', async () => {
+    await gym.getConfig();
+    await gym.getConfig();
+    await gym.getConfig(true);
+    const day = today();
+    vi.setSystemTime(NOW + 24 * 60 * MIN);
+    gym = await start();
+    expect(JSON.parse((await gym.dayLine())!)).toEqual({ d: day, views: 2, pageViews: 1 });
+  });
 });
 
 describe('いま空いている枠 (/gym/config open, 2026-11-24)', () => {
@@ -578,6 +598,16 @@ describe('the alarm', () => {
     expect((await gym.getStatus()).reasons).not.toContain('no_alarm');
   });
 
+  it('a state write that throws stays to write: the next save writes it (never a change in memory alone)', async () => {
+    gym.store.dirty = true;
+    const put = vi.spyOn(state.ctx.storage, 'put').mockRejectedValueOnce(new Error('storage'));
+    await expect(gym.save()).rejects.toThrow('storage');
+    expect(gym.store.dirty).toBe(true);
+    await gym.save();
+    expect(put.mock.calls.filter(([k]) => k === 'state')).toHaveLength(2);
+    expect(gym.store.dirty).toBe(false);
+  });
+
   it('is not left running if the alarm throws after the check', async () => {
     up();
     vi.spyOn(state.ctx.storage, 'setAlarm').mockRejectedValueOnce(new Error('storage'));
@@ -658,12 +688,22 @@ describe('state', () => {
     });
 
   it('imports a valid state (and starts the checks), refuses an invalid one', async () => {
-    expect(await gym.putState({ version: 2 })).toEqual({ ok: false, error: 'unsupported state (version 3 expected)' });
+    expect(await gym.putState({ version: 2 })).toEqual({ ok: false, error: 'unsupported state (version 5, 4 or 3 expected)' });
     const json = { version: 3, interval_minutes: 30, paused: false, days: { [inDays(20)]: 'skip' }, check_from: {}, notified: [] };
     expect(await gym.putState(json)).toEqual({ ok: true });
     expect(saved()).toEqual(json);
     expect(await gym.getState()).toEqual(json);
     expect(state.alarm()).toBe(NOW);
+    // a version 5 backup (days at 千種店): restored as it was, an away gym's time kept
+    const v5 = { ...json, version: 5, notified: [`chikusa@${isoJst(tomorrowAt('12:00'))}`], gyms: { [inDays(1)]: 'chikusa', [inDays(3)]: 'chikusa' } };
+    expect(await gym.putState(v5)).toEqual({ ok: true });
+    expect([saved(), await gym.getState(), gym.store.isNotified(tomorrowAt('12:00'), 'chikusa')]).toEqual([v5, v5, true]);
+    // a version 4 one (v1's away period): its days' gyms, saved as version 5
+    expect(await gym.putState({ ...json, version: 4, away: { gym: 'chikusa', from: inDays(1), to: inDays(2), kind: 'weight' } })).toEqual({ ok: true });
+    expect(saved()).toEqual({ ...json, version: 4, gyms: { [inDays(1)]: 'chikusa', [inDays(2)]: 'chikusa' }, away: { gym: 'chikusa', from: inDays(1), to: inDays(2), kind: 'any' } });
+    // none set: saved as version 3 again
+    expect(await gym.putState({ ...json, version: 5, gyms: {} })).toEqual({ ok: true });
+    expect(saved()).toEqual(json);
   });
 
   it('handles a webhook event: the menu, then saves and makes sure the alarm is set', async () => {
@@ -830,5 +870,244 @@ describe('/status', () => {
     expect(await gym.getStatus()).toMatchObject({ verdict: 'stopped', paused: true, nextCheck: null });
     gym = await start({ MODE: 'off', LINE_GROUP_ID: '' });
     expect(await gym.getStatus()).toMatchObject({ verdict: 'off', reasons: ['mode_off', 'no_group'], mode: 'off' });
+  });
+});
+
+// ---- a day's gym (千種店 Aブース, 12-14; v2: part of each day's setting): checked there only, by lessons calls ----
+
+/** A lessons answer for Aブース: each lesson [start, program id] open (none booked), plus one booked lesson. */
+function lessons(...open: [number, number][]): object {
+  const item = (start: number, program: number, count: number) => ({ studio_room_id: 69, studio_room_space_id: 41, program_id: program,
+    start_at: isoJst(start), end_at: isoJst(start + 30 * MIN), is_reservable: true, reservation_count: count, is_experience: false });
+  return { data: { studio_lessons: { studio_room_spaces: [{ id: 41, studio_room_id: 69, space_num: 1 }],
+    items: [item(at(today(), '10:00'), 152, 1), ...open.map(([t, p]) => item(t, p, 0))] } } };
+}
+const WEIGHT = 152, BOTH = 114, PILATES = 72;
+const CHIKUSA_BOOK = 'https://element-gym.hacomono.jp/reserve/schedule/69/69/';
+/** Days `from`..`to` (from today) at 千種店. */
+const awayFor = (from: number, to: number) => { for (let i = from; i <= to; i++) gym.store.setGym(inDays(i), 'chikusa'); };
+
+describe('the away gym', () => {
+  it('checks the away days at the away gym only (one lessons call), the other days at home as ever', async () => {
+    awayFor(1, 3); // Tue..Thu; today (Mon) at home
+    up({ training: schedule(at(today(), '12:30'), tomorrowAt('12:00')) }); // home's tomorrow: an away day, never
+    responses.lessons = lessons([tomorrowAt('12:00'), WEIGHT], [tomorrowAt('10:00'), WEIGHT], [daysAhead(2, '12:30'), BOTH]);
+    const open = await gym.runCheck();
+    expect(open.map((s) => [s.gym ?? 'togoshi', s.start])).toEqual([['togoshi', at(today(), '12:30')], ['chikusa', tomorrowAt('12:00')], ['chikusa', daysAhead(2, '12:30')]]);
+    expect(ranges).toEqual([[today(), today()], [today(), today()]]); // home: through its last day (today)
+    expect(lessonRanges).toEqual([[inDays(1), inDays(3)]]);
+    expect(slept).toHaveLength(2); // the three requests spaced
+    expect(push).toHaveBeenCalledTimes(1); // one push per check
+    expect(pushes()[0]).toEqual([
+      '🟢 空きが出ました！',
+      messages.dayLabel(today()), '・12:30〜13:00　💪 パーソナルトレーニング', messages.BOOK_LINE,
+      '📍千種店 Aブース', messages.dayLabel(inDays(1)), '・12:00〜12:30　💪 ウェイト', messages.dayLabel(inDays(2)), '・12:30〜13:00　💪🧘 ウェイト／ピラティス',
+      `予約はこちら👉 ${CHIKUSA_BOOK}`
+    ]);
+    expect(gym.checks[0]!.r).toEqual({ training: 'ok', pilates: 'ok', lessons: 'ok' });
+  });
+
+  it('a day at the away gym only: no home request at all; announced once (with its gym), alerted again for nothing', async () => {
+    awayFor(0, 3);
+    responses.lessons = lessons([at(today(), '12:30'), WEIGHT]);
+    await gym.runCheck();
+    expect([ranges, lessonRanges, slept]).toEqual([[], [[today(), inDays(3)]], []]);
+    expect(gym.store.isNotified(at(today(), '12:30'), 'chikusa')).toBe(true);
+    expect(gym.store.isNotified(at(today(), '12:30'))).toBe(false);
+    expect(saved().notified).toEqual([`chikusa@${isoJst(at(today(), '12:30'))}`]);
+    await gym.runCheck();
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(pushes()[0]).toEqual(['🟢 空きが出ました！', '📍千種店 Aブース', messages.dayLabel(today()), '・12:30〜13:00　💪 ウェイト', `予約はこちら👉 ${CHIKUSA_BOOK}`]);
+  });
+
+  it('a day at the away gym alerts on any open lesson, each naming its kind (その他 too, logged once)', async () => {
+    const t = (c: string) => tomorrowAt(c);
+    up();
+    responses.lessons = lessons([t('12:00'), WEIGHT], [t('12:30'), BOTH], [t('15:00'), 999], [t('16:00'), PILATES]);
+    awayFor(1, 1);
+    setRule(inDays(1), ANY);
+    expect((await gym.runCheck(false, true)).map((s) => s.gym && s.kind)).toEqual(['weight', 'both', 'other', 'pilates']);
+    await gym.runCheck(false, true);
+    expect(vi.mocked(console.warn).mock.calls.filter((c) => String(c[0]).startsWith('unknown_program')).length).toBe(1); // once
+  });
+
+  it('chunksOf: an away gym\'s days as lessons calls, each its first day to the last within 7 days of it, home days between left out', () => {
+    const days = Array.from({ length: 25 }, (_, i) => inDays(i));
+    const at10 = new Set([inDays(8)]);
+    const chunks = chunksOf(days, (d) => (d === inDays(0) || at10.has(d) ? 'togoshi' : 'chikusa'));
+    expect(chunks).toEqual([['chikusa', inDays(1), inDays(7)], ['chikusa', inDays(9), inDays(15)], ['chikusa', inDays(16), inDays(22)], ['chikusa', inDays(23), inDays(24)]]);
+    expect(chunksOf(days, () => 'togoshi')).toEqual([]);
+  });
+
+  it('away days past LESSON_DAYS: one lessons call per 7 days (spaced), a lesson in the second alerted', async () => {
+    awayFor(1, 10);
+    for (let i = 1; i <= 10; i++) setRule(inDays(i), ANY);
+    responses.lessons = lessons([daysAhead(9, '15:00'), WEIGHT]);
+    up();
+    const open = await gym.runCheck();
+    expect(lessonRanges).toEqual([[inDays(1), inDays(7)], [inDays(8), inDays(10)]]);
+    expect(slept).toHaveLength(3); // home's two, then two lessons calls: each spaced
+    expect(open.map((s) => [s.gym, s.start])).toEqual([['chikusa', daysAhead(9, '15:00')]]);
+    expect(gym.checks[0]!.r).toEqual({ training: 'ok', pilates: 'ok', lessons: 'ok' });
+  });
+
+  it('the app’s 今すぐ確認 at its most (a home day, then 名古屋 to the last day shown: CHECK_ASKS_MAX requests): spaced 1 s at least, its sleeps and requests inside the app’s wait for it', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    up();
+    responses.lessons = lessons();
+    setRule(today(), ANY);
+    awayFor(1, DAYS_SHOWN - 1);
+    for (let i = 1; i < DAYS_SHOWN; i++) setRule(inDays(i), ANY);
+    const r = await gym.act({ a: 'check' }, 'A', 'r1');
+    expect(r.status).toBe(200);
+    expect(ranges.length + lessonRanges.length).toBe(CHECK_ASKS_MAX);
+    expect(Math.min(...slept)).toBeGreaterThanOrEqual(1000);
+    // (each request its typical few seconds on top: the app's wait never shorter than all of it)
+    expect(slept.reduce((x, y) => x + y, 0) + CHECK_ASKS_MAX * 3000).toBeLessThanOrEqual(CHECK_ACT_MS);
+    expect(CHECK_ACT_MS).toBeGreaterThanOrEqual(30_000);
+  });
+
+  it('LINE’s 🔎 is spaced as the app’s (someone waits on the reply token), the alarm’s check as the alarm', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    up();
+    setRule(today(), ANY);
+    await gym.handle({ type: 'postback', postback: { data: 'a=check' }, source: { groupId: GROUP, userId: 'U1' }, replyToken: 'r1' });
+    expect(slept.length).toBeGreaterThan(0);
+    expect(Math.max(...slept)).toBeLessThanOrEqual(ASK_GAP_MS.app[1]);
+    slept.length = 0;
+    await gym.runCheck();
+    expect(Math.min(...slept)).toBeGreaterThanOrEqual(ASK_GAP_MS.alarm[0]);
+  });
+
+  it('one of the lessons calls failing: the check is partial (lessons failed), the other\'s lessons kept', async () => {
+    awayFor(0, 10);
+    for (let i = 0; i <= 10; i++) setRule(inDays(i), ANY);
+    let n = 0;
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const q = JSON.parse(new URL(String(url)).searchParams.get('query')!);
+      lessonRanges.push([q.date_from, q.date_to]);
+      return n++ ? new Response('{}', { status: 500 }) : Response.json(lessons([daysAhead(2, '15:00'), WEIGHT]));
+    });
+    const e = await failed(gym.runCheck());
+    expect([e.allFailed, e.found.length, lessonRanges.length, gym.checks[0]!.r]).toEqual([false, 1, 2, { lessons: 'http_5xx' }]);
+  });
+
+  it('config\'s open slots: a day moved to another gym since the check shows none of its old gym\'s (V2-05)', async () => {
+    awayFor(1, 1);
+    setRule(inDays(1), ANY);
+    up({ training: schedule(at(today(), '12:30')) });
+    responses.lessons = lessons([tomorrowAt('12:00'), WEIGHT]);
+    await gym.runCheck(false, true);
+    const open = async () => (((await gym.getConfig()) as unknown as { open: { day: Day; gym?: string }[] }).open).map((x) => [x.day, x.gym ?? 'togoshi']);
+    expect(await open()).toEqual([[today(), 'togoshi'], [inDays(1), 'chikusa']]);
+    gym.store.setGym(inDays(1), 'togoshi');
+    expect(await open()).toEqual([[today(), 'togoshi']]);
+  });
+
+  it('a cleared day\'s announced time at the away gym isn\'t shown on it once it\'s at home again', async () => {
+    gym.store.setGym(inDays(1), 'chikusa');
+    gym.store.markNotified([tomorrowAt('12:00')], 'chikusa');
+    expect(((await gym.getConfig()) as unknown as Record<string, any>).rows[1].announced).toEqual(['12:00']);
+    gym.store.setGym(inDays(1), 'togoshi');
+    expect(((await gym.getConfig()) as unknown as Record<string, any>).rows[1].announced).toEqual([]);
+  });
+
+  it('the lessons failing: a partial check (home\'s found); the away days alone failing: the site down', async () => {
+    awayFor(1, 3);
+    up({ training: schedule(at(today(), '12:30')) });
+    responses.lessons = new HacomonoError('HTTP 500');
+    const e = await failed(gym.runCheck());
+    expect([e.allFailed, starts(e.found)]).toEqual([false, [at(today(), '12:30')]]);
+    expect(gym.checks[0]!.r).toEqual({ training: 'ok', pilates: 'ok', lessons: 'http_5xx' });
+    awayFor(0, 3);
+    lessonRanges = [];
+    const e2 = await failed(gym.runCheck());
+    expect([e2.allFailed, ranges.length, lessonRanges.length]).toEqual([true, 2, 1]);
+  });
+
+  it('a passed day\'s gym is dropped (a check\'s purge, and config at once: a paused bot runs none)', async () => {
+    gym.store.setGym(inDays(-1), 'chikusa');
+    gym.store.setPaused(true);
+    const cfg = (await gym.getConfig()) as unknown as Record<string, any>;
+    expect([gym.store.gyms(), saved().version, cfg.away]).toEqual([[], 3, null]);
+  });
+
+  it('a ⏳ that has passed is cleared by config too, as by a check (a paused bot runs none): the calendar\'s ⏳ gone as the editor\'s, the day\'s base as after a check', async () => {
+    const d = inDays(1), from = daysAhead(1, '10:30');
+    setRule(d, ANY);
+    gym.store.setCheckFrom(d, from, today());
+    gym.store.setPaused(true);
+    const rowOf = async () => ((await gym.getConfig()) as unknown as { rows: { day: Day; from: number | null; base: string }[] }).rows.find((r) => r.day === d)!;
+    expect((await rowOf()).from).toBe(from);
+    vi.setSystemTime(at(d, '11:00'));
+    const row = await rowOf();
+    expect(row.from).toBeNull();
+    gym.store.purge(Date.now());
+    expect((await rowOf()).base).toBe(row.base);
+  });
+
+  it('the gym act: a day or many, its base (stale), fill sets 🔔 終日 on the days with no saved rule only (filled), unset + the gym back undoes it', async () => {
+    const act = async (body: object, by: 'A' | 'B' = 'A') => (await gym.act(body, by, 'r1'));
+    const rowsOf = async () => ((await gym.getConfig()) as unknown as { rows: { day: Day; gym: string; rule: unknown; base: string; weekend: boolean }[] }).rows;
+    // today Mon 10-12: +1 Tue (default day, unset), +4 Fri (past the default days, unset), +5 Sat (an unset weekend),
+    // +6 Sun with an explicit... weekend オフ is never saved; +7 Mon with an explicit 通知オフ, +8 with ⏰ 18:00〜20:00
+    setRule(inDays(7), SKIP);
+    setRule(inDays(8), ['18:00', '20:00']);
+    let rows = await rowsOf();
+    const days = [1, 4, 5, 7, 8].map((n) => ({ d: inDays(n), base: rows.find((r) => r.day === inDays(n))!.base }));
+    const r = await act({ a: 'gym', days, gym: 'chikusa', fill: true });
+    const body = r.body as Record<string, any>;
+    expect([r.status, body.ok, body.changed, body.filled]).toEqual([200, true, true, [inDays(1), inDays(4), inDays(5)]]);
+    expect([1, 4, 5, 7, 8].map((n) => [gym.store.gymOn(inDays(n)), gym.store.rule(inDays(n))]))
+      .toEqual([['chikusa', ANY], ['chikusa', ANY], ['chikusa', ANY], ['chikusa', SKIP], ['chikusa', ['18:00', '20:00']]]);
+    expect(body.config.rows.filter((x: { gym: string }) => x.gym === 'chikusa').length).toBe(5);
+    expect(body.config.changes.filter((c: { a: string }) => c.a === 'gym').map((c: { d: Day; filled?: true; g: string }) => [c.d, c.g, c.filled ?? false]).sort())
+      .toEqual([[inDays(1), 'chikusa', true], [inDays(4), 'chikusa', true], [inDays(5), 'chikusa', true], [inDays(7), 'chikusa', false], [inDays(8), 'chikusa', false]]);
+    expect(body.config.text).toContain(`・${messages.dayLabel(inDays(1))}　${messages.ANY_LABEL}　📍千種店 Aブース`);
+    expect(body.reply.split('\n')[0]).toBe(`👍 ${messages.dayLabel(inDays(1))}を ${messages.ANY_LABEL}　📍千種店 Aブース にしました。`);
+    // a stale base: nothing applied
+    const stale = await act({ a: 'gym', days: [days[3]!], gym: 'togoshi' }, 'B');
+    expect([stale.status, (stale.body as { error: string }).error, gym.store.gymOn(inDays(7))]).toEqual([409, 'stale', 'chikusa']);
+    // the undo: unset the filled days, the gym back; the explicit オフ and ⏰ days keep their rules
+    await act({ a: 'unset', days: body.filled.map((d: Day) => ({ d })) });
+    await act({ a: 'gym', days: [1, 4, 5, 7, 8].map((n) => ({ d: inDays(n) })), gym: 'togoshi' });
+    expect([1, 4, 5, 7, 8].map((n) => [gym.store.gymOn(inDays(n)), gym.store.rule(inDays(n)) ?? null]))
+      .toEqual([['togoshi', null], ['togoshi', null], ['togoshi', null], ['togoshi', SKIP], ['togoshi', ['18:00', '20:00']]]);
+    expect(saved().version).toBe(3);
+    // no fill for home, nothing to change: unchanged
+    const again = await act({ a: 'gym', d: inDays(1), gym: 'togoshi' });
+    expect([(again.body as { changed: boolean }).changed, (again.body as { filled: Day[] }).filled]).toEqual([false, []]);
+  });
+
+  it('a day act carries the gym too (one act, one base); 🧹 keeps the gym and its reply names it', async () => {
+    const d = inDays(2);
+    const r = await gym.act({ a: 'range', d, s: '12:00', e: '14:00', gym: 'chikusa' }, 'A', 'r1');
+    expect([r.status, gym.store.gymOn(d), gym.store.rule(d)]).toEqual([200, 'chikusa', ['12:00', '14:00']]);
+    const reset = await gym.act({ a: 'reset', d }, 'A', 'r2');
+    expect([gym.store.gymOn(d), gym.store.rule(d), (reset.body as { reply: string }).reply])
+      .toEqual(['chikusa', undefined, `👍 ${messages.dayLabel(d)}の設定をリセットしました。いまは ⏰ 12:00〜13:00（ふだん）　📍千種店 Aブース です。`]);
+    expect((await gym.act({ a: 'any', d }, 'A', 'r3')).status).toBe(200);
+    expect(gym.store.gymOn(d)).toBe('chikusa'); // absent: kept
+  });
+
+  it('an older page\'s away act: its days\' gym (today..to, no fill), cleared: home on every away day; its base the days\' gyms', async () => {
+    const cfg = (await gym.getConfig()) as unknown as Record<string, any>;
+    const set = await gym.act({ a: 'away', gym: 'chikusa', from: inDays(-2), to: inDays(3), kind: 'weight', base: cfg.awayBase }, 'A', 'r1');
+    expect([set.status, gym.store.gyms().map(([d]) => d), gym.store.rule(inDays(3))]).toEqual([200, [0, 1, 2, 3].map(inDays), undefined]);
+    expect((set.body as { config: { away: null } }).config.away).toBeNull();
+    const stale = await gym.act({ a: 'away', clear: true, base: cfg.awayBase }, 'B', 'r2');
+    expect([stale.status, gym.store.gyms().length]).toEqual([409, 4]);
+    const fresh = ((await gym.getConfig()) as unknown as Record<string, any>).awayBase;
+    expect((await gym.act({ a: 'away', clear: true, base: fresh }, 'A', 'r3')).status).toBe(200);
+    expect(gym.store.gyms()).toEqual([]);
+    expect([(await gym.act({ a: 'away', gym: 'chikusa', from: inDays(3), to: inDays(1), kind: 'any' }, 'A', 'r4')).status,
+      (await gym.act({ a: 'away', gym: 'chikusa', from: inDays(-3), to: inDays(-1), kind: 'any' }, 'A', 'r5')).status]).toEqual([422, 422]);
+    expect((await gym.act({ a: 'away', clear: true }, 'A', 'r6')).body).toMatchObject({ ok: true, changed: false });
+  });
+
+  it('none set: config\'s rows all at home, 📋 as it was (no 📍), saved as version 3', async () => {
+    const cfg = (await gym.getConfig()) as unknown as Record<string, any>;
+    expect(cfg.rows.every((x: { gym: string }) => x.gym === 'togoshi')).toBe(true);
+    expect([cfg.text.includes('📍'), cfg.away, saved()?.version ?? 3]).toEqual([false, null, 3]);
   });
 });

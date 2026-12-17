@@ -3,7 +3,7 @@
 // 3d editor"): a pond put down on the plan is the island's pond there (its water, bed and stones), K.K. sits on his
 // stool and goes with it when it's moved and turned, a drag on open ground pans the phone view (kept over the island)
 // and ⌖ puts it back, a press on a piece is still the もようがえ's; and a still preview draws nothing.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { dragTile } from './editor.ts';
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -16,7 +16,7 @@ type P = {
   kk(): { x: number; z: number; yaw: number; shown: boolean; model: boolean } | null;
 };
 type E = { tileScreen(c: number, r: number): [number, number]; layout(): { objects: Map<string, { id: string; k: string; x: number; z: number; f: number }> } };
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 const pv = <R,>(page: Page, fn: (p: P) => R) => page.evaluate(`(${fn.toString()})(window.__preview3d)`) as Promise<R>;
 const ed = <R,>(page: Page, fn: (e: E) => R) => page.evaluate(`(${fn.toString()})(window.__editor)`) as Promise<R>;
 const kkModel = (page: Page) => page.evaluate(() => (window as unknown as { __villagers3?: { model(s: string): string | null } }).__villagers3?.model('kk') ?? null);

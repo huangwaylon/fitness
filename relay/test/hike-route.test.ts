@@ -9,11 +9,11 @@ import { fitTrack, trackOf } from '../../app/src/lib/contract/hikeTrack.ts';
 import { yamapImport } from '../../app/src/lib/contract/yamap.ts';
 import { hikeTrkOf } from '../../app/src/lib/contract/hike.ts';
 import { memSql } from './sqlite.ts';
+import { ORIGIN } from './fixtures.ts';
 
 const KEY_A = 'a1'.repeat(32), KEY_B = 'b2'.repeat(32), KEY_C = 'c3'.repeat(32);
 const keys = { KEY_A, KEY_B, KEY_C };
 const T0 = Date.parse('2026-11-20T03:00:00.000Z');
-const ORIGIN = 'https://island-fund.pages.dev';
 const LINK = 'https://yamap.com/activities/123456';
 
 /** An invented climb of `n` points (YAMAP's track answer). */
@@ -170,7 +170,7 @@ describe('POST /hiking', () => {
     console.log(`10k points: JSON ${(json.length / 1e6).toFixed(2)} MB, parse + convert ${(t1 - t0).toFixed(1)} ms, fitTrack ${(t2 - t1).toFixed(1)} ms, ${t.pts.length} kept`);
     expect(t.pts.length).toBeGreaterThan(1);
     expect(t).toEqual(trackOf(r.pts, r.wpts));
-    // (fitTrack's time budget is app/src/lib/contract/hikeTrack.test.ts's, warmed and averaged: one cold call here
-    // timed against 100 ms was the flakier copy of it, review 11-29)
+    // (fitTrack's budget is app/src/lib/contract/hikeTrack.test.ts's, its distances counted: one cold call here timed
+    // against 100 ms was a flaky copy of it, review 11-29; the times are printed only)
   });
 });

@@ -8,7 +8,7 @@
 import { seeded, shuffle, weighted } from '#lib/random.ts';
 import type { Who } from '#lib/types.ts';
 import { PICTURES, TIERS, tierOf } from '../pictures.ts';
-import { isStage } from './hands.ts';
+import { isStage, landerAt } from './hands.ts';
 import { capStars } from './stars.ts';
 import type { Deal, Hand, MiniGame, MiniMade, Play, Result } from './types.ts';
 
@@ -41,7 +41,7 @@ export interface SpellState {
 
 function dealRounds(d: Deal): SpellRound[] {
   const r = seeded(`${d.seed}:spell`), n = d.seats.length;
-  const from = Math.max(0, d.seats.findIndex((s) => s.who === d.lander));
+  const from = landerAt(d.seats, d.lander);
   const chosen = new Set<number>();
   const rounds: SpellRound[] = [];
   for (let k = 0; k < SPELL_ROUNDS; k++) {

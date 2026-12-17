@@ -13,8 +13,9 @@ const HOOKS = new Set(['island.ts', 'probe.spec.ts']);
 /** The DOM island's selectors by family (what replaced them: `__world3d`'s hook, e2e/island.ts's helper). */
 const FORBIDDEN: Record<string, RegExp[]> = {
   // actor(slot): walking, act, fx, hat, stung, swollen, tricked, inside, seat, gym, who, v3; box('villager', slot);
-  // tapOn/tapBox; feetOf, walking, villager, slotOf; watchComings' and watchFor's { actor, is }; controls()
-  villagers: [/data-actor(?![\w-])/, /\.vil(?![\w-])/, /\.actor[[:.\s'"]/, /data-(stung|swollen|tricked|hat|inside|gym|seat|v3)(?![\w-])/, /\.body\[data-act/, /\.fxa?\.(confetti|hearts|sparkles)/],
+  // tapOn/tapBox; feetOf, walking, villager, slotOf; watchComings' and watchFor's { actor, is }; controls(). (ボット → ジム's
+  // data-gym="chikusa|togoshi", the gym bot's day and slot, isn't the villager's gym.)
+  villagers: [/data-actor(?![\w-])/, /\.vil(?![\w-])/, /\.actor[[:.\s'"]/, /data-(stung|swollen|tricked|hat|inside|seat|v3)(?![\w-])/, /data-gym(?![\w-])(?!="(chikusa|togoshi)"|', '(chikusa|togoshi)')/, /\.body\[data-act/, /\.fxa?\.(confetti|hearts|sparkles)/],
   // pick(x, y)'s kind 'building' and box('building', id) (its door's tap area); the ids from __world.geo().BUILDINGS
   buildings: [/data-building(?![\w-])/, /(?<!dataset)\.door(?![\w-])/],
   // goal(tree): its popup open, its glints; fruit(tree): stage, up, dropping, grey; box('goal' | 'row' | 'trunk' |

@@ -4,7 +4,7 @@
   // undone items due before today, their dates in coral text), 今日, 明日: each row its Tick (shared: anyone's tick is
   // everyone's; sent after the undo snackbar's 4 s, 取り消す takes it back; the row stays, struck through, until the peek
   // shuts, and a second tap unticks it, held or already sent), its text (a tap opens やること at the item) and its time. Never an inner scroll:
-  // past MAX_ROWS the rest are one 「ほか N件」 row. 「やることを開く ›」 opens the sheet.
+  // past MAX_ROWS the rest are one 「ほか N件」 row. 「やることを開く」 (its chevron) opens the sheet.
   //   <TodoPeek onopen={(go) => …} />
   import '#lib/i18n/todo.ts';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -13,7 +13,7 @@
   import { todoSheet } from './open.svelte.ts';
   import { peekOf, peekWhen, type DueRow } from './dueLabel.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
-  import { undoBanner, UNDO_MS } from '#lib/store/actions.ts';
+  import { clipName, undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
   import type { SendResult } from '#lib/store/backend.ts';
   import { t } from '#lib/i18n/index.ts';
 
@@ -27,7 +27,6 @@
   const MAX_ROWS = 6;
   /** A name on the one-line snackbar at most (characters). */
   const NAME = 12;
-  const clip = (s: string): string => ((cs) => (cs.length > NAME ? `${cs.slice(0, NAME - 1).join('')}…` : s))([...s]);
 
   /** Ticked while it's up: still listed, struck through; its held send (取り消す, or a second tap, takes it back). */
   const kept = new SvelteSet<string>();
@@ -42,7 +41,7 @@
     if (!res.ok || !v) return;
     kept.add(r.id);
     held.set(r.id, res);
-    undoBanner(t('todo.ticked', { name: clip(r.text) }), res);
+    undoBanner(t('todo.ticked', { name: clipName(r.text, NAME) }), res);
   }
 
   type Day = 'past' | 'today' | 'tomorrow';
@@ -65,7 +64,7 @@
 <section class="peek" aria-label={t('todo.peek')} data-guard data-todo-peek>
   {#each shown.out as s (s.day)}
     {#if s.day === 'tomorrow' && shown.out.length > 1}<hr class="stitch" />{/if}
-    <h3 class="lbl" class:ov={s.day === 'past'} data-peek-day={s.day}>{t(s.day === 'past' ? 'todo.pastDays' : s.day === 'today' ? 'todo.today' : 'todo.tomorrow')}</h3>
+    <h3 class="sec-label" class:coral={s.day === 'past'} data-peek-day={s.day}>{t(s.day === 'past' ? 'todo.pastDays' : s.day === 'today' ? 'todo.today' : 'todo.tomorrow')}</h3>
     {#each s.rows as r (r.id)}
       {@const when = peekWhen(r)}
       <div class="row" class:done={r.done} data-peek-item={r.id} data-done={r.done || undefined}>
@@ -78,7 +77,7 @@
   {#if shown.more > 0}
     <button type="button" class="row more" data-peek-more={shown.more} data-sfx="open" onclick={openAll}>{t('todo.more', { n: shown.more })}</button>
   {/if}
-  <button type="button" class="go" data-peek-all data-sfx="open" onclick={openAll}>{t('todo.openAll')}<span aria-hidden="true">›</span></button>
+  <button type="button" class="go" data-peek-all data-sfx="open" onclick={openAll}>{t('todo.openAll')}<span class="chev" aria-hidden="true"></span></button>
 </section>
 
 <style>
@@ -96,8 +95,8 @@
     content: ''; position: absolute; top: -6px; right: calc(var(--tip, 22px) - 7px); width: 14px; height: 14px;
     background: inherit; border-radius: 3px 0 0 0; transform: rotate(45deg);
   }
-  .lbl { margin: 6px 14px 2px; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--c-ink-soft); letter-spacing: .06em; }
-  .lbl.ov, .when.ov { color: var(--c-coral-text); }
+  .sec-label { margin: 6px 14px 2px; }
+  .when.ov { color: var(--coral-text); }
   .stitch { border: 0; border-top: 1.5px dashed color-mix(in srgb, var(--c-edge) 35%, transparent); margin: 6px 14px 2px; }
   .row { display: flex; align-items: center; min-height: var(--hit); min-width: 0; }
   .row > :global(.tick-wrap) { width: 44px; justify-content: center; }

@@ -26,7 +26,7 @@ function walkOut(b: Body, speed: number) {
   for (let i = 0; i < 90; i++) {
     x += mv;
     phase += mv / (strideOf(speed, legOf(b)) * S);
-    const a = ankles(walk(0, phase, speed, b), b);
+    const a = ankles(walk(phase, speed, b), b);
     const down = a.map(([, y]) => y - ankleOf(b) < 0.02);
     // (in the air: both soles over a tenth of a unit up, ~half a world unit)
     if (a.every(([, y]) => y - ankleOf(b) > 0.1)) flight++;
@@ -63,7 +63,7 @@ describe('the walk (gait.ts)', () => {
 
   it('is finite, the knees bend forward only, the hips never higher than the legs reach', () => {
     for (const b of [VILLAGER, PLAYER]) for (const sp of [0, 45, 90, 200, 300, 420]) for (let i = 0; i < 64; i++) {
-      const p = walk(0, i / 32, sp, b);
+      const p = walk(i / 32, sp, b);
       for (const [j, v] of Object.entries(p.j)) {
         expect(JOINTS.includes(j as never)).toBe(true);
         for (const a of v!) expect(Number.isFinite(a) && Math.abs(a) < 2.5, `${sp} ${i} ${j}`).toBe(true);
@@ -77,7 +77,7 @@ describe('the walk (gait.ts)', () => {
   });
 
   it('swings the arms against the legs', () => {
-    const p = walk(0, 0.0, 90, VILLAGER), g = gaitOf(0, 90, VILLAGER);
+    const p = walk(0.0, 90, VILLAGER), g = gaitOf(0, 90, VILLAGER);
     // (the left foot ahead: the left arm back, +x)
     expect(Math.sign(p.j.Arm_1_L![0])).toBe(Math.sign(g.z[0] - g.z[1]));
   });

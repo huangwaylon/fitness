@@ -23,8 +23,8 @@ export function netPhases(es: readonly Timing[], t0: number): { pre?: number; dn
 const phasesOf = (url: string, t0: number): ReturnType<typeof netPhases> =>
   netPhases((globalThis.performance?.getEntriesByName?.(url, 'resource') ?? []) as unknown as Timing[], t0);
 
-/** A request's event: `api.ok` (a 10 % sample, every one of API_SLOW_MS or more: a sampled rare stall is one row in days,
- *  perf review 11-29) or `api.fail` (its error the phone's or the relay's), each with its phases. */
+/** A request's event: `api.ok` (a 10 % sample, every one of API_SLOW_MS or more: a sampled rare stall is one row in days)
+ *  or `api.fail` (its error the phone's or the relay's), each with its phases. */
 export function logApi(url: string, t0: number, action: string, ms: number, r: ApiResult<object>, rid: string): void {
   const net = phasesOf(url, t0);
   if (r.ok) return log('api.ok', { action, ms, ...net }, 1, { r: rid, sample: ms >= API_SLOW_MS ? undefined : API_OK_SAMPLE });

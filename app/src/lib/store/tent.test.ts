@@ -6,7 +6,6 @@ import type { Intent, Relayed } from '#lib/contract/live-protocol.ts';
 import type { Live, LiveStatus } from '#lib/sync/live.ts';
 import { TENT_MAX, TENT_WALL, type TentEntry } from '#lib/contract/tent.ts';
 import { tent } from './tent.svelte.ts';
-import { decor } from './decor.svelte.ts';
 import { world } from './world.svelte.ts';
 
 class Mem implements KV {
@@ -35,7 +34,6 @@ beforeEach(() => {
   configureStorage({ local: kv });
   world.reset();
   tent.reset();
-  decor.reset();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -84,15 +82,13 @@ describe('the tent on this phone', () => {
     expect(tent.size).toBe(4);
   });
 
-  it('hears the partner’s ops (and tells of them), never the island’s; the island never takes the tent’s', () => {
+  it('hears the partner’s ops (and tells of them), never the island’s', () => {
     const r = fakeRelay(), heard: unknown[] = [];
     tent.attach(r.live, 'A');
-    decor.attach(r.live, 'A');
     tent.on((n) => heard.push(n));
     r.hear({ sc: 't', id: 'd000007', at: T0, item: 'f1432', x: 7, z: 7, f: 0, p: T0, who: 'B', t: T0 });
     r.hear({ id: 'd000008', at: T0, item: 'tanuki', x: 120, z: 480, f: 0, p: T0, who: 'B', t: T0 });
     expect(tent.pieces.map((p) => p.id)).toEqual(['d000007']);
-    expect(decor.items.map((p) => p.id)).toEqual(['d000008']);
     expect(heard).toEqual([expect.objectContaining({ live: true, was: null })]);
   });
 

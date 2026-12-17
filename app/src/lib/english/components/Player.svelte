@@ -1,10 +1,7 @@
 <script lang="ts">
-  // The clip's player (docs/english.md "The player"): YouTube's youtube-nocookie embed at 16:9, pinned over the lesson,
-  // driven by player.svelte.ts. Its own referrer policy (the site sends no-referrer, which the embed refuses), inline
-  // on iOS. Offline: a note in its place, the embed once back online. Unavailable (an error, no answer): a note, a link
-  // to the video on YouTube and もう一度読み込む. A play that doesn't start: the tap-the-video hint under it. Edge to edge
-  // (393 pt wide on an iPhone 15, ~1,179 device px: YouTube picks its quality by the frame's size). Another `video`:
-  // cued into the same frame (フレーズ's cards), loaded afresh only while the frame hasn't answered or is unavailable.
+  // The clip's player (docs/english.md "The player"): the youtube-nocookie embed at 16:9, edge to edge (YouTube picks
+  // its quality by the frame's size), driven by player.svelte.ts. Offline or unavailable: a note in its place. Another
+  // `video` is cued into the same frame (フレーズ's cards), loaded afresh only while the frame hasn't answered or failed.
   import { onDestroy, untrack } from 'svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import { YtPlayer, embedUrl } from '../player.svelte.ts';
@@ -43,6 +40,7 @@
 <div class="player" data-yt-state={online.current || player ? ps : 'offline'}>
   <div class="frame">
     {#if online.current || player}
+      <!-- (its own referrer policy: the site sends no-referrer, which the embed refuses) -->
       <iframe bind:this={frame} {src} {title} referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" data-yt-frame></iframe>
     {/if}
     {#if !online.current && !player}

@@ -12,27 +12,27 @@
 // alone to remove (`sharedAccept`). Shared by the record (relay/src/store.ts), the model
 // and the food sheet; pure and dependency-free.
 import { isLocalDate } from './api.ts';
+import type { Who } from '../types.ts';
 import { isRec } from './guards.ts';
+import { isImgId } from './hex.ts';
 import { cleanLine } from './text.ts';
 import { GOALS } from './goals.ts';
 import { isMs, newOpId } from './ops.ts';
+import { isoWeekday } from './tokyo.ts';
 
-/** Who logged it: the owner, the only one who edits or removes it. */
-type Who = 'A' | 'B' | 'G';
 
 /** The meal: `b` 朝 · `l` 昼 · `d` 夕 · `s` 間食 (the order a day shows them). */
 export type Meal = 'b' | 'l' | 'd' | 's';
 export const MEALS: readonly Meal[] = ['b', 'l', 'd', 's'];
 
 /** A food per 100 g as it was logged: `n` its name, `k` kcal, `p` protein, `fa` fat, `c` carbs, `s` salt (g; null
- *  unknown), `fi` fibre (食物繊維総量; g, absent or null: unknown, since 2026-11-05: the record keeps it only when known;
+ *  unknown), `fi` fibre (食物繊維総量; g, absent or null: unknown; the record keeps it only when known;
  *  an older snapshot's `al`, alcohol, no longer tracked, read and left out), `u` the portion it was picked by (a label: 「1杯」). `sv`: a serving with no known weight (a custom food's:
  *  `customSnap`), its values per serving and an entry's grams a nominal 100 per serving (shown as servings, never
  *  grams); within a custom food's per-serving limits (CUSTOM) rather than a food's per 100 g. `est`: a chain menu's
  *  values' trust as Kalori gave it (food/types.ts Item `est`: `p` PFC estimated, `s` fibre/salt, `e` all; absent:
- *  official or not a chain menu's; since 2026-11-20), so the entry can say 推定. `hs`: the share of its salt eaten (a
- *  soup or broth with half of it left: 0.5, スープ半分; absent: all), `s` staying the food's own (snapSalt reads both;
- *  since 2026-11-20). */
+ *  official or not a chain menu's), so the entry can say 推定. `hs`: the share of its salt eaten (a
+ *  soup or broth with half of it left: 0.5, スープ半分; absent: all), `s` staying the food's own (snapSalt reads both). */
 export interface FoodSnap { id: string; n: string; k: number; p: number | null; fa: number | null; c: number | null; s: number | null; fi?: number | null; u?: string; sv?: true; est?: SnapEst; hs?: SnapHalf }
 /** A snapshot's `est`. */
 type SnapEst = 'p' | 's' | 'e';
@@ -101,7 +101,7 @@ const SNAP_NUTRIENTS = ['p', 'fa', 'c', 's', 'fi'] as const;
 type SnapNutrient = (typeof SNAP_NUTRIENTS)[number];
 /** The optional ones: absent on a snapshot from before them (2026-11-05) or with the value unknown. */
 const OPTIONAL_NUTRIENTS = ['fi'] as const;
-/** Alcohol (`al`), no longer tracked (the user 2026-11-19): an older row's is read and left out, never a refusal. */
+/** Alcohol (`al`), no longer tracked (the user's call): an older row's is read and left out, never a refusal. */
 const LEGACY = 'al';
 
 const ID = /^f[0-9a-z]{6,24}$/;
@@ -178,7 +178,7 @@ function itemsOf(v: unknown, max: number): RepeatItem[] | null {
 }
 
 /** The weekday bit of a local date: bit 0 Monday … bit 6 Sunday. */
-export const weekdayBit = (date: string): number => 1 << ((new Date(Date.parse(`${date}T00:00:00Z`)).getUTCDay() + 6) % 7);
+export const weekdayBit = (date: string): number => 1 << (isoWeekday(date) - 1);
 
 /** A `food_repeat` op's data, its known keys only, each well-formed (each item as a `food` op's; `to` null read as
  *  absent; `sk` sorted, once each, within its days; an empty `sk` dropped), or null. The record keeps it as returned
@@ -226,7 +226,7 @@ export function foodAccept<T extends { at: number; rm?: true; who: Who }>(held: 
 }
 
 /**
- * `foodAccept` for a shared row, a recipe or a custom food (everyone's to edit since 2026-11-20): a set op by anyone is
+ * `foodAccept` for a shared row, a recipe or a custom food (everyone's to edit): a set op by anyone is
  * judged as its creator's (the held row's `who`), so the latest `at` wins whoever sent it and two phones editing
  * offline end on the same op; a removal stays its creator's alone (`forbidden` else). The row then kept: `sharedKept`.
  */
@@ -312,14 +312,14 @@ export const repeatCovers = (r: { from: string; to?: string; w: number; sk?: str
   date >= r.from && (r.to === undefined || date <= r.to) && (r.w & weekdayBit(date)) !== 0 && !r.sk?.includes(date);
 
 // ---- My recipes (マイレシピ, `food_recipe`): a dish put together from foods, `g` grams of each, making `sv` servings.
-// Everyone's to edit (since 2026-11-20: sharedAccept, the edit kept under its creator's name), its creator's alone to
+// Everyone's to edit (sharedAccept, the edit kept under its creator's name), its creator's alone to
 // remove, everyone's to log: logging one is an ordinary
 // `food` entry of the logger's own whose food is the recipe per 100 g (`recipeSnap`), a snapshot like any food's, so
 // an edit of the recipe never changes a meal already logged.
 
 /** A `food_recipe` op: a recipe set (`n` its name, `sv` the servings it makes, `it` its ingredients, `cw` its finished
- *  weight, できあがりの重さ: the pot weighed once cooked, g; absent: unknown, the ingredients' grams counted instead;
- *  since 2026-11-20) or removed (final). */
+ *  weight, できあがりの重さ: the pot weighed once cooked, g; absent: unknown, the ingredients' grams counted instead)
+ *  or removed (final). */
 export type RecipeOp =
   | { id: string; at: number; n: string; sv: number; it: RepeatItem[]; cw?: number; rm?: undefined }
   | { id: string; at: number; rm: true };
@@ -359,7 +359,7 @@ export function foodRecipeOp(d: unknown): RecipeOp | null {
 export const foodRecipeFold = (ops: Iterable<RecipeOpBy>): FoodRecipe[] => sharedFold(ops);
 
 /** What some ingredients add up to: `g` grams (of those with a weight: a serving with none, `sv`, has only a nominal
- *  100 g, never counted since 2026-11-20), kcal, protein, fat, carbs, salt and fibre (g), unrounded; a nutrient null
+ *  100 g, never counted), kcal, protein, fat, carbs, salt and fibre (g), unrounded; a nutrient null
  *  when no ingredient knows it, else an unknown one counts as none (as a day's totals count it: model/food.ts). */
 interface RecipeTotals { g: number; k: number; p: number | null; fa: number | null; c: number | null; s: number | null; fi: number | null }
 export function recipeTotals(it: readonly RepeatItem[]): RecipeTotals {
@@ -396,8 +396,7 @@ type RecipeOf = { sv: number; it: readonly RepeatItem[]; cw?: number };
 
 /** Whether a recipe logs by the serving: an ingredient has no weight (`sv`: a custom food's, a chain menu's) until
  *  it is weighed (the editor asks: recipeFlow weighItem) or the dish is (`cw`). By weight its values would spread over
- *  the weighed grams only (60 g of rice and a 400 kcal sauce: 796 kcal per 100 g, a plate's grams counted far over:
- *  review 2026-11-20). */
+ *  the weighed grams only (60 g of rice and a 400 kcal sauce: 796 kcal per 100 g, a plate's grams counted far over). */
 const bySv = (r: RecipeOf): boolean => r.cw === undefined && r.it.some((x) => x.f.sv === true);
 
 /** A recipe's weight as its values spread over (g, unrounded): its finished weight (`cw`) when weighed, else its
@@ -452,7 +451,7 @@ export const recipePortion = (r: RecipeOf): { label: string; g: number } => reci
  *  unknown), `k` kcal and `p`/`fa`/`c`/`s` protein, fat, carbs and salt in one serving: g; null unknown; `fi`
  *  fibre likewise, kept only when known (an older op's `al`, alcohol, left out); `jan` the barcode of the product it was made from (表示値を確認's
  *  直す: its owner's scan and search offer it first), none for one typed in; `img` its picture (a `food_img` row of the
- *  record's, `/img/<img>`: CUSTOM_IMG, the first 128 bits of the SHA-256 of its bytes; since 2026-11-20), `ig` set
+ *  record's, `/img/<img>`: hex.ts isImgId, the first 128 bits of the SHA-256 of its bytes), `ig` set
  *  when that picture is an illustration, not a photo (the イメージ badge; only with `img`)) or removed (final). */
 export type CustomOp =
   | { id: string; at: number; n: string; u: string; g?: number; k: number; p: number | null; fa: number | null; c: number | null; s: number | null; fi?: number; jan?: string; img?: string; ig?: true; rm?: undefined }
@@ -470,8 +469,6 @@ const CUSTOM_ID = /^m[0-9a-z]{6,24}$/;
 /** A custom food's `jan`: a product's barcode as the scanner normalises it (lib/scan/barcode.ts: EAN-8, EAN-13, UPC-A
  *  padded to 13; OFF's own codes up to 14). */
 const CUSTOM_JAN = /^\d{8,14}$/;
-/** A custom food's `img`: 32 lower-case hex (the relay's `/img/<id>`). @public (relay/src/img.ts) */
-export const CUSTOM_IMG = /^[0-9a-f]{32}$/;
 
 /** A new custom food's id. */
 export const newCustomId = (at: number): string => newFoodId(at, 'm');
@@ -489,7 +486,7 @@ export function foodCustomOp(d: unknown): CustomOp | null {
   if (rm !== undefined) return rm;
   if (keys.some((k) => !['id', 'at', 'n', 'u', 'g', 'k', 'p', 'fa', 'c', 's', 'fi', LEGACY, 'jan', 'img', 'ig'].includes(k))) return null;
   if (d.jan !== undefined && (typeof d.jan !== 'string' || !CUSTOM_JAN.test(d.jan))) return null;
-  if (d.img !== undefined && (typeof d.img !== 'string' || !CUSTOM_IMG.test(d.img))) return null;
+  if (d.img !== undefined && !isImgId(d.img)) return null;
   if (d.ig !== undefined && (d.ig !== true || d.img === undefined)) return null;
   const n = cleanLine(d.n, CUSTOM.nameChars);
   const u = cleanLine(d.u, CUSTOM.labelChars);

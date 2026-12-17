@@ -1,8 +1,6 @@
 // The maps' own chrome strings (docs/design.md "Maps"): pairs, both sides always, in normal Japanese with kanji (a
 // sheet's, not the island's spaced kana). One spelling each for every map.
-import type { Locale } from '#lib/i18n/index.ts';
-
-type Pair = Record<Locale, string>;
+import type { Pair } from '#lib/i18n/pair.ts';
 
 export const MS = {
   /** The layers button and its panel (MapLayers). */

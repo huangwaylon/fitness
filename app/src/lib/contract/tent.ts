@@ -9,10 +9,14 @@
 // moving or turning carries it, in one op. The same merge as the island's: a removal beats everything, else the latest `at`, then G over B over A; the record
 // keeps each id's latest op. Shared by the record (relay/src/store.ts), the model, the relay protocol and the tent; pure and
 // dependency-free (the items themselves are the app's: components/tent/items.json).
+import { beatsFlat, mergeBy } from './book.ts';
 import { isInt, isMs } from './ops.ts';
+import type { Who } from '../types.ts';
 
-/** At most this many pieces in a room, shared (the rugs count; the wallpaper and the floor don't): 60 till 2026-11-22. */
+/** At most this many pieces in a room, shared (the rugs count; the wallpaper and the floor don't). */
 export const TENT_MAX = 120;
+/** A new piece's id: `d`, when it was put down (base 36), three random characters (the room's pieces' ids). */
+export const newPieceId = (at: number): string => `d${at.toString(36)}${Math.floor(Math.random() * 36 ** 3).toString(36).padStart(3, '0')}`;
 /** The wallpaper's and the floor's ids: one op each, the latest wins. */
 export const TENT_WALL = 'dtentwall';
 export const TENT_FLOOR = 'dtentfloor';
@@ -22,7 +26,7 @@ export const TENT_ROOM = 'dtentroom';
 export const TENT_SIZE = 'dtentsize';
 /** The room's sizes, by a number (the op's `s<n>`, a saved room's `size`): NH's main rooms (nookipedia.com/wiki/Home_loan),
  *  the tent's 4 × 4, the first house's 6 × 6, the main room expanded 8 × 8 (a room with no size op is this one), and
- *  since 2026-11-22 10 × 10 and 16, the long room: 8 across, 16 deep (the 8 × 8 and another behind it). Each against
+ *  10 × 10 and 16, the long room: 8 across, 16 deep (the 8 × 8 and another behind it). Each against
  *  the same front wall (the door's), centred across it: a piece's tiles are the 8 × 8's 0–7 where it has them, the
  *  larger rooms' others past them (ROOM_X, ROOM_Z), so a size never moves a piece (components/tent/grid.ts boundsOf). */
 export const ROOM_SIZES = [4, 6, 8, 10, 16] as const;
@@ -43,8 +47,6 @@ const CODE = /^[fwg]\d{1,6}$/;
 export const tentFavsOk = (v: unknown): v is string[] | null =>
   v === null || (Array.isArray(v) && v.length <= TENT_FAVS_MAX && v.every((c) => typeof c === 'string' && CODE.test(c)) && new Set(v).size === v.length);
 
-/** Who set it (the guest's tent pieces too): the merge's tie-break is a fixed order, A < B < G. */
-type Who = 'A' | 'B' | 'G';
 type Facing = 0 | 1 | 2 | 3;
 /** The rooms (contract/layout.ts ROOM_SCOPE): `t` ウェイ's home (the tent's room, as it always was), `u` うめ's, `v` the
  *  guest's. Each its own room: its own ids, its own cap, the same ops. */
@@ -53,7 +55,7 @@ const SCOPES: readonly string[] = ['t', 'u', 'v'];
 export type TentOp =
   | { sc: Sc; id: string; at: number; item: string; x: number; z: number; f: Facing; p: number; on?: string; l?: 0 | 1; rm?: undefined; lt?: undefined }
   | { sc: Sc; id: string; at: number; rm: true; lt?: undefined }
-  /** A light's switch alone (2026-11-05): piece `id`'s light on (1) or off (0), never its place; its own entry in the
+  /** A light's switch alone: piece `id`'s light on (1) or off (0), never its place; its own entry in the
    *  merge (tentKey), the later of it and the piece's own `l` is the light. */
   | { sc: Sc; id: string; at: number; lt: 0 | 1; rm?: undefined };
 export type TentEntry = TentOp & { who: Who };
@@ -103,13 +105,6 @@ export function tentOpOf(d: Record<string, unknown>): TentOp | null {
   return { sc, id: d.id, at: d.at, item: d.item, x: d.x, z: d.z, f: d.f as Facing, p: d.p, ...(d.on !== undefined ? { on: d.on as string } : {}), ...(d.l !== undefined ? { l: d.l as 0 | 1 } : {}) };
 }
 
-/** Whether entry `a` beats `b` (the same id): a removal beats a set; else the later `at`, then G over B over A. */
-function tentBeats(a: TentEntry, b: TentEntry): boolean {
-  if (!!a.rm !== !!b.rm) return !!a.rm;
-  if (a.at !== b.at) return a.at > b.at;
-  return a.who > b.who;
-}
-
 /** A screen's channel (components/tent/toggles.ts), kept in its light switch's time `at`, its remainder CHANNELS:
  *  the phones' convention, nothing the record checks. */
 export const CHANNELS = 3;
@@ -121,13 +116,7 @@ export const atFor = (at: number, ch: number): number => at + ((((ch - channelOf
 const tentKey = (e: Pick<TentOp, 'id' | 'lt'>): string => (e.lt === undefined ? e.id : `${e.id}/l`);
 
 /** Merge an entry into the map (tentKey → its winning entry): true when it changed it. */
-export function mergeTent(m: Map<string, TentEntry>, e: TentEntry): boolean {
-  const k = tentKey(e);
-  const was = m.get(k);
-  if (was && (was === e || !tentBeats(e, was))) return false;
-  m.set(k, e);
-  return true;
-}
+export const mergeTent = (m: Map<string, TentEntry>, e: TentEntry): boolean => mergeBy(m, tentKey(e), e, beatsFlat);
 
 const isSurface = (id: string) => id === TENT_WALL || id === TENT_FLOOR || id === TENT_ROOM || id === TENT_SIZE;
 /** Whether an entry is a piece in its room that counts toward TENT_MAX: set, not removed, not a light's switch nor a
@@ -171,7 +160,7 @@ export function tentLayout(entries: Iterable<TentEntry>): { pieces: TentPiece[];
 export function tentAccept(held: readonly TentEntry[], e: TentEntry, live?: number): 'append' | 'stale' | 'full' {
   held = held.filter((h) => h.sc === e.sc);
   const same = held.filter((h) => tentKey(h) === tentKey(e));
-  if (same.some((h) => !tentBeats(e, h))) return 'stale';
+  if (same.some((h) => !beatsFlat(e, h))) return 'stale';
   if (e.lt !== undefined) {
     const piece = new Map<string, TentEntry>();
     for (const h of held) if (h.id === e.id && h.lt === undefined) mergeTent(piece, h);

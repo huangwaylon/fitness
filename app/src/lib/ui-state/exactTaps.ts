@@ -7,22 +7,22 @@
 // `data-exact-taps` a touch's click is taken from its pointerup's point: the native click, when it was moved (another
 // element, or the same one a px or more off), is dropped before anything sees it (a window capture listener, the
 // first there is) and the click goes to what's under the finger, at its point, from inside the native click's dispatch
-// (the tap's user activation, the sound's unlock, as before). The click as it was otherwise: a mouse's, a keyboard's or
-// VoiceOver's (no tap just before it), a drag's (the gestures' own rule), a click outside those places. The island's
-// buttons stay buttons for VoiceOver and the keyboard; touch just never snaps onto them.
+// (the tap's user activation, the sound's unlock, as before). The click as it was otherwise: a mouse's, a keyboard's (no tap
+// just before it), a drag's (the gestures' own rule), a click outside those places. The island's buttons stay buttons
+// for the keyboard; touch just never snaps onto them.
 import { ISLAND_SLOP } from '#lib/touch.ts';
 
 
-/** Where the touch lifted: client px, when (performance.now()), whether it moved off its pointerdown. */
+/** Where the touch lifted: client px, when (performance.now()), whether it moved off its pointerdown. @internal (exported for the tests) */
 export interface Lift { x: number; y: number; t: number; moved: boolean }
 
 /** A click this long after its pointerup is no tap's (iOS clicks at once once a page can't double-tap zoom). */
 const CLICK_MS = 1000;
-/** What a click is re-aimed for: inside one of these, or moved onto one from outside. */
+/** What a click is re-aimed for: inside one of these, or moved onto one from outside. @internal (exported for the tests) */
 export const ROOT = '[data-exact-taps]';
 
 /** What a trusted click does, given the last tap's lift and what's under its point now (`under`): `keep` it as it
- *  came, or `move` it there (none: under nothing, dropped). Pure: exactTaps.test. */
+ *  came, or `move` it there (none: under nothing, dropped). Pure: exactTaps.test. @internal (exported for the tests) */
 export function aim(click: { target: Element | null; x: number; y: number; t: number }, lift: Lift | null, under: Element | null): 'keep' | 'move' {
   if (!lift || lift.moved || click.t - lift.t > CLICK_MS || click.t < lift.t) return 'keep';
   if (!click.target?.closest(ROOT) && !under?.closest(ROOT)) return 'keep';

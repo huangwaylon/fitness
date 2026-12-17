@@ -10,7 +10,7 @@
   import Stats from './Stats.svelte';
   import Rows from './Rows.svelte';
   import Links from './Links.svelte';
-  import { pick } from './text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
 
   let { card, note }: { card: Card; note: Record<string, string> | null } = $props();
@@ -40,7 +40,7 @@
     <hr class="stitch" />
     <button type="button" class="row tog" aria-expanded={open} aria-controls="trip-card-{card.id}" data-sfx="page" onclick={() => (open = !open)}>
       <span class="ml guide">{moreLabel}</span>
-      <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} />
+      <span class="chev" aria-hidden="true"></span>
     </button>
     {#if open}
       <div class="body guide" id="trip-card-{card.id}">

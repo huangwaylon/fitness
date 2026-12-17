@@ -23,7 +23,8 @@
 // - gym.html runs ジム's two reads inline, before any module (lib/gym/early.ts), its hash in the CSP (every page's: one
 //   _headers policy for all).
 // - money/index.html is お金's own app's shell (routes/money, docs/finance.md): bare as gym.html, its own manifest, name
-//   and icon, and money/precache.json the list its own worker precaches (service-worker/money.ts).
+//   and icon, its static first frame (components/finance/skeleton.ts: the band and 支出を追加 before any script), and
+//   money/precache.json the list its own worker precaches (service-worker/money.ts).
 // - index.html carries the chunks' import map (vite.config.ts chunkImportMap: a chunk imports another by a stable key),
 //   inline before any module, its hash added to the CSP's script-src.
 // - The models (`*.glb`, ~1,800 files, 51 MB) and the room and player packs go as application/x-protobuf: Cloudflare
@@ -33,8 +34,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BOOT_WATCH_JS } from '../src/lib/ui-state/bootWatch.ts';
-import { GYM_ORIGIN, gymEarlyJs } from '../src/lib/gym/early.ts';
+import { gymEarlyJs } from '../src/lib/gym/early.ts';
+import { GYM_ORIGIN } from '../src/lib/config/origins.ts';
+import { MONEY_SKELETON } from '../src/lib/components/finance/skeleton.ts';
 
 const root = join(import.meta.dirname, '..', 'build-pages');
 const base = (process.env.BASE_PATH ?? '').replace(/\/$/, '');
@@ -47,8 +49,8 @@ const ISLAND_SCENE = 'src/lib/components/island/IslandScene.svelte';
 /** The app's shell around every route but the bare pages (routes/+layout.svelte imports it lazily). */
 const APP_SHELL = 'src/routes/AppShell.svelte';
 /** お金's app's chunks it imports later (offline too: its worker precaches them with its first load): its sheets (a
- *  delete's confirmation, the entry form, 設定, 定期の支出, a cost's form, 変更履歴: offline, its note) and the pairing. */
-const MONEY_LAZY = ['EntryForm', 'ConfirmSheet', 'SettingsSheet', 'RecurringSheet', 'TemplateForm', 'MoneyPair', 'HistorySheet'].map((c) => `src/lib/components/finance/${c}.svelte`);
+ *  delete's confirmation, the entry form, 設定 with 定期の支出, a cost's form, 変更履歴: offline, its note) and the pairing. */
+const MONEY_LAZY = ['EntryForm', 'FinConfirm', 'SettingsSheet', 'TemplateForm', 'MoneyPair', 'HistorySheet'].map((c) => `src/lib/components/finance/${c}.svelte`);
 type Chunk = { file: string; imports?: string[]; dynamicImports?: string[]; css?: string[] };
 const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '..', '.svelte-kit', 'output', 'client', '.vite', 'manifest.json'), 'utf8')) as Record<string, Chunk>;
 /** The client manifest's key of Kit's node for `page` (a path under src/routes). */
@@ -119,17 +121,6 @@ if (!html.includes('data-island-preload')) {
     console.log(`build-pages/index.html: the import map, ${Object.keys(imports).length} chunks`);
   } else if (!html.includes('<script type="importmap">')) throw new Error('headers: no build-pages/importmap.json (vite.config.ts chunkImportMap)');
 }
-{
-  // the boot watchdog (ui-state/bootWatch.ts) inline after the import map, before any module, its hash in the CSP
-  if (!html.includes('data-boot-watch')) {
-    const sha = `'sha256-${createHash('sha256').update(BOOT_WATCH_JS).digest('base64')}'`;
-    const meta = /(<meta http-equiv="content-security-policy" content="[^"]*script-src [^;"]*)([^>]*>)/.exec(html);
-    if (!meta) throw new Error('headers: no script-src in index.html\'s CSP <meta>, for the boot watchdog\'s hash');
-    html = html.replace(meta[0], `${meta[1]} ${sha}${meta[2]}`).replace(/<script type="importmap">.*?<\/script>/s, (m) => `${m}\n\t\t<script data-boot-watch>${BOOT_WATCH_JS}</script>`);
-    writeFileSync(join(root, 'index.html'), html);
-    console.log('build-pages/index.html: the boot watchdog');
-  }
-}
 /** gym.html's early reads (lib/gym/early.ts), its hash in every page's CSP (the _headers policy is the one for all;
  *  VITE_GYM_URL as the app's, empty: no ジム, none). */
 const gymUrl = process.env.VITE_GYM_URL ?? GYM_ORIGIN;
@@ -144,17 +135,17 @@ if (GYM_EARLY) {
   }
 }
 {
-  // the bare pages (ui-state/paths.ts isBare): 共有リンク's (routes/s) and the LINE menu's ジム (routes/gym), each its own
-  // shell, so `/s` and `/gym` answer 200 (Pages serves s.html, gym.html) and a phone without the app's key loads the
-  // root layout's chunks and the page's, not the island's (scripts/load-budget.ts `/s`)
+  // the bare pages (ui-state/paths.ts isBare): the LINE menu's ジム (routes/gym), its own shell, so `/gym` answers 200
+  // (Pages serves gym.html) and a phone without the app's key loads the root layout's chunks and the page's, not the
+  // island's (scripts/load-budget.ts `/gym`)
   const bare = html.replace(ISLAND_PRELOADS, '');
   if (bare === html) throw new Error('headers: no island preloads to take out of the bare pages');
   const noMap = bare.replace(/<script type="importmap">.*?<\/script>/s, '');
-  for (const [page, mark] of [['s', "data-share-preload: the shared link page's chunks"], ['gym', "data-gym-preload: the LINE link's gym page's chunks"]]) {
+  for (const [page, mark] of [['gym', "data-gym-preload: the LINE link's gym page's chunks"]]) {
     const links = preloadsOf(`${page}/+page.svelte`, noMap);
     let shell = withPreloads(bare, mark, links);
-    // ジム's: /status and /gym/config asked for right after the boot watchdog, before any module (lib/gym/early.ts)
-    if (page === 'gym' && GYM_EARLY) shell = shell.replace(/<script data-boot-watch>.*?<\/script>/s, (m) => `${m}\n\t\t<script data-gym-early>${GYM_EARLY}</script>`);
+    // ジム's: /status and /gym/config asked for right after the import map, before any module (lib/gym/early.ts)
+    if (page === 'gym' && GYM_EARLY) shell = shell.replace(/<script type="importmap">.*?<\/script>/s, (m) => `${m}\n\t\t<script data-gym-early>${GYM_EARLY}</script>`);
     writeFileSync(join(root, `${page}.html`), shell);
     console.log(`build-pages/${page}.html: ${links.length} preloads`);
   }
@@ -164,7 +155,9 @@ if (GYM_EARLY) {
   const links = preloadsOf('money/+page.svelte', noMap);
   const shell = withPreloads(bare, "data-money-preload: お金's own app's chunks", links)
     .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, `<link rel="manifest" href="${base}/money/manifest.webmanifest" />`)
-    .replace('</head>', `\t<title>お金</title>\n\t\t<meta name="apple-mobile-web-app-title" content="お金" />\n\t\t<link rel="apple-touch-icon" href="${base}/money/icon-180.png" />\n\t</head>`);
+    .replace('</head>', `\t<title>お金</title>\n\t\t<meta name="apple-mobile-web-app-title" content="お金" />\n\t\t<link rel="apple-touch-icon" href="${base}/money/icon-180.png" />\n\t\t${MONEY_SKELETON.style}\n\t</head>`)
+    .replace(/<body[^>]*>/, (m) => `${m}\n\t\t${MONEY_SKELETON.body}`);
+  if (!shell.includes('data-money-skel aria-hidden')) throw new Error("headers: no <body> in build-pages/index.html for お金's skeleton");
   if (!shell.includes('/money/manifest.webmanifest')) throw new Error("headers: no <link rel=\"manifest\"> in build-pages/index.html to point at お金's");
   mkdirSync(join(root, 'money'), { recursive: true });
   writeFileSync(join(root, 'money', 'index.html'), shell);
@@ -187,7 +180,7 @@ function stylesOf(key: string, seen = new Set<string>()): string[] {
  *  and stylesheets and their static imports (through the chunks' import map), its lazy sheets' with their stylesheets
  *  (`lazyCss`: stylesOf), the font files its stylesheets draw it with (Fredoka's: never the app's six; the page itself
  *  is the system fonts) and its manifest (not its icons: the OS fetches those as the app is added, never the page
- *  offline, as caches.ts isAppIcon). */
+ *  offline, as service-worker/paths.ts precachable leaves out). */
 function moneyPrecache(shell: string, lazy: string[], lazyCss: string[]): string[] {
   if (lazy.length !== MONEY_LAZY.length) throw new Error(`headers: お金's lazy chunks (${MONEY_LAZY.join(', ')}) not all in the client manifest`);
   const rel = (u: string) => u.slice(base.length + 1);

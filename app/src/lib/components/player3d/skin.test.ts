@@ -103,4 +103,29 @@ describe('a player’s one skeleton (skin.ts)', () => {
     expect(skin.shares(m)).toBe(false);
     expect(skin.uses(m)).toEqual([body[1], body[2]]);
   });
+
+  it('lets one player’s copy of a part go without the buffers the other’s draws from (its GLB’s, shared)', () => {
+    const player = () => {
+      const model = new Group(), body = chain(model), skin = sharedSkin(model), j = Object.assign(new Bone(), { name: 'Hair_1' });
+      body[3].add(j);
+      skin.graft(j);
+      return { body, skin, j };
+    };
+    const p1 = player(), p2 = player();
+    // the same hairstyle (its own joint: each player's own remap) on both, from one GLB geometry
+    const m1 = part([p1.body[3], p1.j], [[0, 6, -1], [0, 5, -2]], [0, 1]), glb = m1.geometry;
+    const m2 = new SkinnedMesh(glb, new MeshBasicMaterial());
+    m2.bind(new Skeleton([p2.body[3], p2.j], m1.skeleton.boneInverses.map((b) => b.clone())), new Matrix4());
+    p1.skin.bind(m1, m1.skeleton.bones);
+    p2.skin.bind(m2, m2.skeleton.bones);
+    expect(m1.geometry).not.toBe(m2.geometry);
+    expect(m1.geometry.attributes.position).toBe(m2.geometry.attributes.position);
+    // (what three's dispose takes off the renderer: the dropped copy's own joint numbers only)
+    const dropped = m1.geometry;
+    let freed: string[] = [];
+    dropped.addEventListener('dispose', () => (freed = [...Object.keys(dropped.attributes), ...(dropped.index ? ['index'] : [])]));
+    p1.skin.drop(m1);
+    expect(freed).toEqual(['skinIndex']);
+    expect(m2.geometry.attributes.position).toBe(glb.attributes.position);
+  });
 });

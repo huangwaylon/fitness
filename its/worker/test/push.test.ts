@@ -377,10 +377,14 @@ describe('a report’s events, the outbox and the alarm', () => {
     await bot.report(report({ events: [ev(1, 'hold')] }));
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    let calls = 0;
-    bot.pushDeps = { hosts: [HOST], fetch: async (req) => { calls++; await gate; return service.fetch(req); } };
+    let calls = 0, out!: () => void;
+    const bothOut = new Promise<void>((r) => (out = r));
+    bot.pushDeps = { hosts: [HOST], fetch: async (req) => { if (++calls === 2) out(); await gate; return service.fetch(req); } };
     const sending = bot.alarm();
-    await vi.waitFor(() => expect(calls).toBe(2));   // both holds' fetches out, unanswered
+    // both holds' fetches out, unanswered: awaited, not polled against vi.waitFor's 1 s (each message's encryption is
+    // WebCrypto's, on Node's thread pool: a loaded machine's real time)
+    await bothOut;
+    expect(calls).toBe(2);
     await bot.report(report({ events: [ev(2, 'confirmed', { detail: 'A1' })] }));
     expect(jobs().map((j) => j.kind)).toEqual(['hold', 'hold', 'confirmed', 'confirmed']);
     release();

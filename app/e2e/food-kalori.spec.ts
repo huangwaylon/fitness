@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type BrowserContext, type Locator } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { openKenkou } from './hud.ts';
+import { popped } from './nav.ts';
 import { newRecord } from './record.ts';
 
 const DATA = readFileSync(new URL('./fixtures/kalori.json', import.meta.url), 'utf8');
@@ -34,7 +35,7 @@ async function serveChains(context: BrowserContext, held?: Promise<void>) {
 /** A fresh phone paired as `who` on `rec`, the chain menus served (serveChains), its ごはん open on 昼ごはん's search
  *  (`touch`: a touch screen, so a spec can tap). */
 async function search(browser: Browser, rec: Rec, who: 'A' | 'G', held?: Promise<void>, touch = false) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: touch });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await rec.pair(context, who);
   const { auth, imgs } = await serveChains(context, held);
@@ -116,7 +117,6 @@ test('a chain menu’s row: the shop’s mark and Kalori’s picture hotlinked (
   const row = a.sheet.locator('[data-food-results] [data-item="kal:900001"]');
   await expect(row.locator('[data-thumb="img"] img')).toHaveAttribute('src', 'https://assets.kalori.jp/products/tameshi/generated/g/900001_200.webp');
   await expect(row.locator('[data-shop]')).toBeVisible();
-  await expect(row).toContainText('店のメニュー：');
   // no picture: the category's tile, and no mark on a generic food's row
   await a.sheet.locator('[data-food-q]').fill('みほん');
   await expect(a.sheet.locator('[data-item="kal:900003"] [data-thumb="cat"]')).toBeVisible();
@@ -131,7 +131,7 @@ test('a chain menu’s row: the shop’s mark and Kalori’s picture hotlinked (
   await expect(pic.locator('[data-thumb="cat"]')).toBeVisible();
   await expect(pic.locator('img')).toHaveCount(0);
   // the amount's head: the shop and category, how far the values are its own, its page on kalori.jp
-  await expect(a.sheet.locator('[data-food-shop]')).toHaveText('店のメニュー：ためし食堂 · 丼・定食');
+  await expect(a.sheet.locator('[data-food-shop]')).toHaveText('ためし食堂 · 丼・定食');
   await expect(a.sheet.locator('[data-food-trust="p"]')).toContainText('公式の値（PFCは推定）');
   const link = a.sheet.locator('[data-food-kalori]');
   await expect(link).toHaveAttribute('href', 'https://kalori.jp/ja/shops/tameshi/products/900001/');
@@ -288,7 +288,7 @@ test('the guest’s phone has the chain menus too: the same file, its rows and t
 });
 
 test('the demo has the chain menus: its search finds a chain’s row with its shop', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const { auth } = await serveChains(context);
   const page = await context.newPage();
   await page.goto('?demo&date=2026-11-04T12:30&critter=none&visitor=none');
@@ -332,6 +332,7 @@ test('a chain menu whose name states its weight (「肉骨茶の素 18g」): gra
   await expect.poll(() => rec.sent.filter((e) => e.type === 'food').map((e) => [e.data.g, (e.data.f as { u?: string }).u, (e.data.f as { sv?: true }).sv])).toEqual([[111.1, '20g', true]]);
   // the day's row says the grams it was logged by
   await a.sheet.locator('[data-food-finish]').tap();
+  await popped(a.sheet.page());
   await expect(a.sheet.locator('[data-entry]')).toContainText('20g');
   // opened again: the same 20 g typed
   await a.sheet.locator('[data-entry]').tap();

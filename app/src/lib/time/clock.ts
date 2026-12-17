@@ -1,5 +1,7 @@
 // Scene clock: the device time, or `?date=YYYY-MM-DDTHH:mm` (Tokyo time; testing seasonal events, the night).
-// The preview lasts for this page load only (kept across in-app navigation, never persisted).
+// The preview lasts for this page load only (kept across in-app navigation, never persisted). Test mode only (the dev
+// server, a test's browser: ui-state/testMode.ts): on the live site a moved clock would stamp the record's writes (a
+// catch, a day row) with another day, so `?date=` and `e2e.date` are the device's time there.
 // Every wall-clock reading (sky, season, naps, the host's greeting, the phone clock) goes through jst(): the model's
 // days and cutoffs are Tokyo's, so the island agrees with them on a phone set to another zone.
 import { localDateAt, parseInstant, ZONE_OFFSET_MS } from './dates.ts';
@@ -7,21 +9,24 @@ import { createSubscriber } from 'svelte/reactivity';
 
 let offset: number | null = null;
 
-/** The e2e's pinned scene clock (`localStorage['e2e.date']`, set by playwright.config.ts for every test; docs/ops/
- *  testing.md "Hermetic"): a `?date=` for a load that has none, so no test reads the real day, hour or seeded sky. A
- *  live phone never sets it. */
-function e2eDate(): string | null {
+const stored = (k: string): string | null => {
   try {
-    return typeof localStorage === 'undefined' ? null : localStorage.getItem('e2e.date');
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem(k);
   } catch {
     return null;
   }
-}
+};
+/** Whether test mode may switch on: ui-state/testMode.ts testModeAllowed's test (time/ imports no ui-state). */
+const testing = (): boolean => import.meta.env.DEV || stored('e2e.testMode') === '1';
+/** The e2e's pinned scene clock (`localStorage['e2e.date']`, set by playwright.config.ts for every test; docs/ops/
+ *  testing.md "Hermetic"): a `?date=` for a load that has none, so no test reads the real day, hour or seeded sky. A
+ *  live phone never sets it. */
+const e2eDate = (): string | null => stored('e2e.date');
 
 function init(): number {
   if (offset !== null) return offset;
   offset = 0;
-  if (typeof location === 'undefined') return offset;
+  if (typeof location === 'undefined' || !testing()) return offset;
   const q = new URLSearchParams(location.search).get('date') ?? e2eDate();
   if (q) {
     try {

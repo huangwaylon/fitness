@@ -1,13 +1,13 @@
 // A room's WebGL context lost (iOS taking a backgrounded room's memory back) and given back: the room draws again by
 // itself (world3d/stage.ts watchContext: three restores what it can, the engine asks a frame), no failure shown.
-import { expect, test } from './fixtures.ts';
+import { PINNED_DATE, expect, test } from './fixtures.ts';
 import { roomUp, type Room } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 
 for (const room of ['tent', 'shop', 'museum'] as Room[]) {
   test(`the ${room}: a lost WebGL context, given back, is drawn again by itself`, { tag: '@logic' }, async ({ page }) => {
-    await page.goto(`${room}?demo&date=2026-11-04T12:00`);
+    await page.goto(`${room}?demo&date=${PINNED_DATE}`);
     await roomUp(page, room, { frames: 1 });
     type R = { stats(): { frames: number }; still(): boolean };
     const r = <T,>(fn: (h: R) => T) => page.evaluate(`(${fn.toString()})(window.__${room})`) as Promise<T>;

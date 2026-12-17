@@ -1,12 +1,12 @@
 // りょこう (docs/design.md §Trips) on the unified kit: the menu's pill opens the trips' sheet (the island paused under
-// it): the list's boarding passes on its 旅 tab (coming, then これまで; しまの そら便; the stub 「あと 99 日」 /
-// 「いま 2 日目」, a past trip's 「行ってきた」 stamp; km | mi on the 設定 tab), a trip (NZ): the title bar, the tab
+// it): the list's boarding passes, no tab bar (coming, then これまで; しまの そら便; the stub 「あと 99 日」 /
+// 「いま 2 日目」, a past trip's 「行ってきた」 stamp; km | mi on ⚙'s 設定 level), a trip (NZ): the title bar, the tab
 // bar (日程 · 地図 · 準備 · 持ち物), 日程's every day on one page (a boarding pass a day, its stub held at the top; a
 // stop's line and its details on a tap; 地図で見る; the line we're heading to lit by the trip's clock, the page opened
 // on it), 地図 on the day being read, 準備's cards (and Okinawa's campsites: the filter, a site's card), reopening into
 // the trip on now, ‹ back and ✕, the pill offline; Seattle's hikes (トレイル's trail in the app). The logic tier: the
 // photos may come late, nothing waits on them. Pictures (SHOTS=<dir>) of each screen, by day and at night.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { fromMenu, unfoldMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { shot } from './shots.ts';
@@ -18,22 +18,24 @@ import { lines } from '../src/lib/components/travel/ledger.ts';
 test.use({ viewport: { width: 393, height: 852 } });
 const rows = (p: Page) => sheet(p).locator('[data-trip]');
 const tab = (p: Page, id: string) => sheet(p).locator(`[data-trip-tab="${id}"]`);
-const hdr = (p: Page) => p.locator('dialog[open] .navbar');
+// (the shown level's bar: a popped one fading out is inert)
+const hdr = (p: Page) => p.locator('dialog[open] .navbar:not([inert] .navbar)');
 const scroller = (p: Page) => sheet(p).locator('.scroll');
 const days = (p: Page) => sheet(p).locator('[data-itinerary] section[data-day]');
 /** A line by its id ('s3-2'), or a day's lines (its n). */
 const line = (p: Page, k: string | number) => sheet(p).locator(typeof k === 'number' ? `section[data-day="${k}"] [data-line]` : `[data-line="${k}"]`);
-const listTab = (p: Page, id: string) => sheet(p).locator(`[data-travel-tab="${id}"]`);
+const gear = (p: Page) => hdr(p).locator('[data-travel-settings-open]');
+const list = (p: Page) => sheet(p).locator('[data-trip-list]');
 const tripIds = (p: Page) => rows(p).evaluateAll((els) => els.map((e) => [e.getAttribute('data-trip'), e.getAttribute('data-phase')]));
 
-test('the pill opens the list: 旅 (coming first, then これまで), and 設定; ✕ closes', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+test('the pill opens the list (coming first, then これまで), no tab bar, 共有 and ⚙ in its bar; ✕ closes', async ({ page }) => {
+  await gotoTrips(page, PINNED_DATE);
   // the island paused under it
   await expect(page.locator('[data-covered][data-sheet]')).toHaveCount(1);
-  // two tabs (a tablist, its panel labelled by the tab), 旅 shown
-  await expect(sheet(page).locator('[data-travel-tab]')).toHaveText(['旅', '設定']);
-  await expect(listTab(page, 'trips')).toHaveAttribute('aria-selected', 'true');
-  await expect(sheet(page).locator('#travel-panel')).toHaveAttribute('aria-labelledby', 'travel-tab-trips');
+  // one page: no tab bar (as the friends' viewer's list), the bar's tools before ✕
+  await expect(sheet(page).locator('.tabbar')).toHaveCount(0);
+  await expect(hdr(page).locator('[data-share-disc]')).toBeVisible();
+  await expect(gear(page)).toHaveAccessibleName('設定');
   // Zao (Jan 2027) and NZ (Feb 2027) coming, NZ's 99 days counted at home; then the past, newest first, each stamped
   expect(await tripIds(page)).toEqual([['zao', 'soon'], ['nz', 'soon'], ['okinawa', 'past'], ['seattle', 'past']]);
   await expect(sheet(page).locator('[data-trip="nz"] [data-days]')).toHaveText('99');
@@ -51,31 +53,51 @@ test('the pill opens the list: 旅 (coming first, then これまで), and 設定
   await expect(rows(page)).toHaveCount(4);
 });
 
-test('the list tab shown is kept from one opening to the next', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
-  await listTab(page, 'settings').click();
+test('⚙ pushes 設定 over the list: ‹ 旅行に戻る back to ⚙; the next opening on the list', async ({ page }) => {
+  await gotoTrips(page, PINNED_DATE);
+  await gear(page).click();
+  await expect(hdr(page).locator('h2')).toHaveText('設定');
+  await expect(sheet(page)).toHaveAttribute('data-level', 'settings');
+  await expect(sheet(page).locator('[data-travel-settings]')).toBeVisible();
+  // a level: ‹ named for the list, no tools, ✕ still the sheet's
+  await expect(hdr(page).locator('[data-nav-back]')).toHaveAccessibleName('旅行に戻る');
+  await expect(hdr(page).locator('[data-share-disc], [data-travel-settings-open]')).toHaveCount(0);
+  await hdr(page).locator('[data-nav-back]').click();
+  await expect(list(page)).toBeVisible();
+  await expect(gear(page)).toBeFocused();
+  // closed on 設定, it opens on the list
+  await gear(page).click();
+  await expect(sheet(page).locator('[data-travel-settings]')).toBeVisible();
   await hdr(page).locator('.close').click();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await fromMenu(page, 'travel');
-  await expect(listTab(page, 'settings')).toHaveAttribute('aria-selected', 'true');
-  await expect(sheet(page).locator('[data-travel-settings]')).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem('island.travelTab'))).toBe('settings');
-});
-
-test('a stale kept tab falls back to 旅', async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('island.travelTab', 'past'));
-  await gotoTrips(page, '2026-11-04T12:00');
-  await expect(listTab(page, 'trips')).toHaveAttribute('aria-selected', 'true');
   await expect(rows(page)).toHaveCount(4);
+  await expect(sheet(page).locator('[data-travel-settings]')).toHaveCount(0);
 });
 
-test('‹ from a trip lands on 旅, on its pass', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+test('‹ from a trip lands on the list, on its pass', async ({ page }) => {
+  await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'okinawa');
-  await expect(listTab(page, 'trips')).toHaveCount(0);
+  await expect(list(page)).toHaveCount(0);
   await hdr(page).locator('.back').click();
-  await expect(listTab(page, 'trips')).toHaveAttribute('aria-selected', 'true');
+  await expect(list(page)).toBeVisible();
   await expect(sheet(page).locator('[data-trip="okinawa"]')).toBeFocused();
+});
+
+// (the live crash 12-09, sheet=travel: "null is not an object (evaluating 'n.trip.days')": a scroll's frame or a late
+// reveal() ran Itinerary's track() in the outro of a trip just popped, its `trip` already null)
+test('‹ as 日程 scrolls: the popped trip sliding out throws nothing', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await gotoTrips(page, PINNED_DATE);
+  await pickTrip(page, 'okinawa');
+  await expect(days(page).first()).toBeVisible();
+  const back = await hdr(page).locator('.back').elementHandle();
+  // (the scroll's frame lands after the tap, in the outro)
+  await scroller(page).evaluate((el, b) => ((el.scrollTop += 300), (b as HTMLElement).click()), back);
+  await expect(list(page)).toBeVisible();
+  await expect(sheet(page).locator('[data-itinerary]')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 // The days to go turn at Tokyo's midnight, where the travellers are till they leave (結婚式 counts the same), not at
@@ -95,9 +117,9 @@ test('a trip west of Tokyo on its start day at home: 今日, not 明日 (Seattle
   }
 });
 
-test('単位は設定タブに: km | mi kept on this phone, none in the title bar', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
-  await listTab(page, 'settings').click();
+test('単位は設定に: km | mi kept on this phone, none in the title bar', async ({ page }) => {
+  await gotoTrips(page, PINNED_DATE);
+  await gear(page).click();
   const mi = sheet(page).locator('[data-units="mi"]');
   await expect(mi).toBeVisible();
   await expect(sheet(page).locator('[data-units="km"]')).toHaveAttribute('aria-pressed', 'true');
@@ -110,15 +132,16 @@ test('単位は設定タブに: km | mi kept on this phone, none in the title ba
   await page.reload();
   await islandUp(page);
   await fromMenu(page, 'travel');
+  await gear(page).click();
   await expect(sheet(page).locator('[data-units="mi"]')).toHaveAttribute('aria-pressed', 'true');
   // a trip's pages have none (設定 is the one place)
-  await listTab(page, 'trips').click();
+  await hdr(page).locator('[data-nav-back]').click();
   await pickTrip(page, 'nz');
   await expect(sheet(page).locator('[data-units]')).toHaveCount(0);
 });
 
 test('Okinawa (over): 日程 地図 準備 持ち物; every day on one page from its top; 準備: the cards, then the campsites (one criterion at a time, a site’s card)', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'okinawa');
   await expect(sheet(page).locator('[data-trip-tab]')).toHaveText(['日程', '地図', '準備', '持ち物']);
   // a past trip: every day, from the top, nothing lit
@@ -157,8 +180,8 @@ test('Okinawa (over): 日程 地図 準備 持ち物; every day on one page from
   await expect(sheet(page).locator('[data-pane="prep"]')).toBeVisible();
 });
 
-test('Seattle (over, English only): 日程 地図 (none to show) 持ち物; a colour a day; a hike day’s figures under its heading, its photo, level, facts and trail in トレイル on a tap', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+test('Seattle (over, English only): 日程 地図 (none to show) 持ち物; a colour a day; a hike day’s figures under its heading, its photo, level, facts and its trail pushed on a tap', async ({ page }) => {
+  await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'seattle');
   await expect(sheet(page).locator('[data-trip-tab]')).toHaveText(['日程', '地図', '持ち物']);
   await expect(days(page)).toHaveCount(18);
@@ -180,18 +203,18 @@ test('Seattle (over, English only): 日程 地図 (none to show) 持ち物; a co
   await expect(tip.locator('.sticker')).toHaveText('Moderate');
   await expect(tip).toContainText('Granite Falls, WA');
   await expect(tip.locator('.row.kv dd')).toHaveText(['1h 30m', 'Out & back', 'NW Forest Pass or day-use fee']);
-  // トレイル's own Lake 22 over the trip; ✕ back to the day
+  // トレイル's own Lake 22 pushed over the trip, inside 旅行; ‹ back to the day
   await tip.locator('[data-trail-open="lake-22"]').click();
-  await expect(page.locator('dialog[open] [data-hiking] [data-trail-view="lake-22"]')).toBeVisible();
-  await page.locator('dialog[open] [data-hiking] .nav.close:visible').click();
-  await expect(page.locator('dialog[open] [data-hiking]')).toHaveCount(0);
+  await expect(sheet(page).locator('[data-trail-view="lake-22"]')).toBeVisible();
+  await sheet(page).locator('[data-trail-view="lake-22"] [data-nav-back]:visible').click();
+  await expect(sheet(page).locator('[data-trail-view]')).toHaveCount(0);
   await expect(tip).toBeVisible();
 });
 
 test('NZ before the trip: every day on one page, a boarding pass each; a stop’s details; 地図で見る and back by 日程で見る; 地図 on the day being read; 日程 where it was left; 準備; ‹ back', async ({ page }) => {
   // the map's stub (its stops as buttons: travel-map.spec draws it)
   await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'nz');
   await expect(hdr(page).locator('h2')).toContainText('ニュージーランド');
   await expect(sheet(page).locator('[data-trip-tab]')).toHaveText(['日程', '地図', '準備', '持ち物']);
@@ -319,7 +342,7 @@ test('NZ day 4, 00:30: 次 on the trailhead, its time to go', async ({ page }) =
 });
 
 test('reopening: the trip and its page as they were left', async ({ page }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await pickTrip(page, 'nz');
   await tab(page, 'pack').click();
   await hdr(page).locator('.close').click();
@@ -335,7 +358,7 @@ test('reopening: the trip and its page as they were left', async ({ page }) => {
 });
 
 test('offline before the first opening: the pill says so, もう一度 opens it once back', async ({ page, context }) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await context.setOffline(true);
   await unfoldMenu(page);
@@ -355,7 +378,7 @@ test('offline before the first opening: the pill says so, もう一度 opens it 
 });
 
 test('a guide offline: 読み込めませんでした and もう一度 under the trip’s own header', async ({ page, context }) => {
-  await gotoTrips(page, '2026-11-04T12:00');
+  await gotoTrips(page, PINNED_DATE);
   await context.setOffline(true);
   await sheet(page).locator('[data-trip="nz"]').click();
   // (a chunk the page already holds opens anyway: either is right, never a blank page)
@@ -403,7 +426,7 @@ test.describe('pictures', () => {
     await shot(page, '02n-nz-now');
   });
   test('Okinawa and Seattle', async ({ page }) => {
-    await gotoTrips(page, '2026-11-04T12:00');
+    await gotoTrips(page, PINNED_DATE);
     await pickTrip(page, 'okinawa');
     await shot(page, '07-okinawa');
     await hdr(page).locator('.back').click();

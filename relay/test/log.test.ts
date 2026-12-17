@@ -2,13 +2,16 @@
 // rules (its key gives the role, never kept), once per batch id, within the day's caps; the relay's own events; the
 // admin's query; retention; and no key, health value, food name, name or free text ever reaches a stored row.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CAPS_SAVE_MS, LOG_CAPS, LOG_KEEP_DAYS, LOG_READS_MAX, LogCore, SHED_PCT, WRITE_SHED_PCT, type RelayEvent } from '../src/log.ts';
+import { CAPS_SAVE_MS, REQ_SAMPLE, LOG_CAPS, LOG_KEEP_DAYS, LOG_READS_MAX, LogCore, SHED_PCT, WRITE_SHED_PCT, type RelayEvent } from '../src/log.ts';
 import { logHealthRoute, logRoute, relaySink, resetLogRoute, type LogRoom } from '../src/logRoute.ts';
 import { apiWithMeta, countingSql } from '../src/reqMeta.ts';
 import { apiRoute, type StoreRoom } from '../src/storeRoute.ts';
-import { StoreCore, type Sql } from '../src/store.ts';
+import { StoreCore } from '../src/store.ts';
 import { keyOwner } from '../src/auth.ts';
 import { memSql } from './sqlite.ts';
+import type { Sql } from '../src/sql.ts';
+import { API_SLOW_MS } from '../../app/src/lib/contract/log.ts';
+import { ALL_LOG_EVENTS } from '../../app/src/lib/contract/logRelay.ts';
 
 const KEY_A = '3f9a'.repeat(16), KEY_B = 'b2'.repeat(32), KEY_C = 'c3'.repeat(32);
 const keys = { KEY_A, KEY_B, KEY_C };
@@ -85,6 +88,54 @@ describe('the relay’s events, the query, retention', () => {
     expect(rows().map((x) => x.d)).toEqual([{ op: 'places_ingest', st: 'ok', by: 'places' }, { op: 'counts', st: 'ok' }]);
   });
 
+  it('a fast ok req is kept 1 in REQ_SAMPLE an action, weighed `sw`; its rows written and read counted whole', () => {
+    const fast = (action: string, rw = 7): RelayEvent => ({ e: 'req', l: 1, role: 'A', d: { action, st: 'ok', ms: 30, rw, rr: 5 } });
+    for (let i = 0; i < 25; i++) log.add([fast('ingest')]);
+    for (let i = 0; i < 3; i++) log.add([fast('snapshot', 0)]);
+    const kept = rows().filter((r) => r.ev === 'req');
+    // (the 1st, 11th and 21st ingest, the 1st snapshot: each its own action's run)
+    expect(kept.map((r) => [r.d.action, r.d.sw])).toEqual([['ingest', REQ_SAMPLE], ['ingest', REQ_SAMPLE], ['ingest', REQ_SAMPLE], ['snapshot', REQ_SAMPLE]]);
+    log.saveCaps();
+    // (the guards' figures: every request's rows, the dropped ones' too)
+    expect(log.stats()).toMatchObject({ rowsStore: 25 * 7, readStore: 28 * 5 });
+  });
+
+  it('a phone\'s request (its rid) is picked by its id: the same ones whatever instance hears them, about 1 in REQ_SAMPLE (XT-01)', () => {
+    const rids = Array.from({ length: 2000 }, (_, i) => `rq${i.toString(36).padStart(8, '0')}`);
+    const send = (lg: LogCore, rid: string) => lg.add([{ e: 'req', l: 1, rid, d: { action: 'snapshot', st: 'ok', ms: 30 } }]);
+    for (const rid of rids.slice(0, 1000)) send(log, rid);
+    const kept1 = rows().filter((r) => r.ev === 'req').map((r) => r.rid);
+    // (another instance, a restart: its picks are the same ids', not its own first)
+    const again = make();
+    for (const rid of rids.slice(0, 1000)) send(again, rid);
+    const all = rows().filter((r) => r.ev === 'req').map((r) => r.rid);
+    expect(all).toEqual([...kept1, ...kept1]);
+    expect(kept1.length).toBeGreaterThan(60);
+    expect(kept1.length).toBeLessThan(140);
+  });
+
+  it('capsPct scales every day cap (the test copy’s 15 %): the relay’s 600, then capped', () => {
+    const lg = new LogCore({ sql: db.sql, tx: db.tx, keys, now: () => now, capsPct: 15 });
+    for (let i = 0; i < 650; i++) lg.add([{ e: 'cron.wx', l: 1, d: { ok: true } }]);
+    const rs = lg.query({ since: 0, limit: 1000 }).rows;
+    expect([rs.filter((r) => r.ev === 'cron.wx').length, rs.filter((r) => r.ev === 'log.cap').length]).toEqual([LOG_CAPS.relay * 0.15, 1]);
+    expect(lg.stats()).toMatchObject({ capped: ['r:i'], budgetPct: 50 });
+  });
+
+  it('keeps the relay’s room.close only for an unclean close: a 1000 is the phone’s ws.close’s twin', () => {
+    log.add([{ e: 'room.close', l: 1, role: 'A', d: { code: 1000, secs: 16 } }, { e: 'room.close', l: 1, role: 'B', d: { code: 1006, secs: 53 } }, { e: 'room.close', l: 1, d: { code: 4001 } }]);
+    expect(rows().filter((r) => r.ev === 'room.close').map((r) => r.d.code)).toEqual([1006, 4001]);
+  });
+
+  it('never samples a req that is not ok, slow, a money read, refused, a rare action (whoami: the smoke reads its own back), a warning or an error', () => {
+    const base = { action: 'events', st: 'ok', ms: 30 };
+    const odd = [{ st: 'unavailable' }, { ms: API_SLOW_MS }, { k: 'fin' }, { rej: 1, why: 'buy.pocket_short' }, { exc: 'TypeError' }, { action: 'whoami' }, {}];
+    for (let n = 0; n < 3; n++) for (const [i, o] of odd.entries()) log.add([{ e: 'req', l: (i === odd.length - 1 ? 2 + (n % 2) : 1) as RelayEvent['l'], d: { ...base, ...o } }]);
+    const kept = rows().filter((r) => r.ev === 'req');
+    expect(kept).toHaveLength(21);
+    expect(kept.every((r) => r.d.sw === undefined)).toBe(true);
+  });
+
   it('filters and pages (by time, level, name or prefix, role, session, request), newest first too', () => {
     log.ingestText(batch([ev('app.open'), ev('api.fail', { err: 'offline' }, 2, { r: 'rqaaaaaaaa' }), ev('js.error', {}, 3)]));
     now += 3_600_000;
@@ -103,6 +154,49 @@ describe('the relay’s events, the query, retention', () => {
     expect([p1.rows.length, evs({ after: p1.next! })]).toEqual([2, ['js.error', 'api.ok', 'req']]);
   });
 
+  it('pages on one bound each way: the cursor folded into the window, so a page seeks to it (not from `since` each time)', () => {
+    const seen: [string, unknown[]][] = [];
+    const spy = { exec: (q: string, ...b: (string | number | null)[]) => (/^SELECT \* FROM log/.test(q) && seen.push([q, b]), db.sql.exec(q, ...b)) } as unknown as Sql;
+    const lg = new LogCore({ sql: spy, tx: db.tx, keys, now: () => now });
+    for (let i = 0; i < 5; i++) lg.add([{ e: 'req', l: 1, d: { st: 'ok' } }]), (now += 1);
+    const all: string[] = [];
+    let after: number | undefined;
+    for (;;) {
+      const p = lg.query({ since: 0, limit: 2, ...(after ? { after } : {}) });
+      all.push(...p.rows.map((r) => String(r.id)));
+      if (!p.next) break;
+      after = p.next;
+    }
+    expect(new Set(all).size).toBe(5);
+    for (const [q, b] of seen) {
+      expect(q.match(/\bid [<>]=? \?/g)).toEqual(['id >= ?', 'id < ?']);
+      expect(b.length).toBe(3);
+    }
+    // (a later page's lower bound is its cursor + 1; newest first, the upper bound is `before`)
+    expect(seen.slice(1).map(([, b]) => Number(b[0]))).toEqual(all.filter((_, i) => i % 2 === 1).slice(0, 2).map((id) => Number(id) + 1));
+    seen.length = 0;
+    const top = lg.query({ since: 0, desc: true, limit: 2 });
+    lg.query({ since: 0, desc: true, limit: 2, before: top.next! });
+    expect(Number(seen[1][1][1])).toBe(top.next);
+  });
+
+  it('crit6h: each data-integrity event of the last 6 h counts alone (a write thrown away or parked, a row unreadable, a drift, a job failed); info drops and old ones do not', () => {
+    log.ingestText(batch([ev('queue.drop', { type: 'event', err: 'bad_request' }, 3), ev('queue.poison', { n: 1 }, 3), ev('queue.drop', { type: 'sg_reward', err: 'reward_paid' }, 1)]));
+    log.add([{ e: 'store.corrupt', l: 3, d: { where: 'shop' } }, { e: 'ledger.drift', l: 3, d: { who: 'A', part: 'p', stored: 1, fold: 0, keys: 1 } }, { e: 'do.error', l: 3, d: { where: 'nightly' } }, { e: 'req', l: 3, d: { st: 'unavailable' } }]);
+    expect(log.stats()).toMatchObject({ crit6h: 5 });
+    now += 7 * 3_600_000;
+    expect(log.stats()).toMatchObject({ crit6h: 0 });
+  });
+
+  it('rowsReadPct is the account’s share of the Free plan’s reads once Cloudflare has said (the 11-25 kind: others’ reads), else this copy’s', () => {
+    log.add([{ e: 'req', l: 1, d: { action: 'snapshot', st: 'ok', rr: 50_000 } }]);
+    // (this copy's own: the record's 50k and the log's few)
+    const own = log.stats();
+    expect([Math.floor(Number(own.rowsRead) / 1000), own.rowsReadPct]).toEqual([50, 1]);
+    log.account(new Date(now).toISOString().slice(0, 10), 10_000, 4_000_000);
+    expect(log.stats()).toMatchObject({ rowsReadPct: 80 });
+  });
+
   it('prunes past 30 days in chunks, and the batch ids past two; stats count the window', () => {
     log.ingestText(batch([ev('js.error', {}, 3), ev('app.show', {}, 2)]));
     now += (LOG_KEEP_DAYS + 1) * DAY;
@@ -114,22 +208,22 @@ describe('the relay’s events, the query, retention', () => {
     expect(log.stats()).toMatchObject({ e1h: 2, e6h: 1, w6h: 0, unavailable6h: 1, phones24h: 1, oldestDays: 0 });
   });
 
-  it('counts the day\'s rows written by object (the Free plan\'s 100k): the log\'s own, the record\'s `req` rw, the room\'s', () => {
+  it('counts the day\'s rows written by object (the Free plan\'s 100k): the log\'s own, the record\'s `req` rw', () => {
     log.ingestText(batch([ev('app.show'), ev('app.show')]));
     // 2 events + the batch id (the caps' rows not yet: CAPS_SAVE_MS)
-    expect(log.stats()).toMatchObject({ rowsLog: 3, rowsStore: 0, rowsRoom: 0, rowsPct: 0 });
-    log.add([{ e: 'req', l: 1, d: { action: 'events', st: 'ok', rw: 40_000 } }, { e: 'room.close', l: 1, d: { code: 1000, rw: 12_000 } }, { e: 'room.close', l: 1, role: 'A', d: { code: 1000, rw: 7 } }]);
+    expect(log.stats()).toMatchObject({ rowsLog: 3, rowsStore: 0, rowsPct: 0 });
+    log.add([{ e: 'req', l: 1, d: { action: 'events', st: 'ok', rw: 40_000 } }, { e: 'room.close', l: 1, d: { code: 1006 } }, { e: 'room.close', l: 1, role: 'A', d: { code: 1006 } }]);
     // + 3 events
-    expect(log.stats()).toMatchObject({ rowsLog: 6, rowsStore: 40_000, rowsRoom: 12_007, rowsPct: 52 });
+    expect(log.stats()).toMatchObject({ rowsLog: 6, rowsStore: 40_000, rowsPct: 40 });
     // written once CAPS_SAVE_MS passed (here by the object's timer): 3 caps rows (c:A:i, r:i, all); kept across a
     // restart, and the next UTC day starts again
     log.saveCaps();
     log = make();
-    expect(log.stats()).toMatchObject({ rowsLog: 9, rowsStore: 40_000, rowsRoom: 12_007 });
+    expect(log.stats()).toMatchObject({ rowsLog: 9, rowsStore: 40_000 });
     log.add([{ e: 'cron.wx', l: 1, d: { ok: true } }]);
     expect(log.stats()).toMatchObject({ rowsLog: 10 });
     now += DAY;
-    expect(log.stats()).toMatchObject({ rowsLog: 0, rowsStore: 0, rowsRoom: 0, rowsPct: 0 });
+    expect(log.stats()).toMatchObject({ rowsLog: 0, rowsStore: 0, rowsPct: 0 });
     // a log from before the column: it is added, the old rows kept
     const old = memSql();
     old.sql.exec('CREATE TABLE caps (day TEXT NOT NULL, bucket TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, bucket)) WITHOUT ROWID');
@@ -198,6 +292,37 @@ describe('the relay’s events, the query, retention', () => {
     const test = new LogCore({ sql: db.sql, tx: db.tx, keys, now: () => now, writeShedPct: 20 });
     test.meter({ rw: 20_000 });
     expect(test.writes().shed).toBe(true);
+  });
+
+  it('the read guard is the account\'s (2026-12-10: each copy counted only its own, 60 % + the test\'s 55 % past the 5M wall, the bots in neither): Cloudflare\'s figure with this copy\'s own since, else its own', () => {
+    const day = new Date(now).toISOString().slice(0, 10);
+    const base = log.reads().n;
+    expect(log.reads()).toMatchObject({ rshed: false });
+    // the other objects' reads (the test copy, the bots, a scan the cursors missed) count
+    log.account(day, -1, SHED_PCT * 50_000 - 1_000);
+    expect(log.reads()).toMatchObject({ rshed: false });
+    expect(log.writes()).toMatchObject({ n: 0 }); // (no written figure given: the write guard's own)
+    log.meter({ rr: 1_000 });
+    expect(log.reads()).toMatchObject({ rshed: true, shed: true, logsShed: true });
+    expect(log.reads().n - SHED_PCT * 50_000).toBeLessThan(50);
+    // a lower figure than this copy's own never lowers it; another day's is none
+    log.account(day, -1, 10);
+    expect(log.reads().n - base).toBeLessThan(1_100);
+    log.account('2000-01-01', -1, 4_900_000);
+    expect(log.reads().rshed).toBe(false);
+    // the test copy yields first, on the same account figure
+    const test = new LogCore({ sql: db.sql, tx: db.tx, keys, now: () => now, shedPct: 60 });
+    test.account(day, -1, 3_000_000);
+    expect([test.reads().rshed, SHED_PCT > 60]).toEqual([true, true]);
+    // no account figure (the test copy without a token): its own reads against its own, lower share
+    const lone = new LogCore({ sql: db.sql, tx: db.tx, keys, now: () => now, shedPct: 60, ownShedPct: 20 });
+    lone.meter({ rr: 999_000 });
+    expect(lone.reads().rshed).toBe(false);
+    lone.meter({ rr: 2_000 });
+    expect(lone.reads().rshed).toBe(true);
+    lone.account(day, -1, 1_500_000);
+    expect(lone.reads().rshed).toBe(false); // (the account's 1.5M of 60 %: its own share no more)
+    expect(LOG_READS_MAX).toBe(2_000_000);
   });
 
   it('an event\'s rows by its index (log_ev): an exact name and a prefix read only theirs', () => {
@@ -319,6 +444,8 @@ describe('/api’s req meta', () => {
     expect(JSON.stringify(ing.meta)).not.toMatch(/68\.4|4000|99999999/);
     // a snapshot's page size (0: an app from before paging asked for every row at once)
     expect([call({ key: KEY_A, action: 'snapshot' }).meta.pg, call({ key: KEY_A, action: 'snapshot', page: 4000 }).meta.pg]).toEqual([0, 4000]);
+    // a money snapshot's kinds (the /money app's and the desk's reads: the bare pages log nothing of their own)
+    expect([call({ key: KEY_A, action: 'snapshot', kinds: 'fin', page: 500 }).meta.k, call({ key: KEY_A, action: 'snapshot', kinds: 'bank', page: 500 }).meta.k, call({ key: KEY_A, action: 'snapshot' }).meta.k]).toEqual(['fin', 'bank', undefined]);
     expect([call({ action: 'whoami', key: 'f'.repeat(64) }).meta.st, apiWithMeta(s, '{x', roleOf).meta.st, call({ key: KEY_C, action: 'ingest' }).meta]).toEqual(['unauthorized', 'bad_request', expect.objectContaining({ st: 'forbidden', role: 'G' })]);
   });
 
@@ -371,10 +498,18 @@ describe('privacy: nothing of theirs in a stored row', () => {
     const loud = `${KEY_A} 68.4 22.3% 8564 鮭の塩焼き "Chicken salad" 'Umeko' me@example.com /pair#key=${KEY_A}`;
     const s = new StoreCore({ sql: memSql().sql, tx: (fn) => fn(), keys, now: () => now, notify: () => {} });
     const roleOf = (k: unknown) => (typeof k === 'string' ? keyOwner(k, keys) : null);
-    // every registry event, every field (and unknown ones) filled with them
-    const all = ['app.open', 'app.ready', 'app.show', 'app.reload', 'perf.frames', 'perf.sheet', 'perf.boot', 'js.error', 'api.fail', 'api.ok', 'auth.lost', 'sync.fail', 'queue.retry', 'queue.drop', 'ws.open', 'ws.close', 'ws.park', 'gl.lost', 'chunk.fail', 'storage.fail', 'use', 'log.drop'];
-    const fill = (e: string) => ({ msg: loud, stack: `f@https://x/pair#key=${KEY_A}:1:2\n${loud}`, src: loud, kind: loud, route: `/pair#key=${KEY_A}`, err: loud, action: loud, type: loud, why: loud, name: 'Umeko', weight: 68.4, note: 'Chicken salad', [`sheet:${KEY_A}`]: 1, 'sheet:鮭の塩焼き': 1, [`ev:${e}`]: 1 });
-    for (let i = 0; i < all.length; i += 10) log.ingestText(batch(all.slice(i, i + 10).map((e) => ({ ...ev(e, fill(e), 3), r: KEY_A })), { build: loud, os: loud, s: 'sess0001' }));
+    // every registry event (the phones' and the relay's: a new one covered by default), each of its text fields filled
+    // with them (a number field any number: 7; a token-shaped name in a token field is the call site's rule), and
+    // unknown ones with the rest
+    const reg = ALL_LOG_EVENTS as Record<string, { src: string; f?: Record<string, unknown> }>;
+    const fill = (e: string) => ({
+      msg: loud, stack: `f@https://x/pair#key=${KEY_A}:1:2\n${loud}`, src: loud, kind: loud, route: `/pair#key=${KEY_A}`, err: loud, action: loud, type: loud, why: loud, name: 'Umeko', weight: 68.4, note: 'Chicken salad', [`sheet:${KEY_A}`]: 1, 'sheet:鮭の塩焼き': 1, [`ev:${e}`]: 1,
+      ...Object.fromEntries(Object.entries(reg[e].f ?? {}).map(([k, kind]) => [k, kind === 'n' ? 7 : kind === 'b' ? true : loud]))
+    });
+    const phone = Object.keys(reg).filter((e) => reg[e].src === 'c'), relay = Object.keys(reg).filter((e) => reg[e].src === 'r');
+    expect(phone.length + relay.length).toBeGreaterThan(80);
+    for (let i = 0; i < phone.length; i += 10) log.ingestText(batch(phone.slice(i, i + 10).map((e) => ({ ...ev(e, fill(e), 3), r: KEY_A })), { build: loud, os: loud, s: 'sess0001' }));
+    for (const e of relay) log.add([{ e: e as RelayEvent['e'], l: 3, rid: KEY_A, sid: loud, d: fill(e) as RelayEvent['d'] }]);
     // requests that fail with those in them: an ingest out of bounds (its warnings name values), broken JSON with the
     // key, a refused event; their req rows
     for (const text of [JSON.stringify({ key: KEY_A, action: 'ingest', dates: 'Oct 1, 2026', weight: '68.4', body_fat_percentage: '22.3', steps: '8564' }), `{"key":"${KEY_A}","action":"event",`, JSON.stringify({ key: KEY_A, action: 'event', id: 'e9', type: 'board', data: { t: 'Chicken salad 68.4 Umeko' } }), JSON.stringify({ key: KEY_A, action: 'events', events: [{ id: 'e8', type: 'food', data: { n: '鮭の塩焼き', k: 68.4 } }] })]) {

@@ -7,7 +7,7 @@ import { ACT_PIECES, HELD_STAND, PROPS, STAND_PIECES } from '../world3d/heldProp
 import { HELD_PROPS } from '../world3d/benchBar.ts';
 import { familyOf, isGadget } from '../tent/toggles.ts';
 import { ITEMS } from '../tent/items.ts';
-import SEATS from './seats3d.json' with { type: 'json' };
+import SEATS from '../tent/seats-own.json' with { type: 'json' };
 
 const BODY: Body = { thigh: 1.6, shin: 1.4, hip: 3.4 };
 const o = { phase: 0, speed: 0, body: BODY, seed: 0 };

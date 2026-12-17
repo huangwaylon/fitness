@@ -1,48 +1,34 @@
 // The record's load and dump (store.ts): rows that already have their `at` taken by the record's rules, every row
 // written out as `load` takes them (the backup, docs/ops/runbook.md#6-backups).
+import { beatsFlat } from '../../app/src/lib/contract/book.ts';
 import { eventSlot } from '../../app/src/lib/contract/record.ts';
-import { eventSubject, EVENT_TYPES, isId, ISO_AT, isMetricKey, isPersonId, isWho, PREF_KEYS, PROFILE_PREF_KEYS, SNAPSHOT_PAGE_MAX, type Fail, type Who } from '../../app/src/lib/contract/api.ts';
+import { eventSubject, EVENT_TYPES, isId, isIsoAt, isMetricKey, isPersonId, isWho, PREF_KEYS, PROFILE_PREF_KEYS, SNAPSHOT_PAGE_MAX, type Fail, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { decorOpOf } from '../../app/src/lib/contract/decor.ts';
 import { tentOpOf } from '../../app/src/lib/contract/tent.ts';
 import { layoutOpOf } from '../../app/src/lib/contract/layout.ts';
 import { TodoBook, todoLegacy, todoRowOf, todoSlot } from '../../app/src/lib/contract/todo.ts';
 import { HikeBook, hikeRowOf, hikeSlot } from '../../app/src/lib/contract/hike.ts';
-import { boardBeats, boardOpOf } from '../../app/src/lib/contract/board.ts';
+import { HikePicBook, hikePicRowOf, hikePicSlot } from '../../app/src/lib/contract/hikePic.ts';
+import { boardOpOf } from '../../app/src/lib/contract/board.ts';
 import { isPackType, PackBook, packRowOf, packSlot } from '../../app/src/lib/contract/pack.ts';
 import { isWedType, WedBook, wedRowOf, wedSlot } from '../../app/src/lib/contract/wedding.ts';
 import { ShareCore } from './share.ts';
 import { PlacesCore } from './places.ts';
 import { LedgerStore } from './ledger.ts';
 import type { FinCore } from './finance.ts';
+import type { CalCore } from './calendar.ts';
 import { imgRows } from './img.ts';
-import type { Bind } from './storeSchema.ts';
-import { StoreBase, fail, type Rec } from './storeBase.ts';
+import { StoreBase } from './storeBase.ts';
 import { cursorOf, isPageSize, rowsPage, rowsSince, METRIC_COLS, EVENT_COLS, metricRow, eventRow, type MetricCols, type EventCols } from './storeRows.ts';
 import { StoreBooks, FOOD_PARSE, isFoodType } from './storeBooks.ts';
 import { StoreShop } from './storeShop.ts';
+import { type Bind, fail, jsonOf, type Rec } from './sql.ts';
+import { DUMP_SPEC, DUMP_TABLES, SIDE_TABLES, type DumpTable, type ImportRows } from './dumpTables.ts';
 
-/** The rows a load brings (the admin `load`: a dump's), each with its `at`. */
-export interface ImportRows {
-  metrics?: unknown[][];
-  events?: unknown[][];
-  uploads?: unknown[][];
-  /** metrics_held's rows: `[at, person, date, metric, value, last, n, promoted]` (HeldRow). */
-  held?: unknown[][];
-  /** 共有リンク's links and visits (share.ts dumpRows). */
-  share?: unknown[][];
-  share_visit?: unknown[][];
-  /** 行きたい場所's rows (places.ts dumpRows). */
-  places?: unknown[][];
-  /** The stored ledger's rows and its log (ledger.ts). */
-  ledger?: unknown[][];
-  ledger_log?: unknown[][];
-  /** The shared money's log (finance.ts dumpRows: `[seq, at, who, type, id, before, after, g]`; `g` absent before 2026-11-29). */
-  fin_log?: unknown[][];
-}
 
 export interface ImportResult {
-  metrics: number; events: number; uploads: number; skipped: number; held?: number; share?: number; share_visit?: number; places?: number; fin_log?: number;
+  metrics: number; events: number; uploads: number; skipped: number; held?: number; share?: number; share_visit?: number; places?: number; fin_log?: number; cal?: number; cal_mark?: number;
   /** Of `skipped`: fin_log rows whose `seq` the log holds with other content (finance.ts load: never written over). */
   fin_clash?: number;
   /** Of `skipped`: a `pref` row of a key the model no longer reads, a profile row its locked slot already holds. */
@@ -51,6 +37,7 @@ export interface ImportResult {
 
 /** A dump's rows: the held values only when there are some. */
 type DumpRows = Required<Omit<ImportRows, 'held'>> & Pick<ImportRows, 'held'>;
+type SideRows = Pick<DumpRows, (typeof SIDE_TABLES)[number] | 'held'>;
 
 /** Rows a page of the backup's dump text (dumpText). */
 const DUMP_TEXT_PAGE = 2000;
@@ -58,7 +45,7 @@ const DUMP_TEXT_PAGE = 2000;
 export const IMG_DUMP_PAGE = 20;
 
 export class StoreDump {
-  constructor(private readonly b: StoreBase, private readonly books: StoreBooks, private readonly shop: StoreShop, private readonly share: ShareCore, private readonly places: PlacesCore, private readonly ledger: LedgerStore, private readonly fin: FinCore) {}
+  constructor(private readonly b: StoreBase, private readonly books: StoreBooks, private readonly shop: StoreShop, private readonly share: ShareCore, private readonly places: PlacesCore, private readonly ledger: LedgerStore, private readonly fin: FinCore, private readonly cal: CalCore) {}
 
   // ---------------------------------------------------------------- import
 
@@ -80,10 +67,16 @@ export class StoreDump {
       .sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : x.i - y.i));
     return this.b.io.tx(() => {
       const out: ImportResult = { metrics: 0, events: 0, uploads: 0, skipped: 0, ...(rows.held ? { held: 0 } : {}) };
-      const arrived = this.b.io.now();
+      // (a late row's arrival on the record's clock, as the `since` a phone compares it with: the wall's may lag it,
+      // a clock stepped back, past LATE_MARGIN_MS)
+      const arrived = Math.max(this.b.io.now(), this.b.lastAt);
       // (a load into an empty record: its wallets seeded from the loaded rows, shopForget)
       const empty = this.b.io.sql.exec('SELECT 1 AS x FROM events LIMIT 1').toArray().length === 0;
       this.refused = { prefKey: 0, profileLocked: 0 };
+      // (the ledger the record's alone, as the dump's was: first, so neither the field's refold nor a clear below
+      // rebuilds it from the shop rows a ledger-only record no longer keeps; never unset by a load)
+      const lo = rows.ledger_only?.[0]?.[0];
+      if (isIsoAt(lo) && !this.shop.ledgerOnly()) this.b.setMeta('ledger_only', lo);
       for (const { tab, r } of all) {
         const v = !Array.isArray(r) ? 'skipped' : tab === 'metrics' ? this.importMetric(r, arrived) : tab === 'events' ? this.importEvent(r, arrived) : tab === 'held' ? this.importHeld(r) : this.importUpload(r);
         if (v === 'added') out[tab] = (out[tab] ?? 0) + 1;
@@ -113,12 +106,20 @@ export class StoreDump {
         out.places = pl.places;
         out.skipped += pl.skipped;
       }
+      // (a calendar before its members' marks: a mark row needs its calendar)
+      if (rows.cal || rows.cal_mark) {
+        const c = this.cal.load(rows);
+        out.cal = c.cal;
+        out.cal_mark = c.cal_mark;
+        out.skipped += c.skipped;
+      }
       // (rows the running shop ledgers and the caps' counts never saw: folded again at the next op)
       if (out.events) {
         this.pruneLoaded();
-        if (empty && !rows.ledger) this.ledger.clear();
+        // (a record that keeps only the stored ledger has no rows to seed it from: never let go)
+        if (empty && !rows.ledger && !this.shop.ledgerOnly()) this.ledger.clear();
         this.shop.shopForget();
-        this.b.io.sql.exec("DELETE FROM meta WHERE k = 'decor_live'");
+        this.b.dropMeta('decor_live', 'hpic_live');
       }
       return out;
     });
@@ -126,7 +127,7 @@ export class StoreDump {
 
   importMetric(r: unknown[], arrived: number): 'added' | 'had' | 'skipped' {
     const [at, person, date, metric, value] = r;
-    if (typeof at !== 'string' || !ISO_AT.test(at) || !isPersonId(person) || typeof date !== 'string' || !isMetricKey(metric) || typeof value !== 'number' || !Number.isFinite(value)) return 'skipped';
+    if (!isIsoAt(at) || !isPersonId(person) || typeof date !== 'string' || !isMetricKey(metric) || typeof value !== 'number' || !Number.isFinite(value)) return 'skipped';
     const sql = this.b.io.sql;
     if (sql.exec('SELECT 1 AS x FROM metrics WHERE person = ? AND date = ? AND metric = ? AND at = ?', person, date, metric, at).toArray().length) return 'had';
     this.b.addMetric(at, person, date, metric, value, this.b.seeAt(at) ? arrived : null);
@@ -138,11 +139,10 @@ export class StoreDump {
 
   importEvent(r: unknown[], arrived: number): 'added' | 'had' | 'skipped' {
     const [at, person, id, type, raw] = r;
-    if (typeof at !== 'string' || !ISO_AT.test(at) || !isWho(person) || !isId(id) || typeof type !== 'string' || typeof raw !== 'string') return 'skipped';
+    if (!isIsoAt(at) || !isWho(person) || !isId(id) || typeof type !== 'string' || typeof raw !== 'string') return 'skipped';
     if (!(EVENT_TYPES as readonly string[]).includes(type)) return 'skipped';
     if (this.b.known(id)) return 'had';
-    let d: unknown;
-    try { d = JSON.parse(raw || '{}'); } catch { d = null; }
+    const d = jsonOf(raw || '{}');
     const subject = isRec(d) ? eventSubject(type, d, person) : null;
     if (!isRec(d) || !subject) return 'skipped';
     const sql = this.b.io.sql;
@@ -165,11 +165,10 @@ export class StoreDump {
     if (type === 'board') {
       const op = boardOpOf(d);
       if (!op) return 'skipped';
-      const h = this.b.slotRow(`board|${op.id}`);
-      const hx = h && isWho(h.person) ? this.b.rowRec(h.data, 'board') : null;
-      const held = hx ? boardOpOf(hx) : null;
-      if (held && !boardBeats({ ...op, who: person }, { ...held, who: h!.person as Who })) {
-        sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
+      const h = this.b.slotRec(`board|${op.id}`, 'board');
+      const held = h && isWho(h.person) ? boardOpOf(h.d) : null;
+      if (held && !beatsFlat({ ...op, who: person }, { ...held, who: h!.person as Who })) {
+        this.b.markId(id);
         return 'had';
       }
     }
@@ -178,19 +177,22 @@ export class StoreDump {
     if (type === 'todo' && todoLegacy(d)) {
       const slot = todoSlot(d);
       if (!slot || this.b.slotRow(slot)) {
-        sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
+        this.b.markId(id);
         return 'had';
       }
       this.b.put(id, at, person, type, raw || '{}', slot, null);
       return 'added';
     }
-    if (isPackType(type) || isWedType(type) || type === 'todo' || type === 'hike') {
-      const v = isPackType(type)
+    // (a book's row: merged by its book, as the record holds them, never by the slot's `at`)
+    const book = isPackType(type) || isWedType(type) || type === 'todo' || type === 'hike' || type === 'hike_pic';
+    if (book) {
+      const v = type === 'hike_pic' ? this.loadBeats(hikePicSlot(d), 'hike_pic', new HikePicBook(), hikePicRowOf, hikePicRowOf(type, d, person))
+        : isPackType(type)
         ? this.loadBeats(packSlot(type, person, d), 'pack', new PackBook(), packRowOf, packRowOf(type, d, person))
         : isWedType(type) ? this.loadBeats(wedSlot(type, d), 'wedding', new WedBook(), wedRowOf, wedRowOf(type, d, person))
         : type === 'todo' ? this.loadBeats(todoSlot(d), 'todo', new TodoBook(), todoRowOf, todoRowOf(type, d, person))
         : this.loadBeats(hikeSlot(d), 'hike', new HikeBook(), hikeRowOf, hikeRowOf(type, d, person));
-      if (v === 'had') sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
+      if (v === 'had') this.b.markId(id);
       if (v !== 'beats') return v;
     }
     let json = raw || '{}';
@@ -199,22 +201,22 @@ export class StoreDump {
       if (!FOOD_PARSE[type](d)) return 'skipped';
       const v = this.books.foodTarget(type, person, d);
       if (typeof v === 'string') {
-        sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id);
+        this.b.markId(id);
         return 'had';
       }
       if (type === 'food_repeat') json = JSON.stringify(v.op); // with the skipped days of the one it replaces
       by = v.who; // (a recipe's or a custom food's edit: under its creator's name)
     }
     if (type === 'decor' && (decorOpOf(d) || tentOpOf(d) || layoutOpOf(d)) && this.books.decorTarget(person, d) !== 'append') {
-      sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id); // beaten (or past the cap): only its id is kept
+      this.b.markId(id); // beaten (or past the cap): only its id is kept
       return 'had';
     }
     const slot = eventSlot(type, person, subject, d, Date.parse(at));
-    const wasDecor = type === 'decor' && slot ? sql.exec<{ person: string; data: string }>('SELECT person, data FROM events WHERE slot = ?', slot).toArray()[0] ?? null : null;
-    if (slot && type !== 'decor' && type !== 'board' && !isFoodType(type) && !isPackType(type) && !isWedType(type) && type !== 'todo' && type !== 'hike') {
+    const wasDecor = type === 'decor' && slot ? this.b.slotRow(slot) : null;
+    if (slot && !book && type !== 'decor' && type !== 'board' && !isFoodType(type)) {
       const held = sql.exec<{ at: string }>('SELECT at FROM events WHERE slot = ?', slot).toArray()[0];
       if (held && held.at >= at) {
-        sql.exec('INSERT OR IGNORE INTO ids (id) VALUES (?)', id); // a later one of the slot is there already
+        this.b.markId(id); // a later one of the slot is there already
         return 'had';
       }
       if (type === 'tally' || type === 'tally_back') json = this.books.tallyKept(person, d, type); // with the larger counts of the row it replaces
@@ -229,9 +231,8 @@ export class StoreDump {
    *  WedBook): `beats` it (or there's none), `had` (the held one beats it) or `skipped` (unreadable). */
   loadBeats<R>(slot: string | null, kind: string, book: { rows: Map<string, R>; put(r: R): void; merge(r: R): unknown }, rowOf: (type: string, d: Rec, who: Who) => R | null, row: R | null): 'beats' | 'had' | 'skipped' {
     if (!row || !slot) return 'skipped';
-    const h = this.b.slotRow(slot);
-    const hx = h && isWho(h.person) ? this.b.rowRec(h.data, kind) : null;
-    const held = hx ? rowOf(h!.type, hx, h!.person as Who) : null;
+    const h = this.b.slotRec(slot, kind);
+    const held = h && isWho(h.person) ? rowOf(h.type, h.d, h.person) : null;
     if (held) book.put(held);
     book.merge(row);
     return book.rows.get(slot) === row ? 'beats' : 'had';
@@ -239,7 +240,7 @@ export class StoreDump {
 
   /** What a phone's op would have dropped with a row a load took as it was (the live path's drops, after the whole
    *  batch, so the order its rows came in doesn't matter): a purged wedding task's tick, a removed packing item's
-   *  ticks, a removed to-do list's items (an old dump's), a removed hike's track. (A removal's own row is never dropped, 2026-11-08: a phone that cached the post before it would show it for
+   *  ticks, a removed to-do list's items (an old dump's), a removed hike's track. (A removal's own row is never dropped: a phone that cached the post before it would show it for
    *  good, its delta saying nothing of it.) */
   pruneLoaded(): void {
     const sql = this.b.io.sql;
@@ -259,28 +260,49 @@ export class StoreDump {
 
   importHeld(r: unknown[]): 'added' | 'skipped' {
     const [at, person, date, metric, value, last, n, promoted] = r;
-    if (typeof at !== 'string' || !ISO_AT.test(at) || !isPersonId(person) || typeof date !== 'string' || !isMetricKey(metric) || typeof value !== 'number' || !Number.isFinite(value)) return 'skipped';
-    const lastAt = typeof last === 'string' && ISO_AT.test(last) ? last : at;
-    this.b.hold(person, date, metric, value, at, Number.isInteger(n) && (n as number) > 0 ? (n as number) : 1, typeof promoted === 'string' && ISO_AT.test(promoted) ? promoted : null, lastAt);
+    if (!isIsoAt(at) || !isPersonId(person) || typeof date !== 'string' || !isMetricKey(metric) || typeof value !== 'number' || !Number.isFinite(value)) return 'skipped';
+    const lastAt = isIsoAt(last) ? last : at;
+    this.b.hold(person, date, metric, value, at, Number.isInteger(n) && (n as number) > 0 ? (n as number) : 1, isIsoAt(promoted) ? promoted : null, lastAt);
     return 'added';
   }
 
   importUpload(r: unknown[]): 'added' | 'skipped' {
     const [at, person, status, bytes, notes] = r;
-    if (typeof at !== 'string' || !ISO_AT.test(at) || !isPersonId(person)) return 'skipped';
+    if (!isIsoAt(at) || !isPersonId(person)) return 'skipped';
     this.b.addUpload([at, person, String(status ?? ''), Number(bytes) || 0, String(notes ?? '')]);
     return 'added';
   }
 
-  /** Row counts per table (the import's check, the runbook). */
+  /** Whether `table` holds a row (one read: the backup's empty check, never a count). */
+  holds(table: 'metrics' | 'events'): boolean {
+    return this.b.io.sql.exec(`SELECT 1 AS x FROM ${table} LIMIT 1`).toArray().length > 0;
+  }
+
+  /** Row counts per table (the admin `counts`: the runbook's check after a restore, asked once): the dumped tables'
+   *  (DUMP_SPEC) and the ids'. Each a count(*): every row read, so never on a load's every chunk. */
   counts(): Record<string, number> {
     const n = (t: string) => Number(this.b.io.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM ${t}`).toArray()[0]?.n ?? 0);
-    return { metrics: n('metrics'), events: n('events'), ids: n('ids'), uploads: n('uploads'), img: n('food_img'), share: n('share'), share_visit: n('share_visit'), places: n('places'), fin_log: n('fin_log') };
+    const out: Record<string, number> = {};
+    for (const [k, t] of DUMP_SPEC) if (t) out[k] = n(t);
+    return { ...out, ids: n('ids') };
   }
 
   /** Every row, as `load` takes them (the backup, docs/ops/runbook.md#6-backups): the load of a dump is the record. */
   dump(): { rows: DumpRows } {
-    return { rows: { ...rowsSince(this.b.io.sql, ''), uploads: this.b.uploadRows(), ...this.heldDump(), ...this.share.dumpRows(), places: this.places.dumpRows(), ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), fin_log: this.fin.dumpRows() } };
+    return { rows: { ...rowsSince(this.b.io.sql, ''), uploads: this.b.uploadRows(), ...this.sideRows() } };
+  }
+
+  /** The tables after the audit (SIDE_TABLES), as a dump carries them: the held values first, only when there are some
+   *  (a dump from before them reads the same). */
+  sideRows(): SideRows {
+    const lo = this.b.meta('ledger_only'), h = this.b.heldRows(), sh = this.share.dumpRows(), cal = this.cal.dumpRows();
+    // (in SIDE_TABLES' order: the dump's)
+    const rows: Omit<SideRows, 'held'> = {
+      share: sh.share, share_visit: sh.share_visit, places: this.places.dumpRows(),
+      ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), ledger_only: lo ? [[lo]] : [], fin_log: this.fin.dumpRows(),
+      cal: cal.cal, cal_mark: cal.cal_mark
+    };
+    return { ...(h.length ? { held: h.map((x) => [x.at, x.person, x.date, x.metric, x.value, x.last, x.n, x.promoted]) } : {}), ...rows };
   }
 
   /**
@@ -289,7 +311,7 @@ export class StoreDump {
    * pages run in (at, seq) order, so a row written between two of them (its `at` after every row handed out) is in a
    * later page or not at all; a new epoch under it (a restore) throws (`epoch`: the run is tried again).
    */
-  *dumpText(page = DUMP_TEXT_PAGE): Generator<string> {
+  *dumpText(page = DUMP_TEXT_PAGE, seen?: Partial<Record<string, number>>): Generator<string> {
     const rev = this.b.rev();
     const sql = this.b.io.sql;
     // (the audit by seq, as uploadRows: a load's rows may come in after newer ones)
@@ -300,6 +322,7 @@ export class StoreDump {
           ? sql.exec<T & { seq: number; at: string }>(`SELECT seq, ${cols} FROM ${tab} WHERE seq > ? ORDER BY seq LIMIT ?`, seq, page)
           : sql.exec<T & { seq: number; at: string }>(`SELECT seq, ${cols} FROM ${tab} WHERE at >= ? AND (at > ? OR seq > ?) ORDER BY at, seq LIMIT ?`, at, at, seq, page)).toArray();
         if (!rs.length) return;
+        if (seen) seen[tab] = (seen[tab] ?? 0) + rs.length;
         yield sep + rs.map((r) => JSON.stringify(row(r))).join(',');
         sep = ',';
         ({ at, seq } = rs[rs.length - 1]);
@@ -314,28 +337,26 @@ export class StoreDump {
     yield* table<EventCols>('events', EVENT_COLS, eventRow);
     yield '],"uploads":[';
     yield* table<{ at: string; person: string; status: string; bytes: number; notes: string }>('uploads', 'at, person, status, bytes, notes', (r) => [r.at, r.person, r.status, r.bytes, r.notes], true);
-    const sh = this.share.dumpRows();
-    yield `],"held":${JSON.stringify(this.heldDump().held ?? [])},"share":${JSON.stringify(sh.share)},"share_visit":${JSON.stringify(sh.share_visit)},"places":[`;
-    // (~3,400 places, ~1.5 MB: a page of rows at a time)
-    const pl = this.places.dumpRows();
-    for (let i = 0; i < pl.length; i += page) yield (i ? ',' : '') + pl.slice(i, i + page).map((r) => JSON.stringify(r)).join(',');
-    yield '],"img":[';
-    // (the pictures a few at a time: ~87 kB each as base64)
-    for (let after = '', sep = ''; ;) {
-      const rs = imgRows(sql, after, IMG_DUMP_PAGE);
-      if (rs.length) yield sep + rs.map((r) => JSON.stringify(r)).join(',');
-      sep = ',';
-      if (rs.length < IMG_DUMP_PAGE) break;
-      after = String(rs[rs.length - 1][2]);
+    // the rest in DUMP_TABLES' order, `held` always (`[]`: none); the places (~3,400, ~1.5 MB) a page of rows at a time,
+    // the pictures a few at a time (~87 kB each as base64)
+    const side: Partial<Record<DumpTable, unknown[][]>> = this.sideRows();
+    for (const k of DUMP_TABLES.slice(DUMP_TABLES.indexOf('uploads') + 1)) {
+      yield `],"${k}":[`;
+      if (k === 'img') {
+        for (let after = '', sep = ''; ;) {
+          const rs = imgRows(sql, after, IMG_DUMP_PAGE);
+          if (rs.length) yield sep + rs.map((r) => JSON.stringify(r)).join(',');
+          sep = ',';
+          if (rs.length < IMG_DUMP_PAGE) break;
+          after = String(rs[rs.length - 1][2]);
+        }
+        continue;
+      }
+      const rs = side[k] ?? [];
+      for (let i = 0; i < rs.length; i += page) yield (i ? ',' : '') + rs.slice(i, i + page).map((r) => JSON.stringify(r)).join(',');
     }
-    yield `],"ledger":${JSON.stringify(this.ledger.rows())},"ledger_log":${JSON.stringify(this.ledger.logRows())},"fin_log":${JSON.stringify(this.fin.dumpRows())}}}\n`;
+    yield ']}}\n';
     if (this.b.rev() !== rev) throw Object.assign(new Error('a new epoch under the dump'), { name: 'epoch' });
-  }
-
-  /** The held values as the dump carries them (only when there are some: a dump from before them reads the same). */
-  heldDump(): { held?: unknown[][] } {
-    const h = this.b.heldRows();
-    return h.length ? { held: h.map((x) => [x.at, x.person, x.date, x.metric, x.value, x.last, x.n, x.promoted]) } : {};
   }
 
   /** The admin's `dump {limit?, after?, all?}`: a page of the dump (`limit` rows, SNAPSHOT_PAGE_MAX by default: the
@@ -350,6 +371,7 @@ export class StoreDump {
     const limit = o.limit === undefined ? SNAPSHOT_PAGE_MAX : o.limit;
     if (after === undefined || !isPageSize(limit)) return fail('bad_request');
     const p = rowsPage(this.b.io.sql, '', after, limit);
-    return { ok: true, ...(after ? {} : finHead), rows: { ...p.rows, uploads: after ? [] : this.b.uploadRows(), ...(after ? { share: [], share_visit: [], places: [], ledger: [], ledger_log: [], fin_log: [] } : { ...this.heldDump(), ...this.share.dumpRows(), places: this.places.dumpRows(), ledger: this.ledger.rows(), ledger_log: this.ledger.logRows(), fin_log: this.fin.dumpRows() }) }, ...(p.next ? { next: p.next } : {}) };
+    const side = after ? (Object.fromEntries(SIDE_TABLES.map((k) => [k, []])) as unknown as Omit<SideRows, 'held'>) : this.sideRows();
+    return { ok: true, ...(after ? {} : finHead), rows: { ...p.rows, uploads: after ? [] : this.b.uploadRows(), ...side }, ...(p.next ? { next: p.next } : {}) };
   }
 }

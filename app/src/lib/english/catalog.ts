@@ -1,12 +1,12 @@
 // English Study's library index (docs/english.md "Data"): what home, the library and ⚙ need of every clip, without its
 // bank. The build makes it from clips/index.ts's CLIPS (vite.config.ts english-data: the module
-// `clips/index.ts?english-index`, in the sheet's chunk) and writes each bank as a file of its own, fetched when a
-// lesson opens (data.ts). Pure.
+// `clips/index.ts?english-index`) and writes each bank as a file of its own (fetched by data.ts). Pure.
 import { drawSize } from './draw.ts';
 import { fnv1a } from '#lib/random.ts';
 import { clipHash, fnv, scenesHash, transcriptHash } from './hash.ts';
 import { keyWordsOf, splitUse, wordsOf } from './phrases.ts';
 import type { Band, Bank, CatchLine, Clip, Question, ScenesFile, TranscriptLine } from './types.ts';
+import { SHOW_NAMES } from './names.ts';
 
 /** The show, short (a row's sub line, a chip). */
 export type Show = 'Friends' | 'The Office' | 'Parks' | 'iCarly';
@@ -60,7 +60,7 @@ export const withCatch = (m: ClipMeta, lines: readonly CatchLine[] | undefined):
 export const bankPath = (m: Pick<ClipMeta, 'id' | 'v' | 'sv' | 'tv' | 'cv'>): string => `english/c/${m.id}.${m.v}${m.sv ?? ''}${m.tv ?? ''}${m.cv ?? ''}.json`;
 
 /** What a retired question keeps in its bank file: この動画のセリフと解説's line and notes (phrases.ts momentsOf), its id and
- *  `retired` (a saved ☆ on it let go: PhraseReview). Nothing else reads one: a draw, the plan and the deck skip them, a
+ *  `retired` (HistoryPlay shows such a question's phrase only). Nothing else reads one: a draw, the plan and the deck skip them, a
  *  flag is only on a drawn one and a saved place is dropped with its clip's version. */
 const RETIRED_KEEPS = ['id', 'retired', 'seg', 'line', 'said', 'mean', 'use'] as const;
 
@@ -83,9 +83,6 @@ const DECK_WORDS = 8;
 /** A card's segment at most, s. */
 const DECK_SEG = 15;
 /** The shows' characters: a `use` naming one isn't portable (our own example names, Ken or Tanaka, are). */
-const CHARACTERS = new Set(('Rachel Ross Monica Chandler Joey Phoebe Gunther Janice Emma Ben Carol Susan Mike Michael Dwight Jim Pam ' +
-  'Ryan Andy Angela Kevin Oscar Stanley Phyllis Creed Meredith Kelly Toby Erin Darryl Jan Holly Gabe Leslie Ron Ann April Tom Chris ' +
-  'Jerry Donna Craig Garry Carly Sam Freddie Spencer Gibby Lewbert').split(' '));
 const SKIPPED = new Set(['gist', 'humor', 'who', 'predict']);
 /** Words too common to tie a phrase to its line alone (unless they're all the line's key words: "*So* what…"). */
 const COMMON = new Set(('i you he she it its we they me him her us them my your his our their of to in on at for with from by and or ' +
@@ -98,7 +95,7 @@ export function inDeck(q: Question): boolean {
   if (q.retired || q.level !== 'B1' || SKIPPED.has(q.skill) || !q.line || !q.use || q.seg[1] - q.seg[0] > DECK_SEG) return false;
   const { en, ja } = splitUse(q.use);
   const words = wordsOf(en);
-  if (!ja || words.length > DECK_WORDS || en.split(/\s+/).some((w) => CHARACTERS.has(w.replace(/[^A-Za-z]/g, '')))) return false;
+  if (!ja || words.length > DECK_WORDS || en.split(/\s+/).some((w) => SHOW_NAMES.has(w.replace(/[^A-Za-z]/g, '')))) return false;
   const keys = keyWordsOf(q.line), shared = words.filter((w) => keys.has(w));
   return shared.some((w) => !COMMON.has(w)) || (shared.length > 0 && [...keys].every((k) => words.includes(k)));
 }

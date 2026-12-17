@@ -3,7 +3,7 @@
 // new layout live; a stroke paints tiles and undo takes it back; the guest is shown the door. The plan is a canvas,
 // so the spec finds things through window.__editor (where a tile or a world point is on screen). The 3D preview is off
 // (`preview=0`): CI's headless Chromium draws WebGL in software, a frame every few seconds, and it starves the page.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { dragTile } from './editor.ts';
 import { islandUp, loaded3d, w3 } from './island.ts';
 
@@ -15,7 +15,7 @@ type E = {
   layout(): { objects: Map<string, { x: number; z: number; f: number }>; codes: Uint8Array; kind(c: number, r: number): string };
   issues(): { level: string; code: string }[];
 };
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 
 async function openEditor(page: Page, q = '') {
   await page.goto(`editor/?demo&preview=0&date=${DATE}${q}`);
@@ -78,6 +78,32 @@ test('paint a stroke of sand, take it back with ⌘Z; R turns a bench; Delete ne
   expect(await objAt(page, 'goal-A')).not.toBeNull();
 });
 
+// (the plan drew in full on every pointer move: a fresh hover each, the hottest path of the phone's editor)
+test('the pointer moving within one tile draws the plan no more; onto the next tile, once', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: '塗る' }).click();
+  const [x, y] = await page.evaluate(() => (window as unknown as { __editor: E }).__editor.tileScreen(6, 14));
+  const [nx] = await page.evaluate(() => (window as unknown as { __editor: E }).__editor.tileScreen(7, 14));
+  await page.mouse.move(x, y);
+  // the plan's draws: its clears (plan.ts draw starts with one)
+  await page.evaluate(() => {
+    const w = window as unknown as { __planDraws: number };
+    w.__planDraws = 0;
+    const clear = CanvasRenderingContext2D.prototype.clearRect;
+    CanvasRenderingContext2D.prototype.clearRect = function (...a) {
+      if (this.canvas.closest('[data-editor]')) w.__planDraws++;
+      return clear.apply(this, a);
+    };
+  });
+  // (a move's draw is its effect's, run before the next task: read after the move)
+  const draws = () => page.evaluate(() => (window as unknown as { __planDraws: number }).__planDraws);
+  expect(await draws()).toBe(0);
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x + (i % 3) - 1, y + (i % 2));
+  expect(await draws()).toBe(0);
+  await page.mouse.move(nx, y);
+  expect(await draws()).toBe(1);
+});
+
 test('place from the palette; the check shows a tree in the river', async ({ page }) => {
   await openEditor(page);
   await page.locator('[data-kind="oak"]').click();
@@ -120,7 +146,7 @@ test('the side panels in Japanese: the check, its badge, my home; the palette’
 
 // the user, 2026-11-09: anyone may reset the island (the guest too), once 「リセット」 is typed
 for (const as of ['A', 'G'] as const)
-  test(`the reset (${as}): blocked till 「リセット」 is typed, やめる and Esc keep the layout, リセットする resets it`, async ({ page }) => {
+  test(`the reset (${as}): blocked till 「リセット」 is typed, キャンセル and Esc keep the layout, リセット resets it`, async ({ page }) => {
     await openEditor(page, `&as=${as}`);
     const size = () => page.evaluate(() => (window as unknown as { __editor: E }).__editor.layout().objects.size);
     const before = await size();
@@ -131,9 +157,13 @@ for (const as of ['A', 'G'] as const)
     await expect.poll(size).toBe(before + 1);
     await page.keyboard.press('Escape');
     const ask = page.locator('[data-reset-ask]'), yes = page.locator('[data-confirm-reset]'), word = page.locator('[data-reset-word]');
-    // やめる is the default (focused); リセットする is off till the word is typed whole
+    // a ConfirmSheet: the question its title, no ✕, キャンセル the default (focused); リセット off till the word is typed whole
     await page.locator('[data-reset]').click();
     await expect(ask).toContainText('置いたものはすべて元に戻ります');
+    const dlg = page.locator('dialog[open]', { has: ask });
+    await expect(dlg.locator('.navbar h2')).toHaveText('島を最初の状態に戻しますか？');
+    await expect(dlg.locator('[data-nav-close]')).toHaveCount(0);
+    await expect(page.locator('[data-reset-cancel]')).toHaveText('キャンセル');
     await expect(page.locator('[data-reset-cancel]')).toBeFocused();
     await expect(yes).toBeDisabled();
     await word.fill('リセ');
@@ -142,7 +172,7 @@ for (const as of ['A', 'G'] as const)
     await expect(ask).toBeVisible();
     await word.fill('リセット');
     await expect(yes).toBeEnabled();
-    // やめる: nothing sent, the oak still there
+    // キャンセル: nothing sent, the oak still there
     await page.locator('[data-reset-cancel]').click();
     await expect(ask).toBeHidden();
     expect(await size()).toBe(before + 1);
@@ -152,7 +182,7 @@ for (const as of ['A', 'G'] as const)
     await page.keyboard.press('Escape');
     await expect(ask).toBeHidden();
     expect(await size()).toBe(before + 1);
-    // typed, リセットする: the default island again
+    // typed, リセット: the default island again
     await page.locator('[data-reset]').click();
     await word.fill('リセット');
     await yes.click();

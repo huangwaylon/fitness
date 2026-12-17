@@ -11,9 +11,6 @@ import { formatNum, t } from '#lib/i18n/index.ts';
 import { bareLabel } from './portions.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 
-/** The summary's くわしく open or not, kept for the session (whose day: health/whose.svelte.ts). */
-export const foodLast: { more: boolean } = { more: false };
-
 /** A search's catalog still coming: the lazy datasets (the products, the chain menus) not yet asked for and in for
  *  this search (`settled`: FoodSearch's wantMore done), or one being fetched again (`pending`: db.pending). */
 export const searchComing = (settled: boolean, pending: boolean): boolean => !settled || pending;
@@ -295,7 +292,7 @@ export function kaloriPage(it: Pick<Item, 'id' | 'shop'>): string | null {
   return n && it.shop ? `https://kalori.jp/ja/shops/${encodeURIComponent(it.shop)}/products/${n}/` : null;
 }
 
-/** The chips under the search's field (FoodSearch): at most 6 while typing, the shops of the results (shopsFor) when
+/** The chips under the search's field (FoodSearch): at most 6 while typing, the shops of the results (findFoods' `shops`) when
  *  two or more hold some and none is named. */
 const SHOP_CHIPS = 6;
 export const shopChips = <S,>(shops: readonly S[]): S[] => (shops.length >= 2 ? shops.slice(0, SHOP_CHIPS) : []);

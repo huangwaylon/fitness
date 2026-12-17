@@ -6,18 +6,18 @@
 // Shots under SHOTS=<dir>.
 import { readFileSync } from 'node:fs';
 import { expect, test } from './fixtures.ts';
-import { balance, cell, DESK, editor, openDesk, row, SEEDED, seeded, shot, table, toast } from './moneyDesk.ts';
+import { balance, CATS, cell, DESK, editor, openDesk, row, SEEDED, seeded, shot, table, toast } from './moneyDesk.ts';
 import { KEY_OF } from './relay.ts';
 
 test.use(DESK);
 
 test('a cell edited in place: Enter saves it to the record, Tab saves and moves right, Esc drops an edit, the totals follow', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
   await shot(page, 'desk-table');
   // one count of rows, the table's (the status line never a second one beside it)
-  await expect(page.locator('[data-desk-totals]')).toContainText(`${SEEDED}件`);
-  await expect(page.locator('footer.status')).not.toContainText('件');
+  await expect(page.locator('[data-desk-totals]')).toContainText(`${SEEDED} rows`);
+  await expect(page.locator('footer.status')).not.toContainText('rows');
   const before = Number(await page.locator('[data-total-spend]').getAttribute('data-total-spend'));
 
   await cell(page, 'e2e-35', 'amt').dblclick();
@@ -27,18 +27,42 @@ test('a cell edited in place: Enter saves it to the record, Tab saves and moves 
   await expect.poll(() => rec.sent.filter((s) => s.type === 'fin_e' && s.data.id === 'e2e-35').map((s) => [s.data.amt, s.ok])).toEqual([[4500, true]]);
   await expect(page.locator('[data-total-spend]')).toHaveAttribute('data-total-spend', String(before - seeded(35).amt + 4500));
 
-  // Tab: the memo saved, the cursor on the category (as Sheets); Enter opens its select, Enter saves it (未分類 among
-  // its options)
+  // Tab: the memo saved, the cursor on the category (as Sheets); Enter opens its picker (Settings' categories, 未分類
+  // first), ↓ moves (past the last, back to the first), Enter takes the marked one
   await cell(page, 'e2e-35', 'desc').dblclick();
   await editor(page).fill('  夕飯  ');
   await editor(page).press('Tab');
   await expect(cell(page, 'e2e-35', 'cat')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(cell(page, 'e2e-35', 'cat').locator('select[data-desk-edit]')).toBeFocused();
-  await editor(page).selectOption({ label: '未分類' });
-  await editor(page).press('Enter');
+  const picker = cell(page, 'e2e-35', 'cat').locator('input[role="combobox"][data-desk-edit]');
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveAttribute('aria-expanded', 'true');
+  const options = page.locator('[data-cat-list]:visible [role="option"]');
+  await expect(options).toHaveText(['Uncategorized', ...CATS]);
+  await expect(page.locator('[data-cat-list]:visible [aria-selected="true"]')).toHaveText('Other');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-cat-list]:visible [aria-selected="true"]')).toHaveText('Uncategorized');
+  await page.keyboard.press('Enter');
   await expect(editor(page)).toHaveCount(0);
   await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-35').map((s) => [s.data.desc, s.data.cat, s.ok]).slice(1)).toEqual([['夕飯', 'Other', true], ['夕飯', '', true]]);
+  // typed: the list filtered as it's typed, Enter the first; a category Settings lacks refused, said at the cell, Esc
+  // drops it (nothing sent)
+  await cell(page, 'e2e-35', 'cat').click();
+  await page.keyboard.type('din');
+  await expect(options).toHaveText(['Dining']);
+  await page.keyboard.press('Enter');
+  await expect(cell(page, 'e2e-35', 'cat')).toHaveText('Dining');
+  const sentN = rec.sent.length;
+  await cell(page, 'e2e-35', 'cat').click();
+  await page.keyboard.type('Shopping');
+  await expect(options).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveText('Not a category in Settings: Shopping');
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(editor(page)).toHaveCount(0);
+  await expect(cell(page, 'e2e-35', 'cat')).toHaveText('Dining');
+  expect(rec.sent.slice(sentN)).toEqual([]);
 
   // the payer's select; a full-width share (a Japanese keyboard's) read as its digits
   await cell(page, 'e2e-35', 'payer').dblclick();
@@ -49,7 +73,7 @@ test('a cell edited in place: Enter saves it to the record, Tab saves and moves 
   await editor(page).fill('２５');
   await editor(page).press('Enter');
   await expect(cell(page, 'e2e-35', 'ps')).toHaveText('25 : 75');
-  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-35').map((s) => [s.data.payer, s.data.ps, s.ok]).slice(3)).toEqual([['B', 7000, true], ['B', 7500, true]]);
+  await expect.poll(() => rec.sent.filter((s) => s.data.id === 'e2e-35').map((s) => [s.data.payer, s.data.ps, s.ok]).slice(4)).toEqual([['B', 7000, true], ['B', 2500, true]]); // (payer : other: 25 the new payer's own)
 
   // Esc: nothing sent
   const n = rec.sent.length;
@@ -62,7 +86,7 @@ test('a cell edited in place: Enter saves it to the record, Tab saves and moves 
 });
 
 test('a refused cell value keeps its editor: the text as typed, aria-invalid, the reason at the cell; Esc reverts', async ({ page, context }) => {
-  const rec = await openDesk(page, context);
+  const rec = await openDesk(page, context, { edit: true });
   const amt = cell(page, 'e2e-35', 'amt');
   const was = await amt.textContent();
   await amt.dblclick();
@@ -72,7 +96,7 @@ test('a refused cell value keeps its editor: the text as typed, aria-invalid, th
     await input.press('Enter');
     await expect(input).toHaveValue(bad);
     await expect(input).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.locator('[data-desk-cell-error]')).toHaveText('金額は1円〜1億円で');
+    await expect(page.locator('[data-desk-cell-error]')).toHaveText('Amount: ¥1 to ¥100,000,000');
   }
   await expect(toast(page)).toHaveCount(0);
   await shot(page, 'desk-bad-edit');
@@ -86,13 +110,13 @@ test('a refused cell value keeps its editor: the text as typed, aria-invalid, th
   await cell(page, 'e2e-35', 'ps').dblclick();
   await editor(page).fill('101');
   await editor(page).press('Enter');
-  await expect(page.locator('[data-desk-cell-error]')).toHaveText('分担は0〜100で');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveText('Split: the payer’s share, 0 to 100');
   await editor(page).press('Escape');
   await cell(page, 'e2e-35', 'd').dblclick();
   await editor(page).fill('');
   await editor(page).press('Enter');
   await expect(editor(page)).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.locator('[data-desk-cell-error]')).toHaveText('日付は YYYY-MM-DD で');
+  await expect(page.locator('[data-desk-cell-error]')).toHaveText('Date as YYYY-MM-DD');
   await editor(page).press('Escape');
   await expect(editor(page)).toHaveCount(0);
   // a settlement's share isn't a cell to edit
@@ -115,16 +139,19 @@ test('the filters and the sort: each narrows the table, all kept in the URL; a r
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   await expect.poll(() => new URL(page.url()).search).toBe('?sort=amt.asc');
   // 未分類: the settlement alone; a month range; the deleted shown too
-  await page.locator('[data-f="cat"]').selectOption({ label: '未分類' });
+  await page.locator('[data-f="cat"]').selectOption({ label: 'Uncategorized' });
   await expect(table(page)).toHaveAttribute('data-rows', '1');
   await expect(row(page, 'e2e-settle')).toBeVisible();
-  await page.locator('[data-f="cat"]').selectOption({ label: 'すべて' });
+  await page.locator('[data-f="cat"]').selectOption({ label: 'All categories' });
   await page.locator('[data-f="from"]').selectOption('2026-10');
   await page.locator('[data-f="to"]').selectOption('2026-10');
   await expect(table(page)).toHaveAttribute('data-rows', '13'); // 12 entries and the settlement
+  // (the Status column only while the deleted are shown)
+  await expect(table(page).locator('[data-sort="del"]')).toHaveCount(0);
   await page.locator('[data-f="del"]').check();
   await expect(table(page)).toHaveAttribute('data-rows', '14');
   await expect(row(page, 'e2e-gone')).toHaveClass(/gone/);
+  await expect(row(page, 'e2e-gone').locator('[data-col="del"]')).toHaveText('Deleted');
   // the search: half-width katakana finds カフェ (Oct: entries 17 and the hidden none)
   await page.locator('[data-f="q"]').fill('ｶﾌｪ');
   await expect(table(page)).toHaveAttribute('data-rows', '1');
@@ -144,7 +171,7 @@ test('the filters and the sort: each narrows the table, all kept in the URL; a r
 });
 
 test('the keys: "/" searches, Esc clears then leaves it; the arrows and Enter edit; ⌘A selects the view, Esc lets go', async ({ page, context }) => {
-  await openDesk(page, context);
+  await openDesk(page, context, { edit: true });
   await page.locator('body').press('/');
   await expect(page.locator('[data-f="q"]')).toBeFocused();
   await page.keyboard.type('映画');
@@ -182,14 +209,19 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
   await expect(menu).not.toHaveAttribute('open', '');
   await expect(page.locator('[data-desk-export]')).toBeFocused();
   await page.locator('[data-desk-export]').click();
-  await page.locator('[data-desk-filters]').click({ position: { x: 600, y: 4 } });
+  await page.locator('[data-desk-table]').click({ position: { x: 600, y: 200 } });
   await expect(menu).not.toHaveAttribute('open', '');
-  // このパソコン's the same
+  // この端末's the same; its 忘れる asks in the glossary's words (キー, この端末), the island's sign-in said to stay
   const key = page.locator('details.menu:has([data-desk-key])');
+  await expect(page.locator('[data-desk-key]')).toHaveText('Key on this computer');
   await page.locator('[data-desk-key]').click();
   await expect(key).toHaveAttribute('open', '');
-  await page.keyboard.press('Escape');
-  await expect(key).not.toHaveAttribute('open', '');
+  await page.locator('[data-desk-forget]').click();
+  await expect(page.locator('[data-desk-forget-ask]')).toHaveText(/^This removes the Money key.*The island in this browser stays signed in\.$/);
+  await expect(key).not.toHaveAttribute('open', ''); // (the menu closed for the question)
+  await page.keyboard.press('Escape'); // (Esc is キャンセル: nothing went)
+  await expect(page.locator('[data-desk-forget-ask]')).toHaveCount(0);
+  await expect(table(page)).toBeVisible();
   await page.locator('[data-desk-export]').click();
   await page.locator('[data-desk-add]').click();
   await expect(menu).not.toHaveAttribute('open', '');
@@ -197,8 +229,12 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
   const form = page.locator('[data-desk-form="x"]');
   await expect(form).toBeVisible();
   await page.locator('[data-f-save]').click();
-  await expect(page.locator('[data-f-error="amt"]')).toHaveText('1250のように金額を入力してください。');
+  await expect(page.locator('[data-f-error="amt"]')).toHaveText('Enter an amount, like 1250.');
   await expect(page.locator('[data-f-amt]')).toBeFocused();
+  // past ¥100,000,000: the bound, not the example
+  await page.locator('[data-f-amt]').fill('200000000');
+  await page.locator('[data-f-save]').click();
+  await expect(page.locator('[data-f-error="amt"]')).toHaveText('Enter an amount up to ¥100,000,000.');
   await page.locator('[data-f-amt]').fill('1200');
   await expect(page.locator('[data-f-error="amt"]')).toHaveCount(0);
   await page.locator('[data-f-date]').fill('');
@@ -227,14 +263,14 @@ test('書き出す’s menu closes on Esc, a click outside and when a dialog ope
 
 test('the desk’s words are the phone’s, and one yen sign throughout', async ({ page, context }) => {
   await openDesk(page, context);
-  await expect(page.locator('[data-sort="desc"]')).toHaveText('メモ');
+  await expect(page.locator('[data-sort="desc"]')).toHaveText('Memo');
   await expect(cell(page, 'e2e-35', 'amt')).toHaveText(/^¥[\d,]+$/);
   await expect(page.locator('[data-desk-totals] .bal')).toHaveText(/^[+−]?¥[\d,]+$/);
-  await page.locator('[data-tab="recur"]').click();
-  await expect(page.locator('[data-recur-new]')).toHaveText('＋ 定期の支出を追加');
-  await expect(page.locator('[data-desk-recur]')).toContainText('✓ 記録ずみ');
-  await page.locator('[data-tab="cfg"]').click();
-  await expect(page.locator('[data-desk-config] h2')).toHaveText(['カテゴリー', /^既定の分担/, 'よく使うメモ', /^アクセントカラー/]);
+  await page.locator('[data-tab="recurring"]').click();
+  await expect(page.locator('[data-recur-new]')).toHaveText('+ Add a recurring cost');
+  await expect(page.locator('[data-desk-recur]')).toContainText('✓ recorded');
+  await page.locator('[data-tab="settings"]').click();
+  await expect(page.locator('[data-desk-config] h2')).toHaveText(['Categories', /^Default split/, 'Frequent memos', /^Accent/, /^Import rules/]);
 });
 
 test('export: the CSV, the copy for Sheets and the XLSX hold the rows in view, quotes, commas and formulas kept as text', async ({ page, context }) => {
@@ -244,19 +280,19 @@ test('export: the CSV, the copy for Sheets and the XLSX hold the rows in view, q
   await openDesk(page, context, { rows: SEEDED + 1, more: (rec) => void rec.event('A', 'fin_e', { id: 'e2e-odd', k: 'x', d: '2026-11-03', amt: 1200, payer: 'A', ps: 5000, desc: '＝1+1, "ok"', cat: 'Other' }) });
   await page.locator('[data-f="q"]').fill('"ok"');
   await expect(table(page)).toHaveAttribute('data-rows', '1');
-  const head = '日付,メモ,カテゴリー,支払った人,分担A(%),分担B(%),金額,種別,状態,残高(A側),ID';
+  const head = 'Date,Memo,Category,Paid by,Share A (%),Share B (%),Amount,Type,Status,Balance (A side),ID,Bank line';
   await page.locator('[data-desk-export]').click();
-  await expect(page.locator('[data-export="csv"]')).toHaveText('CSV（1件）');
+  await expect(page.locator('[data-export="csv"]')).toHaveText('CSV (1 row)');
   const [csv] = await Promise.all([page.waitForEvent('download'), page.locator('[data-export="csv"]').click()]);
   expect(csv.suggestedFilename()).toBe('okane-2026-11-04.csv');
   const lines = readFileSync((await csv.path())!, 'utf8').split('\r\n');
-  expect(lines).toEqual([`﻿${head}`, expect.stringMatching(/^2026-11-03,"'＝1\+1, ""ok""",Other,ウェイ,50,50,1200,支出,,-?\d+,e2e-odd$/), '']);
+  expect(lines).toEqual([`﻿${head}`, expect.stringMatching(/^2026-11-03,"'＝1\+1, ""ok""",Other,ウェイ,50,50,1200,Expense,,-?\d+,e2e-odd,$/), '']);
 
   await page.locator('[data-desk-export]').click();
   await page.locator('[data-export="tsv"]').click();
-  await expect(toast(page)).toContainText('1件をコピーしました');
+  await expect(toast(page)).toContainText('Copied 1 row');
   const tsv = await page.evaluate(() => (window as unknown as { tsv: string }).tsv);
-  expect(tsv.split('\n')).toEqual([head.replaceAll(',', '\t'), expect.stringMatching(/^2026-11-03\t'＝1\+1, "ok"\tOther\tウェイ\t50\t50\t1200\t支出\t\t-?\d+\te2e-odd$/)]);
+  expect(tsv.split('\n')).toEqual([head.replaceAll(',', '\t'), expect.stringMatching(/^2026-11-03\t'＝1\+1, "ok"\tOther\tウェイ\t50\t50\t1200\tExpense\t\t-?\d+\te2e-odd\t$/)]);
 
   // a month range names the file; the settlements only
   await page.locator('[data-f="q"]').fill('');
@@ -284,7 +320,7 @@ test('the guest: 「メンバー専用」, the money never asked for, no table t
   });
   const rec = await openDesk(page, context, { who: 'G' });
   await expect(page.locator('[data-desk-guest]')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'メンバー専用' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Members only' })).toBeVisible();
   await expect(table(page)).toHaveCount(0);
   await page.evaluate(() => {
     const dt = new DataTransfer();
@@ -296,14 +332,13 @@ test('the guest: 「メンバー専用」, the money never asked for, no table t
   expect(rec.sent).toEqual([]);
   await shot(page, 'desk-guest');
   // a member's code pairs this browser: the guest's key replaced only on a confirm
-  await page.getByRole('checkbox', { name: /このセッションだけ/ }).uncheck();
-  const said: string[] = [];
-  page.once('dialog', (d) => (said.push(d.message()), void d.accept()));
+  await page.getByRole('checkbox', { name: /This session only/ }).uncheck();
   await page.locator('[data-pair-code]').fill(rec.paircode('B'));
-  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
+  await expect(page.locator('[data-desk-replace-ask]')).toContainText('the guest\'s key');
+  await page.locator('[data-desk-replace-yes]').click();
   await expect(table(page)).toHaveAttribute('data-rows', String(SEEDED));
   await expect(page.locator('[data-desk]')).toHaveAttribute('data-me', 'B');
-  expect(said).toEqual([expect.stringContaining('ゲストのキー')]);
   expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me')])).toEqual([KEY_OF.B, '"B"']);
 });
 
@@ -311,9 +346,10 @@ test('精算: prefilled with who owes whom and how much, one save brings the bal
   const rec = await openDesk(page, context);
   const net = await balance(page);
   expect(net).toBeGreaterThan(0); // うめ owes ウェイ
-  await expect(page.locator('[data-desk-balance] strong')).toHaveText(`うめがウェイに ¥${net.toLocaleString('en-US')}`);
+  await expect(page.locator('[data-desk-balance]')).toHaveText(`うめ owes ウェイ ¥${net.toLocaleString('en-US')}`);
   await page.locator('[data-desk-settle]').click();
   await expect(page.locator('[data-f-amt]')).toHaveValue(String(net));
+  await expect(page.locator('[data-f-to]')).toHaveText('ウェイ'); // (From うめ → To ウェイ)
   await expect(page.locator('[data-f-payer]')).toHaveValue('B');
   await shot(page, 'desk-settle');
   await page.locator('[data-f-save]').click();
@@ -325,7 +361,64 @@ test('精算: prefilled with who owes whom and how much, one save brings the bal
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-f-amt]')).toHaveCount(0);
   await expect(page.locator('[data-desk-add]')).toBeFocused();
-  await expect(page.locator('[data-desk-balance] strong')).toHaveText('精算ずみ');
+  await expect(page.locator('[data-desk-balance]')).toHaveText('All settled up');
   await expect(page.locator('[data-desk-settle]')).toBeDisabled();
   await expect.poll(() => rec.sent.filter((s) => s.data.k === 's').map((s) => [s.data.amt, s.data.payer, s.data.ps, s.ok])).toEqual([[net, 'B', 0, true]]);
+});
+
+test('the column lines run straight down with an always-shown scrollbar: head, rows and totals share each edge', async ({ page, context }) => {
+  await openDesk(page, context);
+  await expect(page.locator('[data-desk="ready"]')).toBeVisible();
+  // a classic (space-taking) scrollbar, as Brave / Chrome show with a mouse or "always show scrollbars": the browser's
+  // setting gives every scroller the same width (the head's and foot's reserved gutter too), so it's set on all three;
+  // headless Chrome now draws overlay scrollbars by default (12-07: only .body given 15px broke this test, not the grid)
+  await page.addStyleTag({ content: ':is(.head, .body, .foot)::-webkit-scrollbar { width: 15px; } .body::-webkit-scrollbar-thumb { background: #999; }' });
+  const edges = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+  const head = await edges('.head .row:not(.letters) > *');
+  const body = await edges('.body .row[aria-rowindex="2"] > *');
+  const letters = await edges('.head .letters > *');
+  expect(head.length).toBeGreaterThan(5);
+  expect(body).toEqual(head);
+  expect(letters).toEqual(head);
+  expect((await edges('.foot > *')).at(-1)).toBe(head.at(-1));
+});
+
+test('Add expense: ✕ and Add, no Cancel; anything typed, Esc and ✕ ask first (Keep editing keeps it)', async ({ page, context }) => {
+  await openDesk(page, context);
+  await page.locator('[data-desk-add]').click();
+  const dlg = page.locator('dialog[open]:has([data-desk-form="x"])');
+  await expect(dlg.locator('[data-f-cancel]')).toHaveCount(0);
+  await expect(dlg.locator('[data-nav-close]')).toBeVisible();
+  // untouched: Esc closes at once
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+  await page.locator('[data-desk-add]').click();
+  await page.locator('[data-f-amt]').fill('1200');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-discard-ask]')).toBeVisible();
+  await page.locator('[data-discard-keep]').click();
+  await expect(page.locator('[data-f-amt]')).toHaveValue('1200');
+  await dlg.locator('[data-nav-close]').first().click();
+  await page.locator('[data-discard-yes]').click();
+  await expect(page.locator('[data-desk-form]')).toHaveCount(0);
+});
+
+test('Settings changed and not saved: another tab asks first (Keep editing stays, Discard goes)', async ({ page, context }) => {
+  await openDesk(page, context);
+  await page.locator('[data-tab="settings"]').click();
+  await page.locator('[data-cfg-cat]').fill('ペット');
+  await page.locator('[data-cfg-cat]').press('Enter');
+  await page.locator('[data-tab="history"]').click();
+  await expect(page.locator('dialog[open]')).toHaveAttribute('aria-label', 'Discard your Settings changes?');
+  await page.locator('[data-desk-leave-no]').click();
+  await expect(page.locator('[data-tab="settings"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-desk-config]')).toContainText('ペット');
+  await page.locator('[data-tab="history"]').click();
+  await page.locator('[data-desk-leave-yes]').click();
+  await expect(page.locator('[data-tab="history"]')).toHaveAttribute('aria-pressed', 'true');
+  // back: the record's settings, nothing kept of the draft
+  await page.locator('[data-tab="settings"]').click();
+  await expect(page.locator('[data-desk-config]')).not.toContainText('ペット');
+  await page.locator('[data-tab="entries"]').click();
+  await expect(page.locator('[data-tab="entries"]')).toHaveAttribute('aria-pressed', 'true');
 });

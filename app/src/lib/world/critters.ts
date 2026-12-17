@@ -287,8 +287,9 @@ const inHoursOf = (c: Seasonal, hour: number) => inHours(c.hours, hour) || (!!c.
 /** Whether the weather lets it out (Seasonal `weather`). */
 function weatherLets(c: Seasonal, sky: Sky): boolean {
   // cloudy is a fine day's for the critters (NH)
+  // (heavy snow is snow: weather.ts isRain, isSnow, inlined so the critters' chunk stays apart from the weather's)
   const rain = sky === 'rain' || sky === 'heavy';
-  return c.weather === 'dry' ? !rain : c.weather === 'rain' ? rain : c.weather === 'wet' ? rain || sky === 'snow' : true;
+  return c.weather === 'dry' ? !rain : c.weather === 'rain' ? rain : c.weather === 'wet' ? rain || sky === 'snow' || sky === 'heavy-snow' : true;
 }
 /** Its odds at (month, hour, sky): 0 outside its hours or its weather (or its months, for one `only` in them), else
  *  its weight, ×IN_SEASON in its months. */

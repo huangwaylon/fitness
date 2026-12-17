@@ -12,7 +12,7 @@ import { testModeAsked } from './testMode.ts';
 export const PREVIEW_EVENTS = ['birthday-B', 'bunny-day', 'cherry', 'fireworks', 'birthday-A', 'wedding', 'halloween', 'maple', 'turkey-day', 'toy-day', 'shower'] as const;
 type PreviewEvent = (typeof PREVIEW_EVENTS)[number];
 /** The setting's weathers (the dev param has world/weather.ts FORCED's whole list). */
-export const PREVIEW_WEATHER = ['clear', 'rain', 'snow'] as const;
+export const PREVIEW_WEATHER = ['clear', 'rain', 'snow', 'heavy-snow'] as const;
 export const TODS: readonly TimeOfDay[] = ['dawn', 'day', 'dusk', 'night'];
 
 export interface Choice {

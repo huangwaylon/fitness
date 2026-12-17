@@ -1,7 +1,8 @@
 // The 3D island's things registry (things3.ts): registered by id, read by mirror (mirror3.ts), in view by the
 // camera's anchor rule (World.place).
 import { describe, expect, it, vi } from 'vitest';
-import { World, type Proj3 } from '../island/camera.svelte.ts';
+import { World } from '../island/camera.svelte.ts';
+import type { Proj3 } from './types.ts';
 import { eachV3, model3, models3 } from './mirror3.ts';
 import { figure, thing, things3 } from './things3.ts';
 import type { At } from './engine.ts';

@@ -35,7 +35,7 @@ const relay = vi.hoisted(() => {
 });
 vi.mock('#lib/sync/live.ts', () => ({ LIVE_URL: 'wss://relay.example/room', liveRelay: () => relay.live }));
 vi.mock('./world.svelte.ts', () => ({ world: { attach() {} } }));
-const { LiveBackend } = await import('./live.ts');
+const { LiveBackend, finRefused } = await import('./live.ts');
 
 class Mem implements KV {
   m = new Map<string, string>();
@@ -54,6 +54,10 @@ let snaps = 0, failing = 0;
 let keepalive: boolean[] = [];
 /** The record refuses every event. */
 let refuse = false;
+/** The refusal's detail (the record's rule). */
+let refuseDetail: string | undefined;
+/** A request for events (not a keepalive) held till this settles: one in flight. */
+let stall: Promise<void> | null = null;
 /** The page's and the document's listeners. */
 let on: Record<string, () => void> = {};
 const doc = { visibilityState: 'visible', addEventListener: (t: string, f: () => void) => void (on[`doc:${t}`] = f) };
@@ -63,6 +67,8 @@ beforeEach(() => {
   on = {};
   keepalive = [];
   refuse = false;
+  refuseDetail = undefined;
+  stall = null;
   toasts.dismiss();
   vi.stubGlobal('addEventListener', (t: string, f: () => void) => void (on[t] = f));
   vi.stubGlobal('document', doc);
@@ -82,7 +88,8 @@ beforeEach(() => {
       if (b.action === 'events') {
         sends++;
         keepalive.push(!!init?.keepalive);
-        if (refuse) return new Response(JSON.stringify({ ok: true, results: b.events.map((e: { id: string }) => ({ id: e.id, ok: false, error: 'bad_request' })) }));
+        if (stall && !init?.keepalive) await stall;
+        if (refuse) return new Response(JSON.stringify({ ok: true, results: b.events.map((e: { id: string }) => ({ id: e.id, ok: false, error: 'bad_request', ...(refuseDetail ? { detail: refuseDetail } : {}) })) }));
         // (each with its row's `at`: no re-read after the ack, whose own retryNow would hide the test's)
         return new Response(JSON.stringify({ ok: true, results: b.events.map((e: { id: string }) => ({ id: e.id, ok: true, at: '2026-11-05T03:00:01.000Z' })) }));
       }
@@ -194,6 +201,51 @@ describe('the write queue when the app comes back', () => {
     on.pagehide();
     await settle();
     expect(sends).toBe(1);
+  });
+
+  it('hidden while a send is in flight (iOS may cut it as the page sleeps): what it carries goes again, keepalive; acked once', async () => {
+    const b = new LiveBackend(host());
+    const opening = b.refresh({});
+    await vi.advanceTimersByTimeAsync(2100);
+    await opening;
+    let go = () => {};
+    stall = new Promise<void>((ok) => (go = ok));
+    b.sendMany([{ type: 'pref', data: { key: 'moveGoal', value: 450 } }]);
+    await settle();
+    expect(keepalive).toEqual([false]);
+    doc.visibilityState = 'hidden';
+    on['doc:visibilitychange']();
+    await settle();
+    expect(keepalive).toEqual([false, true]);
+    expect(queued()).toEqual([]);
+    go();
+    await settle();
+    expect(queued()).toEqual([]);
+  });
+
+  it('a money edit refused as stale (made over data since changed, LM-04): お金\'s word given the refused, and the record read again', async () => {
+    const b = new LiveBackend(host());
+    const opening = b.refresh({});
+    await vi.advanceTimersByTimeAsync(2100);
+    await opening;
+    const said: (readonly { detail?: string }[])[] = [];
+    finRefused.say = (evs) => (said.push(evs), 'stale!');
+    refuse = true;
+    refuseDetail = 'stale';
+    const before = snaps;
+    b.sendMany([{ type: 'fin_e', data: { id: 'e1' } }]);
+    await settle();
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(said.map((evs) => evs.map((e) => e.detail))).toEqual([['stale']]);
+    expect(toasts.current?.text).toBe('stale!');
+    expect(snaps).toBeGreaterThan(before);
+    finRefused.say = null;
+  });
+
+  it('a send with a base (お金\'s edit) queues it with the event', () => {
+    const b = new LiveBackend(host());
+    b.send('fin_e', { id: 'e2' }, { base: { amt: 1 } });
+    expect(queued().at(-1)?.base).toEqual({ amt: 1 });
   });
 
   it('hidden: a row the record refuses says so, as any flush does (2026-11-21: never read, no toast)', async () => {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LIVE_URL, backoff, bestOffset, createLive, deviceId, type KeptOut, type Live, type LiveEnv, type LiveStatus, type OutboxStore, type SinceStore } from './live.ts';
-import { dayStart, LIVE_REV, LIVE_V, tokyoDayNum, type Relayed } from '../contract/live-protocol.ts';
+import { LIVE_URL, backoff, createLive, deviceId, presenceIn, type Live, type LiveEnv, type LiveStatus } from './live.ts';
+import type { KeptOut, OutboxStore, SinceStore } from './liveOutbox.ts';
+import { dayStart, LIVE_REV, LIVE_V, MAX_BYTES, SERVER_BYTES, tokyoDayNum, type Relayed } from '../contract/live-protocol.ts';
 import { configureStorage, LIVE, type KV } from './storage.ts';
 import { ROOM_PROTOCOL, ticketOwner } from '../contract/ticket.ts';
 import { configureLog, count, leaving, log } from './log.ts';
@@ -208,7 +209,7 @@ describe('live: connecting', () => {
     expect(FakeWS.all).toHaveLength(2);
   });
 
-  it('reconnects with doubling backoff after a drop, reset by a welcome', () => {
+  it('reconnects with doubling backoff after a drop, reset by a socket that lived 30 s past its welcome', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5); // no jitter
     live.start();
     last().drop();
@@ -221,10 +222,27 @@ describe('live: connecting', () => {
     expect(FakeWS.all).toHaveLength(2);
     vi.advanceTimersByTime(1);
     expect(FakeWS.all).toHaveLength(3);
+    last().pongs = true;
     last().welcome();
+    vi.advanceTimersByTime(30_000);
     last().drop();
     vi.advanceTimersByTime(1000);
     expect(FakeWS.all).toHaveLength(4);
+  });
+
+  it('a relay that welcomes and then drops each socket: the backoff still grows (no reconnect a second for ever)', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // no jitter
+    live.start();
+    const gaps: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const n = FakeWS.all.length;
+      last().welcome();
+      last().drop(1006);
+      let ms = 0;
+      while (FakeWS.all.length === n && ms < 60_000) (vi.advanceTimersByTime(100), (ms += 100));
+      gaps.push(ms);
+    }
+    expect(gaps).toEqual([1000, 2000, 4000, 8000, 15_000]);
   });
 
   it('stays parked after a refused key, a replacement or a version change, until shown again', () => {
@@ -470,11 +488,14 @@ describe('live: messages', () => {
 describe('live: days open (nothing piles up)', () => {
   it('a hundred reconnects leave the timers of one socket (pings, the reconnect)', () => {
     live.start();
+    last().pongs = true;
     last().welcome();
     const timers = vi.getTimerCount();
     for (let i = 0; i < 100; i++) {
+      vi.advanceTimersByTime(30_000); // a socket that lived: the backoff starts over
       last().drop();
       vi.advanceTimersByTime(5000); // past the backoff (1 s ± 25 %): a new socket
+      last().pongs = true;
       last().welcome();
     }
     expect(FakeWS.all).toHaveLength(101);
@@ -555,8 +576,6 @@ describe('live: the relay clock', () => {
     expect(backoff(20, 0.5)).toBe(15_000); // (on screen only: a game waits at most this for a link back)
     expect(backoff(0, 0)).toBe(750);
     expect(backoff(0, 0.999)).toBe(1250);
-    expect(bestOffset([])).toBe(0);
-    expect(bestOffset([{ rtt: 90, off: 1 }, { rtt: 30, off: 2 }, { rtt: 60, off: 3 }])).toBe(2);
   });
 });
 
@@ -716,6 +735,25 @@ describe('live: liveness (a socket open but carrying nothing)', () => {
     expect(live.metrics!()).toMatchObject({ pending: 0, resent: 2 });
   });
 
+  it('overdue on a live socket past the burst: 12 go again, the rest a gap later, not the next tick (R9c SY-L1)', () => {
+    live.start();
+    const ws = last();
+    ws.welcome();
+    ws.pongs = true;
+    vi.advanceTimersByTime(2100);
+    for (let i = 0; i < 20; i++) live.send({ kind: 'world', op: 'watered', id: `fl:1:${i}` });
+    const copies = () => ws.sent.filter((m) => m.kind === 'world').length;
+    expect(copies()).toBe(20);
+    ws.recv({ kind: 'walk', to: [1, 2], who: 'B', t: Date.now() }); // (the socket hears things)
+    vi.advanceTimersByTime(5000);
+    const burst = copies();
+    expect(burst).toBe(20 + 12);
+    vi.advanceTimersByTime(10);
+    expect(copies()).toBe(burst);
+    vi.advanceTimersByTime(60);
+    expect(copies()).toBe(40);
+  });
+
   it('`busy {c}`: the room turned it away; sent again on the socket after a backoff, kept till acked', () => {
     live.start();
     const ws = last();
@@ -759,7 +797,7 @@ describe('live: liveness (a socket open but carrying nothing)', () => {
 describe('live: the outbox kept across a kill', () => {
   /** The test's own outbox store (as localStorage would keep it), by key. */
   let disk: Record<string, KeptOut[]>;
-  const outbox: OutboxStore = { get: (k) => structuredClone(disk[k ?? ''] ?? []), set: (k, es) => void (disk[k ?? ''] = structuredClone([...es])) };
+  const outbox: OutboxStore = { get: (k) => structuredClone(disk[k ?? ''] ?? []), set: (k, es) => ((disk[k ?? ''] = structuredClone([...es])), true) };
   const boot = () => createLive({ url: 'wss://relay.test/room', key: () => key, WebSocket: FakeWS as never, env, since, outbox });
   beforeEach(() => {
     disk = {};
@@ -830,7 +868,7 @@ describe('live: the outbox kept across a kill', () => {
 
   it('a すごろく move made before Tokyo midnight goes again after a welcome past it (its game the room keeps 2 days); a world one is told dropped', async () => {
     const d = tokyoDayNum(Date.now()) - 1;
-    const sg = { v: 3, c: 7, kind: 'sg', g: 'abcdefghij', i: 3, a: 'roll' };
+    const sg = { v: 3, c: 7, kind: 'sg', g: 'abcdefghij', i: 3, a: 'roll' } as KeptOut['m'];
     disk = { [KEY]: [{ c: 5, d, m: { v: 3, c: 5, kind: 'world', op: 'watered', id: 'fl:1:1' } }, { c: 7, d, m: sg }] };
     const a = boot(), dropped: unknown[] = [];
     a.onDrop!((i) => dropped.push(i));
@@ -859,6 +897,49 @@ describe('live: the outbox kept across a kill', () => {
     key = 'cd'.repeat(32);
     expect(make().metrics!().pending).toBe(0);
     configureStorage({ local: null });
+  });
+
+  it('in localStorage that refuses writes (full or blocked): every intent stays in the outbox, none dropped as another tab’s send', async () => {
+    const m = new Map<string, string>();
+    let full = false;
+    configureStorage({ local: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { if (full) throw new DOMException('full', 'QuotaExceededError'); m.set(k, v); }, removeItem: (k) => void m.delete(k) } });
+    online = false;
+    const a = createLive({ url: 'wss://relay.test/room', key: () => key, WebSocket: FakeWS as never, env, since });
+    a.send({ kind: 'world', op: 'watered', id: 'fl:1:2' });
+    await Promise.resolve();
+    full = true;
+    a.send({ kind: 'world', op: 'watered', id: 'fl:3:4' });
+    await Promise.resolve();
+    a.send({ kind: 'walk', to: [5, 6] });
+    await Promise.resolve();
+    expect(a.metrics!().pending).toBe(3);
+    online = true;
+    a.start();
+    last().welcome();
+    expect(last().sent.filter((x) => x.kind === 'world' || x.kind === 'walk')).toHaveLength(3);
+    a.stop();
+    configureStorage({ local: null });
+  });
+
+  it('in localStorage: only messages the relay would read come back (another build’s, garbled or not an intent: left out)', () => {
+    const m = new Map<string, string>();
+    configureStorage({ local: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) } });
+    online = false;
+    make().send({ kind: 'world', op: 'watered', id: 'fl:1:2' });
+    return Promise.resolve().then(() => {
+      const o = JSON.parse(m.get('island.liveOutbox')!) as { k: string; es: KeptOut[] };
+      const d = tokyoDayNum(Date.now()), good = o.es[0];
+      const bad = [{ c: 2, d, m: { v: 3, c: 2, kind: 'world', op: 'boom' } }, { c: 3, d, m: { v: 99, c: 3, kind: 'world', op: 'watered', id: 'fl:1:2' } }, { c: 4, d, m: { v: 3, kind: 'hello', key: KEY } }, { c: 5, d, m: 'junk' }, { c: 'x', d, m: good.m }, null];
+      m.set('island.liveOutbox', JSON.stringify({ k: o.k, es: [good, ...bad] }));
+      const b = make();
+      expect(b.metrics!().pending).toBe(1);
+      online = true;
+      b.start();
+      last().welcome();
+      expect(last().sent.filter((x) => x.kind !== 'hello' && x.kind !== 'ping')).toEqual([good.m]);
+      b.stop();
+      configureStorage({ local: null });
+    });
   });
 });
 
@@ -949,7 +1030,7 @@ describe('live: an intent never acked (a relay that drops it without a word)', (
 
   it('its tries are kept across a reload: one tried 3 times before goes once more, then it is dropped', async () => {
     let disk: KeptOut[] = [{ c: 5, d: tokyoDayNum(Date.now()), n: 3, m: { v: 3, c: 5, kind: 'world', op: 'watered', id: 'fl:1:1' } }];
-    const outbox: OutboxStore = { get: () => structuredClone(disk), set: (_k, es) => void (disk = structuredClone([...es])) };
+    const outbox: OutboxStore = { get: () => structuredClone(disk), set: (_k, es) => ((disk = structuredClone([...es])), true) };
     const a = createLive({ url: 'wss://relay.test/room', key: () => key, WebSocket: FakeWS as never, env, since, outbox });
     a.start();
     last().welcome();
@@ -979,7 +1060,7 @@ describe('live: an intent never acked (a relay that drops it without a word)', (
 
   it('a refused one (`ack ok:false`: a claim already made) is told with the intent as sent', () => {
     const refused: unknown[] = [];
-    live.onAck!((i, ok) => !ok && refused.push(i));
+    live.onAck!(([i, ok]) => !ok && refused.push(i));
     live.start();
     last().welcome();
     live.send({ kind: 'catch', what: 'koi', id: 'k9', how: 'rod' });
@@ -1028,6 +1109,7 @@ describe('live: two tabs, one stored outbox', () => {
       set: (_k, es) => {
         disk = structuredClone([...es]);
         for (const f of tabs) if (f !== mine) setTimeout(f, 0);
+        return true;
       },
       ...(events ? { watch: (fn: () => void) => (tabs.add((mine = fn)), () => void tabs.delete(fn)) } : {})
     };
@@ -1155,6 +1237,39 @@ describe('live: the room’s admission ticket', () => {
     a.stop();
   });
 
+  it('paired again while a ticket is being made: the socket goes with the new key’s ticket and hello, never the old person’s', async () => {
+    const a = ticketed();
+    a.start();
+    // (the ticket is on its way: the pairing page stops and starts the socket under the new key)
+    const NEW = 'cd'.repeat(32);
+    key = NEW;
+    a.stop();
+    a.start();
+    await made(1);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(FakeWS.all).toHaveLength(1);
+    expect(await ticketOwner(last().protocols![1], { KEY_A: NEW }, Date.now())).toBe('A');
+    last().open();
+    expect(last().sent[0]).toMatchObject({ kind: 'hello', key: NEW });
+    a.stop();
+  });
+
+  it('the key changed between the ticket and the open: that socket goes, and one for the new key comes', async () => {
+    const a = ticketed();
+    a.start();
+    await made(1);
+    const NEW = 'cd'.repeat(32);
+    key = NEW;
+    last().open();
+    expect(last().sent.some((m) => m.kind === 'hello')).toBe(false);
+    expect(FakeWS.all[0].closed).not.toBeNull();
+    await made(2);
+    expect(await ticketOwner(last().protocols![1], { KEY_A: NEW }, Date.now())).toBe('A');
+    last().open();
+    expect(last().sent[0]).toMatchObject({ kind: 'hello', key: NEW });
+    a.stop();
+  });
+
   it('none without knowing whose key it is (the demo’s test relays)', () => {
     live.start();
     expect(last().protocols).toBeUndefined();
@@ -1244,6 +1359,23 @@ describe('live: rejoins, pages and what it couldn\'t read (2026-11-22)', () => {
     expect(closes().at(-1)).toMatchObject({ bad: 3 });
   });
 
+  it('a walk at its largest, as the room relays it (its who and t added: over MAX_BYTES, under SERVER_BYTES), is heard; one unreadable there counted by its kind, not as too big (review R-01)', () => {
+    const heard: unknown[] = [];
+    live.on((m) => heard.push(m));
+    live.start();
+    last().welcome();
+    const via: [number, number][] = [];
+    let walk = { kind: 'walk', to: [100, 200], from: [10, 20], via, s: Date.now(), ms: 4000, who: 'B', t: Date.now() };
+    while (JSON.stringify({ v: 3, ...walk }).length <= MAX_BYTES) via.push([100 + via.length, 200]);
+    walk = { ...walk, via: [...via] };
+    const len = JSON.stringify({ v: 3, ...walk }).length;
+    expect(len > MAX_BYTES && len <= SERVER_BYTES).toBe(true);
+    last().recv(walk);
+    expect(heard).toHaveLength(1);
+    last().recv({ ...walk, kind: 'act', act: 'somethingnew' });
+    expect(vi.mocked(count).mock.calls.map((c) => c[0])).toContain('swallow:live.parse.act');
+  });
+
   it('ws.close carries what the socket did since the last: presence sent and heard, sends that went nowhere', () => {
     live.start();
     // offline first: a phrase goes nowhere (no socket)
@@ -1301,5 +1433,16 @@ describe('live: rejoins, pages and what it couldn\'t read (2026-11-22)', () => {
     } finally {
       configureLog({ on: false });
     }
+  });
+});
+
+describe('a presence folded into the status (presenceIn)', () => {
+  const st = { connected: true, me: 'A', peer: false, here: ['G'], gone: { B: 5 } } as LiveStatus;
+  it('mine: another device of mine here or not; another\'s: here sorted, the partner, when they left; back only while held', () => {
+    expect(presenceIn(st, { who: 'A', on: true, t: 1 })).toEqual({ next: { mine: true }, back: false });
+    expect(presenceIn(st, { who: 'B', on: true, t: 9 })).toEqual({ next: { here: ['B', 'G'], peer: true, gone: {} }, back: false });
+    expect(presenceIn(st, { who: 'G', on: false, t: 9 })).toEqual({ next: { here: [], peer: false, gone: { B: 5, G: 9 } }, back: false });
+    expect(presenceIn(st, { who: 'G', on: true, re: true, t: 9 }).back).toBe(true);
+    expect(presenceIn(st, { who: 'B', on: true, re: true, t: 9 }).back, 'not held: an arrival, no rejoin').toBe(false);
   });
 });

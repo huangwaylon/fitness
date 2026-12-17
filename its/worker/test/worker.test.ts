@@ -211,7 +211,7 @@ describe('POST /its/run', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(DISPATCH_URL);
-    expect(url).toBe('https://api.github.com/repos/huangwaylon/fitness/actions/workflows/its-runner.yml/dispatches');
+    expect(url).toBe('https://api.github.com/repos/waymu/fitness/actions/workflows/its-runner.yml/dispatches');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({ ref: 'main' });
     const h = init.headers as Record<string, string>;

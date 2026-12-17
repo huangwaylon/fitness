@@ -1,34 +1,18 @@
 <script lang="ts">
-  // One meal of a person's day (朝ごはん · 昼ごはん · 夜ごはん · おやつ): its kcal, then a row per entry (the food,
-  // its amount, its P · F · C as eaten (each tinted by its share of the day's: foodUi.ts entryPfcCells), its kcal; on its left the food's picture box, FoodThumb at 40px: its picture, else its category's tile,
-  // the user 2026-11-07: "show the images in the main lists in kiroku"). On my own day ＋ opens the search for this meal, and an entry opens its amount to change or
-  // remove it; anyone else's day is read-only (only the owner changes an entry). いつもの (a repeat): its weekdays as a
-  // chip in the header (my day: a tap manages it; else only shown), its entries marked 🔁 (a day taken out of it shows
-  // its own entries, unmarked, under the same chip); on my today a meal with entries and no repeat ends with a small
-  // 「いつものに する」 link (not a ＋-sized button: it is for one meal of the four, if any). Under the header, with
-  // entries, the meal's protein as a chip (「たんぱく質 28g」, the leaf's once at the per-meal target: profile.ts
-  // mealProteinTarget). On my day an empty meal offers its copies (`copies`), small links of いつものに する's weight:
-  // 「きのうと おなじ」 (my own the day before) and 「〇〇と おなじ」 (another's that day), each with what it holds; one tap
-  // copies it in. A いつもの whose foods changed takes them by itself from today (Food.svelte, fresh.ts repeatPlan),
-  // its row saying so once (「11/20から新しい値で記録します」, a tap its end); one too changed to take unasked has one
-  // link under its entries (by what changed: 「新しい値でいつものを更新（…）」, 「レシピの変更をいつものに反映（…）」,
-  // 「マイ食品の変更をいつものに反映（…）」, with what changes most: fresh.ts freshChange), a tap makes it the foods now
-  // from today (a logged entry's own: the day's one link, Food.svelte). A
-  // chain menu's entry whose values Kalori guessed (its snapshot's `est` e or p) says 推定 after its amount, quietly. An entry logged from a recipe still there
-  // (マイレシピ) shows its ingredients' pictures and the recipe's pot (FoodThumb `plate`); on anyone else's day its row
-  // takes a tap all the same: the recipe, read-only (`onrecipe`). On my day while I log it the one-tap adds (`quick`: lib/food/quick.ts, the
-  // items most often left out; a meal with entries, and おやつ always; a kind it holds left out: Food.svelte quickOf): small soft chips 「＋飲み物」 「＋油」 「＋お酒」 …
-  // on the protein chip's line (no height added: every meal's ＋ stays on screen), an empty meal's at its foot; a tap
-  // logs my usual of the kind (Food.svelte, its banner's 取り消す).
+  // One meal of a person's day (朝 · 昼 · 夜 · おやつ; docs/design.md "Gohan"): its kcal, protein and entries, いつもの's
+  // chip and fresh-values link (repeatFlow, fresh.ts), an empty meal's copies and my day's one-tap adds (lib/food/quick.ts).
+  // Anyone else's day is read-only (only the owner changes an entry).
   import type { FoodEntry, Meal } from '#lib/contract/food.ts';
   import { freshText, type FreshChange } from './fresh.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';
+  import { md } from '#lib/i18n/format.ts';
   import { chainPic, daysText, entryPfcCells, loggedCat, plateOf, recipeOfEntry } from './foodUi.ts';
   import { amountText } from './portions.ts';
   import { held, wantImages } from './dbHold.svelte.ts';
   import type { PfcOf, Recipe } from '#lib/model/food.ts';
   import { imgOf } from '#lib/food/images.ts';
   import FoodThumb from './FoodThumb.svelte';
+  import Icon from '../ui/Icon.svelte';
   import { entryKcal, itemsKcal } from '#lib/food/index.ts';
   import { mealProtein } from '#lib/model/food.ts';
   import RepeatMark from './RepeatMark.svelte';
@@ -56,7 +40,7 @@
     repfresh?: { key: string; change: FreshChange | null; run: () => void } | null;
     /** This meal's いつもの updated by itself today (this phone): its first day, said once; the tap that ends it. */
     repnote?: { from: string; dismiss: () => void } | null;
-    /** My day while I log it (Food.svelte quickOf): the meal's one-tap adds (lib/food/quick.ts), each its kind's word, its label with what it logs, the add. */
+    /** My day while I log it (logFlow quickOf): the meal's one-tap adds (lib/food/quick.ts), each its kind's word, its label with what it logs, the add. */
     quick?: readonly { kind: string; word: string; aria: string; run: () => void }[];
     /** The recipes still there, by id (an entry logged from one: its pictures), and one opened from anyone else's day. */
     recipes?: ReadonlyMap<string, Recipe>;
@@ -86,15 +70,15 @@
   <span class="th"><FoodThumb cat={loggedCat(db, e.f.id)} size={40} img={imgOf(imgs, e.f.id, 40)} src={picOf(e.f.id)} plate={r ? plateOf(r, imgs, db, 40) : null} /></span>
   <span class="nm">{e.f.n}</span>
   <small class="amt">{#if e.rep}<i class="rm" role="img" aria-label={t('food.rep.mark')}><RepeatMark size={12} /></i>{/if}{amountText(e)}{#if e.f.hs}<span data-entry-half>{' · '}{t('food.half')}</span>{/if}{#if e.f.est === 'e' || e.f.est === 'p'}<span class="est" data-entry-est={e.f.est}>{' · '}{t('food.kal.estShort')}</span>{/if}</small>
-  <b class="kc money">{formatNum(kcalOf(e))}<span class="sr-only"> kcal</span></b>
-  <small class="pfc money" data-entry-pfc>{#each entryPfcCells(e, pgoals) as c (c.k)}<span class="m m-{c.k} t{c.tint}" data-pfc-of={c.k} data-tint={c.tint}><span aria-hidden="true">{c.k === 'fa' ? 'F' : c.k.toUpperCase()}</span><span class="sr-only">{t(`food.${c.k}`)}</span> {c.text}{#if c.tint === 2}<span class="sr-only">{t('food.pfcHigh')}</span>{/if}</span>{/each}</small>
+  <b class="kc money">{formatNum(kcalOf(e))}</b>
+  <small class="pfc money" data-entry-pfc>{#each entryPfcCells(e, pgoals) as c (c.k)}<span class="m m-{c.k} t{c.tint}" data-pfc-of={c.k} data-tint={c.tint}>{c.k === 'fa' ? 'F' : c.k.toUpperCase()} {c.text}</span>{/each}</small>
 {/snippet}
 
 {#snippet adds()}
   {#if mine && quick.length}
     <div class="qa" data-quick-adds={meal}>
       {#each quick as q (q.kind)}
-        <button type="button" class="qchip hit44 press" data-sfx="confirm" data-quick-add={q.kind} aria-label={q.aria} onclick={q.run}><span aria-hidden="true">＋</span>{q.word}</button>
+        <button type="button" class="chip s" data-sfx="confirm" data-quick-add={q.kind} aria-label={q.aria} onclick={q.run}><span aria-hidden="true">＋</span>{q.word}</button>
       {/each}
     </div>
   {/if}
@@ -102,7 +86,7 @@
 
 <section class="card meal" data-meal={meal} aria-labelledby="fm-{meal}">
   <header>
-    <h3 id="fm-{meal}">{label}</h3>
+    <h3 id="fm-{meal}" class="card-title">{label}</h3>
     {#if days !== null}
       {#if onrepeat}
         <button type="button" class="rep hit44 press" data-sfx="page" data-repeat={meal} aria-label={t('food.rep.manage', { meal: label, days: daysText(days) })} onclick={onrepeat}>
@@ -114,14 +98,14 @@
     {/if}
     <b class="sub money">{t('kiroku.kcal', { n: formatNum(total) })}</b>
     {#if mine}
-      <button type="button" class="add hit44 press" data-sfx="page" data-add={meal} aria-label={t('food.add', { meal: label })} onclick={onadd}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 V19 M5 12 H19" /></svg>
+      <button type="button" class="disc add" data-sfx="page" data-add={meal} aria-label={t('food.add', { meal: label })} onclick={onadd}>
+        <Icon name="plus" size={20} />
       </button>
     {/if}
   </header>
   {#if entries.length}
     <div class="top">
-      <p class="pm" class:met={protein >= ptarget} data-meal-protein={protein} data-met={protein >= ptarget || undefined}>{t('food.mealP', { n: Math.round(protein) })}<span class="sr-only">{t('food.mealPAim', { goal: ptarget })}</span></p>
+      <p class="pm" class:met={protein >= ptarget} data-meal-protein={protein} data-aim={ptarget} data-met={protein >= ptarget || undefined}>{t('food.mealP', { n: Math.round(protein) })}</p>
       {@render adds()}
     </div>
     <ul>
@@ -146,7 +130,7 @@
     </ul>
   {/if}
   {#if repnote}
-    <p class="rf"><button type="button" class="note" data-sfx="tick" data-rep-note={meal} onclick={repnote.dismiss}>{t('food.rep.autoNote', { md: `${+repnote.from.slice(5, 7)}/${+repnote.from.slice(8, 10)}` })}<span class="sr-only">{t('food.rep.autoNoteOk')}</span></button></p>
+    <p class="rf"><button type="button" class="note" data-sfx="tick" data-rep-note={meal} onclick={repnote.dismiss}>{t('food.rep.autoNote', { md: md(repnote.from) })}</button></p>
   {/if}
   {#if repfresh}
     <p class="rf" data-rep-fresh={meal}><button type="button" class="text-link fresh" data-sfx="confirm" data-rep-fresh-go={meal} onclick={repfresh.run}>{freshText(repfresh.key, repfresh.change)}</button></p>
@@ -171,15 +155,10 @@
 <style>
   .meal { display: grid; gap: 2px; padding: 8px 14px; }
   header { display: flex; align-items: center; gap: 8px; min-height: var(--hit); }
-  h3 { margin: 0; flex: none; font-size: var(--fs-body); font-weight: 700; }
+  h3 { flex: none; }
   .sub { margin-left: auto; font-size: var(--fs-body); color: var(--text-soft); white-space: nowrap; }
-  /* ＋: GoalCard's ✎ object, a cross in it */
-  .add {
-    appearance: none; border: 0; cursor: pointer; position: relative; width: 36px; height: 36px; border-radius: 12px; flex: none;
-    display: grid; place-items: center; background: var(--c-card); color: var(--c-ink); box-shadow: var(--sh-ctl); margin: 0 4px 2px;
-  }
-  /* (36px drawn in the 44px hit: theme.css .hit44, docs/design.md "Sizes") */
-  .add svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+  /* ＋: the kit's .disc, its hit to the card's edge */
+  .add { margin-right: -6px; }
   ul { list-style: none; margin: 0; padding: 0; }
   /* the meal's protein: a soft chip, the leaf's once at the per-meal target */
   .pm {
@@ -243,17 +222,11 @@
   /* the protein chip and the one-tap adds on one line */
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .top .pm { margin: 0; }
-  /* the one-tap adds: the protein chip's soft pill (no edge, no shadow: quieter than ＋), 28px drawn in the 44px hit,
-     side by side as they fit; an empty meal's row as tall as the hit */
+  /* the one-tap adds: the kit's small chips (theme.css .chip.s: 32px drawn in the 44px hit), side by side as they fit; an
+     empty meal's row as tall as the hit */
   .qa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
   .meal > .qa { min-height: var(--hit); }
-  /* the chips' 44 px hit reaches 8 px above the 28 px pill: kept clear of the header's いつもの / ＋ hit areas */
+  /* the chips' 44 px hit reaches 6 px above the 32 px chip: kept clear of the header's いつもの / ＋ hit areas */
   .top:has(> .qa) { padding-top: 8px; }
-  .qchip {
-    appearance: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 1px; min-height: 28px; padding: 0 10px;
-    border-radius: var(--r-pill); font: 700 var(--fs-s)/1.1 var(--font-ui); color: var(--text-soft); white-space: nowrap;
-    background: color-mix(in srgb, var(--lip) 35%, transparent); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  }
-  .qchip:active { background: color-mix(in srgb, var(--lip) 60%, transparent); }
-  .qchip:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+  .qa .chip { gap: 1px; }
 </style>

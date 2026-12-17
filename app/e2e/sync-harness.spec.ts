@@ -6,7 +6,7 @@
 //   npm run e2e -- sync-harness             the demo's two tabs (BroadcastChannel: no network)
 //   RELAY_E2E=1 npm run e2e -- sync-harness --workers=1   two browser contexts against the test relay (relay/.smoke-keys;
 //                                                         one at a time: each person's key opens one socket)
-import { expect, test, type Browser, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Browser, type Page } from './fixtures.ts';
 import { roomUp, tapTent, tentStill } from './rooms.ts';
 import { fxSince, islandUp, lawnTap, oku, pageNow, tapOn, quiet, villager, watchComings } from './island.ts';
 import { sayOwn } from './say.ts';
@@ -25,7 +25,7 @@ const OUT = (p: Page, who: 'A' | 'B') =>
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-type State = { day: string; decor: string; villagers: Record<'A' | 'B', { x: number; z: number; asleep: boolean; walking: boolean }> };
+type State = { day: string; villagers: Record<'A' | 'B', { x: number; z: number; asleep: boolean; walking: boolean }> };
 type W = {
   go(z: number): void; at(x: number, z: number): [number, number]; mine(): [number, number]; partner(): [number, number];
   state(): State; share(i: object): boolean; heard(): Record<string, number>;
@@ -41,7 +41,7 @@ const keys = (): Record<string, string> =>
 // the relay's day is today's: no `?date=` against it; the demo's tabs preview a
 // fixed day
 const q = (who: 'A' | 'B') =>
-  RELAY ? `?demo${who === 'B' ? '&as=B' : ''}&relay=${encodeURIComponent(RELAY)}&key=${keys()[`KEY_${who}`]}` : `?demo&date=2026-11-04T12:00${who === 'B' ? '&as=B' : ''}`;
+  RELAY ? `?demo${who === 'B' ? '&as=B' : ''}&relay=${encodeURIComponent(RELAY)}&key=${keys()[`KEY_${who}`]}` : `?demo&date=${PINNED_DATE}${who === 'B' ? '&as=B' : ''}`;
 
 const CTX = { viewport: { width: 390, height: 844 }, bypassCSP: !!RELAY };
 
@@ -104,7 +104,6 @@ const diff = (x: Record<string, unknown>, y: Record<string, unknown>) =>
 
 const same = (a: State, b: State) => {
   expect(b.day).toBe(a.day);
-  expect(b.decor, 'the decorations').toBe(a.decor);
   for (const who of ['A', 'B'] as const) {
     expect(Math.hypot(a.villagers[who].x - b.villagers[who].x, a.villagers[who].z - b.villagers[who].z), `${who}'s villager`).toBeLessThanOrEqual(1);
     expect(b.villagers[who].asleep, `${who} asleep`).toBe(a.villagers[who].asleep);
@@ -124,11 +123,12 @@ const settledAs = (x: Page, y: Page) =>
   expect.poll(async () => {
     const [a, b] = [await w<State>(x, 'state'), await w<State>(y, 'state')];
     const who = ['A', 'B'] as const;
-    return a.day === b.day && a.decor === b.decor && who.every((k) => !a.villagers[k].walking && !b.villagers[k].walking &&
+    return a.day === b.day && who.every((k) => !a.villagers[k].walking && !b.villagers[k].walking &&
       Math.hypot(a.villagers[k].x - b.villagers[k].x, a.villagers[k].z - b.villagers[k].z) <= 1 && a.villagers[k].asleep === b.villagers[k].asleep);
   }, { timeout: 10_000 }).toBe(true).catch(() => undefined); // (`same` then says what differs)
-/** A tap-walk's ring (mine) since page time `since`, if the tap took (a short wait: it comes at once or not at all). */
-const ringed = (p: Page, since: number) => expect.poll(() => fxSince(p, 'ring', since, null), { timeout: 300 }).toBeGreaterThan(0).then(() => true, () => false);
+/** A tap-walk's ring (mine: cream, or to3d.svelte.ts SNOW_RING on a relay's winter day) since page time `since`, if the
+ *  tap took (a short wait: it comes at once or not at all). */
+const ringed = (p: Page, since: number) => expect.poll(async () => (await fxSince(p, 'ring', since, null)) + (await fxSince(p, 'ring', since, '#7fa8d6')), { timeout: 300 }).toBeGreaterThan(0).then(() => true, () => false);
 
 test.skip(!!RELAY && !existsSync(KEYS_FILE), 'RELAY_E2E needs relay/.smoke-keys');
 // against the real relay: its socket is the network (e2e/fixtures.ts), and its day is today's (no pinned clock)
@@ -149,6 +149,9 @@ test('two phones, one island: a scripted session leaves both (and a phone openin
       console.log('status', JSON.stringify(await w(a, 'status')), JSON.stringify(await w(b, 'status')), JSON.stringify(await w(a, 'metrics')), JSON.stringify(await w(b, 'metrics')));
       throw e;
     });
+  // both islands up before the join is judged and the tap-walks read them (B's 3D island not yet mounted on a loaded
+  // runner: Linux WebKit's slow start, run 48459374153; its join's word late past joined's 5 s, the gate's run 48495977122)
+  for (const p of [a, b]) await islandUp(p);
   await joined(a, b);
   await expect.poll(async () => (await w<State>(a, 'state')).day === (await w<State>(b, 'state')).day, { timeout: 10_000 }).toBe(true).catch(async (e) => {
     console.log('at the start, A vs B:', diff(JSON.parse(await w<string>(a, 'canon')), JSON.parse(await w<string>(b, 'canon'))), JSON.stringify(await w(a, 'state')), JSON.stringify(await w(b, 'state')), JSON.stringify(await w(a, 'metrics')), JSON.stringify(await w(b, 'metrics')));
@@ -164,6 +167,7 @@ test('two phones, one island: a scripted session leaves both (and a phone openin
   // from the page's island: e2e/island.ts lawnTap, never a fixed point the day's things or the layout's may stand on)
   const SPOTS: [number, number][] = [[200, 420], [240, 500], [120, 400], [300, 440], [160, 300], [260, 330], [90, 300]];
   for (const [tapper, watcher] of [[a, b], [b, a], [a, b], [b, a]] as const) {
+    await tapper.bringToFront(); // (the acting phone in front: WebKit throttles a tab behind)
     for (const [sx, sz] of SPOTS) {
       const { at: [x, z], x: cx, y: cy } = await lawnTap(tapper, sx, sz);
       const before = await w<[number, number]>(tapper, 'mine');
@@ -202,36 +206,6 @@ test('two phones, one island: a scripted session leaves both (and a phone openin
     expect(t1, key).not.toBeNull();
     await from.waitForTimeout(80);
   }
-  // the decorations (persistent, docs/design.md "Decorating"): placed on each phone, moved by the other, one put away,
-  // and both moving the same one at once (the later wins on both)
-  const d1 = `d${run}a1`, d2 = `d${run}b2`;
-  const decorChanges: [Page, Page, string, unknown[]][] = [
-    [a, b, 'decorSet', [{ id: d1, item: 'tanuki', x: 300, z: 456, f: 0 }]],
-    [b, a, 'decorSet', [{ id: d2, item: 'birdbath', x: 144, z: 360, f: 1 }]],
-    [b, a, 'decorSet', [{ id: d1, item: 'tanuki', x: 264, z: 480, f: 2 }]],
-    [a, b, 'decorRemove', [d2]]
-  ];
-  for (const [from, to, fn, args] of decorChanges) {
-    const id = (args[0] as { id?: string }).id ?? (args[0] as string);
-    const t0 = await from.evaluate(([fn, args]) => ((window as unknown as { __world: Record<string, (...a: unknown[]) => unknown> }).__world[fn as string](...(args as unknown[])), Date.now()), [fn, args] as const);
-    // there when the other phone's layout is this one's (the relay's op, or the sheet's row first: no news then)
-    const want = await w<string>(from, 'decorCanon');
-    const t1 = await to.evaluate(async ([want, key, after]) => {
-      const w = (window as unknown as { __world: { decorCanon(): string; heard(): Record<string, number> } }).__world, t = Date.now();
-      while (Date.now() - t < 4000) {
-        const h = w.heard()[key];
-        if (w.decorCanon() === want) return h !== undefined && h >= after ? h : Date.now();
-        await new Promise((r) => setTimeout(r, 4));
-      }
-      return null;
-    }, [want, `decor:${id}`, t0] as const);
-    note('decor → there', t1 && t1 - t0);
-    expect(t1, `decor ${fn} ${id}`).not.toBeNull();
-    await from.waitForTimeout(80);
-  }
-  await Promise.all([[a, 96], [b, 312]].map(([p, x]) => w(p as Page, 'decorSet', { id: d1, item: 'tanuki', x, z: 504, f: 0 })));
-  // (the later wins on both: one layout before the next race, the demo's room is a log both tabs write)
-  await expect.poll(async () => (await w<string>(a, 'decorCanon')) === (await w<string>(b, 'decorCanon')), { timeout: 4000 }).toBe(true);
   // both grab the same thing at once: one wins, both agree on who
   await Promise.all([a, b].map((p) => w(p, 'share', { kind: 'pick', id: `h${run}x`, what: 'weed' })));
   await settledAs(a, b); // the walks are over, everything has arrived
@@ -432,7 +406,14 @@ test('a high-five over the relay: the partner plays the same moment, its banner 
   const { open, ctxB, close } = await phones(browser);
   const a = await open('A'), b = await open('B');
   for (const p of [a, b]) await expect.poll(() => w<{ connected: boolean; peer: boolean } | null>(p, 'status').then((s) => !!s?.connected && s.peer), { timeout: 10_000 }).toBe(true);
-  await quiet(a); // the opening beats are over
+  // both islands up and their opening beats over: a moment reaching a B still mounting its island isn't flown (no 3D
+  // island yet to draw the sparkle, to3d fx3d; or heard past its 520 ms flight), the gate's red on 12-09; B in front,
+  // the phone that has to play it in time (WebKit throttles a tab behind)
+  for (const p of [a, b]) {
+    await islandUp(p);
+    await quiet(p);
+  }
+  await b.bringToFront();
   // B watches for the moment, in its page from before the tap: each thing's comings (it showing after it wasn't), so a
   // transient sparkle is seen however late a loaded runner reads it, and a second coming is counted
   const came = await watchComings(b, {
@@ -509,7 +490,7 @@ test('one place at a time: A in the tent is gone from B’s island, there with B
   await expect.poll(() => tt(a, (t) => t.partner()), { timeout: 6000 }).not.toBeNull();
   // A comes out: at the door on A's island, gone from B's tent
   await a.bringToFront();
-  await a.getByRole('button', { name: 'しまへ' }).click();
+  await a.getByRole('button', { name: 'しまに戻る' }).click();
   await a.waitForFunction(() => (window as unknown as { __world?: { state?: unknown } }).__world?.state);
   const out = await OUT(a, 'A');
   await expect.poll(async () => {
@@ -519,7 +500,7 @@ test('one place at a time: A in the tent is gone from B’s island, there with B
   await expect.poll(() => tt(b, (t) => t.partner()), { timeout: 4000 }).toBeNull();
   // B comes out: A on B's island, at the door too
   await b.bringToFront();
-  await b.getByRole('button', { name: 'しまへ' }).click();
+  await b.getByRole('button', { name: 'しまに戻る' }).click();
   await b.waitForFunction(() => (window as unknown as { __world?: { state?: unknown } }).__world?.state);
   await expect.poll(() => inside(b), { timeout: 4000 }).toBe(false);
   // (where A's own phone has it: both phones agree; A's own villager is A's phone's to move)

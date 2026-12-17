@@ -4,15 +4,12 @@
 // gets exactly 384×384 bytes with no Exif, no location, the orientation applied; the rows draw it at once. Then
 // 写真を変える / 写真を削除. And a 24 MP and a 48 MP photo's decode and make, timed (WebKit: the iPhone's engine).
 import { expect, test, type Browser, type Page } from './fixtures.ts';
-import { openKenkou } from './hud.ts';
+import { foodSheet as sheet, openKenkou, slid } from './hud.ts';
 import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN } from './relay.ts';
 
-const ORIGIN = RELAY.replace(/\/api$/, '');
-const dlg = (page: Page) => page.locator('dialog[open]');
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
-const slid = (page: Page) => dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+const ORIGIN = RELAY_ORIGIN.replace(/\/api$/, '');
 
 /** A `w`×`h` JPEG drawn in the page: its top half red, its bottom half blue. */
 async function drawn(page: Page, w: number, h: number, q = 0.9): Promise<Buffer> {
@@ -104,7 +101,7 @@ async function previewPainted(page: Page, s: ReturnType<typeof sheet>) {
 /** A's phone on a record of its own (e2e/record.ts), its ごはん's new custom food open; `POST /img` answered here. */
 async function openCustom(browser: Browser, project: string) {
   const rec = newRecord();
-  const context = await browser.newContext({ ...(project === 'webkit' ? { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } : { viewport: { width: 393, height: 852 }, hasTouch: true }), locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ ...(project === 'webkit' ? { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } : { viewport: { width: 393, height: 852 }, hasTouch: true }) });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await rec.pair(context, 'A');
   const uploads: { id: string; b: Buffer }[] = [];
@@ -187,7 +184,7 @@ test('写真を追加: picked, cropped, saved with the food; the upload is 384 p
   console.log(`${info.project.name}: the photo ${up.type} ${uploads[0].b.length} B`);
 });
 
-test('写真を変える / 写真を削除 on a saved one; やめる keeps it as it was', async ({ browser }, info) => {
+test('写真を変える / 写真を削除 on a saved one; やめる keeps it as it was; left mid-crop, the photo let go', async ({ browser }, info) => {
   const { page, s } = await openCustom(browser, info.project.name);
   await s.locator('[data-photo-input]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: await drawn(page, 640, 480) });
   await s.locator('[data-photo-use]').tap();
@@ -206,6 +203,18 @@ test('写真を変える / 写真を削除 on a saved one; やめる keeps it as
   await s.locator('[data-photo-input]').setInputFiles({ name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a picture') });
   await expect(s.locator('[data-photo-bad]')).toBeVisible();
   await expect(photo).toHaveAttribute('data-custom-photo', 'none');
+  // the level left mid-crop (‹): the crop's photo let go (its object URL revoked)
+  await page.evaluate(() => {
+    const w = window as unknown as { revoked: string[] }, revoke = URL.revokeObjectURL.bind(URL);
+    w.revoked = [];
+    URL.revokeObjectURL = (u: string) => (w.revoked.push(u), revoke(u));
+  });
+  await s.locator('[data-photo-input]').setInputFiles({ name: 'c.jpg', mimeType: 'image/jpeg', buffer: await drawn(page, 640, 480) });
+  const url = await s.locator('[data-photo-crop] img').getAttribute('src');
+  expect(url).toMatch(/^blob:/);
+  await s.locator('.navbar button.back').tap();
+  await expect(s.locator('[data-photo-crop]')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { revoked: string[] }).revoked)).toContain(url);
 });
 
 test('a large library photo (24 MP, 48 MP): decoded and made, timed', async ({ browser }, info) => {

@@ -39,6 +39,13 @@ describe('the queue read back', () => {
     expect(tags).toEqual([]);
   });
 
+  it('a list with entries that aren\'t events (no id or type): those left out, counted once for that text', () => {
+    kv.setItem(LIVE.queue, JSON.stringify([{ id: 'e1', type: 'meal', data: {}, tries: 0 }, { type: 'meal' }, null, 7]));
+    expect(queued().map((e) => e.id)).toEqual(['e1']);
+    expect(queued().map((e) => e.id)).toEqual(['e1']);
+    expect(tags).toEqual(['queue.bad']);
+  });
+
   it('storage refusing the read: empty, counted', () => {
     configureStorage({ local: { getItem: () => { throw new Error('SecurityError'); }, setItem() {}, removeItem() {} } });
     expect(queued()).toEqual([]);

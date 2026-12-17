@@ -8,7 +8,7 @@
 import { emptyLedger, LEDGER_PARTS, partInto, partJson, type FieldWire, type Ledger, type LedgerPart, type Ledgers } from '../../app/src/lib/contract/ledger.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import { fieldFromJson, fieldJson, type Farm } from '../../app/src/lib/contract/farm.ts';
-import type { Sql } from './store.ts';
+import type { Sql } from './sql.ts';
 
 export const LEDGER_TABLES = [
   'CREATE TABLE IF NOT EXISTS ledger (who TEXT NOT NULL, part TEXT NOT NULL, seq INTEGER NOT NULL, at TEXT NOT NULL, v TEXT NOT NULL, PRIMARY KEY (who, part)) WITHOUT ROWID',
@@ -32,14 +32,23 @@ export class LedgerStore {
   /** The parts written since the caller last cleared it (`who|part`: a request's, its ack's `ledgers`). */
   readonly written = new Set<string>();
 
-  constructor(private readonly sql: Sql) {}
+  /** `corrupt`: a stored part or the field that can't be read (store.corrupt, its `where`). */
+  constructor(private readonly sql: Sql, private readonly corrupt: (where: 'field' | 'ledger') => void = () => {}) {}
 
   /** The parts as a reply carries them: `keys` (`who|part`), or every one changed after `since` ('' = all). */
   wire(keys?: ReadonlySet<string>, since = ''): Ledgers {
     const out: Ledgers = {};
     for (const [who, part, seq, at, v] of this.rows(since)) {
       if ((keys && !keys.has(`${who}|${part}`)) || !isPart(part)) continue;
-      ((out[who as Who] ??= {}) as Record<string, unknown>)[part] = { seq, at, v: JSON.parse(v) as unknown };
+      // (a part that can't be read is left out, as read() leaves it empty: the daily check shows it)
+      let x: unknown;
+      try {
+        x = JSON.parse(v);
+      } catch {
+        this.corrupt('ledger');
+        continue;
+      }
+      ((out[who as Who] ??= {}) as Record<string, unknown>)[part] = { seq, at, v: x };
     }
     return out;
   }
@@ -55,7 +64,9 @@ export class LedgerStore {
       if (!isPart(r.part)) continue;
       try {
         partInto(l, r.part, JSON.parse(r.v));
-      } catch { /* empty */ }
+      } catch {
+        this.corrupt('ledger');
+      }
     }
     return l;
   }
@@ -65,11 +76,12 @@ export class LedgerStore {
   field(): Farm | null {
     const r = this.sql.exec<{ v: string }>('SELECT v FROM ledger WHERE who = ? AND part = ?', ...FIELD).toArray()[0];
     if (!r) return null;
+    let f: Farm | null = null;
     try {
-      return fieldFromJson(JSON.parse(r.v));
-    } catch {
-      return null;
-    }
+      f = fieldFromJson(JSON.parse(r.v));
+    } catch { /* told below */ }
+    if (!f) this.corrupt('field');
+    return f;
   }
 
   /** The field written (its plots), its `seq` one more (never back to 1: a phone keeps the highest), at `at`. */
@@ -91,7 +103,14 @@ export class LedgerStore {
    *  its `since` is past the field's last change); else none. */
   fieldWire(since = '', heldSeq?: number): FieldWire | undefined {
     const r = this.sql.exec<{ seq: number; at: string; v: string }>('SELECT seq, at, v FROM ledger WHERE who = ? AND part = ?', ...FIELD).toArray()[0];
-    return r && (r.at > since || (heldSeq !== undefined && r.seq !== heldSeq)) ? { seq: r.seq, at: r.at, v: JSON.parse(r.v) as unknown } : undefined;
+    if (!r || !(r.at > since || (heldSeq !== undefined && r.seq !== heldSeq))) return undefined;
+    // (one that can't be read is left out, never the snapshot's throw: the phones keep the field they hold)
+    try {
+      return { seq: r.seq, at: r.at, v: JSON.parse(r.v) as unknown };
+    } catch {
+      this.corrupt('field');
+      return undefined;
+    }
   }
 
   /** Whether `who` has a ledger kept. */
@@ -123,9 +142,8 @@ export class LedgerStore {
   /** The log's rows older than LOG_KEEP_DAYS before `now` let go; how many. */
   prune(now: number): number {
     const cut = new Date(now - LOG_KEEP_DAYS * 86_400_000).toISOString();
-    const n = this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM ledger_log WHERE at < ?', cut).toArray()[0]?.n ?? 0;
-    if (n) this.sql.exec('DELETE FROM ledger_log WHERE at < ?', cut);
-    return n;
+    // (the delete's own rows counted: a count(*) first read them all again; rowsWritten would count the index's too)
+    return this.sql.exec('DELETE FROM ledger_log WHERE at < ? RETURNING seq', cut).toArray().length;
   }
 
   /** `who`'s log, newest first (at most `limit`). */
@@ -135,14 +153,22 @@ export class LedgerStore {
     ).toArray();
   }
 
-  /** Whether `who`'s log chains (each op's かいがら before its last one's after) and ends at `h`; the first break. */
-  chain(who: Who, h: number): { ok: boolean; at?: string } {
-    let last: number | null = null;
-    for (const r of this.sql.exec<{ at: string; h0: number; h1: number }>('SELECT at, h0, h1 FROM ledger_log WHERE who = ? ORDER BY seq', who).toArray()) {
-      if (last !== null && r.h0 !== last) return { ok: false, at: r.at };
-      last = r.h1;
+  /** Whether each person's log chains (each op's かいがら before their last one's after) and ends at their `h`; the
+   *  first break. One pass over the log in seq order (no index on `who`: a pass a person read it all three times). */
+  chains(hs: Partial<Record<Who, number>>): Partial<Record<Who, { ok: boolean; at?: string }>> {
+    const last = new Map<string, number>(), broke = new Map<string, string>();
+    for (const r of this.sql.exec<{ who: string; at: string; h0: number; h1: number }>('SELECT who, at, h0, h1 FROM ledger_log ORDER BY seq').toArray()) {
+      if (!(r.who in hs) || broke.has(r.who)) continue;
+      const l = last.get(r.who);
+      if (l !== undefined && r.h0 !== l) broke.set(r.who, r.at);
+      last.set(r.who, r.h1);
     }
-    return last === null || last === h ? { ok: true } : { ok: false, at: 'end' };
+    const out: Partial<Record<Who, { ok: boolean; at?: string }>> = {};
+    for (const [who, h] of Object.entries(hs) as [Who, number][]) {
+      const b = broke.get(who), l = last.get(who);
+      out[who] = b ? { ok: false, at: b } : l === undefined || l === h ? { ok: true } : { ok: false, at: 'end' };
+    }
+    return out;
   }
 
   /** Every row (the dump's), or those changed after `since` (a snapshot's). */
@@ -174,7 +200,10 @@ export class LedgerStore {
     for (const r of log) {
       const [at, who, id, type, d, h0, h1] = r;
       if (typeof at !== 'string' || typeof who !== 'string' || typeof id !== 'string' || typeof type !== 'string' || typeof d !== 'string' || !Number.isInteger(h0) || !Number.isInteger(h1)) continue;
-      this.sql.exec('INSERT INTO ledger_log (at, who, id, type, d, h0, h1) VALUES (?, ?, ?, ?, ?, ?, ?)', at, who, id, type, d, h0 as number, h1 as number);
+      // (once: a load again, a retried chunk or one over a record that holds the log, adds none: a second copy broke the
+      // chain, `ledger.drift part: chain` every night after. ledger_log_at finds the row's twin)
+      this.sql.exec('INSERT INTO ledger_log (at, who, id, type, d, h0, h1) SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM ledger_log WHERE at = ? AND who = ? AND id = ? AND type = ?)',
+        at, who, id, type, d, h0 as number, h1 as number, at, who, id, type);
     }
     return n;
   }

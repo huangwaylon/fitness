@@ -2,7 +2,8 @@
 // (scripts/hiking-tracks.ts: the baked trails), the relay's YAMAP import (relay/src/hikeRoute.ts) and the phone's GPX
 // import (a user-registered hike's `hike_trk`, contract/hike.ts): the only converter (lib/hiking/track.ts's, which it
 // replaced, is gone). The elevation smoothed over the raw points (a 15-point centred mean: GPS noise), then the
-// line simplified (Douglas–Peucker, 5 m), coordinates to 5 decimals, elevations to 1. Pure and dependency-free.
+// line simplified (Douglas–Peucker, 5 m), coordinates to 5 decimals, elevations to 1. Pure (distances: geo.ts).
+import { distM } from './geo.ts';
 
 /** A track file: the baked trails' (static/hiking/tracks/<slug>.json) and a `hike_trk`'s body. */
 export interface TrackFile {
@@ -17,6 +18,13 @@ export interface TrackFile {
 
 /** A raw track point (a GPX's, YAMAP's); `brk`, the first of a GPX's later segment (the gap before it is no walk). */
 export interface TrackPt { lat: number; lon: number; ele: number; brk?: true }
+/** Whether a track's points say their heights: a GPX without <ele> reads every point as 0 m (parseGpx), and a real
+ *  track never smooths to exactly 0 everywhere, so all 0 is "no elevation" (the trail's climb and its time by distance
+ *  alone; no new key, so old rows and old pages read as ever). */
+export const hasEle = (eles: Iterable<number>): boolean => {
+  for (const z of eles) if (z !== 0) return true;
+  return false;
+};
 /** A raw waypoint. */
 export interface TrackWpt { lat: number; lon: number; name: string }
 
@@ -26,14 +34,6 @@ export const HIKE_TRK_CHARS = 60_000;
 const FIT_TOLS = [5, 10, 20, 40, 80] as const;
 /** Room left in HIKE_TRK_CHARS for the event's own keys (`id`). */
 const FIT_ROOM = 64;
-
-/** Metres between two points (haversine). */
-function hav(la1: number, lo1: number, la2: number, lo2: number): number {
-  const R = 6371000, r = Math.PI / 180;
-  const dp = (la2 - la1) * r, dl = (lo2 - lo1) * r;
-  const a = Math.sin(dp / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(dl / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
 
 /** An attribute's number, double- or single-quoted (NaN: none). */
 const attr = (tag: string, k: string): number => {
@@ -80,10 +80,11 @@ export function smooth(v: readonly number[], w = 15): number[] {
 }
 
 /** The indices Douglas–Peucker keeps at `tol` metres (on a local flat projection round the first point): always the
- *  first and the last. */
-export function simplify(pts: readonly { lat: number; lon: number }[], tol = 5): number[] {
+ *  first and the last. `work.n` counts the distances measured (its cost: hikeTrack.test's budget, counted, not timed). */
+export function simplify(pts: readonly { lat: number; lon: number }[], tol = 5, work?: { n: number }): number[] {
   const n = pts.length;
   if (n <= 2) return pts.map((_, i) => i);
+  // (its own radius on purpose, not geo.ts M_LAT: a change would move which points are kept, so the track files' bytes)
   const r = (Math.PI / 180) * 6371000, k = Math.cos((pts[0].lat * Math.PI) / 180);
   const x = pts.map((p) => p.lon * r * k), y = pts.map((p) => p.lat * r);
   const keep = new Uint8Array(n);
@@ -91,6 +92,7 @@ export function simplify(pts: readonly { lat: number; lon: number }[], tol = 5):
   const stack: [number, number][] = [[0, n - 1]];
   while (stack.length) {
     const [a, b] = stack.pop()!;
+    if (work) work.n += b - a - 1;
     const dx = x[b] - x[a], dy = y[b] - y[a], len = Math.hypot(dx, dy);
     let far = -1, at = -1;
     for (let i = a + 1; i < b; i++) {
@@ -113,7 +115,7 @@ export function trackOf(pts: readonly TrackPt[], wpts: readonly TrackWpt[], tol 
   if (pts.length < 2) throw new Error('trackOf: fewer than two track points');
   const se = smooth(pts.map((p) => p.ele));
   let len = 0;
-  for (let i = 1; i < pts.length; i++) if (!pts[i].brk) len += hav(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+  for (let i = 1; i < pts.length; i++) if (!pts[i].brk) len += distM([pts[i - 1].lon, pts[i - 1].lat], [pts[i].lon, pts[i].lat]);
   return {
     v: 1,
     len: Math.round(len),

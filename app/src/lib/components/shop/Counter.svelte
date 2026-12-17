@@ -7,7 +7,7 @@
   // かう: the day's stock (shop/stock.ts: it changes daily), a piece past my かいがら dimmed with how many short, and the
   // fields' starts in rows as うる's: first when the free plots want them (stock.ts startsFirst), else after the stock with
   // a 苗へ chip in its header to jump there (the order as the tab opened); the button says what it costs. Section headers stick while their rows scroll. A sell or a buy shows at once with 取り消す
-  // (store/actions.ts undoBanner). The title bar is the kit's (タヌキ商店, my かいがら, ✕); the twins don't talk in here (their balloon is the room's). A piece picked is the room's too
+  // (ui-state/toast undoBanner). The title bar is the kit's (タヌキ商店, my かいがら, ✕); the twins don't talk in here (their balloon is the room's). A piece picked is the room's too
   // (its card's: `pick`, `why`, `buy`).
   // 全部売る / 全部買う (the user, 2026-11-14): a lead row atop うる and atop 今日の品物, its line what all of it comes to.
   // 全部売る: the pocket whole but the starts and one of today's open おねがい vegetable (sell.ts sellAllOf); 全部買う: the
@@ -17,10 +17,10 @@
   // cue, one banner with 取り消す for the lot. The guest's the same, with its own pocket and かいがら.
   import { untrack } from 'svelte';
   import NavBar from '../ui/NavBar.svelte';
-  import NavButton from '../ui/NavButton.svelte';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
   import Segmented from '../ui/Segmented.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
+  import { findArt } from '#lib/world/beach.ts';
   import PieceTile from './PieceTile.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { iconUrl } from '../tent/items.ts';
@@ -30,7 +30,7 @@
   import { sellPrice } from '#lib/contract/shop.ts';
   import { buyPrice } from '#lib/contract/stock.ts';
   import { MAX_STARTS, buyAll, buyAllOf, holdDelay, shortBy, startsFill, startsFirst, type BuyAll } from './stock.ts';
-  import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import { askNow } from '../island/vegAsk.svelte.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import { freePlots, orphans } from '#lib/world/farmPlan.ts';
@@ -40,16 +40,20 @@
   import { farmOfState } from '#lib/model/farm.ts';
   import type { ShopView } from '#lib/model/shop.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { sell, undoBanner } from '#lib/store/actions.ts';
+  import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
+  import { sell } from '#lib/store/actions.ts';
   import { buyStarts, digMany } from '#lib/store/farm.svelte.ts';
   import { CROPS, FARM, cropKey, isFarmCrop, startKey, type Crop } from '#lib/contract/farm.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';
+  import { pieceName } from '#lib/i18n/tent.ts';
 
   export type Tab = 'sell' | 'buy';
   interface Props {
     shop: ShopView;
     stock: readonly string[];
+    /** The island has every piece sold (stock.ts islandComplete): the line over the day's 24. */
+    complete?: boolean;
     tab: Tab;
     /** かう's piece picked (the room's card's too). */
     pick: string | null;
@@ -57,10 +61,9 @@
     why: string | null;
     /** 買う for `pick`. */
     buy: () => void;
-    itemName: (code: string) => string;
     onclose: () => void;
   }
-  let { shop, stock, tab = $bindable(), pick = $bindable(), why, buy, itemName, onclose }: Props = $props();
+  let { shop, stock, complete = false, tab = $bindable(), pick = $bindable(), why, buy, onclose }: Props = $props();
 
   /** A tally key's name (the pocket's table: the ずかん's names; a start's the list's own kanji, 「トマトの苗」). */
   const speciesName = (k: string) => {
@@ -100,6 +103,8 @@
   // ---- かう
   /** What's left of today's stock for me (the pieces I don't have). */
   const left = $derived(stock.filter((c) => !shop.owned.includes(c)).length);
+  /** 「1個 {v}」's text before and after its number (a row's price drawn with its かいがら between). */
+  const unitAround = $derived(t('shop.unit', { v: '\u0000' }).split('\u0000'));
   const pickPrice = $derived(pick ? (buyPrice(pick) ?? 0) : 0);
   function pickPiece(code: string) {
     starts = {};
@@ -287,13 +292,13 @@
 <section class="menu sheet-copy" data-shop-panel={tab}>
   <!-- the title bar (タヌキ商店, my かいがら, ✕) and the tabs stay put; the list scrolls under them, the bar at the foot -->
   <header class="pin">
-    <NavBar title={t('shop.title')} lead={wallet} {trailing} />
+    <NavBar title={t('shop.title')} lead={wallet} closes={t('shop.title')} {onclose} />
     <Segmented items={[{ id: 'sell', label: t('shop.tab.sell') }, { id: 'buy', label: t('shop.tab.buy') }]} value={tab} label={t('shop.title')} attr="shop-tab" onpick={switchTab} />
   </header>
 
   {#if tab === 'sell'}
     <div class="list" data-shop-list>
-      {@render allRow('sell', pocket.length ? sellAllLine : '', !sellPlan.n)}
+      {#if pocket.length}{@render allRow('sell', sellAllLine, !sellPlan.n)}{/if}
       {#if pocket.length}
         <div class="pocket" data-shop-pocket>
           {#each sections as { s, rows } (s)}
@@ -340,20 +345,22 @@
           <div class="ht">
             <div class="hl">
               <h2 class="sec-label">{t('shop.today')}</h2>
-              {#if stock.length}<span class="note" data-shop-left={left}>{t('shop.todayNote', { n: String(left) })}</span>{/if}
+              {#if stock.length}<span class="note" data-shop-left={left}><Phrases text={t('shop.todayNote', { n: String(left) })} /></span>{/if}
             </div>
-            {#if stock.length}<p class="all-line" id="shop-all-buy" data-shop-all-line><Phrases text={buyAllLine} /></p>{/if}
+            {#if stock.length}<p class="all-line" data-shop-all-line><Phrases text={buyAllLine} /></p>{/if}
           </div>
           {#if !first}<button type="button" class="chip s" data-shop-to-starts data-sfx="self" onclick={toStarts}>{t('shop.toStarts')}</button>{/if}
-          {@render allBtn('buy', stock.length ? buyAllLine : '', !buyPlan.items.length)}
+          {@render allBtn('buy', !buyPlan.items.length)}
         </div>
         {#if stock.length}
+          <!-- (the island has every piece sold: the day's 24 still shown, each had: stock.ts islandComplete, contract/stock.ts pad) -->
+          {#if complete}<p class="all-owned" data-shop-all-owned><Phrases text={t('shop.allOwned')} /></p>{/if}
           <ul class="grid" data-shop-stock>
             {#each stock as code (code)}
               {@const owned = shop.owned.includes(code)}
               {@const price = buyPrice(code) ?? 0}
-              <PieceTile name={itemName(code)} {price} on={pick === code} {owned} short={owned ? 0 : shortBy(price, shop.shells)} data-shop-item={code} data-price={buyPrice(code)}
-                data-owned={owned} aria-pressed={pick === code} aria-label={t(owned ? 'shop.itemOwned' : 'shop.itemLabel', { name: itemName(code), v: formatNum(price) })}
+              <PieceTile name={pieceName(code)} {price} on={pick === code} {owned} short={owned ? 0 : shortBy(price, shop.shells)} data-shop-item={code} data-price={buyPrice(code)}
+                data-owned={owned} aria-pressed={pick === code} aria-label={t(owned ? 'shop.itemOwned' : 'shop.itemLabel', { name: pieceName(code), v: formatNum(price) })}
                 onclick={() => pickPiece(code)}>
                 {#snippet icon()}<img src={iconUrl(code)} alt="" width="46" height="46" loading="lazy" decoding="async" />{/snippet}
               </PieceTile>
@@ -370,7 +377,8 @@
       <p class="sum" data-shop-pick={pick ?? ''} data-shop-starts-offer={startsN ? startsV : null}><Phrases text={startsN && startsV > shop.shells ? t('shop.short', { n: formatNum(shortBy(startsV, shop.shells)) })
           : startsN ? (startsOne ? t('shop.startsOne', { name: startName(startsOne), n: String(startsN) }) : t('shop.startsMany', { n: String(startsN) }))
           : pick && why === 'wallet' ? t('shop.short', { n: formatNum(shortBy(pickPrice, shop.shells)) })
-          : pick ? itemName(pick)
+          : pick && why === 'owned' ? t('shop.itemOwned', { name: pieceName(pick) })
+          : pick ? pieceName(pick)
           : t('shop.buyHint')} /></p>
       <button type="button" class="btn small" data-shop-buy data-sfx="self" aria-disabled={startsN ? startsV > shop.shells : !pick || !!why}
         onclick={buyPicked}>{startsN ? t('shop.buyFor', { v: formatNum(startsV) }) : pick && why !== 'owned' ? t('shop.buyFor', { v: formatNum(pickPrice) }) : t('shop.buy')}</button>
@@ -378,21 +386,20 @@
   {/if}
 </section>
 
-<!-- 全部売る's lead row (買う's is its header): what all of it comes to (or why none), and its button (named by the line too) -->
+<!-- 全部売る's lead row (買う's is its header): what all of it comes to (or why none), and its button -->
 {#snippet allRow(which: Tab, line: string, off: boolean)}
   <div class="all" data-shop-all-row={which}>
-    <p class="all-line" id="shop-all-{which}" data-shop-all-line><Phrases text={line} /></p>
-    {@render allBtn(which, line, off)}
+    <p class="all-line" data-shop-all-line><Phrases text={line} /></p>
+    {@render allBtn(which, off)}
   </div>
 {/snippet}
-{#snippet allBtn(which: Tab, line: string, off: boolean)}
-  <button type="button" class="btn small paper all-btn" data-shop-all={which} data-sfx="self" aria-disabled={off} aria-describedby={line ? `shop-all-${which}` : undefined}
+{#snippet allBtn(which: Tab, off: boolean)}
+  <button type="button" class="btn small paper all-btn" data-shop-all={which} data-sfx="self" aria-disabled={off}
     onclick={() => askAll(which)}>{t(which === 'sell' ? 'shop.sellAll' : most(buyPlan) ? 'shop.buyMost' : 'shop.buyAll', { n: formatNum(buyPlan.items.length) })}</button>
 {/snippet}
 
 <!-- the confirm: the count, the total, my かいがら after, what's kept or left out, every row; キャンセル or do it -->
-<Sheet bind:open={confirmOpen} title={confirm ? t(confirm.tab === 'sell' ? 'shop.sellAll' : most(confirm.plan) ? 'shop.buyMost' : 'shop.buyAll', { n: formatNum(boughtN(confirm)) }) : ''} name="shop.all" cream
-  confirm={{ verb: t(confirm?.tab === 'sell' ? 'shop.sell' : confirm && most(confirm.plan) ? 'shop.buyMost' : 'shop.buy', { n: formatNum(boughtN(confirm)) }), sfx: 'self', yes: 'shop-confirm-go', no: 'shop-confirm-cancel', onyes: doAll }}>
+<ConfirmSheet bind:open={confirmOpen} title={confirm ? t(confirm.tab === 'sell' ? 'shop.sellAll' : most(confirm.plan) ? 'shop.buyMost' : 'shop.buyAll', { n: formatNum(boughtN(confirm)) }) : ''} name="shop.all" cream verb={t(confirm?.tab === 'sell' ? 'shop.sell' : confirm && most(confirm.plan) ? 'shop.buyMost' : 'shop.buy', { n: formatNum(boughtN(confirm)) })} sfx="self" yes="shop-confirm-go" no="shop-confirm-cancel" onyes={doAll}>
   {#if confirm}
     <div class="confirm" data-shop-confirm={confirm.tab}>
       {#if confirm.tab === 'sell'}
@@ -415,13 +422,13 @@
         <p class="after" data-shop-confirm-after={shop.shells - p.total}>{t('shop.afterBuy', { v: formatNum(shop.shells - p.total) })}</p>
         <ul class="clist" data-shop-confirm-list>
           {#each p.items as c (c)}
-            <li data-shop-confirm-row={c}><span class="cn">{itemName(c)}</span><span class="cv">{t('shop.wallet', { v: formatNum(buyPrice(c) ?? 0) })}</span></li>
+            <li data-shop-confirm-row={c}><span class="cn">{pieceName(c)}</span><span class="cv">{t('shop.wallet', { v: formatNum(buyPrice(c) ?? 0) })}</span></li>
           {/each}
         </ul>
       {/if}
     </div>
   {/if}
-</Sheet>
+</ConfirmSheet>
 
 <!-- the starts for the fields (docs/farming.md): always in stock, in rows as うる's, bought by the bar's 買う -->
 {#snippet startsSec()}
@@ -456,7 +463,8 @@
   <li class="row" class:on={r.c > 0}>
     <button type="button" class="body" {...r.data} data-picked={r.c} data-sfx="self" aria-pressed={r.full} aria-label={r.label} onclick={r.body}>
       <span class="ic"><OfficialArt key={r.art} size={40} />{#if r.tag}<span class="tag"><OfficialArt key={r.tag} size={18} /></span>{/if}</span>
-      <span class="what"><span class="nm">{r.name}</span><span class="unit">{t('shop.unit', { v: formatNum(r.unit) })}</span></span>
+      <!-- (the price with its かいがら, as the tiles': the copy's {v} where the icon and number go) -->
+      <span class="what"><span class="nm">{r.name}</span><span class="unit">{unitAround[0]}<span class="mini" aria-hidden="true"><OfficialArt key={findArt('cowrie')} size={12} /></span>{formatNum(r.unit)}{unitAround[1] ?? ''}</span></span>
     </button>
     <span class="step">
       <button type="button" class="btn-step" data-shop-less={r.key} data-sfx="self" aria-label={t('shop.less', { name: r.name })} aria-disabled={!r.c}
@@ -472,18 +480,15 @@
 
 <!-- (my かいがら on the left, ✕ alone on the right: the two sides alike, the title centred and clear of both) -->
 {#snippet wallet()}<span class="wallet" data-shop-wallet-chip>{t('shop.wallet', { v: formatNum(shop.shells) })}</span>{/snippet}
-{#snippet trailing()}<NavButton kind="close" data-shop-close onclick={onclose} />{/snippet}
 
 <style>
   /* the sheet: one height on both tabs and after a sale (no jump), its head and tabs pinned at the top and the bar at the foot, only the list between them scrolls (its own
      scroller, so iOS Safari's rubber band never drags the head off); fixed cream, ink text (a game object, as the HUD's) */
+  /* the counter's paper sheet (ShopRoom: Sheet bare cream): 80 % of the screen, its own frame */
   .menu {
-    position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: 80%; display: flex; flex-direction: column;
-    background: var(--c-cream); border-radius: var(--r-card) var(--r-card) 0 0; box-shadow: 0 -4px 0 var(--c-lip); overflow: hidden;
+    height: calc(var(--vh-fill) * .8); display: flex; flex-direction: column; overflow: hidden;
     --focus: var(--c-ink);
-    animation: sheet-in .2s ease-out;
   }
-  @keyframes sheet-in { from { translate: 0 24px; opacity: 0; } }
   .pin {
     flex: none; position: relative; z-index: 3; display: grid; gap: 6px; padding: 4px calc(var(--side) + var(--safe-right)) 10px calc(var(--side) + var(--safe-left));
     box-shadow: 0 2px 0 var(--c-lip);
@@ -524,6 +529,7 @@
   .what { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
   .nm { font: 700 var(--fs-body)/1.25 var(--font-ui); word-break: keep-all; overflow-wrap: anywhere; }
   .unit { font: 600 var(--fs-s)/1.2 var(--font-num); color: var(--c-ink-soft); font-variant-numeric: tabular-nums; }
+  .unit .mini { display: inline-block; margin: 0 1px 0 3px; vertical-align: -1px; }
   .step { flex: none; display: flex; align-items: center; gap: 4px; }
   .step .btn-step { touch-action: manipulation; }
   /* (held down: no callout or selection over it on iOS) */
@@ -535,6 +541,7 @@
   .tag { position: absolute; right: -6px; bottom: -4px; line-height: 0; }
   .off { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 4px 0; font: 700 var(--fs-s)/1.4 var(--font-ui); }
   .empty { margin: 18px 4px; text-align: center; color: var(--c-ink-soft); font-weight: 700; }
+  .all-owned { margin: 4px 4px 10px; color: var(--leaf-text); font-weight: 700; font-size: var(--fs-s); }
   .bar {
     flex: none; padding: 10px calc(var(--side) + var(--safe-right)) var(--pad-foot) calc(var(--side) + var(--safe-left));
     display: flex; align-items: center; gap: 8px; background: var(--c-cream); box-shadow: 0 -2px 0 var(--c-lip);
@@ -549,7 +556,6 @@
   .buy-head .sec-label { flex: none; }
   .all-line { flex: 1 1 auto; min-width: 0; margin: 0; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--c-ink-soft); font-variant-numeric: tabular-nums; }
   .all-btn { flex: none; }
-  .all-btn[aria-disabled='true'] { opacity: .45; }
   /* the confirm: its lines, then the rows (a name, its かいがら), the two buttons at the foot */
   .confirm { display: grid; gap: 6px; padding: 0 4px 4px; }
   .confirm p { margin: 0; }

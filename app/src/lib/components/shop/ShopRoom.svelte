@@ -1,9 +1,9 @@
 <script lang="ts">
   // タヌキ商店: the shop's inside (docs/design.md "The shop"), behind its door on the island. NH's built-up Nook's Cranny
   // in 3D (the rooms' engine, tent/engine.ts, with the shop's own model as its shell: shop/plan.ts), loaded in its own
-  // chunk once the screen opens; until its first frame the door's black covers it. まめきち and つぶきち behind the counter
-  // (NH's model, static/room/villagers3d/timmy.glb: one for the two), today's stock shown on the stage's tiers, the
-  // blue table, by the left wall and on the back wall (plan.ts display: the same on every phone).
+  // chunk once the screen opens (no door iris: ui-state/doorTransition.ts plays the tent's only). まめきち and つぶきち
+  // behind the counter (NH's model, static/room/villagers3d/timmy.glb: one for the two), today's stock shown on the
+  // stage's tiers, the blue table, by the left wall and on the back wall (plan.ts display: the same on every phone).
   // The finger is the rooms' (rooms/gesture.ts): a tap on the floor walks my villager there; a tap on a piece picks it
   // in place (my villager turns to it, a card with its name, price and 買う: stock.ts buyPiece); a tap on the twins (their
   // model, or their bodies and the counter's top: plan.ts TWINS_BOX, never the floor before it), on their balloon or on
@@ -15,19 +15,19 @@
   // かいがら are its own. Never ベル.
   // While I'm in here the others' islands show my villager nowhere, as in the museum and the rooms (the rooms' `tent`
   // presence with `sc: 's'`: store/where.svelte.ts); out of the door they see it there. The others in here are drawn,
-  // walking where they walk (the very walk, as the museum's: `tent` with `sc: 's'` and its points; a bare `in` first,
-  // an older app's, which drops a shop walk); out of the door, or gone quiet past the presence's grace, they're not.
+  // walking where they walk (the very walk, as the museum's: `tent` with `sc: 's'` and its points); out of the door, or
+  // gone quiet past the presence's grace, they're not.
   import { onMount, untrack } from 'svelte';
   import NavButton from '../ui/NavButton.svelte';
+  import Sheet from '../ui/Sheet.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
   import EyeToggle from '../rooms/EyeToggle.svelte';
   import RoomShell from '../rooms/RoomShell.svelte';
-  import { ROOM_DIRS, heardRoom, insetsOf, onPresence, roomExit, showOthers, startRoom, tentLook, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
+  import { ROOM_DIRS, insetsOf, roomExit, startRoom, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
+  import { createRoomScreen } from '../rooms/roomScreen.svelte.ts';
   import { roomTiming } from '../rooms/roomTiming.ts';
-  import { replayWalk, roomRelay } from '../rooms/roomRelay.ts';
-  import { gestures, roomCamera } from '../rooms/gesture.ts';
   import { nightOf } from '../rooms/speaker.ts';
-  import { firstPerson } from '#lib/store/firstPerson.svelte.ts';
+  import { firstPerson } from '#lib/ui-state/firstPerson.svelte.ts';
   import { lens } from '../rooms/lens.svelte.ts';
   import { iconUrl } from '../tent/items.ts';
   import Counter, { type Tab } from './Counter.svelte';
@@ -35,17 +35,15 @@
   import { placeOf, samePlace, type Place } from './words.ts';
   import { findArt } from '#lib/world/beach.ts';
   import { url3d } from '../villager3d/manifest.ts';
-  import { lookOf as wornOf } from '#lib/store/look.ts';
   import type { WeekView, Who } from '#lib/types.ts';
   import { buyPrice } from '#lib/contract/stock.ts';
-  import { buyPiece, buyRefusal, stockAt } from './stock.ts';
+  import { buyPiece, buyRefusal, islandComplete, ownedOf, stockAt } from './stock.ts';
   import { shopView } from '#lib/model/shop.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { undoBanner } from '#lib/store/actions.ts';
+  import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
   import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
   import { leaveBy } from '../island/doorOut.ts';
   import { world as shared } from '#lib/store/world.svelte.ts';
-  import { where } from '#lib/store/where.svelte.ts';
   import { theme } from '#lib/ui-state/theme.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
   import { cue } from '#lib/sound/cues.ts';
@@ -53,19 +51,18 @@
   import { formatNum, i18n, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
   import '#lib/i18n/catch.ts';
-  import { loadTentNames } from '#lib/i18n/tent.ts';
+  import { pieceName } from '#lib/i18n/tent.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
   import { COUNTER_FRONT, DOOR, DOOR_IN, FRONT, RECT, SIGN, TWINS, TWINS_BOX, WALK_IN, WALL_H, atCounter, blocked, corners, display, inHull, side, standable, walkPath, type Shown } from './plan.ts';
   import M from './models.json' with { type: 'json' };
   import type { Tent } from '../tent/engine.ts';
-  import type { Pt } from '../tent/grid.ts';
-  import type { Relayed } from '#lib/contract/live-protocol.ts';
 
   let { view }: { view: WeekView } = $props();
 
   /** The room's default view: nearer than the whole room (too wide for a phone held upright), its middle following my
-   *  villager from the stage's left to the counter. */
-  const FOLLOW = { k: 0.64, x: [-28, 26] as [number, number], z: [-2.5, -2.5] as [number, number] };
+   *  villager from the stage's left to the counter; far enough that the walk-in's frame holds the door and the counter
+   *  corner whole (0.64 had the twins' plant on a 393 phone's edge; 0.72 left the room too little to pan). */
+  const FOLLOW = { k: 0.68, x: [-28, 26] as [number, number], z: [-2.5, -2.5] as [number, number] };
   /** The counter's tab last shown (the next open's, but an empty pocket's: かう). */
   let tab = $state<Tab>('sell');
   /** The counter's list open over the room (null: the room alone). */
@@ -77,7 +74,7 @@
   let say = $state<{ k: string; p?: Record<string, string> }>({ k: 'hello' });
   let sayOn = $state(false);
   const SAY_MS = 4000;
-  let sayTimer: ReturnType<typeof setTimeout> | undefined;
+  let sayTimer: ReturnType<typeof setTimeout> | undefined, panelTimer: ReturnType<typeof setTimeout> | undefined;
   const speak = (k: string, p?: Record<string, string>) => {
     if (panel) return;
     say = { k, p };
@@ -93,22 +90,29 @@
   /** Whether the twins said hello this visit (once I first reach the counter). */
   let greeted = false;
 
-  const viewer: Who = untrack(() => view.viewer);
-  const me = $derived(week.model?.me ?? viewer);
-  const shop = $derived(week.model ? shopView(week.model.state, me) : { pocket: new Map<string, number>(), shells: 0, owned: [] as readonly string[], games: new Set<string>(), ownedAt: new Map<string, number>() });
+  // ---- the screen (rooms/roomScreen.svelte.ts): who's who, my presence (`tent` with `sc: 's'`), the others, the finger ----
+  let canvas = $state<HTMLCanvasElement>();
+  /** The canvas's generation (RoomShell's {#key}): a new one for the engine's second ask (rooms/madeGL.ts). */
+  let canvasGen = $state(0);
+  const gl = { now: () => canvas, renew: () => void (canvasGen += 1) };
+  let eng = $state<Tent | null>(null);
+  let failed = $state(false);
+  const demo = !!week.demo;
+  const fpv = $derived(firstPerson.on);
+  const rs = createRoomScreen({
+    view: () => view, demo, eng: () => eng, sc: 's', place: 'S', face: () => 1, sayWhere: () => sayWhere(), fpv: () => fpv, tap: (x, y) => tap(x, y),
+    // (where each one comes in, a little apart: A left, B right, the guest in the middle)
+    door: (w, side) => [DOOR_IN[0] + side(w), DOOR_IN[1] - 6]
+  });
+  const { me, relay, own, relayNow, send, lookOf, camera, fingers } = rs;
+  // (`owned`: what かう marks 持っている, from SHARED_FROM the island's pieces, stock.ts ownedOf)
+  const shop = $derived(week.model ? { ...shopView(week.model.state, me), owned: [...ownedOf(week.model.state, me, week.model.now)] as readonly string[] } : { pocket: new Map<string, number>(), shells: 0, owned: [] as readonly string[], games: new Set<string>(), ownedAt: new Map<string, number>() });
   // (as of the day's start: a find or a buy today leaves it as it was)
   const stock = $derived(week.model ? stockAt(week.model.state, week.model.now, me) : []);
+  const complete = $derived(!!week.model && islandComplete(week.model.state, me, week.model.now));
 
-  // ---- my presence (the phone's one socket; the demo's two tabs share a channel; ?relay=&key= a test relay) ----
-  const demo = !!week.demo;
-  // svelte-ignore state_referenced_locally
-  const { own, relay, now: relayNow } = roomRelay(demo, viewer);
-  const inside = (on: boolean) => relay?.send({ kind: 'tent', in: on, sc: 's' });
+  const goOut = () => send({ kind: 'tent', in: false });
 
-  /** The pieces' names (NH's, i18n/tent.ts: loaded with the screen, the language on screen). */
-  let names = $state(0);
-  $effect(() => void loadTentNames(i18n.locale).then(() => names++, () => {}));
-  const itemName = (code: string) => (void names, t(`tent.item.${code}`));
 
   // ---- かう's piece (the list's tile, the room's piece: its card)
   /** A piece picked in the room: the twins say its price, or why not. */
@@ -117,20 +121,20 @@
     cue('tick');
     const why = buyRefusal(code, stock);
     if (why === 'owned') speak('owned');
-    else if (why === 'wallet') speak('short', { name: itemName(code) });
-    else speak('price', { name: itemName(code), v: formatNum(buyPrice(code) ?? 0) });
+    else if (why === 'wallet') speak('short', { name: pieceName(code) });
+    else speak('price', { name: pieceName(code), v: formatNum(buyPrice(code) ?? 0) });
   }
   const why = $derived(pick ? (void shop, buyRefusal(pick, stock)) : null);
   function buyPicked() {
     if (!pick || why) {
-      if (pick) speak(why === 'owned' ? 'owned' : 'short', why === 'owned' ? undefined : { name: itemName(pick) });
+      if (pick) speak(why === 'owned' ? 'owned' : 'short', why === 'owned' ? undefined : { name: pieceName(pick) });
       return void cue('boop');
     }
     const r = buyPiece(pick, stock);
     if (!r.ok) return void cue('boop');
     cue('buy');
     // (the room's card: a world act, its banner kana with とりけす; the counter's list: a sheet's, kanji)
-    undoBanner(panel ? t('shop.bought', { name: itemName(pick) }) : t('world.shop.bought', { name: itemName(pick) }), r, { world: !panel });
+    undoBanner(panel ? t('shop.bought', { name: pieceName(pick) }) : t('world.shop.bought', { name: pieceName(pick) }), r, { world: !panel });
     const bought = pick;
     // (a piece bought in the room: its card stays, saying it's mine now)
     if (panel) pick = null;
@@ -143,63 +147,27 @@
   function twinsTalk() {
     cue('host-tap');
     eng?.hop('n:timmy');
-    eng?.face(viewer, TWINS.timmy);
+    eng?.face(me, TWINS.timmy);
     hush();
     pick = null;
     tab = shop.pocket.size ? tab : 'buy';
-    panel = tab;
+    // (after the tap's own click: a tap on the twins in the room ends in a click that would land on the counter's
+    // backdrop, the sheet opened under the finger, and close it)
+    clearTimeout(panelTimer);
+    panelTimer = setTimeout(() => (panel = tab), 0);
   }
   function closePanel() {
     panel = null;
     pick = null;
   }
 
-  // ---- the room (tent/engine.ts with the shop's shell) ----
-  let canvas = $state<HTMLCanvasElement>();
-  let eng = $state<Tent | null>(null);
-  let failed = $state(false);
-  const lookOf = (w: Who) => tentLook(w, view);
-  $effect(() => {
-    for (const w of ['A', 'B', 'G'] as const) void wornOf(w);
-    untrack(() => {
-      if (eng?.at(viewer)) eng.villager(viewer, lookOf(viewer));
-      othersShown();
-    });
-  });
-
   // ---- my villager, told to the others (the very walk: where it set off, by way of, to, when, how long) ----
   let myWalk: MyWalk | null = null;
   function sayWhere() {
-    const at = eng?.at(viewer);
-    if (at) relay?.send({ ...walkIntent(myWalk, at, relayNow(), 80), sc: 's' });
+    const at = eng?.at(me);
+    if (at) send(walkIntent(myWalk, at, relayNow(), 80));
   }
 
-  // ---- the others: each drawn only while they're in the shop (store/where.svelte.ts), walking as they walk ----
-  const others = (['A', 'B', 'G'] as const).filter((w) => w !== viewer);
-  /** Where each one comes in (a little apart: A left, B right, the guest in the middle), and last stood. */
-  const sideX = (w: Who) => (w === 'A' ? -8 : w === 'B' ? 8 : 0);
-  const theirAt = new Map<Who, Pt>(others.map((w) => [w, [DOOR_IN[0] + sideX(w), DOOR_IN[1] - 6] as Pt]));
-  const othersShown = () => showOthers(eng, others, 'S', lookOf, theirAt, () => 1);
-  function heardTent(m: Extract<Relayed, { kind: 'tent' }>) {
-    // someone walked in here: where I am, said to them at once
-    heardRoom(m, (m) => m.sc === 's', sayWhere);
-    // (heard before the engine is up: drawn from where.tentOf once it is)
-    if (eng) showTent(m);
-  }
-  /** What a `tent` says of someone, shown here (or nowhere, in another place). */
-  function showTent(m: Extract<Relayed, { kind: 'tent' }>) {
-    if (!eng) return;
-    if (m.sc !== 's') return othersShown();
-    const w = m.who;
-    if (m.to) theirAt.set(w, m.to);
-    othersShown();
-    if (!m.in || !m.to) return;
-    replayWalk(eng, m, relayNow());
-  }
-  $effect(() => {
-    for (const w of others) void (where.inTent[w], where.home[w]);
-    untrack(() => othersShown());
-  });
   /** Today's stock as shown (plan.ts display) and what one may walk round. */
   const shown = $derived(display(stock));
   const walls = $derived(blocked(shown.shown));
@@ -209,11 +177,11 @@
   });
   function walkTo(to: readonly [number, number]) {
     if (!eng) return;
-    const at = eng.at(viewer);
+    const at = eng.at(me);
     if (!at) return;
     const pts = walkPath(walls, at, to);
     if (!pts.length) return;
-    const ms = eng.walk(viewer, pts);
+    const ms = eng.walk(me, pts);
     myWalk = { from: at, via: pts.slice(0, -1), to: pts[pts.length - 1], s: relayNow(), ms };
     sayWhere();
   }
@@ -228,7 +196,7 @@
   /** Each drawn frame (and when the balloon or the list comes or goes): the hello at the counter, and where the sign and
    *  the balloon stand, only while shown (the list over the room shows neither), written only when they move. */
   function placeSay() {
-    const at = eng?.at(viewer);
+    const at = eng?.at(me);
     if (!greeted && at && atCounter(at)) {
       greeted = true;
       speak('hello');
@@ -255,30 +223,13 @@
     untrack(placeSay);
   });
 
-  // ---- the finger: a tap walks or acts in place; a drag turns the camera; two fingers pinch ----
-  let turned = $state(false);
-  const fpv = $derived(firstPerson.on);
-  const camera = roomCamera(() => eng, () => fpv, (off) => (turned = off));
-  const fingers = gestures({
-    tap: (x, y) => tap(x, y),
-    start: () => eng?.moving(true),
-    ...camera.fingers,
-    end: () => eng?.moving(false)
-  });
-  function onDown(e: PointerEvent) {
-    canvas?.setPointerCapture(e.pointerId);
-    fingers.down(e);
-  }
-  function resetView() {
-    eng?.resetView();
-    turned = false;
-  }
+  // ---- the finger (rs): a tap walks or acts in place; a drag turns the camera; two fingers pinch ----
   /** A piece of today's stock shown in the room: picked in place (its card), my villager turned to it. */
   function pickPiece(code: string) {
     const s = shown.shown.find((x) => x.item === code);
     if (s && eng) {
       eng.bump(s.id);
-      eng.face(viewer, s.at);
+      eng.face(me, s.at);
     }
     choose(code);
   }
@@ -309,16 +260,14 @@
   }
 
   // ---- out of the door: on the island just out of the shop's door, on every phone (island/doorOut.ts)
-  const leave = roomExit(() => (leaveBy('shop', me), inside(false)));
+  const leave = roomExit(() => (leaveBy('shop', me), goOut()));
 
   $effect(() => {
     const m = week.model;
     if (m) untrack(() => islandLayout.rows(m.state.layout));
   });
-  $effect(() => eng?.night(nightOf(theme.tod)));
-  $effect(() => eng?.firstPerson(fpv ? viewer : null));
-  $effect(() => eng?.lens(lens.fov));
-  $effect(() => () => clearTimeout(sayTimer));
+  $effect(() => eng?.firstPerson(fpv ? me : null));
+  $effect(() => () => (clearTimeout(sayTimer), clearTimeout(panelTimer)));
   // NH's タヌキ商店 music while in here (sound/places.ts; no hours or upgrade here, so never its closing or big shop's),
   // the island's again out of the door
   onMount(() => (setPlace('shop'), () => setPlace(null)));
@@ -328,47 +277,31 @@
     shared.attach(relay, me, demo);
     own?.start();
     const offs: (() => void)[] = [];
-    if (relay) {
-      inside(true);
-      // said again to whoever arrives; what the others say of themselves is kept for the island (one place at a time)
-      offs.push(
-        onPresence(relay, others, (_, came) => {
-          if (came) (inside(true), sayWhere());
-          othersShown();
-        }),
-        relay.on((m) => m.who !== me && m.kind === 'tent' && heardTent(m))
-      );
-    }
+    // said again to whoever arrives; what the others say of themselves is kept for the island (one place at a time)
+    if (relay) offs.push(rs.presence(), relay.on((m) => m.who !== me && m.kind === 'tent' && rs.heardTent(m)));
     // (alive only: a refused context asked again after leaving threw into a room gone)
     const fail = () => void (alive && (failed = true));
     void import('../tent/engine.ts').then(async ({ createTent }) => {
       if (!alive || !canvas) return;
-      const e = await startRoom(() => createTent(canvas!, { shell: { url: `${staticUrl('room/shop/shell.glb')}?v=${M.models.shell.v}`, rect: RECT, h: WALL_H, front: FRONT, door: DOOR, side, follow: FOLLOW } }), () => alive && !!canvas, (e) => {
+      const e = await startRoom((c) => createTent(c, { shell: { url: `${staticUrl('room/shop/shell.glb')}?v=${M.models.shell.v}`, rect: RECT, h: WALL_H, front: FRONT, door: DOOR, side, follow: FOLLOW } }), gl, () => alive, (e) => {
         e.resize(insets());
         e.night(nightOf(theme.tod));
-        e.villager(viewer, lookOf(viewer));
-        e.put(viewer, DOOR_IN, 1);
+        e.villager(me, lookOf(me));
+        e.put(me, DOOR_IN, 1);
         // (framed where the walk in ends: the door at the left, the counter and the twins at the right, on a short
         // phone too; the camera still till then)
-        e.follow(viewer, WALK_IN);
+        e.follow(me, WALK_IN);
         const twin = url3d('timmy', ROOM_DIRS.villagers);
         if (twin) for (const id of ['timmy', 'tommy'] as const) e.npc(id, { id: 'timmy', url: twin }, TWINS[id]);
         e.pieces(shown.shown);
         e.lens(lens.fov, true);
-        e.firstPerson(fpv ? viewer : null, true);
+        e.firstPerson(fpv ? me : null, true);
         e.onDrawn(placeSay);
       }, fail);
       if (!e) return;
       eng = e;
       timing.engine(e, e.loading);
-      // the others already in here where their last word has them (heard on the island, or before the engine was up;
-      // their phones say it again as mine comes in), and mine said at once (they answer it)
-      for (const w of others) {
-        const m = where.tentOf(w);
-        if (m?.sc === 's') showTent(m);
-      }
-      othersShown();
-      sayWhere();
+      rs.entered();
       void e.ready.then(() => {
         if (!alive) return;
         walkTo(WALK_IN);
@@ -377,7 +310,8 @@
     }, fail);
     return () => {
       alive = false;
-      inside(false);
+      rs.dispose();
+      goOut();
       for (const f of offs) f();
       own?.stop();
       timing.stop();
@@ -403,8 +337,8 @@
       stats: () => eng?.stats(),
       loading: () => eng?.loading() ?? 0,
       still: () => !!eng?.still(),
-      mine: () => eng?.at(viewer),
-      walking: () => eng?.walking(viewer),
+      mine: () => eng?.at(me),
+      walking: () => eng?.walking(me),
       /** Someone in here as drawn (null: not here): where, walking. */
       who: (w: Who) => {
         const at = eng?.at(w);
@@ -429,8 +363,8 @@
       counter: () => COUNTER_FRONT,
       /** As a tap on the twins (the list on its last tab), wherever my villager stands. */
       talk: () => twinsTalk(),
-      orbit: (a: number, p = 0) => eng?.orbit(a, p),
-      zoom: (f: number) => eng?.zoom(f)
+      orbit: rs.orbit,
+      zoom: rs.zoom
     };
   }
   // (the line's language follows the app's)
@@ -449,9 +383,9 @@
   {/if}
 {/snippet}
 
-<RoomShell room="shop" title={t('shop.title')} label={t('shop.room')} failText={t('shop.fail')} {failed} mark="data-shop-room" bind:canvas bind:top
-  finger={{ down: onDown, move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} back={t('shop.out')} onback={leave} wide end={wallet}
-  reset={turned && !fpv && !panel} onreset={resetView} hint={!!eng && !fpv && !panel} untilPan onresize={resized}
+<RoomShell room="shop" label={t('shop.room')} failText={t('shop.fail')} {failed} mark="data-shop-room" gen={canvasGen} bind:canvas bind:top
+  finger={{ down: (e) => rs.down(e, canvas), move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} onback={leave} wide end={wallet}
+  reset={rs.turned && !fpv && !panel} onreset={rs.resetView} hint={!!eng && !fpv && !panel} untilPan onresize={resized}
   style="color: var(--c-ink)" data-shop data-shells={shop.shells} data-panel={panel ?? undefined}>
 
   {#if !panel}
@@ -464,26 +398,29 @@
     <div class="say float" class:on={sayShown && !!sayAt} style:left={sayAt ? `${sayAt.x}px` : undefined} style:top={sayAt ? `${sayAt.y}px` : undefined}
       style:--tail={sayAt ? `${sayAt.tail}px` : '0px'}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-      <p class="kana" role="status" aria-live="polite" data-shop-say={say.k} data-sfx="self" onclick={twinsTalk}>{line}</p>
+      <p class="kana" role="status" data-shop-say={say.k} data-sfx="self" onclick={twinsTalk}>{line}</p>
     </div>
     {#if pick}
       <!-- a piece picked in the room: its name and price, and 買う (or mine already) -->
-      <section class="card sheet-copy" data-toast-floor data-shop-card={pick} aria-label={itemName(pick)}>
+      <section class="card sheet-copy" data-toast-floor data-shop-card={pick} aria-label={pieceName(pick)}>
         <img class="ic" src={iconUrl(pick)} alt="" width="48" height="48" decoding="async" />
         <div class="what">
-          {@render nm(itemName(pick))}
+          {@render nm(pieceName(pick))}
           {#if cardOwned}<span class="price owned-tag">{t('world.shop.owned')}</span>
           {:else}<span class="price"><span class="mini" aria-hidden="true"><OfficialArt key={findArt('cowrie')} size={16} /></span>{formatNum(buyPrice(pick) ?? 0)}</span>{/if}
         </div>
         <button type="button" class="btn small" data-shop-card-buy data-sfx="self" aria-disabled={!!why} onclick={buyPicked}>{t('world.shop.buy')}</button>
-        <NavButton kind="close" data-shop-card-close onclick={() => ((pick = null), hush())} />
+        <NavButton kind="close" to={pieceName(pick)} data-shop-card-close onclick={() => ((pick = null), hush())} />
       </section>
     {/if}
     <div class="foot" data-toast-floor bind:this={foot}>
       <EyeToggle />
     </div>
   {:else}
-    <Counter {shop} {stock} bind:tab bind:pick {why} buy={buyPicked} {itemName} onclose={closePanel} />
+    <!-- a real paper sheet over the room (modal: ‹ しま and the room inert under it; ✕, Esc, the backdrop close it) -->
+    <Sheet open bare cream name="shop.counter" label={t('shop.title')} onclose={closePanel}>
+      <Counter {shop} {stock} {complete} bind:tab bind:pick {why} buy={buyPicked} onclose={closePanel} />
+    </Sheet>
   {/if}
 </RoomShell>
 
@@ -548,5 +485,5 @@
   .card .what :global(.nm) { text-align: left; font: 700 var(--fs-body)/1.25 var(--font-ui); overflow-wrap: anywhere; }
   .price { display: inline-flex; align-items: center; gap: 3px; font: 700 var(--fs-body)/1 var(--font-num); font-variant-numeric: tabular-nums; }
   .mini { display: inline-flex; line-height: 0; }
-  .owned-tag { font-family: var(--font-ui); color: var(--c-leaf-text); }
+  .owned-tag { font-family: var(--font-ui); color: var(--leaf-text); }
 </style>

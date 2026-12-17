@@ -1,21 +1,16 @@
 <script lang="ts">
-  // ジム's day editor (docs/bots.md): a day's sheet from the calendar, applied at once (the page sends each
-  // choice: GymPage `send`, with 取り消す on its banner). The title 11/14（金）; what it is now; 終日 / 時間指定 / オフ;
-  // for 時間指定 the half-hour slot chips 10:00…21:30, 6 × 4 (■ watched, ✓ announced: lib/gym/calendar.ts pickSlot —
-  // a tap starts an hour, the next picks the last slot, a tap inside trims the end) and the line naming the slots; 通知の
-  // 開始 すぐ | 時刻 for 終日 and 時間指定, 時刻 a start day (today … the day, Tokyo) and time (lib/gym/calendar.ts fromDates /
-  // fromTimes: the times the bot would refuse disabled, never sent; a saved ⏳ moves with its day); ふだんに戻す / リセット
-  // when there is something to clear, naming the announced times that go with it. `note`: the last act's refusal or
-  // failure (the bot's words, coral) with もう一度. `viewOnly` (the guest's phone): the same sheet, its controls
-  // aria-disabled (a tap boops: sound/taps.ts), bots.viewOnly said under what it is now.
+  // ジム's day editor (docs/bots.md): a day's sheet from the calendar, each choice sent as it's made (GymPage `send`,
+  // 取り消す on its banner; navNoDraft: nothing for a close to lose): the day's gym, its rule, the slots and the ⏳
+  // (lib/gym/calendar.ts: what the bot would refuse is never offered), ふだんに戻す / リセット (they keep the gym).
+  // `viewOnly`: the guest's, the controls inert.
   import Sheet from '../ui/Sheet.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import LoadError from '../ui/LoadError.svelte';
   import GymSlots from './GymSlots.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { fromDates, fromText, fromTimes, fromWords, isUnset, longRange, pickSlot, ruleOf, ruleText, slotCount, type SlotPick } from '#lib/gym/calendar.ts';
+  import { fromDates, fromText, fromTimes, fromWords, gymAct, isUnset, longRange, pickSlot, ruleOf, ruleText, slotCount, type SlotPick } from '#lib/gym/calendar.ts';
   import { shortDay } from '#lib/i18n/when.ts';
-  import { DEFAULT_WINDOW, at, clockAt, localDateAt, fromRefusal, type ActInput, type Clock, type Day, type DayRow } from '#lib/gym/contract.ts';
+  import { DEFAULT_WINDOW, GYMS, GYM_IDS, HOME_GYM, at, gymName, clockAt, localDateAt, fromRefusal, type ActInput, type Clock, type Day, type DayRow, type GymId } from '#lib/gym/contract.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';
 
   type Kind = 'any' | 'range' | 'off';
@@ -81,6 +76,9 @@
     }
   });
 
+  /** The day's gym (an older Worker's row: home). */
+  const gym = $derived<GymId>(row?.gym ?? HOME_GYM);
+  const gyms = GYM_IDS.map((g) => ({ id: g, label: GYMS[g].short }));
   const kinds = $derived([
     { id: 'any' as const, label: t('gym.kind.any') },
     { id: 'range' as const, label: t('gym.kind.range') },
@@ -136,30 +134,34 @@
 <Sheet bind:open title={row ? shortDay(row.day) : ''} name="gym.day">
   {#if row}
     <div class="ed" data-gym-editor={row.day}>
-      <p class="now" data-gym-editor-now>{t('gym.editor.now', { rule: ruleText(row) })}{#if row.from !== null}<small>{t('gym.cell.from', { time: fromText(row) ?? '' })}</small>{/if}</p>
+      <p class="now" data-gym-editor-now>{t('gym.editor.now', { rule: ruleText(row) })}{#if gym !== HOME_GYM}{t('gym.day.at', { gym: gymName(gym) })}{/if}{#if row.from !== null}<small>{t('gym.cell.from', { time: fromText(row) ?? '' })}</small>{/if}</p>
       {#if note}
         <LoadError tone="bad" role="alert" data-gym-note text={note.text} onretry={note.retry} />
       {/if}
       {#if viewOnly}<p class="hint" data-gym-view-only><Phrases text={t('bots.viewOnly')} /></p>{/if}
       <div class="ctl" role={viewOnly ? 'group' : undefined} aria-disabled={viewOnly ? 'true' : undefined}>
+      <span class="sec-label">{t('gym.day.gym')}</span>
+      <Segmented items={gyms} value={gym} label={t('gym.day.gym')} attr="gym-at" onpick={(g) => g !== gym && onact(gymAct([row.day], g))} />
+      {#if gym !== HOME_GYM}<p class="hint" data-gym-at-hint><Phrases text={t('gym.day.hint')} /></p>{/if}
+      <span class="sec-label">{t('gym.kind.label')}</span>
       <Segmented items={kinds} value={kind as Kind} label={t('gym.kind.label')} attr="gym-kind" onpick={setKind} />
 
       {#if kind === 'range'}
         <GymSlots range={shownRange} announced={row.announced} onpick={tapSlot} />
-        {#if shownRange}<p class="line" data-gym-slots-line aria-live="polite">{t('gym.editor.slots', { range: longRange(shownRange), n: slotCount(shownRange) })}</p>{/if}
+        {#if shownRange}<p class="line" data-gym-slots-line>{t('gym.editor.slots', { range: longRange(shownRange), n: slotCount(shownRange) })}</p>{/if}
         <p class="hint">{pick.open ? t('gym.editor.slotsEnd') : t('gym.editor.slotsHint')}</p>
       {/if}
 
       {#if watched}
-        <span class="lbl">{t('gym.editor.from')}</span>
+        <span class="sec-label">{t('gym.editor.from')}</span>
         <Segmented items={[{ id: 'now' as const, label: t('gym.editor.fromNow') }, { id: 'at' as const, label: t('gym.editor.fromAt') }]} value={fromMode}
           label={t('gym.editor.from')} attr="gym-from" onpick={setFromMode} />
         {#if fromMode === 'at'}
           <p class="hint" data-gym-from-why><Phrases text={t('gym.editor.fromWhy')} /></p>
           {#if dates.length}
             <div class="when">
-              <label class="lbl" for="gym-from-date">{t('gym.editor.fromDate')}</label>
-              <label class="lbl" for="gym-from-time">{t('gym.editor.fromPick')}</label>
+              <label class="sec-label" for="gym-from-date">{t('gym.editor.fromDate')}</label>
+              <label class="sec-label" for="gym-from-time">{t('gym.editor.fromPick')}</label>
               <select id="gym-from-date" class="input pick" data-gym-from-date data-sfx="none" value={fromDate} onchange={setFromDate}>
                 {#each dates as d (d)}<option value={d}>{dateLabel(d, row.day)}</option>{/each}
               </select>
@@ -179,6 +181,7 @@
       {#if row.resettable}
         <div class="reset">
           <button type="button" class="btn small paper" data-gym-reset data-sfx="tick" onclick={() => onact({ a: 'reset', d: row.day })}>{resetLabel}</button>
+          {#if gym !== HOME_GYM}<small data-gym-keep>{t('gym.day.keep')}</small>{/if}
           {#if row.announced.length}<small data-gym-reset-note>{t('gym.editor.resetNote', { n: row.announced.length })}</small>{/if}
         </div>
       {/if}
@@ -192,12 +195,12 @@
   .ed { padding-bottom: 12px; }
   .now { margin: 0 4px; font: 700 var(--fs-body)/var(--lh) var(--font-ui); }
   .now small { display: block; font-size: var(--fs-s); color: var(--text-soft); }
-  .lbl { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); margin: 4px 4px 0; }
+  .sec-label { margin: 4px 4px 0; }
   .hint { margin: 0 4px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
   .line { margin: 0 4px; font: 700 var(--fs-body)/1.3 var(--font-ui); }
   /* the start day and time side by side, each under its label */
   .when { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
-  .when .lbl { margin-top: 0; }
+  .when .sec-label { margin-top: 0; }
   .pick { font-family: var(--font-num); }
   .reset { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
   .reset .btn { margin: 0; }

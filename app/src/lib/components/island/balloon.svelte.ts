@@ -10,13 +10,14 @@
 // island (no WebGL) or no lane on screen: none this time. No DOM of its own (R4 step 7): IslandScene starts it while
 // islandLife's `balloon` is up.
 import { untrack } from 'svelte';
-import { sceneSfx, shownNow } from './sceneTaps.ts';
+import { sceneSfx } from './sceneTaps.ts';
+import { shownNow } from './placement.ts';
 import type { World } from './camera.svelte.ts';
 import { surfaceAt } from '#lib/world/world.ts';
 import { site } from './site.svelte.ts';
 import { uiBoxes } from './placement.ts';
 import { buildingZones } from '#lib/layout/clear.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
 import { RIG, balloonModel, fallMs, flying, laneY, moveFlight, planFlight, popFlight, rigAt, setFlight, type Flight, type SkyView } from '#lib/world/balloonFlight.ts';
 import { chooseLanding, footprints, openGround, type LandView } from '#lib/world/presentLanding.ts';
 import { testHooks } from '#lib/ui-state/testMode.ts';

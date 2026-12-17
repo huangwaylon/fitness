@@ -2,11 +2,12 @@
 // deletes and restores stated), grouped by batch and named, the balance moved, the words a person reads, the feed paged
 // a group-count at a time (a group never cut at a page's end, a month's window ending the read, a refusal kept), the
 // CSV's table (formula-safe through exportRows.ts).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FinEntry, FinLogRow as LogRow } from '#lib/contract/finance.ts';
+import { finLang } from './lang.svelte.ts';
 import { toCsv } from './desk/exportRows.ts';
 import {
-  changeLine, changeOf, feedGroups, FEED_START, fieldDiffs, groupLine, groupsOf, historyTable, logError, monthWindow, netText, readFeed, whenText, whoName, type Change, type LogPage
+  changeLine, changeOf, feedGroups, FEED_START, fieldDiffs, groupLine, groupsOf, historyTable, logError, monthWindow, netText, readFeed, readWhole, whenText, whoName, type Change, type LogPage
 } from './history.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
@@ -37,6 +38,11 @@ describe('a row as a change', () => {
     expect(fieldDiffs(del, names)).toEqual([{ k: 'del', label: '状態', was: '有効', now: '削除' }]);
     const back = ch(row(e({ del: 5 }), e()));
     expect([back.kind, back.net, changeLine(back, names)]).toEqual(['restore', 1600, 'スーパー 元に戻す']);
+  });
+  it('an old row marked by the older import (`imp`, before the rebuild) still moves the balance: never read as ¥0', () => {
+    expect(ch(row(null, { ...e(), imp: 1 })).net).toBe(1600);
+    expect(ch(row({ ...e(), imp: 1 }, e({ amt: 3400 }))).net).toBe(100);
+    expect(ch(row({ ...e(), imp: 1 }, { ...e({ del: 5 }), imp: 1 })).net).toBe(-1600);
   });
   it('a no-op is never a change: the same data, a delete again (only its time moved), only the import\'s mark', () => {
     expect(changeOf(row(e(), e()))).toBeNull();
@@ -71,26 +77,32 @@ describe('batches', () => {
     const cleared = groupsOf([row(e({ id: 'a' }), e({ id: 'a', desc: '' }), { g: 'dkx1' }), row(e({ id: 'b' }), e({ id: 'b', desc: '' }), { g: 'dkx1' })].map(ch));
     expect(groupLine(cleared[0], names)).toBe('消去 2件');
   });
-  it('a ⌘Z reads 取り消し (its line when one row); the admin\'s import (who imp, a sync- run or an imp- one) n件, by 移行', () => {
+  it('a ⌘Z reads 取り消し (its line when one row); the desk\'s import 取り込み n件', () => {
     const undo1 = groupsOf([ch(row(e({ amt: 3400 }), e(), { g: 'dkuX', who: 'A' }))]);
     expect([undo1[0].kind, groupLine(undo1[0], names)]).toEqual(['undo', '取り消し: スーパー ¥3,400 → ¥3,200']);
     const undo2 = groupsOf([ch(row(e({ id: 'a', del: 1 }), e({ id: 'a' }), { g: 'dkuY' })), ch(row(e({ id: 'b', del: 1 }), e({ id: 'b' }), { g: 'dkuY' }))]);
     expect(groupLine(undo2[0], names)).toBe('取り消し 2件');
-    const sync = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'sync-1', who: 'imp' })), ch(row(null, e({ id: 'b' }), { g: 'sync-1', who: 'imp' }))]);
-    expect([sync[0].kind, groupLine(sync[0], names), whoName(sync[0].who, names)]).toEqual(['moved', '2件', '移行']);
-    const imp = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'imp-2026', who: 'imp' }))]);
-    expect([imp[0].kind, groupLine(imp[0], names), whoName(imp[0].who, names)]).toEqual(['moved', '1件', '移行']);
     // the desk's 取り込み: a member's batch `dki…` (its first event id the group), 取り込み n件 by that member
     const desk = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'dkiX-0', who: 'B' })), ch(row(null, e({ id: 'b' }), { g: 'dkiX-0', who: 'B' }))]);
     expect([desk[0].kind, groupLine(desk[0], names), whoName(desk[0].who, names)]).toEqual(['import', '取り込み 2件', 'うめ']);
+    // (the desk's English: the same groups)
+    finLang.desk = true;
+    expect([groupLine(undo1[0], names), groupLine(undo2[0], names), groupLine(desk[0], names)])
+      .toEqual(['Undo: スーパー ¥3,400 → ¥3,200', 'Undo (2)', 'Import 2']);
+    // an import's bank lines (`fin_b`) said apart from its entries, their subject the memo
+    const mixed = groupsOf([ch(row(null, e({ id: 'a' }), { g: 'dkiY-0', who: 'A' })), ch(row(null, { id: 'A:x1', acct: 'sony', d: '2026-11-03', yen: -500, bal: 1000, memo: 'OK STORE' }, { g: 'dkiY-0', who: 'A', type: 'fin_b' }))]);
+    expect(groupLine(mixed[0], names)).toBe('Import 1 · 1 bank lines');
+    expect(changeLine(mixed[0].rows[1], names)).toBe('OK STORE added');
+    finLang.desk = false;
+    expect(groupLine(mixed[0], names)).toBe('取り込み 1件・明細 1件');
     // (a desk's one-cell edit is a batch of one: its line)
     expect(groupsOf([ch(row(e(), e({ amt: 1 }), { g: 'dke1', who: 'A' }))])[0].kind).toBe('single');
   });
   it('words: who, when in Tokyo, the balance moved', () => {
     expect([whoName('A', names), whoName('B', names)]).toEqual(['ウェイ', 'うめ']);
     expect(whenText('2026-11-28T12:04:00.000Z')).toBe('11/28 21:04');
-    expect(whenText('2026-11-28T15:30:00.000Z', true)).toBe('2026/11/29 00:30');
-    expect([netText(200, names), netText(-1600, names), netText(0, names)]).toEqual(['残高 うめがウェイに +¥200', '残高 ウェイがうめに +¥1,600', '']);
+    expect(whenText('2026-11-28T15:30:00.000Z', true)).toBe('2026-11-29 00:30');
+    expect([netText(200, names), netText(-1600, names), netText(0, names)]).toEqual(['Balance: うめ owes ウェイ ¥200', 'Balance: ウェイ owes うめ ¥1,600', '']);
     expect(logError({ error: 'unavailable', detail: 'HTTP 429' })).toBe('budget');
     expect(logError({ error: 'offline' })).toBe('offline');
   });
@@ -136,6 +148,32 @@ describe('the feed', () => {
     expect(feedGroups(f, span).map((g) => g.rows[0].id)).toEqual(['t0', 't1', 't2']);
     expect(asked.length).toBe(4);
   });
+  it('the export reads it all, waiting out the record\'s busy; the tab left mid-wait: no read after, nothing to save', async () => {
+    vi.useFakeTimers();
+    try {
+      const busyOnce = () => {
+        let n = 0;
+        const log = finlog(all(), 5);
+        return vi.fn(async (after?: number) => (n++ === 1 ? { error: 'busy' } : log.read(after)));
+      };
+      const waits: number[] = [];
+      const read = busyOnce();
+      const whole = readWhole(read, {}, new AbortController().signal, (rows) => waits.push(rows));
+      await vi.advanceTimersByTimeAsync(15_000);
+      const got = await whole;
+      expect([got?.done, got?.rows.length, got?.error, waits]).toEqual([true, 12, undefined, [5]]);
+      // left during the wait
+      const gone = new AbortController(), read2 = busyOnce();
+      const left = readWhole(read2, {}, gone.signal, () => {});
+      await vi.advanceTimersByTimeAsync(1000);
+      gone.abort();
+      expect(await left).toBeNull();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(read2).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('a filter keeps what it matches; a refusal keeps what was read, with the error', async () => {
     const f = await readFeed(FEED_START, finlog(all(), 100).read, 30, { keep: (c) => c.g !== null });
     expect(feedGroups(f, { keep: (c) => c.g !== null }).map((g) => g.kind)).toEqual(['bulk']);
@@ -154,10 +192,13 @@ describe('the export', () => {
   it('a row a change, a batch named on each; a formula-like memo kept as text in the CSV', () => {
     const g = groupsOf([ch(row(e({ id: 'a', desc: '=SUM(A1)' }), e({ id: 'a', desc: '=SUM(A1)', cat: 'X' }), { g: 'dkb1', who: 'A' })),
       ch(row(e({ id: 'b' }), e({ id: 'b', cat: 'X' }), { g: 'dkb1', who: 'A' })), ch(row(e({ id: 'c' }), e({ id: 'c', del: 3 }), { who: 'B' }))]);
+    // (the desk's: in English, as the desk is)
+    finLang.desk = true;
     const t = historyTable(g, names);
-    expect(t[0]).toEqual(['日時', '誰', 'まとめ', '対象', 'ID', '内容', '変更', '残高への影響(A側)', 'グループ']);
-    expect(t[1]).toEqual(['2026/11/28 21:04', 'ウェイ', '一括変更 2件', '支出', 'a', '=SUM(A1)', 'カテゴリー: Groceries → X', 0, 'dkb1']);
-    expect(t[3]).toEqual(['2026/11/28 21:04', 'うめ', '', '支出', 'c', 'スーパー', '削除', -1600, '']);
+    finLang.desk = false;
+    expect(t[0]).toEqual(['When', 'Who', 'Batch', 'Kind', 'ID', 'Subject', 'Change', 'Balance effect (A side)', 'Group']);
+    expect(t[1]).toEqual(['2026-11-28 21:04', 'ウェイ', 'Bulk change (2)', 'Entry', 'a', '=SUM(A1)', 'Category: Groceries → X', 0, 'dkb1']);
+    expect(t[3]).toEqual(['2026-11-28 21:04', 'うめ', '', 'Entry', 'c', 'スーパー', 'deleted', -1600, '']);
     expect(toCsv(t)).toContain(",'=SUM(A1),");
   });
 });

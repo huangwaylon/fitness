@@ -10,7 +10,8 @@
 // The other homes' rooms are the same (docs/island-layout.md "Homes"): `rooms.B` うめ's house (`sc: 'u'`), `rooms.G`
 // the guest's (`v`); `rooms.A` is the tent's.
 import { ROOM_DEFAULT, TENT_FLOOR, TENT_MAX, TENT_ROOM, TENT_SIZE, TENT_WALL, atFor, mergeTent, tentLayout, tentOpOf, type TentEntry, type TentOp, type RoomSize, type TentPiece } from '#lib/contract/tent.ts';
-import type { Relayed, Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import type { Relayed } from '#lib/contract/live-protocol.ts';
 import { DEMO, LIVE, localKV, readJson } from '#lib/sync/storage.ts';
 import { Synced } from './synced.svelte.ts';
 import { world } from './world.svelte.ts';

@@ -16,7 +16,7 @@ const iso = (t: number) => new Date(t).toISOString().replace('.000', '');
 /** A GitHub run (the fields read), `ago` before NOW. */
 const gh = (id: number, ago: number, o: Partial<{ conclusion: string | null; status: string; event: string; login: string; ms: number }> = {}) => ({
   id, status: o.status ?? 'completed', conclusion: o.conclusion === undefined ? 'success' : o.conclusion, event: o.event ?? 'schedule',
-  created_at: iso(NOW - ago), run_started_at: iso(NOW - ago), updated_at: iso(NOW - ago + (o.ms ?? 12_000)), triggering_actor: { login: o.login ?? 'huangwaylon' },
+  created_at: iso(NOW - ago), run_started_at: iso(NOW - ago), updated_at: iso(NOW - ago + (o.ms ?? 12_000)), triggering_actor: { login: o.login ?? 'waymu' },
   head_commit: { message: 'ignored' }
 });
 
@@ -65,6 +65,24 @@ describe('GitHub', () => {
     // a page that no longer reaches a day keeps that day’s count
     const c = wfRow(b, [gh(107, -2 * DAY)], NOW + 2 * DAY);
     expect(c.d).toEqual([['2026-11-24', 3, 1], ['2026-11-26', 1, 0]]);
+  });
+
+  it('a run never started past 6 h (GitHub’s stuck queued run) no longer holds the count of the runs after it; one in progress always does', () => {
+    const page = [gh(203, 1 * H, { conclusion: 'failure' }), gh(202, 2 * H), gh(201, 7 * H, { status: 'queued', conclusion: null }), gh(200, 8 * H)];
+    const a = wfRow(undefined, page, NOW);
+    expect(a.r[2]).toMatchObject({ st: 'run', id: 201 });
+    expect(a.seen).toBe(203);
+    expect(a.d).toEqual([['2026-11-24', 2, 1]]);
+    // (one 5 h in still holds it)
+    const b = wfRow(undefined, [gh(203, 1 * H), { ...gh(201, 5 * H), status: 'queued', conclusion: null }, gh(200, 8 * H)], NOW);
+    expect(b.seen).toBe(200);
+    expect(b.d).toEqual([['2026-11-24', 1, 0]]);
+    // (one in progress 7 h in, a long run's, holds it: never skipped, counted once it ends)
+    const c = wfRow(undefined, [gh(203, 1 * H), { ...gh(201, 7 * H), status: 'in_progress', conclusion: null }, gh(200, 8 * H)], NOW);
+    expect(c.seen).toBe(200);
+    const d = wfRow(c, [gh(203, 1 * H), gh(201, 7 * H, { conclusion: 'failure' }), gh(200, 8 * H)], NOW + H);
+    expect(d.seen).toBe(203);
+    expect(d.d).toEqual([['2026-11-24', 2, 1]]);
   });
 
   it('its-bot’s dispatches: a cell per :15/:45 slot the pages cover, ok when a dispatch was created in its first 5 min (app: the bot), else none', () => {
@@ -193,12 +211,26 @@ describe('the keeper', () => {
     await t.k.nightly({ ran: [], failed: [], left: [] }, NOW);
     expect(t.kv.has(KEY.nightly)).toBe(false);
     await t.k.nightly({ ran: ['tombprune'], failed: ['tombprune'], left: ['tombprune'] }, NOW);
+    await t.k.backup({ ok: true, st: 'ok', botsBad: false, photosBad: true, by: 'app' }, NOW - 3000);
+    await t.k.backup({ ok: true, st: 'ok', botsBad: false, photosBad: false, by: 'app' }, NOW - 2000);
     await t.k.backup({ ok: true, st: 'ok', botsBad: true, by: 'app' }, NOW - 1000);
     await t.k.backup({ ok: false, st: 'no_token', botsBad: false }, NOW);
     const body = await t.k.read();
     expect(body.jobs.find((j) => j.id === 'nightly')!.runs).toEqual([{ t: NOW, st: 'fail', ms: 0, c: 'tombprune' }]);
-    expect(body.jobs.find((j) => j.id === 'backup')!.runs.map((r) => [r.st, r.c])).toEqual([['idle', 'no_token'], ['warn', 'bots']]);
+    expect(body.jobs.find((j) => j.id === 'backup')!.runs.map((r) => [r.st, r.c])).toEqual([['idle', 'no_token'], ['warn', 'bots'], ['ok', 'app'], ['warn', 'photos']]);
   });
+});
+
+it('every GitHub call carries a deadline; one timing out is `gh_fetch`, never a refresh held (the keeper frees its flight)', async () => {
+  const signals: (AbortSignal | null | undefined)[] = [];
+  const timedOut = (async (_u: string, init?: RequestInit) => {
+    signals.push(init?.signal);
+    throw new DOMException('The operation timed out.', 'TimeoutError');
+  }) as unknown as typeof fetch;
+  const e = await refreshExt(NO_EXT, { now: NOW, fetch: timedOut, token: 'ghs_test' });
+  expect(e.err).toBe('gh_fetch');
+  expect(signals.length).toBeGreaterThan(0);
+  expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
 });
 
 it('refreshExt with no gym binding reads GitHub only', async () => {

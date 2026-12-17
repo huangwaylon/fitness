@@ -4,7 +4,7 @@
 // shake, flip or hop; an instrument bobbing while it's played; a gadget's whir, wobble, beckon, ring or loop; a bin
 // gulping what's tossed in) and the ♪, the confetti, bubbles or twinkles over it. NH's models are one mesh a material with no moving parts,
 // so a fan's blades are a disc over them and a door is the piece's wiggle. The moving ones animate at the room's
-// ambient rate (loop.ts AMBIENT_FPS), at most toggles.ts ACTIVE_MAX at once; a glow costs no frame.
+// ambient frames (loop.ts: the frame rate, FPS), at most toggles.ts ACTIVE_MAX at once; a glow costs no frame.
 import {
   Box3, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Points, PointsMaterial,
   SRGBColorSpace, Sprite, SpriteMaterial, type MeshLambertMaterial, type Object3D

@@ -15,7 +15,8 @@ import { cue } from '#lib/sound/cues.ts';
 import { FOLLOW_MS, MAX_HOPS, MEET, POI_LINGER, adjacent, besideSpots, pickPoi, pois, shouldFollow, type PoiKind } from '#lib/world/wander.ts';
 import type { ActorId } from '../motion/reactions.ts';
 import { SPEED } from '#lib/world/speed.ts';
-import { REACH, actionSpots, route, routeLength, walkGeo, walkable, type Pt, type WalkGeo } from '#lib/world/walkGraph.ts';
+import { pathLength } from '#lib/math.ts';
+import { REACH, actionSpots, route, walkGeo, walkable, type Pt, type WalkGeo } from '#lib/world/walkGraph.ts';
 import type { EmoteIcon } from '#lib/art.ts';
 import { walkNav } from '#lib/world/nav.ts';
 import { worldGen } from '#lib/world/world.ts';
@@ -45,6 +46,8 @@ let ctx: AvatarCtx | null = null;
 /** Each villager's next step on its own (home, the next point of interest): one timer each, replaced by a new plan. */
 const homeTimers: Partial<Record<Villager, ReturnType<typeof setTimeout>>> = {};
 let followTimer: ReturnType<typeof setTimeout> | undefined;
+/** The meet-ups' high fives, once both are there (cleared with the island: one played in a room after). */
+const meetTimers = new Set<ReturnType<typeof setTimeout>>();
 /** When my villager left home for something (a member's villager follows after FOLLOW_MS), and whose did. */
 const away: { since: number; followed: Villager | null } = { since: 0, followed: null };
 /** A visitor is on the island (visitor.svelte.ts): centre stage is theirs. `beat`: the visitor's turn on idle life's slot,
@@ -138,6 +141,7 @@ export const restPoint = (id: Villager): Pt => (id === 'mine' ? my().pos : null)
 /** Out of a building's door (island/doorOut.ts): my villager stands just outside it, facing out (as if it just
  *  stepped out), and rests there. */
 export function stepOut(at: Pt, face: Facing = 'home'): void {
+  outAt = Date.now();
   keepStay(at);
   keepPos(at);
   steered.mine = Date.now();
@@ -157,6 +161,8 @@ export function attachAvatar(c: AvatarCtx): () => void {
     }
     for (const id of ['mine', 'partner', 'third'] as const) clearTimeout(homeTimers[id]);
     clearTimeout(followTimer);
+    for (const t of meetTimers) clearTimeout(t);
+    meetTimers.clear();
   };
 }
 
@@ -173,7 +179,7 @@ export function plan(g: WalkGeo, from: Pt, tx: number, ty: number, clear: (x: nu
       if (!clear(c[0], c[1])) continue;
       const pts = route(g, from, c);
       if (!pts) continue;
-      const len = routeLength(from, pts);
+      const len = pathLength(from, pts);
       if (!best || len < best.len - 6) best = { pts, len };
     }
     if (best) break;
@@ -204,6 +210,30 @@ export function sendTo(x: number, z: number): TapPlan | null {
   return { ...p, ms: run(from, p.pts, p.to, p.snap.face) };
 }
 
+/** A snowball's push (world/snowball.ts pushPlan, island/snowballs.svelte.ts): a tap at world (x, z) planned as
+ *  tap-to-walk's way, which `make` cuts to the ball's roll and times at the push's pace; my villager walks it naming
+ *  ball `b` (the walk's `b`: the partner's phone rolls the ball along it), and stays where it ends. Null when there's
+ *  no way there (or `make` says no push). */
+export function pushWalk(x: number, z: number, b: string, make: (from: Pt, pts: readonly Pt[]) => { walk: readonly Pt[]; ms: number } | null): { from: Pt; ms: number } | null {
+  const c = ctx;
+  if (!c || !c.enabled() || actors.mine.asleep) return null;
+  const from = c.where('mine'), p = planTap(walkNav(), from, x, z, c.geo().extra), m = p && make(from, p.pts);
+  if (!m) return null;
+  steered.mine = Date.now();
+  clearTimeout(homeTimers.mine);
+  c.hush?.();
+  const to = m.walk.at(-1) ?? from;
+  const ms = m.walk.length ? walkTo('mine', m.walk, { ms: m.ms, from, b }) : 0;
+  actors.mine.busyUntil = Math.max(actors.mine.busyUntil, Date.now() + ms);
+  keepStay(restAt(to, actors.mine.home));
+  return { from, ms };
+}
+
+/** When my villager last came out of a building (stepOut: a room's ‹ 島へ; 0 never this page): a broken snowball
+ *  comes back then (NH). */
+let outAt = 0;
+export const cameOutAt = (): number => outAt;
+
 /** Up to a seat (IslandScene sitOn, sitting.ts): my villager runs to its spot (a step in front of it) by the walk
  *  graph, faces us there and, standing still on it, is on it (world.ts seatAt: the 3D villager turns and sits or lies
  *  down); it stays there as a tap-walk's end does. `then` on arrival. Null when there's no way there. */
@@ -223,7 +253,7 @@ function run(from: Pt, pts: readonly Pt[], to: Pt, face: Facing | undefined, the
   const me = actors.mine;
   const ms = walkTo('mine', pts, { speed: SPEED.run, from, face, then });
   me.busyUntil = Math.max(me.busyUntil, Date.now() + ms);
-  keepStay(Math.hypot(to[0] - me.home[0], to[1] - me.home[1]) <= 8 ? null : to);
+  keepStay(restAt(to, me.home));
   away.since ||= Date.now();
   clearTimeout(followTimer);
   followTimer = setTimeout(checkFollow, Math.max(0, away.since + FOLLOW_MS - Date.now()) + ms + 50);
@@ -390,14 +420,22 @@ function arrived(id: Villager, kind: PoiKind, left: number, stops?: readonly Sto
 }
 
 /** Two villagers side by side chat (idle life's chat: face each other, a nod, a laugh). */
-function chat(id: Villager, other: Villager) {
+/** @internal (exported for the tests) */
+export function chat(id: Villager, other: Villager) {
   const t = Date.now();
-  actors[id].busyUntil = Math.max(actors[id].busyUntil, t + 3200);
-  actors[other].busyUntil = Math.max(actors[other].busyUntil, t + 3200);
+  actors[id].busyUntil = Math.max(actors[id].busyUntil, t + CHAT_MS);
+  actors[other].busyUntil = Math.max(actors[other].busyUntil, t + CHAT_MS);
   faceToward(id, actors[other].x);
   applyStep(id, { actor: id, motion: 'nod' });
-  later(other, 900, () => (faceToward(other, actors[id].x), applyStep(other, { actor: other, motion: 'laugh' })));
+  const was = actors[other].face;
+  let turned: Facing | null = null;
+  later(other, 900, () => (faceToward(other, actors[id].x), (turned = actors[other].face), applyStep(other, { actor: other, motion: 'laugh' })));
+  // (then as it faced: a chat is this phone's own life, and a phone that didn't see it, hidden then, has the other
+  // facing as its last walk ended; unless something turned or walked it since)
+  later(other, CHAT_MS, () => void (turned && actors[other].face === turned && !actors[other].walking && (actors[other].face = was)));
 }
+/** How long two villagers chat (ms). */
+const CHAT_MS = 3200;
 
 /** A goal met: that person's villager walks to their tree (briskly; no cap, it's an event) as the fruit falls. Returns
  *  the ms until it's there (0: it reacts where it stands). */
@@ -434,7 +472,7 @@ export function meetUp(): number {
   const ways = ids.map((id) => {
     const from = c.where(id), to = MEET[guests(id) ? 'G' : id === left ? 'A' : 'B'];
     const pts = c.clear(id, to[0], to[1]) ? route(g, from, to) : null;
-    return { id, from, pts, len: pts ? routeLength(from, pts) : 0 };
+    return { id, from, pts, len: pts ? pathLength(from, pts) : 0 };
   });
   // (the guest's comes along where there's a way for it)
   if (ways.some((w) => !w.pts && !guests(w.id))) return 0;
@@ -444,7 +482,8 @@ export function meetUp(): number {
     clearTimeout(homeTimers[w.id]);
     walkTo(w.id, w.pts!, { ms, from: w.from, face: face(w.id) });
   }
-  setTimeout(() => highFive(go.map((w) => w.id), face), ms);
+  const meet = setTimeout(() => (meetTimers.delete(meet), highFive(go.map((w) => w.id), face)), ms);
+  meetTimers.add(meet);
   for (const w of go) goHomeLater(w.id, ms + 2400 + lingerMs(w.id, 'meet'));
   return ms;
 }

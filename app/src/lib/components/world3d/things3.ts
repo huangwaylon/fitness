@@ -1,8 +1,9 @@
 // The 3D island's things (R4 step 4): what Island3D's mirror draws, as data. A model writes each thing it has on the
 // island here, by id: its NH model (`m3`) and where it is (a spot, or its live position); a character (`figure`) by its
 // actor. Read by mirror3.ts (Island3D's chunk only: this side is the first load's, kept small).
+import type { Hold } from './gestures.ts';
 import type { WashIn } from '#lib/layout/swash.ts';
-import type { World } from '../island/camera.svelte.ts';
+import type { World3 } from './types.ts';
 
 export interface V3 {
   /** Its model (villager3d/villagers.json). */
@@ -34,7 +35,7 @@ export interface M3 {
   grey?: number;
   /** Hidden in 3D for now (a fallen fruit mid-drop). */
   off?: boolean;
-  /** Its instance's name (a reaction's echo finds it: echo3d.ts; a mover keeps it as it goes). */
+  /** Its instance's name (a reaction's echo finds it: to3d.svelte.ts echo3d; a mover keeps it as it goes). */
   id: string;
   /** A move to a new spot eases over this long (a critter's walk between its waypoints, as its CSS transition). */
   ms?: number;
@@ -46,7 +47,7 @@ export interface M3 {
    *  water (world3d/swim.ts). */
   wet?: () => { x: number; z: number } | undefined;
   /** It gives off a flourish every `every` ms where it is (a dive spot's bubbles, a firefly, the campfire's flames):
-   *  fx3d.ts' kinds; with no model of its own (`key` ''), only that. `hold`: one flourish held as long as it's shown,
+   *  to3d.svelte.ts Fx3; with no model of its own (`key` ''), only that. `hold`: one flourish held as long as it's shown,
    *  following it (a light: Wisp's glow, a candle's flame, the pair's heart float); `art`: an `art` one's picture. */
   emit?: { kind: string; every: number; v?: string; size?: number; lift?: number; art?: string; hold?: true };
   /** A line from this point (world x, z, lift) to it: a fishing line, a bagworm's thread. */
@@ -60,6 +61,11 @@ export interface M3 {
   size?: number;
   /** Turned the way it moves (a fish), `yaw` added; or to the camera (a flat flourish: a sparkle). */
   face?: 'move' | 'camera';
+  /** A soft blob of shadow under it this wide (radius, u), as the villagers have (a snowball on the snow: white on white
+   *  reads by it). */
+  blob?: number;
+  /** Drawn whole at once, never a critter's fade in or out (objects.ts Inst `pop`: a thrown snowball). */
+  pop?: true;
 }
 /** A thing as mirror draws it: its id, its model, where it is now. */
 export interface Model3 {
@@ -71,7 +77,7 @@ export interface Model3 {
   shown: boolean;
 }
 
-export interface Thing3 {
+interface Thing3 {
   m3: M3;
   x: number;
   z: number;
@@ -86,7 +92,7 @@ export interface Entry extends Thing3 {
   id: string;
 }
 /** A character the 3D island draws as its NH model (a visitor, K.K.: world3d/villagers.ts), posed by its actor. */
-export interface Figure3 {
+interface Figure3 {
   v3: V3;
   x: number;
   z: number;
@@ -147,7 +153,7 @@ export type Claim = { kind: string; id: string };
 /** SceneTaps' dry run (its claims): what a tap at client (x, y) goes to, given what it hit-tests to (`under`) and
  *  whether a point is on that building's body. */
 type ClaimFn = (x: number, y: number, under: Claim | null, onHouse?: (px: number, py: number) => boolean) => Claim | null;
-export interface Registry {
+interface Registry {
   map: Map<string, Entry>;
   /** The figures, by their actor ('visitor', 'kk'). */
   figs: Map<string, Figure3>;
@@ -162,6 +168,9 @@ export interface Registry {
   route?: (x: number, y: number) => Route;
   /** A tap on a villager (IslandScene's: my villager's squish, a high five), by its actor. */
   onVillager?: (id: string) => void;
+  /** What a still hold at a client point does (island/snowThrow.svelte.ts: a snowball at the character there, in
+   *  winter), or null: the gestures' hold (world3d/gestures.ts). */
+  hold?: (x: number, y: number) => Hold | null;
   /** Each visitor figure's .art box worked out from its spot (client px, Visitor's figBox 3d), by its slot. */
   arts: Map<string, () => { left: number; top: number; right: number; bottom: number } | null>;
   /** A figure kind's box on screen from the 3D island (client px), by its id or its DOM node (the e2e's box() and the
@@ -172,9 +181,9 @@ export interface Registry {
    *  what a kind draws, drawn(), is its boxes' `drawn:<kind>`). */
   probes: Map<string, () => unknown>;
 }
-const regs = new WeakMap<World, Registry>();
+const regs = new WeakMap<World3, Registry>();
 /** A World's things (made on first use: per World, gone with it). */
-export function things3(w: World): Registry {
+export function things3(w: World3): Registry {
   let r = regs.get(w);
   if (!r) regs.set(w, (r = { map: new Map(), figs: new Map(), taps: new Map(), rev: 0, arts: new Map(), boxes: new Map(), probes: new Map() }));
   return r;
@@ -182,20 +191,32 @@ export function things3(w: World): Registry {
 
 /** Put a thing on the island by its `m3.id` (`thing(w, t)()`, in an effect): taken off by the returned function. A
  *  later one of the same id replaces it; an earlier one's taking off then does nothing. */
-export const thing = (w: World, t: Thing3) => () => put(w, things3(w).map, t.m3.id, { ...t, id: t.m3.id });
+export const thing = (w: World3, t: Thing3) => () => put(w, things3(w).map, t.m3.id, { ...t, id: t.m3.id });
 
 /** Put a character on the island by its actor (`v3.actor`, default the visitor's), as `thing`. */
-export const figure = (w: World, f: Figure3) => () => put(w, things3(w).figs, f.v3.actor ?? 'visitor', { ...f });
+export const figure = (w: World3, f: Figure3) => () => put(w, things3(w).figs, f.v3.actor ?? 'visitor', { ...f });
 
 /** Put a thing's tap areas on the island (`{@attach tap(w, list)}`, or called bare), as `thing`; no frame for them
  *  (nothing's drawn). */
-export const tap = (w: World, list: readonly Tap3[]) => () => {
+export const tap = (w: World3, list: readonly Tap3[]) => () => {
   const m = things3(w).taps, keys = list.map((t) => `${t.kind}:${t.id}:${t.part ?? ''}`);
   list.forEach((t, i) => (m.delete(keys[i]), m.set(keys[i], t)));
   return () => list.forEach((t, i) => m.get(keys[i]) === t && m.delete(keys[i]));
 };
 
-function put<T>(w: World, map: Map<string, T>, id: string, e: T): () => void {
+/** Put the e2e's probes and boxes (by name) on the island, in an effect (`$effect(() => probe(w, {…}))`): its cleanup
+ *  takes back only those still its own (a later one of the same name stays). */
+export function probe(w: World3, o: { probes?: Record<string, () => unknown>; boxes?: Record<string, Registry['boxes'] extends Map<string, infer B> ? B : never> }): () => void {
+  const r = things3(w), ps = Object.entries(o.probes ?? {}), bs = Object.entries(o.boxes ?? {});
+  for (const [k, f] of ps) r.probes.set(k, f);
+  for (const [k, f] of bs) r.boxes.set(k, f);
+  return () => {
+    for (const [k, f] of ps) if (r.probes.get(k) === f) r.probes.delete(k);
+    for (const [k, f] of bs) if (r.boxes.get(k) === f) r.boxes.delete(k);
+  };
+}
+
+function put<T>(w: World3, map: Map<string, T>, id: string, e: T): () => void {
   const r = things3(w);
   map.set(id, e);
   r.rev++;

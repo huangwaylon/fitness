@@ -19,11 +19,9 @@
   import Links from './Links.svelte';
   import Photo from './Photo.svelte';
   import { ledger, nowMark, type How, type Line, type Mark } from './ledger.ts';
-  import { dateOn, headDate, listSpan } from './dates.ts';
-  import { fmtM, pick } from './text.ts';
-  import { fmtKm } from './units.ts';
-  import { hikeSlugOf } from '#lib/hiking/slugs.ts';
-  import { openTrail } from '../hiking/open.svelte.ts';
+  import { dateOn, headDate, listSpan } from '#lib/i18n/tripDates.ts';
+  import { pick } from '#lib/i18n/pair.ts';
+  import { fmtKm, fmtM } from '#lib/units.ts';
 
   interface Props {
     trip: Trip;
@@ -36,8 +34,10 @@
     at?: number | null;
     /** 地図で見る on a stop (none: no map, the action not shown). */
     onmap?: ((id: string, day: number) => void) | null;
+    /** A hike day's トレイル: its trail pushed as a level (none: the friends' viewer, no button). */
+    ontrail?: ((slug: string) => void) | null;
   }
-  let { trip, note, now, scroller, viewDay = $bindable(1), at = null, onmap = null }: Props = $props();
+  let { trip, note, now, scroller, viewDay = $bindable(1), at = null, onmap = null, ontrail = null }: Props = $props();
 
   /** The guide's language (Seattle's: English): every word of the list in it, never a mix of two on a line. */
   const lang = $derived(guideLocale(trip, i18n.locale));
@@ -89,7 +89,8 @@
 
   let raf = 0;
   function track() {
-    if (!scroller) return;
+    // (no trip: a popped trip's outro, a scroll's frame or reveal()'s late call after its trip went: each crashed here)
+    if (!scroller || !trip) return;
     const top = scroller.getBoundingClientRect().top + 8;
     let n = trip.days[0]?.n ?? 1;
     for (const s of scroller.querySelectorAll<HTMLElement>('section[data-day]')) {
@@ -119,14 +120,14 @@
     {@const tip = hasTip(d)}
     <section class="day" class:lazy={lazy(d.n)} data-day={d.n} style:--dc={colourOf(trip, d.n)} style:contain-intrinsic-size={lazy(d.n) ? `auto ${guess(d, ls)}px` : undefined}>
       <div class="pass">
-        <!-- (the name read out on the button when it is one: its parts are hidden, so the heading's own label would leave it nameless) -->
+        <!-- (the name on the button when it is one: its parts are hidden, so the heading's own label would leave it nameless) -->
         <h2 class="dh" aria-label={tip ? undefined : label(d)}>
           <svelte:element this={tip ? 'button' : 'span'} type={tip ? 'button' : undefined} class="dhb" data-sfx="page" aria-label={tip ? label(d) : undefined} aria-expanded={tip ? tipOpen === d.n : undefined} data-day-head={d.n} onclick={() => tip && (tipOpen = tipOpen === d.n ? null : d.n)} role={tip ? undefined : 'presentation'}>
             <i class="dot" aria-hidden="true"></i>
             <span class="date" aria-hidden="true">{headDate(d.date, lang)}</span>
             <span class="ord" aria-hidden="true">{tr('travel.day', { n: d.n })}</span>
             <span class="ttl" aria-hidden="true"><Txt l={d.title} {note} /></span>
-            {#if tip}<span class="chev" aria-hidden="true"><Icon name={tipOpen === d.n ? 'chevron-up' : 'chevron-down'} size={14} /></span>{/if}
+            {#if tip}<span class="chev" aria-hidden="true"></span>{/if}
           </svelte:element>
         </h2>
         <div class="body">
@@ -136,13 +137,11 @@
               {#if d.photo}<Photo photo={d.photo} />{/if}
               {#if d.note}<p><Txt l={d.note} {note} /></p>{/if}
               {#if d.hike}
-                {@const trail = hikeSlugOf(d.hike.gpx)}
                 <p class="lv"><b class="sticker {LEVEL[d.hike.level]}">{tr(`travel.hike.${d.hike.level}`)}</b><Txt l={d.hike.where} {note} /></p>
                 <Stats stats={[{ k: tr('travel.hike.drive'), v: d.hike.drive }, { k: tr('travel.hike.route'), v: d.hike.route }, { k: tr('travel.hike.pass'), v: d.hike.pass }]} {note} />
-                {#if trail}
-                  <button type="button" class="act" data-sfx="open" data-trail-open={trail} onclick={() => openTrail(trail)}><Icon name="mountain" size={15} />{tr('travel.hike.trail')}</button>
-                {:else if d.hike.gpx}
-                  <Links links={[{ label: { [lang]: tr('travel.hike.map') }, href: d.hike.gpx }]} {note} />
+                {@const trail = d.hike.trail}
+                {#if trail && ontrail}
+                  <button type="button" class="act" data-sfx="open" data-trail-open={trail} onclick={() => ontrail(trail)}><Icon name="mountain" size={15} />{tr('travel.hike.trail')}</button>
                 {/if}
               {/if}
               {#if d.links?.length && !ls.some((l) => l.place)}<Links links={d.links} {note} />{/if}
@@ -198,7 +197,8 @@
 </div>
 
 <style>
-  .itin { padding: 6px 0 32px; }
+  /* (its end the page's: the scroll's own bottom padding, TripView's and the viewer's) */
+  .itin { padding-top: 6px; }
   .span { margin: 0 0 2px; font: 600 var(--fs-s)/1.4 var(--font-num); color: var(--text-soft); text-align: center; }
 
   /* a day: the pass's own side room (8px) and its lip's (below) inside the section, so a lazy section's paint
@@ -219,7 +219,7 @@
   .date { flex: none; font: 600 var(--fs-body)/1.3 var(--font-num); color: var(--c-ink); }
   .ord { flex: none; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .ttl { min-width: 0; font: 700 var(--fs-talk)/1.3 var(--font-ui); }
-  .chev { margin-left: auto; align-self: center; color: var(--text-soft); }
+  .chev { margin-left: auto; align-self: center; }
   .body { padding-top: 10px; }
   .body > :last-child, .body > .ledger:last-child > li:last-child > :last-child { margin-bottom: 0; }
 
@@ -246,6 +246,8 @@
   .how { font: 400 var(--fs-s)/1.4 var(--font-body); color: var(--text-soft); }
   .how.nw { font-weight: 700; color: var(--c-ink); }
   .sub { margin: -4px 0 4px; display: grid; grid-template-columns: 50px minmax(0, 1fr); column-gap: 10px; align-items: baseline; font: 400 var(--fs-s)/1.45 var(--font-body); color: var(--text-soft); }
+  /* (a day's last line a sub-line: the card's edge as far below it as below a row) */
+  .ledger > li:last-child > .sub:last-child { margin-bottom: 8px; }
   .past .nm, .past .t { color: var(--text-soft); font-weight: 400; }
   /* the line we're heading to: one yuzu band, edge to edge of the card */
   .lit { margin: 0 -10px; padding: 0 10px; background: color-mix(in srgb, var(--c-yuzu) 42%, var(--card)); }

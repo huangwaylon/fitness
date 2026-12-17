@@ -28,8 +28,10 @@
   import { chipKey, chipLabel, continues, parse, withChips, type Chip as QChip } from '#lib/places/query.ts';
   import { placeKey } from '#lib/places/text.ts';
   import { hoursNow } from '#lib/places/hours.ts';
-  import { fmtDist, homeOf, type LL } from '#lib/places/geo.ts';
-  import { S, SF, SORT_LABEL, ago } from '#lib/places/strings.ts';
+  import { fmtDist } from '#lib/units.ts';
+  import { homeOf } from '#lib/places/geo.ts';
+  import type { LL } from '#lib/contract/geo.ts';
+  import { S, SF, SORT_LABEL, count, synced } from '#lib/places/strings.ts';
   import { useLocate } from '../map/locate.svelte.ts';
   import MapSheet from '../map/MapSheet.svelte';
   import { DragSheet, STRIP } from '../map/sheet.svelte.ts';
@@ -41,7 +43,7 @@
   import { mapStub, testHooks } from '#lib/ui-state/testMode.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
   import { loadPics } from '#lib/places/pics.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
   import type { Cam } from './map/engine.ts';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -49,6 +51,7 @@
 
   // ---- the data
   void places.load(false, true);
+  $effect(() => places.hold());
   const ix = $derived(places.index);
   // the vocabulary a typed word reads (search.ts: made on its first read), in a quiet moment once the rows are drawn,
   // not in the opening's task nor on the first key; the field's focus makes it if that moment hasn't come (a word typed
@@ -91,6 +94,13 @@
     typed = new Set([...typed, ...r.chips.map(chipKey)]);
     text = r.text;
   }
+  // (a word typed before the list came in, its keys read nothing: read as the list lands, as its last key would have)
+  let hadIx = false;
+  $effect(() => {
+    const has = !!ix;
+    if (has && !hadIx) untrack(() => text && read());
+    hadIx = has;
+  });
   /** The chips the field made (typed: a search, the whole list's), not the chip row's taps (those keep browse). */
   let typed = $state.raw(new Set<string>());
   function onkey(e: KeyboardEvent) {
@@ -149,7 +159,7 @@
   $effect(() => {
     if (flyToMe && me && map) untrack(() => ((flyToMe = false), map!.fly(me!, 14)));
   });
-  const say = $derived(loc.note === 'denied' ? `${MS.refused[L]}\n${pick(S.pickHint, L)}` : loc.note === 'again' ? MS.again[L] : null);
+  const say = $derived(loc.note === 'denied' ? `${pick(MS.refused, L)}\n${pick(S.pickHint, L)}` : loc.note === 'again' ? pick(MS.again, L) : null);
   function locate() {
     flyToMe = true;
     if (me) return ((flyToMe = false), map?.fly(me, 14));
@@ -354,6 +364,8 @@
     const tone = h.k === 'always' || (h.k === 'open' && !h.soon) ? 'open' : h.k === 'open' ? 'soon' : h.k === 'closed' ? 'closed' : 'unknown';
     return { t: (L === 'ja' ? SHORT : SHORT_EN)[tone], tone };
   }
+  /** The first load failed (offline, an error, refused): LoadError in the head. */
+  const loadFailed = $derived(!places.rows && (places.net === 'offline' || places.net === 'failed' || places.net === 'refused'));
   /** The sub line's head, Google's kind (else the sub, else the top), and its tail 「 · 渋谷 · 320 m」. */
   const kindOf = (e: (typeof visible)[number]['e']) => e.kind || e.sub || e.cat;
   const tailOf = (e: (typeof visible)[number]['e'], i: number) =>
@@ -410,13 +422,13 @@
   const stale = $derived(places.syncedAt !== null && now - places.syncedAt > 86_400_000);
   // the scope switch 「この範囲 214 | 全体 3,412件」 once the map has said its view (the active side yuzu), then 「同期 2時間前」;
   // before it 「3,412件」 or a search's 「12 / 3,412件」 (offline: 「オフライン」 first)
-  const sync = $derived(places.syncedAt ? `同期 ${ago(places.syncedAt, now, L)}` : '');
+  const sync = $derived(places.syncedAt ? synced(places.syncedAt, now, L) : '');
   const viewN = $derived(inView ? inView.list.length : box && ix && all ? search(ix, chips, text, { now, me, view: viewAt, sort, box }).list.length : null);
   const scopeOn = $derived(!!places.rows?.length && viewN !== null && !!all);
   const lead = $derived.by(() => {
     const rows = places.rows, g = all?.list.length ?? 0;
     if (!rows) return '';
-    return places.net === 'offline' ? pick(S.offline, L) : scopeOn ? '' : filtered ? `${formatNum(g)} / ${formatNum(rows.length)}件` : `${formatNum(rows.length)}件`;
+    return places.net === 'offline' ? pick(S.offline, L) : scopeOn ? '' : filtered ? `${formatNum(g)} / ${count(formatNum(rows.length), L)}` : count(formatNum(rows.length), L);
   });
   /** A word that matched nothing is left out of the search, and said so (in the sync's place). */
   const ignored = $derived(all?.ignored.length ? pick(SF.ignored, L).replace('{w}', all.ignored.join(' ')) : '');
@@ -440,7 +452,7 @@
     <div class="map-wait" aria-hidden="true"></div>
   {/if}
 
-  <div class="top" class:hid={filtering} bind:this={bar}><NavBar pad over title={pick(S.title, L)} {onclose} /></div>
+  <div class="top" class:hid={filtering} bind:this={bar}><NavBar float title={selEntry ? selEntry.p.name : pick(S.title, L)} depth={selEntry ? 1 : 0} backTo={pick(S.title, L)} onback={back} closes={pick(S.title, L)} {onclose} /></div>
   {#if places.rows && settled < sheet.vh * 0.6 && !filtering}
     <div class="loc" style:bottom="{settled + 6}px" inert={full}><LocateDisc loc={loc.state} label={pick(S.locate, L)} onclick={locate} /></div>
   {/if}
@@ -448,12 +460,12 @@
   <MapSheet {sheet} label={pick(S.sheetToggle, L)}>
     {#if selEntry}
       {#key selEntry.p.id}<div class="card-wrap sheet-scroll" {@attach sheet.pull}><div bind:this={cardEl}>
-        <PlaceCard e={selEntry} dist={result?.shown ? result.dist[selIdx] : NaN} {now} onback={back}
+        <PlaceCard e={selEntry} dist={result?.shown ? result.dist[selIdx] : NaN} {now}
           onnear={(at) => (back(), point(at))} />
       </div></div>{/key}
     {:else}
       <div class="head" bind:this={headEl} role="presentation" {...sheet.handle}>
-        <label class="search">
+        <label class="search input-box">
           <Icon name="search" size={18} />
           <input bind:this={field} bind:value={text} type="search" class="q" data-places-q data-sfx="none" enterkeyhint="search" autocomplete="off" spellcheck="false"
             placeholder={pick(S.search, L)} aria-label={pick(S.search, L)} oninput={() => read()} onkeydown={onkey}
@@ -461,6 +473,8 @@
             onfocus={() => ((asked = true), sheet.set('full'), void ix?.vocab)} onblur={() => read(true)} />
           {#if text}<button type="button" class="clear hit44" data-sfx="tick" aria-label={pick(S.clearText, L)} onclick={() => ((text = ''), field?.focus())}><Icon name="close" size={14} stroke={2.6} /></button>{/if}
         </label>
+        <!-- (a first load that failed: said in the head, seen at the sheet's peek too, never a blank map) -->
+        {#if loadFailed}<LoadError offline={places.net === 'offline'} onretry={() => places.load(true)} busy={places.busy} data-places-error={places.net} />{/if}
         {#if places.rows?.length}<ChipRow label={pick(S.filters, L)}>
           <span class="pin">
             <button type="button" class="chip s" aria-haspopup="dialog" aria-label="{pick(SF.title, L)}: {pick(SORT_LABEL[sort], L)}" data-sort={sort} data-sfx="tick" onclick={() => (filtering = true)}>
@@ -480,16 +494,12 @@
         </ChipRow>{/if}
         {#if parts.length || scopeOn}<div class="meta" data-places-meta role="status">{#if stale}<span class="stale" aria-hidden="true"></span>{/if}{#if scopeOn}<span
           class="scope" role="group"><button type="button" data-places-scope="view" data-sfx="tick" aria-pressed={scope === 'view'} onclick={() => moved()}>{pick(S.inView, L)} {formatNum(viewN ?? 0)}</button><button
-          type="button" data-places-scope="all" data-sfx="tick" aria-pressed={scope === 'all'} onclick={showAll}>{pick(S.whole, L)} {formatNum(all?.list.length ?? 0)}件</button></span>{/if}<span class="mtt">{#each parts as part, k (k)}{k ? ' · ' : ''}{part}{/each}</span></div>{/if}
+          type="button" data-places-scope="all" data-sfx="tick" aria-pressed={scope === 'all'} onclick={showAll}>{pick(S.whole, L)} {count(formatNum(all?.list.length ?? 0), L)}</button></span>{/if}<span class="mtt">{#each parts as part, k (k)}{k ? ' · ' : ''}{part}{/each}</span></div>{/if}
       </div>
       <div class="list sheet-scroll" class:peek={sheet.state === 'peek'} bind:this={listEl} bind:clientHeight={listH} onscroll={() => ((scrollTop = listEl!.scrollTop), scrollTop <= 0 && unhold())}
         {...sheet.list} {@attach sheet.pull} data-places-list role="region" aria-label={pick(S.list, L)}>
         {#if !places.rows}
-          {#if places.net === 'offline'}
-            <LoadError text={pick(S.firstOffline, L)} onretry={() => places.load(true)} busy={places.busy} data-places-error="offline" />
-          {:else if places.net === 'failed' || places.net === 'refused'}
-            <LoadError text={pick(S.failed, L)} onretry={() => places.load(true)} busy={places.busy} data-places-error={places.net} />
-          {:else}
+          {#if !loadFailed}
             <p class="state" data-places-loading role="status"><Phrases text={pick(S.loading, L)} /></p>
             {#each [0, 1, 2, 3] as k (k)}<div class="row skel" aria-hidden="true"><span class="sk-i"></span><span class="sk-t"><span></span><span></span></span></div>{/each}
           {/if}
@@ -508,7 +518,7 @@
             <p><Phrases text={pick(S.none, L)} /></p>
             <span class="acts">
               {#each relaxed as r (r.key)}
-                <button type="button" class="btn small paper" data-places-relax={r.key} data-sfx="tick" onclick={r.go}>{r.label} · {formatNum(r.n)}件</button>
+                <button type="button" class="btn small paper" data-places-relax={r.key} data-sfx="tick" onclick={r.go}>{r.label} · {count(formatNum(r.n), L)}</button>
               {/each}
               <button type="button" class="btn small paper" data-places-clear data-sfx="tick" onclick={clearAll}>{pick(S.clearAll, L)}</button>
             </span>
@@ -516,7 +526,7 @@
         {:else}
           {#if examples}
             <div class="examples" data-places-examples>
-              <h3>{pick(SF.examples, L)}</h3>
+              <h3 class="sec-label">{pick(SF.examples, L)}</h3>
               {#each EXAMPLES as x (x.q)}
                 <button type="button" class="ex" lang={x.en ? 'en' : undefined} data-places-example data-sfx="tick" onclick={() => example(x.q)}>
                   <Icon name="search" size={14} /><span>{x.q}</span>
@@ -560,11 +570,12 @@
 
   /* (the sheet, its grip: map/MapSheet.svelte) */
   .head { flex: none; touch-action: none; }
+  /* a first load's failure in the head: inset as the search field above it */
+  .head :global(.load-error) { width: auto; margin: 8px calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left)); }
   .search {
     display: flex; align-items: center; gap: 8px; margin: 0 calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left)); min-height: 44px; padding: 0 6px 0 12px;
     border-radius: var(--r-pill); background: var(--ctl); box-shadow: inset 0 0 0 2px var(--edge); color: var(--text-soft);
   }
-  .search:focus-within { box-shadow: inset 0 0 0 3px var(--leaf-text); }
   .q { flex: 1; min-width: 0; border: 0; margin: 0; padding: 0; background: none; outline: none; -webkit-appearance: none; appearance: none; font: 400 var(--fs-input)/1.3 var(--font-body); color: var(--text); }
   .q::placeholder { color: color-mix(in srgb, var(--text-soft) 70%, transparent); }
   .q::-webkit-search-cancel-button { display: none; }
@@ -618,7 +629,7 @@
   .hr { flex: none; }
   .why { font-family: var(--font-body); font-weight: 400; }
   .examples { display: grid; justify-items: start; margin: 4px 8px 12px; }
-  .examples h3 { margin: 0 0 2px; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }
+  .examples .sec-label { margin: 0 0 2px; }
   .ex {
     appearance: none; border: 0; margin: 0; padding: 0 4px; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; background: none;
     font: 400 var(--fs-body)/1.3 var(--font-body); color: var(--text); cursor: pointer;

@@ -32,8 +32,8 @@ Contract: `app/src/lib/its/contract.ts`; both languages test against `its/contra
 ## How it works
 
 `its/worker/src/`: `index.ts` (routes, auth, CORS, 64 KB body cap, the cron's `scheduled`), `bot.ts` (`ItsBot`: record
-in memory, one put per change), `rules.ts` (lease, events, bookings, verdict, the watchdog's decision), `validate.ts`,
-`dispatch.ts` (GitHub dispatch, run lists, cancel), `env.ts`, `ghApp.ts` (the relay keeps a copy), `push.ts`,
+in memory, one put per change, a report's heartbeat one key), `rules.ts` (lease, events, bookings, verdict, the
+watchdog's decision), `validate.ts`, `dispatch.ts` (GitHub dispatch, run lists, cancel), `env.ts`, `ghApp.ts` (the relay imports it too), `push.ts`,
 `webpush.ts` (RFC 8291/8292).
 
 | Route | Who | |
@@ -53,13 +53,16 @@ Page auth: relay/src/auth.ts's check, CORS for `ALLOWED_ORIGINS` and localhost, 
 echoed and logged as `rid=`. Tokens compared in constant time. Run ids `${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}`.
 
 - **Record** (one DO key each): `settings`, `bookings` (pruned `BOOKINGS_KEEP_DAYS` = 60 after the stay; 500 max),
-  `runner`, `lease`, `dispatch`, `control`, `events` (two rings of `EVENTS_KEPT` = 40: routine, and important),
-  `seen` (300 names), `acks`, `scanned`, `restarts`, `preflight`, `minutes`, `subs`, `pushq`, `pushlog`, `watch`.
+  `dispatch`, `control`, `events` (two rings of `EVENTS_KEPT` = 40: routine, and important), `seen` (300 names),
+  `acks`, `restarts`, `preflight`, `subs`, `pushq`, `pushlog`, `watch`, `gh` (the Actions dispatches' last answers),
+  `ghtoken` (the App's minted token, cached); `beat`: a report's heartbeat parts (`runner`, `lease`, `scanned`,
+  `minutes`) and the day's counts, one key written with every report.
 - **開始's dispatch**: `workflow_dispatch` of its-runner.yml on main, recorded before asking (204 ok, 0 no answer).
   None while MODE is off, with no date, while a lease's run works, or within 2 min of an unanswered one.
 - **The cron's dispatches** (`dispatch.ts` `dueHealth`): health.yml, its-health.yml, places-pull.yml at :15/:45;
-  its-health.yml at :00/:30 too while active; places-details.yml 18:30 UTC; kalori-scrape.yml Tue from 18:41 UTC;
-  e2e-flake-hunt.yml from 19:30 UTC once a day. Results: `/health/its`'s `dispatches` (`st`, `by`: `app`).
+  its-health.yml at :00/:30 too while active; places-details.yml 18:30 UTC; kalori-scrape.yml Tue from 18:41 UTC (weekly), and on other days at 18:41–19:11 a default run while this week's refresh isn't accepted (`catchUpKalori`: status.json's dataset older than the slot, no run in 20 h, none unfinished);
+  e2e-flake-hunt.yml from 19:30 UTC once a day; e2e-webkit.yml from 10:00 and 22:00 UTC (`dispatchWebkit`: none when a run
+  was created since the slot or one is unfinished). Results: `/health/its`'s `dispatches` (`st`, `by`: `app`).
 - **Logs** (Workers Logs 3 days, `npx wrangler tail`): `its <op> key=value`, `its refused status= why= path=`. No
   keys or tokens.
 
@@ -74,10 +77,12 @@ GitHub drops most scheduled ticks, so three layers keep a runner alive:
 - **Handoff**: as the run job ends, its `Hand off?` step asks the preflight; if the bot should still run and the run
   lasted `ITS_HANDOFF_AFTER_MIN` (60), the `handoff` job (`actions: write`, no secret) runs `gh workflow run
   its-runner.yml --ref main` with GITHUB_TOKEN, unless another run is queued or in progress. A cancel hands off nothing.
-- **Alarm + cron**: each report re-arms the DO alarm 90 s out (it also drains the push outbox); the `*/5 * * * *` cron
+- **Alarm + cron**: the DO alarm looks 90 s after the last report (one set sooner is kept: firing early it looks and
+  sets the next; it also drains the push outbox); the `*/5 * * * *` cron
   is the backstop. Nothing heard and no run on its way: an incident, a dispatch (not while GitHub lists one
   unfinished); backoff 10/20/40/60 min, `WATCH_DAY_CAP` (12) a day. A hung run (lease expired, 18 min silent) is
-  cancelled, then replaced.
+  cancelled, then replaced. A settings save that wakes an idle bot (a date added, not stopped) runs that tick at once:
+  its answer says `starting`, not `late` from the idle days' last report.
 - **The push**: one `runner_silent` per phone at 15 min, 2 failed recoveries, the cap, or a 3rd incident in 2 h.
 - Logs: `npx wrangler tail --search "its watchdog"`. Daily counts go to the relay's 03:00 `cron.backup`.
 
@@ -121,7 +126,7 @@ Rotate `ITS_RUNNER_TOKEN` as **停止 → both → 開始** (between them the ru
 
 its-bot's own GitHub identity, shared with the relay's backup; each Worker has its own key and narrows tokens
 (`GH_NARROW`: `actions: write` on `fitness`). A failed mint logs `gh-app mint failed` and sends nothing (the schedule starts runs). Setup: create
-the App (Actions and Contents read/write, webhook off), install on `fitness` and `fitness-archive`, convert the key with
+the App (Actions, Contents and Issues read/write, webhook off; Issues: the relay's dead-man's switch, relay/src/deadman.ts), install on `fitness` and `fitness-archive`, convert the key with
 `openssl pkcs8 -topk8 -nocrypt`, `secret put` the three. Check: `/health/its` `dispatches.*.by` is `app`.
 
 ## Develop and deploy
@@ -129,7 +134,7 @@ the App (Actions and Contents read/write, webhook off), install on `fitness` and
 ```sh
 cd its/worker && npm ci
 npm run check && npm run knip && npm test   # CI: .github/workflows/its.yml
-npm run deploy                              # clean tree at a commit on origin/main
+npm run deploy                              # by hand: clean tree at a commit on origin/main (its.yml deploys main's itself once green)
 curl -s https://its-bot.island-fund-relay.workers.dev/health
 ```
 
@@ -178,4 +183,5 @@ it when healthy. The watchdog's `runner_silent` push is the faster alert. The ve
 ## Quotas
 
 Workers Free, account-wide: [observability "Account-wide"](../docs/ops/observability.md#account-wide). A runner all
-day: ~3,200 Worker requests, ~6,000 DO requests, ~6,500 rows written, ~2,900 alarm writes; the cron 288 a day.
+day: ~3,200 Worker requests, ~7,300 DO requests (the watchdog's alarm fires every ~90 s), ~3,000 rows written (122 in a measured hour, ~479 before; a
+report's heartbeat and the day's counts one key, `bot.ts` BEAT), ~1,000 alarm writes; the cron 288 a day.

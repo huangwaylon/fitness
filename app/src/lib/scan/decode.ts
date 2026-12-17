@@ -1,6 +1,6 @@
 // ごはん's barcode scan, the decoder (docs/food-data.md "Barcodes"): zxing-cpp's reader as WebAssembly (zxing-wasm,
 // MIT; zxing-cpp Apache-2.0), imported only when the scanner opens (its own chunk, `scan.<hash>.js`, and the wasm
-// beside it: vite.config.ts feature-names; the service worker keeps both once used, caches.ts carried). The wasm is
+// beside it: vite.config.ts feature-names; the service worker keeps both once used, paths.ts carried). The wasm is
 // ours, from the build's assets, never the package's default CDN. Retail codes only (EAN-13, EAN-8, UPC-A, UPC-E).
 import { prepareZXingModule, purgeZXingModule, readBarcodes, type ReaderOptions } from 'zxing-wasm/reader';
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';

@@ -446,9 +446,6 @@ export function isDate(s: unknown): s is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-/** its/view.ts's name for contract/tokyo.ts localDateAt (kept until that file's rewrite folds it). */
-export const tokyoToday = localDateAt;
-
 /** Whole days from Tokyo's today to `date` (0 = tonight). */
 export function daysUntil(date: string, nowMs: number): number {
   return dayNum(date) - dayNum(localDateAt(nowMs));

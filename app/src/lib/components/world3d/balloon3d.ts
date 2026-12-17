@@ -5,14 +5,14 @@
 // add). Shot down, both models go at once: the present that falls is SceneTaps' (its own model on its arc).
 import {
   BufferGeometry, CircleGeometry, Float32BufferAttribute, Group, Line, LineBasicMaterial, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, type MeshStandardMaterial, type Object3D
+  type MeshLambertMaterial, type Object3D
 } from 'three';
-import { keyModel, MODELS } from './models3d.ts';
+import { islandProp } from './props3d.ts';
+import { releaseAll } from './release.ts';
+import { memo } from '#lib/once.ts';
+import { NH_LIFT } from './blank.ts';
 import { softDisc } from './cards.ts';
-import { bend } from './bend.ts';
-import { nhLambert, withMaps } from './blank.ts';
 import { RIG, flying, rigAt } from '#lib/world/balloonFlight.ts';
-import { glbLoader } from './gltf.ts';
 
 export interface Balloon3 {
   /** Place it for the flight now (none, or shot down: hidden). */
@@ -31,39 +31,22 @@ const BLOB = 13;
 const STRING_N = 6;
 
 export function createBalloon3(add: (o: Object3D) => () => void, heightOf: (x: number, z: number) => number, kick: () => void): Balloon3 {
-  const loader = glbLoader({ ktx2: true });
-  const base = new URL('room/world3d/', new URL(document.baseURI)).href;
-  let liftL = 0.32, disposed = false;
+  let liftL = NH_LIFT, disposed = false;
   const mats: MeshLambertMaterial[] = [];
   /** A model (once per art key), its materials the island's soft Lambert, set in a holder so its bottom is at the
    *  holder's origin (the balloon's knot; the present hangs from its top: `top`), `h` u tall. */
   const models = new Map<string, Promise<Object3D | null>>();
-  function model(key: string, h: number, top: boolean): Promise<Object3D | null> {
-    let p = models.get(key);
-    if (!p) {
-      const a = keyModel(key), b = a ? MODELS[a.m] : null;
-      p = !a || !b ? Promise.resolve(null) : loader.loadAsync(`${base}${a.m}.glb?v=${b.v ?? 0}`).then((g) => {
-        g.scene.traverse((n) => {
-          const m = n as Mesh;
-          if (!m.isMesh) return;
-          const s0 = m.material as MeshStandardMaterial;
-          const mat = nhLambert(s0, { lift: liftL, byColour: true });
-          mats.push(mat);
-          // (in after the group was added: bent here, as engine.ts add() bends what's in it then)
-          m.material = bend(withMaps(mat));
-          m.castShadow = false;
-          m.frustumCulled = false;
-        });
-        const s = h / (b.max[1] - b.min[1]), holder = new Group();
-        g.scene.scale.setScalar(s);
-        g.scene.position.y = (top ? -b.max[1] : -b.min[1]) * s;
-        holder.add(g.scene);
-        return holder;
-      }, () => null);
-      models.set(key, p);
-    }
-    return p;
-  }
+  const model = (key: string, h: number, top: boolean): Promise<Object3D | null> =>
+    memo(models, key, () => islandProp(key, { lift: liftL, byColour: true }).then((pr) => {
+      // (one landing after the dispose: nothing kept of it)
+      if (!pr || disposed) return null;
+      mats.push(...pr.mats);
+      const b = pr.bounds, s = h / (b.max[1] - b.min[1]), holder = new Group();
+      pr.scene.scale.setScalar(s);
+      pr.scene.position.y = (top ? -b.max[1] : -b.min[1]) * s;
+      holder.add(pr.scene);
+      return holder;
+    }));
 
   const root = new Group();
   root.visible = false;
@@ -131,6 +114,8 @@ export function createBalloon3(add: (o: Object3D) => () => void, heightOf: (x: n
     state: () => last,
     dispose() {
       disposed = true;
+      // (its models' geometries and textures too, as every 3D helper's: release.ts; they've left the scene by now)
+      releaseAll([root]);
       off();
       stringGeo.dispose();
       stringMat.dispose();

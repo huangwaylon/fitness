@@ -4,22 +4,17 @@
 </script>
 
 <script lang="ts">
-  // ごほうびの きろく, at the very bottom of ごほうび: the buys from the wallets, newest first (the day it was for, the reward,
-  // who bought it, the price), each with ✕ to erase it. Folded by default: its heading is a disclosure (「かいもの きろく
-  // 3件」 and a chevron, aria-expanded) that opens the list on a smooth grow and folds it again. Either of us may erase
-  // any buy (its ベル go back to the wallet that paid). ✕ asks first (キャンセル / 削除, docs/design.md "Navigation"), then `onerase` (the page sends the `spend_void`: the
-  // ベル go back, with とりけす on the banner). An erased buy leaves the list. Ten at first, ten more per 「もっと見る」.
+  // The buys at the very bottom of ごほうび (design.md "Wallet"), newest first, folded under wallet.history, each with ✕:
+  // erased at once (`onerase`: the page sends the spend_void with common.undo on the banner; no ask first).
   //   <Purchases spends={…} names={…} villagers={…} onerase={(s) => …} />
   import Icon from '../ui/Icon.svelte';
   import type { Who } from '#lib/types.ts';
   import type { LedgerSpend } from '#lib/model/bells.ts';
-  import Sheet from '../ui/Sheet.svelte';
   import Avatar from '../characters/Avatar.svelte';
   import OfficialArt from '../characters/OfficialArt.svelte';
   import { itemArt } from './icons.ts';
   import { shortDay } from '#lib/i18n/when.ts';
   import { formatBells, t } from '#lib/i18n/index.ts';
-  import Phrases from '../ui/Phrases.svelte';
 
   interface Props {
     /** The accepted buys, newest first (erased ones are left out here). */
@@ -36,17 +31,6 @@
   /** Unfolded (folded on every opening of the panel: it mounts afresh). */
   let expanded = $state(false);
 
-  /** The buy being asked about; kept while the sheet slides away. */
-  let ask = $state<LedgerSpend | null>(null);
-  let open = $state(false);
-  function askErase(s: LedgerSpend) {
-    ask = s;
-    open = true;
-  }
-  function yes() {
-    open = false;
-    if (ask) onerase?.(ask);
-  }
 </script>
 
 {#snippet when(s: LedgerSpend)}
@@ -55,15 +39,15 @@
 {/snippet}
 
 <section class="hist" class:expanded aria-labelledby="hist-h">
-  <h3 id="hist-h" class="sec">
-    <button type="button" class="toggle" aria-expanded={expanded} aria-controls="hist-body" data-hist-toggle data-sfx={expanded ? 'toggle-off' : 'toggle-on'}
+  <h3 id="hist-h">
+    <button type="button" class="sec-label fold" aria-expanded={expanded} aria-controls="hist-body" data-hist-toggle data-sfx={expanded ? 'toggle-off' : 'toggle-on'}
       onclick={() => (expanded = !expanded)}>
       <span>{t('wallet.history')}</span>
       <small class="count money" data-count={live.length}>{t('wallet.historyCount', { n: live.length })}</small>
-      <span class="chev"><Icon name="chevron-down" size={22} stroke={2.6} /></span>
+      <span class="chev" aria-hidden="true"></span>
     </button>
   </h3>
-  <div class="fold" id="hist-body" inert={!expanded}><div class="fold-in"><div class="pad">
+  <div class="grow" id="hist-body" inert={!expanded} data-hist-body><div class="grow-in"><div class="pad">
   {#if !live.length}
     <p class="card empty">{t('wallet.historyEmpty')}</p>
   {:else}
@@ -75,7 +59,7 @@
           <span class="lbl"><b>{label}</b><small class="meta">{@render when(s)}</small></span>
           <span class="money amt">{formatBells(-s.bells)}</span>
           {#if onerase}
-            <button type="button" class="x" data-sfx="open" aria-label={t('wallet.erase', { label })} onclick={() => askErase(s)}>
+            <button type="button" class="icon-btn" data-sfx="open" data-spend-erase aria-label={t('wallet.erase', { label })} onclick={() => onerase(s)}>
               <!-- the editors' 🗑 (しまう): ✕ is the sheet's close -->
               <Icon name="trash" size={20} stroke={2.2} />
             </button>
@@ -90,37 +74,16 @@
   </div></div></div>
 </section>
 
-<Sheet bind:open title={t('wallet.eraseTitle')} onclose={() => (open = false)} name="erase"
-  confirm={{ verb: t('wallet.eraseYes'), danger: true, onyes: yes }}>
-  {#if ask}
-    <div class="ask">
-      <span class="big"><OfficialArt key={itemArt(ask.item)} size="64px" /></span>
-      <b class="nm">{t(`shop.${ask.item}`)}</b>
-      <small class="meta">{@render when(ask)}</small>
-      <p><Phrases text={t('wallet.eraseAsk')} /><br /><b class="money">{t('wallet.eraseRefund', { bells: formatBells(ask.bells) })}</b></p>
-    </div>
-  {/if}
-</Sheet>
 
 <style>
   .hist { display: grid; margin-top: 4px; }
-  .sec { margin: 0; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); letter-spacing: .04em; }
-  /* the disclosure: the soft heading as a whole-width 44px row, the count beside it, the chevron at the right
-     (turning up when open) */
-  .toggle {
-    appearance: none; border: 0; background: none; font: inherit; color: inherit; letter-spacing: inherit; cursor: pointer;
-    width: 100%; min-height: var(--hit); margin: 0; padding: 0 4px; display: flex; align-items: center; gap: 8px; text-align: left;
-    border-radius: var(--r-chip); -webkit-tap-highlight-color: transparent;
-  }
-  .toggle:active { background: var(--hl); }
+  /* the disclosure: theme.css .sec-label.fold, the count beside it */
   .count { padding: 2px 8px 1px; border-radius: var(--r-pill); background: var(--ctl); font-size: var(--fs-s); color: var(--text); }
-  .chev { margin-left: auto; display: flex; transition: rotate 240ms var(--ease-soft); }
-  .expanded .chev { rotate: 180deg; }
   /* folded: no height (a grid row grown from 0fr to 1fr, WebKit animates it), the rows hidden after the fold */
-  .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 280ms var(--ease-soft); }
-  .expanded .fold { grid-template-rows: 1fr; }
-  .fold-in { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s linear 280ms; margin: 0 -8px; }
-  .expanded .fold-in { visibility: visible; transition: visibility 0s; }
+  .grow { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 280ms var(--ease-soft); }
+  .expanded .grow { grid-template-rows: 1fr; }
+  .grow-in { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s linear 280ms; margin: 0 -8px; }
+  .expanded .grow-in { visibility: visible; transition: visibility 0s; }
   /* (inside the clip: the lips and focus rings room to show) */
   .pad { display: grid; gap: 8px; padding: 6px 8px 8px; }
   .empty { margin: 0; padding: 14px 16px; text-align: center; font-weight: 700; color: var(--text-soft); }
@@ -135,17 +98,7 @@
   .meta > span { white-space: nowrap; }
   .who { display: inline-flex; align-items: center; gap: 4px; }
   .amt { flex: none; font-size: var(--fs-body); white-space: nowrap; }
-  .x {
-    flex: none; appearance: none; border: 0; cursor: pointer; width: var(--hit); height: var(--hit); padding: 0; border-radius: 50%;
-    display: grid; place-items: center; background: none; color: var(--text-soft);
-  }
-  .x:active { background: var(--hl); transform: scale(.92); }
   .more { justify-self: center; }
 
-  .ask { display: grid; justify-items: center; gap: 4px; padding: 0 0 8px; text-align: center; }
-  .big { width: 64px; height: 64px; display: grid; place-items: center; line-height: 0; }
-  .nm { font-size: var(--fs-talk); line-height: 1.2; }
-  .ask .meta { justify-content: center; }
-  .ask p { margin: 10px 0 0; font-weight: 700; line-height: 1.6; }
   @media (max-width: 359px) { .rows { padding-left: 8px; } .rows li { gap: 6px; } .meta :global(.av) { display: none; } }
 </style>

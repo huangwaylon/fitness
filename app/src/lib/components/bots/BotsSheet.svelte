@@ -1,15 +1,7 @@
 <script lang="ts">
-  // ボット (docs/bots.md): the menu's ボット opens it (the guest's too, read-only: open.svelte.ts botTabs), full height like
-  // 設定, at once (Sheet's `pop`). One title bar (ボット, ✕), one scroller with the shown tab's page, and the bottom
-  // tabs (a tablist, registry.ts's bots left to right: ジム, 保養所, Jobs: English, as its page); with one bot only, no tabs. It opens on
-  // the tab last shown in this app session (DEVICE.botsTab, sessionStorage: a swipe-closed app opens on ジム, the
-  // leftmost; an update's reload keeps it), or the one asked (show(tab): a notification's tap opens 保養所). メニュー was a
-  // tab till 2026-11-24: a kept or asked 'kalori' opens Jobs with Chain menus' row unfolded, a bot page's dot with
-  // its row unfolded. Only the shown page is mounted (the three in this chunk): it reads and polls while
-  // shown, and the other tab, ✕ or a close unmounts it. Each tab's dot (summary.svelte.ts, StatusDot; dimmed and
-  // 「（古い）」 when stale): the other tabs read as the sheet opens, then every 5 min while it stays open (`watch`; none
-  // while Jobs is shown: it reads all three). 保養所's unsaved draft: a tab switch asks first (its `leave`), ✕, Esc and
-  // the backdrop too (Sheet's guard); its sticky 保存 bar sits at the scroller's foot, over the tabs.
+  // ボット (docs/bots.md): the menu's ボット opens it, the guest's too (read-only: open.svelte.ts botTabs). One title bar,
+  // the shown tab's page (only it mounted: it reads and polls while shown) and the bottom tabs (registry.ts); it opens
+  // on the tab last shown this session (rememberTab) or the one asked (show(tab)).
   import { tick, untrack } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
   import NavBar from '../ui/NavBar.svelte';
@@ -18,26 +10,25 @@
   import GymPage from './GymPage.svelte';
   import JobsPage from './JobsPage.svelte';
   import StatusDot from './StatusDot.svelte';
-  import { botTabs, botsSheet, type BotAsk } from './open.svelte.ts';
+  import { botTabs, botsSheet } from './open.svelte.ts';
   import { BOTS, botMeta, type BotId } from './registry.ts';
   import { summaries, watch } from './summary.svelte.ts';
   import { shown, worst } from '#lib/bots/types.ts';
   import type { RowKey as JobsRow } from '#lib/jobs/status.ts';
-  import { DEVICE, sessionKV } from '#lib/sync/storage.ts';
+  import { rememberTab } from '#lib/ui-state/tabs.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { i18n, inLocale, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/bots.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
-  const kv = sessionKV();
   const tabs = $derived(botTabs());
-  const kept = kv?.getItem(DEVICE.botsTab);
-  let picked = $state<BotId>(kept === 'kalori' ? 'jobs' : BOTS.some((b) => b.id === kept) ? (kept as BotId) : 'gym');
-  /** Jobs' row unfolded as it opens (メニュー asked: Chain menus'; a bot page's dot: its bot's row). */
-  let jobsRow = $state<JobsRow | null>(kept === 'kalori' ? 'kalori-scrape' : null);
+  /** The tab picked last this session, else ジム. */
+  const picked = rememberTab<BotId>('bots', 'gym', BOTS.map((b) => b.id));
+  /** Jobs' row unfolded as it opens (a bot page's dot: its bot's row). */
+  let jobsRow = $state<JobsRow | null>(null);
   /** The tab shown: the one picked, if this phone has it. */
-  const tab = $derived(tabs.includes(picked) ? picked : (tabs[0] ?? 'gym'));
+  const tab = $derived(tabs.includes(picked.current) ? picked.current : (tabs[0] ?? 'gym'));
   /** 保養所's guard (its draft). */
   let itsLeave = $state<((run: () => void) => void) | undefined>();
   let sheet: ReturnType<typeof Sheet> | undefined = $state();
@@ -86,18 +77,11 @@
   });
 
   /** A tab: `row` unfolded in Jobs (a bot page's dot: its bot's row). */
-  function pick(ask: BotAsk, row?: JobsRow) {
-    const id: BotId = ask === 'kalori' ? 'jobs' : ask;
-    if (ask === 'kalori') jobsRow = 'kalori-scrape';
+  function pick(id: BotId, row?: JobsRow) {
     if (row) jobsRow = row;
     if (id === tab) return;
     const go = () => {
-      picked = id;
-      try {
-        kv?.setItem(DEVICE.botsTab, id);
-      } catch {
-        /* this opening only */
-      }
+      picked.current = id;
       void tick().then(() => body?.scrollTo({ top: 0 }));
     };
     if (tab === 'its' && itsLeave) itsLeave(go);
@@ -109,7 +93,7 @@
 {#snippet mark(id: BotId)}{#if dots[id].look}<StatusDot tone={dots[id].tone} look stale={dots[id].stale} />{/if}{/snippet}
 
 <Sheet bind:this={sheet} bind:open tunes label={t('panel.bots')} variant="pop" timed="bots">
-  <div class="titlebar"><NavBar title={t('panel.bots')} onclose={() => (sheet ? sheet.guard(() => (open = false)) : (open = false))} sfx="self" /></div>
+  <div class="titlebar"><NavBar title={t('panel.bots')} onclose={() => sheet?.close()} sfx="self" /></div>
   <div class="bots-body" data-bots data-tab={tab} bind:this={body} id="bots-panel"
     role={tabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={tabs.length > 1 ? `bots-tab-${tab}` : undefined}>
     {#if tab === 'its'}

@@ -36,7 +36,8 @@ for (const [name, open, ready] of hudSheets)
     await page.waitForTimeout(1500);
     expect(await w3(page, (w) => w.stats().frames)).toBe(f0);
     expect(await runningBehind(page)).toEqual([]);
-    await page.keyboard.press('Escape');
+    // ✕ (Esc is ‹ where one shows: ずかん opened from 設定)
+    await sheet(page).locator('[data-nav-close]:visible').first().click();
     await expect(sheet(page)).toHaveCount(0);
     await expect.poll(() => w3(page, (w) => w.stats().frames)).toBeGreaterThan(f0);
   });

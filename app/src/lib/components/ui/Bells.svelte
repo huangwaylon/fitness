@@ -6,7 +6,7 @@
   import { untrack } from 'svelte';
   import { Tween } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
-  import LeafCoin from './LeafCoin.svelte';
+  import BellsBag from './BellsBag.svelte';
   import { formatNum, t } from '#lib/i18n/index.ts';
 
   interface Props {
@@ -33,7 +33,7 @@
 </script>
 
 <span class="bells money {cls}">
-  {#key hop}<span class="bag" class:hop={hop > 0}><LeafCoin size="1.1em" eager /></span>{/key}
+  {#key hop}<span class="bag" class:hop={hop > 0}><BellsBag size="1.1em" eager /></span>{/key}
   {#if parts[0].trim()}<span class="unit">{parts[0].trim()}</span>{/if}<span class="num">{sign}{formatNum(Math.abs(n))}</span>{#if parts[1]?.trim()}<span class="unit">{parts[1].trim()}</span>{/if}
 </span>
 

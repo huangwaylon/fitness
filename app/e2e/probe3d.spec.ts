@@ -3,7 +3,7 @@
 // claims: a figure before the scenery and the ground) finds each figure on screen; a figure in front takes its body's
 // taps, the stage never scrolls off the canvas, and the helpers aim where the router gives a thing. The DOM island it was
 // held to till R4 step 8 is gone (step 9: no oracle left), so its checks are its own.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { is3d, pointOn, quiet, stageCam } from './island.ts';
 
 type Ref = { kind: string; id: string } | null;
@@ -53,10 +53,10 @@ const look = async (page: Page, [z, k, x]: View) => {
 };
 
 for (const [name, q, views] of [
-  ['noon: a visitor, villagers, trees, doors', '?demo&date=2026-11-04T12:00&visitor=redd&awake', NEAR],
+  ['noon: a visitor, villagers, trees, doors', `?demo&date=${PINNED_DATE}&visitor=redd&awake`, NEAR],
   ['spring morning, zoomed in', '?demo&date=2026-04-10T10:00&awake', [['stage', 1.8], [300, 1.8, 120], [700, 2.4, 300]]],
   ['a winter night: the campfire, snowy bushes', '?demo&date=2026-12-20T20:30&awake', NEAR],
-  ['the far stop, zoomed in along the back beach', '?demo&date=2026-11-04T12:00&awake', FAR]
+  ['the far stop, zoomed in along the back beach', `?demo&date=${PINNED_DATE}&awake`, FAR]
 ] as const satisfies readonly (readonly [string, string, readonly View[]])[])
   test(`every point the 3D pick gives a thing is in its box (${name})`, async ({ page }) => {
     await page.goto(q);
@@ -73,10 +73,10 @@ for (const [name, q, views] of [
 
 /** The figures' scenes, and what the chain must find on screen in each (a kind: at least that many grid points). */
 const FIGURES: readonly (readonly [string, string, readonly View[], Record<string, number>])[] = [
-  ['a visitor, K.K., the tape deck, the finds and weeds', '?demo&date=2026-11-04T12:00&visitor=redd&awake', NEAR, { visitor: 4 }],
+  ['a visitor, K.K., the tape deck, the finds and weeds', `?demo&date=${PINNED_DATE}&visitor=redd&awake`, NEAR, { visitor: 4 }],
   ['a birthday: the cake', '?demo&date=2026-10-06T12:00&awake', [['stage', 1], ['stage', 2]], { cake: 4 }],
-  ['a butterfly', '?demo&date=2026-11-04T12:00&awake&critter=common-butterfly', [['stage', 1], ['stage', 2]], { critter: 2 }],
-  ['a fish in the sea, the beach', '?demo&date=2026-11-04T12:00&awake&critter=fish', FAR, { fish: 20 }],
+  ['a butterfly', `?demo&date=${PINNED_DATE}&awake&critter=common-butterfly`, [['stage', 1], ['stage', 2]], { critter: 2 }],
+  ['a fish in the sea, the beach', `?demo&date=${PINNED_DATE}&awake&critter=fish`, FAR, { fish: 20 }],
   ['Gulliver washed up', '?demo&date=2026-11-04T09:00&visitor=gulliver&awake', [...NEAR, ...FAR], { visitor: 2 }]
 ];
 for (const [name, q, views, want] of FIGURES)
@@ -97,7 +97,7 @@ for (const [name, q, views, want] of FIGURES)
 // world layer can't be scrolled off the canvas under it (a balloon's focus or scrollIntoView scrolled the stage 46 px:
 // the router's 3D boxes and the DOM's then disagreed, dialogue.spec's tap after his introduction found a find instead).
 test('a figure lying in front of the fixtures takes every tap on his body; the stage never scrolls off the 3D canvas', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=gulliver');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=gulliver`);
   expect(await is3d(page)).toBe(true);
   await quiet(page);
   const read = () => page.evaluate(() => {
@@ -129,7 +129,7 @@ test('a figure lying in front of the fixtures takes every tap on his body; the s
 // chain before the scenery), while pick, the tap areas' answer, says flower. The helpers aim where the router gives a
 // thing (claim, else pick), never a flower point he takes (the c1 r3 design review's R2).
 test('the flowers at K.K.\'s feet: the helpers aim where the router gives them, never where he stands in front', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&awake');
+  await page.goto(`?demo&date=${PINNED_DATE}&awake`);
   expect(await is3d(page)).toBe(true);
   await quiet(page);
   const under = await page.evaluate(() => {

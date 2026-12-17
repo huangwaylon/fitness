@@ -1,17 +1,13 @@
 <script lang="ts">
-  // 英語すごろく's 絵 turn (docs/sugoroku.md "Rules"): an everyday thing's picture (Noto Emoji), its Japanese beside it, its English name to
-  // spell by the seat's level: やさしい taps one of three spellings; ふつう puts its letters in order, the first given;
-  // むずかしい its letters with two more mixed in, none given. Right → its stars; not → 「おしい！」 and one
-  // more go; a second miss → 「答えはこれ」. Never red, never ×. With the speaking step on (`speak`: game.ts speakOn, a
-  // person's key), the answer is followed by 「この絵で一文言ってみよう」 (SpeakStep, its own chunk, asked for as the turn
-  // opens); its 次へ adds the sentence's stars. Online, its state (the step's too) goes to the others at the table
-  // (`onview`), and a phone watching shows it as the player's (`mirror`: view.ts, read-only; the step's chunk asked for
-  // once the player's step shows).
+  // 英語すごろく's 絵 turn (docs/sugoroku.md "Rules"): a picture (Noto Emoji) to spell by the seat's level; a miss →
+  // 「おしい！」 and one more go, a second → 「答えはこれ」 (never red, never ×). With `speak` on, SpeakStep follows (its own
+  // chunk). Online, its state goes to the others (`onview`); a phone watching shows it (`mirror`: view.ts, read-only).
   import { untrack } from 'svelte';
   import Nudge from './Nudge.svelte';
   import TurnResult from './TurnResult.svelte';
   import { seeded } from '#lib/random.ts';
-  import { choicesFor, lettersFor, pictureSrc, type Picture } from '../pictures.ts';
+  import { choicesFor, lettersFor, type Picture } from '../pictures.ts';
+  import Pic from './Pic.svelte';
   import { pictureStars } from '../game.ts';
   import { s } from '../i18n.ts';
   import { stageOf, tries } from '../tries.svelte.ts';
@@ -39,7 +35,8 @@
   // till then, or failing, 次へ alone)
   let Step = $state.raw<typeof import('./SpeakStep.svelte').default | null>(null);
   let stepAsked = false;
-  const askStep = () => !stepAsked && ((stepAsked = true), import('./SpeakStep.svelte').then((m) => (Step = m.default), () => {}));
+  // (a chunk that failed is asked again at the next want)
+  const askStep = () => !stepAsked && ((stepAsked = true), import('./SpeakStep.svelte').then((m) => (Step = m.default), () => void (stepAsked = false)));
   if (untrack(() => speak)) askStep();
   $effect(() => void (mirror?.speak && askStep()));
   /** The step's state as it is (my turn, online), for the view. */
@@ -47,8 +44,6 @@
   /** The step started: the answer folds to one line (a watching phone: the player's step past its ask). */
   let engaged = $state(false);
   const speaking = $derived(mirror ? !!mirror.speak && mirror.speak.phase !== 'ask' : engaged);
-  /** The picture didn't load (offline, blocked): its Japanese alone, no broken frame. */
-  let broken = $state(false);
 
   const choices = $derived(level === 1 ? choicesFor(pic, seeded(`${seed}:c:${pic.w}`)) : []);
   const tiles = $derived(level > 1 ? lettersFor(pic, level, seeded(`${seed}:l:${pic.w}`)).map((l, id) => ({ id, l })) : []);
@@ -86,7 +81,7 @@
 
 <section class="turn" data-sg-picture={pic.w} data-sg-stage={v.stage}>
   <div class="head">
-    {#if !broken}<img src={pictureSrc(pic)} alt="" width="48" height="48" referrerpolicy="no-referrer" onerror={() => (broken = true)} />{/if}
+    <Pic p={pic} size={48} shadow />
     <h3 class="ja">{pic.ja}</h3>
     {#if level === 1 && (v.stage === 'try' || v.stage === 'miss')}<span class="soft">{s('pictureAskPick')}</span>{/if}
   </div>
@@ -124,7 +119,6 @@
   .turn { display: flex; flex-direction: column; gap: 8px; }
   /* the header: the picture (48) and its Japanese */
   .head { display: flex; align-items: center; gap: 10px; min-height: 48px; }
-  .head img { flex: none; width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 0 rgb(0 0 0 / .12)); }
   .ja { margin: 0; font: 700 var(--fs-talk)/1.2 var(--font-ui); }
   .soft { margin: 0 0 0 auto; font: 500 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .choices, .rack, .slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }

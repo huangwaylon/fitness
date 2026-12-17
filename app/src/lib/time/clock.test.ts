@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dayKey, jst, minuteTimer } from './clock.ts';
-import { eventsAt } from '#lib/components/island/scene.ts';
+import { eventsAt } from '#lib/world/scene.ts';
 
 // Whatever the device's zone (CI runs in UTC), the scene reads Tokyo wall-clock time, like the model.
 describe('scene clock in Tokyo time', () => {
@@ -59,5 +59,40 @@ describe('the minute tick', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('the moved clock (`?date=`, `e2e.date`): test mode only', () => {
+  // (the device's clock held still: each time compared exactly, not within a second of a wall clock)
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-02T03:00:30Z') }));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  const load = async (o: { search: string; kv: Record<string, string>; dev: boolean }) => {
+    vi.resetModules();
+    vi.stubEnv('DEV', o.dev);
+    vi.stubGlobal('location', { search: o.search });
+    vi.stubGlobal('localStorage', { getItem: (k: string) => o.kv[k] ?? null });
+    return import('./clock.ts');
+  };
+  const at = new Date('2027-01-01T12:00:00+09:00').getTime();
+
+  it('on the live site (no test mode) both are ignored: the device’s time, never another day’s writes', async () => {
+    const c = await load({ search: '?date=2027-01-01T12:00', kv: { 'e2e.date': '2027-01-01T12:00' }, dev: false });
+    expect(c.clockMoved()).toBe(false);
+    expect(c.now().getTime()).toBe(Date.now());
+  });
+
+  it('in a test’s browser (`e2e.testMode`) or the dev server: moved', async () => {
+    for (const o of [{ kv: { 'e2e.testMode': '1' }, dev: false }, { kv: {}, dev: true }] as { kv: Record<string, string>; dev: boolean }[]) {
+      const c = await load({ search: '?date=2027-01-01T12:00', ...o });
+      expect(c.clockMoved()).toBe(true);
+      expect(c.now().getTime()).toBe(at);
+    }
+    const e = await load({ search: '', kv: { 'e2e.testMode': '1', 'e2e.date': '2027-01-01T12:00' }, dev: false });
+    expect(e.now().getTime()).toBe(at);
   });
 });

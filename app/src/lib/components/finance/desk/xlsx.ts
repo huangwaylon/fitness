@@ -55,7 +55,7 @@ export function crc32(b: Uint8Array): number {
 }
 
 /** Files zipped stored (method 0), names UTF-8 (flag 0x800), the time fixed (1980-01-01: the same table, the same bytes). */
-export function zipStored(files: readonly [string, Uint8Array][]): Uint8Array {
+function zipStored(files: readonly [string, Uint8Array][]): Uint8Array {
   const chunks: Uint8Array[] = [], central: Uint8Array[] = [];
   let off = 0;
   for (const [name, data] of files) {
@@ -88,4 +88,4 @@ export function zipStored(files: readonly [string, Uint8Array][]): Uint8Array {
 }
 
 /** A table as an XLSX file's bytes, its one sheet named `name`. */
-export const toXlsx = (t: readonly Cell[][], name = 'お金'): Uint8Array => zipStored(PARTS(sheetXml(t), name).map(([n, s]) => [n, enc.encode(s)]));
+export const toXlsx = (t: readonly Cell[][], name = 'Money'): Uint8Array => zipStored(PARTS(sheetXml(t), name).map(([n, s]) => [n, enc.encode(s)]));

@@ -14,7 +14,7 @@ import { expect, test, type BrowserContext, type BrowserType, type Page } from '
 import { markLaunch, marksFrom, PROFILES, relayProxy, relayRoutes, shapedOrigin, SHEETS, type Profile, type Req, type Sheet } from './launch.ts';
 import { newRecord } from './record.ts';
 import { routePlaces } from './places.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN } from './relay.ts';
 
 test.describe.configure({ mode: 'parallel' });
 // (the hermetic watch off: the browser's own proxy refuses every host but the stand-in relay)
@@ -28,7 +28,7 @@ type Script = [unknown, unknown];
 async function phoneA(type: BrowserType, use: Record<string, unknown>, net: () => Profile, reqs: Req[], sheet: Sheet | null) {
   const rec = newRecord(), scripts: Script[] = [];
   const routes = relayRoutes(async (s, a) => void scripts.push([s, a]));
-  const proxy = await relayProxy(RELAY, routes.answer, net, reqs);
+  const proxy = await relayProxy(RELAY_ORIGIN, routes.answer, net, reqs);
   await rec.pair(routes.context, 'A');
   const at = rec.now();
   ['たまご', 'ぎゅうにゅう', 'パン'].forEach((text, i) => rec.event('A', 'todo', { id: `dshop001i${i}`, at: at + 1 + i, text, ord: i, done: 0 }));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RoomCore, type Meta } from '../../../../relay/src/room.ts';
-import { dayStart, parseServer, tokyoDayNum, type Intent, type Relayed, type Who } from '../contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import { dayStart, parseServer, tokyoDayNum, type Intent, type Relayed } from '../contract/live-protocol.ts';
 import { apply, applyRow, canonical, emptyDay, hash, lying, lyingAt, rowOf, taken, takenIds, caught, type DayEvent, type WorldDay } from './world-day.ts';
 
 const KEY_A = 'a1'.repeat(16);
@@ -294,6 +295,13 @@ describe('the shared day: two phones on the relay', () => {
     }
   });
 
+  it('a snowboy\'s large snowflake: each person\'s once a day (`sf:<who>:t`), again the next day', () => {
+    const d = emptyDay(DAY), sf = (who: Who, t = T0) => apply(d, { kind: 'pick', id: `sf:${who}:t`, what: 'large-snowflake', who, t }, who).fresh;
+    expect([sf('A'), sf('A', T0 + 60_000), sf('B'), sf('G')]).toEqual([true, false, true, true]);
+    const next = emptyDay(DAY + 1);
+    expect(apply(next, { kind: 'pick', id: 'sf:A:t', what: 'large-snowflake', who: 'A', t: T0 + 86_400_000 }, 'A').fresh).toBe(true);
+  });
+
   it('a catch is on the day row too: a phone that never heard it (made offline) has it caught, by its catcher', () => {
     const d = emptyDay(DAY);
     apply(d, { kind: 'catch', what: 'koi', id: 'fresh:99', how: 'net', who: 'A', t: T0 }, 'A');
@@ -309,6 +317,29 @@ describe('the shared day: two phones on the relay', () => {
     // A's own, heard from the relay at last, is the same claim (B's own try is world.share's to refuse: store/world.test)
     expect(apply(b, { kind: 'catch', what: 'koi', id: 'fresh:99', how: 'net', who: 'A', t: T0 }, 'B')).toEqual({ fresh: true, beat: null });
     expect(caught(b, 'fresh:99')).toMatchObject({ who: 'A', what: 'koi', how: 'net' });
+  });
+
+  it('a snowball\'s last roll wins on both phones (whoever rolled it), the day row backs it up', () => {
+    const { A, B, tick } = island();
+    A.open();
+    B.open();
+    A.act({ kind: 'roll', id: 'sb1', at: [100, 500], s: 20, end: 'ok' });
+    tick();
+    B.act({ kind: 'roll', id: 'sb1', at: [130, 520], s: 30, end: 'stop' });
+    B.act({ kind: 'roll', id: 'sb2', at: [300, 700], s: 10, end: 'broke' });
+    A.drain();
+    B.drain();
+    expect(canonical(A.day)).toBe(canonical(B.day));
+    expect(A.day.balls.sb1).toMatchObject({ at: [130, 520], s: 30, end: 'stop', who: 'B' });
+    // my own roll heard back (the replay of a phone that lost its record) is no news
+    expect(apply(A.day, { kind: 'roll', id: 'sb1', at: [130, 520], s: 30, end: 'stop', who: 'B', t: T0 + 50 }, 'A').fresh).toBe(false);
+    // the row: each ball the person rolled last, a broken one as −1; folded back on a phone that has nothing
+    const row = rowOf(B.day, 'B');
+    expect(row.snow).toEqual([['sb1', 130, 520, 30, T0 + 1], ['sb2', 300, 700, -1, T0 + 1]]);
+    expect(rowOf(A.day, 'A').snow).toBeUndefined();
+    const fresh = emptyDay(DAY);
+    applyRow(fresh, row, 'B', T0 + 9, 'A');
+    expect(fresh.balls).toEqual({ sb1: { at: [130, 520], s: 30, end: 'ok', who: 'B', t: T0 + 1 }, sb2: { at: [300, 700], s: 0, end: 'broke', who: 'B', t: T0 + 1 } });
   });
 
   it('ignores another day’s changes, and repeats', () => {

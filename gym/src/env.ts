@@ -30,6 +30,6 @@ export interface Env {
   APP_URL?: string;
   /** The app's page origins allowed to read /gym/config (exact, comma-separated; localhost always). */
   ALLOWED_ORIGINS?: string;
-  /** The deployed commit (scripts/deploy.sh), shown by /health. */
+  /** The deployed commit (relay/scripts/deploy.sh), shown by /health. */
   COMMIT?: string;
 }

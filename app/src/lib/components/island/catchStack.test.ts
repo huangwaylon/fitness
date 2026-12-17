@@ -27,14 +27,14 @@ describe('the catch stack', () => {
     expect(pushed([card(1, { leaving: true })], card(2), 1).out).toEqual([]);
   });
 
-  it('a catch is only its plate: its icon from where it happened, whose it is; nothing over anyone’s head, the catcher bounces', async () => {
+  it('a catch is only its plate: its icon from where it happened; nothing over anyone’s head, the catcher bounces', async () => {
     const { showCatch } = await import('./catchCard.ts');
     const { actors } = await import('../motion/director.svelte.ts');
     showCatch(120, 340, 'critters/wasp', 'x');
     showCatch(40, 0, 'critters/sea-bass', 'y', false, 'partner');
-    expect(stack.cards.map(({ x, y, art, who }) => ({ x, y, art, who }))).toEqual([
-      { x: 120, y: 340, art: 'critters/wasp', who: undefined },
-      { x: 40, y: 0, art: 'critters/sea-bass', who: 'partner' }
+    expect(stack.cards.map(({ x, y, art }) => ({ x, y, art }))).toEqual([
+      { x: 120, y: 340, art: 'critters/wasp' },
+      { x: 40, y: 0, art: 'critters/sea-bass' }
     ]);
     // (whoever got it squishes, as on a tap: catchCard.ts)
     expect(actors.mine.motion).toBe('squish');

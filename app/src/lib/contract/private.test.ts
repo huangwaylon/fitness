@@ -1,5 +1,5 @@
 // Private values in free text (contract/private.ts): what a 共有リンク hides of the record's text (redactPrivate), the
-// security review's bypasses included (full-width, spaced, zero-width, Japanese labels, refs in links), and what it
+// known bypasses included (full-width, spaced, zero-width, Japanese labels, refs in links), and what it
 // keeps (ordinary trip text).
 import { describe, expect, it } from 'vitest';
 import { idLikeRuns, LOCK, redactPrivate } from './private.ts';

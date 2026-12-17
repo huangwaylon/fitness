@@ -87,7 +87,7 @@ const SCRATCH: Gait = { z: [0, 0], lift: [0, 0], hip: 0, stance: 0, reach: 0 };
 
 /** Walking or running at `speed` (u/s), `phase` the cycles walked: the feet planted and swung (gaitOf), the hips
  *  bobbing over them, the arms swinging against the legs, leaning into it. */
-export function walk(t: number, phase: number, speed: number, body: Body): Pose {
+export function walk(phase: number, speed: number, body: Body): Pose {
   const k = clamp01(speed / 300), g = gaitOf(phase, speed, body, SCRATCH);
   const p = arms(rest(), ARMS - 0.08 * k, 0, 0.25 + 0.25 * k);
   for (let i = 0; i < 2; i++) {
@@ -105,7 +105,6 @@ export function walk(t: number, phase: number, speed: number, body: Body): Pose 
   p.j.TailRoot = [0, 0.35 * Math.sin(phase * TAU * 2), 0];
   p.j.Side_Ear_1_L = [1.2 * up, 0, 0];
   p.j.Side_Ear_1_R = [1.2 * up, 0, 0];
-  void t;
   return p;
 }
 

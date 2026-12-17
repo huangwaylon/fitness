@@ -1,5 +1,5 @@
 // After `vite build` (npm run build runs it): Kit's build-pages/_app/version.json gets this build's compatibility
-// epoch (`compat`: src/lib/contract/compat.ts), which the pages of older builds read (ui-state/update.ts).
+// epoch (`compat`: src/lib/contract/compat.ts), which the pages of older builds read (ui-state/update.svelte.ts).
 //   node scripts/version-compat.ts
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

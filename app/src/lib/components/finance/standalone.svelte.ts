@@ -1,40 +1,45 @@
-// お金's own app (/money/, docs/finance.md "The /money app"): the record's money slice (`snapshot {kinds: 'fin'}`,
-// paged, then polled `since`) kept in its own IndexedDB copy (moneyCache.ts), this phone's queue over it
-// (sync/queue.ts). Its key: /money's (pair.ts), from a one-time code or pasted (whoami), the device's (the queue sends
-// with it); the guest's refused (メンバー専用).
-// `?demo` (test mode only): the made-up ledger (store/demo/fin.ts), nothing sent.
-import type { EventRow, Who } from '#lib/contract/api.ts';
-import { SNAPSHOT_PAGE } from '#lib/contract/api.ts';
+// お金's own app (/money/, docs/finance.md "The /money app"): the record's money slice (`snapshot {kinds: 'fin'}`, paged,
+// then polled `since`) in its own IndexedDB copy (moneyCache.ts) under this phone's queue (sync/queue.ts), with /money's
+// key (pair.ts; the guest's refused). `?demo` (test mode only): the made-up ledger (store/demo/fin.ts), nothing sent.
+import { FIN_STALE, type EventRow } from '#lib/contract/api.ts';
 import type { FinType } from '#lib/contract/finance.ts';
-import { localDateAt } from '#lib/contract/tokyo.ts';
+import { localDateAt } from '#lib/time/dates.ts';
 import { finFold, mergeFinRows, type FinQueued } from '#lib/finance/fold.ts';
 import { PEOPLE } from '#lib/config/people.ts';
 import { getKey, getStoredMe, storeMe } from '#lib/sync/storage.ts';
-import { ackedEvents, enqueue, flush, keepAcked, nextRetryAt, queued } from '#lib/sync/queue.ts';
-import { post, whoami } from '#lib/sync/transport.ts';
+import { ackedEvents, enqueue, flush, keepAcked, nextRetryAt, queued, type FlushOnly } from '#lib/sync/queue.ts';
+import { whoami } from '#lib/sync/transport.ts';
 import { testModeAsked } from '#lib/ui-state/testMode.ts';
 import { now as sceneNow } from '#lib/time/clock.ts';
 import type { PersonId } from '#lib/types.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
-import { t } from '#lib/i18n/index.ts';
+import { t } from './lang.svelte.ts';
 import { readMoney, writeCursor, writeMoney, type MoneyCache } from './moneyCache.ts';
-import type { MoneySource } from './source.ts';
-import { keepKey, letGo, moneyKey, redeemCode, type Confirm } from './pair.ts';
+import { isFinOp, type MoneySource } from './source.ts';
+import { readFin } from './readFin.ts';
+import { keepKey, letGo, moneyKey, redeemCode, type Confirm, type PairResult } from './pair.ts';
+import { onReturn } from '#lib/onReturn.ts';
+import { online } from '#lib/ui-state/online.svelte.ts';
 
-/** A pairing's answer, as the page says it: kept and ready; the code or key refused; the relay busy or its reply
- *  unreadable; the relay unreachable; the guest's key (メンバー専用); another person's island key kept (not replaced). */
-type PairResult = 'ok' | 'wrong' | 'wait' | 'offline' | 'guest' | 'kept';
-
-type Reply = { ok: true; me: Who; now: string; rev: string; rows: { events: EventRow[] }; next?: string };
 /** A background read's floor (a phone shown again, back online). */
 const READ_FLOOR_MS = 30_000;
+/** What this app sends of the queue it shares with the island's page (a tab of it open beside): お金's own ops only, the
+ *  island's left to it (its flush shows their acks: ledgers, rows). */
+const isFin: FlushOnly = isFinOp;
 
 class StandaloneMoney implements MoneySource {
   /** `pair`: no key yet; `guest`: the guest's key (メンバー専用). */
   state = $state<'loading' | 'pair' | 'guest' | 'ready'>('loading');
-  offline = $state(typeof navigator !== 'undefined' && navigator.onLine === false);
+  /** The phone offline (ui-state/online), or the relay not reached by the last send or read. */
+  get offline(): boolean {
+    return !online.current || this.#unreached;
+  }
+  /** The last send or read didn't reach the relay ('offline'); cleared by one that did. */
+  #unreached = $state(false);
   /** The last read failed (the copy shown). */
   failed = $state(false);
+  /** No copy kept and the first read on its way (MoneySource.loading). */
+  loading = $state(false);
   #me = $state<PersonId>('A');
   #rows = $state.raw<EventRow[]>([]);
   /** Bumped as the queue changes (it lives in localStorage, unseen by the signals). */
@@ -53,7 +58,7 @@ class StandaloneMoney implements MoneySource {
 
   #folded = $derived.by(() => {
     void this.#tick;
-    const mine: FinQueued[] = this.#demo ? this.#demoEvents : [...ackedEvents(), ...queued()].filter((e) => e.type.startsWith('fin_'));
+    const mine: FinQueued[] = this.#demo ? this.#demoEvents : [...ackedEvents(), ...queued()].filter(isFinOp);
     return finFold(this.#rows, mine, this.#demo);
   });
 
@@ -82,9 +87,9 @@ class StandaloneMoney implements MoneySource {
       return;
     }
     this.#started = true;
-    addEventListener('online', () => ((this.offline = false), void this.sync()));
-    addEventListener('offline', () => (this.offline = true));
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void this.sync(true));
+    // back online, or shown again with the relay unreached (the network came back while hidden: no 'online' then):
+    // the queue and the rows at once; shown again otherwise: the queue, the rows past READ_FLOOR_MS
+    onReturn((why) => void this.sync(why !== 'online' && !this.#unreached));
     if (testModeAsked(new URLSearchParams(location.search))) return this.#startDemo();
     await this.#open();
   }
@@ -117,13 +122,19 @@ class StandaloneMoney implements MoneySource {
     this.#cache = c && c.me !== 'G' ? c : null;
     this.#rows = this.#cache?.rows ?? [];
     this.state = 'ready';
-    void this.sync();
+    this.#firstRead();
   }
 
-  send(type: FinType, data: Record<string, unknown>): boolean {
+  /** A read, said as loading while there's no copy to show (a first launch, another person's pairing). */
+  #firstRead(): void {
+    this.loading = !this.#cache;
+    void this.sync().finally(() => (this.loading = false));
+  }
+
+  send(type: FinType, data: Record<string, unknown>, base?: Record<string, unknown>): boolean {
     if (this.state !== 'ready') return false;
     if (this.#demo) this.#demoEvents = [...this.#demoEvents, { id: `demo-${this.#demoEvents.length}`, type, data }];
-    else enqueue(type, data);
+    else enqueue(type, data, Date.now(), 0, undefined, base);
     this.#tick++;
     if (!this.#demo) void this.#flush();
     return true;
@@ -143,18 +154,22 @@ class StandaloneMoney implements MoneySource {
   }
 
   async #flush(): Promise<void> {
-    if (!queued().length) return;
-    const r = await flush();
+    if (!queued().some(isFin)) return;
+    const r = await flush(Date.now, { only: isFin });
     this.#tick++;
-    if (r.error === 'offline') this.offline = true;
-    else if (r.sent) this.offline = false;
+    if (r.error === 'offline') this.#unreached = true;
+    else if (r.sent) this.#unreached = false;
     // an op the record refused (left the queue: it would be refused every time) is said, as the island's are
     // (store/live.ts state.saveFailed): its 追加しました was only the queue's
-    if (r.dropped.some((e) => e.type.startsWith('fin_'))) toasts.show(t('fin.toast.failed'), 4000);
-    if (r.sent) void this.#read();
+    // (an edit made over a copy the other phone had changed meanwhile, FIN_STALE: said, never silent, and the
+    // entry read again, so the form shows it as it now stands)
+    const stale = r.dropped.some((e) => isFin(e) && e.detail === FIN_STALE);
+    if (stale) toasts.show(t('fin.stale'), 6000);
+    else if (r.dropped.some(isFin)) toasts.show(t('fin.toast.failed'), 4000);
+    if (r.sent || stale) void this.#read();
     // the next try when the queue says (a backoff), never a loop of our own
     if (this.#retry) clearTimeout(this.#retry);
-    const at = nextRetryAt();
+    const at = nextRetryAt(Date.now(), isFin);
     if (at !== null) this.#retry = setTimeout(() => void this.#flush(), Math.max(1000, at - Date.now()));
   }
 
@@ -169,24 +184,16 @@ class StandaloneMoney implements MoneySource {
     const started = Date.now(), gen = this.#gen;
     let since = this.#cache?.since ?? null;
     for (let again = 0; again < 2; again++) {
-      const got: EventRow[] = [];
-      let after: string | undefined, head: Reply | null = null;
-      for (;;) {
-        const r = await post<Omit<Reply, 'ok'>>('snapshot', { kinds: 'fin', page: SNAPSHOT_PAGE, ...(since ? { since } : {}), ...(after ? { after } : {}) });
-        if (gen !== this.#gen) return;
-        if (!r.ok) {
-          this.failed = r.error !== 'offline';
-          if (r.error === 'offline') this.offline = true;
-          // the guest's key (pasted before this app refused it, or rotated): never the money
-          if (r.error === 'forbidden') this.state = 'guest';
-          return;
-        }
-        head ??= r as Reply;
-        got.push(...(r.rows?.events ?? []));
-        // (a page may come back empty with a `next`: keep going)
-        if (!r.next) break;
-        after = r.next;
+      const head = await readFin(['fin'], since, { stop: () => gen !== this.#gen });
+      if (!head) return;
+      if ('error' in head) {
+        this.failed = head.error !== 'offline';
+        if (head.error === 'offline') this.#unreached = true;
+        // the guest's key (pasted before this app refused it, or rotated): never the money
+        if (head.error === 'forbidden') this.state = 'guest';
+        return;
       }
+      const got = head.rows;
       // another epoch than the copy's (the record rebuilt): everything again
       if (since && this.#cache && head.rev !== this.#cache.rev) {
         since = null;
@@ -198,8 +205,8 @@ class StandaloneMoney implements MoneySource {
         this.#cache = { ...this.#cache, since: head.now };
         this.#readAt = Date.now();
         this.failed = false;
-        this.offline = false;
-        const acked = ackedEvents(), kept = acked.filter((e) => !e.type.startsWith('fin_') || (e.ackedAt ?? 0) >= started);
+        this.#unreached = false;
+        const acked = ackedEvents(), kept = acked.filter((e) => !isFinOp(e) || (e.ackedAt ?? 0) >= started);
         if (kept.length !== acked.length) (keepAcked(kept), this.#tick++);
         await writeCursor(head.rev, head.now);
         return;
@@ -209,9 +216,9 @@ class StandaloneMoney implements MoneySource {
       this.#rows = rows;
       this.#readAt = Date.now();
       this.failed = false;
-      this.offline = false;
+      this.#unreached = false;
       // the acked events this read began after: their rows are in (an older ack's row came with an earlier read)
-      keepAcked(ackedEvents().filter((e) => !e.type.startsWith('fin_') || (e.ackedAt ?? 0) >= started));
+      keepAcked(ackedEvents().filter((e) => !isFinOp(e) || (e.ackedAt ?? 0) >= started));
       this.#tick++;
       await writeMoney(this.#cache);
       return;
@@ -244,7 +251,7 @@ class StandaloneMoney implements MoneySource {
     }
     this.#me = me;
     this.state = 'ready';
-    void this.sync();
+    this.#firstRead();
     return 'ok';
   }
 

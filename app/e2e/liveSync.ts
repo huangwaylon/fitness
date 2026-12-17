@@ -12,7 +12,7 @@ export const w = <T,>(p: Page, fn: keyof W, ...args: unknown[]) =>
 
 /** A demo phone (its hooks on) on `island`'s room; `context` kept for a second page (the app killed and opened again). */
 export async function demoPhone(browser: Browser, island: Island, who: Who) {
-  const context = await browser.newContext({ ...DEMO_CTX, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ ...DEMO_CTX });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.demo(context, who);
   const open = async () => {

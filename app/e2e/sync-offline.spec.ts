@@ -1,4 +1,4 @@
-// The record's data path offline (docs/backend.md#live-sync), in the gate set: a change made offline and the app
+// The record's data path offline (docs/backend.md#live-sync): a change made offline and the app
 // killed before it went is sent when the app opens again (health data lost is the costliest bug). The rest of the two
 // phones' sync through a network's troubles: live-sync.spec.ts.
 import { expect, test, type Page } from './fixtures.ts';

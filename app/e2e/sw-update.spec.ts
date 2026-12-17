@@ -56,7 +56,7 @@ const warmed = async (page: Page) => {
 
 /** The app hidden (as iOS hides it) and, `away`, shown again as if after 6 minutes (its hide back-dated), again until
  *  the page is a new one: the deploy taken in a fresh return once its worker controls the page and nothing is in hand;
- *  not `away`, hidden only (a build it can't work with is taken as it hides: ui-state/update.ts). One hide a second
+ *  not `away`, hidden only (a build it can't work with is taken as it hides: ui-state/update.svelte.ts). One hide a second
  *  while no navigation of the page's is on its way, never an evaluate during the reload: the old poll hid every few
  *  hundred ms through the reload itself, and on CI's loaded runners (the likeliest cause; not seen in 45 runs here, under
  *  load too) an evaluate that met the page's commit never settled,
@@ -78,7 +78,7 @@ async function hideIntoDeploy(page: Page, away = true) {
           Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
           document.dispatchEvent(new Event('visibilitychange'));
           if (!away) return;
-          sessionStorage.setItem('island.hiddenAt', String(Date.now() - 6 * 60_000));
+          sessionStorage.setItem('island.tabHiddenAt', String(Date.now() - 6 * 60_000));
           Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
           document.dispatchEvent(new Event('visibilitychange'));
         }, away).catch(() => {});
@@ -185,7 +185,7 @@ test('a navigation is the cached shell at once; a deploy is taken as the app com
   const switchAway = (awayMs: number) => page.evaluate((awayMs) => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
-    sessionStorage.setItem('island.hiddenAt', String(Date.now() - awayMs));
+    sessionStorage.setItem('island.tabHiddenAt', String(Date.now() - awayMs));
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
     document.dispatchEvent(new Event('visibilitychange'));
   }, awayMs);
@@ -276,12 +276,12 @@ async function deployAway(page: Page, context: import('@playwright/test').Browse
   await page.evaluate(() => fetch('_app/version.json', { cache: 'no-store' }).then((r) => r.json()));
 }
 /** The page's own version checks kept from the worker until a test's deploy (deployAway's route then answers them),
- *  from before its first load. Each names this build the deployed one (caches.ts FRESH_KEY), and the worker drops that
+ *  from before its first load. Each names this build the deployed one (launch.ts FRESH_KEY), and the worker drops that
  *  record for deployAway's `next` only in its waitUntil, after the page has its answer: under CI load the deploy's
  *  launch read the record first (or the claim's own check wrote it again late) and was a `skip`, the old build's
  *  cached shell (gate runs 44294831000, 44336128728: 「skip」 for 「net」/「cache」). Before the first goto. */
 const noOwnChecks = (context: import('@playwright/test').BrowserContext) => context.route('**/_app/version.json', (route) => route.abort());
-/** The worker's record that the network named this build the deployed one (caches.ts FRESH_KEY) dropped: the next
+/** The worker's record that the network named this build the deployed one (launch.ts FRESH_KEY) dropped: the next
  *  launch races. */
 const unfresh = (page: Page) => page.evaluate(async () => {
   const key = (await caches.keys()).filter((k) => k.startsWith('island-shell-')).at(-1)!;
@@ -296,7 +296,7 @@ const fresh = (page: Page) => page.evaluate(async () => {
 // (the phones, 11-11..11-14: a cold open into a waiting deploy showed the old build's HUD ~3 s, then reloaded under the
 // player; 11-14..11-21 the deploy's page booted under the older worker, which missed its cache for each new chunk: 48 %
 // of launches, ~650 ms slower; now the cached shell, every chunk its own, the deploy taken at the next hide)
-test('a launch after a deploy is the cached shell (`new`), its lazy sheets from its own cache, no reload in front; no deploy: the cached shell (same, then skip); slow or offline: the cached shell (service-worker/caches.ts checkShell)', { tag: '@chromium' }, async ({ page, context }) => {
+test('a launch after a deploy is the cached shell (`new`), its lazy sheets from its own cache, no reload in front; no deploy: the cached shell (same, then skip); slow or offline: the cached shell (service-worker/launch.ts checkShell)', { tag: '@chromium' }, async ({ page, context }) => {
   // (a first install, its ~500 files, then six launches: the budget its siblings with an install have)
   test.setTimeout(90_000);
   // (the page's own version checks kept from the worker from the start: noOwnChecks; here unfresh() too would lose
@@ -341,32 +341,6 @@ test('a launch after a deploy is the cached shell (`new`), its lazy sheets from 
   await fromMenu(page, 'zukan');
   expect(await page.evaluate(() => sessionStorage.getItem('island.reloadAt')), 'no reload in front').toBeNull();
   await context.unroute('**/_app/version.json');
-});
-
-// (the review 11-14 #2: a deploy's page booted from the network, then its new entry chunks never came: a blank app.
-// Only a worker from before 2026-11-21 still boots one (`shell` net): the page here says so itself, no worker in.
-// Goes with the watchdog: docs/ops/perf.md W4)
-test('a page the worker said was the network\'s (shell net) whose entry chunks don\'t load: the boot watchdog reloads once at ?shell=cache, which starts (ui-state/bootWatch.ts)', { tag: '@chromium' }, async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('e2e.docs', String(Number(sessionStorage.getItem('e2e.docs') ?? 0) + 1)));
-  // the first page an older worker's `net` answer, its entry chunks cut (the network gone mid-launch); the rescue's
-  // page (`?shell=cache`) whole
-  const net = async (route: import('@playwright/test').Route) => {
-    if (route.request().resourceType() !== 'document' || new URL(route.request().url()).searchParams.has('shell')) return route.fallback();
-    const res = await route.fetch();
-    await route.fulfill({ response: res, headers: { ...res.headers(), 'server-timing': 'shell;desc=net;dur=120' } });
-  };
-  const cut = (route: import('@playwright/test').Route) => (new URL(route.request().frame().url()).searchParams.has('shell') ? route.fallback() : route.abort('internetdisconnected'));
-  await page.route('**/*', net);
-  await page.route('**/_app/immutable/entry/**', cut);
-  await page.goto('?demo');
-  await islandUp(page);
-  expect(await page.evaluate(() => Number(sessionStorage.getItem('e2e.docs'))), 'the failed page, then the rescue').toBe(2);
-  await expect.poll(() => page.evaluate(() => new URLSearchParams(location.search).has('shell'))).toBe(false);
-  // once a session: the same failure again stays put (no loop)
-  await page.evaluate(() => sessionStorage.setItem('island.bootWatch', '1'));
-  await page.goto('?demo&again=1');
-  await expect(page.locator('[data-hud-menu]')).toHaveCount(0);
-  expect(await page.evaluate(() => Number(sessionStorage.getItem('e2e.docs')))).toBe(3);
 });
 
 // (a notification's tap on the closed app into a waiting deploy, the user's report 2026-11-13: ボット opened on 保養所,
@@ -498,54 +472,134 @@ test('a deploy\'s worker takes over at once though the old one just served art: 
   expect(ms, 'installed → activating (ms): the old worker idle').toBeLessThan(800);
 });
 
-test('a deploy keeps the newest older shell and the open pages\' own, then only theirs once each said its build; a page that didn\'t: the newest older alone (service-worker/caches.ts staleCaches, index.ts dropOlder)', { tag: '@chromium' }, async ({ page, context }) => {
-  await page.goto('?demo');
-  await islandUp(page);
-  await controlled(page);
-  // this page's build said (ui-state/swLate.ts `live`) and kept in the shell (LIVE_KEY)
-  const said = () => page.evaluate(async () => {
-    const reg = (await navigator.serviceWorker.getRegistration())!, key = (await caches.keys()).find((k) => k.startsWith('island-shell-'))!;
-    const r = await (await caches.open(key)).match(new URL('__live', reg.scope).href);
-    return r ? Object.values((await r.json()) as Record<string, string>) : [];
+/** This page's build said (ui-state/swLate.ts `live`) and kept in the shell (LIVE_KEY). */
+const saidBuild = async (page: Page) => expect.poll(async () => page.evaluate(async (v) => {
+  const reg = (await navigator.serviceWorker.getRegistration())!, key = `island-shell-${v}`;
+  const r = await (await caches.open(key)).match(new URL('__live', reg.scope).href);
+  return r ? Object.values((await r.json()) as Record<string, string>) : [];
+}, await buildOf(page)), { timeout: 30_000, message: 'the page said its build' }).toHaveLength(1);
+/** The shells there are (their versions, in creation order). */
+/** Older builds' shells `names` (each holding one file), then this build's own made again after them (its entries put
+ *  back): a phone's creation order, older shells before the current (caches.ts olderShells: one made after the current
+ *  is the next deploy's, installing). */
+const asOlder = (page: Page, names: string[]) => page.evaluate(async (ns) => {
+  const own = (await caches.keys()).find((k) => k.startsWith('island-shell-'))!;
+  for (const n of ns) await (await caches.open(`island-shell-${n}`)).put('/x.js', new Response('x'));
+  const from = await caches.open(own), all = await Promise.all((await from.keys()).map(async (r) => [r, (await from.match(r))!] as const));
+  await caches.delete(own);
+  const to = await caches.open(own);
+  for (const [r, res] of all) await to.put(r, res);
+}, names);
+const shellsOf = (page: Page) => page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('island-shell-')).map((k) => k.replace('island-shell-', '')));
+/** A deploy's worker installed and activated (the e2e's deploy: the same version, a changed script). */
+async function activatedDeploy(page: Page, context: import('@playwright/test').BrowserContext) {
+  if (context.browser()?.browserType().name() === 'chromium') await askSwapAgain(page, context);
+  await page.request.get('/__e2e/deploy');
+  await page.evaluate(async () => {
+    const reg = (await navigator.serviceWorker.getRegistration())!;
+    const took = new Promise<void>((done) => reg.addEventListener('updatefound', () => {
+      const w = reg.installing!;
+      w.addEventListener('statechange', () => (w.state === 'activated' || w.state === 'redundant') && done());
+    }, { once: true }));
+    await reg.update();
+    await took;
   });
-  await expect.poll(said, { timeout: 30_000, message: 'the page said its build' }).toHaveLength(1);
-  /** Older builds' shells (made after this one's: the newest older ones), and the shells there are. */
-  const seed = (names: string[]) => page.evaluate(async (ns) => {
-    for (const n of ns) await (await caches.open(`island-shell-${n}`)).put('/x.js', new Response('x'));
-  }, names);
-  const shells = () => page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('island-shell-')).map((k) => k.replace('island-shell-', '')));
-  /** A deploy's worker installed and activated (the e2e's deploy: the same version, a changed script). */
-  const activated = async () => {
-    await askSwapAgain(page, context);
-    await page.request.get('/__e2e/deploy');
-    await page.evaluate(async () => {
-      const reg = (await navigator.serviceWorker.getRegistration())!;
-      const took = new Promise<void>((done) => reg.addEventListener('updatefound', () => {
-        const w = reg.installing!;
-        w.addEventListener('statechange', () => (w.state === 'activated' || w.state === 'redundant') && done());
-      }, { once: true }));
-      await reg.update();
-      await took;
-    });
-  };
-  const own = (await shells())[0];
+}
+
+test('a deploy keeps the newest older shell and the open pages\' own, then only theirs once each said its build; a page that didn\'t: the newest older alone (service-worker/caches.ts staleCaches, index.ts dropOlder)', { tag: '@chromium' }, async ({ page, context }) => {
+  // older builds' shells, made before this one's as a phone's are (caches.ts olderShells: one made after the current is
+  // the next deploy's, installing): seeded before the first install, from a page of the origin no worker controls yet
+  await page.goto('_app/version.json');
+  await page.evaluate(async () => {
+    for (const n of ['old-a', 'old-b', 'old-c', 'old-d', 'old-e']) await (await caches.open(`island-shell-${n}`)).put('/x.js', new Response('x'));
+  });
   // a second window that never says its build (no app in it): unsure, the newest older kept (three till 2026-11-21)
   const other = await context.newPage();
   await other.goto('_app/version.json');
-  await seed(['old-a', 'old-b', 'old-c', 'old-d']);
-  await activated();
-  expect(await shells()).toEqual([own, 'old-d']);
+  await page.goto('?demo');
+  await islandUp(page);
+  await controlled(page);
+  await saidBuild(page);
+  const shells = () => shellsOf(page);
+  const own = (await buildOf(page))!;
+  await activatedDeploy(page, context);
+  expect(await shells()).toEqual(['old-e', own]);
   // it gone, every open page said its build (this one's, the current): the newest older kept at the activation, then
   // dropped once this page says its build to the new worker (its claim: index.ts dropOlder, this shell whole)
   await other.close();
-  await seed(['old-e']);
-  await activated();
+  await activatedDeploy(page, context);
   // (its launch's hold over: a new worker's is 30 s, or the page's `net` at its next launch)
   await page.evaluate(() => navigator.serviceWorker.controller?.postMessage({ k: 'flush' }));
   await expect.poll(shells, { timeout: 15_000 }).toEqual([own]);
   // the app still runs, its lazy sheets from its shell
   await fromMenu(page, 'settings');
   await expect(page.locator('dialog[open] [data-settings]')).toBeVisible();
+});
+
+// Two builds in sequence (storage.use `shells` 2 on 37 of 39 phone samples, 11-22..12-10): the build before's shell
+// (this one's files, 英語すごろく's word lists at an older hash: a feature chunk that changed has a new URL; never
+// prefetched, unlike the wedding board, so this shell has none of it till the install carries it) goes once the
+// deploy's install has carried them in, so the next cold worker reads one shell's entries, not two (caches.ts
+// olderDroppable: by feature, not URL); a Cache API cache from before IndexedDB (11-24) swept at the activation.
+test('two builds in sequence leave one shell: the older one goes once this one carries its features, a changed chunk\'s new URL notwithstanding; a pre-IndexedDB cache swept', { tag: '@chromium' }, async ({ page, context }) => {
+  await page.goto('?demo');
+  await islandUp(page);
+  await controlled(page);
+  await saidBuild(page);
+  const own = (await shellsOf(page))[0];
+  const words = await page.evaluate(async () => {
+    const scope = (await navigator.serviceWorker.getRegistration())!.scope;
+    const from = await caches.open((await caches.keys()).find((k) => k.startsWith('island-shell-'))!), to = await caches.open('island-shell-before');
+    // (the old word lists first: a launch's end mid-copy runs dropOlder, which would drop a part copy holding nothing
+    // this shell lacks, its later puts into a deleted cache: the gate's slow runners)
+    const old = new URL('_app/immutable/chunks/sg.0ld0ld00.js', scope).href;
+    await to.put(old, new Response('export {};', { headers: { 'content-type': 'text/javascript' } }));
+    for (const r of await from.keys()) await to.put(r, (await from.match(r))!);
+    await (await caches.open('island-room-v1')).put(new URL('room/x.glb', scope).href, new Response('x'));
+    return old;
+  });
+  // (made before this one's, as the build before's is: caches.ts olderShells)
+  await asOlder(page, []);
+  expect(await shellsOf(page)).toEqual(['before', own]);
+  await activatedDeploy(page, context);
+  expect(await page.evaluate(() => caches.has('island-room-v1')), 'the pre-IndexedDB cache swept').toBe(false);
+  // (its launch's hold over: the drop runs after it)
+  await page.evaluate(() => navigator.serviceWorker.controller?.postMessage({ k: 'flush' }));
+  await expect.poll(() => shellsOf(page), { timeout: 15_000 }).toEqual([own]);
+  // the word lists carried in at their new hashes, the old one gone with its shell
+  const held = await page.evaluate(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url).filter((u) => /\/chunks\/sg\./.test(u)), `island-shell-${own}`);
+  expect(held.length).toBeGreaterThan(0);
+  expect(held).not.toContain(words);
+  await fromMenu(page, 'settings');
+  await expect(page.locator('dialog[open] [data-settings]')).toBeVisible();
+});
+
+// The next deploy's shell, installing as this worker's launch ends (its install waits for that launch: index.ts
+// launchDone; the page's `live` runs this worker's dropOlder and dedupe at the same moment): never taken for an older
+// one, its copied chunks and itself kept (caches.ts olderShells; the build before's shell is dropped as ever).
+test('the next deploy\'s shell, installing beside this worker, is kept whole by its dropOlder and dedupe; the build before\'s still goes', { tag: '@chromium' }, async ({ page }) => {
+  await page.goto('?demo');
+  await islandUp(page);
+  await controlled(page);
+  await saidBuild(page);
+  const own = (await shellsOf(page))[0];
+  // the build before's (a copy of this one's, made before it) and the next's (a copy, made after it: its install's copy)
+  const copy = (to: string) => page.evaluate(async ([o, t]) => {
+    const from = await caches.open(`island-shell-${o}`), dst = await caches.open(`island-shell-${t}`);
+    for (const r of await from.keys()) await dst.put(r, (await from.match(r))!);
+    return (await dst.keys()).length;
+  }, [own, to] as const);
+  await copy('before');
+  await asOlder(page, []);
+  const n = await copy('next');
+  expect(await shellsOf(page)).toEqual(['before', own, 'next']);
+  // this page says its build again (as at a claim), its launch over: dropOlder, then dedupe
+  await page.evaluate((v) => {
+    navigator.serviceWorker.controller?.postMessage({ k: 'live', v });
+    navigator.serviceWorker.controller?.postMessage({ k: 'flush' });
+  }, own);
+  await expect.poll(() => shellsOf(page), { timeout: 15_000 }).toEqual([own, 'next']);
+  expect(await page.evaluate(async () => (await (await caches.open('island-shell-next')).keys()).length), 'every entry of the next shell kept').toBe(n);
 });
 
 test('a slow install is waited for (no reload before its worker is in); a static file that fails costs only itself; the unchanged ones are copied', { tag: '@chromium' }, async ({ page, context }) => {
@@ -568,9 +622,10 @@ test('a slow install is waited for (no reload before its worker is in); a static
     const p = new URL(r.url()).pathname;
     if (installing && r.serviceWorker() && /\/(art|hiking|travel)\/|\.webmanifest$/.test(p)) statics.add(p.split('/').at(-1)!);
   });
-  // the chunk takes 20 s (past the old 15 s wait, which then reloaded into the old shell); the manifest 404s
+  // the chunk takes 12 s (past every give-up the page and the worker have, 10 s: reload.ts ACTIVATE_WAIT_MS,
+  // netFallback.ts NO_COPY_WAIT_MS; the old 15 s install wait reloaded into the old shell, gone since); the manifest 404s
   const slow = async (route: import('@playwright/test').Route) => {
-    await new Promise((r) => setTimeout(r, 20_000));
+    await new Promise((r) => setTimeout(r, 12_000));
     await route.fallback().catch(() => {});
   };
   const gone = (route: import('@playwright/test').Route) => route.fulfill({ status: 404, body: '' });
@@ -590,7 +645,7 @@ test('a slow install is waited for (no reload before its worker is in); a static
   expect(Number(reloadAt)).toBeGreaterThanOrEqual(Number(changed));
 });
 
-// The features a phone may never open (caches.ts carried: the English catalogs, the wedding board) aren't
+// The features a phone may never open (paths.ts carried: the English catalogs, the wedding board) aren't
 // precached: kept in the shell when first used, carried by a deploy's install, there offline after it. The font cache
 // (FONTS) let go of the slices the new build's style sheets no longer name (a re-subset's), at its activation.
 test('the wedding board kept once opened and carried by a deploy (offline after); the font cache trimmed at activation', { tag: '@chromium' }, async ({ page, context }) => {
@@ -632,31 +687,6 @@ test('the wedding board kept once opened and carried by a deploy (offline after)
   await fromMenu(page, 'wedding');
   await expect(page.locator('dialog[open] [data-wed-tab="plan"]')).toBeVisible();
   await context.setOffline(false);
-});
-
-test('the room\'s and the art\'s files from before (their Cache API caches) are moved into IndexedDB once the launch is over, served meanwhile, the old caches deleted (service-worker/blobCache.ts)', { tag: '@chromium' }, async ({ page }) => {
-  await page.goto('?demo');
-  await islandUp(page);
-  await controlled(page);
-  // (a phone's files from before: a room file only in the old cache)
-  const url = await page.evaluate(async () => {
-    const u = new URL('room/world3d/__moved.glb?v=1', (await navigator.serviceWorker.getRegistration())!.scope).href;
-    await (await caches.open('island-room-v1')).put(u, new Response('moved', { headers: { 'content-type': 'model/gltf-binary' } }));
-    await (await caches.open('island-villagers-v1')).put(u.replace('/room/world3d/', '/art/villagers/').replace('.glb', '.webp'), new Response('art'));
-    return u;
-  });
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('ServiceWorker.enable');
-  await cdp.send('ServiceWorker.stopAllWorkers');
-  await page.reload();
-  await islandUp(page);
-  await controlled(page);
-  // served from the old cache till moved; then from IndexedDB, the old caches gone
-  expect(await page.evaluate((u) => fetch(u).then((r) => r.text()), url)).toBe('moved');
-  await page.evaluate(() => navigator.serviceWorker.controller!.postMessage({ k: 'flush' }));
-  await expect.poll(() => page.evaluate(async () => [await caches.has('island-room-v1'), await caches.has('island-villagers-v1')]), { timeout: 30_000 }).toEqual([false, false]);
-  expect(await roomFiles<string[]>(page, 'keys')).toContain(url);
-  expect(await page.evaluate((u) => fetch(u).then((r) => r.text()), url)).toBe('moved');
 });
 
 test('the room cache: a file\'s older version goes, and a cache from before the index is counted whole; a warm launch\'s KTX2s count as used', { tag: '@chromium' }, async ({ page, context }) => {

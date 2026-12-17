@@ -1,8 +1,6 @@
-// What counts as a link in けっこんしき (docs/wedding.md "Notes"), and the only place a URL is judged safe to follow:
-// ported from the old board's src/lib/links.js. Pure. Two schemes, allowlisted, tested on the raw characters
-// (`http://` or `https://`, no whitespace, no control characters): a `javascript:` URL, or one smuggled past a
-// blocklist, is shown as the characters typed. Two consumers, one grammar: the note (markdown.ts) and a subtask's
-// title (the same pasted URL live in both).
+// What counts as a link in 結婚式 (docs/wedding.md "The sheet"), the only place a URL is judged safe to follow, for the
+// note (markdown.ts) and a subtask's title alike. Pure. Two schemes allowlisted on the raw characters (no whitespace or
+// control characters): a `javascript:` URL, or one smuggled past a blocklist, is shown as typed.
 
 /** The whole string one URL, anchored at both ends. */
 const SAFE_URL = /^https?:\/\/[^\s]+$/i;
@@ -16,7 +14,12 @@ const TRAILING = '.,;:!?\'"”’。、・';
 /** Closers that belong to the URL only while matched inside it. */
 const PAIRS: Record<string, string> = { ')': '(', ']': '[', '}': '{', '）': '（', '」': '「', '』': '『', '】': '【' };
 
+/** The characters the note's scanners read (urlAt's and trimTail's here, a line's runs in markdown.ts), counted:
+ *  markdown.test holds them linear in a line's length by this count, not by a clock. */
+export const scanned = { n: 0 };
+
 const occurrences = (text: string, ch: string): number => {
+  scanned.n += text.length;
   let n = 0;
   for (const c of text) if (c === ch) n++;
   return n;
@@ -31,6 +34,7 @@ function trimTail(url: string): string {
   }
   let end = url.length;
   while (end > 0) {
+    scanned.n++;
     const last = url[end - 1];
     if (TRAILING.includes(last)) {
       end--;
@@ -58,6 +62,7 @@ export function safeHref(raw: unknown): string {
 export function urlAt(text: string, at: number): string {
   URL_HERE.lastIndex = at;
   const m = URL_HERE.exec(text);
+  scanned.n += m ? m[0].length : 1;
   return m ? safeHref(trimTail(m[0])) : '';
 }
 

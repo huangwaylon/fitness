@@ -5,7 +5,8 @@
   import type { Link } from '#lib/travel/types.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import Icon from '../ui/Icon.svelte';
-  import { hrefOf, pick } from './text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
+  import { hrefOf } from './text.ts';
 
   let { links, note }: { links: readonly Link[]; note: Record<string, string> | null } = $props();
 </script>

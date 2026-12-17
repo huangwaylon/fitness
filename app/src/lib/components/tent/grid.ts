@@ -107,7 +107,9 @@ export const isWallItem = (item: string): boolean => !!ITEMS[item]?.wl;
 /** The walls: 0 the back, 1 the left, 2 the right, 3 the front (the door's). */
 const WALLS_N = 4;
 /** A wall's height steps (model units): a wall thing's bottom at WALL_FOOT + z × WALL_STEP. */
-const WALL_H = 40, WALL_FOOT = 2, WALL_STEP = 5;
+/** The room's walls' height (model units). */
+export const WALL_H = 40;
+const WALL_FOOT = 2, WALL_STEP = 5;
 /** The highest step a wall thing of height h may take (its top under the wall's). */
 export const wallSteps = (item: string): number => Math.max(0, Math.floor((WALL_H - 1 - WALL_FOOT - (ITEMS[item]?.h ?? 5)) / WALL_STEP));
 /** A wall thing's middle on its wall: across (model units from the wall's left end, as one faces it) and up. */

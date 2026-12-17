@@ -1,12 +1,14 @@
 // A GitHub App's installation token for a Worker (its/README.md "GitHub App"): a short-lived token of the App's own
 // identity (its own rate limit, not a person's 5,000/h), narrowed per caller to the repositories and permissions it
-// needs. Self-contained (WebCrypto and fetch only, no import): the relay keeps a copy for its backup.
+// needs. WebCrypto and fetch, and contract/hex.ts's b64url (pure, importing nothing): the relay imports it too
+// (jobsKeeper, deadman).
 //
 // The JWT: RS256 over {iat: now − 60 s, exp: now + 9 min, iss: the App's ID}, signed with the App's private key as a
 // PKCS#8 PEM (GitHub hands out PKCS#1: `openssl pkcs8 -topk8 -nocrypt`). The token: POST
 // /app/installations/{id}/access_tokens {repositories, permissions}, 1 h, kept until MARGIN_MS before it expires, in
 // memory (this isolate) and in a TokenStore (a Durable Object's storage: a cold isolate doesn't mint again). Errors
 // are GhAppError (code + HTTP status, never a body). ghAuth: the App's token, else null.
+import { b64url } from '../../../app/src/lib/contract/hex.ts';
 
 export type GhAppErrorCode = 'mint_failed' | 'install_missing' | 'key_bad';
 
@@ -32,12 +34,11 @@ const API = 'https://api.github.com';
 /** A token is used until this long before it expires (GitHub's last 5 min: a call in flight still carries a live one). */
 export const MARGIN_MS = 5 * 60_000;
 const TIMEOUT_MS = 10_000;
-const UA = 'gh-app-token (huangwaylon/fitness)';
+const UA = 'gh-app-token (waymu/fitness)';
 
 /** The App's three secrets are all set. */
 export const appConfigured = (c: GhAppConfig): boolean => !!(c.appId?.trim() && c.installationId?.trim() && c.key?.trim());
 
-const b64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64urlJson = (x: unknown): string => b64url(new TextEncoder().encode(JSON.stringify(x)));
 
 /** The PKCS#8 PEM's key for RS256, or key_bad (PKCS#1's "RSA PRIVATE KEY" included: convert it first). */

@@ -4,9 +4,10 @@
 // A building's camera follows a villager (Shell `follow`). The first person's eye: my villager's (its model's eyes,
 // else its card's), kept off the walls and the tall pieces (rooms/firstPerson.ts: tap = move or act, drag = camera).
 import { Vector3 } from 'three';
-import { cubicOut, wrapAngle } from '#lib/math.ts';
+import { cubicOut } from '#lib/math.ts';
 import { DPR_MOVING } from '../world3d/stage.ts';
-import { HOME_MS, PITCH_MAX, PITCH_MIN, VILLAGER_H, atAim, orbitAt, roomView } from '../rooms/view.ts';
+import { VILLAGER_H, boxCorners, orbitAt, roomView } from '../rooms/view.ts';
+import { orbitCam } from '../rooms/orbitCam.ts';
 import { eyeFollow } from '../rooms/roomCore.ts';
 import { camAz, type Rect } from '../rooms/firstPerson.ts';
 import { EYE_H, midX, midZ, now, type Ctx, type Walker } from './ctx.ts';
@@ -21,15 +22,11 @@ const PITCH = 47;
 export const FOV = 32;
 /** Zoom (× the fitted distance): in to about two and a half tiles across, out to a little past the whole room. */
 const K_MIN = 0.3, K_MAX = 1.6;
-/** Inside the limits, or a little past them under a finger (a soft give, eased back when it lets go). */
-export const soft = (v: number, lo: number, hi: number, give: number) =>
-  v < lo ? lo - give * (1 - Math.exp(-(lo - v) / give)) : v > hi ? hi + give * (1 - Math.exp(-(v - hi) / give)) : v;
 
 /** `tall`: the pieces taller than the eye (pieces.ts). */
 export function createCamera(c: Ctx, d: { room: Room; walkers: Walkers; loop: Loop; tall: () => readonly Rect[] }) {
   const { camera, canvas, renderer, fp, target, villagers, sh } = c;
   const DEF = { az: 0, pitch: (PITCH * Math.PI) / 180, k: sh?.follow?.k ?? 1 };
-  const view = { ...DEF };
   c.az = DEF.az;
   c.lean = DEF.pitch * 0.45;
   let orbitNear = 10;
@@ -38,7 +35,6 @@ export function createCamera(c: Ctx, d: { room: Room; walkers: Walkers; loop: Lo
    *  middle of the usable band; eased to when the band changes (the edit tray opening). */
   let baseD = 300, shiftY = 0;
   let framing: { from: [number, number]; to: [number, number]; t0: number } | null = null;
-  let easing: { from: typeof DEF; t0: number; to?: typeof DEF } | null = null;
   /** The room's camera where the view has it (the first person's glide starts from it). */
   function aimOrbit() {
     // a corner-on view of the square room is wider than a side-on one: the camera steps back to keep it in
@@ -61,12 +57,12 @@ export function createCamera(c: Ctx, d: { room: Room; walkers: Walkers; loop: Lo
   /** The two-finger pan (rooms/view.ts roomView), its range the room's floor and its walls' tops. */
   const rview = roomView(camera, canvas, {
     mix: () => fp.mix, shiftY: () => shiftY, insets: () => c.insets, dprMoving: DPR_MOVING, wake: () => c.invalidate(),
-    corners: () => {
-      const [x0, x1, z0, z1] = c.floorRect, h = c.wallH;
-      return [[x0, 0, z0], [x1, 0, z0], [x0, 0, z1], [x1, 0, z1], [x0, h, z0], [x1, h, z0], [x0, h, z1], [x1, h, z1]];
-    }
+    corners: () => boxCorners(...c.floorRect, c.wallH)
   });
   const { pan, offset } = rview;
+  /** The turn and zoom (rooms/orbitCam.ts), soft at the limits. */
+  const cam = orbitCam({ def: DEF, kMin: K_MIN, kMax: K_MAX, soft: true, rview, aim, invalidate: () => c.invalidate() });
+  const { view } = cam;
   /** The distance and offset for this screen and these insets (the default view), without moving the camera. */
   function framingFor(): [number, number] {
     const W = canvas.clientWidth || 1, H = canvas.clientHeight || 1;
@@ -130,61 +126,12 @@ export function createCamera(c: Ctx, d: { room: Room; walkers: Walkers; loop: Lo
     if (d.loop.frames()) d.loop.redraw();
     c.invalidate();
   }
-  const still = () => !framing && !easing && !fp.busy() && !followBusy() && !pan.busy();
+  const still = () => !framing && !cam.easing() && !fp.busy() && !followBusy() && !pan.busy();
   function resize(i?: Insets) {
     const changed = !!i && (i.top !== c.insets.top || i.bottom !== c.insets.bottom);
     if (i) c.insets = i;
     fit(changed);
   }
-  const clampView = (hard = false) => {
-    view.pitch = hard ? Math.min(PITCH_MAX, Math.max(PITCH_MIN, view.pitch)) : soft(view.pitch, PITCH_MIN, PITCH_MAX, 0.06);
-    view.k = hard ? Math.min(K_MAX, Math.max(K_MIN, view.k)) : soft(view.k, K_MIN, K_MAX, 0.06);
-    view.az = wrapAngle(view.az);
-  };
-  function orbit(dAz: number, dPitch: number) {
-    easing = null;
-    view.az += dAz;
-    view.pitch += dPitch;
-    clampView();
-    aim();
-    c.invalidate();
-  }
-  function zoom(f: number) {
-    easing = null;
-    view.k /= f;
-    clampView();
-    aim();
-    c.invalidate();
-  }
-  function pinch(scale: number, dx: number, dy: number, mx: number, my: number) {
-    easing = null;
-    const k0 = view.k;
-    view.k /= scale;
-    clampView();
-    aim();
-    rview.pinch(dx, dy, k0 / view.k, mx, my);
-    c.invalidate();
-  }
-  function fling(vx: number, vy: number) {
-    pan.fling(vx, vy);
-    c.invalidate();
-  }
-  /** Back inside the limits, eased (a pinch let go past one). */
-  function settle() {
-    const want = { ...view };
-    const k0 = view.k, p0 = view.pitch;
-    Object.assign(want, { k: Math.min(K_MAX, Math.max(K_MIN, k0)), pitch: Math.min(PITCH_MAX, Math.max(PITCH_MIN, p0)) });
-    if (want.k === k0 && want.pitch === p0) return;
-    easing = { from: { ...view }, t0: now(), to: want };
-    c.invalidate();
-  }
-  /** Back to NH's view, eased (the shortest way round). */
-  function resetView() {
-    easing = { from: { ...view }, t0: now() };
-    pan.home(now(), HOME_MS);
-    c.invalidate();
-  }
-  const isDefault = () => atAim(view, DEF) && pan.isHome();
   /** The villager a building's camera follows (Shell `follow`), and where its middle goes for it: where it walks to
    *  (the camera ahead of it, not trailing), set as each walk goes (null: still). */
   let followed: Actor | null = null, chase: [number, number] | null = null;
@@ -213,7 +160,7 @@ export function createCamera(c: Ctx, d: { room: Room; walkers: Walkers; loop: Lo
   function moving(on: boolean) {
     rview.hold(on);
     if (on) c.invalidate();
-    else settle();
+    else cam.settle();
   }
   /** Where the floor's middle is on screen and where the usable band's middle is (client px: the e2e's check). */
   function centre(client: (x: number, y: number, z: number) => [number, number]): { at: [number, number]; band: [number, number] } {
@@ -269,16 +216,10 @@ export function createCamera(c: Ctx, d: { room: Room; walkers: Walkers; loop: Lo
       if (k >= 1) framing = null;
       else more = true;
     }
-    if (easing) {
-      // back to NH's view, or back inside the limits
-      const k = Math.min(1, (t - easing.t0) / (easing.to ? 240 : 420)), e = cubicOut(k), f = easing.from, to = easing.to ?? DEF;
-      const dAz = wrapAngle(to.az - f.az);
-      view.az = f.az + dAz * e;
-      view.pitch = f.pitch + (to.pitch - f.pitch) * e;
-      view.k = f.k + (to.k - f.k) * e;
+    // back to NH's view, or back inside the limits
+    if (cam.step(t)) {
       aim();
-      if (k >= 1) easing = null;
-      else more = true;
+      if (cam.easing()) more = true;
     }
     // a building's camera after the villager it follows (eased; not at the eyes)
     const fw = followed ? villagers.get(followed) : undefined;
@@ -311,7 +252,7 @@ export function createCamera(c: Ctx, d: { room: Room; walkers: Walkers; loop: Lo
     return more;
   }
   return {
-    aim, fit, still, resize, orbit, zoom, pinch, fling, resetView, isDefault, follow, moving, centre, eyes, firstPerson, noteMoved, step,
+    aim, fit, still, resize, orbit: cam.orbit, zoom: cam.zoom, pinch: cam.pinch, fling: cam.fling, resetView: cam.resetView, isDefault: cam.isDefault, follow, moving, centre, eyes, firstPerson, noteMoved, step,
     /** The pixel ratio for this frame (a gesture's lighter one: rooms/view.ts). */
     ratio: (dpr: number) => rview.ratio(dpr),
     dispose: () => rview.dispose()

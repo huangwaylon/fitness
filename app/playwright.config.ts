@@ -6,13 +6,14 @@
 // outside the local preview (docs/ops/testing.md "Hermetic").
 import { availableParallelism } from 'node:os';
 import { defineConfig, devices, type Project } from '@playwright/test';
+import { checkoutPort } from './scripts/port.ts';
+import { awakeWhileTesting } from './scripts/e2e-awake.ts';
+
+awakeWhileTesting();
 
 // Locally the preview is reused (reuseExistingServer), so each checkout gets its own port from its path: two worktrees on
 // one port tested each other's build. E2E_PORT overrides; CI keeps 4173.
-// (a checkout's own port, from its path; never 5060/5061, SIP's, which browsers refuse: ERR_UNSAFE_PORT failed every test)
-const hashedPort = 4700 + [...import.meta.dirname].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 800;
-const ownPort = () => (hashedPort === 5060 || hashedPort === 5061 ? hashedPort + 2 : hashedPort);
-const PORT = Number(process.env.E2E_PORT ?? (process.env.CI ? 4173 : ownPort()));
+const PORT = Number(process.env.E2E_PORT ?? (process.env.CI ? 4173 : checkoutPort(import.meta.dirname, 4700, 800, 7)));
 const BASE = process.env.BASE_PATH ?? '';
 // Each test's phone starts with these in localStorage:
 // `e2e`: a test's phone (the window hooks up in every tier, drawn too: src/lib/ui-state/testMode.ts testHooks).
@@ -24,31 +25,46 @@ const local = [
 ];
 const ISLAND = { storageState: { cookies: [], origins: [{ origin: `http://127.0.0.1:${PORT}`, localStorage: local }] } };
 
-// E2E_X3 (the gate: the specs a push changed, scripts/e2e-impact.ts): their tests run in projects of their own,
+// E2E_X3 (the gate: the specs a push changed, scripts/e2e-changed.ts): their tests run in projects of their own,
 // chromium-x3 (chromium-x3-solo: SHARED), each 3× and never retried: one failure in three is a flake the push brought, red
-const X3 = (process.env.E2E_X3 ?? '').split(/\s+/).filter(Boolean).map((f) => f.replace(/^e2e\//, ''));
+const specsOf = (v?: string) => (v ?? '').split(/\s+/).filter(Boolean).map((f) => f.replace(/^e2e\//, ''));
+const X3 = specsOf(process.env.E2E_X3);
+// E2E_WK2 (the gate's WebKit lane: the changed specs within its budget, scripts/e2e-changed.ts --budget): webkit-x2
+// (-solo), each test 2× in WebKit, never retried; the webkit project itself keeps them (the WebKit tier runs it whole)
+const WK2 = specsOf(process.env.E2E_WK2);
 const file = (f: string) => new RegExp(`(^|/)${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 /** The specs that change the server for everyone (serve-build.ts `/__e2e/deploy`: the worker's bytes): their three copies
  *  one at a time (chromium-x3-solo), as each runs its own tests in order; at once, one's deploy aborted another's
  *  navigation (sw-update's raceShell test, gate runs 43596052195). */
-const SHARED = /(^|\/)sw-update\.spec\.ts$/;
-const x3 = (p: Project, files: string[]): Project[] => {
-  p.testIgnore = [...[p.testIgnore ?? []].flat(), ...X3.map(file)];
+/** (money-sw: `/__e2e/deploy-money`, お金's worker and shell.) */
+const SHARED = /(^|\/)(sw-update|money-sw)\.spec\.ts$/;
+const repeated = (p: Project, files: string[], n: number): Project[] => {
   const of = (fs: string[], name: string, more: Partial<Project> = {}): Project[] =>
-    fs.length ? [{ ...p, name, testMatch: fs.map(file), testIgnore: [], repeatEach: 3, retries: 0, ...more }] : [];
-  return [...of(files.filter((f) => !SHARED.test(f)), `${p.name}-x3`), ...of(files.filter((f) => SHARED.test(f)), `${p.name}-x3-solo`, { workers: 1 })];
+    fs.length ? [{ ...p, name, testMatch: fs.map(file), testIgnore: [], repeatEach: n, retries: 0, ...more }] : [];
+  return [...of(files.filter((f) => !SHARED.test(f)), `${p.name}-x${n}`), ...of(files.filter((f) => SHARED.test(f)), `${p.name}-x${n}-solo`, { workers: 1 })];
+};
+const x3 = (p: Project, files: string[]): Project[] => {
+  p.testIgnore = [...[p.testIgnore ?? []].flat(), ...files.map(file)];
+  return repeated(p, files, 3);
 };
 // Chromium: the whole suite, gating the deploy until WebKit is green across the board (pages.yml); and what WebKit
 // can't stage, tagged @chromium: stale.spec's deploy (its reload re-requests the very chunk URLs that just failed,
 // which WebKit's modulepreload never fetches again; a real new build has new URLs).
+// the users' browser (the flake hunt: on macOS, Safari's own WebKit; the WebKit tier and the gate's lane: Linux's)
+const webkit: Project = { name: 'webkit', use: { ...devices['iPhone 15'] }, grepInvert: /@chromium/ };
 const chromium: Project = {
   name: 'chromium',
   use: {
     ...devices['iPhone 13'],
     browserName: 'chromium',
-    channel: process.env.CI ? undefined : 'chrome',
-    // the tent's room is WebGL: headless Chromium draws it in software (SwiftShader)
-    // (E2E_SWIFTSHADER=1: software GL on a Mac too, as CI's Linux runners draw: a slow GPU's timing)
+    // (Playwright's own Chromium here as on CI, never the Mac's installed Chrome: Chrome 158 failed ambient-sync.spec
+    // every run, here and on mbp3, while CI's Chromium passed it, so pre-push verify was skipped, 12-10)
+    // the tent's room is WebGL: headless Chromium draws it in software (SwiftShader) on CI's Linux, which has no GPU;
+    // on a Mac it draws on the Mac's GPU (ANGLE on Metal, as scripts/perf-start.ts): Playwright's headless Chromium
+    // picks SwiftShader there too unless told, and all of a browser's tabs share its one GPU process, so under software
+    // GL a phone's warm-up (its programs' compiles and uploads) held the other phone's main thread too, 2-12 s at a
+    // time for ~15 s after two islands opened (each phone has its own GPU): the two-phone specs' 2-5 s polls ran out
+    // (E2E_SWIFTSHADER=1: software GL on a Mac too, as CI's Linux runners draw: a slow GPU's timing; e2e:ci-like sets it)
     // --mute-audio: never a sound out loud from a test (the music, K.K., the effects play on a dev's Mac too);
     // --disable-audio-output: a fake output's clock, never the machine's device (CI's Linux has none, so it has
     // always been this there): on a Mac the real one stalled a page's audio clock (running, its time frozen: the
@@ -61,7 +77,7 @@ const chromium: Project = {
         '--mute-audio',
         '--disable-audio-output',
         ...(process.env.RELAY_E2E ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost']),
-        ...(process.env.E2E_SWIFTSHADER ? ['--use-angle=swiftshader', '--use-gl=angle'] : [])
+        ...(process.env.E2E_SWIFTSHADER ? ['--use-angle=swiftshader', '--use-gl=angle'] : process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [])
       ]
     }
   }
@@ -82,10 +98,10 @@ export default defineConfig({
   workers: process.env.CI ? (availableParallelism() >= 4 ? 3 : 2) : undefined,
   reporter: process.env.CI ? [['./e2e/reporters/flaky.ts'], ['list'], ['json', { outputFile: 'playwright-results.json' }]] : 'list',
   projects: [
-    // the users' browser (CI: on macOS, Safari's own WebKit; Linux's draws the island at ~1 frame a second)
-    { name: 'webkit', use: { ...devices['iPhone 15'] }, grepInvert: /@chromium/ },
+    webkit,
     chromium,
-    ...x3(chromium, X3)
+    ...x3(chromium, X3),
+    ...repeated(webkit, WK2, 2)
   ],
   use: {
     baseURL: `http://127.0.0.1:${PORT}${BASE}/`,

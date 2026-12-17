@@ -11,15 +11,12 @@ import { buildWeekView } from './week.ts';
 import { bellsLedger, economyWeeks, walletAt, weekBells } from './bells.ts';
 import { shopPrice, PRICE_HALVED_MS } from '#lib/contract/rules.ts';
 import { dayDetail } from './history.ts';
+import { events, jst, jstMs, metric } from './testRows.ts';
+const ms = jstMs, ev = events();
 
 const WK = '2026-11-16'; // Sunday 19:30 = 11-22 10:30Z; lock = Wednesday 11-25 04:00 JST
 const D = weekDays(WK);
-const jst = (date: string, hm: string) => new Date(`${date}T${hm}:00+09:00`).toISOString();
-const ms = (date: string, hm: string) => Date.parse(jst(date, hm));
 
-let n = 0;
-const ev = (at: string, person: Who, type: EventRow[3], data: object): EventRow => [at, person, `e${++n}`, type, JSON.stringify(data)];
-const metric = (at: string, person: PersonId, date: string, m: MetricRow[3], v: number): MetricRow => [at, person, date, m, v];
 const rowsOf = (add: Partial<SnapshotRows> = {}): SnapshotRows => ({ metrics: add.metrics ?? [], events: add.events ?? [] });
 const plus = (a: SnapshotRows, b: Partial<SnapshotRows>): SnapshotRows => ({
   metrics: [...a.metrics, ...(b.metrics ?? [])], events: [...a.events, ...(b.events ?? [])]

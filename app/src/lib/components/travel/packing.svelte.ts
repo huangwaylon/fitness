@@ -7,8 +7,8 @@
 //   packing.frozen(trip)              the trip is over: read-only
 //   packing.list(trip, seed)          categories (by ord), each with its items (by ord)
 //   packing.addItem / addCat / rename / move              the ✎ edits
-//   packing.removeHeld(trip, seed, id, ms)                a removal held for its とりけす
-//   packing.tick(trip, id, on) / resetHeld(trip, ms)      my own ticks
+//   packing.removeHeld(trip, seed, id, ms)                a removal held for its 取り消す
+//   packing.tick(trip, id, on) / reset(trip)              my own ticks (reset: asked first, never held)
 //   packing.note(trip)                the trip note's values by key (null: not on the record, or not loaded yet)
 import {
   newPackId, ordBetween, PACK_NAME, packBookOf, packList, tripNoteOf, type L, type PackBook, type PackCat,
@@ -22,10 +22,11 @@ import { opClock, world } from '#lib/store/world.svelte.ts';
 import type { Who } from '#lib/types.ts';
 import { TRIP_META } from '#lib/travel/trips/meta.ts';
 import { readOnly } from './when.ts';
+import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 
 const EMPTY: readonly PackEntry[] = [];
 
-class Packing {
+export class Packing {
   #last = 0;
 
   /** Who I am (the guest's phone: G); null until the week's view is in (nothing is mine to change before). */
@@ -35,6 +36,11 @@ class Packing {
 
   get #book(): PackBook {
     return packBookOf(week.model?.state.pack ?? EMPTY);
+  }
+
+  /** A person's name as the week calls them (their villager's), else their letter. */
+  nameOf(w: Who): string {
+    return week.view ? villagerNameOf(week.view, w) : w;
   }
 
   /** The trip is over (on the relay's clock, or a `?date=` preview's): its list frozen as everyone left it. */
@@ -142,7 +148,7 @@ class Packing {
   }
 
   /** Remove a category (its items with it) or an item, final; gone from the list at once but sent only after `holdMs`
-   *  (the 🗑's とりけす: the result's `undo` takes it back meanwhile, as store/look.ts deleteLook). */
+   *  (the 🗑's 取り消す: the result's `undo` takes it back meanwhile, as store/look.ts deleteLook). */
   removeHeld(trip: string, seed: PackSeed | null | undefined, id: string, holdMs: number): SendResult {
     const f = this.#find(trip, seed, id);
     if (!f || !this.#may(trip)) return { ok: false };
@@ -158,16 +164,16 @@ class Packing {
     return week.send('pack_chk', { trip, id, at: this.#now(Math.max(held?.op.at ?? 0, reset?.op.at ?? 0)), v: on ? 1 : 0 }).ok;
   }
 
-  /** Untick all of mine (the others' ticks stay), held `holdMs` for its とりけす as removeHeld. */
-  resetHeld(trip: string, holdMs: number): SendResult {
+  /** Untick all of mine (the others' ticks stay): a bulk change, asked first (PackList's confirm), sent at once. */
+  reset(trip: string): boolean {
     const me = this.#me(trip);
-    if (!me) return { ok: false };
+    if (!me) return false;
     // after my last reset and every tick of mine it clears (one stamped ahead of this clock, by another phone of mine
     // or the demo's preview day, would outlive a reset stamped on it)
     let after = 0;
     for (const r of this.#book.rows.values())
       if ((r.type === 'pack_reset' || r.type === 'pack_chk') && r.who === me && r.op.trip === trip) after = Math.max(after, r.op.at);
-    return week.send('pack_reset', { trip, at: this.#now(after) }, holdMs > 0 ? { holdMs } : {});
+    return week.send('pack_reset', { trip, at: this.#now(after) }).ok;
   }
 }
 

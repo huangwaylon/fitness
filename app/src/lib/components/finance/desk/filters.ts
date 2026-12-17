@@ -2,8 +2,8 @@
 // the URL keeps them (a reload or a shared tab opens the same view), each row's running balance (all time, from A's
 // side, as of that entry: the filters never change it) and the filtered set's totals. Pure.
 import { finOwed, isMonthKey, type FinEntry } from '#lib/contract/finance.ts';
+import { fold } from '#lib/contract/fold.ts';
 import type { PersonId } from '#lib/types.ts';
-import { shareFor } from '#lib/finance/split.ts';
 
 export interface DeskFilter {
   /** Months `YYYY-MM`, inclusive; null: open. */
@@ -17,24 +17,28 @@ export interface DeskFilter {
   q: string;
   /** Deleted entries shown too. */
   del: boolean;
+  /** Only the entries a bank line is linked to (the desk's bank lines: deskStore linked). */
+  bank: boolean;
 }
 
-export type SortKey = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'k' | 'del' | 'bal';
+export type SortKey = 'd' | 'desc' | 'cat' | 'payer' | 'ps' | 'amt' | 'del' | 'bal' | 'id';
 export interface DeskSort {
   key: SortKey;
   dir: 1 | -1;
 }
 
-export const NO_FILTER: Readonly<DeskFilter> = Object.freeze({ from: null, to: null, payer: null, cat: null, kind: null, q: '', del: false });
+export const NO_FILTER: Readonly<DeskFilter> = Object.freeze({ from: null, to: null, payer: null, cat: null, kind: null, q: '', del: false, bank: false });
 const DEFAULT_SORT: Readonly<DeskSort> = Object.freeze({ key: 'd', dir: -1 });
-const SORT_KEYS: readonly SortKey[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'k', 'del', 'bal'];
+const SORT_KEYS: readonly SortKey[] = ['d', 'desc', 'cat', 'payer', 'ps', 'amt', 'del', 'bal'];
 
-/** The view from a URL's query (unknown or malformed params ignored). */
+/** The view from a URL's query (unknown or malformed params ignored: an old link's `sort=k`; `sort=del` with the deleted
+ *  rows hidden). */
 export function viewFromParams(p: URLSearchParams): { filter: DeskFilter; sort: DeskSort } {
   const month = (k: string) => (isMonthKey(p.get(k)) ? p.get(k) : null);
   const payer = p.get('payer');
   const kind = p.get('kind');
   const [sk, sd] = (p.get('sort') ?? '').split('.');
+  const del = p.get('del') === '1';
   return {
     filter: {
       from: month('from'),
@@ -43,9 +47,10 @@ export function viewFromParams(p: URLSearchParams): { filter: DeskFilter; sort: 
       cat: p.has('cat') ? (p.get('cat') ?? '') : null,
       kind: kind === 'x' || kind === 's' ? kind : null,
       q: p.get('q') ?? '',
-      del: p.get('del') === '1'
+      del,
+      bank: p.get('bank') === '1'
     },
-    sort: (SORT_KEYS as readonly string[]).includes(sk) ? { key: sk as SortKey, dir: sd === 'asc' ? 1 : -1 } : { ...DEFAULT_SORT }
+    sort: (SORT_KEYS as readonly string[]).includes(sk) && (sk !== 'del' || del) ? { key: sk as SortKey, dir: sd === 'asc' ? 1 : -1 } : { ...DEFAULT_SORT }
   };
 }
 
@@ -60,17 +65,9 @@ export function viewToParams(f: DeskFilter, s: DeskSort, base = new URLSearchPar
   set('kind', f.kind);
   set('q', f.q.trim() ? f.q : null);
   set('del', f.del ? '1' : null);
+  set('bank', f.bank ? '1' : null);
   set('sort', s.key === DEFAULT_SORT.key && s.dir === DEFAULT_SORT.dir ? null : `${s.key}.${s.dir === 1 ? 'asc' : 'desc'}`);
   return p;
-}
-
-/** Width, case and kana folded (katakana as hiragana), commas and the yen sign dropped: what the search compares. */
-function fold(s: string): string {
-  return s
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
-    .replace(/[,¥￥]/g, '');
 }
 
 /** A query's words, folded (once a view, not once an entry: 4.4 ms a keystroke at 5k entries). */
@@ -84,19 +81,23 @@ function hayOf(e: FinEntry): string {
   return h;
 }
 
+/** The entries a bank line links (deskStore linked: entry → line key). */
+type Linked = ReadonlyMap<string, string>;
+const NONE: Linked = new Map();
+
 /** Whether an entry is in the view (`words`: the query's, wordsOf). */
-function inView(e: FinEntry, f: DeskFilter, words: readonly string[]): boolean {
+function entryInView(e: FinEntry, f: DeskFilter, words: readonly string[], linked: Linked): boolean {
   if (!f.del && e.del !== undefined) return false;
   const m = e.d.slice(0, 7);
   if ((f.from && m < f.from) || (f.to && m > f.to)) return false;
-  if ((f.payer && e.payer !== f.payer) || (f.kind && e.k !== f.kind) || (f.cat !== null && e.cat !== f.cat)) return false;
+  if ((f.payer && e.payer !== f.payer) || (f.kind && e.k !== f.kind) || (f.cat !== null && e.cat !== f.cat) || (f.bank && !linked.has(e.id))) return false;
   if (!words.length) return true;
   const hay = hayOf(e);
   return words.every((w) => hay.includes(w));
 }
 
-/** Whether an entry is in the view. */
-export const matches = (e: FinEntry, f: DeskFilter): boolean => inView(e, f, wordsOf(f.q));
+/** Whether an entry is in the view. @internal (exported for the tests) */
+export const matches = (e: FinEntry, f: DeskFilter, linked: Linked = NONE): boolean => entryInView(e, f, wordsOf(f.q), linked);
 
 /** What an entry moves the balance by, from A's side (positive: B owes A more); 0 when deleted. */
 const netOf = (e: Pick<FinEntry, 'amt' | 'ps' | 'payer' | 'del'>): number => (e.del !== undefined ? 0 : e.payer === 'A' ? finOwed(e) : -finOwed(e));
@@ -118,24 +119,29 @@ export function runningBalances(entries: readonly FinEntry[]): Map<string, numbe
   return out;
 }
 
+/** The sort a view uses: by 状態 only while deleted rows are shown (else the default). */
+export const sortFor = (f: Pick<DeskFilter, 'del'>, s: DeskSort): DeskSort => (s.key === 'del' && !f.del ? { ...DEFAULT_SORT } : s);
+
 /** The rows in view, sorted (ties by date then id, newest first, whatever the key). */
-export function viewRows(entries: readonly FinEntry[], f: DeskFilter, s: DeskSort, bal: ReadonlyMap<string, number>): FinEntry[] {
+export function viewRows(entries: readonly FinEntry[], f: DeskFilter, sort: DeskSort, bal: ReadonlyMap<string, number>, linked: Linked = NONE): FinEntry[] {
+  const s = sortFor(f, sort);
   const key = (e: FinEntry): string | number => {
     switch (s.key) {
       case 'd': return e.d;
       case 'desc': return e.desc;
       case 'cat': return e.cat;
       case 'payer': return e.payer;
-      case 'ps': return shareFor(e, 'A');
+      // (the payer's share, as the cell shows it)
+      case 'ps': return e.ps;
       case 'amt': return e.amt;
-      case 'k': return e.k;
       case 'del': return e.del ?? 0;
       case 'bal': return bal.get(e.id) ?? Number.NEGATIVE_INFINITY;
+      case 'id': return e.id;
     }
   };
   const words = wordsOf(f.q);
   return entries
-    .filter((e) => inView(e, f, words))
+    .filter((e) => entryInView(e, f, words, linked))
     .map((e) => ({ e, k: key(e) }))
     .sort((a, b) => {
       const c = typeof a.k === 'number' && typeof b.k === 'number' ? a.k - b.k : cmp(String(a.k), String(b.k));

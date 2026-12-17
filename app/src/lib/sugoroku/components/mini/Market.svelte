@@ -22,12 +22,6 @@
   const level = $derived(s.seats.find((x) => x.who === seat)?.level ?? 2);
   let picked = $state<number[]>([]);
   const note = flashNote(), say = note.say;
-  // (a new seat at the phone: its own word)
-  $effect(() => {
-    void seat;
-    picked = [];
-    hint = '';
-  });
   const word = $derived(picked.map((i) => s.rack[i]).join(''));
   /** Mine sent; those not in the fold yet (another's first: gone). */
   let sent = $state<string[]>([]);

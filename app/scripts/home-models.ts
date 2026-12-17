@@ -11,32 +11,36 @@
 //                                   material's albedo) and NH's own picker icons (72 px: the doors, the player house's
 //                                   walls and roofs), indexed by src/lib/layout/homes-picker.json; a run's new cells
 //                                   replace theirs in it, the rest are read back out of it
+//   <family>-snow.glb               its winter look (--snow: the first colour with NH's settled snow, mWinterSnow,
+//                                   drawn; the roofs, the tents, the first house's wall), the same textures (one KTX2 pack)
 // plus src/lib/layout/homes.json: each family's bounds, triangles, KB, hash and colours (with the materials each
-// swaps), and a wall's doorway (its DoorModel0 joint: where the door family stands; a tent's own door is put there in its
+// swaps), `snow` its winter look's triangles, KB and hash, and a wall's doorway (its DoorModel0 joint: where the door family stands; a tent's own door is put there in its
 // GLB). layout/homes.ts names them; components/world3d/home.ts puts them together.
 //
 // With --structures it converts the island's structures instead (NH's bridges, their shortest span, and its
 // inclines), into static/room/structures/ and src/lib/layout/structures.json (world3d/structure.ts draws them).
 //
-// Usage (from app/): NH_MODELS=~/Downloads/Model npm run home-models [-- --only=wall-na,door-simple]
-//                    npm run home-models -- --atlas    (the atlas alone, re-packed: no NH_MODELS)
-//                    NH_MODELS=~/Downloads/Model npm run structure-models
+// Usage (from app/): NH_MODELS=~/Downloads/Model npm run homes:models [-- --only=wall-na,door-simple]
+//                    npm run homes:models -- --atlas    (the atlas alone, re-packed: no NH_MODELS)
+//                    NH_MODELS=~/Downloads/Model npm run homes:models -- --snow [--only=roof-]   (the winter looks)
+//                    NH_MODELS=~/Downloads/Model npm run homes:structures
 // The model folder is untrusted input and never part of the repo: only the named folders' .dae and .png files are
 // copied into a scratch dir (three.js reads them in the page; nothing in them is run). Needs Google Chrome
 // (Playwright's channel 'chrome'), cwebp and dwebp.
-import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import { createRequire } from 'node:module';
-import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { SUFFIX } from './nh-folders.ts';
+import { arg, copyFolder, cwebp, F, gltfpack, nhRoot, openConverterPage, SAFE, sha8, sha8File } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const STRUCT = process.argv.includes('--structures');
+/** Each family's winter look instead (`<family>-snow.glb`: its first colour with NH's settled snow, mWinterSnow, drawn;
+ *  homes.json `snow`), for the families whose model has it. */
+const SNOW = !STRUCT && process.argv.includes('--snow');
 const OUT = join(APP, 'static', 'room', STRUCT ? 'structures' : 'homes');
 const META = join(APP, 'src', 'lib', 'layout', STRUCT ? 'structures.json' : 'homes.json');
-const arg = (k: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const only = (arg('only') ?? '').split(',').filter(Boolean);
 const TRIS = 6000;
 
@@ -96,7 +100,7 @@ function packAtlas(dirs: string[]) {
   const tmp = mkdtempSync(join(tmpdir(), 'nh-picker-')), pam = join(tmp, 'a.pam'), webpOut = join(tmp, 'a.webp');
   writeFileSync(pam, Buffer.concat([Buffer.from(`P7\nWIDTH ${w}\nHEIGHT ${h}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n`), px]));
   execFileSync('cwebp', ['-quiet', '-q', '80', '-alpha_q', '90', '-m', '6', pam, '-o', webpOut]);
-  const bytes = readFileSync(webpOut), file = `picker.${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}.webp`;
+  const bytes = readFileSync(webpOut), file = `picker.${sha8(bytes)}.webp`;
   writeFileSync(join(OUT, file), bytes);
   rmSync(tmp, { recursive: true, force: true });
   if (old && old.file !== file) rmSync(join(OUT, old.file), { force: true });
@@ -110,14 +114,7 @@ if (process.argv.includes('--atlas')) {
   process.exit(0);
 }
 
-const MODELS = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!MODELS || !existsSync(MODELS)) {
-  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN), e.g. NH_MODELS=~/Downloads/Model npm run home-models');
-  process.exit(1);
-}
-const ROOT: string = MODELS;
-const F = (n: string) => `${n}.Nin_NX_NVN`;
-const SAFE = /^[A-Za-z0-9_]+$/;
+const ROOT = nhRoot('npm run homes:models');
 
 /** A family: one shape in every colour (`colours`: the colour's letter → its folders, the first the GLB's). */
 interface Family {
@@ -127,7 +124,7 @@ interface Family {
   maxTex: number;
 }
 const kebab = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
-const folders = STRUCT ? [] : readdirSync(ROOT).filter((d) => d.endsWith('.Nin_NX_NVN')).map((d) => d.slice(0, -11)).filter((d) => SAFE.test(d) && d.startsWith('House'));
+const folders = STRUCT ? [] : readdirSync(ROOT).filter((d) => d.endsWith(SUFFIX)).map((d) => d.slice(0, -SUFFIX.length)).filter((d) => SAFE.test(d) && d.startsWith('House'));
 const fams = new Map<string, Family>();
 const add = (name: string, kind: Family['kind'], colour: string, parts: string[], maxTex: number) => {
   const f = fams.get(name) ?? fams.set(name, { name, kind, colours: [], maxTex }).get(name)!;
@@ -156,42 +153,16 @@ const scratch = mkdtempSync(join(tmpdir(), 'nh-homes-'));
 const work = mkdtempSync(join(tmpdir(), 'nh-homes-out-'));
 /** This run's picker cells (swatches and icons), packed into the atlas at the end. */
 const cellDir = mkdtempSync(join(tmpdir(), 'nh-homes-cells-'));
-const copy = (folder: string) => {
-  const dst = join(scratch, F(folder));
-  if (existsSync(dst)) return;
-  mkdirSync(dst);
-  const src = join(ROOT, F(folder));
-  if (!SAFE.test(folder)) return;
-  for (const n of readdirSync(src)) if (/^[A-Za-z0-9_]+\.(dae|png)$/.test(n) && statSync(join(src, n)).isFile()) cpSync(join(src, n), join(dst, n));
-};
+const copy = (folder: string) => copyFolder(ROOT, scratch, folder);
 const folderOf = (p: string) => p.split(':')[0];
 const daeOf = (p: string) => `${p.split(':')[1] ?? p}.dae`;
 for (const f of todo) for (const [, parts] of f.colours) for (const p of parts) copy(folderOf(p));
 mkdirSync(OUT, { recursive: true });
 mkdirSync(dirname(META), { recursive: true });
 
-const webp = (png: string, out: string, q: number) => execFileSync('cwebp', ['-quiet', '-q', String(q), '-alpha_q', '90', '-m', '6', '-sharp_yuv', png, '-o', out]);
-const GLTFPACK = join(dirname(createRequire(import.meta.url).resolve('gltfpack/package.json')), 'cli.js');
-const three = join(dirname(createRequire(import.meta.url).resolve('three')), '..');
 const PAGE = join(import.meta.dirname, 'world3d-page.js');
-const MIME: Record<string, string> = { '.js': 'text/javascript', '.png': 'image/png', '.dae': 'model/vnd.collada+xml' };
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage();
-page.on('pageerror', (e) => console.error('[page]', e.message));
-await page.route('http://w3d.local/**', (route) => {
-  const u = decodeURIComponent(new URL(route.request().url()).pathname);
-  const within = (root: string, rel: string) => {
-    const f = resolve(root, rel);
-    return f.startsWith(root + sep) ? f : null;
-  };
-  const f = u === '/page.js' ? PAGE : u.startsWith('/three/') ? within(three, u.slice(7)) : u.startsWith('/src/') ? within(scratch, u.slice(5)) : null;
-  if (u === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><script type="module" src="/page.js"></script>' });
-  if (!f || !existsSync(f)) return route.fulfill({ status: 404, body: '' });
-  return route.fulfill({ body: readFileSync(f), contentType: MIME[extname(f)] ?? 'application/octet-stream' });
-});
-await page.goto('http://w3d.local/');
-await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+const { browser, page } = await openConverterPage(PAGE, { routes: { '/src/': scratch } });
 
 interface GltfJson {
   buffers: { uri: string }[];
@@ -202,11 +173,44 @@ interface GltfJson {
   extensionsRequired?: string[];
 }
 type Converted = { gltf: string; box: [number[], number[]]; tris: number; lit: boolean; door: number[] | null };
-const convert = (f: Family, parts: string[]) => {
+const convert = (f: Family, parts: string[], snow = false) => {
   const files = parts.map((p) => [F(folderOf(p)), readdirSync(join(scratch, F(folderOf(p))))]);
   return page.evaluate((o) => (window as unknown as { convert: (o: unknown) => Promise<Converted> }).convert(o), {
-    parts: parts.map((p) => ({ folder: F(folderOf(p)), dae: daeOf(p) })), files, maxTex: f.maxTex, maxEmi: 128
+    parts: parts.map((p) => ({ folder: F(folderOf(p)), dae: daeOf(p) })), files, maxTex: f.maxTex, maxEmi: 128, snow
   });
+};
+/** A converted model written as `<name>.glb` (its images WebP, gltfpack'd, its materials kept apart: a colour swaps one
+ *  by its name; simplified to `cap` triangles); its glTF and size. */
+const writeGlb = (r: Converted, name: string, cap: number) => {
+  const g = JSON.parse(r.gltf) as GltfJson;
+  const dir = join(work, name);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir);
+  const base = albedos(g);
+  g.buffers.forEach((b, i) => {
+    writeFileSync(join(dir, `b${i}.bin`), Buffer.from(b.uri.split(',')[1], 'base64'));
+    b.uri = `b${i}.bin`;
+  });
+  (g.images ?? []).forEach((im, i) => {
+    const png = join(dir, `i${i}.png`);
+    writeFileSync(png, Buffer.from(im.uri!.split(',')[1], 'base64'));
+    cwebp(png, join(dir, `i${i}.webp`), 80);
+    im.uri = `i${i}.webp`;
+    im.mimeType = 'image/webp';
+  });
+  if (g.images?.length) {
+    for (const t of g.textures ?? []) {
+      t.extensions = { EXT_texture_webp: { source: t.source } };
+      delete t.source;
+    }
+    g.extensionsUsed = [...new Set([...(g.extensionsUsed ?? []), 'EXT_texture_webp'])];
+    g.extensionsRequired = [...new Set([...(g.extensionsRequired ?? []), 'EXT_texture_webp'])];
+  }
+  writeFileSync(join(dir, 'm.gltf'), JSON.stringify(g));
+  const out = join(OUT, `${name}.glb`);
+  const si = r.tris > cap ? ['-si', (cap / r.tris).toFixed(3)] : [];
+  gltfpack(['-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', '-km', ...si]);
+  return { base, dir, out, bytes: statSync(out).size };
 };
 /** Each material's base colour image (its data URI), by name. */
 const albedos = (g: GltfJson): Map<string, string> => {
@@ -220,41 +224,25 @@ const albedos = (g: GltfJson): Map<string, string> => {
   return out;
 };
 
-interface Meta { kind: Family['kind']; min: number[]; max: number[]; tris: number; kb: number; v: string; lit?: 1; door?: number[]; colours: Record<string, string[]> }
+interface Meta { kind: Family['kind']; min: number[]; max: number[]; tris: number; kb: number; v: string; lit?: 1; door?: number[]; colours: Record<string, string[]>; snow?: { tris: number; kb: number; v: string } }
 const metas: Record<string, Meta> = existsSync(META) ? (JSON.parse(readFileSync(META, 'utf8')) as { families: Record<string, Meta> }).families : {};
 let total = 0;
 for (const f of todo) {
   const [[first, parts], ...rest] = f.colours;
-  const r = await convert(f, parts);
-  const g = JSON.parse(r.gltf) as GltfJson;
-  const base = albedos(g);
-  const dir = join(work, f.name);
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir);
-  g.buffers.forEach((b, i) => {
-    writeFileSync(join(dir, `b${i}.bin`), Buffer.from(b.uri.split(',')[1], 'base64'));
-    b.uri = `b${i}.bin`;
-  });
-  (g.images ?? []).forEach((im, i) => {
-    const png = join(dir, `i${i}.png`);
-    writeFileSync(png, Buffer.from(im.uri!.split(',')[1], 'base64'));
-    webp(png, join(dir, `i${i}.webp`), 80);
-    im.uri = `i${i}.webp`;
-    im.mimeType = 'image/webp';
-  });
-  if (g.images?.length) {
-    for (const t of g.textures ?? []) {
-      t.extensions = { EXT_texture_webp: { source: t.source } };
-      delete t.source;
-    }
-    g.extensionsUsed = [...new Set([...(g.extensionsUsed ?? []), 'EXT_texture_webp'])];
-    g.extensionsRequired = [...new Set([...(g.extensionsRequired ?? []), 'EXT_texture_webp'])];
+  if (SNOW) {
+    // (only a model with NH's snow in it; the other colours wear it too, their albedos swapped as in summer)
+    if (!parts.some((p) => readFileSync(join(scratch, F(folderOf(p)), daeOf(p)), 'utf8').includes('mWinterSnow'))) continue;
+    if (!metas[f.name]) throw new Error(`${f.name}: no summer model (convert it first)`);
+    // the summer's triangles kept for the house: the winter's cut by the summer's share
+    const [rs, r] = [await convert(f, parts), await convert(f, parts, true)];
+    const cap = rs.tris > TRIS ? Math.round((r.tris * TRIS) / rs.tris) : r.tris, w = writeGlb(r, `${f.name}-snow`, cap);
+    total += w.bytes;
+    metas[f.name].snow = { tris: Math.min(r.tris, cap), kb: +(w.bytes / 1024).toFixed(1), v: sha8File(w.out) };
+    console.log(`${f.name}-snow: ${(w.bytes / 1024).toFixed(1)} KB, ${r.tris} tris (summer ${rs.tris})`);
+    continue;
   }
-  writeFileSync(join(dir, 'm.gltf'), JSON.stringify(g));
-  const out = join(OUT, `${f.name}.glb`);
-  const si = r.tris > TRIS ? ['-si', (TRIS / r.tris).toFixed(3)] : [];
-  // -km: keep the materials apart (a colour swaps one by its name)
-  execFileSync('node', [GLTFPACK, '-i', join(dir, 'm.gltf'), '-o', out, '-cc', '-ce', 'ext', '-km', ...si]);
+  const r = await convert(f, parts);
+  const { base, dir, out } = writeGlb(r, f.name, TRIS);
   let bytes = statSync(out).size;
   const colours: Record<string, string[]> = { [first]: [] };
   // each colour's swatch for the picker's atlas (homes only): its main material's albedo (the wall's, the roof's, the
@@ -278,22 +266,24 @@ for (const f of todo) {
       if (base.get(mat) === uri) continue;
       const png = join(dir, `${c}-${mat}.png`), w = join(OUT, `${f.name}.${c}.${mat}.webp`);
       writeFileSync(png, Buffer.from(uri.split(',')[1], 'base64'));
-      webp(png, w, 80);
+      cwebp(png, w, 80);
       bytes += statSync(w).size;
       colours[c].push(mat);
     }
   }
   total += bytes;
-  const v = createHash('sha256').update(readFileSync(out)).digest('hex').slice(0, 8);
+  const v = sha8File(out);
   metas[f.name] = {
     kind: f.kind, min: r.box[0].map((n) => +n.toFixed(2)), max: r.box[1].map((n) => +n.toFixed(2)), tris: Math.min(r.tris, TRIS),
-    kb: +(bytes / 1024).toFixed(1), v, ...(r.lit ? { lit: 1 as const } : {}), ...(f.kind === 'wall' && r.door ? { door: r.door } : {}), colours
+    kb: +(bytes / 1024).toFixed(1), v, ...(r.lit ? { lit: 1 as const } : {}), ...(f.kind === 'wall' && r.door ? { door: r.door } : {}), colours,
+    // (its winter look kept: --snow makes it)
+    ...(metas[f.name]?.snow ? { snow: metas[f.name].snow } : {})
   };
   console.log(`${f.name}: ${(bytes / 1024).toFixed(1)} KB (${f.colours.length} colours), ${r.tris} tris, box ${r.box[0].map((n) => n.toFixed(1))} … ${r.box[1].map((n) => n.toFixed(1))}`);
 }
 await browser.close();
 // NH's own picker icons (its house-customising menu): each door's style and shape, the player house's walls and roofs
-for (const n of STRUCT ? [] : readdirSync(ROOT)) {
+for (const n of STRUCT || SNOW ? [] : readdirSync(ROOT)) {
   const m = /^Layout_House(Door|Wall|Roof)Icon_House(?:Door([A-Z][A-Za-z]*?)A([RS])|(Wall|Roof)PA04([A-Z][a-z]+)A)\.Nin_NX_NVN$/.exec(n);
   if (!m) continue;
   const name = m[1] === 'Door' ? `icon.door-${kebab(m[2])}-${m[3].toLowerCase()}` : `icon.${m[4].toLowerCase()}-pa04-${kebab(m[5])}`;
@@ -303,7 +293,7 @@ for (const n of STRUCT ? [] : readdirSync(ROOT)) {
   cpSync(join(src, png), tmp);
   execFileSync('cwebp', ['-quiet', '-q', '90', '-resize', String(ICON), String(ICON), tmp, '-o', join(cellDir, `${name}.webp`)]);
 }
-if (!STRUCT) packAtlas([cellDir]);
+if (!STRUCT && !SNOW) packAtlas([cellDir]);
 const sorted = Object.fromEntries(Object.entries(metas).sort(([a], [b]) => a.localeCompare(b)));
 writeFileSync(META, `{\n  "_": "scripts/home-models.ts${STRUCT ? ' --structures' : ''}: NH's ${STRUCT ? "bridges and inclines" : "homes' parts"} (bounds in model units, triangles, KB with the colours' textures, content hash, each colour's swapped materials)",\n  "families": {\n${Object.entries(sorted).map(([k, m]) => `    ${JSON.stringify(k)}: ${JSON.stringify(m)}`).join(',\n')}\n  }\n}\n`);
 console.log(`${todo.length} families, ${(total / 1024 / 1024).toFixed(2)} MB`);

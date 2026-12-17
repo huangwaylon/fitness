@@ -1,10 +1,8 @@
 <script lang="ts">
-  // フレーズ (docs/english.md "フレーズ"): English Study's second tab, the deck (deck.ts) one card at a time, SET a set.
-  // The card is PhraseCard's: its head the clip's thumbnail with 1/5 and show · title; on its back a say-it hint, then
-  // 次へ ›. After SET: 「5枚見たよ · これまで N」, もう5枚 / ホームへ. (Its ☆ 復習に入れる fed the self-rated
-  // フレーズの復習, retired for 聞けたセリフ on 2026-11-28: shelf.ts.)
-  // Never a score. The place is this phone's (deck.ts), so the tab comes back to the same card, face down.
-  import { onMount, untrack } from 'svelte';
+  // フレーズ (docs/english.md "フレーズ"): English Study's second tab (and a level over a lesson with nothing to play): the
+  // deck (deck.ts) one PhraseCard at a time, SET a set, then 「5枚見たよ · これまで N」. Never a score. The place is this
+  // phone's (deck.ts), so the tab comes back to the same card, face down.
+  import { onMount, untrack, type Snippet } from 'svelte';
   import LoadError from '#lib/components/ui/LoadError.svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import PhraseCard from './PhraseCard.svelte';
@@ -24,7 +22,8 @@
   import { online } from '#lib/ui-state/online.svelte.ts';
   import type { Who } from '#lib/types.ts';
 
-  let { onhome, onclose }: { onhome: () => void; onclose: () => void } = $props();
+  /** On its tab: the sheet's title and its tools (⚙), no ‹; pushed over a lesson with nothing to play: フレーズ, ‹ back to it. */
+  let { onhome, onclose, onback = null, title = s('title'), backTo, closes, tools = null }: { onhome: () => void; onclose: () => void; onback?: (() => void) | null; title?: string; backTo?: string; closes?: string; tools?: Snippet | null } = $props();
 
   const me = untrack(() => (week.model?.me ?? 'A') as Who);
   const today = untrack(() => localDateAt(week.model?.now ?? Date.now()));
@@ -103,7 +102,7 @@
 </script>
 
 <section class="screen" data-en-phrases-tab>
-  <div class="top"><NavBar pad title={s('title')} {onclose} /></div>
+  <div class="top"><NavBar pad {title} {onback} {backTo} {onclose} {closes} trailing={tools} /></div>
   <div class="body sheet-scroll">
     {#if ended}
       <article class="card pad end" data-en-deck-end>
@@ -114,7 +113,7 @@
         </div>
       </article>
     {:else if view}
-      <PhraseCard tag="deck" k={view.k} en={view.en} ja={view.ja} line={view.line} mean={view.mean} video={view.m?.video} title={view.m?.title ?? ''} seg={view.seg}
+      <PhraseCard k={view.k} en={view.en} ja={view.ja} line={view.line} mean={view.mean} video={view.m?.video} title={view.m?.title ?? ''} seg={view.seg}
         onshow={reveal} onhear={() => count('act:english.deck.play')}>
         {#snippet head()}
           <div class="head">

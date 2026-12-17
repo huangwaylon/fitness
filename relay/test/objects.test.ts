@@ -1,4 +1,4 @@
-// The Durable Objects' shells (src/storeObject.ts IslandStore, src/logObject.ts IslandLog, src/index.ts IslandRoom)
+// The Durable Objects' shells (src/storeObject.ts IslandStore, src/logObject.ts IslandLog, src/roomObject.ts IslandRoom)
 // over a fake state: node:sqlite for their SQL (test/sqlite.ts), an in-memory key-value storage and alarm, `waitUntil`
 // collecting its promises, the other objects as stubs. What each adds to its core: the RPC surface, the log events, the
 // signed admin ops' dispatch, the alarms.
@@ -25,6 +25,7 @@ import { CAPS_SAVE_MS, LogCore, type RelayEvent } from '../src/log.ts';
 import { adminSecret, adminSig, PLACES_OPS, placesSecret } from '../src/sign.ts';
 import { resetLogRoute } from '../src/logRoute.ts';
 import { memSql } from './sqlite.ts';
+import { SCHEMA_V } from '../src/store.ts';
 import { slotOf } from '../src/archive.ts';
 import { fakeGitHub, TOKEN, withApp } from './github.ts';
 import { testKey } from '../../its/worker/test/ghKey.ts';
@@ -75,7 +76,8 @@ function fakeState(o: { sockets?: () => unknown[] } = {}) {
   const storage = {
     sql: db.sql,
     transactionSync: db.tx,
-    get: (k: string) => Promise.resolve(kv.get(k)),
+    // (as Durable Objects': an array of keys answers a Map of those it has)
+    get: (k: string | string[]) => Promise.resolve(Array.isArray(k) ? new Map(k.filter((x) => kv.has(x)).map((x) => [x, kv.get(x)])) : kv.get(k)),
     put: (k: string, v: unknown) => (kv.set(k, structuredClone(v)), Promise.resolve()),
     delete: (k: string | string[]) => Promise.resolve(Array.isArray(k) ? k.filter((x) => kv.delete(x)).length : kv.delete(k)),
     list: ({ prefix }: { prefix: string }) => Promise.resolve(new Map([...kv].filter(([k]) => k.startsWith(prefix)))),
@@ -84,7 +86,9 @@ function fakeState(o: { sockets?: () => unknown[] } = {}) {
     deleteAlarm: () => ((alarm = null), Promise.resolve()),
     getCurrentBookmark: () => Promise.resolve('bm-now'),
     getBookmarkForTime: (t: number) => Promise.resolve(`bm-${t}`),
-    onNextSessionRestoreBookmark: (b: string) => (rec('restoreBookmark', b), Promise.resolve())
+    onNextSessionRestoreBookmark: (b: string) => (rec('restoreBookmark', b), Promise.resolve()),
+    // (the synchronous key-value storage: 共有's friends' day)
+    kv: { get: (k: string) => kv.get(`kv:${k}`), put: (k: string, v: unknown) => void kv.set(`kv:${k}`, structuredClone(v)) }
   };
   const ctx = {
     storage,
@@ -164,7 +168,34 @@ describe('IslandStore', () => {
     expect((await s.adminSigned(...(await sign({ op: 'places_ingest' })))).status).not.toBe(429);
     // the log down: optional ops refused
     log.reads = () => Promise.reject(new Error('Exceeded allowed rows read'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    calls = {};
     expect((await s.adminSigned(...(await sign({ op: 'dump' })))).status).toBe(429);
+    await settle();
+    // (said, never silently: the console and a warn do.error)
+    expect(warn).toHaveBeenCalledWith('budget', 'Error');
+    expect(added().filter((e) => e.e === 'do.error')).toEqual([{ e: 'do.error', l: 2, d: { where: 'budget', name: 'Error', msg: 'Exceeded allowed rows read' } }]);
+  });
+
+  it('every budget tripped at once (reads past SHED_PCT, writes past 80 %): each optional op 429 `budget`, never a 500; the essential ones never refused; the phones\' /api (ingest, a batch, a snapshot) served', async () => {
+    const s = make();
+    reads = { n: 4_000_000, pct: 80, shed: true, rshed: true, logsShed: true };
+    log.writes = () => Promise.resolve({ n: 85_000, pct: 85, shed: true });
+    const ops = (s as unknown as { ops: Record<string, { gate: string }> }).ops;
+    const optional = Object.keys(ops).filter((k) => ops[k].gate !== 'essential');
+    expect(optional.length).toBeGreaterThan(10);
+    for (const op of optional) {
+      const r = await s.adminSigned(...(await sign({ op })));
+      expect([op, r.status, (JSON.parse(r.body) as { error?: string }).error]).toEqual([op, 429, 'budget']);
+    }
+    for (const op of Object.keys(ops).filter((k) => ops[k].gate === 'essential')) {
+      const r = await s.adminSigned(...(await sign({ op })));
+      expect([op, r.status === 429 || r.status >= 500]).toEqual([op, false]);
+    }
+    const api = async (o: object) => JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, ...o }))).body) as Record<string, unknown>;
+    expect(await api({ action: 'ingest', dates: 'Nov 1, 2026', steps: '4321' })).toMatchObject({ ok: true });
+    expect(await api({ action: 'events', events: Array.from({ length: 50 }, (_, i) => ({ id: `shed${i}`, type: 'todo', data: { t: 'x' } })) })).toMatchObject({ ok: true });
+    expect(await api({ action: 'snapshot' })).toMatchObject({ ok: true });
   });
 
   it('the money\'s history feed asks the read budget: over it `budget`, one row\'s history still served, the log down counts as over; other bodies never ask', async () => {
@@ -185,20 +216,44 @@ describe('IslandStore', () => {
     const n = asked;
     expect(JSON.parse((s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' })) as { body: string }).body)).toMatchObject({ ok: true });
     expect(asked).toBe(n);
-    const { meta } = await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'imp' }));
+    const { meta } = await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'B' }));
     expect(meta).toMatchObject({ action: 'finlog', st: 'ok' });
+  });
+
+  it('a bulk write (an events group past EVENTS_MAX) asks the write guard: past it `budget`, the log down too; a phone\'s batch of 50 never asks; a keyed health says the rows, a keyless one the schema alone', async () => {
+    const s = make();
+    let writes: { n: number; pct: number; shed: boolean } | Error = { n: 40_000, pct: 40, shed: false }, asked = 0;
+    log.writes = () => (asked++, writes instanceof Error ? Promise.reject(writes) : Promise.resolve(writes));
+    const ev = (i: number, group?: string) => ({ id: `bulk${i}`, type: 'todo', data: { t: 'x' }, ...(group ? { group } : {}) });
+    const api = async (o: object) => JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, ...o }))).body) as Record<string, unknown>;
+    const bulk = { action: 'events', events: Array.from({ length: 60 }, (_, i) => ev(i, 'g1')) };
+    expect(await api(bulk)).not.toMatchObject({ error: 'budget' });
+    expect(asked).toBe(1);
+    writes = { n: 81_000, pct: 81, shed: true };
+    expect(await api(bulk)).toEqual({ ok: false, error: 'budget' });
+    expect(await api({ action: 'health' })).toMatchObject({ ok: true, schema_v: SCHEMA_V, rows: { n: 81_000, cap: 100_000, shedPct: 80 } });
+    // (a phone's batch: EVENTS_MAX, the guard never asked, kept)
+    const n = asked;
+    expect(await api({ action: 'events', events: Array.from({ length: 50 }, (_, i) => ev(100 + i)) })).toMatchObject({ ok: true });
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'dev', schema_v: SCHEMA_V, schema_ok: true });
+    expect(asked).toBe(n);
+    // the log down: a bulk write refused, the health without rows
+    writes = new Error('down');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await api(bulk)).toEqual({ ok: false, error: 'budget' });
+    expect(await api({ action: 'health' })).not.toHaveProperty('rows');
   });
 
   it('answers /api as its core does, with the meta for the log, and tells the room of a write', async () => {
     const s = make({ COMMIT: 'abc1234' });
     // `build`: the deployed commit
     expect(JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' }))).body)).toEqual({ ok: true, me: 'A', build: 'abc1234' });
-    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'abc1234' });
+    expect(JSON.parse((await s.apiMeta(JSON.stringify({ action: 'health' }))).body)).toEqual({ ok: true, build: 'abc1234', schema_v: SCHEMA_V, schema_ok: true });
     const { body, meta } = (await s.apiMeta(JSON.stringify({ key: KEY_B, action: 'ingest', dates: 'Oct 1, 2026', steps: '4000' })));
     expect(JSON.parse(body)).toEqual({ ok: true, metrics: 1 });
     expect(meta).toMatchObject({ action: 'ingest', st: 'ok', role: 'B' });
     await settle();
-    expect(calls['ROOM.notify']).toEqual([[expect.objectContaining({ what: 'ingest', who: 'B' }), true]]);
+    expect(calls['ROOM.notify']).toEqual([[expect.objectContaining({ what: 'ingest', who: 'B' }), true, undefined]]);
   });
 
   it('the rows no request carries (the admin’s, the cron’s) are told the log’s counts: a write at once, reads in a lump or at the tick', async () => {
@@ -217,6 +272,83 @@ describe('IslandStore', () => {
     expect(calls['LOG.meter']).toEqual([[{ rw: 0, rr: expect.any(Number) }]]);
   });
 
+  it('the push subscriptions’ rows and the jobs’ keys are counted too: the log’s meter hears of them (2026-12-08 review)', async () => {
+    const vapid = await vapidPair();
+    const s = new IslandStore(fakeState().state, envOf({ VAPID_PUBLIC: vapid.publicKey, VAPID_PRIVATE: vapid.privateKey }));
+    await admin(s, { op: 'counts' }); // (the schema's first rows told)
+    await settle();
+    calls = {};
+    const k = await phoneKeys();
+    expect((await s.pushOp('subscribe', 'A', { endpoint: 'https://web.push.apple.com/3/device/a', keys: { p256dh: k.p256dh, auth: k.auth }, lang: 'ja' })).ok).toBe(true);
+    await settle();
+    // (pusher.ts's INSERT into pushsub: on the raw sql it was never counted)
+    expect(calls['LOG.meter']).toEqual([[{ rw: 1, rr: expect.any(Number) }]]);
+    calls = {};
+    await s.jobsTick({ t: NOW, ms: 5, wx: null, places: null });
+    await settle();
+    // (jobs|since and jobs|tick: a row each)
+    expect(calls['LOG.meter']).toEqual([[{ rw: 2, rr: expect.any(Number) }]]);
+  });
+
+  it('the friends’ routes meter lazily (no log-object request a friends’ request: past 50 rows written, 1,000 read or 10 min); a mark’s write guard asked once a minute, the log down not shed', async () => {
+    const s = make({ SHARE_ORIGINS: 'https://umeway.github.io' });
+    let writes: { n: number; shed: boolean } | Error = { n: 10, shed: false }, asked = 0;
+    log.writes = () => (asked++, writes instanceof Error ? Promise.reject(writes) : Promise.resolve(writes));
+    const c = JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'cal_save', title: 'x', months: ['2026-12'], members: [{ name: 'a' }] }))).body) as { cal: { id: string; members: { id: string }[] }; share: { token: string } };
+    await admin(s, { op: 'counts' }); // (the schema's and the save's rows told)
+    await settle();
+    calls = {};
+    const m = c.cal.members[0].id;
+    const mark = (i: number, ip = `198.51.100.${i % 200}`) => s.shareMark({ t: c.share.token, m, c: [[`2026-12-${String((i % 28) + 1).padStart(2, '0')}`, i % 2 ? 'o' : 'x']], ip });
+    for (let i = 0; i < 10; i++) expect((await mark(i)).reply.ok).toBe(true);
+    for (let i = 0; i < 5; i++) expect((await s.shareRead({ t: c.share.token, self: false, ip: `192.0.2.${i}`, ua: 'x', cc: '' })).status).toBe(200);
+    await settle();
+    expect(calls['LOG.meter']).toBeUndefined();
+    expect(asked).toBe(1);
+    // the guard held 60 s: a shed answer read at the next minute refuses (busy 503), the log down counts as not shed
+    vi.setSystemTime(NOW + 60_000);
+    writes = { n: 90_000, shed: true };
+    expect(await mark(11)).toEqual({ status: 503, reply: { ok: false, error: 'busy' } });
+    vi.setSystemTime(NOW + 120_000);
+    writes = new Error('down');
+    expect((await mark(12)).reply.ok).toBe(true);
+    expect(asked).toBe(3);
+    // past 50 rows written: told
+    for (let i = 13; i < 60 && !calls['LOG.meter']; i++) {
+      await mark(i);
+      await settle();
+    }
+    expect((calls['LOG.meter']?.[0]?.[0] as { rw: number }).rw).toBeGreaterThanOrEqual(50);
+  });
+
+  it('the meter on a cold start, unprimed: a new instance over an existing record tells nothing at its first reads (only past the rows or METER_MS)', async () => {
+    const st = fakeState();
+    new IslandStore(st.state, envOf()); // (the record made by an earlier instance)
+    await settle();
+    calls = {};
+    const s = new IslandStore(st.state, envOf());
+    s.imgGet('food', 'a'.repeat(32));
+    await s.shareRead({ t: 'A'.repeat(22), self: false, ip: '192.0.2.1', ua: 'x', cc: '' });
+    await settle();
+    expect(calls['LOG.meter']).toBeUndefined();
+    vi.setSystemTime(NOW + 10 * 60_000);
+    s.imgGet('food', 'b'.repeat(32));
+    await settle();
+    expect(calls['LOG.meter']).toHaveLength(1);
+  });
+
+  it('concurrent marks share one ask of the write guard (writesCached holds the ask under way)', async () => {
+    const s = make();
+    let asked = 0, answer: (v: unknown) => void = () => {};
+    log.writes = () => (asked++, new Promise((r) => (answer = r)));
+    const c = JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'cal_save', title: 'x', months: ['2026-12'], members: [{ name: 'a' }] }))).body) as { cal: { members: { id: string }[] }; share: { token: string } };
+    const all = Promise.all(Array.from({ length: 5 }, (_, i) => s.shareMark({ t: c.share.token, m: c.cal.members[0].id, c: [['2026-12-01', 'o']], ip: `198.51.100.${i}` })));
+    await ticks();
+    answer({ n: 10, shed: false });
+    expect((await all).map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(asked).toBe(1);
+  });
+
   it('a room that fails twice is only a warning', async () => {
     room.notify = () => Promise.reject(new Error('reset'));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -226,23 +358,13 @@ describe('IslandStore', () => {
     expect(added()).toContainEqual({ e: 'do.error', l: 2, d: { where: 'notify', name: 'Error', msg: 'reset' } });
   });
 
-  it('fin_import: a chunk only while the day’s rows written are under half the Free plan’s; the log not answering, none', async () => {
+  it('fin_import (retired 2026-12-06) and fin_reset (retired at the go-live, 2026-12-07): refused, nothing written or deleted', async () => {
     const s = make();
     const rows = [{ type: 'fin_e', data: { id: 'i1', k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: '', cat: '' } }];
-    let pct = 49;
-    log.writes = () => Promise.resolve({ pct });
-    expect(await admin(s, { op: 'fin_import', rows })).toEqual({ status: 200, body: { ok: true, dry: false, added: 1, dup: 0, bad: 0 } });
-    pct = 50;
-    const r = await s.adminSigned(...(await sign({ op: 'fin_import', rows: [] })));
-    expect([r.status, JSON.parse(r.body)]).toEqual([429, { ok: false, error: 'budget', pct: 50 }]);
-    log.writes = () => Promise.reject(new Error('down'));
-    expect((await s.adminSigned(...(await sign({ op: 'fin_import', rows })))).body).toBe('{"ok":false,"error":"budget","pct":-1}');
-    expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fincheck' })))).body)).toMatchObject({ ok: true, n: 1, drift: false });
-    // the retired sync (`sync`, 2026-11-30): refused, nothing written
     log.writes = () => Promise.resolve({ pct: 0 });
-    const old = await s.adminSigned(...(await sign({ op: 'fin_import', sync: true, rows: [{ ...rows[0], data: { ...rows[0].data, id: 'i2' }, base: null }] })));
-    expect([old.status, JSON.parse(old.body)]).toEqual([200, { ok: false, error: 'bad_request' }]);
-    expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fincheck' })))).body)).toMatchObject({ ok: true, n: 1 });
+    expect(await admin(s, { op: 'fin_import', rows })).toEqual({ status: 200, body: { ok: false, error: 'bad_request' } });
+    expect(await admin(s, { op: 'fin_reset', confirm: 'reset-the-money-pre-go-live' })).toEqual({ status: 200, body: { ok: false, error: 'bad_request' } });
+    expect(JSON.parse((await s.adminSigned(...(await sign({ op: 'fincheck' })))).body)).toMatchObject({ ok: true, n: 0 });
   });
 
   it('restored() starts a new epoch', async () => {
@@ -267,7 +389,7 @@ describe('IslandStore', () => {
     expect(await s.placesTick()).toEqual({ ok: true, full: false, ruled: 0, ai: 0, aiFail: 0, ms: expect.any(Number) });
   });
 
-  it('nightly() runs the stored ledgers’ check: a drift from the rows’ fold logged `ledger.drift` (warn), a seed `ledger.seed`; the day’s line once', async () => {
+  it('nightly() runs the stored ledgers’ check: a drift from the rows’ fold logged `ledger.drift` (an error), a seed `ledger.seed`; the day’s line once', async () => {
     const st = fakeState();
     const s = new IslandStore(st.state, envOf());
     expect((await admin(s, { op: 'adjust', id: 'adj-1', who: 'A', v: 100, note: 'x' })).body).toMatchObject({ ok: true, before: 0, after: 100 });
@@ -284,7 +406,7 @@ describe('IslandStore', () => {
     reads = { n: 1_200_000, pct: 24, shed: false, rshed: false, logsShed: false };
     expect(await s.nightly(true)).toEqual({ ok: true, ran: ['islandprune', 'ledgerprune', 'tombprune'], failed: [], left: [] });
     await settle();
-    expect(added().filter((x) => x.e === 'ledger.drift').map((x) => [x.l, x.d?.part])).toEqual([[2, 'p'], [2, 'z']]);
+    expect(added().filter((x) => x.e === 'ledger.drift').map((x) => [x.l, x.d?.part])).toEqual([[3, 'p'], [3, 'z']]);
     expect(added().filter((x) => x.e === 'ledger.seed').map((x) => x.d?.who)).toEqual(['B', 'G']);
     expect(added().filter((x) => x.e === 'cron.nightly')).toEqual([{ e: 'cron.nightly', l: 1, d: { drift: 2, fin: 0, swept: 0, island: 0, ledger: 0, tomb: 0, late: true, ms: 0 } }]);
     // done today: a tick's catch-up runs nothing and says nothing; /health/log's ages
@@ -293,7 +415,32 @@ describe('IslandStore', () => {
     await settle();
     expect(calls['LOG.add']).toBeUndefined();
     vi.setSystemTime(NOW + 3 * 3_600_000);
-    expect(s.nightlyStatus()).toEqual({ nightlyH: 3, nightly: { ledgercheck: 3, fincheck: 3, sharesweep: 3, islandprune: 3, ledgerprune: 3, tombprune: 3 }, finDrift: 0 });
+    expect(await s.nightlyStatus()).toEqual({ nightlyH: 3, nightly: { ledgercheck: 3, fincheck: 3, sharesweep: 3, islandprune: 3, ledgerprune: 3, tombprune: 3 }, finDrift: 0 });
+  });
+
+  it('the dead-man\'s switch: /health/log\'s read noted (at most every 30 min); at 03:00 unread for 3 h one issue opened with the App\'s token; off without HEALTH_TOKEN', async () => {
+    const posted: string[] = [];
+    const app = await withApp(async (url, init) => {
+      posted.push(`${init.method ?? 'GET'} ${new URL(url).pathname}`);
+      return init.method === 'POST' ? Response.json({ number: 12 }, { status: 201 }) : Response.json([]);
+    });
+    forgetTokens();
+    vi.stubGlobal('fetch', app.fetch);
+    const f = fakeState();
+    expect(await new IslandStore(f.state, envOf(app.env)).healthWatch()).toBe('off');
+    const s = new IslandStore(f.state, envOf({ ...app.env, HEALTH_TOKEN: 'h'.repeat(32) }));
+    await s.nightlyStatus();
+    expect(f.kv.get('health|read')).toBe(NOW);
+    vi.setSystemTime(NOW + 10 * 60_000);
+    await s.nightlyStatus();
+    expect(f.kv.get('health|read')).toBe(NOW);
+    expect(await s.healthWatch()).toBe('ok');
+    vi.setSystemTime(NOW + 4 * 3_600_000);
+    expect(await s.healthWatch()).toBe('opened');
+    expect(posted).toEqual(['GET /repos/waymu/fitness/issues', 'POST /repos/waymu/fitness/issues']);
+    expect(f.kv.get('health|issue')).toBe(12);
+    vi.unstubAllGlobals();
+    forgetTokens();
   });
 
   it('the backup: the record’s dump up first, then the bots’ state; a bot failing is a warning of its own, never the record’s', async () => {
@@ -578,9 +725,10 @@ describe('IslandStore', () => {
 
   it('an op that throws is `unavailable` (a restore that failed thaws the record)', async () => {
     const st = fakeState();
-    st.storage.onNextSessionRestoreBookmark = () => Promise.reject(new Error('no such bookmark'));
+    // (its detail the class and the scrubbed message: never a URL, an id or a number it quotes)
+    st.storage.onNextSessionRestoreBookmark = () => Promise.reject(new Error('no such bookmark 0000018f2a3b4c5d6e7f at https://x.example/a?k=1 (row 42)'));
     const s = new IslandStore(st.state, envOf());
-    expect((await admin(s, { op: 'restore', bookmark: 'bm-1' })).body).toEqual({ ok: false, error: 'unavailable', detail: 'Error: no such bookmark' });
+    expect((await admin(s, { op: 'restore', bookmark: 'bm-1' })).body).toEqual({ ok: false, error: 'unavailable', detail: 'Error: no such bookmark <id> at <url> (row #)' });
     expect(JSON.parse((await s.apiMeta(JSON.stringify({ key: KEY_A, action: 'whoami' }))).body)).toMatchObject({ ok: true, me: 'A' });
     log.stats = () => Promise.reject(new TypeError('reset'));
     expect((await admin(s, { op: 'logstats' })).body).toMatchObject({ ok: false, error: 'unavailable' });
@@ -694,7 +842,7 @@ describe('IslandRoom', () => {
     expect(st.kv.get('gone')).toEqual({ A: NOW });
   });
 
-  it('its rows written: kept with the record\'s marks (one row a notify), said on the next close, kept across a restart', async () => {
+  it('the record\'s marks: one key a notify; the close says no rows written (the room\'s are Cloudflare\'s, R9c RB-L1)', async () => {
     let meta: unknown = { who: null, opened: NOW };
     const ws = { deserializeAttachment: () => meta, serializeAttachment: (m: unknown) => void (meta = m), send() {}, close() {} };
     const { r, st } = await make({ sockets: () => [ws] });
@@ -703,18 +851,12 @@ describe('IslandRoom', () => {
     r.notify({ what: 'event', who: 'B', at: '2026-11-02T02:59:00.000Z', rev: 'e1' });
     r.notify({ what: 'event', who: 'B', at: '2026-11-02T02:59:01.000Z', rev: 'e1' });
     // one key for both marks (was two rows a notify)
-    expect([st.kv.has('rec'), st.kv.has('rec-g'), st.kv.get('marks')]).toEqual([false, false, { rec: { at: '2026-11-02T02:59:01.000Z', rev: 'e1' }, recG: { at: '2026-11-02T02:59:01.000Z', rev: 'e1' }, rw: 2, sent: 0 }]);
-    // a restart (a hibernation) keeps the count; the close says it with the hello's (the weather's failure, a row) and
-    // its own `gone`
-    const again = new IslandRoom(st.state, envOf());
-    await settle();
-    again.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ v: LIVE_V, kind: 'hello', key: KEY_A }));
+    expect([st.kv.has('rec'), st.kv.has('rec-g'), st.kv.get('marks')]).toEqual([false, false, { rec: { at: '2026-11-02T02:59:01.000Z', rev: 'e1' }, recG: { at: '2026-11-02T02:59:01.000Z', rev: 'e1' } }]);
+    r.webSocketMessage(ws as unknown as WebSocket, JSON.stringify({ v: LIVE_V, kind: 'hello', key: KEY_A }));
     await ticks();
-    expect(st.kv.get('wx')).toMatchObject({ fails: 1 });
-    again.webSocketClose(ws as unknown as WebSocket, 1000);
+    r.webSocketClose(ws as unknown as WebSocket, 1000);
     await settle();
-    // since the hello: the weather's failure, the close's `gone` and the two marks
-    expect(added().find((e) => e.e === 'room.close')).toMatchObject({ d: { rw: 4 } });
+    expect(added().find((e) => e.e === 'room.close')?.d).not.toHaveProperty('rw');
   });
 
   it('すごろく: a move a row of its own (never the ring), the game back after a restart', async () => {
@@ -815,6 +957,31 @@ describe('IslandRoom', () => {
     expect([calls['STORE.restored'], st.kv.has('restore'), st.alarm()]).toEqual([undefined, true, NOW + 5_000]);
     vi.setSystemTime(NOW + 5_000);
     vi.spyOn(console, 'log').mockImplementation(() => {});
+    await r.alarm();
+    expect([calls['STORE.restored'], st.kv.has('restore')]).toEqual([[[]], false]);
+  });
+
+  it('a restore begun while the alarm told the record of the last one is kept, and the alarm never put later', async () => {
+    // 2026-12-08 review: the alarm deleted RESTORE after its await (a new restore's entry lost) and setAlarm(next)
+    // moved a sooner alarm set meanwhile later
+    const { r, st } = await make();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await st.storage.put('restore', { due: NOW, tries: 0 });
+    store.restored = async () => {
+      vi.setSystemTime(NOW + 1_000);
+      await r.restoring(); // another bookmark, during the call: due NOW + 6 s
+      await st.storage.setAlarm(NOW + 2_000); // a hello's sweep, sooner
+      return { ok: true, rev: 'e2' };
+    };
+    await r.alarm();
+    expect(st.kv.get('restore')).toEqual({ due: NOW + 6_000, tries: 0 });
+    expect(st.alarm()).toBe(NOW + 2_000);
+    // that alarm (nothing to sweep): on to the restore's due
+    vi.setSystemTime(NOW + 2_000);
+    await r.alarm();
+    expect(st.alarm()).toBe(NOW + 6_000);
+    store.restored = () => (rec('STORE.restored'), Promise.resolve({ ok: true, rev: 'e3' }));
+    vi.setSystemTime(NOW + 6_000);
     await r.alarm();
     expect([calls['STORE.restored'], st.kv.has('restore')]).toEqual([[[]], false]);
   });

@@ -1,8 +1,8 @@
 // The field (docs/farming.md): NH 2.0's vegetables on the island's shared plots (layout kind `field`, lib/layout/field.ts;
-// a plot is one of its tiles, `fd:<objectId>.<col>.<row>`). Anyone plants, waters, harvests or digs any plot (the user,
-// 2026-11-25): a `farm` event is one person's batch of ops; what it takes or gives (a start or a vegetable planted, a
+// a plot is one of its tiles, `fd:<objectId>.<col>.<row>`). Anyone plants, waters, harvests or digs any plot (the user's
+// call): a `farm` event is one person's batch of ops; what it takes or gives (a start or a vegetable planted, a
 // harvest, a dug-up start) is the sender's pocket. A plant is ripe FARM.growMs after it was planted, and again
-// FARM.growMs after each harvest (6 hours: the user, 2026-11-25); it yields FARM.maxYield if watered while growing, or
+// FARM.growMs after each harvest (6 hours: the user's call); it yields FARM.maxYield if watered while growing, or
 // if it rained the day it started or ripened (contract/wet.ts), else 1. Time is the record's: a row's `at`.
 // The record judges each new op (farmRefusal) against the field and the sender's pocket, drops a refused one and keeps
 // a harvest at the yield it reckons (farmStep); the phones step their unsent rows the same way on the record's field.

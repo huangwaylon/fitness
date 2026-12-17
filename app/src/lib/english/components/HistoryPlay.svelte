@@ -1,10 +1,8 @@
 <script lang="ts">
-  // A play's page in これまでの記録 (docs/english.md "Progress"): its day (the title), the clip, then its questions from the clip's
-  // bank (fetched alone), もう一度聞きたい場面 (the ones answered and not heard in full the first time; shown first when there are any) or
-  // すべて: each its stem, 「答えはこれ」 and the right choice (never what was picked), the line, 意味 and 使えるフレーズ; a
-  // retired question its line, 意味 and phrase only. No player here: もう一度（新しい質問） opens the lesson (its ‹ back here).
-  // A clip gone from the library: said quietly, nothing to open; a play not found, or its questions all gone from the
-  // bank: a note, never a blank page.
+  // A play's page in これまでの記録 (docs/english.md "Progress"): the clip, then its questions from the bank (もう一度聞きたい場面
+  // or すべて), each its stem, the right choice (never what was picked), the line and notes. No player here. A clip gone
+  // from the library, a play not found or its questions gone from the bank: a quiet note, never a blank page.
+  import { online } from '#lib/ui-state/online.svelte.ts';
   import { untrack } from 'svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import ChipRow from '#lib/components/ui/ChipRow.svelte';
@@ -22,7 +20,7 @@
   import type { Bank, Question } from '../types.ts';
   import type { Who } from '#lib/types.ts';
 
-  let { key, onagain, onback, onclose }: { key: string; onagain: (id: string) => void; onback: () => void; onclose: () => void } = $props();
+  let { key, onagain, onback, onclose, backTo, closes }: { key: string; onagain: (id: string) => void; onback: () => void; onclose: () => void; backTo?: string; closes?: string } = $props();
 
   const me = $derived<Who>(week.model?.me ?? 'A');
   const play = $derived(playsOf(week.model?.state.listen ?? [], me).find((p) => p.key === key));
@@ -61,7 +59,7 @@
 
 <section class="screen" data-en-hist-play={key}>
   <div class="top">
-    <NavBar pad title={play ? formatDate(play.d) : s('history')} {onback} {onclose} />
+    <NavBar pad title={play ? formatDate(play.d) : s('history')} {onback} {backTo} {onclose} {closes} />
     {#if play && misses.size}
       <ChipRow label={s('histFilter')}>
         <Chip label={s('histMissChip')} count={misses.size} selected={!all} data-en-hist-chip="miss" onclick={() => (picked = false)} />
@@ -77,9 +75,9 @@
       </header>
       {#if clip}
         {#if failed}
-          <LoadError text={navigator.onLine ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
+          <LoadError text={online.current ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
         {:else if !bank}
-          <p class="card pad sub" aria-live="polite">{s('loading')}</p>
+          <p class="card pad sub">{s('loading')}</p>
         {:else if !play.r.length}
           <p class="card pad sub" data-en-hist-note><Phrases text={s('histNone')} /></p>
         {:else if !items.length}

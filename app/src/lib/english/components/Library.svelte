@@ -1,14 +1,11 @@
 <script lang="ts">
-  // English Study's library (docs/english.md "The page"), a level like 設定's: one ChipRow, by show (すべて, 短い動画:
-  // 2分30秒 or less, each show: a preset, one at a time), then its clips in the plan's order, the plays left part-way first and the finished
-  // last (✓, never hidden), 20 at a time with もっと見る. On すべて, 場面で選ぶ first: a tile a situation (collections.ts),
-  // each a level of its own (its note under the bar, the same rows, no chips; ‹ back to the library). Situations are
-  // never chips too: one way to each group. A row shows its state and band; nothing is locked.
+  // English Study's library (docs/english.md "The page"), a level like 設定's: one ChipRow (すべて, 短い動画, each show),
+  // its clips in the plan's order (part-way first, finished last, never hidden), 20 at a time; on すべて, 場面で選ぶ's tiles
+  // first (collections.ts), each a level of its own. Nothing is locked.
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import ChipRow from '#lib/components/ui/ChipRow.svelte';
   import Chip from '#lib/components/ui/Chip.svelte';
-  import Icon from '#lib/components/ui/Icon.svelte';
   import ClipRow from './ClipRow.svelte';
   import { week } from '#lib/store/week.svelte.ts';
   import { LIBRARY } from '../data.ts';
@@ -19,12 +16,12 @@
   import type { Who } from '#lib/types.ts';
 
   const PAGE = 20;
-  /** The 短い動画 chip's filter (no show is named so): clips of 2:30 or less (the review 11-24: the plan's median is 3:29). */
+  /** The 短い動画 chip's filter (no show is named so): clips of 2:30 or less (the plan's median is 3:29). */
   const SHORT = ' short';
   const SHORT_S = 150;
   /** `filter`: a show ('' all); `col`: the collection open ('' none); `count`: the rows shown. All kept
    *  by the sheet while a lesson is open. */
-  let { filter = $bindable(''), col = $bindable(''), count = $bindable(PAGE), onopen, onback, onclose }: { filter?: string; col?: string; count?: number; onopen: (id: string) => void; onback: () => void; onclose: () => void } = $props();
+  let { filter = $bindable(''), col = $bindable(''), count = $bindable(PAGE), onopen, onback, onclose, backTo, closes }: { filter?: string; col?: string; count?: number; onopen: (id: string) => void; onback: () => void; onclose: () => void; backTo?: string; closes?: string } = $props();
 
   const me = $derived<Who>(week.model?.me ?? 'A');
   const mine = $derived(studyOf(week.model?.state.listen ?? [], me, me));
@@ -51,9 +48,9 @@
 <section class="screen" data-en-library data-en-col={open?.c.id}>
   <div class="top">
     {#if open}
-      <NavBar pad title={s(`col.${open.c.id}`)} onback={() => into('')} {onclose} />
+      <NavBar pad title={s(`col.${open.c.id}`)} onback={() => into('')} backTo={s('library')} {onclose} {closes} />
     {:else}
-      <NavBar pad title={s('library')} {onback} {onclose} />
+      <NavBar pad title={s('library')} {onback} {backTo} {onclose} {closes} />
       <ChipRow label={s('libFilter')}>
         <Chip label={s('libAll')} selected={!filter} data-en-chip="" onclick={() => pick('')} />
         <Chip label={s('libShort')} selected={filter === SHORT} data-en-chip="short" onclick={() => pick(SHORT)} />
@@ -71,7 +68,7 @@
           {@const done = clips.filter((m) => mine.clips.has(m.id)).length}
           <button type="button" class="prow tile" data-sfx="page" data-en-colrow={c.id} onclick={() => into(c.id)}>
             <span class="prl"><span class="name">{s(`col.${c.id}`)}</span><small class="count">{s('libN', { n: clips.length })}{#if done}{` · ${s('colDone', { n: done })}`}{/if}</small></span>
-            <Icon name="chevron-right" size={18} stroke={2.6} />
+            <span class="chev" aria-hidden="true"></span>
           </button>
         {/each}
       </div>
@@ -100,6 +97,5 @@
   .tile { min-height: 56px; padding-right: 8px; text-align: left; }
   .tile .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .count { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }
-  .tile :global(svg) { color: var(--text-soft); }
   .more { width: 100%; justify-content: center; font-weight: 700; color: var(--text-soft); }
 </style>

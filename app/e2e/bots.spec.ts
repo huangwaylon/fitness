@@ -12,11 +12,10 @@ import { islandUp } from './island.ts';
 import { shot } from './shots.ts';
 import { newRecord } from './record.ts';
 import { ORIGIN, cors, payload } from './its.ts';
-import { RELAY } from './relay.ts';
+import { fulfillJson, routeJobs, oneJob } from './relay.ts';
 
 const GYM = 'https://gym-bot.island-fund-relay.workers.dev';
-const KALORI = 'https://raw.githubusercontent.com/huangwaylon/fitness/kalori-status/status.json';
-const MIN = 60_000;
+const KALORI = 'https://raw.githubusercontent.com/waymu/fitness/kalori-status/status.json';
 
 type Jobs = 'up' | 'offline';
 
@@ -29,16 +28,7 @@ async function phone(page: Page, context: BrowserContext, gymVerdict: 'broken' |
   const calls = { its: 0, gym: 0, jobs: 0 };
   let jobs: Jobs = o.jobs ?? 'up';
   await page.route(KALORI, (route) => route.abort('blockedbyclient'));
-  await page.route(`${RELAY}/jobs`, (route) => {
-    const req = route.request();
-    if (jobs === 'offline') return route.abort('internetdisconnected');
-    const h = { 'Access-Control-Allow-Origin': req.headers().origin ?? '*', 'Access-Control-Allow-Headers': 'Authorization, X-Request-Id' };
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h });
-    calls.jobs++;
-    const now = rec.now();
-    const body = { ok: true, v: 1, now, ext: { at: now, by: 'app', err: null }, jobs: [{ id: 'tick', runs: [{ t: now - 3 * MIN, st: 'ok' }], days: [] }], alerts: [] };
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: h, body: JSON.stringify(body) });
-  });
+  await routeJobs(page, () => (calls.jobs++, { body: oneJob(rec.now()) }), () => jobs === 'offline');
   await page.route(`${ORIGIN}/**`, (route) => {
     if (o.its === false) return route.abort();
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors() });
@@ -57,7 +47,7 @@ async function phone(page: Page, context: BrowserContext, gymVerdict: 'broken' |
       v: 1, now, mode: 'bot', sha: 'abc1234', verdict: gymVerdict, reasons: gymVerdict === 'failing' ? ['site_failing'] : [], intervalMin: 15, paused: false, nextCheck: now + 600_000, lastCheck: now - 300_000,
       lastOk: now - 300_000, lastError: null, failures: gymVerdict === 'healthy' ? 0 : 3, siteDownSent: false, retryPending: false, checks: [], line: {}
     };
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
+    return fulfillJson(route, body);
   });
   await page.goto('');
   await islandUp(page);
@@ -74,7 +64,7 @@ test('a member’s ボット: a tile in ほか (beside お金; 設定 the header
   await expect(pill.locator('[data-hud-bots-dot]')).toBeVisible();
   await expect(page.locator('[data-hud-settings] [data-hud-bots-dot], dialog[open] [data-settings-bots]')).toHaveCount(0);
   await expect(pill.locator('[data-hud-bots-dot]')).toHaveAttribute('data-tone', 'bad'); // ジム broken: coral
-  await expect(pill).toHaveAccessibleName('ボット、要対応');
+  await expect(pill).toHaveAccessibleName('ボット');
   // (the fixed grid: ほか = 結婚式, ボット, お金; the 「!」 on the icon's corner, inside the card)
   await expect(page.locator('[data-menu-group="other"] [data-menu-tile]')).toHaveText([/結婚式/, /ボット/, /お金/]);
   const [b, d, c] = [(await pill.boundingBox())!, (await pill.locator('[data-hud-bots-dot]').boundingBox())!, (await page.locator('#hud-menu-items').boundingBox())!];
@@ -135,7 +125,7 @@ test('a member’s ボット: a tile in ほか (beside お金; 設定 the header
   await expect(tab('gym')).toBeFocused();
 });
 
-test('ジム the first time; the tab shown last opens the next time, after a reload too, but a new launch opens ジム; the tab left, or the sheet closed, reads no more', async ({ page, context }) => {
+test('ジム the first time; the tab shown last opens the next time, but a reload or a new launch opens ジム; the tab left, or the sheet closed, reads no more', async ({ page, context }) => {
   const { calls, sheet, tab } = await phone(page, context, 'healthy');
   await fromMenu(page, 'bots');
   await expect(sheet).toHaveAttribute('data-tab', 'gym');
@@ -158,19 +148,13 @@ test('ジム the first time; the tab shown last opens the next time, after a rel
 
   await fromMenu(page, 'bots');
   await expect(sheet).toHaveAttribute('data-tab', 'its');
+  await expect(tab('its')).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.locator('[data-its-page]')).toBeVisible();
+  // a reload (as a new launch: the tab is the page's memory, ui-state/tabs.svelte.ts rememberTab): ジム, the leftmost
   await page.reload();
   await islandUp(page);
   await fromMenu(page, 'bots');
-  await expect(sheet).toHaveAttribute('data-tab', 'its');
-  await expect(tab('its')).toHaveAttribute('aria-selected', 'true');
-  await expect(sheet.locator('[data-its-page]')).toBeVisible();
-  // a new launch (the app swipe-closed and opened again: a new page, its own sessionStorage): ジム, the leftmost
-  const fresh = await context.newPage();
-  await fresh.goto(page.url());
-  await islandUp(fresh);
-  await fromMenu(fresh, 'bots');
-  await expect(fresh.locator('dialog[open] [data-bots]')).toHaveAttribute('data-tab', 'gym');
-  await fresh.close();
+  await expect(sheet).toHaveAttribute('data-tab', 'gym');
 });
 
 test('保養所’s 保存 bar sits over the tabs, not under them; a tab switch with the draft asks first', async ({ page, context }) => {

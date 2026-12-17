@@ -9,11 +9,12 @@
 // draws them (world3d/things3.ts: their NH models; a sprouting weed pops up, a pulled one flies out of the ground) and
 // every flourish (the puff of earth, the shovel's strike, the rock's sparkle: fx3d). No DOM of its own (R4 step 7).
 // SceneTaps loads this chunk beside the 3D island and asks it about each tap after the finds (`tap`, client px).
+import { mount } from './mount.svelte.ts';
 import { timers } from './timers.ts';
 import { recordGoods } from '#lib/store/actions.ts';
 import { hookOneOf, islandSeed } from '#lib/world/devHooks.ts';
 import type { World } from './camera.svelte.ts';
-import { thing, things3 } from '../world3d/things3.ts';
+import { probe, thing } from '../world3d/things3.ts';
 import { jst, minuteNow } from '#lib/time/clock.ts';
 import { islandDay } from './ambientClock.ts';
 import { sceneSfx } from './sceneTaps.ts';
@@ -24,11 +25,12 @@ import { weedArt } from '#lib/world/dayModels.ts';
 import { take, takenOn } from '#lib/world/sceneDay.ts';
 import { partnerTurnTo, turnTo } from './avatar.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
-import { taken as takenBy, takenIds } from '#lib/sync/world-day.ts';
+import { takenIds } from '#lib/sync/world-day.ts';
+import { claimPick, pickedByMe } from './critterShare.ts';
 import { untrack } from 'svelte';
-import { SHOWN, bareRect, drawn3, hitRect, hitSources, pick, type Seen } from './hitbox.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
-import { echo3d } from './echo3d.ts';
+import { SHOWN, bareRect, hitRect, hitSources, pick, propBox, type Seen } from './hitbox.ts';
+import { fx3d } from './to3d.svelte.ts';
+import { echo3d } from './to3d.svelte.ts';
 import { theme } from '#lib/ui-state/theme.svelte.ts';
 import { site } from './site.svelte.ts';
 
@@ -58,9 +60,6 @@ export function useCare(w: World, o: {
   rockBug?: (x: number, z: number) => void;
 }): Care & { stop: () => void } {
   const { enabled } = o;
-  const mount = (fn: () => void | (() => void)) => {
-    $effect(() => untrack(fn));
-  };
   let api!: Care;
   const stop = $effect.root(() => {
     const seed = islandSeed();
@@ -73,7 +72,7 @@ export function useCare(w: World, o: {
       void site.rev;
       const { hour, minute } = jst(clock);
       // what was taken today: this phone's own record, and every claim in the shared day (mine too: world-day.ts takenIds)
-      const gone = date === islandDay() ? takenOn(date).union(takenIds(shared.day)) : takenOn(date);
+      const gone = takenOn(date).union(takenIds(shared.day));
       // (what lies out that a weed keeps off and a tile from: the dig spots showing and the day's mushrooms, picked or not:
       // a weed never moves as one is picked)
       const out = [...digSpots(date, gone, seed), ...mushroomsOn(date, seed)];
@@ -126,8 +125,8 @@ export function useCare(w: World, o: {
 
     function pull(weed: Weed) {
       // first wins: claimed at the tap
-      if (!shared.share({ kind: 'pick', id: weed.uid, what: 'weed', at: [Math.round(weed.x), Math.round(weed.y)] }).fresh) return;
-      if ((takenBy(shared.day, weed.uid)?.who ?? shared.me) !== shared.me) return; // the partner pulled it first
+      if (!claimPick(weed.uid, 'weed', weed.x, weed.y)) return;
+      if (!pickedByMe(weed.uid)) return; // the partner pulled it first
       turnTo(weed.x);
       take(date, weed.uid);
       pulled++;
@@ -178,20 +177,12 @@ export function useCare(w: World, o: {
       })
     );
 
-    /** Where a thing's model is drawn on screen (client px): its silhouette (by its thing's id), or till its model is
-     *  in, a box its size standing on its foot. */
-    function drawnBox(x: number, z: number, id3: string, wd: number, ht: number) {
-      const r = drawn3(w, id3);
-      if (r) return { left: r.left, top: r.top, width: r.width, height: r.height };
-      const [cx, cy] = w.clientAt(x, z), k = w.scaleAt(x, z) * w.view.s;
-      return { left: cx - (wd * k) / 2, top: cy - ht * k, width: wd * k, height: ht * k };
-    }
     interface Lying { kind: string; uid: string; x: number; z: number; id3: string; wd: number; ht: number; go: () => void }
     const lyingNow = (): Lying[] => [
       ...shown.map((d) => ({ kind: 'weed', uid: d.uid, x: d.x, z: d.y, id3: `weed-${d.uid}`, wd: WEED_U, ht: 14, go: () => pull(d) })),
       { kind: 'rock', uid: 'rock', x: ROCK.x, z: ROCK.y, id3: 'rock', wd: ROCK.h * 1.2, ht: ROCK.h, go: hitRock }
     ];
-    const boxOf = (l: Lying) => drawnBox(l.x, l.z, l.id3, l.wd, l.ht);
+    const boxOf = (l: Lying) => propBox(w, l.id3, l.x, l.z, l.wd, l.ht);
     /** The weeds in view and the rock with their tap boxes (hitbox.ts: what each draws, at least 44px). */
     const targets = () => lyingNow().flatMap((l) => {
       if (!w.inView(l.x, l.z, 20)) return [];
@@ -233,18 +224,9 @@ export function useCare(w: World, o: {
     // The e2e's lists and boxes (things3 probes 'care', 'weeds'; boxes 'care': by kind or uid, its foot the point it
     // stands on), from the care's state and the 3D island.
     $effect(() => {
-      const r = things3(w);
       const rows = (): CareRow[] => lyingNow().map((l) => ({ kind: l.kind, uid: l.uid, sprout: sprouted.has(l.uid), id3: l.id3, foot: [...w.clientAt(l.x, l.z)], box: boxOf(l) }));
-      const all = () => weeds.map((d) => [d.x, d.y] as [number, number]);
       const box = (id: string) => ((c) => (c ? { ...c.box, foot: c.foot } : null))(rows().find((c) => c.kind === id || c.uid === id));
-      r.probes.set('care', rows);
-      r.probes.set('weeds', all);
-      r.boxes.set('care', box);
-      return () => {
-        if (r.probes.get('care') === rows) r.probes.delete('care');
-        if (r.probes.get('weeds') === all) r.probes.delete('weeds');
-        if (r.boxes.get('care') === box) r.boxes.delete('care');
-      };
+      return probe(w, { probes: { care: rows, weeds: () => weeds.map((d) => [d.x, d.y] as [number, number]) }, boxes: { care: box } });
     });
 
     api = { tap, claims };

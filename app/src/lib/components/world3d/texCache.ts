@@ -5,6 +5,7 @@
 // task share a transaction; writes go in one a moment later. Bounded: past CAP_BYTES the least recently used go, and
 // another pipeline's at once. Never needed: no IndexedDB, an error, anything odd read back, and the texture is
 // transcoded again.
+import { idbConn } from '#lib/idb.ts';
 import type { Transcoded } from './ktx2Format.ts';
 import { quiet } from '#lib/quiet.ts';
 
@@ -20,36 +21,17 @@ const CHUNK_BYTES = 512_000, CHUNK_MS = 100;
 
 type Meta = { b: number; at: number };
 let idb: IDBFactory | null = typeof indexedDB !== 'undefined' ? indexedDB : null;
-let db: Promise<IDBDatabase | null> | null = null;
 let now = () => Date.now();
+const conn = idbConn(DB_NAME, 1, (d) => (d.createObjectStore(DATA), d.createObjectStore(META)), () => idb, () => now());
 
 /** Tests: swap IndexedDB (`fake-indexeddb`) and the clock. */
 export function configureTexCache(o: { indexedDB: IDBFactory | null; now?: () => number }): void {
   idb = o.indexedDB;
   now = o.now ?? (() => Date.now());
-  db = null;
+  conn.reset();
   reads = new Map();
   writes = new Map();
   flushing = false;
-}
-
-function open(): Promise<IDBDatabase | null> {
-  db ??= new Promise<IDBDatabase | null>((ok) => {
-    if (!idb) return ok(null);
-    try {
-      const r = idb.open(DB_NAME, 1);
-      r.onupgradeneeded = () => (r.result.createObjectStore(DATA), r.result.createObjectStore(META));
-      r.onsuccess = () => {
-        const d = r.result;
-        d.onversionchange = () => (d.close(), (db = null));
-        ok(d);
-      };
-      r.onerror = r.onblocked = () => ok(null);
-    } catch {
-      ok(null);
-    }
-  });
-  return db;
 }
 
 const whole = (t: unknown): t is Transcoded => {
@@ -62,11 +44,11 @@ let reads = new Map<string, ((t: Transcoded | null) => void)[]>();
 /** Whether anything of pipeline `pipe` is kept (the database opened meanwhile, ready for the reads): false on a first
  *  launch, a new pipeline, or no IndexedDB. Never rejects. */
 export async function hasTex(pipe: string): Promise<boolean> {
-  const d = await quiet(open(), 'tex.idb', null);
-  if (!d) return false;
+  const t = await quiet(conn.tx(META, 'readonly'), 'tex.idb', null);
+  if (!t) return false;
   return new Promise((ok) => {
     try {
-      const r = d.transaction(META, 'readonly').objectStore(META).openKeyCursor(IDBKeyRange.bound(pipe, `${pipe}\uffff`));
+      const r = t.objectStore(META).openKeyCursor(IDBKeyRange.bound(pipe, `${pipe}\uffff`));
       r.onsuccess = () => ok(!!r.result);
       r.onerror = () => ok(false);
     } catch {
@@ -87,10 +69,11 @@ async function flushReads() {
   const batch = reads;
   reads = new Map();
   const answer = (k: string, t: Transcoded | null) => batch.get(k)!.forEach((f) => f(t));
-  const d = await quiet(open(), 'tex.idb', null);
-  if (!d) return batch.forEach((_, k) => answer(k, null));
+  const t = await quiet(conn.tx([DATA, META], 'readonly'), 'tex.idb', null);
+  if (!t) return batch.forEach((_, k) => answer(k, null));
+  const d = t.db;
   try {
-    const t = d.transaction([DATA, META], 'readonly'), data = t.objectStore(DATA), meta = t.objectStore(META), at = now(), stale: [string, Meta][] = [];
+    const data = t.objectStore(DATA), meta = t.objectStore(META), at = now(), stale: [string, Meta][] = [];
     for (const k of batch.keys()) {
       const r = data.get(k);
       r.onsuccess = () => {
@@ -134,7 +117,7 @@ export function writeTex(key: string, tex: Transcoded, pipe: string): void {
 /** The writes waiting, CHUNK_BYTES a transaction, `gap` ms apart: a put clones its value on the main thread (the
  *  island's start, ~6 MB at once, was a long frame on a busy runner). The bound kept with the last. */
 async function flushWrites(pipe: string, gap: number): Promise<void> {
-  const d = await quiet(open(), 'tex.idb', null);
+  const d = await quiet(conn.open(), 'tex.idb', null);
   while (d && writes.size) {
     const chunk: [string, Transcoded][] = [];
     let n = 0;
@@ -144,15 +127,17 @@ async function flushWrites(pipe: string, gap: number): Promise<void> {
       n += bytes(v);
     }
     for (const [k] of chunk) writes.delete(k);
-    await put(d, chunk, writes.size ? null : pipe);
+    await put(chunk, writes.size ? null : pipe);
     if (writes.size && gap) await new Promise((ok) => setTimeout(ok, gap));
   }
   writes.clear();
   flushing = false;
 }
-async function put(d: IDBDatabase, chunk: [string, Transcoded][], pipe: string | null): Promise<void> {
+async function put(chunk: [string, Transcoded][], pipe: string | null): Promise<void> {
   try {
-    const t = d.transaction([DATA, META], 'readwrite'), data = t.objectStore(DATA), meta = t.objectStore(META), at = now();
+    const t = await conn.tx([DATA, META], 'readwrite');
+    if (!t) return;
+    const data = t.objectStore(DATA), meta = t.objectStore(META), at = now();
     for (const [k, v] of chunk) data.put(v, k), meta.put({ b: bytes(v), at } satisfies Meta, k);
     // the bound: another pipeline's entries, then the least recently used past CAP_BYTES
     if (pipe !== null) {

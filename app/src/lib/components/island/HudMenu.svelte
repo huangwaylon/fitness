@@ -2,12 +2,12 @@
   // The HUD menu, the cluster's right end (docs/design.md "Island" Menu): a 44px cream disc with NH's leaf (the toggle;
   // aria-expanded) that drops a cream card under it: a fixed grid of coloured tiles (ui-state/menuGrid.ts, the user's
   // B1 of 2026-11-25), three rows under small labels: 毎日 (やること, 英語, ベル), お出かけ (旅行, 地図, 登山), ほか (結婚式,
-  // ボット, a member's お金), then 設定 as a regular tile on a row of its own with no label (the user, 2026-11-28: ボット
+  // ボット, a member's お金), then カレンダー, 共有 and 設定 as regular tiles on a row of their own with no label (the user, 2026-11-28: ボット
   // back on the menu, out of 設定; 2026-11-29: 設定 a tile, not a header gear). Each tile its own hue (tokens.css --tile-*), a white line icon,
-  // its name under it in kanji. ベル (my wallet; the guest's 0) shows its number under its name and opens the panel
+  // its name under it in kanji. ベル (my wallet; the guest's 0) shows its number on its icon's corner and opens the panel
   // (ごほうび); ボット (a phone with a bot) carries the worst bot's 「!」 while one needs a person (every bot read as the
   // menu unfolds: bots/summary.svelte.ts); 英語 a calm dot while today's study isn't done. No todo count: the HUD's own
-  // todo disc has it; no dot on 設定 (nothing in it waits on a person).
+  // todo disc has it; no dot on 設定 (nothing in it waits on a person). Under the grid, this build's line (ui/AppVersion).
   // Folded by default; it folds again on a second tap of the leaf, a tap anywhere else (that tap still goes where it
   // was aimed), Esc, a sheet opening, or a pick (a press squash, the villagers glance up at it (R18), its sheet opens at
   // once, its chunk fetched from the touch-down). Folded, the card is hidden and inert. Shown at once, folded in a
@@ -19,13 +19,15 @@
   import { Tween } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
   import { english } from '#lib/english/open.svelte.ts';
-  import { trips } from '../travel/open.svelte.ts';
+  import { travelSheet } from '../travel/open.svelte.ts';
   import { weddingSheet } from '../wedding/open.svelte.ts';
   import { todoSheet } from '../todo/open.svelte.ts';
   import { openTrails } from '../hiking/open.svelte.ts';
   import { placesSheet } from '../places/open.svelte.ts';
   import { botTabs, botsSheet } from '../bots/open.svelte.ts';
   import { moneySheet } from '../finance/open.svelte.ts';
+  import { openShares } from '../shares/open.svelte.ts';
+  import { openCalendars } from '../calendar/open.svelte.ts';
   import { refresh, worstOf } from '../bots/summary.svelte.ts';
   import StatusDot from '../bots/StatusDot.svelte';
   import { week } from '#lib/store/week.svelte.ts';
@@ -39,6 +41,7 @@
   import { formatBells, formatNum, t } from '#lib/i18n/index.ts';
   import { GROUP_LABEL, MENU_LABEL, menuGrid, type MenuItem } from '#lib/ui-state/menuGrid.ts';
   import { dismiss } from '../ui/dismiss.ts';
+  import AppVersion from '../ui/AppVersion.svelte';
 
   interface Props {
     /** My wallet's balance (ベル's number; the guest's 0). */
@@ -83,7 +86,7 @@
   });
 
   // The tile goes inert as it folds, so the sheet it opened gives the focus back to nothing on close (the page's body:
-  // a keyboard or VoiceOver user would start again from the top): once that sheet is gone, the leaf takes it. Not by
+  // a keyboard user would start again from the top): once that sheet is gone, the leaf takes it. Not by
   // focusing the leaf before the sheet opens: the dialog would give it back by its own focusing steps, which scroll,
   // while the page is still scroll-locked (Chromium then shifted the HUD under the next tap).
   let refocus = false;
@@ -119,10 +122,10 @@
 
   /** Each tile's sheet (its chunk is named by its id; ベル's is the panel's; 設定's is the page's own, no chunk). */
   const OPEN: Record<MenuItem, () => void> = {
-    todo: () => todoSheet.show(), english: () => english.show(), bells: () => onbells?.(), travel: () => trips.show(), places: () => placesSheet.show(),
-    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show(), settings: () => onsettings?.()
+    todo: () => todoSheet.show(), english: () => english.show(), bells: () => onbells?.(), travel: () => travelSheet.show(), places: () => placesSheet.show(),
+    hiking: openTrails, wedding: () => weddingSheet.show(), bots: () => botsSheet.show(), money: () => moneySheet.show(), calendar: openCalendars, shares: () => openShares(), settings: () => onsettings?.()
   };
-  const CHUNK: Partial<Record<MenuItem, SheetChunk>> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money' };
+  const CHUNK: Partial<Record<MenuItem, SheetChunk>> = { todo: 'todo', english: 'english', bells: 'panel', travel: 'travel', places: 'places', hiking: 'hiking', wedding: 'wedding', bots: 'bots', money: 'money', calendar: 'calendar', shares: 'shares' };
 
   /** A tile touched down: its sheet's chunk on its way before the tap lands. */
   const ahead = (k: SheetChunk) => void prefetchSheet(k);
@@ -190,6 +193,12 @@
     {:else if id === 'money'}
       <!-- a がま口 purse: the frame's two clasps, the bag -->
       <path d="M5 10.5h14l-1 8.2A2.5 2.5 0 0 1 15.5 21h-7A2.5 2.5 0 0 1 6 18.7Z" /><path d="M7.5 10.5a4.5 4.5 0 0 1 9 0" /><circle cx="10.6" cy="5.2" r="1.3" /><circle cx="13.4" cy="5.2" r="1.3" /><path d="M10 15.5h4" />
+    {:else if id === 'calendar'}
+      <!-- a page of a calendar, its two rings, a ✓ on it -->
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /><path d="m8.6 15 2.4 2.4 4.4-4.6" />
+    {:else if id === 'shares'}
+      <!-- the share discs' mark (ui/Icon share): a box, an arrow out of it -->
+      <path d="M12 3v12" /><path d="m8 7 4-4 4 4" /><path d="M8 11H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2" />
     {:else if id === 'settings'}
       <!-- a gear: eight teeth round a ring -->
       <path d="M10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9L6 13.9V12l-1.8-1.6 1.7-2.9 2.3.8 1.6-.9Z" /><circle cx="12" cy="12" r="2.8" />
@@ -227,16 +236,16 @@
       {@const label = GROUP_LABEL[g.id]}
       <!-- (設定's row, the last, has no label: the user, 2026-11-29) -->
       {#if label}<p class="grp" id="hud-menu-{g.id}" aria-hidden="true">{t(label)}</p>{/if}
-      <div class="row" class:lone={!label} role="group" aria-labelledby={label ? `hud-menu-${g.id}` : undefined} aria-label={label ? undefined : t('island.settings')} data-menu-group={g.id}>
+      <!-- (the unlabelled row, カレンダー, 共有 and 設定: no group, as no one name holds them) -->
+      <div class="row" class:lone={!label} role={label ? 'group' : undefined} aria-labelledby={label ? `hud-menu-${g.id}` : undefined} data-menu-group={g.id}>
         {#each g.items as id (id)}
           {#if id === 'bells'}
             <button type="button" class="tile" style:--hue="var(--tile-bells)" data-hud-bells data-menu-tile="bells" data-bells={bells} data-today={today}
               aria-haspopup="dialog" aria-expanded={expanded}
               aria-label={t('island.bells', { bells: formatBells(bells), today: formatBells(today) })}
               data-sfx="self" onpointerdown={() => ahead('panel')} onclick={() => pick(OPEN[id])}>
-              <span class="ic ink">{@render icon(id)}</span>
+              <span class="ic ink">{@render icon(id)}<b class="sub num money" aria-hidden="true" onanimationend={(e) => e.currentTarget.classList.remove('catch')}>{formatNum(Math.round(shown.current))}</b></span>
               <span class="lbl" aria-hidden="true">{t(MENU_LABEL.bells)}</span>
-              <b class="sub num money" aria-hidden="true" onanimationend={(e) => e.currentTarget.classList.remove('catch')}>{formatNum(Math.round(shown.current))}</b>
               {#if open}{@render plus()}{/if}
             </button>
           {:else}
@@ -247,12 +256,13 @@
                 {#if id === 'bots' && botsDot}<span class="badge" data-hud-bots-dot data-tone={botsDot}><StatusDot tone={botsDot} look size={22} /></span>{/if}
                 {#if id === 'english' && englishDot}<span class="badge dot" data-hud-english-dot><StatusDot tone="good" size={14} /></span>{/if}
               </span>
-              <span class="lbl">{#if id === 'bots' && botsDot}<span aria-hidden="true">{t(MENU_LABEL[id])}</span><span class="sr-only">{t('bots.say', { bot: t(MENU_LABEL[id]), word: t('bots.attention') })}</span>{:else}{t(MENU_LABEL[id])}{/if}</span>
+              <span class="lbl">{t(MENU_LABEL[id])}</span>
             </button>
           {/if}
         {/each}
       </div>
     {/each}
+    <p class="ver"><AppVersion /></p>
   </div>
 </div>
 
@@ -288,10 +298,17 @@
      flow (the row's box, which the 3D island measures, stays the row). Shown at once on a tap (the user: a drop was too
      slow), folded in a quick fade; folded it is hidden and takes no room or taps (visibility and scale(0) after the
      fade). Always cream: the chrome never follows the clock. */
+  /* Its spacing, one set (the user, 2026-12-08: alignment, padding, margins): the card's padding the same on all four
+     sides; three equal columns; a row's label and every rule start and end at the icons' outer edges (--menu-inset,
+     from the column's width); every tile an icon and one name line, so every row is as tall (ベル's number a pill on
+     its icon's corner, not a line of its own); the same gap above each label and above 共有 · 設定's row's rule. */
   .items {
     --w: min(400px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+    --menu-pad: 12px; --menu-ic: 56px; --menu-gap: 10px; --menu-tile-py: 6px; --menu-ic-gap: 6px;
+    --menu-inset: calc((var(--w) - 2 * var(--menu-pad)) / 6 - var(--menu-ic) / 2);
+    --menu-rule: color-mix(in srgb, var(--c-lip) 45%, transparent);
     position: absolute; right: calc(12px + var(--safe-right) - max(14px, var(--safe-right))); top: calc(100% + 12px); width: var(--w); box-sizing: border-box;
-    padding: 4px 10px 10px; border-radius: 30px; background: var(--c-cream);
+    padding: var(--menu-pad); border-radius: 30px; background: var(--c-cream);
     box-shadow: 0 var(--lip-h) 0 var(--c-lip), 0 14px 34px rgb(60 40 20 / .24);
     opacity: 0; visibility: hidden; transform: scale(0); transform-origin: calc(100% - 24px) 0;
     transition: opacity 100ms linear, visibility 0s linear 100ms, transform 0s linear 100ms;
@@ -300,35 +317,45 @@
   .open .items { opacity: 1; visibility: visible; transform: none; transition: none; }
   /* a row's label: small, soft, a thin rule after it */
   .grp {
-    display: flex; align-items: center; gap: 8px; margin: 10px 8px 0;
+    display: flex; align-items: center; gap: 8px; margin: var(--menu-gap) var(--menu-inset) 0;
     font: 700 var(--fs-s)/1 var(--font-ui); color: var(--c-ink-soft); letter-spacing: .08em;
   }
-  .grp::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--c-lip) 45%, transparent); }
+  .grp:first-child { margin-top: 0; }
+  .grp::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: var(--menu-rule); }
   .row { display: grid; grid-template-columns: repeat(3, 1fr); }
-  /* 設定's row: no label, a thin rule above it as the labels have */
-  .row.lone { margin-top: 8px; padding-top: 6px; border-top: 2px solid color-mix(in srgb, var(--c-lip) 45%, transparent); }
+  /* 共有 · 設定's row: no label, the labels' thin rule above it, as inset as theirs */
+  .row.lone {
+    margin-top: var(--menu-gap); padding-top: calc(var(--fs-s) / 2);
+    background: linear-gradient(var(--menu-rule) 0 0) top center / calc(100% - 2 * var(--menu-inset)) 2px no-repeat;
+  }
+  /* this build's line (ui/AppVersion.svelte) under the grid: small, soft */
+  .ver { margin: var(--menu-gap) var(--menu-inset) 0; text-align: center; font: 500 var(--fs-s)/1.2 var(--font-ui); color: var(--c-ink-soft); }
   /* a tile: the whole cell is the target (≥ 44px each way), its icon a 56px squircle in its hue with a soft lip, the
      name under it */
   .tile {
-    position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; min-height: 96px; margin: 0; padding: 8px 2px 6px;
+    position: relative; display: grid; justify-items: center; align-content: start; margin: 0; padding: var(--menu-tile-py) 2px;
+    grid-template-rows: var(--menu-ic) var(--menu-ic-gap) auto;
     appearance: none; border: 0; border-radius: 20px; background: none; color: var(--c-ink); cursor: pointer;
     -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-touch-callout: none;
   }
   /* a short screen (an iPhone SE's 568): the four rows' tiles a little lower, so the card stays on screen */
-  @media (max-height: 700px) { .tile { min-height: 80px; padding-top: 4px; gap: 4px; } .row.lone { margin-top: 4px; padding-top: 2px; } }
+  @media (max-height: 700px) { .items { --menu-gap: 6px; --menu-tile-py: 4px; --menu-ic-gap: 4px; } }
   .tile:active { background: color-mix(in srgb, var(--c-lip) 25%, transparent); }
   .tile:active .ic { transform: translateY(2px) scale(.95); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .14); transition: transform 80ms var(--ease-squash), box-shadow 80ms; }
   .tile:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
   .ic {
-    position: relative; width: 56px; height: 56px; border-radius: 30%; display: grid; place-items: center; line-height: 0;
+    grid-area: 1 / 1; position: relative; width: var(--menu-ic); height: var(--menu-ic); border-radius: 30%; display: grid; place-items: center; line-height: 0;
     background: var(--hue); color: #fff; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .14), 0 2px 0 rgb(74 58 44 / .18);
   }
   .ic.ink { color: var(--c-ink); }
   .ic svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .ic .eye { fill: currentColor; stroke: none; }
-  .lbl { font: 700 var(--fs-body)/1.1 var(--font-ui); letter-spacing: .02em; white-space: nowrap; }
-  /* ベル's number under its name (the money font) */
-  .sub { margin-top: -3px; font: 700 var(--fs-s)/1.15 var(--font-num); font-variant-numeric: tabular-nums; color: var(--c-ink-soft); }
+  .lbl { grid-area: 3 / 1; font: 700 var(--fs-body)/1.1 var(--font-ui); letter-spacing: .02em; white-space: nowrap; }
+  /* ベル's number (the money font): a cream pill on the icon's top corner, where the other tiles' badges sit */
+  .sub {
+    position: absolute; top: -4px; right: -10px; z-index: 1; padding: 2px 7px 1px; border-radius: var(--r-pill);
+    background: var(--c-cream); box-shadow: 0 2px 0 var(--c-lip);
+    font: 700 var(--fs-s)/1.15 var(--font-num); font-variant-numeric: tabular-nums; color: var(--c-ink); }
   .num { display: inline-block; transform-origin: 50% 70%; }
   /* a tile's badge, on the icon's corner, ringed in the card's cream: ボット's 「!」, 英語's dot */
   .badge { position: absolute; top: -5px; right: -5px; display: flex; line-height: 0; pointer-events: none; --plate: var(--c-cream); }

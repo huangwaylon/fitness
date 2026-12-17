@@ -3,14 +3,15 @@
 // nudge). They stand at centre stage (the layout's plaza, a clear patch of lawn behind the villagers, seen as the island
 // opens at まえ), Gulliver on the front beach, never under a control; a tap gives a line (an introduction first), no
 // trading, no ベル.
-import { expect, test, type Page } from './fixtures.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { BUTTONS, camTo, controlsUnder, geo, islandUp, offFrom, quiet, tapAt, tapFigure, visitorOut, visitorsOut, type W3 } from './island.ts';
 import { hudBells } from './hud.ts';
 import { ROLES, isSpecial } from '../src/lib/world/visitorRoles.ts';
 import { dayVisitor } from '../src/lib/world/visitors.ts';
 import { addDays } from '../src/lib/time/dates.ts';
 import JA from '../src/lib/i18n/visitors.ja.json' with { type: 'json' };
-import KK from '../static/audio/kk.json' with { type: 'json' };
 
 // the day's visitor and their life are ambient life (e2e/fixtures.ts): on here; a test pins its own with ?visitor=
 test.use({ ambient: 'on' });
@@ -101,6 +102,8 @@ test('K.K. lives on his stool, every day (a Friday evening too); on Saturday fro
 // the screen, the balloon found no room and closed at once. Here his two longest titles, the shuffle's draws set
 // for them (kk.svelte.ts request: shuffle over every song, the first two).
 test('K.K.’s song menu with his two longest titles stays whole on the phone: the row wraps inside the balloon', async ({ page }) => {
+  // (read here, not imported: the plan job lists the specs from a checkout without static/audio)
+  const KK = JSON.parse(readFileSync(join(import.meta.dirname, '../static/audio/kk.json'), 'utf8')) as { kk: { id: string; ja: string }[] };
   const ids = KK.kk.map((k) => k.id);
   const [a, b] = [...KK.kk].sort((x, y) => y.ja.length - x.ja.length);
   // the draws that leave a and b first: every step keeps them off the tail, swapping one into slot 0 or 1 (random.ts shuffle)
@@ -177,7 +180,7 @@ test('K.K. with the music off still takes a request: the pick turns ミュージ
 
 test('visitors stand where NH puts them (Daisy Mae and Wisp at centre stage, Gulliver on the beach) clear of every control; the first tap is an introduction', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const [q, id, name] of [['2026-11-01T08:00&critter=none', 'daisy-mae', 'ウリ'], ['2026-11-04T22:00&visitor=wisp&critter=none', 'wisp', 'ゆうたろう'], ['2026-11-04T12:00&visitor=gulliver&critter=none', 'gulliver', 'ジョニー']] as const) {
+  for (const [q, id, name] of [['2026-11-01T08:00&critter=none', 'daisy-mae', 'ウリ'], ['2026-11-04T22:00&visitor=wisp&critter=none', 'wisp', 'ゆうたろう'], [`${PINNED_DATE}&visitor=gulliver&critter=none`, 'gulliver', 'ジョニー']] as const) {
     await page.goto(`?demo&date=${q}`);
     await islandUp(page);
     const { CAMS, CENTRE_STAGE, BEACHED } = await geo(page);
@@ -241,7 +244,7 @@ test('the weekday rotation brings its visitor with no hook: Kicks on Thursday No
 });
 
 test('a tap in a visitor’s reach (a finger’s slack beside its figure) with nothing exact under it still talks', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=redd&critter=none');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=redd&critter=none`);
   await islandUp(page);
   const { CAMS } = await geo(page);
   await camTo(page, CAMS.mae, false);
@@ -304,7 +307,7 @@ test('Gracie’s shop: her offer’s choice box opens her sheet, and a piece bou
       .map(([type, data], i) => ({ id: `seed-${i}`, type, data, queuedAt: at + i, tries: 0, nextAt: 0, ackedAt: at + i, person: 'A' }));
     localStorage.setItem('island-demo.events', JSON.stringify({ day: '2026-11-04', events: rows }));
   });
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=gracie&critter=none');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=gracie&critter=none`);
   await islandUp(page);
   const { CAMS } = await geo(page);
   await camTo(page, CAMS.mae, false);
@@ -327,7 +330,7 @@ test('Gracie’s shop: her offer’s choice box opens her sheet, and a piece bou
 });
 
 test('a giver’s gift: Pete’s present goes to the island once (a find in the ずかん), the same piece for whoever asks again', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=pete&critter=none');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=pete&critter=none`);
   await islandUp(page);
   const { CAMS } = await geo(page);
   await camTo(page, CAMS.mae, false);

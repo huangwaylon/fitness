@@ -16,3 +16,18 @@ describe('partWay (home’s 続きから)', () => {
     expect(partWay({ ...at(1), sent: '2026-11-16' })).toBe(false);
   });
 });
+
+describe('the places kept, each player\'s (R9b E-L6)', () => {
+  it('B saving on A\'s phone keeps A\'s; the old one-player shape read as its player\'s till a save', async () => {
+    const { configureStorage, DEVICE } = await import('#lib/sync/storage.ts');
+    const { loadSaved, save } = await import('./session.ts');
+    const m = new Map<string, string>();
+    configureStorage({ local: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) } });
+    m.set(DEVICE.englishLesson, JSON.stringify({ who: 'A', clips: { c1: { ...at(1), t: 1 } } }));
+    expect(loadSaved('A', 'c1', 'v')?.at).toBe(1);
+    expect(loadSaved('B', 'c1', 'v')).toBeNull();
+    save('B', 'c2', { ...at(0), t: 2 });
+    expect([loadSaved('A', 'c1', 'v')?.at, loadSaved('B', 'c2', 'v')?.at, loadSaved('B', 'c1', 'v')]).toEqual([1, 0, null]);
+    expect(Object.keys(JSON.parse(m.get(DEVICE.englishLesson)!)).sort()).toEqual(['A', 'B']);
+  });
+});

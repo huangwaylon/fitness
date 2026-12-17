@@ -11,3 +11,15 @@ export function once<T>(load: () => Promise<T>): () => Promise<T> {
       throw e;
     }));
 }
+
+/** `cache`'s promise for `key`, made by `make` the first time (one at a time of each); a rejection is passed on and its
+ *  entry let go of (the next call makes it again). */
+export function memo<K, T>(cache: Map<K, Promise<T>>, key: K, make: () => Promise<T>): Promise<T> {
+  let p = cache.get(key);
+  if (!p) {
+    const made = (p = make());
+    cache.set(key, made);
+    made.catch(() => cache.get(key) === made && cache.delete(key));
+  }
+  return p;
+}

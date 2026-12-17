@@ -8,6 +8,7 @@ import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { FARM_REFUSALS } from '../../app/src/lib/contract/farm.ts';
 import type { StoreCore } from './store.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
+import type { Bind } from './sql.ts';
 
 export interface ReqMeta {
   action: string;
@@ -27,14 +28,19 @@ export interface ReqMeta {
   exc?: string;
   /** A snapshot's page size (0: unpaged, an app from before paging). */
   pg?: number;
+  /** A money snapshot's kinds (`fin`: the /money app's and the desk's read; `bank`: the desk's own lines): the bare
+   *  pages log nothing of their own, so their use is read here. */
+  k?: 'fin' | 'bank';
   /** The rows the record wrote and read for it (its SQLite cursors' counts: the Free plan's rows a day). */
   rw?: number;
   /** Refused `unauthorized` at the Worker: the presented key's hash (storeRoute.ts keyHash). */
   kh?: string;
   rr?: number;
+  /** A refusal's line (storeRoute.ts refusedReq): how many alike (key hash, action, status) it stands for, the ones since
+   *  the last line folded into it. */
+  same?: number;
 }
 
-type Bind = string | number | null;
 interface Cursor { toArray(): unknown[]; rowsWritten?: number; rowsRead?: number }
 
 /** `sql` with the rows its statements wrote and read counted (Durable Objects' cursors say so: `rowsWritten`, final
@@ -60,7 +66,6 @@ export function countingSql<S extends { exec(q: string, ...b: Bind[]): Cursor }>
   };
 }
 
-const utf8 = new TextEncoder();
 /** The record's refusal details that are a rule's name (store.ts), as tokens; anything else is just the code. */
 const RULES: Record<string, string> = {
   'no such spend': 'no_such_spend', 'tent full': 'tent_full', 'layout full': 'layout_full', 'decor full': 'decor_full',
@@ -81,15 +86,7 @@ function ruleOf(type: unknown, r: { error?: unknown; detail?: unknown }): string
 
 /** The record's reply to `text` and its `req` meta (`role`: who the key is, from the store's own check). */
 export function apiWithMeta(core: StoreCore, text: string, roleOf: (key: unknown) => Who | null, rows?: () => { rw: number; rr: number }): { body: string; meta: ReqMeta } {
-  const inB = utf8.encode(text).length;
-  let parsed: unknown = undefined;
-  try {
-    parsed = text ? JSON.parse(text) : undefined;
-  } catch {
-    parsed = undefined;
-  }
-  // as handleText answers it, without parsing the body twice
-  const r: Record<string, unknown> = parsed === undefined ? { ok: false, error: 'bad_request' } : core.handle(parsed, inB);
+  const { body: parsed, bytes: inB, reply } = core.answer(text), r: Record<string, unknown> = reply;
   const body = JSON.stringify(r);
   const b = isRec(parsed) ? parsed : {};
   const action = (LOG_ACTIONS as readonly unknown[]).includes(b.action) ? String(b.action) : 'other';
@@ -98,6 +95,8 @@ export function apiWithMeta(core: StoreCore, text: string, roleOf: (key: unknown
     meta.st = (LOG_STATUS as readonly unknown[]).includes(r.error) ? String(r.error) : 'unavailable';
     if (action === 'event') meta.why = ruleOf(b.type, r);
     if (action === 'ingest' && r.error === 'bad_request') meta.why = 'ingest.parse';
+    // (finlog's refused field: its name only, finance.ts history)
+    if (action === 'finlog' && r.error === 'bad_request') meta.why = `finlog.${typeof r.detail === 'string' && /^[a-z]{1,8}$/.test(r.detail) ? r.detail : 'body'}`;
     const exc = core.lastError();
     if (meta.st === 'unavailable' && exc) meta.exc = exc;
   } else if (action === 'events' && Array.isArray(r.results)) {
@@ -115,7 +114,10 @@ export function apiWithMeta(core: StoreCore, text: string, roleOf: (key: unknown
       meta.why = ruleOf(isRec(sent[i]) ? sent[i].type : undefined, x);
     }
   } else if (action === 'event' && r.duplicate === true) meta.dup = 1;
-  else if (action === 'snapshot') meta.pg = typeof b.page === 'number' ? b.page : 0;
+  else if (action === 'snapshot') {
+    meta.pg = typeof b.page === 'number' ? b.page : 0;
+    if (b.kinds === 'fin' || b.kinds === 'bank') meta.k = b.kinds;
+  }
   else if (action === 'ingest') {
     meta.m = typeof r.metrics === 'number' ? r.metrics : 0;
     if (typeof r.skipped === 'number') meta.sk = r.skipped;

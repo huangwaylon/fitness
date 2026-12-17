@@ -20,7 +20,6 @@
   --accent-wash: #edeef7;
   --accent-ring: color-mix(in srgb, var(--accent) 22%, transparent);
   --danger: #a33a2e;
-  --danger-hover: #8d3025;
   --danger-text: #ffffff;
   --danger-ring: color-mix(in srgb, var(--danger) 22%, transparent);
   /* the chart's six in their order (the order is the colour-blind safety: never reordered, a 7th folds into その他) */

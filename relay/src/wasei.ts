@@ -64,7 +64,8 @@ export interface WaseiHit {
 export function waseiOf(s: string): WaseiHit | null {
   for (const w of WASEI) {
     if (!w.re.test(s)) continue;
-    const fixed = typeof w.to === 'string' ? s.replace(w.re, w.to) : s.replace(w.re, w.to);
+    // (one call: a string or a function alike; `never` for TS's two overloads)
+    const fixed = s.replace(w.re, w.to as never);
     return { fixed: s[0] === s[0]?.toUpperCase() ? fixed.charAt(0).toUpperCase() + fixed.slice(1) : fixed, tip: w.tip };
   }
   return null;

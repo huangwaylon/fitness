@@ -26,7 +26,7 @@ describe('metrics are never deleted', () => {
   it('the record refuses one at run time', () => {
     const db = memSql();
     const core = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A: 'a'.repeat(64), KEY_B: 'b'.repeat(64) }, now: () => Date.parse('2026-11-24T00:00:00Z'), notify: () => {} });
-    expect(core.counts()).toMatchObject({ metrics: 0 });
+    expect(core.dumper.counts()).toMatchObject({ metrics: 0 });
     expect(() => keepMetrics(db.sql).exec('DELETE FROM metrics')).toThrow(/never/);
   });
 });
@@ -54,6 +54,6 @@ describe('fin_log is never deleted or changed', () => {
     expect(core.handle({ key: 'a'.repeat(64), action: 'event', id: 'f1', type: 'fin_e', data }, 0)).toMatchObject({ ok: true });
     const sql = keepMetrics(db.sql);
     for (const q of ['DELETE FROM fin_log', "UPDATE fin_log SET after = '{}'", 'INSERT OR REPLACE INTO fin_log (seq, at, who, type, id, before, after) VALUES (1, 1, 1, 1, 1, 1, 1)', 'DROP TABLE fin_log', 'ALTER TABLE fin_log DROP COLUMN g']) expect(() => sql.exec(q), q).toThrow(/never/);
-    expect(core.counts()).toMatchObject({ fin_log: 1 });
+    expect(core.dumper.counts()).toMatchObject({ fin_log: 1 });
   });
 });

@@ -10,9 +10,14 @@
   /** A bare number (17,090 · 12 · 3.5): plain text, no span. Nothing breaks inside one (UAX #14: digits with , . between),
    *  and an inline-block span would put spaces around it in the accessible name (「全部で 33 個」: shop.spec 全部売る). */
   const BARE = /^[\d,.]+$/;
+  /** A phrase with a closing run in it (「…1つ）。」, 「…算出）。」): kept whole, one inline-block. Its run alone is an
+   *  inline-block a line could start at (「つ / ）。」); a phrase is short (it ends at a particle), so whole it only wraps
+   *  where the <wbr>s are. */
+  const CLOSES = /^[）」』】〕〉》］)\]、。！？!?]/;
+  const whole = (ph: string[]) => ph.some((p, k) => k % 2 === 1 && CLOSES.test(p));
 </script>
 
-<span class="phr">{#each parts as ph, i (i)}{#if i}<wbr />{/if}{#each ph as p, k (k)}{#if k % 2 && !BARE.test(p)}<span class="num">{p}</span>{:else}{p}{/if}{/each}{/each}</span>
+<span class="phr">{#each parts as ph, i (i)}{#if i}<wbr />{/if}{#if whole(ph)}<span class="num">{ph.join('')}</span>{:else}{#each ph as p, k (k)}{#if k % 2 && !BARE.test(p)}<span class="num">{p}</span>{:else}{p}{/if}{/each}{/if}{/each}</span>
 
 <style>
   .phr { word-break: keep-all; }

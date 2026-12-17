@@ -2,15 +2,16 @@
 // USE_HINT): a tap on a toilet, a rocking chair or the lifeguard chair sits my villager on its seat (the lifeguard
 // chair's up its ladder), the rocking chair rocking. WebKit taps, Chromium clicks. `SHOTS=<dir>` writes
 // shot-<name>-<browser>.png.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type V = { state: string; box: [number[], number[]]; at: number[] } | null;
 type T = {
   loading(): number;
+  stats(): { settling: boolean };
   fill(codes: string[], f?: number): number;
   pieces(): { id: string; item: string; x: number; z: number; f: number }[];
   px(x: number, z: number, y?: number): [number, number];
@@ -25,7 +26,8 @@ async function room(page: Page, code: string) {
   await page.goto('tent' + Q);
   await roomUp(page, 'tent');
   expect(await page.evaluate((c) => (window as unknown as { __tent: T }).__tent.fill([c], 0), code)).toBe(1);
-  await page.waitForFunction(() => (window as unknown as { __tent: T }).__tent.loading() === 0);
+  // (its model in and done popping in: till then it is drawn at 0.7-1.1× its size, a tall seat away from where px aims)
+  await page.waitForFunction(() => ((t) => t.loading() === 0 && !t.stats().settling)((window as unknown as { __tent: T }).__tent));
   await expect.poll(() => tent(page, (t) => t.v3('A')), { timeout: 15_000 }).not.toBeNull();
   return (await tent(page, (t) => t.pieces()))[0];
 }

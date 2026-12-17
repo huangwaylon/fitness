@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { StoreCore } from '../../relay/src/store.ts';
 import { LogCore } from '../../relay/src/log.ts';
 import { memSql } from '../../relay/test/sqlite.ts';
-import { KEYS, RELAY } from './relay.ts';
+import { KEYS, RELAY_ORIGIN, fulfillJson } from './relay.ts';
 
 const TEST_RELAY = 'https://island-fund-relay-test.island-fund-relay.workers.dev';
 const SMOKE_KEYS = `${import.meta.dirname}/../../relay/.smoke-keys`;
@@ -25,13 +25,13 @@ test('a forced error reaches the log, scrubbed, with the session, the role and t
   const store = new StoreCore({ sql: db.sql, tx: db.tx, keys, now: () => Date.now(), notify: () => {} });
   const logs = new LogCore({ sql: memSql().sql, tx: (fn) => fn(), keys, now: () => Date.now() });
   const batches: { s: string; key: string; es: { e: string }[] }[] = [];
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addInitScript((key) => {
     localStorage.setItem('island.key', key);
     localStorage.setItem('e2e.render', 'none');
   }, KEY_A);
   await context.routeWebSocket(/\/room/, () => {});
-  await context.route(`${RELAY}/**`, async (route) => {
+  await context.route(`${RELAY_ORIGIN}/**`, async (route) => {
     const req = route.request(), text = req.postData() ?? '';
     const cors = { 'Access-Control-Allow-Origin': '*' };
     if (new URL(req.url()).pathname === '/log') {
@@ -84,16 +84,16 @@ test("a route's crash behind 開けませんでした reaches the log (hooks.cli
   const db = memSql();
   const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: KEYS, now: () => Date.now(), notify: () => {} });
   const batches: { es: { e: string; d?: Record<string, unknown> }[] }[] = [];
-  const context = await browser.newContext({ viewport: { width: 393, height: 659 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 393, height: 659 } });
   await context.addInitScript((key) => {
     localStorage.setItem('island.key', key);
     localStorage.setItem('e2e.render', 'none');
   }, KEYS.KEY_A);
   await context.routeWebSocket(/\/room/, () => {});
-  await context.route(`${RELAY}/**`, (route) => {
+  await context.route(`${RELAY_ORIGIN}/**`, (route) => {
     const req = route.request(), text = req.postData() ?? '', isLog = new URL(req.url()).pathname === '/log';
     if (isLog) batches.push(JSON.parse(text));
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: isLog ? JSON.stringify(logs.ingestText(text)) : store.handleText(text) });
+    return fulfillJson(route, isLog ? JSON.stringify(logs.ingestText(text)) : store.handleText(text));
   });
   const page = await context.newPage();
   await page.goto('?log=on');
@@ -116,7 +116,7 @@ test("the hide's batch goes with keepalive even while a send hangs: that batch a
   const logs = new LogCore({ sql: memSql().sql, tx: (fn) => fn(), keys: KEYS, now: () => Date.now() });
   const db = memSql();
   const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: KEYS, now: () => Date.now(), notify: () => {} });
-  const context = await browser.newContext({ viewport: { width: 393, height: 659 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 393, height: 659 } });
   await context.addInitScript((key) => {
     localStorage.setItem('island.key', key);
     localStorage.setItem('e2e.render', 'none');
@@ -130,7 +130,7 @@ test("the hide's batch goes with keepalive even while a send hangs: that batch a
   }, KEYS.KEY_A);
   await context.routeWebSocket(/\/room/, () => {});
   let hung = 0;
-  await context.route(`${RELAY}/**`, async (route) => {
+  await context.route(`${RELAY_ORIGIN}/**`, async (route) => {
     const req = route.request(), text = req.postData() ?? '';
     const cors = { 'Access-Control-Allow-Origin': '*' };
     if (new URL(req.url()).pathname !== '/log') return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: store.handleText(text) });

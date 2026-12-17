@@ -4,7 +4,7 @@
 // float under, the 「！」); a tap reels it in and the catch plate names it; the rod goes away. Missed, the fish gets
 // away and the float stays out till a tap reels it in. Where the 3D island draws the shadow and the float is where their
 // tap areas are (the DOM's nodes, placed through the same camera): a tap on what's drawn is a tap on it.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { camTo, castIn, float, geo, isOut, loaded3d, pauseNow, tapAt, toTheWater, walking, waterBy, type W3 as World3 } from './island.ts';
 import type { BoxKind } from '../src/lib/components/island/probe.ts';
 import { markShown, overHead, type Mark } from './biteMark.ts';
@@ -43,11 +43,11 @@ const drawnAt = (page: Page, [kind, id]: readonly [BoxKind, string], prefix: str
 const apart = (a: { dom: number[]; model: number[] } | null) => (a ? Math.hypot(a.dom[0] - a.model[0], a.dom[1] - a.model[1]) : Infinity);
 
 for (const [water, q, cam, miss] of [
-  ['sea', '&critter=fish&date=2026-11-04T12:00', null, false],
+  ['sea', `&critter=fish&date=${PINNED_DATE}`, null, false],
   ['river', '&critter=river&date=2026-11-04T21:00', 'oku', false],
   ['pond', '&critter=pond&date=2026-11-04T21:00', 'oku', false],
   // no tap in the bite's window: it gets away, and the 「！」 goes with it
-  ['sea', '&critter=fish&date=2026-11-04T12:00', null, true]
+  ['sea', `&critter=fish&date=${PINNED_DATE}`, null, true]
 ] as const) {
   /** Its shadow: the sea's `fish`, a fresh water's `pond` (one out: the pinned one). */
   const shadow = [water === 'sea' ? 'fish' : 'pond', water] as const;
@@ -164,7 +164,7 @@ for (const water of ['pond', 'river', 'mouth', 'sea'] as const)
     test.slow();
     // a pond put down on the grass in view (the user's island has two, and no painted pond): the shadow comes there
     if (water === 'pond') await page.addInitScript((op) => localStorage.setItem('island-demo.layout', JSON.stringify([op])), POND_OP);
-    await page.goto(`?demo&critter=${water === 'sea' ? 'fish' : water}&date=2026-11-04T12:00`);
+    await page.goto(`?demo&critter=${water === 'sea' ? 'fish' : water}&date=${PINNED_DATE}`);
     await loaded3d(page);
     type S = { x: number; y: number; z: number; hidden: boolean; order: number };
     const shadow = () => page.evaluate((wt) => {
@@ -207,8 +207,8 @@ async function zoomToRest(page: Page, camZ: number, k: number) {
 test('3D fishing: the rod stays in the hand, its tip where the line starts, at every zoom', async ({ page }) => {
   test.setTimeout(60_000);
   // (the page's clock ours, set to its ?date and running till the tip's reads: pauseNow)
-  await page.clock.install({ time: new Date('2026-11-04T12:00:00+09:00') });
-  await page.goto('?demo&critter=fish&date=2026-11-04T12:00');
+  await page.clock.install({ time: new Date(`${PINNED_DATE}:00+09:00`) });
+  await page.goto(`?demo&critter=fish&date=${PINNED_DATE}`);
   await loaded3d(page);
   await expect.poll(() => v3(page, (v) => v.state('mine')), { timeout: 30_000 }).not.toBeNull();
   const fish = () => page.evaluate(() => {
@@ -252,7 +252,7 @@ test('3D fishing: the rod stays in the hand, its tip where the line starts, at e
 
 // A human player fishing (A's いつもの, player3d): the same flow's line-up as a villager's, at sea and in the river
 // (its float near the bank: a player's hand nearer it than a villager's)
-for (const [water, q] of [['sea', '&critter=fish&date=2026-11-04T12:00'], ['river', '&critter=river&date=2026-11-04T21:00']] as const)
+for (const [water, q] of [['sea', `&critter=fish&date=${PINNED_DATE}`], ['river', '&critter=river&date=2026-11-04T21:00']] as const)
 test(`3D fishing as a human player in the ${water}: facing, rod and line in one line, the tip steady`, async ({ page }) => {
   test.setTimeout(60_000);
   // (the page's clock ours, running till the tip's reads: pauseNow)
@@ -299,8 +299,8 @@ test(`3D fishing as a human player in the ${water}: facing, rod and line in one 
 // screen, so a pinch in on my villager or a scroll that took the float past the screen's edge hid the whole line, the
 // rod's tip and most of it still in view. Now it's out for as long as the cast is.
 test('3D fishing: the line stays drawn as a pinch or a scroll takes the float off the screen', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-11-04T12:00:00+09:00') });
-  await page.goto('?demo&critter=fish&date=2026-11-04T12:00');
+  await page.clock.install({ time: new Date(`${PINNED_DATE}:00+09:00`) });
+  await page.goto(`?demo&critter=fish&date=${PINNED_DATE}`);
   await loaded3d(page);
   await castIn(page, 'sea');
   await expect.poll(() => float(page), { timeout: 8000 }).toBe('wait');

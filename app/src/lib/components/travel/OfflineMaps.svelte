@@ -2,8 +2,8 @@
   // 旅行 › 設定's オフライン地図 (docs/travel.md "Offline"): a row per trip with a map, in the list's order, each its
   // area's save (lib/offline/areas.svelte.ts, as the trail's SaveButton): the size, then saving (% and 止める: what's in
   // kept), 保存済み with its date and size (更新 past 30 days), 一部のみ and 消えました with もう一度; a save that can't
-  // start says why for a few seconds; offline, the save is greyed and its line says so. The trash asks first (offline on the trip there is no getting it back), but a
-  // gone area's, which only forgets it. The guides load as the tab opens (their chunks, kept by the worker), the plans a
+  // start says why for a few seconds; offline, the save is greyed and its line says so. The trash deletes at once with 取り消す (the tiles kept till the banner ends); a
+  // gone area's only forgets it. The guides load as the level opens (their chunks, kept by the worker), the plans a
   // frame later, one a frame; an area saved whose guide doesn't load is listed from the registry (its trash only).
   import { onMount } from 'svelte';
   import type { L, Trip, TripId } from '#lib/travel/types.ts';
@@ -12,14 +12,15 @@
   import { TRIP_META } from '#lib/travel/trips/meta.ts';
   import { loadTrip } from '#lib/travel/trips/index.ts';
   import { areas, type Refusal } from '#lib/offline/areas.svelte.ts';
+  import { forgetArea } from '../offline/forget.ts';
   import { mb, planTrip, type Plan } from '#lib/offline/plan.ts';
   import { online } from '#lib/ui-state/online.svelte.ts';
   import { minuteNow } from '#lib/time/clock.ts';
   import Icon from '../ui/Icon.svelte';
   import ProgressBar from '../ui/ProgressBar.svelte';
   import Phrases from '../ui/Phrases.svelte';
-  import Sheet from '../ui/Sheet.svelte';
-  import { pick } from './text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
+  import { localMd } from '#lib/i18n/format.ts';
   import { sortTrips } from './when.ts';
 
   const order = (() => {
@@ -31,13 +32,11 @@
   let loaded = $state(false);
   const rows = $derived(order.flatMap((m) => {
     const id = `trip-${m.id}`, plan = plans[m.id];
-    return plan || (plan === undefined && loaded && areas.list[id]) ? [{ id, name: m.title, plan: plan ?? null }] : [];
+    return plan || (plan === undefined && loaded && areas.list[id] && !areas.held[id]) ? [{ id, name: m.title, plan: plan ?? null }] : [];
   }));
 
   let why = $state<{ id: string; r: Refusal } | null>(null);
   let whyTimer: ReturnType<typeof setTimeout> | undefined;
-  let asking = $state<{ id: string; name: L } | null>(null);
-  let askOpen = $state(false);
 
   async function save(plan: Plan, name: L) {
     const r = await areas.save(plan, name);
@@ -46,13 +45,6 @@
     clearTimeout(whyTimer);
     whyTimer = setTimeout(() => (why = null), 4000);
   }
-  function del(id: string, name: L) {
-    if (areas.state(id).k === 'gone') return void areas.remove(id);
-    asking = { id, name };
-    askOpen = true;
-  }
-  /** 保存済み's date (the phone's), as the app's m/d. */
-  const day = (at: number) => `${new Date(at).getMonth() + 1}/${new Date(at).getDate()}`;
 
   onMount(() => {
     void areas.refresh();
@@ -89,7 +81,7 @@
             {:else if st.k === 'saving'}
               <span class="dt prog"><ProgressBar value={pct} max={100} h={6} label={t('offline.saving', { pct })} /><span class="pct">{pct}%</span></span>
             {:else}
-              <span class="dt">{st.k === 'saved' ? t('travel.offline.saved', { date: day(st.at), mb: mb(st.bytes) })
+              <span class="dt">{st.k === 'saved' ? t('travel.offline.saved', { date: localMd(st.at), mb: mb(st.bytes) })
                 : st.k === 'partial' ? t('travel.offline.partial', { mb: mb(st.bytes) })
                 : st.k === 'gone' ? t('travel.offline.gone')
                 : r.plan ? t('travel.offline.size', { mb: mb(r.plan.bytes) }) : ''}</span>
@@ -106,7 +98,7 @@
             {/if}
             {#if st.k === 'saved' || st.k === 'partial' || st.k === 'gone'}
               <button type="button" class="btn paper small del" data-offline-act="delete" data-sfx="tick" aria-label={t('offline.deleteAria', { name: pick(r.name, i18n.locale) })}
-                onclick={() => del(r.id, r.name)}><Icon name="trash" size={20} stroke={2.4} /></button>
+                onclick={() => forgetArea(r.id, r.name)}><Icon name="trash" size={20} stroke={2.4} /></button>
             {/if}
           </div>
         </div>
@@ -116,10 +108,6 @@
   </section>
 {/if}
 
-<Sheet name="travel.offline.delete" bind:open={askOpen} title={asking ? t('travel.offline.deleteTitle', { name: pick(asking.name, i18n.locale) }) : ''}
-  confirm={{ verb: t('travel.offline.delete'), danger: true, focusNo: true, sfx: 'tick', onyes: () => ((askOpen = false), asking && void areas.remove(asking.id)) }}>
-  <p class="note"><Phrases text={t('travel.offline.deleteNote')} /></p>
-</Sheet>
 
 <style>
   .sec { display: grid; gap: 8px; }
@@ -133,5 +121,4 @@
   .acts { display: flex; gap: 6px; flex: none; margin-left: auto; }
   .del { width: var(--hit); padding: 0; justify-content: center; }
   .sub { margin: 0 4px; font: 700 var(--fs-s)/1.45 var(--font-ui); color: var(--text-soft); }
-  .note { margin: 0; }
 </style>

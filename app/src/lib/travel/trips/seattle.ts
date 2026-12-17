@@ -1,5 +1,5 @@
-// The seattle guide (docs/travel.md "Content"), ported from the old travel-plans site (its page, map tables and OSRM
-// legs) and edited here since. Private values are {p:key} tokens (the trip note on the relay).
+// The seattle guide (docs/travel.md "Content"): its page, map tables and OSRM
+// legs. Private values are {p:key} tokens (the trip note on the relay).
 import type { Trip } from '../types.ts';
 
 export const seattle: Trip = {
@@ -70,7 +70,7 @@ export const seattle: Trip = {
         time: { en: "3 h 17 min" },
         pass: { en: "NW Forest Pass or day-use fee" },
         where: { en: "Granite Falls, WA" },
-        gpx: "https://huangwaylon.github.io/hiking-trails/#/trail/lake-22"
+        trail: "lake-22"
       }
     },
     {
@@ -152,7 +152,7 @@ export const seattle: Trip = {
         time: { en: "3 h 40 min" },
         pass: { en: "NW Forest Pass or day-use fee" },
         where: { en: "Snoqualmie Pass, WA" },
-        gpx: "https://huangwaylon.github.io/hiking-trails/#/trail/snow-lake"
+        trail: "snow-lake"
       }
     },
     {
@@ -193,7 +193,7 @@ export const seattle: Trip = {
         time: { en: "~3 h 30 min" },
         pass: { en: "Mount Rainier NP entrance fee" },
         where: { en: "Paradise, Mt. Rainier NP" },
-        gpx: "https://huangwaylon.github.io/hiking-trails/#/trail/skyline-loop"
+        trail: "skyline-loop"
       }
     },
     {
@@ -250,7 +250,7 @@ export const seattle: Trip = {
         time: { en: "10–13 h" },
         pass: { en: "Overnight permit (lottery)" },
         where: { en: "Leavenworth, WA" },
-        gpx: "https://huangwaylon.github.io/hiking-trails/#/trail/enchantments"
+        trail: "enchantments"
       }
     },
     {
@@ -299,7 +299,7 @@ export const seattle: Trip = {
         time: { en: "5 h 10 min" },
         pass: { en: "NW Forest Pass" },
         where: { en: "Gold Bar, WA" },
-        gpx: "https://huangwaylon.github.io/hiking-trails/#/trail/bridal-veil"
+        trail: "bridal-veil"
       }
     },
     {
@@ -329,7 +329,7 @@ export const seattle: Trip = {
         time: { en: "~3 h 30 min" },
         pass: { en: "NW Forest Pass" },
         where: { en: "Granite Falls, WA" },
-        gpx: "https://huangwaylon.github.io/hiking-trails/#/trail/mount-pilchuck"
+        trail: "mount-pilchuck"
       }
     },
     {
@@ -375,7 +375,7 @@ export const seattle: Trip = {
         time: { en: "3 h 16 min" },
         pass: { en: "NW Forest Pass or parking fee" },
         where: { en: "Leavenworth, WA" },
-        gpx: "https://huangwaylon.github.io/hiking-trails/#/trail/lake-valhalla"
+        trail: "lake-valhalla"
       }
     },
     {
@@ -424,7 +424,7 @@ export const seattle: Trip = {
         time: { en: "1 h 42 min" },
         pass: { en: "NW Forest Pass" },
         where: { en: "Snoqualmie Pass, WA" },
-        gpx: "https://huangwaylon.github.io/hiking-trails/#/trail/talapus-lake"
+        trail: "talapus-lake"
       }
     },
     {

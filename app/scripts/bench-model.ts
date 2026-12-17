@@ -1,4 +1,4 @@
-// Usage: npm run bench   (plain Node ≥ 24, no build step)
+// Usage: [BENCH_YEARS=5] npm run bench   (plain Node ≥ 24, no build step)
 // Times the compute-on-read model on (1) the golden 10-week rows and (2) realistic synthetic rows (scripts/bench-rows.ts:
 // both people, hourly syncs) at year 1 and year 3, raw and after `compactRows` (what the client caches), then (3) the
 // app's own paths at year 3: a poll, the minute tick, the IndexedDB write and the cold start from the cache; each also
@@ -52,16 +52,18 @@ const count = (r: SnapshotRows) => r.metrics.length + r.events.length;
 const mb = (r: SnapshotRows) => (Buffer.byteLength(JSON.stringify(r)) / 1e6).toFixed(2);
 const midweek = (days: number) => Date.parse(jst(addDays(FIRST_DAY, days - 4), '12:00'));
 
-const year3 = syntheticRows(3 * 364);
-const food3 = foodRows(3 * 364);
+// BENCH_YEARS=5: a longer record (the acceptance is year 3).
+const Y = Number(process.env.BENCH_YEARS ?? 3), D = Y * 364;
+const year3 = syntheticRows(D);
+const food3 = foodRows(D);
 const cases: [string, SnapshotRows, number][] = [
   ['golden rows, end of the timeline', golden as unknown as SnapshotRows, Date.parse('2027-01-12T15:00:00Z')]
 ];
-for (const [label, days] of [['year 1', 364], ['year 3', 3 * 364]] as const) {
+for (const [label, days] of [['year 1', 364], [`year ${Y}`, D]] as const) {
   const now = midweek(days);
-  const raw = days === 3 * 364 ? year3 : syntheticRows(days);
+  const raw = days === D ? year3 : syntheticRows(days);
   const small = compactRows(raw, now);
-  const food = days === 3 * 364 ? food3 : foodRows(days);
+  const food = days === D ? food3 : foodRows(days);
   cases.push([`${label}, hourly syncs, raw`, raw, now], [`${label}, hourly syncs, compacted`, small, now]);
   cases.push([`${label}, compacted, with food`, compactRows(withEvents(raw, food), now), now]);
 }
@@ -84,15 +86,15 @@ for (const [name, rows, now] of cases) {
     time(label, (i) => fn(states[i]));
   }
 }
-console.log('compactRows on year 3:');
-time('compactRows', () => compactRows(year3, midweek(3 * 364)));
+console.log(`compactRows on year ${Y}:`);
+time('compactRows', () => compactRows(year3, midweek(D)));
 
 // The app's paths at year 3, with a rev (as live): what a poll, the minute tick and a cold start cost; without and with food.
-const now3 = midweek(3 * 364);
+const now3 = midweek(D);
 const iso = (t: number) => new Date(t).toISOString();
 const today3 = new Date(now3 + 9 * 3600_000).toISOString().slice(0, 10);
 async function appPaths(label: string, rows: SnapshotRows): Promise<void> {
-  console.log(`app paths, year 3, ${label} (the cache as the client keeps it):`);
+  console.log(`app paths, year ${Y}, ${label} (the cache as the client keeps it):`);
   const first = () => applySnapshot(null, { me: 'A', now: iso(now3), rev: 'bench', rows }, now3);
   time('first fetch → cache', first);
   const cache = first();
@@ -154,7 +156,7 @@ await appPaths('with food', withEvents(year3, food3));
 // 体's pace at year 3: both people weighing in each morning (with the scale's lean mass), a goal each, the meal log; a
 // fresh State per call (the sheet after a poll), both people's pace and 体重's line.
 {
-  const days = 3 * 364, metrics: MetricRow[] = [...year3.metrics];
+  const days = D, metrics: MetricRow[] = [...year3.metrics];
   for (let i = 0; i < days; i++) {
     const d = addDays(FIRST_DAY, i);
     for (const [p, kg] of [['A', 74 - i / 300], ['B', 58 - i / 500]] as const) {
@@ -163,7 +165,7 @@ await appPaths('with food', withEvents(year3, food3));
   }
   const goals: EventRow[] = (['A', 'B'] as const).map((p, i) => [jst(FIRST_DAY, '21:00'), p, `bench-goal-${i}`, 'pref', JSON.stringify({ key: 'goalWeight', value: p === 'A' ? 66 : 54 })]);
   const rows = withEvents({ ...year3, metrics }, [...goals, ...food3].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
-  console.log(`pace, year 3: ${count(rows)} rows`);
+  console.log(`pace, year ${Y}: ${count(rows)} rows`);
   const states = Array.from({ length: RUNS + 1 }, () => reduce(rows));
   time('paceOf + weightLine ×2', (i) => (['A', 'B'] as const).map((p) => [paceOf(states[i], p, now3), weightLine(states[i], p, now3)]));
 }

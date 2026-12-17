@@ -1,8 +1,7 @@
 <script lang="ts">
-  // English Study's progress block (docs/english.md "Progress"), one component so it can change alone: this week's
-  // three dots (k/3日, then 「今週の3日、達成」; before the first day ever 「週3日見たら達成」 says what they mean), Monday's 「新しい週だよ」, the run of 3-day weeks or their count, the
-  // clips finished (a link: これまでの記録), this week's minutes (information only), the partner's line and
-  // 「今週はふたりとも達成」. Never a 0日, a break or a miss.
+  // English Study's progress block (docs/english.md "Progress"): this week's three dots, the run of 3-day weeks, the
+  // clips finished (a link: これまでの記録), this week's minutes, the partner's line and 「今週はふたりとも達成」. Never a
+  // 0日, a break or a miss.
   import type { WeekView } from '../progress.ts';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import { WEEK_TARGET } from '../progress.ts';

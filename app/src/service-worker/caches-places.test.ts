@@ -1,8 +1,11 @@
-// 保存した場所's photos in the service worker (Google's lh3 links: caches.ts isPlacePic, placePicFetch): kept on view in
+// 保存した場所's photos in the service worker (Google's lh3 links: paths.ts isPlacePic, placePicFetch): kept on view in
 // a store of their own (blobCache placePic), bounded on their own, offline with none kept a quiet 504.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { foodImgEvict, foodImgFetch, isPlacePic, PLACE_PIC_CAP_BYTES, PLACE_PIC_CAP_N, placePicEvict, placePicFetch, type RoomIndex } from './caches.ts';
+import { foodImgEvict, PLACE_PIC_CAP_BYTES, PLACE_PIC_CAP_N, placePicEvict, type RoomIndex } from './evict.ts';
+import { foodImgFetch } from './food.ts';
+import { isPlacePic } from './paths.ts';
+import { placePicFetch } from './fetches.ts';
 import { blobCache, configureFiles, STORES } from './blobCache.ts';
 import { boundedCache } from './bounded.ts';
 
@@ -64,19 +67,15 @@ describe("the place photos' store is their own (blobCache placePic): browsing ca
     const picUsed = boundedCache(async () => pics, 'https://x.example/__place-pic-index', (i, n) => placePicEvict(i, n), opts);
     const foodUsed = boundedCache(async () => food, 'https://x.example/__food-img-index', (i, n) => foodImgEvict(i, n), opts);
     await foodImgFetch(new Request(FOOD), food, async () => new Response('food'), (p) => void p, undefined, (u, n) => void foodUsed(u, n));
-    await new Promise((r) => setTimeout(r, 5));
     await foodUsed.pending();
     for (let i = 0; i < 350; i++) {
       const bg: Promise<unknown>[] = [];
       await placePicFetch(new Request(`${PIC}${i}`), pics, async () => new Response('jpeg'), (p) => bg.push(p), (u, n) => void picUsed(u, n));
       await Promise.all(bg);
     }
-    // (EVICT_MAX a write: tidy till settled)
-    for (let k = 0; k < 4; k++) {
-      await picUsed(`${PIC}349`);
-      await new Promise((r) => setTimeout(r, 5));
-      await picUsed.pending();
-    }
+    // (one more use: a write after every photo's, then every write settled, a running one included)
+    await picUsed(`${PIC}349`);
+    await picUsed.pending();
     const kept = (await pics.keys()).map((k) => k.url).filter((u) => !u.endsWith('-index'));
     expect(kept.length).toBe(300);
     expect(kept).not.toContain(`${PIC}0`);
@@ -87,5 +86,15 @@ describe("the place photos' store is their own (blobCache placePic): browsing ca
   it("offline, ごはん's sheet missing: a quiet 504 too", async () => {
     const off = async () => Promise.reject(new TypeError('Load failed'));
     expect((await foodImgFetch(new Request(FOOD), blobCache('foodImg'), off, () => {})).status).toBe(504);
+  });
+
+  it('kept as it came: its status and its own headers, never re-wrapped (review X9-02)', async () => {
+    const m = new Map<string, Response>();
+    const cache = { match: async (u: string) => m.get(u)?.clone(), put: async (u: string, r: Response) => void m.set(u, r) };
+    const bg: Promise<unknown>[] = [];
+    await placePicFetch(new Request(PIC), cache as never, async () => new Response('x', { status: 203, headers: { 'x-island-a': '1' } }), (p) => void bg.push(p));
+    await Promise.all(bg);
+    const kept = m.get(PIC)!;
+    expect([kept.status, kept.headers.get('x-island-a'), kept.headers.get('content-type')]).toEqual([203, '1', 'text/plain;charset=UTF-8']);
   });
 });

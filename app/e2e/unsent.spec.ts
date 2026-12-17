@@ -4,7 +4,7 @@
 import { expect, test } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN, fulfillJson } from './relay.ts';
 
 const up = (page: import('@playwright/test').Page) => page.waitForFunction(() => !!(window as unknown as { __world?: unknown }).__world, null, { timeout: 30_000 });
 
@@ -15,8 +15,8 @@ test('a write set aside shows on the island and in 設定; a tap sends it', asyn
     if (sessionStorage.getItem('e2e.seeded')) return;
     sessionStorage.setItem('e2e.seeded', '1');
     const t = Date.now() - 10 * 60_000;
-    // (already sent again by itself today, `autoDay`: it waits for the tap; else the record up sends it at once)
-    localStorage.setItem('island.queue', JSON.stringify([{ id: 'e2e-parked-1', type: 'pref', data: { key: 'villagerName', value: 'まち' }, queuedAt: t, tries: 30, nextAt: t, parked: true, autoDay: new Date().toDateString() }]));
+    // (already sent again by itself today, `autoDay`, the Tokyo day: it waits for the tap; else the record up sends it at once)
+    localStorage.setItem('island.queue', JSON.stringify([{ id: 'e2e-parked-1', type: 'pref', data: { key: 'villagerName', value: 'まち' }, queuedAt: t, tries: 30, nextAt: t, parked: true, autoDay: new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10) }]));
   });
   await page.goto('?x=1');
   await up(page);
@@ -56,11 +56,11 @@ test('one write the relay keeps failing whole is set aside; the writes around it
   // a batch holding it fails whole, as when its write throws past the record's own catch (registered after the record:
   // tried first, the rest fall through to it)
   let failed = 0;
-  await context.route(`${RELAY}/**`, (route) => {
+  await context.route(`${RELAY_ORIGIN}/**`, (route) => {
     const text = route.request().postData() ?? '';
     if (!text.includes('e2e-poison')) return route.fallback();
     failed++;
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"ok":false,"error":"unavailable"}' });
+    return fulfillJson(route, '{"ok":false,"error":"unavailable"}');
   });
   await page.addInitScript(() => {
     if (sessionStorage.getItem('e2e.seeded')) return;
@@ -85,11 +85,11 @@ test('the record down whole (events and whoami unavailable: 2026-11-25) parks no
   const rec = newRecord();
   await rec.pair(context, 'A');
   let down = true, tried = 0;
-  await context.route(`${RELAY}/**`, (route) => {
+  await context.route(`${RELAY_ORIGIN}/**`, (route) => {
     const text = route.request().postData() ?? '';
     if (!down || !/"action":"(events|whoami)"/.test(text)) return route.fallback();
     if (text.includes('"action":"events"')) tried++;
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"ok":false,"error":"unavailable"}' });
+    return fulfillJson(route, '{"ok":false,"error":"unavailable"}');
   });
   await page.addInitScript(() => {
     if (sessionStorage.getItem('e2e.seeded')) return;

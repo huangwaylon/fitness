@@ -7,9 +7,10 @@ name: Docs check
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'README.md', 'app/content/listen/README.md', '.github/**', '*/wrangler.toml', 'its/worker/wrangler.toml']
+    # (and the code outside app/ whose citations of the docs docs-check reads)
+    paths: &paths ['docs/**', 'README.md', '.github/**', 'relay/**', 'gym/**', 'its/**', 'food-data/scripts/**']
   pull_request:
-    paths: ['docs/**', 'README.md', 'app/content/listen/README.md', '.github/**', '*/wrangler.toml', 'its/worker/wrangler.toml']
+    paths: *paths
 
 permissions:
   contents: read
@@ -34,7 +35,7 @@ jobs:
             .github
             its/worker
             gym
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - run: node scripts/docs-check.ts

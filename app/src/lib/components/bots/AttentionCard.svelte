@@ -3,8 +3,7 @@
   // (under ジム's and 保養所's head: what a person must do, in ink), the bot's own rows (`children`: 保養所's holds),
   // the steps or other reasons, a line each, and the links that help (the PR: 44px paper buttons, side by side): a
   // plain card with the verdict's colour as a 4px left edge (one filled warn surface a page at most), its lines in
-  // phrases. A live region (role
-  // status). `attr`: the page's data-* prefix (data-kalori-alert, data-kalori-reason).
+  // phrases (role status). `attr`: the page's data-* prefix (data-kalori-alert, data-kalori-reason).
   import type { Snippet } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { scoped } from '#lib/i18n/index.ts';

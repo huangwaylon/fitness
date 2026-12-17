@@ -10,7 +10,8 @@ const h = vi.hoisted(() => ({
   calls: { gym: 0, its: 0, jobs: 0 } as Record<string, number>
 }));
 
-vi.mock('#lib/sync/storage.ts', () => ({
+vi.mock('#lib/sync/storage.ts', async (orig) => ({
+  readJson: (await orig<typeof import('#lib/sync/storage.ts')>()).readJson,
   getStoredMe: () => h.me,
   localKV: () => ({ getItem: (k: string) => h.store.get(k) ?? null, setItem: (k: string, v: string) => void h.store.set(k, v) })
 }));

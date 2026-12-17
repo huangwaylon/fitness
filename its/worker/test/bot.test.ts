@@ -204,11 +204,11 @@ describe('reports', () => {
     let before = rows();
     vi.setSystemTime(NOW + SEEN_REFRESH_MS - 1);
     await bot.report(report({ seen: ['A'] }));
-    expect(rows() - before).toBe(3);   // runner + lease, and the day's counts (a day on: DAY_SAVE_MS)
+    expect(rows() - before).toBe(1);   // the heartbeat (runner, lease, the day's counts: one key, BEAT)
     before = rows();
     vi.setSystemTime(NOW + SEEN_REFRESH_MS);
     await bot.report(report({ seen: ['A'] }));
-    expect(rows() - before).toBe(3);   // + seen
+    expect(rows() - before).toBe(2);   // + seen
     expect(state.kv.get('seen')).toEqual({ A: NOW + SEEN_REFRESH_MS });
   });
 
@@ -289,20 +289,20 @@ describe('the reads counted (a retried report’s count once)', () => {
     await bot.report(report({ scansLog: [scan(NOW - 1000), scan(NOW)] }));
     await bot.report(report({ runId: 'stray-1', scansLog: [scan(NOW)] }));   // without the lease: its reads still count
     expect(await n()).toBe(3);
-    expect(state.kv.get('scanned')).toEqual([[RUN, NOW], ['stray-1', NOW]]);
+    expect((state.kv.get('beat') as { scanned: unknown }).scanned).toEqual([[RUN, NOW], ['stray-1', NOW]]);
     expect(state.kv.has('scans')).toBe(false);
   });
 
   it('remembers the newest ACKS_KEPT runs; a report without new reads writes nothing for them', async () => {
     for (let i = 0; i <= ACKS_KEPT; i++) await bot.report(report({ runId: `run-${i}`, scansLog: [scan(NOW + i)] }));
-    const kept = state.kv.get('scanned') as [string, number][];
+    const kept = (state.kv.get('beat') as { scanned: unknown }).scanned as [string, number][];
     expect(kept).toHaveLength(ACKS_KEPT);
     expect(kept[0][0]).toBe('run-1');
     await bot.report(report({ scansLog: [scan(NOW)] }));
     const rows = state.count.rows;
     await bot.report(report());
     await bot.report(report({ scansLog: [scan(NOW - 1000)] }));   // older than the run's newest: a retry's
-    expect(state.count.rows - rows).toBe(4);   // runner + lease, twice
+    expect(state.count.rows - rows).toBe(2);   // the heartbeat's one key, twice
   });
 
   it('never shows the scans in the runner’s last report', async () => {
@@ -344,7 +344,7 @@ describe('recent minutes (the strip, aggregated: every read of the hour, however
     expect(all.every((m) => m.n === 8)).toBe(true);
     expect(all.at(-1)!.minute).toBe(M0 + 119 * MIN);
     expect(all.reduce((n, m) => n + m.n, 0)).toBe(480);
-    expect((state.kv.get('minutes') as unknown[]).length).toBeLessThanOrEqual(RECENT_MINUTES + 1);
+    expect(((state.kv.get('beat') as { minutes: unknown[] }).minutes).length).toBeLessThanOrEqual(RECENT_MINUTES + 1);
     expect(JSON.stringify(all).length).toBeLessThan(5000);
     // read later: aged out on read, nothing written
     vi.setSystemTime(M0 + 180 * MIN);
@@ -428,13 +428,48 @@ describe('storage', () => {
     await b2.config(RUN);
     expect(s2.count).toEqual({ gets: 1, puts: 0, rows: 0 });
     await b2.claim({ runId: RUN, host: 'actions' });
-    expect(s2.count).toMatchObject({ puts: 1, rows: 1 });
-    await b2.report(report());                                   // runner + lease
-    expect(s2.count).toMatchObject({ puts: 2, rows: 3 });
+    expect(s2.count).toMatchObject({ puts: 1, rows: 1 });         // the heartbeat's key (BEAT: the lease in it)
+    await b2.report(report());                                   // the heartbeat (runner, lease, the day's counts)
+    expect(s2.count).toMatchObject({ puts: 2, rows: 2 });
     await b2.report(report({ events: [ev(1)], seen: ['X'] }));   // + events, acks, seen
-    expect(s2.count).toMatchObject({ puts: 3, rows: 8 });
-    await b2.report(report({ events: [ev(1)], seen: ['X'] }));   // nothing new: runner + lease only
-    expect(s2.count).toMatchObject({ puts: 4, rows: 10 });
+    expect(s2.count).toMatchObject({ puts: 3, rows: 6 });
+    await b2.report(report({ events: [ev(1)], seen: ['X'] }));   // nothing new: the heartbeat alone
+    expect(s2.count).toMatchObject({ puts: 4, rows: 7 });
+  });
+
+  it('a report is one row written, its object let go between reports too (each a new instance: the record read anew), and no alarm write while one due sooner stands (T1-14)', async () => {
+    await bot.claim({ runId: RUN, host: 'actions' });
+    let st = state, b = bot;
+    const rows0 = st.count.rows, alarms0 = st.alarms.length;
+    for (let i = 1; i <= 10; i++) {
+      vi.setSystemTime(NOW + i * 30_000);
+      // (production: the object let go after each report; a new one loads the record)
+      st = fakeState(st.kv);
+      st.alarms.push(...state.alarms);
+      b = await start(st);
+      await b.report(report({ scansLog: [{ t: NOW + i * 30_000, ok: true, ms: 800, avail: 0 }] }));
+      expect(st.count.rows, `report ${i}`).toBe(1);
+    }
+    expect(state.count.rows - rows0).toBe(0);
+    // the status as the last report said it, the lease its renewal
+    expect((await b.status()).runner?.lastSeen).toBe(NOW + 10 * 30_000);
+    expect(b.rec.lease?.until).toBe(NOW + 10 * 30_000 + LEASE_SEC * 1000);
+    expect(state.alarms.length).toBe(alarms0);
+  });
+
+  it('an eviction: the lease stored is the last renewal\'s, so a second runner\'s claim is refused; the holder\'s report renews it', async () => {
+    await bot.claim({ runId: RUN, host: 'actions' });
+    for (let i = 1; i <= 7; i++) {
+      vi.setSystemTime(NOW + i * 30_000);
+      await bot.report(report());
+    }
+    const stored = (state.kv.get('beat') as { lease: { until: number } }).lease;
+    expect(stored.until).toBe(NOW + 7 * 30_000 + LEASE_SEC * 1000);
+    const again = await start(fakeState(new Map(state.kv)));
+    vi.setSystemTime(NOW + 7 * 30_000 + 1000);
+    expect(await again.claim({ runId: 'other-1', host: 'actions' })).toMatchObject({ ok: false, lease: { holder: RUN } });
+    await again.report(report());
+    expect(again.rec.lease).toMatchObject({ holder: RUN, until: NOW + 7 * 30_000 + 1000 + LEASE_SEC * 1000 });
   });
 
   it('keeps everything across an eviction', async () => {

@@ -13,13 +13,13 @@
   import { addDays, localDateAt } from '#lib/time/dates.ts';
   import { t } from '#lib/i18n/index.ts';
   import Phrases from '../ui/Phrases.svelte';
-  import RangeNav from '../health/RangeNav.svelte';
-  import RangeLabel from '../health/RangeLabel.svelte';
-  import Pick from '../health/Pick.svelte';
-  import BarCard from '../health/BarCard.svelte';
+  import RangeNav from '../chart/RangeNav.svelte';
+  import RangeLabel from '../chart/RangeLabel.svelte';
+  import Pick from '../chart/Pick.svelte';
+  import BarCard from '../chart/BarCard.svelte';
   import FoodAverage from './FoodAverage.svelte';
   import { goalName, kcalWarn, saveGoal } from '../health/goals.ts';
-  import { RangePager } from '../health/pager.svelte.ts';
+  import { RangePager } from '../chart/pager.svelte.ts';
 
   let { who, name, period, onperiod }: { who: Who; name: string; period: Period; onperiod: (p: Period) => void } = $props();
 

@@ -43,7 +43,7 @@ export function sheetTap(): void {
 
 /** The content's readiness from the changes inside the sheet (times, ascending) and the opening's end (`done`): the
  *  last change before QUIET_MS of none at or after `done` (`content`, `from` if none), and the last change after that
- *  quiet (`late`, -1 if none). Pure. */
+ *  quiet (`late`, -1 if none). Pure. @internal (exported for the tests) */
 export function readiness(changes: readonly number[], from: number, done: number): { content: number; late: number } {
   let content = from, i = 0;
   for (; i < changes.length; i++) {
@@ -53,7 +53,7 @@ export function readiness(changes: readonly number[], from: number, done: number
   return { content, late: i < changes.length ? changes[changes.length - 1] : -1 };
 }
 
-/** A changed node as a log token: its tag and its first own class (`span.av`), never its text. */
+/** A changed node as a log token: its tag and its first own class (`span.av`), never its text. @internal (exported for the tests) */
 export function nodeToken(el: Element | null | undefined): string | undefined {
   if (!el) return undefined;
   const cls = [...el.classList].find((c) => !c.startsWith('svelte-'));

@@ -5,6 +5,9 @@
 // self-light (emissive times white) the same. Not for what reads its map's presence as "loaded" (cards.ts).
 import { Color, DataTexture, MeshLambertMaterial, SRGBColorSpace, type MeshBasicMaterial, type MeshStandardMaterial, type Side, type Texture } from 'three';
 
+/** NH's models' self-light by day (look.ts TOD day's `lift`): lit a little by their own colour. */
+export const NH_LIFT = 0.32;
+
 export const WHITE = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 WHITE.colorSpace = SRGBColorSpace;
 WHITE.name = 'white';

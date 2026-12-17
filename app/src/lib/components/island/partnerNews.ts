@@ -6,6 +6,7 @@ import { loadNames } from './catchLine.ts';
 import { t } from '#lib/i18n/index.ts';
 import { week } from '#lib/store/week.svelte.ts';
 import type { Who } from '#lib/types.ts';
+import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 
 /** How the partner got it: the caption's verb. */
 type PartnerVerb = 'caught' | 'fished' | 'dived' | 'picked' | 'dug' | 'got' | 'beat';
@@ -36,7 +37,7 @@ async function partnerCaption(n: Pick<PartnerNews, 'verb' | 'name' | 'who'>): Pr
   await loadNames().catch(() => {});
   const v = week.view;
   const w = n.who ?? v?.partner;
-  const who = !v || !w ? '' : w === 'G' ? v.guest.villagerName : v.people[w].villagerName;
+  const who = v && w ? villagerNameOf(v, w) : '';
   const name = /^[a-z]+\.[\w.-]+$/.test(n.name) ? t(n.name) : n.name;
   return t(`world.partner.${n.verb}`, { who, name });
 }

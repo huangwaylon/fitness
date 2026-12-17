@@ -9,7 +9,7 @@ import type { Layout } from './model.ts';
 import type { PackRef } from '#lib/packStore.ts';
 import { once } from '#lib/once.ts';
 
-/** A seat's or a bed's shape in its model's frame (villager3d/seats3d.ts Shape: the room's, seats3d.json tent). */
+/** A seat's or a bed's shape in its model's frame (villager3d/seats3d.ts Shape: the room's, tent/seats-own.json). */
 type Seat = { k: 's'; y: number; x: number[]; z0: number; z1: number; back: number; sway?: 1; yaw?: number } | { k: 'l'; y: number; a: 'x' | 'z'; head: -1 | 1; s: [number, number]; c: number[]; py: number; sway?: 1 }
   // (used in place, seats3d.ts Use: a string here, layout/ reaches nothing of components/)
   | { k: 'u'; use: string; x: number; y: number; z: number; yaw: number; fx: number; fz: number; top?: number; rim?: number; upright?: 1; grip?: number };

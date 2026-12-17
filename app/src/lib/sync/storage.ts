@@ -42,9 +42,6 @@ export const LIVE = {
   wishes: 'island.wishes',
   /** `{ day, watered }`: yesterday's watered flowers (world.ts FLOWERS ids), both people's (store/world.svelte.ts: today's hybrids). */
   worldPrev: 'island.worldPrev',
-  /** `[entry…]`: the island's decorations, each item's winning op (store/decor.svelte.ts: the layout before the sheet
-   *  answers, and what the relay brought since). */
-  decor: 'island.decor',
   /** `[entry…]`: the tent's room, each piece's (and the wallpaper's and the floor's) winning op (store/tent.svelte.ts). */
   tent: 'island.tent',
   /** `[entry…]`: the island's layout, each id's winning op (store/layout.svelte.ts: objects, terrain chunks, a reset,
@@ -63,9 +60,15 @@ export const LIVE = {
   /** `{ v, s, build, os, ring, pending, day }`: the phone's log (sync/log.ts): its events not yet sent, the batches the
    *  relay hasn't acked, today's count. Dropped first when storage is full. */
   log: 'island.log',
+  /** `{ me, pending }` under `island.calMe.<id>`: a カレンダー's last name picked on this phone and its marks not sent
+   *  (lib/calendar/sync.svelte.ts calStore). */
+  calMe: 'island.calMe',
   /** `1`: お金's /money page was let go here (この端末を外す in a browser tab, which shares this storage with the island:
    *  components/finance/standalone.svelte.ts) — it asks for a code again, the island's key left as it was. */
-  moneyOff: 'island.moneyOff'
+  moneyOff: 'island.moneyOff',
+  /** localStorage: ジム's settings as the bot last answered (components/bots/gymActs.svelte.ts), shown at once on its next
+   *  open; dropped with them. */
+  gymConfig: 'island.gymConfig'
 } as const;
 
 export const DEMO = {
@@ -89,23 +92,38 @@ export const DEMO = {
   world: 'island-demo.world',
   /** localStorage `island-demo.counted.<A|B>`: the claims each player's tab counted today (store/actions.ts). */
   counted: 'island-demo.counted',
-  /** localStorage: the demo's decorations (store/decor.svelte.ts), both players' tabs' (kept for good, as the sheet). */
-  decor: 'island-demo.decor',
   /** localStorage: the demo's tent (store/tent.svelte.ts), both players' tabs' (kept for good, as the sheet). */
   tent: 'island-demo.tent',
   /** localStorage: the demo's layout (store/layout.svelte.ts), both players' tabs'. */
   layout: 'island-demo.layout',
   /** localStorage: the demo's board seen marks (components/board/posts.svelte.ts), by player. */
-  boardSeen: 'island-demo.boardSeen'
+  boardSeen: 'island-demo.boardSeen',
+  /** localStorage: the demo's 畑 pick (DEVICE.farmSeed's). */
+  farmSeed: 'island-demo.farm.seed'
 } as const;
 
 /** This phone's own preferences (not data, never synced; shared by the live app and the demo). */
 export const DEVICE = {
   /** localStorage: `{ music, sfx, volume }` (lib/sound/settings.ts; all off by default). */
   sound: 'island.sound',
+  /** localStorage: `{c, src}`, the crop this phone plants next (store/farm.svelte.ts). The one key outside `island.`:
+   *  kept as it shipped (a rename would need a one-time move, for a pick). */
+  farmSeed: 'farm.seed',
   /** localStorage: the language last shown (`ja` / `en`), so an English launch loads its strings before the first paint
    *  (the `locale` pref stays the truth). */
   locale: 'island.locale',
+  /** localStorage: `ja` / `en`: お金's own language on this device (its 設定 → 言語; moneyLocale), apart from the island's:
+   *  the island's sheet and the /money app share it where they share storage. */
+  moneyLocale: 'island.money.locale',
+  /** localStorage, raw: お金's colour (`indigo`…: finance/accent.svelte.ts), read by both its views. */
+  moneyAccent: 'island.money.accent',
+  /** localStorage, raw: `paid` | `share`, the summary card's view (finance/SummaryCard.svelte). */
+  moneySummary: 'island.money.summary',
+  /** localStorage: the desk's import split (a breakpoint: desk/ImportPanel.svelte), its columns' widths
+   *  (desk/EntryTable.svelte), its last import run (desk/importRun.ts). */
+  moneyImportSplit: 'island.money.importSplit',
+  moneyDeskCols: 'island.money.desk.cols',
+  moneyLastRun: 'island.money.lastRun',
   /** localStorage: `[text…]`: my own phrases for my villager's balloon, the last few, newest first (world/say.ts). */
   says: 'island.says',
   /** localStorage: `[code…]`: the tent's pieces I picked last, newest first (tent/TentEdit.svelte's さいきん tab). */
@@ -135,8 +153,11 @@ export const DEVICE = {
   /** localStorage: `1`: this phone showed しずえ's 「はたけを タップで うえられますよ！」 (starts held, an empty plot of mine:
    *  once; routes/+page.svelte). */
   farmHint: 'island.farmHint',
-  /** localStorage: `1` | `0`: the rooms' and the museum's first-person view (store/firstPerson.svelte.ts; off by default). */
-  fpv: 'island.fpv',
+  /** localStorage: `1`: this phone showed しずえ's snowball line (the first snowy day: once; routes/+page.svelte). */
+  snowHint: 'island.snowHint',
+  /** localStorage: `1` | `0`: the rooms' and the museum's first-person view (ui-state/firstPerson.svelte.ts; off by
+   *  default; `island.fpv` till 12-15, reset to off once: firstPerson's OLD_FPV). */
+  fpv: 'island.fpv2',
   /** localStorage: the first person's lens (vertical degrees, 50–130: a pinch at the eyes; rooms/lens.svelte.ts). */
   fpvFov: 'island.fpvFov',
   /** localStorage: `1` | `0`: the rooms' カメラめせん, the characters' heads turned to the camera (rooms/shot.svelte.ts). */
@@ -147,7 +168,7 @@ export const DEVICE = {
   /** localStorage: the Tokyo date whose midnight Happy New Year! this phone played (lib/sound/sound.svelte.ts: once,
    *  not again after a reload). */
   newYearIntro: 'island.newYearIntro',
-  /** localStorage: `{who, clips: {[id]: Saved}}`: English Study's place in each clip begun on this phone (its question,
+  /** localStorage: `{[who]: {[id]: Saved}}`: English Study's place in each clip begun on this phone, each player's (its question,
    *  the answers, the study time not sent yet: lib/english/session.ts), so a lesson left resumes there. */
   englishLesson: 'island.english.lesson',
   /** localStorage: `{[who]: day}`: the last study day English Study's おかえりなさい was shown for (once a gap). */
@@ -172,8 +193,11 @@ export const DEVICE = {
   /** localStorage: −1 | 0 | 1 | 2: English Study's 字幕の大きさ (YouTube's captions fontSize) on this phone
    *  (lib/english/prefs.ts; 1, 大, by default). */
   englishCcSize: 'island.english.ccSize',
-  /** localStorage: `true` | `false`: 体重's 〰 傾向線 on this phone (components/health/prefs.ts; on by default). */
+  /** localStorage: `true` | `false`: 体重's 〰 傾向線 on this phone (components/health/session.svelte.ts; on by default). */
   weightLine: 'island.health.weightLine',
+  /** localStorage: `avg` | `latest`: 健康's cards' big number, the period's average or its last measurement (avg by
+   *  default; components/health/session.svelte.ts). */
+  healthShow: 'island.health.show',
   /** localStorage: `{[who]: {lines: {[clip/q]: {video, title, line, first, last?, step, heard?}}, day?: [day, n]}}`:
    *  English Study's 聞けたセリフ on this phone (lib/english/shelf.ts): each line caught in 聞き取りチャレンジ as caught, how,
    *  its step back and its first 聞けた; today's returns. */
@@ -181,16 +205,10 @@ export const DEVICE = {
   /** localStorage: `{[who]: {r, k, i, set, n, rev?}}`: where English Study's フレーズ deck is on this phone
    *  (lib/english/deck.ts): the round, the shard, the card, this set's clips, the cards revealed so far. */
   englishDeck: 'island.english.deck',
-  /** localStorage: `km` | `mi`: りょこう's distances on this phone (components/travel/units.ts; km by default). */
+  /** localStorage: `km` | `mi`: りょこう's distances on this phone (lib/units.ts; km by default). */
   travelUnits: 'island.travel.units',
   /** localStorage: `1` | `0`: けっこんしき's plan shows the finished tasks under すべて on this phone (hidden by default). */
   weddingDone: 'island.weddingDone',
-  /** sessionStorage: `its` | `gym`: the ボット tab last shown in this app session (the next opening's; ジム, the leftmost,
-   *  after the app was closed: components/bots/BotsSheet.svelte). */
-  botsTab: 'island.botsTab',
-  /** sessionStorage: `coming` | `past` | `settings`: 旅行's list tab last shown in this app session (the next
-   *  opening's; components/travel/TravelSheet.svelte). */
-  travelTab: 'island.travelTab',
   /** localStorage: `{ on, endpoint, key, lang, at }`: 保養所's 通知 on this phone (lib/its/push.ts; off by default): on
    *  once the its-bot Worker took the subscription, what it was given (the endpoint, the VAPID key, the language) and
    *  when (refreshed weekly). Never synced. */
@@ -205,10 +223,19 @@ export const DEVICE = {
   storageDay: 'island.storageDay',
   /** localStorage: the service worker's cache entries in all, as storage.use last counted them (perf.boot `ents`). */
   cacheEnts: 'island.cacheEnts',
+  /** localStorage: `1` while the island is shown and the page in front (world3d/boot.ts aliveWatch): found at the next
+   *  launch, the page before died in front (perf.boot `crashed`). */
+  alive: 'island.alive',
+  /** localStorage: `{[feature]: {[Tokyo day]: n}}`: this phone's openings of each feature, the last 14 days
+   *  (ui-state/featureUse.ts): its most used made ready after a launch. Never synced or sent. */
+  featureUse: 'island.featureUse',
   /** localStorage: `{[id]: {name, source, bytes, at, done, tileVersion}}`: the map areas saved on this phone
-   *  (lib/offline/areas.svelte.ts), a mirror of their caches' manifests: one listed whose cache is gone was evicted
-   *  (「消えました」). */
+   *  (lib/offline/areas.svelte.ts), a mirror of their records (lib/offline/store.ts): one listed the store hasn't was
+   *  evicted (「消えました」); one the store has and this lost is listed again. */
   offlineAreas: 'island.offlineAreas',
+  /** localStorage: `string[]`: the areas a 削除 began on (areas.svelte.ts remove): one cut off as the page went is
+   *  finished at the next look, never listed again. */
+  offlineDeleting: 'island.offlineDeleting',
   /** localStorage: `{slug, d, dir, t, s?}`: the hike under way on this phone (components/hiking/resume.ts): its trail, the metres
    *  along the trail's own route last matched, the way walked, when; no coordinates. 終了 removes it, 12 h without a fix
    *  ends it. Never synced or sent. */
@@ -220,12 +247,43 @@ export const DEVICE = {
   placesCam: 'island.placesCam',
   /** localStorage: `1` a map had a fix here, `2` the 「毎回たずねられる」 hint shown (components/map/askAgain.ts). */
   geoAsked: 'island.geoAsked',
-  /** localStorage: `true` | `false`: the trail map's 保存した場所 layer on this phone (components/hiking; on by default).
-   *  Superseded by mapPlaces (read once as its fallback). */
-  trailPlaces: 'island.trailPlaces',
   /** localStorage: `true` | `false`: the 保存した場所 layer on this phone's other maps (the trail's, the trip's: one
    *  switch, components/map/places/layer.svelte.ts; on by default; unset, trailPlaces's value). */
-  mapPlaces: 'island.mapPlaces'
+  mapPlaces: 'island.mapPlaces',
+  /** localStorage: when this phone last hid the app (ms; gone once it's shown again: sync/log.ts app.open's `coldS`). */
+  hiddenAt: 'island.hiddenAt',
+  /** localStorage: when the app reloaded itself as it was hidden, to take a deploy (ms; ui-state/update.svelte.ts): the next
+   *  load's app.open says so (sync/log.ts `hr`, `hrS`), and its `vis` whether it loaded still hidden (the reload ran out
+   *  of sight) or only once the player was back (iOS froze it first). */
+  hiddenReload: 'island.hiddenReload'
+} as const;
+
+/** sessionStorage: this tab's own small keys about the app's builds (not data: lost, a reload or a guard only resets). */
+export const SESSION = {
+  /** お金's key for this tab alone (finance/pair.ts: このセッションだけ, gone with the tab). */
+  moneyKey: 'island.money.sessionKey',
+  /** The LINE menu's link key for ジム's page, this tab's (lib/gym/linkKey.ts; gym/early.ts inlines the same name). */
+  gymLink: 'island.gymLink',
+  /** When the app was last hidden (ms; ui-state/update.svelte.ts freshUntil: a return after AWAY_MS is a safe moment; the e2e
+   *  back-dates it). */
+  hiddenAt: 'island.tabHiddenAt',
+  /** The deployed version a reload at a safe moment was last made for (ui-state/update.svelte.ts doneFor). */
+  updateFor: 'island.updateFor',
+  /** The deployed version a reload at a hide was last made for (a build it can't work with, a chunk lost). */
+  staleFor: 'island.staleFor',
+  /** The deployed version a chunk's failure last reloaded the page for (ui-state/reload.ts reloadUnlessLeaving). */
+  chunkReloadFor: 'island.chunkReloadFor',
+  /** When the app last reloaded itself (ms; ui-state/reload.ts: not twice in RELOAD_WINDOW_MS). */
+  reloadAt: 'island.reloadAt'
+} as const;
+
+/** The friends' viewer's (umeway.github.io, another origin: pub/), never the app's own. */
+export const VIEWER = {
+  /** sessionStorage: `ja` / `en`, the visitor's language this session (pub/LangSwitch.svelte; never the app's locale). */
+  shareLang: 'island.share.lang',
+  /** localStorage `cal:<FNV-1a of the token, 8 hex>` = `{ me, pending }`: a calendar link's name picked and its marks not
+   *  sent (pub/calendar/CalendarShare.svelte, lib/calendar/sync.svelte.ts calStore); the token itself never stored. */
+  calMarks: (token8: string) => `cal:${token8}`
 } as const;
 
 /** The island scene's own small keys (not data: losing them only replays a greeting or a balloon). */
@@ -278,6 +336,8 @@ export const SCENE = {
 
 /** Why something could not be kept on the phone: `full` (quota) or `unavailable` (private mode, blocked, broken). */
 export type StorageProblem = 'full' | 'unavailable';
+/** Which store refused: localStorage, or IndexedDB (sync/cache.ts) (the log's storage.fail `store`). */
+export type StorageKind = 'ls' | 'idb';
 
 const win = typeof window !== 'undefined' ? window : null;
 const safe = <T>(f: () => T): T | null => {
@@ -290,22 +350,7 @@ const safe = <T>(f: () => T): T | null => {
 
 let local: KV | null = safe(() => win?.localStorage ?? null);
 let session: KV | null = safe(() => win?.sessionStorage ?? null);
-let listener: ((p: StorageProblem) => void) | null = null;
-
-/** localStorage keys of what's gone: ききみみ's (its levels, timer, games copy, ずかん, story, stages… and its mic's),
- *  retired with it on 2026-11-16; ボット's メニュー tab's last status (its row is 定期処理's since 2026-11-24); the live
- *  socket's ticketless fallback (2026-11-24); the やること list a close left (one list since 2026-11-25); English Study's
- *  self-rated フレーズの復習 (聞けたセリフ since 2026-11-28, lib/english/shelf.ts). Each load
- *  removes them (routes/+layout.ts; nothing once they're gone). */
-const RETIRED = ['island.kikimimiLv', 'island.kikimimiTimer', 'island.kikimimiGames', 'island.kikimimiRecent', 'island.kikiZukan',
-  'island.kikiWeekGoal', 'island.kikiSame', 'island.kikiJa', 'island.kikiStory', 'island.kikiOnboarded', 'island.kikiStage',
-  'island.kikiLandmarks', 'island.kikiMada', 'island.kikiTiles', 'island.mic', 'island.micProbe', 'island.botsLast.kalori',
-  'island.liveTicket', 'island.todoLeft', 'island.english.phrases'] as const;
-
-/** The retired keys removed from this phone's localStorage (none there: nothing happens). */
-export function clearRetired(kv: KV | null = local): void {
-  if (kv) for (const k of RETIRED) safe(() => kv.removeItem(k));
-}
+let listener: ((p: StorageProblem, store: StorageKind) => void) | null = null;
 
 /** Tests: swap the stores. */
 export function configureStorage(o: { local?: KV | null; session?: KV | null }): void {
@@ -317,14 +362,14 @@ export const localKV = (): KV | null => local;
 export const sessionKV = (): KV | null => session;
 
 /** The store shows a banner for these (once per kind and session). One listener. */
-export function onStorageProblem(fn: ((p: StorageProblem) => void) | null): void {
+export function onStorageProblem(fn: ((p: StorageProblem, store: StorageKind) => void) | null): void {
   listener = fn;
 }
 
-export function reportStorageProblem(e: unknown): StorageProblem {
+export function reportStorageProblem(e: unknown, store: StorageKind = 'ls'): StorageProblem {
   const name = (e as { name?: unknown } | null)?.name;
   const p: StorageProblem = name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' ? 'full' : 'unavailable';
-  listener?.(p);
+  listener?.(p, store);
   return p;
 }
 
@@ -335,6 +380,26 @@ export function readJson<T>(kv: KV | null, k: string): T | null {
   } catch {
     return null;
   }
+}
+
+/** The language this device last showed (DEVICE.locale): `en`, else `ja`. */
+export const deviceLocale = (): 'ja' | 'en' => (readJson(localKV(), DEVICE.locale) === 'en' ? 'en' : 'ja');
+
+/** お金's language as kept on this device (DEVICE.moneyLocale), else null (never set: /money's launch shows the
+ *  device's language, which its first use then keeps). */
+export function keptMoneyLocale(): 'ja' | 'en' | null {
+  const v = readJson(localKV(), DEVICE.moneyLocale);
+  return v === 'ja' || v === 'en' ? v : null;
+}
+
+/** お金's language on this device. Never set: the device's language (deviceLocale: the island's as last shown) as お金
+ *  is first used, stored at once, so nothing switches under the reader and the island's later 言語 never moves it. */
+export function moneyLocale(): 'ja' | 'en' {
+  const v = keptMoneyLocale();
+  if (v) return v;
+  const now = deviceLocale();
+  writeJson(localKV(), DEVICE.moneyLocale, now);
+  return now;
 }
 
 /** False (and reported) when it could not be stored: the caller keeps it in memory for this session. */
@@ -351,6 +416,24 @@ export function writeRaw(kv: KV | null, k: string, v: string): boolean {
     reportStorageProblem(e);
     return false;
   }
+}
+
+/** A raw string as stored (no JSON: a key kept as plain text, お金's accent and summary), null for none or no store. */
+export function readRaw(kv: KV | null, k: string): string | null {
+  try {
+    return kv?.getItem(k) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** A choice kept on this phone as plain text under `key` (DEVICE): `read` its value through `parse` (null: none or
+ *  not one, so `fallback`), `write` it as `format` says (false: not stored, kept in memory by the caller). */
+export function devicePref<T>(key: string, parse: (raw: string | null) => T | null, fallback: T, format: (v: T) => string = String) {
+  return {
+    read: (): T => parse(readRaw(localKV(), key)) ?? fallback,
+    write: (v: T): boolean => writeRaw(localKV(), key, format(v))
+  };
 }
 
 export function remove(kv: KV | null, k: string): void {

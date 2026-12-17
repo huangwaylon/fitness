@@ -1,6 +1,6 @@
 // トレイル's chrome strings and formats (docs/hiking.md): pairs beside the data like the guides' text (its own chunk, not
 // the island's catalogs), in normal Japanese with kanji like every sheet, shown in the reader's locale. Distances and heights follow the phone's km / mi
-// switch (travel/units.ts); times, seasons and dates the locale.
+// switch (lib/units.ts); times, seasons and dates the locale.
 import type { Locale } from '#lib/i18n/index.ts';
 import type { Diff, Dogs, L, Route } from './types.ts';
 import { toMin } from './start.ts';
@@ -16,6 +16,21 @@ export const S = {
   sortTime: { ja: '時間が短い順', en: 'Quickest' },
   regionJp: { ja: '日本', en: 'Japan' },
   regionUs: { ja: 'ワシントン州', en: 'Washington' },
+  /** The sheet's tabs (HikingSheet): the list, the overview map (TrailsMap); its 日本 · アメリカ switch. */
+  tabs: { ja: 'トレイルの表示', en: 'Trail views' },
+  tabList: { ja: 'リスト', en: 'List' },
+  tabMap: { ja: '地図', en: 'Map' },
+  overviewAria: { ja: 'トレイルの地図', en: 'Map of the trails' },
+  frameBar: { ja: '地図の範囲', en: 'Map area' },
+  frameUs: { ja: 'アメリカ', en: 'USA' },
+  /** How a trail is reached from Tokyo (access.ts): its modes' names, an entry not yet checked. */
+  modeCar: { ja: '車', en: 'Car' },
+  modeShinkansen: { ja: '新幹線', en: 'Shinkansen' },
+  modeTrain: { ja: '電車', en: 'Train' },
+  modeBus: { ja: 'バス', en: 'Bus' },
+  modeFlight: { ja: '飛行機', en: 'Flight' },
+  accessFrom: { ja: '東京から', en: 'From Tokyo' },
+  accessUnsure: { ja: '未確認', en: 'unconfirmed' },
   /** The list's sections (list.ts STATUSES). */
   secPlanned: { ja: '予定', en: 'Planned' },
   secWant: { ja: '行きたい', en: 'Want to go' },
@@ -42,9 +57,6 @@ export const S = {
   planYamap: { ja: 'YAMAPで見る', en: 'View on YAMAP' },
   planYamapAria: { ja: 'YAMAPで見る（新しいタブで開く）', en: 'View on YAMAP (opens in a new tab)' },
   secSchedule: { ja: 'コースタイム', en: 'Schedule' },
-  schedRise: { ja: '日の出', en: 'Sunrise' },
-  schedSet: { ja: '日の入り', en: 'Sunset' },
-  schedTotal: { ja: '行動時間', en: 'Total time' },
   /** A hike's start time (StartChip.svelte, docs/hiking.md "Start time"): its chip, the plan's own once moved, back. */
   startAt: { ja: '出発', en: 'Start' },
   startNone: { ja: '出発時刻', en: 'Start time' },
@@ -105,6 +117,8 @@ export const S = {
   hikeGoal: { ja: 'ゴール', en: 'Finish' },
   hikeArrive: { ja: '{goal}到着', en: '{goal} at' },
   hikeAbout: { ja: 'ごろ', en: '' },
+  /** The arrival's unit when the track has no heights (its time by distance alone). */
+  hikeByDist: { ja: '距離から', en: 'by distance' },
   /** (before the first fix: the plan's finish, its start moved too) */
   hikePlanned: { ja: '予定', en: 'plan' },
   wake: { ja: '画面をつけたままにする', en: 'Keep the screen on' },
@@ -115,6 +129,8 @@ export const S = {
   /** A hike begun over 1 km from the route (the trailhead still ahead): neutral, not the alert. */
   toRoute: { ja: 'ルートまで{n}', en: '{n} to the route' },
   backOnRoute: { ja: 'ルートに戻りました', en: 'Back on the route' },
+  /** No fix for a minute in hike mode (live.svelte.ts lost): the dot grey, the way not known. */
+  lost: { ja: '位置が更新されていません（{n}分）', en: 'No location update for {n} min' },
   fork: { ja: '分岐', en: 'Junction' },
   forkIn: { ja: '分岐まで{n}m', en: 'Junction in {n} m' },
   forkDir: { ja: 'ルートは{dir}', en: 'The route goes {dir}' },
@@ -129,6 +145,8 @@ export const S = {
   attribOsm: { ja: '参考ルート：© OpenStreetMap contributors', en: 'Other trails: © OpenStreetMap contributors' },
   trackFailed: { ja: 'このコースの地図データを読み込めませんでした。', en: "Couldn't load this trail's map data." },
   locked: { ja: 'オンラインで開くと表示されます', en: 'Shows when opened online' },
+  /** The list's share disc → 共有 (components/shares: a new share starts on トレイル). */
+  share: { ja: '共有', en: 'Sharing' },
   /** A registered hike (user.ts; the form HikeForm.svelte): ＋'s sheet, the form, its errors, a hike's card. */
   add: { ja: 'コースを追加', en: 'Add a trail' },
   edit: { ja: 'コースを編集', en: 'Edit trail' },
@@ -173,7 +191,20 @@ export const S = {
   errSend: { ja: '保存できませんでした。もう一度お試しください', en: "Couldn't save it. Try again" },
   errGpx: { ja: 'GPXファイルを読み込めませんでした（軌跡が見つかりません）', en: "Couldn't read the GPX file (no track in it)" },
   useGpx: { ja: 'GPXファイルから追加', en: 'Add from a GPX file' },
-  secRecord: { ja: '記録', en: 'Your hike' }
+  secRecord: { ja: '記録', en: 'Your hike' },
+  /** The trail's photos (PhotoStrip, PhotoViewer: docs/hiking.md "Photos"). */
+  secPhotos: { ja: '写真', en: 'Photos' },
+  photoAdd: { ja: '写真を追加', en: 'Add photos' },
+  photoAdding: { ja: '追加中…', en: 'Adding…' },
+  photoNone: { ja: 'みんなで撮った写真をここに', en: 'Photos from the trail go here' },
+  photoFail: { ja: '写真を読み込めませんでした', en: "Couldn't read that photo" },
+  photoCover: { ja: 'リストの写真にする', en: 'Use on the list' },
+  photoCoverOn: { ja: 'リストの写真', en: 'On the list' },
+  photoCoverBack: { ja: 'もとの写真にもどす', en: 'Use the original photo' },
+  photoCoverSet: { ja: 'リストの写真を変えました', en: 'List photo changed' },
+  photoRemoved: { ja: '写真を削除しました', en: 'Photo deleted' },
+  /** The viewer's label and each photo's alt: 「写真 2 / 5」. */
+  photoOf: { ja: '写真', en: 'Photo' }
 } satisfies Record<string, Required<L>>;
 
 export const DIFF: Record<Diff, Required<L>> = {
@@ -182,6 +213,8 @@ export const DIFF: Record<Diff, Required<L>> = {
   hard: { ja: '上級', en: 'Hard' },
   veryhard: { ja: '最上級', en: 'Very hard' }
 };
+/** The level's sticker (theme.css .sticker): 初級 sky, 中級 leaf, 上級 yuzu, 最上級 coral (the list's and the pin's card). */
+export const DIFF_TONE: Record<Diff, string> = { easy: 'sky', moderate: 'leaf', hard: '', veryhard: 'hot' };
 export const ROUTE: Record<Route, Required<L>> = { out: { ja: '往復', en: 'Out & back' }, loop: { ja: '周回', en: 'Loop' }, p2p: { ja: '縦走', en: 'Point to point' } };
 export const DOGS: Record<Dogs, Required<L>> = { leashed: { ja: 'リード必須', en: 'Leashed' }, no: { ja: '不可', en: 'Not allowed' } };
 

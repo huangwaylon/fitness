@@ -1,0 +1,30 @@
+// Each fossil's NH model folder (museum/fossils.ts's fossils; the converter's, scripts/world3d-models.ts: the pack member
+// is the fossil's id). Out of the museum's chunk: only the script and the tests read it.
+export const FOSSIL_MODEL: Readonly<Record<string, string>> = {
+  amber: 'FtrFossilAmber', ammonite: 'FtrFossilAmmonoidea', trilobite: 'FtrFossilTrilobite', 'dinosaur-track': 'FtrFossilIchnology',
+  'shark-tooth-pattern': 'FtrFossilShark', coprolite: 'FtrFossilCoprolite', myllokunmingia: 'FtrFossilFirstFish', juramaia: 'FtrFossilFirstMammal',
+  anomalocaris: 'FtrFossilAnomalocaris', archaeopteryx: 'FtrFossilArchaeopteryx', dunkleosteus: 'FtrFossilDunkleosteus',
+  eusthenopteron: 'FtrFossilFirstAmphibian', acanthostega: 'FtrFossilFirstFourLegs', australopith: 'FtrFossilAustralopithecus',
+  't-rex-skull': 'FtrFossilTRexA', 't-rex-torso': 'FtrFossilTRexB', 't-rex-tail': 'FtrFossilTRexC',
+  'tricera-skull': 'FtrFossilTriceratopsA', 'tricera-torso': 'FtrFossilTriceratopsB', 'tricera-tail': 'FtrFossilTriceratopsC',
+  'stego-skull': 'FtrFossilStegosaurusA', 'stego-torso': 'FtrFossilStegosaurusB', 'stego-tail': 'FtrFossilStegosaurusC',
+  'brachio-skull': 'FtrFossilBrachiosaurusA', 'brachio-chest': 'FtrFossilBrachiosaurusB', 'brachio-pelvis': 'FtrFossilBrachiosaurusC', 'brachio-tail': 'FtrFossilBrachiosaurusD',
+  'mammoth-skull': 'FtrFossilMammothA', 'mammoth-torso': 'FtrFossilMammothB',
+  'sabertooth-skull': 'FtrFossilSmilodonA', 'sabertooth-tail': 'FtrFossilSmilodonB',
+  'dimetrodon-skull': 'FtrFossilDimetrodonA', 'dimetrodon-torso': 'FtrFossilDimetrodonB',
+  'ankylo-skull': 'FtrFossilAnkylosaurusA', 'ankylo-torso': 'FtrFossilAnkylosaurusB', 'ankylo-tail': 'FtrFossilAnkylosaurusC',
+  'plesio-skull': 'FtrFossilElasmosaurusA', 'plesio-torso': 'FtrFossilElasmosaurusB', 'plesio-tail': 'FtrFossilElasmosaurusC',
+  'spino-skull': 'FtrFossilSpinosaurusA', 'spino-torso': 'FtrFossilSpinosaurusB', 'spino-tail': 'FtrFossilSpinosaurusC',
+  'iguanodon-skull': 'FtrFossilIguanodonA', 'iguanodon-torso': 'FtrFossilIguanodonB', 'iguanodon-tail': 'FtrFossilIguanodonC',
+  'pachy-skull': 'FtrFossilPachycephalosaurusA', 'pachy-tail': 'FtrFossilPachycephalosaurusB',
+  'diplo-skull': 'FtrFossilDiplodocusA', 'diplo-neck': 'FtrFossilDiplodocusB', 'diplo-chest': 'FtrFossilDiplodocusC',
+  'diplo-pelvis': 'FtrFossilDiplodocusD', 'diplo-tail': 'FtrFossilDiplodocusE', 'diplo-tail-tip': 'FtrFossilDiplodocusF',
+  'ptera-body': 'FtrFossilPteranodonA', 'right-ptera-wing': 'FtrFossilPteranodonB', 'left-ptera-wing': 'FtrFossilPteranodonC',
+  'megacero-skull': 'FtrFossilBrontotheriumA', 'megacero-torso': 'FtrFossilBrontotheriumB', 'megacero-tail': 'FtrFossilBrontotheriumC',
+  'parasaur-skull': 'FtrFossilParasaurolophusA', 'parasaur-torso': 'FtrFossilParasaurolophusB', 'parasaur-tail': 'FtrFossilParasaurolophusC',
+  'ophthalmo-skull': 'FtrFossilOphthalmosaurusA', 'ophthalmo-torso': 'FtrFossilOphthalmosaurusB',
+  'archelon-skull': 'FtrFossilArchelonA', 'archelon-tail': 'FtrFossilArchelonB',
+  'deinony-torso': 'FtrFossilDeinonychusA', 'deinony-tail': 'FtrFossilDeinonychusB',
+  'right-megalo-side': 'FtrFossilMegalocerosA', 'left-megalo-side': 'FtrFossilMegalocerosB',
+  'quetzal-torso': 'FtrFossilQuetzalcoatlusA', 'right-quetzal-wing': 'FtrFossilQuetzalcoatlusB', 'left-quetzal-wing': 'FtrFossilQuetzalcoatlusC'
+};

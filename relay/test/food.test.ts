@@ -12,10 +12,8 @@ import {
 } from '../../app/src/lib/contract/food.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-03T03:00:00.000Z');
 const RICE = { id: 'mext:01088', n: 'こめ 精白米 うるち米 めし', k: 156, p: 2.5, fa: 0.3, c: 37.1, s: 0, u: '1杯' };
 
@@ -24,7 +22,7 @@ describe('the meal log in the record', () => {
   let notices: Notice[];
   let db: ReturnType<typeof memSql>;
   let store: StoreCore;
-  const open = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: (n) => notices.push(n) });
+  const open = () => storeOf(db, () => now, { notify: (n) => notices.push(n) });
   beforeEach(() => {
     now = T0;
     notices = [];
@@ -168,7 +166,7 @@ describe('the meal log in the record', () => {
     log('G', 'fmeal061');
     store = open();
     expect(entries().map((e) => e.id)).toEqual(['fmeal060', 'fmeal061']);
-    const dumped = store.dump().rows.events.filter((r) => r[3] === 'food');
+    const dumped = store.dumper.dump().rows.events.filter((r) => r[3] === 'food');
     expect(dumped).toHaveLength(2);
     db = memSql();
     store = open();
@@ -272,7 +270,7 @@ describe('the meal log in the record', () => {
   it('a repeat persists and loads back from a dump; someone else’s op in a load keeps only its id', () => {
     rep('A', 'rmeal040');
     store = open();
-    const dumped = store.dump().rows.events.filter((r) => r[3] === 'food_repeat');
+    const dumped = store.dumper.dump().rows.events.filter((r) => r[3] === 'food_repeat');
     db = memSql();
     store = open();
     expect(store.load({ rows: { events: dumped } })).toMatchObject({ ok: true, events: 1 });
@@ -394,7 +392,7 @@ describe('the meal log in the record', () => {
     recipe('A', 'cmeal040');
     store = open();
     expect(recipes().map((r) => r.id)).toEqual(['cmeal040']);
-    const dumped = store.dump().rows.events.filter((r) => r[3] === 'food_recipe');
+    const dumped = store.dumper.dump().rows.events.filter((r) => r[3] === 'food_recipe');
     db = memSql();
     store = open();
     expect(store.load({ rows: { events: dumped } })).toMatchObject({ ok: true, events: 1 });
@@ -506,7 +504,7 @@ describe('the meal log in the record', () => {
     custom('A', 'mmeal040');
     store = open();
     expect(customs().map((r) => r.id)).toEqual(['mmeal040']);
-    const dumped = store.dump().rows.events.filter((r) => r[3] === 'food_custom');
+    const dumped = store.dumper.dump().rows.events.filter((r) => r[3] === 'food_custom');
     db = memSql();
     store = open();
     expect(store.load({ rows: { events: dumped } })).toMatchObject({ ok: true, events: 1 });

@@ -5,11 +5,11 @@
 // kettlebell's spot behind it is clear of its footprint, so my villager walks over and swings it; an instrument outdoors
 // is walked up to and played (tent/playPose.ts, island/islandPlay.ts). WebKit taps, Chromium clicks; SHOTS=<dir> keeps
 // a picture of each at 393 × 852.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { camTo, feetOf, islandUp, tapOn } from './island.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 type V3 = { state(s: string): string | null; playing(s: string): string | null };
 const v3 = (page: Page) => page.evaluate(() => (window as unknown as { __villagers3?: V3 }).__villagers3?.state('mine') ?? null);
 const playing = (page: Page) => page.evaluate(() => (window as unknown as { __villagers3?: V3 }).__villagers3?.playing('mine') ?? null);

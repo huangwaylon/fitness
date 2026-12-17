@@ -1,8 +1,6 @@
 // フレーズ's deck (docs/english.md "フレーズ"): the deck's cards (catalog.ts deckOf, in SHARDS files) in a per-player
-// seeded order, SET at a time, the place kept on this phone. A round goes through the shards in a seeded order, each
-// shard's cards in a seeded order; then the next round, in a new order. A card from a clip already in this set, or from
-// today's clip or the next AHEAD in the plan (their lessons stay fresh), is passed over (back next round). Pure but for
-// the store.
+// seeded order, SET at a time, the place kept on this phone. A card from a clip already in this set, today's clip or
+// the next AHEAD in the plan (their lessons stay fresh) is passed over till the next round. Pure but for the store.
 import { DEVICE } from '#lib/sync/storage.ts';
 import { perPlayer } from './per-player.ts';
 import { SHARDS, type PhraseEntry } from './catalog.ts';

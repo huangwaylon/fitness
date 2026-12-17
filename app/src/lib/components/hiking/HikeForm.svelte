@@ -14,13 +14,13 @@
   import { hikes, importYamap, type HikeFields, type ImportError, type SaveWhy } from './hikes.svelte.ts';
   import { HIKE_AREA, HIKE_NAME, HIKE_NOTES, hikeTrkOf, newHikeId, type HikeSrc, type HikeStatus, type HikeView } from '#lib/contract/hike.ts';
   import { cleanLine } from '#lib/contract/text.ts';
-  import { fitTrack, parseGpx, type TrackFile } from '#lib/contract/hikeTrack.ts';
+  import { fitTrack, hasEle, parseGpx, type TrackFile } from '#lib/contract/hikeTrack.ts';
   import { yamapLink } from '#lib/contract/yamap.ts';
   import { prepare } from '#lib/hiking/track.ts';
   import { gpxGain } from '#lib/hiking/user.ts';
   import { S } from '#lib/hiking/strings.ts';
-  import { fmtM, pick } from '../travel/text.ts';
-  import { fmtKm } from '../travel/units.ts';
+  import { pick } from '#lib/i18n/pair.ts';
+  import { fmtKm, fmtM } from '#lib/units.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
 
@@ -148,7 +148,7 @@
     const input = e.currentTarget as HTMLInputElement, f = input.files?.[0];
     err = null;
     if (!f) return;
-    let t: TrackFile | null = null, text = '', up = 0;
+    let t: TrackFile | null = null, text = '', up: number | null = 0;
     try {
       // (a phone's day out is a few MB at most)
       if (f.size > 30_000_000) throw new Error('big');
@@ -156,7 +156,8 @@
       const g = parseGpx(text);
       if (g.pts.length < 2) throw new Error('empty');
       // (the climb from every raw point: the thinned track's misses the rises between them)
-      up = gpxGain(g.pts);
+      // (none when the file says no heights: left blank, never a climb of 0 m)
+      up = hasEle(g.pts.map((p) => p.ele)) ? gpxGain(g.pts) : null;
       // the waypoints as the record takes them: a number for each coordinate, a name of one clean line
       const wpts = g.wpts.filter((w) => Number.isFinite(w.lat) && Number.isFinite(w.lon) && Math.abs(w.lat) <= 90 && Math.abs(w.lon) <= 180).slice(0, 30)
         .map((w) => ({ ...w, name: cleanLine(w.name, HIKE_NAME) }));
@@ -179,7 +180,7 @@
     if (!date || date === fromFile.date) date = d;
     fromFile = { name: n, date: d };
     km = String(Math.round(t.len / 100) / 10);
-    gain = String(up);
+    gain = up === null ? '' : String(up);
     read = true;
   }
 
@@ -245,8 +246,8 @@
       <label class="f">
         <span class="fl">{pick(S.fUrl, L)}</span>
         <input class="input" type="text" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={url} data-hike-url data-sfx="none"
-          placeholder="https://yamap.com/activities/…" aria-invalid={err ? true : undefined} aria-describedby="{uid}-u" />
-        <span class="hint" id="{uid}-u">{pick(S.urlHint, L)}</span>
+          placeholder="https://yamap.com/activities/…" aria-invalid={err ? true : undefined} />
+        <span class="hint">{pick(S.urlHint, L)}</span>
       </label>
     {:else if mode === 'gpx' && !edit}
       <div class="f">
@@ -267,8 +268,8 @@
       <label class="f">
         <span class="fl">{pick(S.fName, L)}<b class="req">{pick(S.required, L)}</b></span>
         <input class="input" type="text" enterkeyhint="done" maxlength={HIKE_NAME} bind:value={name} oninput={() => (needName = false)} aria-required="true" data-hike-field="name" data-sfx="none"
-          aria-invalid={needName || undefined} aria-describedby="{uid}-n" />
-        {#if needName}<span class="err" id="{uid}-n" role="alert">{pick(S.needName, L)}</span>{:else if mode !== 'manual'}<span class="hint" id="{uid}-n">{pick(S.nameCheck, L)}</span>{/if}
+          aria-invalid={needName || undefined} />
+        {#if needName}<span class="err" role="alert">{pick(S.needName, L)}</span>{:else if mode !== 'manual'}<span class="hint">{pick(S.nameCheck, L)}</span>{/if}
       </label>
       <div class="f">
         <span class="fl">{pick(S.fStatus, L)}<b class="req">{pick(S.required, L)}</b></span>
@@ -342,7 +343,6 @@
   .figs dd { margin: 0; font-weight: 600; }
   .file { position: relative; justify-content: flex-start; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
-  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(1turn); } }
+  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: if-spin .8s linear infinite; }
   @media (max-width: 359px) { .two { grid-template-columns: 1fr; } }
 </style>

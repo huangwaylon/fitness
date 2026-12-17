@@ -258,7 +258,7 @@ export function createCards(scene: Scene, changed: (shadows: boolean, added?: bo
     jiggle(id, k = 1) {
       if (!cards.has(id)) return false;
       jigs.set(id, { t0: performance.now(), k });
-      changed(false);
+      changed(false, false); // (nothing added: no walk of the scene for new materials)
       return true;
     },
     tint(hex) {

@@ -5,10 +5,11 @@
 // the picker's last pick (kept on this phone).
 import { week } from './week.svelte.ts';
 import type { SendResult } from './backend.ts';
-import { UNDO_MS, together } from './actions.ts';
+import { UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
+import { together } from './actions.ts';
 import { newId } from '#lib/sync/queue.ts';
 import { CROPS, FARM, isFarmCrop, type Crop, type FarmOp, type FarmSrc } from '#lib/contract/farm.ts';
-import { localKV, readJson, writeJson } from '#lib/sync/storage.ts';
+import { DEMO, DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 
 /** A batch waits this long for the next tap (a row of plots planted is one event). */
 const FARM_HOLD_MS = 2000;
@@ -21,7 +22,7 @@ let held: Batch | null = null;
 
 /** `more` ops into the held batch (its event's data replaced) while it holds and has room, else a new one:
  *  held `holdMs` at least. Its undo takes these ops back out; its hold holds the batch (an undo banner touched:
- *  store/actions.ts undoBanner). Both false / 0 once the batch was sent. */
+ *  ui-state/toast.svelte.ts undoBanner). Both false / 0 once the batch was sent. */
 function add(more: FarmOp[], holdMs = FARM_HOLD_MS): SendResult {
   if (!more.length) return { ok: false };
   const now = Date.now();
@@ -81,7 +82,7 @@ export function buyStarts(picks: Partial<Record<Crop, number>>): SendResult {
 
 // ---- what I plant next (the pick), this phone's (the demo's apart: a pick in `?demo` never carries into the app)
 
-const seedKey = () => (week.demo ? 'island-demo.farm.seed' : 'farm.seed');
+const seedKey = () => (week.demo ? DEMO.farmSeed : DEVICE.farmSeed);
 export interface Seed { c: Crop; src: FarmSrc }
 const seedOf = (x: unknown): Seed | null => {
   const s = x as Partial<Seed> | null;

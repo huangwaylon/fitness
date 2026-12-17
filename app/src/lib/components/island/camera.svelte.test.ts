@@ -1,8 +1,9 @@
 // The World's step under the scene's hook (camera.svelte.ts): someone walking off screen asks only for the ambience's
 // frames, the game clock still stepping it (IslandScene anyMoving, scene.ts charInView).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ISLAND_BEND_R, World, horizonGuess, type Proj3 } from './camera.svelte.ts';
-import { charInView, VILLAGER } from './scene.ts';
+import { ISLAND_BEND_R, World, horizonGuess } from './camera.svelte.ts';
+import type { Proj3 } from '../world3d/types.ts';
+import { charInView, VILLAGER } from '#lib/world/scene.ts';
 import type { At } from '../world3d/engine.ts';
 
 /** A flat camera: a world point (x, z) at (x, z) px, `lift` up the screen, a unit a px; behind it past z 2000. */
@@ -47,6 +48,27 @@ describe('an off-screen walker', () => {
     vi.advanceTimersByTime(200);
     expect(steps).toBe(n);
     w.useThree(null);
+  });
+});
+
+describe('the game clock at rest', () => {
+  it("the resting island's frames (12 a second) step the World: its own clock never wakes the page between them", () => {
+    vi.useFakeTimers();
+    const w = new World(), three = flat();
+    w.useThree(three);
+    let steps = 0;
+    w.onTick(() => (steps++, 'ambient'));
+    for (let i = 0; i < 24; i++) {
+      w.step(i * 83);
+      vi.advanceTimersByTime(83);
+    }
+    // (each step the frame's own: none of the clock's in between)
+    expect(steps).toBe(24);
+    // (the frames stop: the clock steps it on its own)
+    vi.advanceTimersByTime(200);
+    expect(steps).toBeGreaterThan(24);
+    w.useThree(null);
+    vi.useRealTimers();
   });
 });
 

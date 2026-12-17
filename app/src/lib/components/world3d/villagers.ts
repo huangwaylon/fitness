@@ -7,9 +7,11 @@
 // visitor is drawn once its model is in. Still, a villager holds its pose: its bones are posed only while something moves
 // (it walks, it acts, the camera moves); its blinks are a texture's offset, so the island idles as it did. What it
 // wears (a birthday hat, the party glasses: assets.json `joint` models, their origin NH's head joint) rides its head bone.
-import { Euler, Matrix4, Quaternion, Vector3 as V3, type Vector3, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3 as V3, type Vector3, type Material, type Mesh, type Object3D } from 'three';
 import { turn, wrapAngle } from '#lib/math.ts';
-import { keyModel, MODELS } from './models3d.ts';
+import { islandProp } from './props3d.ts';
+import { memo } from '#lib/once.ts';
+import { NH_LIFT } from './blank.ts';
 import { VILLAGER_S, type Villager3D } from '../villager3d/villager3d.ts';
 import { loopNow } from '../villager3d/loopClock.ts';
 import { BOARD_HIDE_MS, hidesIn, motionOf, RIDE_MOVES } from '../villager3d/poses-ride.ts';
@@ -20,8 +22,6 @@ import { ACTION_MS, poseBuf, seatOf, type Action, type Pose, type State } from '
 import { playPose } from '../tent/playPose.ts';
 import { endPlay, type Play } from '../island/islandPlay.ts';
 import { anglerOf, type Phase } from './fishing3d.ts';
-import { bend } from './bend.ts';
-import { nhLambert, withMaps } from './blank.ts';
 import { overHead } from './biteMark.ts';
 import { faceFloat, FACE_FLOAT_K, rodTarget } from './facing.ts';
 import { anchorsOf, shapeOf, STALL_HIDE_MS, type Anchor } from '../villager3d/seats3d.ts';
@@ -34,7 +34,6 @@ import { seatAnchor, seatNamed } from '../island/sitting.ts';
 import { ASSET_MODELS } from './assets.ts';
 import { barAt, barK, blendFrame, GRAB_MS, HELD, HELD_PROPS, HELD_SCALE, heldAt, heldIn, type Held } from './benchBar.ts';
 import { WHOLE } from './things.ts';
-import { glbLoader } from './gltf.ts';
 
 export interface VSpec {
   /** The slot (an actor: mine, partner, third, visitor) and the roster id it draws. */
@@ -113,28 +112,27 @@ export interface Villagers3 {
   dispose(): void;
 }
 
-/** The director's motions as the 3D villagers' moments (each reaction its own: a dance, a laugh, a bow all played as a
- *  hop or a wave once, review 2026-11-22). */
+/** The director's motions as the 3D villagers' moments (each reaction its own, never one hop or wave for them all). */
 const ACT: Partial<Record<Motion, Action>> = {
   hop: 'hop', hop2: 'hop', flap: 'hop', squish: 'hop', twirl: 'twirl', dance: 'dance', samba: 'dance', laugh: 'laugh',
   surprise: 'surprise', twitch: 'twitch', nod: 'nod', bow: 'bow', proud: 'proud', wiggle: 'wiggle',
   // group stretching (island/stretching.ts): NH's three, posed
   warmup: 'warmup', sidebend: 'sidebend', leap: 'jump',
   // the visitors' own: Celeste points at a falling star
-  point: 'point'
+  point: 'point',
+  // a snowball thrown: the cast's arm over and out
+  throw: 'cast',
+  // a throw that can't go (snowThrow.svelte.ts): a little sway, no
+  headshake: 'wiggle'
 };
-/** The small moments in place (a nod, a bow, a wave: K.K.'s beat, the visitors'; a surprise, Gulliver's sleeping
- *  twitch: the user's call 2026-11-13; a hop, a twirl, a dance stay at the full rate), stepped at the ambient rate. */
-const SMALL: ReadonlySet<Action> = new Set(['wave', 'surprise', 'twitch', 'nod', 'bow', 'proud', 'point']);
 /** A director's motion as a moment: the action it plays (the sting's fright for a stung surprise), how long it keeps
- *  the villager busy (its own length: a flat 1.8 s held a 720 ms hop at the full rate a second past its pose, the
- *  island's rest at ~15 fps, review 2026-11-13; the pose's crossfade after it is `going`'s) and whether it's a small
- *  one in place; null for a motion with no moment. */
-export function momentOf(motion: Motion | null, stung: boolean): { a: Action; ms: number; small: boolean } | null {
+ *  the villager busy (its own length, not a flat one past its pose; the pose's crossfade after it is `going`'s); null
+ *  for a motion with no moment. */
+export function momentOf(motion: Motion | null, stung: boolean): { a: Action; ms: number } | null {
   const m = motion ? ACT[motion] : undefined;
   if (!m) return null;
   const a: Action = stung && motion === 'surprise' ? 'sting' : m;
-  return { a, ms: ACTION_MS[a], small: SMALL.has(m) && !stung };
+  return { a, ms: ACTION_MS[a] };
 }
 /** How fast a villager standing turns to where it looks (per second: ~0.4 s for a look aside), and how close (rad, 2°)
  *  is there. */
@@ -156,7 +154,7 @@ function islandSeat(name: string, floor: number): Anchor | null {
   const p = slot ?? sc;
   if (!p) return null;
   const s = slot ? DECOR_U : sc!.h / (MU[sc!.key]?.mu[1] ?? 4.2), yaw = sc?.flip ? 0.7 : 0;
-  return anchorsOf(shapeOf('island', model), { x: p.x, z: -p.z, y: floor, yaw, s })[n] ?? null;
+  return anchorsOf(shapeOf(model), { x: p.x, z: -p.z, y: floor, yaw, s })[n] ?? null;
 }
 /** A seat on the layout: any piece's of the layout's with a model seat, default or new (island/sitting.ts:
  *  layout/nav.ts seatsOf's names, on its model as placeObjects stands it). */
@@ -212,9 +210,6 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
     yaw: number;
     motionN: number;
     busyUntil: number;
-    /** Its moment's a small one in place (a nod, a wave: SMALL), stepped at the ambient rate, not the full one; false
-     *  for a big one (a hop) and a change of state (sitting down) till its pose has settled. */
-    small: boolean;
     alpha: number;
     posing: boolean;
     hat: { key: string; obj: Object3D | null } | null;
@@ -336,7 +331,7 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
     c.out.copy(g.matrix);
     w.carry = c;
   }
-  let lastT = 0, liftL = 0.32, disposed = false;
+  let lastT = 0, liftL = NH_LIFT, disposed = false;
   /** The frame's outcome and its slots seen (kept from frame to frame: no allocation a frame). */
   const out: Frame3 = { cards: new Set(), moving: false, ambient: false, wake: Infinity }, seenSlots = new Set<string>();
   const headP = new V3(), aimP = new V3(), crownP = new V3();
@@ -369,7 +364,7 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       w = undefined;
     } else if (w && w.key === key) w.next = null;
     if (!w) {
-      const nw: W = { key, next: null, v: null, drawn: false, loading: false, off: () => {}, x: s.x, z: s.z, yaw: 0, motionN: s.motionN, busyUntil: 0, small: true, alpha: 1, posing: true, hat: null, tool: null, angleN: anglerOf(s.slot).n, rodUntil: 0, bar: null, stall: 0, play: null, ride: null, carry: null };
+      const nw: W = { key, next: null, v: null, drawn: false, loading: false, off: () => {}, x: s.x, z: s.z, yaw: 0, motionN: s.motionN, busyUntil: 0, alpha: 1, posing: true, hat: null, tool: null, angleN: anglerOf(s.slot).n, rodUntil: 0, bar: null, stall: 0, play: null, ride: null, carry: null };
       ws.set(s.slot, nw);
       const p = make(s);
       if (p) {
@@ -388,34 +383,12 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
     return w;
   }
 
-  const loader = glbLoader({ ktx2: true });
-  const wearBase = new URL('room/world3d/', new URL(document.baseURI)).href;
-  /** A worn model (once per key; each villager its own copy), its materials the villagers' Lambert. */
+  /** A worn model (once per key; each villager its own copy), its materials the villagers' Lambert (bent with the
+   *  island, as the villager it's put on: props3d.ts), in the head bone's space (model units: the villager's own scale
+   *  already on it). */
   const worn = new Map<string, Promise<Object3D | null>>();
-  const wearOf = (key: string): Promise<Object3D | null> => {
-    let p = worn.get(key);
-    if (!p) {
-      const a = keyModel(key);
-      p = !a ? Promise.resolve(null) : loader.loadAsync(`${wearBase}${a.m}.glb?v=${MODELS[a.m]?.v ?? 0}`).then((g) => {
-        g.scene.traverse((n) => {
-          const m = n as Mesh;
-          if (!m.isMesh) return;
-          const s0 = m.material as MeshStandardMaterial;
-          // (bent with the island, as the villager it's put on: engine.ts add() bent what the villager had then, not
-          // what its hand or head takes later; unbent, the rod and a hat were drawn off their hand and head by the
-          // bend's drop, more the further from the camera's pivot, and slid as a pinch or a scroll moved the camera)
-          m.material = bend(withMaps(nhLambert(s0, { lift: liftL })));
-          m.castShadow = false;
-          m.frustumCulled = false;
-        });
-        // (in the head bone's space, model units: the villager's own scale already on it)
-        g.scene.scale.setScalar(a.s / VILLAGER_S);
-        return g.scene;
-      }, () => null);
-      worn.set(key, p);
-    }
-    return p;
-  };
+  const wearOf = (key: string): Promise<Object3D | null> =>
+    memo(worn, key, () => islandProp(key, { lift: liftL }).then((pr) => pr && (pr.scene.scale.setScalar(pr.key.s / VILLAGER_S), pr.scene)));
   // NH's rod in ahead of the first cast (its model's fetch and parse took seconds on a slow phone and on CI's software
   // GL: the line could be out and gone before it was in hand); after the time of day's lift is set (Island3D, at once)
   if (fishing) setTimeout(() => void (disposed || wearOf('tools/rod')), 0);
@@ -485,7 +458,6 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
         if (a) {
           v.act(a);
           w.busyUntil = t + ACTION_MS[a];
-          w.small = false;
           if (a === 'reel') w.rodUntil = t + ACTION_MS.reel;
         }
       }
@@ -535,7 +507,7 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       const state: State = anchor
         ? anchor.use && !s.asleep ? anchor.use : anchor.lie ? (s.asleep ? 'nap' : 'lie') : anchor.stand ? 'doze' : 'sit'
         : s.prone ? 'prone' : s.asleep ? (s.seat !== null ? 'nap' : 'doze') : s.seat !== null ? 'sit' : s.walking ? 'walk' : rod ? 'fish' : 'idle';
-      if (v.state() !== state) (w.posing = true), (w.small = false);
+      if (v.state() !== state) w.posing = true;
       v.set(state);
       if (s.motionN !== w.motionN) {
         w.motionN = s.motionN;
@@ -544,7 +516,6 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
         if (m) {
           v.act(m.a);
           w.busyUntil = t + m.ms;
-          w.small = m.small;
         }
       }
       v.face(faceOf(s.emote, s.stung) ?? (s.seat !== null && s.asleep ? 'sleepy' : null));
@@ -578,13 +549,8 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
       v.aim(at ? aimP.set(at.x, 0, at.z) : null);
       const walks = s.walking || Math.abs(dx) + Math.abs(dz) > 0.01, acting = t < w.busyUntil;
       const busy = walks || acting || turning;
-      // (in place, a turn or a small moment: the ambient rate, 12 a second at rest, the user's call 2026-11-11; a walk
-      // or a big moment, a hop, the full rate)
-      const inPlace = !walks && (!acting || w.small) && !aiming;
-      if (busy && inView) {
-        if (inPlace) ambient = true;
-        else moving = true;
-      }
+      // (a walk, a turn, a moment: the frame rate, at rest too)
+      if (busy && inView) moving = true;
       // posed (its breathing, its moment, its walk) while anything moves; still, it holds its pose and only its face
       // changes (a blink: a texture's offset and one redraw), so the island idles as it did
       // (out of view it isn't posed, but for an angler with its line out: the float in view draws its line from the
@@ -596,9 +562,8 @@ export function createVillagers(add: (o: Object3D) => () => void, dir: string, k
         w.posing = active || busy || going;
         // (a gym piece's loop alone is the island's ambience: its ambient rate, the frames it draws anyway while a
         // villager shows, not the full one)
-        if (going && !v.looping() && !(inPlace && w.small && !active)) moving = true;
+        if (going && !v.looping()) moving = true;
         else if (going) ambient = true;
-        if (!going && !acting) w.small = true;
       } else {
         // still: only its face changes (a blink, a snore), one frame when it does: its next change asked for, not the
         // ambient rate's frames for as long as it stands there

@@ -37,7 +37,7 @@ describe('the ticks that may dispatch Kalori’s weekly run', () => {
     expect(kaloriSlot(at('2026-11-10T19:00'))).toBe(Date.parse('2026-11-10T17:41:00Z'));
   });
   it('asks for the runs created since a day before the schedule', () => {
-    expect(kaloriRecentUrl(SLOT)).toBe('https://api.github.com/repos/huangwaylon/fitness/actions/workflows/kalori-scrape.yml/runs?created=%3E%3D2026-11-16T17%3A41%3A00Z&per_page=100');
+    expect(kaloriRecentUrl(SLOT)).toBe('https://api.github.com/repos/waymu/fitness/actions/workflows/kalori-scrape.yml/runs?created=%3E%3D2026-11-16T17%3A41%3A00Z&per_page=100');
   });
 });
 

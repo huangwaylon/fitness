@@ -11,7 +11,8 @@ import { homePlaces } from './objects.ts';
 import { FAMILIES } from '#lib/layout/homes.ts';
 
 const released = vi.hoisted(() => [] as unknown[]);
-vi.mock('./home.ts', () => ({ buildHome: async () => new Group(), releaseHome: (g: unknown) => void (g && released.push(g)) }));
+const builtHomes = vi.hoisted(() => [] as boolean[]);
+vi.mock('./home.ts', () => ({ buildHome: async (_s: unknown, _b: unknown, winter = false) => (builtHomes.push(winter), new Group()), releaseHome: (g: unknown) => void (g && released.push(g)) }));
 vi.mock('./structure.ts', async (actual) => ({ ...(await actual<typeof import('./structure.ts')>()), buildStructure: async () => new Group() }));
 
 const flat = () => 2;
@@ -78,6 +79,25 @@ describe('the built groups', () => {
     built.stop();
     await settle();
     expect(placed).toEqual([]);
+  });
+  test("winter's turn rebuilds the homes alone, in NH's snow (buildHome's winter); spring's, back", async () => {
+    const placed: string[] = [];
+    const built = createBuilt((id, g) => g && placed.push(id));
+    const homes = [...builtWants(defaultLayout(), flat).keys()].filter((id) => id.startsWith('home:')).sort();
+    built.sync(defaultLayout(), flat);
+    await settle();
+    builtHomes.length = placed.length = 0;
+    built.sync(defaultLayout(), flat, undefined, true);
+    await settle();
+    expect(placed.sort()).toEqual(homes);
+    expect(builtHomes.length && builtHomes.every(Boolean)).toBe(true);
+    builtHomes.length = placed.length = 0;
+    built.sync(defaultLayout(), flat, undefined, true);
+    await settle();
+    expect(placed).toEqual([]);
+    built.sync(defaultLayout(), flat);
+    await settle();
+    expect([placed.sort(), builtHomes.some(Boolean)]).toEqual([homes, false]);
   });
 });
 

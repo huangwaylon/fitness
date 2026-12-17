@@ -26,7 +26,7 @@
 //   (ending on the anchor), 1年 = 12 calendar months by month. The previous period is the same length just before
 //   (1年: the 12 months before).
 import type { LocalDate, PersonId, RingFruit } from '#lib/types.ts';
-import { addDays, daysBetween, localDateAt } from '#lib/time/dates.ts';
+import { addDays, addMonths as monthsOn, daysBetween, localDateAt } from '#lib/time/dates.ts';
 import type { ActivityMetric, BodyMetric } from '#lib/contract/api.ts';
 import { dailyGoalOn, latestAt, type State } from './state.ts';
 import { goalMet, GOALS, type LatestGoalKey } from '#lib/contract/goals.ts';
@@ -198,11 +198,7 @@ export interface Range {
 }
 
 /** The first day of the month `k` months from d's. */
-function addMonths(d: LocalDate, k: number): LocalDate {
-  const y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)) - 1 + k;
-  const yy = y + Math.floor(m / 12), mm = ((m % 12) + 12) % 12;
-  return `${yy}-${String(mm + 1).padStart(2, '0')}-01`;
-}
+const addMonths = (d: LocalDate, k: number): LocalDate => `${monthsOn(d.slice(0, 7), k)}-01`;
 const monthEnd = (d: LocalDate): LocalDate => addDays(addMonths(d, 1), -1);
 
 /** The period ending on `anchor`. */
@@ -334,6 +330,16 @@ export function seriesStats(ds: DaySeries, from: LocalDate, to: LocalDate): Seri
   return { avg: days ? sum / days : null, days, missing };
 }
 
+/** A series' last recorded day in the range, today's running value included (the shown value's 最新), or null. */
+export function latestOf(ds: DaySeries, r: Range): { v: number; date: LocalDate } | null {
+  const lo = Math.max(0, idx(ds, r.from)), hi = Math.min(idx(ds, r.to), idx(ds, ds.to), ds.vals.length - 1);
+  for (let i = hi; i >= lo; i--) {
+    const v = ds.vals[i];
+    if (v !== null && v !== undefined) return { v, date: addDays(ds.from, i) };
+  }
+  return null;
+}
+
 /** A period's numbers of a series, with the change of its average against the previous period's. */
 export function periodStats(ds: DaySeries, r: Range): SeriesStats & { change: number | null } {
   const cur = seriesStats(ds, r.from, r.to);
@@ -382,6 +388,8 @@ interface DotStats {
   n: number;
   /** The period's last measurement (null: none). */
   latest: WeighIn | null;
+  /** The average of the period's measurements, a day's latest each (null: none). */
+  avg: number | null;
   /** The change over the period: the trend line (smoothLine, 体重's line) at the period's last measurement − at its first,
    *  and the days between; null under two. The trend, not the raw last − first: a home scale's day moves ±1 kg of water
    *  and its 体脂肪率 / 除脂肪体重 ±1–2 points, so one reading at either end could flip the sign (the user's 11-24 data:
@@ -407,7 +415,8 @@ export const dotLine = (hs: HealthSeries, p: PersonId, id: BodyId): readonly Wei
 export function dotStats(hs: HealthSeries, p: PersonId, id: BodyId, r: Range): DotStats {
   const vals = hs.people[p].dots[id], days = dotDays(hs, vals, r);
   const first = days[0], latest = days.at(-1) ?? null;
-  if (!latest || days.length < 2) return { n: days.length, latest, since: null };
+  const avg = days.length ? days.reduce((a, d) => a + d.kg, 0) / days.length : null;
+  if (!latest || days.length < 2) return { n: days.length, latest, avg, since: null };
   const by = trendOf(hs, vals).by;
-  return { n: days.length, latest, since: { d: Math.round((by.get(latest.date)! - by.get(first.date)!) * 10) / 10, days: daysBetween(first.date, latest.date) } };
+  return { n: days.length, latest, avg, since: { d: Math.round((by.get(latest.date)! - by.get(first.date)!) * 10) / 10, days: daysBetween(first.date, latest.date) } };
 }

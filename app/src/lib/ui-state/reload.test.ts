@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACTIVATE_WAIT_MS, isChunkError, lazy, newWorker, reloadOnRepeat, reloadUnlessLeaving, RELOAD_WINDOW_MS, safeReload } from './reload.ts';
+import { ACTIVATE_WAIT_MS, chunkFailed, doneFor, markDone, isChunkError, lazy, newWorker, reloadOnRepeat, reloadUnlessLeaving, RELOAD_WINDOW_MS, safeReload } from './reload.ts';
 import { version } from '$app/env';
 import { configureLog, markLeaving } from '#lib/sync/log.ts';
+import { configureStorage } from '#lib/sync/storage.ts';
+import { toasts } from './toast.svelte.ts';
+import { t } from '#lib/i18n/index.ts';
 
 const reload = vi.fn();
 beforeEach(() => {
   // (a reload marks the page leaving: each test's page a fresh one)
   configureLog({ reset: true });
   const store = new Map<string, string>();
-  vi.stubGlobal('sessionStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => void store.set(k, v)
-  });
+  configureStorage({ session: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v), removeItem: (k) => void store.delete(k) } });
   vi.stubGlobal('location', { reload });
 });
 afterEach(() => {
@@ -20,6 +20,14 @@ afterEach(() => {
 });
 
 describe('safeReload', () => {
+  it('one reload a deployed version a session (doneFor / markDone)', () => {
+    expect(doneFor('updateFor', 'v2')).toBe(false);
+    markDone('updateFor', 'v2');
+    expect(doneFor('updateFor', 'v2')).toBe(true);
+    expect(doneFor('updateFor', 'v3')).toBe(false);
+    expect(doneFor('staleFor', 'v2')).toBe(false);
+  });
+
   it('reloads once per window, then again after it', () => {
     expect(safeReload(1_000_000)).toBe(true);
     expect(safeReload(1_000_000 + RELOAD_WINDOW_MS - 1)).toBe(false);
@@ -28,7 +36,7 @@ describe('safeReload', () => {
   });
 
   it('never reloads without storage (no loop guard)', () => {
-    vi.stubGlobal('sessionStorage', { getItem: () => { throw new Error('denied'); }, setItem: () => {} });
+    configureStorage({ session: null });
     expect(safeReload()).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });
@@ -62,6 +70,21 @@ describe('reloadOnRepeat (a もう一度 that failed again)', () => {
     markLeaving();
     expect(await reloadOnRepeat(1, { deployedNow: async () => version, module: true })).toBe(false);
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe('chunkFailed (a sheet\'s chunk a tap asked for)', () => {
+  it('the banner with もう一度: offline\'s offline, else 読み込めませんでした; no reload on a first failure or offline', async () => {
+    const show = vi.spyOn(toasts, 'show').mockImplementation(() => {});
+    const retry = vi.fn();
+    vi.stubGlobal('navigator', { onLine: true });
+    expect(await chunkFailed(0, retry)).toBe(false);
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(await chunkFailed(1, retry)).toBe(false);
+    expect(show.mock.calls.map(([text, ms]) => [text, ms])).toEqual([[t('common.loadFailed'), 6000], [t('panel.sheetOffline'), 6000]]);
+    show.mock.calls[1][2]?.action?.run();
+    expect([retry.mock.calls.length, reload.mock.calls.length]).toEqual([1, 0]);
+    show.mockRestore();
   });
 });
 
@@ -190,13 +213,23 @@ describe('newWorker (a deploy\'s reload waits for its service worker)', () => {
     expect(await newWorker(sw)).toBe(true);
     expect(reg.update).toHaveBeenCalledTimes(1);
   });
-  it('once the new worker claims the page, once a page', async () => {
+  it('once the new worker claims the page; one ask in flight, and a call after it asks again (a second deploy has its own worker)', async () => {
     const { sw, reg } = container({ controller: true, installs: 'claims' });
-    const t = Date.now();
-    expect(await newWorker(sw)).toBe(true);
-    expect(Date.now() - t).toBeLessThan(1000);
-    expect(await newWorker(sw)).toBe(true);
+    // (on the claim, 10 ms in on the fake clock: a wall-clock bound fails on a loaded machine)
+    vi.useFakeTimers();
+    let both: boolean[] | null = null;
+    try {
+      void Promise.all([newWorker(sw), newWorker(sw)]).then((r) => (both = r));
+      await vi.advanceTimersByTimeAsync(9);
+      expect(both).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(both).toEqual([true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(reg.update).toHaveBeenCalledTimes(1);
+    expect(await newWorker(sw)).toBe(true);
+    expect(reg.update).toHaveBeenCalledTimes(2);
   });
   it('a worker that claimed the page while still activating: true only once activated (no reload held behind its activate event)', async () => {
     const listeners: (() => void)[] = [];

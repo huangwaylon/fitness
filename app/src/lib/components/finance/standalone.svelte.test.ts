@@ -76,6 +76,17 @@ describe('お金 (/money): opening', () => {
     await off.start();
     expect(off.state).toBe('pair');
   });
+  it('no copy kept: loading while the first read is on its way (not 「まだありません」), done as it lands', async () => {
+    let land!: (r: object) => void;
+    h.replies = [new Promise<object>((ok) => (land = ok))];
+    const m = await fresh(kv(paired()));
+    await m.start();
+    expect([m.state, m.loading]).toEqual(['ready', true]);
+    land(reply('2026-11-04T03:00:00.000Z', [row('2026-11-03T01:00:00.000Z', 'fin_e', ent('e1'))]));
+    await settle();
+    await settle();
+    expect([m.loading, m.ledger.entries.length]).toEqual([false, 1]);
+  });
 });
 
 describe('お金 (/money): reads', () => {
@@ -136,6 +147,32 @@ describe('お金 (/money): reads', () => {
     await off.start();
     await settle();
     expect([off.state, off.offline, off.failed]).toEqual(['ready', true, false]);
+  });
+  it('offline: the phone’s (navigator.onLine) or the relay unreached; the network back while hidden: shown again, read at once (past the floor) and no longer offline', async () => {
+    h.replies.push(reply('2026-11-29T00:00:00.000Z', [row('2026-11-28T00:00:00.000Z', 'fin_e', ent('a'))]));
+    const m = await fresh(kv(paired()));
+    const on: Record<string, () => void> = {};
+    vi.stubGlobal('document', { addEventListener: (k: string, f: () => void) => void (on[k] = f), hidden: false, visibilityState: 'visible' });
+    await m.start();
+    await settle();
+    expect(m.offline).toBe(false);
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(m.offline, 'the phone offline').toBe(true);
+    // the next read finds no relay (no reply: offline), the phone back online by the time it's shown again (no
+    // 'online' while hidden), within READ_FLOOR_MS of the last read
+    await m.refresh();
+    vi.stubGlobal('navigator', { onLine: true });
+    expect(m.offline, 'the relay unreached').toBe(true);
+    const asked = h.posts.length;
+    h.replies.push(reply('2026-11-29T00:00:10.000Z', []));
+    on.visibilitychange();
+    await settle();
+    await settle();
+    expect([h.posts.length - asked, m.offline]).toEqual([1, false]);
+    // shown again, reached: floored
+    on.visibilitychange();
+    await settle();
+    expect(h.posts.length - asked).toBe(1);
   });
 });
 
@@ -204,6 +241,37 @@ describe('お金 (/money): pairing', () => {
     h.whoami = { ok: true, me: 'B' };
     expect(await m.pairKey('b'.repeat(64), () => true)).toBe('ok');
     expect([ids(), local.m.get(LIVE.me), h.writes.includes('drop')]).toEqual([[], '"B"', true]);
+  });
+  it('a `pref locale` left by /money’s brief 言語 of 2cfd59088 (the island’s pref then): never sent here (its flush takes お金’s ops alone), dropped by another person’s pairing', async () => {
+    const pref = { id: 'p1', type: 'pref', data: { key: 'locale', value: 'en' }, queuedAt: 1, tries: 0, nextAt: 0 };
+    const money = { id: 'f1', type: 'fin_e', data: JSON.parse(ent('x')), queuedAt: 2, tries: 0, nextAt: 0 };
+    const local = kv({ ...paired(), [LIVE.queue]: JSON.stringify([pref, money]) });
+    h.replies.push({ ok: true, now: '2026-11-29T00:00:00.000Z', results: [{ ok: true }] }, reply('2026-11-29T00:00:00.000Z', []));
+    const m = await fresh(local);
+    await m.start();
+    await vi.waitUntil(() => h.posts.some((p) => p.action === 'events'));
+    const sent = h.posts.filter((p) => p.action === 'events').flatMap((p) => (p.events as { type: string }[]).map((e) => e.type));
+    const ids = () => (JSON.parse(local.m.get(LIVE.queue) ?? '[]') as { id: string }[]).map((e) => e.id);
+    expect(sent).toEqual(['fin_e']);
+    await vi.waitUntil(() => !ids().includes('f1'));
+    expect(ids()).toEqual(['p1']);
+    h.whoami = { ok: true, me: 'B' };
+    expect(await m.pairKey('b'.repeat(64), () => true)).toBe('ok');
+    expect(ids()).toEqual([]);
+  });
+  it('an edit the record refused stale (the other phone changed the entry meanwhile, LM-04): said, never silent, and the money read again', async () => {
+    const money = { id: 'f1', type: 'fin_e', data: JSON.parse(ent('x')), queuedAt: 2, tries: 0, nextAt: 0 };
+    const local = kv({ ...paired(), [LIVE.queue]: JSON.stringify([money]) });
+    h.replies.push({ ok: true, now: '2026-11-29T00:00:00.000Z', results: [{ id: 'f1', ok: false, error: 'bad_request', detail: 'stale' }] }, reply('2026-11-29T00:00:00.000Z', []), reply('2026-11-29T00:00:01.000Z', []));
+    const m = await fresh(local);
+    // (the page's own toast module: fresh() loads it anew)
+    const { toasts } = await import('#lib/ui-state/toast.svelte.ts');
+    await m.start();
+    await vi.waitUntil(() => h.posts.some((p) => p.action === 'events'));
+    await vi.waitUntil(() => toasts.current !== null);
+    expect(toasts.current?.text).toBe('ほかの端末で変更されていたため、保存できませんでした。内容を確認して、もう一度編集してください。');
+    const at = h.posts.findIndex((p) => p.action === 'events');
+    await vi.waitUntil(() => h.posts.slice(at + 1).some((p) => p.action === 'snapshot'));
   });
   it('a key: the guest’s is メンバー専用 and never kept; an unknown one wrong; unreachable offline, busy wait', async () => {
     const local = kv();

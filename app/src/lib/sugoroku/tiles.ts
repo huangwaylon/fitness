@@ -2,6 +2,7 @@
 // longer word is always there, and a word's points. Pure: every random is the caller's seeded one.
 
 import seeds from './seeds.json';
+import { shuffle } from '#lib/random.ts';
 
 /** The racks' seeds: common words of 5–8 letters a fresh bag can spell, the first `e` everyday ones. */
 const SEEDS = seeds as { e: number; w: string[] };
@@ -30,10 +31,7 @@ const COMMON = new Set('strnd');
 /** A fresh bag, shuffled. */
 export function newBag(r: () => number): string[] {
   const bag = Object.entries(COUNT).flatMap(([l, n]) => Array<string>(n).fill(l));
-  for (let i = bag.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [bag[i], bag[j]] = [bag[j], bag[i]];
-  }
+  shuffle(bag, r);
   return bag;
 }
 
@@ -45,6 +43,16 @@ function friendly(rack: readonly string[]): boolean {
   if (rack.filter((l) => RARE.has(l)).length > 1) return false;
   const n: Record<string, number> = {};
   return rack.every((l) => (n[l] = (n[l] ?? 0) + 1) <= 2);
+}
+
+/** The seeds (everyday ones, or all) of a length, in seeds.json's order: made once each, not filtered from the whole
+ *  list on each of a refill's 40 tries (a refill was most of a game's fold: the online tests' time). */
+const seedCache = new Map<string, readonly string[]>();
+function seedsOf(everyday: boolean, len: number): readonly string[] {
+  const k = `${everyday ? 'e' : 'a'}${len}`;
+  let c = seedCache.get(k);
+  if (!c) seedCache.set(k, (c = (everyday ? SEEDS.w.slice(0, SEEDS.e) : SEEDS.w).filter((w) => w.length === len)));
+  return c;
 }
 
 /** Pick from one of the seeds (seeds.json): an everyday word 6 times in 10, else any common one. */
@@ -59,8 +67,7 @@ export function refill(keep: readonly string[], bag: readonly string[], r: () =>
   let b = bag.length >= RACK * 2 ? [...bag] : [...bag, ...newBag(r)];
   const room = RACK - keep.length;
   for (let tries = 0; tries < 40; tries++) {
-    const len = pickLen(r), pool = r() < 0.6 ? SEEDS.w.slice(0, SEEDS.e) : SEEDS.w;
-    const cands = pool.filter((w) => w.length === len);
+    const len = pickLen(r), cands = seedsOf(r() < 0.6, len);
     const w = cands[Math.floor(r() * cands.length)];
     if (!w) continue;
     const need = [...w];
@@ -83,10 +90,7 @@ export function refill(keep: readonly string[], bag: readonly string[], r: () =>
     if (!okBag) continue;
     const fill = left.slice(0, room - missing.length);
     const rack = [...keep, ...missing, ...fill];
-    for (let i = rack.length - 1; i > 0; i--) {
-      const j = Math.floor(r() * (i + 1));
-      [rack[i], rack[j]] = [rack[j], rack[i]];
-    }
+    shuffle(rack, r);
     return { rack, bag: left.slice(room - missing.length) };
   }
   let rack: string[] = [];

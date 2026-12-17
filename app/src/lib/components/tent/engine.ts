@@ -35,7 +35,7 @@ import { createPicking } from './picking.ts';
 import { createLoop } from './loop.ts';
 import type { Shell, Tent } from './types.ts';
 
-export type { Look, Pose, Shell, Tent, Who } from './types.ts';
+export type { Pose, Shell, Tent, Who } from './types.ts';
 
 export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {}): Tent {
   const sh = o.shell ?? null;
@@ -131,6 +131,7 @@ export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {})
     npc: walkers.npc, follow: cam.follow,
     pieceTop: pieces.pieceTop, react: pieces.react, play: fx.play, spark: fx.spark, act: fx.act,
     playing: (who) => villagers.get(who)?.play?.fam ?? null,
+    played: (who) => villagers.get(who)?.played ?? null,
     reaction: (id) => live.get(id)?.re?.move ?? null,
     sparking: fx.sparking,
     acting: (who) => villagers.get(who)?.act?.a ?? null,
@@ -140,7 +141,7 @@ export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {})
       return l?.fx ? { on: l.fx.on, moving: pieces.animated().has(id), glow: l.fx.glow.length } : null;
     },
     put: walkers.put,
-    model: (who) => (villagers.get(who)?.v3 ? (villagers.get(who)!.look.person?.key ?? null) : null),
+    model: (who) => (villagers.get(who)?.v3 ? villagers.get(who)!.look.person.key : null),
     v3(who) {
       const w = villagers.get(who), v = w?.v3;
       if (!v) return null;
@@ -165,7 +166,7 @@ export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {})
       const s = loop.stats();
       return { frames: s.frames, shadows: s.shadows, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), cost: s.cost, queued: s.queued,
         mem: gpuMem(renderer), models: furniture.stats(), lamps: lighting.lamps(), lampsWanted: lighting.lampsWanted(), moving: pieces.animated().size,
-        gap: s.gap };
+        settling: pieces.moving(), gap: s.gap };
     },
     drawMs: loop.drawMs,
     ready: loop.ready,
@@ -174,6 +175,7 @@ export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {})
       if (c.disposed) return;
       c.disposed = true;
       loop.dispose();
+      screen.dispose();
       cam.dispose();
       edit.dispose();
       fx.dispose();

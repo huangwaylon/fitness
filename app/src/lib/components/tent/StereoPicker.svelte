@@ -47,7 +47,7 @@
   {:else if kkTracks}
     <p class="none"><Phrases text={t('tent.stereo.none')} /></p>
   {/if}
-  <span class="x"><NavButton kind="close" onclick={onclose} /></span>
+  <span class="x"><NavButton kind="close" to={t('tent.stereo.title')} onclick={onclose} /></span>
 </div>
 
 <style>

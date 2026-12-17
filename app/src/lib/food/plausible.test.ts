@@ -52,7 +52,6 @@ describe('protein35: a protein food by name, in kana or katakana alike (words.ts
 describe('static/food passes the data checks (the CI guard)', () => {
   const index = read<FoodIndex>(join(DIR, 'index.json'));
   const files = [...index.datasets.map((d) => d.file), ...readdirSync(join(DIR, 'jan')).sort().map((f) => `jan/${f}`)];
-  const t0 = performance.now();
   const rows = new Map<string, Item>();
   for (const f of files) for (const it of decodeItems(read<Shipped>(join(DIR, f)))) rows.set(it.id, it);
   const ok = read<Record<string, { checks: string[]; why: string }>>(join(SRC, 'suspect_ok.json'));
@@ -71,7 +70,9 @@ describe('static/food passes the data checks (the CI guard)', () => {
     expect(Object.keys(ok).filter((id) => !hits.has(id))).toEqual([]);
     expect(Object.values(ok).filter((o) => !o.why)).toEqual([]);
     expect(rows.size).toBeGreaterThan(100_000);
-    expect(performance.now() - t0).toBeLessThan(5000);   // (~0.3 s here: the guard stays cheap)
+    // (no bound in ms, which fails on a loaded machine and timed the files' reading too: each row is checked on its
+    // own, one plausible() and one suspect() call, so the guard grows with the rows by construction; a row's rules
+    // grown costly are the suite's testTimeout to catch, ~0.3 s here)
   });
 
   it('ships every reviewed correction (data_src/food_fixes.json): a dropped id nowhere, a set one with its values', () => {

@@ -1,9 +1,11 @@
 // The snapshot cache's IndexedDB read (cache.ts) begun at the app's start: hooks.client.ts imports this as the entry's
 // modules evaluate (a paired phone, not a bare page), before the root layout's chunks run and AppShell mounts, so the
-// read (perf.boot `data`: p50 242 / p95 609 ms on the phones, 11-24) overlaps the rest of the JS's evaluation and the
+// read (perf.boot `data`: p50 242 / p95 609 ms on the phones) overlaps the rest of the JS's evaluation and the
 // hydration. cache.ts's loadCache takes it once (`takeEarly`): its records, and its connection kept as cache.ts's own.
 // Any failure here resolves null and loadCache reads as before (and reports the storage problem). Handed over on the
-// window (`__islandCache`), not by an import: cache.ts is first-load, this file isn't (no first-load bytes).
+// window (`__islandCache`), not by an import: cache.ts is first-load, this file isn't (no first-load bytes). Its own
+// time (the open asked → the store read whole, ms) goes on the window too (`__islandIdb`), for perf.boot `idb`
+// (ui-state/launchSw.ts): 9k rows cost ~5 ms over 3 on a Mac's WebKit (12-16), so the phones' tail is the read's fixed cost.
 
 import { relayUrl } from './transport.ts';
 
@@ -12,7 +14,7 @@ const DB_NAME = 'island', STORE = 'cache', META = 'meta';
 
 /** The connection and the store's records: the meta, every key, every value (null: the read failed). */
 export type EarlyRead = { db: IDBDatabase; all: [unknown, IDBValidKey[], unknown[]] | null };
-type W = { __islandCache?: Promise<EarlyRead | null> | null };
+type W = { __islandCache?: Promise<EarlyRead | null> | null; __islandIdb?: number };
 
 /** Open the cache's database and read its store whole, once a page (a second call does nothing). */
 export function readEarly(idb: IDBFactory | null = typeof indexedDB !== 'undefined' ? indexedDB : null): void {
@@ -23,6 +25,7 @@ export function readEarly(idb: IDBFactory | null = typeof indexedDB !== 'undefin
   watchLaunchSw();
   preconnect(relayUrl(''));
   w.__islandCache = new Promise<EarlyRead | null>((ok) => {
+    const t0 = performance.now();
     try {
       const r = idb.open(DB_NAME, 1);
       r.onupgradeneeded = () => r.result.createObjectStore(STORE);
@@ -33,7 +36,10 @@ export function readEarly(idb: IDBFactory | null = typeof indexedDB !== 'undefin
         try {
           const t = db.transaction(STORE, 'readonly'), s = t.objectStore(STORE);
           const m = s.get(META), k = s.getAllKeys(), v = s.getAll();
-          t.oncomplete = () => ok({ db, all: [m.result, k.result, v.result] });
+          t.oncomplete = () => {
+            w.__islandIdb = Math.round(performance.now() - t0);
+            ok({ db, all: [m.result, k.result, v.result] });
+          };
           t.onerror = t.onabort = () => ok({ db, all: null });
         } catch {
           ok({ db, all: null });
@@ -61,7 +67,7 @@ export function watchLaunchSw(sw: ServiceWorkerContainer | undefined = globalThi
 /**
  * The relay's connection begun at the app's start (`<link rel=preconnect>`: its name's lookup, TCP and TLS), so the
  * opening's snapshot (sync/cache.ts, ~1 s in) finds one ready: the record is another origin than the page's, and its
- * first request paid for both (perf review 11-29: a cold phone's first call 6.9 s, the relay's own 25 ms). Anonymous, as
+ * first request paid for both (a cold phone's first call 6.9 s, the relay's own 25 ms). Anonymous, as
  * the record's requests are (no credentials: transport.ts). Not under automation: no test opens a socket to the relay.
  */
 export function preconnect(href: string, doc: Document | undefined = globalThis.document, nav: Navigator | undefined = globalThis.navigator): void {

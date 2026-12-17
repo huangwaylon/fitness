@@ -30,6 +30,7 @@ export function createEffects(c: Ctx, d: { uses: Uses; pieces: Pieces; headPoint
     const w = villagers.get(who);
     if (!w) return;
     w.play = { fam, t0: now(), ms: actMs(fam), id };
+    w.played = fam;
     if (isInstrument(fam)) {
       const held = !!HELD_PLAY[live.get(id)?.spot.item ?? ''];
       played = { id, t0: now(), ms: PLAY_MS, ...(held ? { who } : {}) };

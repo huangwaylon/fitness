@@ -12,7 +12,7 @@ import {
   placesTick, ingestOp, DET_BATCH, PLACES_POLL, PLACES_STALE_H, PLACES_TABLES, getList, placeCat, ruleCat, type ListItem, type TickDeps, withRegular
 } from '../src/places.ts';
 import { SCHEMA_V, StoreCore } from '../src/store.ts';
-import { openAt, placeRows, placesPayloadOf, type PlacesPayload } from '../../app/src/lib/contract/places.ts';
+import { applyPlaces, placesPayloadOf, type PlacesPayload } from '../../app/src/lib/contract/places.ts';
 import { memSql } from './sqlite.ts';
 
 const FIXTURE: string = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'places-list.txt'), 'utf8');
@@ -134,6 +134,22 @@ describe('the diff', () => {
     expect(again.status().count).toBe(8);
     expect(counts()).toBe(1);
   });
+  it('the adders\' names are found once and kept with the state: a version bump by the same adders, a wake, never scan for them again', () => {
+    const items = fixtureItems();
+    const calls: string[] = [];
+    const exec = db.sql.exec.bind(db.sql);
+    (db.sql as { exec: typeof exec }).exec = ((q: string, ...b: never[]) => (calls.push(q), exec(q, ...b))) as typeof exec;
+    const scans = () => calls.filter((q) => /DISTINCT adder/.test(q)).length;
+    core.apply(items.slice(0, 6), false);
+    const first = JSON.parse(core.read(null).body) as { people: string[] };
+    expect(scans()).toBe(1);
+    core.apply(items.slice(0, 6).map((i) => ({ ...i, note: `${i.note}!` })), false);
+    core.read(0);
+    const again = new PlacesCore({ sql: db.sql, tx: db.tx, now: () => now, meta: (k) => meta.get(k) ?? null, setMeta: (k, v) => void meta.set(k, v) });
+    expect((JSON.parse(again.read(null).body) as { people: string[] }).people).toEqual(first.people);
+    expect(scans()).toBe(1);
+  });
+
   it('a full read marks the missing gone, and a place back on the list is live again', () => {
     const items = fixtureItems();
     core.apply(items, true);
@@ -202,12 +218,6 @@ describe('the categories', () => {
   });
 });
 
-describe('time zones and opening hours', () => {
-  it('openAt: a period past Saturday midnight is open on Sunday 01:00', () => {
-    expect(openAt([{ d: 6, o: 1200, c: 1620 }], 'Asia/Tokyo', Date.parse('2026-11-21T16:00:00Z'))).toBe(true);
-  });
-});
-
 describe('the payload', () => {
   it('the note, the adder and the people (for every key alike)', () => {
     core.apply(fixtureItems(), true);
@@ -219,8 +229,9 @@ describe('the payload', () => {
     // newest added first, the uncategorised as その他
     expect(m.cols.added).toEqual([...m.cols.added].sort((a, b) => b - a));
     expect(new Set(m.cols.cat)).toEqual(new Set(['その他']));
-    // no hours, no website (the details'), the columns kept for older builds' check
-    expect([new Set(m.cols.hours), new Set(m.cols.web), m.cols.hours.length]).toEqual([new Set([null]), new Set(['']), m.n]);
+    // no hours, no website columns (the details' own, det): every build since 13e4c2571 reads a payload without them
+    expect(Object.keys(m.cols)).not.toContain('hours');
+    expect(Object.keys(m.cols)).not.toContain('web');
     expect(placesPayloadOf(JSON.parse(JSON.stringify(m)))).not.toBeNull();
   });
   it('since: the rows changed after it and the ids gone; a since newer than the list, the whole', () => {
@@ -287,11 +298,19 @@ describe('the tick', () => {
   it('a refused answer keeps the list, an error at once; a good read clears it', async () => {
     await placesTick(deps(), true, got());
     const before = core.read(null).body;
-    const broken = await placesTick(deps(), true, got(listRes(")]}'\n[[null]]").body));
+    // (a broken shape as long as an answer: an error; a short unreadable one, Google's empty or cut reply: a warning)
+    const broken = await placesTick(deps(), true, got(listRes(`)]}'\n[[null, ${'0,'.repeat(600)}0]]`).body));
     expect(broken).toMatchObject({ ok: false, why: 'parse' });
     expect(placesLog(broken)).toMatchObject({ e: 'cron.places', l: 3 });
     expect(core.read(null).body.replace(/"ver":\d+/, '')).toBe(before.replace(/"ver":\d+/, ''));
     expect(core.status()).toMatchObject({ count: 24, lastError: { what: 'parse', at: now } });
+    for (const text of [")]}'\n[[null]]", ")]}'\n", ')]}', '<html></html>', ' ']) {
+      const short = await placesTick(deps(), false, got(listRes(text).body));
+      expect(short).toMatchObject({ ok: false, why: 'short' });
+      expect(placesLog(short)).toMatchObject({ e: 'cron.places', l: 2, d: { why: 'short' } });
+    }
+    expect(core.read(null).body.replace(/"ver":\d+/, '')).toBe(before.replace(/"ver":\d+/, ''));
+    expect(core.status()).toMatchObject({ count: 24, lastError: { what: 'short', at: now } });
     expect(await placesTick(deps(), false, { status: 302, loc: 'https://www.google.com/sorry/index', body: null })).toMatchObject({ ok: false, why: 'blocked' });
     await placesTick(deps(), true, got());
     expect(core.status().lastError).toBeUndefined();
@@ -332,7 +351,7 @@ describe('the details scrape’s ids (admin places_ids)', () => {
   });
 });
 
-describe('Google’s kind in the categories, the zones again (admin places_recat_kind, places_retz)', () => {
+describe('Google’s kind in the categories', () => {
   it('placeCat: a strong kind beats the keywords (a hot-spring hotel and a same-category keyword kept), the others only fill in', () => {
     expect(placeCat('山の上ベーカリー', '', 'ラーメン屋')).toEqual({ cat: '麺', sub: 'ラーメン', src: 'kind' });
     expect(placeCat('ゆもと温泉', '', '旅館')).toEqual({ cat: '温泉', sub: '温泉', src: 'rule' });
@@ -344,33 +363,14 @@ describe('Google’s kind in the categories, the zones again (admin places_recat
     expect(placeCat('たなか', '', '駅')).toBeNull();
     expect(placeCat('たなか', '', undefined)).toBeNull();
   });
-  it('recategorises a guess when its details land and in the one-off (idempotent, dry counts); rules stay unless strong', () => {
+  it('recategorises a guess when its details land', () => {
     core.apply(fixtureItems(), true);
-    const [[a], [b]] = core.ids();
-    core.setCats([{ id: a, cat: '和食・寿司', sub: '', src: 'ai' }, { id: b, cat: '見どころ', sub: '', src: 'ai' }]);
+    const [[a]] = core.ids();
+    core.setCats([{ id: a, cat: '和食・寿司', sub: '', src: 'ai' }]);
     const v0 = payload().ver;
     core.setDetails({ rows: [[a, { at: 1, hours: null, kind: 'ラーメン屋' }, []]] });
     const d = payload(v0);
-    expect(placeRows(d).find((p) => p.id === a)).toMatchObject({ cat: '麺', sub: 'ラーメン' });
-    // b's kind landed before the rule (an old row): the one-off finds it
-    db.sql.exec('UPDATE places SET det = ? WHERE id = ?', JSON.stringify({ at: 1, hours: null, kind: 'ホテル' }), b);
-    expect(core.recatAll(true)).toMatchObject({ changed: 1 });
-    expect(core.recatAll(false)).toMatchObject({ changed: 1 });
-    expect(placeRows(payload()).find((p) => p.id === b)).toMatchObject({ cat: '泊まる' });
-    expect(core.recatAll(false)).toMatchObject({ changed: 0 });
-  });
-  it('places_retz writes only the zones that differ, a new version for them; again: nothing', () => {
-    core.apply(fixtureItems(), true);
-    const [[a]] = core.ids();
-    const tz = placeRows(payload()).find((p) => p.id === a)!.tz;
-    db.sql.exec("UPDATE places SET tz = 'Etc/GMT+7' WHERE id = ?", a);
-    const v0 = payload().ver;
-    expect(core.retz(true)).toMatchObject({ changed: 1 });
-    expect(payload().ver).toBe(v0);
-    expect(core.retz(false)).toMatchObject({ changed: 1 });
-    const d = payload(v0);
-    expect(placeRows(d).map((p) => [p.id, p.tz])).toEqual([[a, tz]]);
-    expect(core.retz(false)).toMatchObject({ changed: 0 });
+    expect(applyPlaces([], d).find((p) => p.id === a)).toMatchObject({ cat: '麺', sub: 'ラーメン' });
   });
 });
 
@@ -393,7 +393,7 @@ describe('special days (det.sp: a holiday’s own hours)', () => {
     core.setDetails({ rows: [[id, { at: 1, hours: [H(1, 660, 1200), H(2, 600, 1080)] }, []]] });
     core.setDetails({ rows: [[id, { at: 2, hours: [H(2, 600, 1080)], sp: [1] }, []]] });
     // (the merge equals what's stored: the row kept as it was, no new version)
-    expect(placeRows(payload()).find((p) => p.id === id)!.det).toEqual({ at: 1, hours: [H(1, 660, 1200), H(2, 600, 1080)] });
+    expect(applyPlaces([], payload()).find((p) => p.id === id)!.det).toEqual({ at: 1, hours: [H(1, 660, 1200), H(2, 600, 1080)] });
   });
 });
 
@@ -407,7 +407,7 @@ describe('Google’s details (admin places_details)', () => {
     expect(core.setDetails({ rows: [[id, DET, [PIC('a'), PIC('b')]]] })).toEqual({ ok: true, n: 1, changed: 1, missed: 0, skipped: 0, bad: 0 });
     const d = payload(v0);
     expect(d.n).toBe(1);
-    expect(placeRows(d)[0]).toMatchObject({ id, det: { ...DET, pn: 2 } });
+    expect(applyPlaces([], d)[0]).toMatchObject({ id, det: { ...DET, pn: 2 } });
     expect(core.pics(id)).toEqual(['a'.repeat(60), 'b'.repeat(60)]);
     const v1 = payload().ver;
     now += DAY;
@@ -416,7 +416,7 @@ describe('Google’s details (admin places_details)', () => {
     expect(core.ids().find((r) => r[0] === id)![4]).toBe(Math.floor(now / 1000));
     // new hours: a change; the links gone: none
     expect(core.setDetails({ rows: [[id, { ...DET, at: 300, hours: null }, []]] })).toMatchObject({ changed: 1 });
-    expect(placeRows(payload()).find((p) => p.id === id)!.det).toEqual({ ...DET, at: 300, hours: null });
+    expect(applyPlaces([], payload()).find((p) => p.id === id)!.det).toEqual({ ...DET, at: 300, hours: null });
     expect(core.pics(id)).toEqual([]);
   });
   it('up to PICS_MAX (10) links a place, in order; 11 a bad row, the place’s own kept', () => {
@@ -425,7 +425,7 @@ describe('Google’s details (admin places_details)', () => {
     const ten = 'ABCDEFGHIJ'.split('').map(PIC);
     expect(core.setDetails({ rows: [[id, DET, ten]] })).toMatchObject({ n: 1, changed: 1, bad: 0 });
     expect(core.pics(id)).toEqual('ABCDEFGHIJ'.split('').map((c) => c.repeat(60)));
-    expect(placeRows(payload()).find((p) => p.id === id)!.det!.pn).toBe(10);
+    expect(applyPlaces([], payload()).find((p) => p.id === id)!.det!.pn).toBe(10);
     expect(core.ids().find((r) => r[0] === id)![7]).toBe(10);
     expect(core.setDetails({ rows: [[id, { ...DET, at: 200 }, [...ten, PIC('K')]]] })).toMatchObject({ n: 0, bad: 1 });
     expect(core.pics(id)).toHaveLength(10);
@@ -450,7 +450,7 @@ describe('Google’s details (admin places_details)', () => {
     now += DAY;
     expect(core.setDetails({ rows: [[a, null], ['999', DET], [b, { at: 'x' }], [b, DET, ['http://evil.example/x.jpg']], ['x'.repeat(99), DET], 'junk'] }))
       .toEqual({ ok: true, n: 1, changed: 0, missed: 1, skipped: 1, bad: 4 });
-    expect(placeRows(payload()).find((p) => p.id === a)!.det).toMatchObject({ at: 100 });
+    expect(applyPlaces([], payload()).find((p) => p.id === a)!.det).toMatchObject({ at: 100 });
     expect(core.ids().find((r) => r[0] === a)![4]).toBe(Math.floor(now / 1000));
     expect(core.ids().find((r) => r[0] === b)![4]).toBe(0);
     expect(core.setDetails({ rows: 'x' })).toEqual({ ok: false, error: 'bad_request' });
@@ -460,7 +460,7 @@ describe('Google’s details (admin places_details)', () => {
     core.apply(fixtureItems(), true);
     const [id] = core.ids()[0];
     core.setDetails({ rows: [[id, { ...DET, web: 'http://a.example/', tel: 'call me', desc: '<b>x</b>', r: 9, extra: 'no' }, []]] });
-    expect(placeRows(payload()).find((p) => p.id === id)!.det).toEqual({ at: 100, hours: DET.hours, rn: 31, kind: 'カフェ' });
+    expect(applyPlaces([], payload()).find((p) => p.id === id)!.det).toEqual({ at: 100, hours: DET.hours, rn: 31, kind: 'カフェ' });
   });
 });
 
@@ -479,8 +479,12 @@ describe('the Actions pull (admin places_ingest)', () => {
     // a recent pull of the same changes nothing; one that drops a place is a poll: nothing gone
     expect(await ingestOp({ text: FIXTURE }, (full, g) => placesTick(deps(), full, g))).toMatchObject({ tick: { full: false, added: 0, changed: 0, gone: 0 } });
     // a broken answer: the last good list kept, the error the latest outcome
-    expect(await ingestOp({ text: ")]}'\n[[null]]", full: true }, (full, g) => placesTick(deps(), full, g))).toMatchObject({ ok: false, tick: { why: 'parse' } });
-    expect(core.status()).toMatchObject({ count: 24, lastError: { what: 'parse' } });
+    expect(await ingestOp({ text: ")]}'\n[[null]]", full: true }, (full, g) => placesTick(deps(), full, g))).toMatchObject({ ok: false, tick: { why: 'short' } });
+    expect(core.status()).toMatchObject({ count: 24, lastError: { what: 'short' } });
+    // a whole answer of none (an empty list read as such) never takes the places off: refused past MASS_DELETE
+    const none = `)]}'\n[[${'null,'.repeat(8)}[],null,null,null,0]]`;
+    expect(await ingestOp({ text: none, full: true }, (full, g) => placesTick(deps(), full, g))).toMatchObject({ ok: false, tick: { why: 'mass_delete' } });
+    expect(core.status()).toMatchObject({ count: 24 });
   });
 });
 
@@ -515,13 +519,6 @@ describe('the routes', () => {
     expect(evil.status).toBe(403);
     const post = await placesRoute(new Request('https://r.example/places', { method: 'POST', headers: { Authorization: `Bearer ${KEY_A}` } }), '/places', env());
     expect(post.status).toBe(405);
-    // POST /places/sync (any key; older app builds): the status, nothing fetched; a GET refused
-    const sync = (method: string, key: string | null) => placesRoute(new Request('https://r.example/places/sync', { method, headers: key ? { Authorization: `Bearer ${key}` } : {} }), '/places/sync', env());
-    expect((await sync('POST', null)).status).toBe(401);
-    expect((await sync('GET', KEY_C)).status).toBe(405);
-    const sr = await sync('POST', KEY_C);
-    expect(sr.status).toBe(200);
-    expect(await sr.json()).toMatchObject({ ok: true, count: 24 });
   });
   it('/places/pics: a place’s photo tokens (any key), a bad id refused', async () => {
     core.apply(fixtureItems(), true);
@@ -540,10 +537,10 @@ describe('the record', () => {
     const store = new StoreCore({ sql: a.sql, tx: a.tx, keys: {}, now: () => now, notify: () => {} });
     store.places.apply(fixtureItems(), true);
     store.places.setCats([{ id: fixtureItems()[0].id, cat: '麺', sub: 'うどん', src: 'rule' }]);
-    expect(store.counts().places).toBe(24);
-    const rows = store.dump().rows;
+    expect(store.dumper.counts().places).toBe(24);
+    const rows = store.dumper.dump().rows;
     expect(rows.places).toHaveLength(24);
-    const text = [...store.dumpText(5)].join('');
+    const text = [...store.dumper.dumpText(5)].join('');
     expect((JSON.parse(text) as { rows: { places: unknown[] } }).rows.places).toEqual(rows.places);
     const b = memSql();
     const fresh = new StoreCore({ sql: b.sql, tx: b.tx, keys: {}, now: () => now, notify: () => {} });
@@ -559,7 +556,7 @@ describe('the record', () => {
     const c = memSql();
     const was = new StoreCore({ sql: c.sql, tx: c.tx, keys: {}, now: () => now, notify: () => {} });
     expect(was.load({ rows: { places: rows.places.map((r) => osm(r as unknown[])) } })).toMatchObject({ ok: true, places: 24 });
-    expect(was.dump().rows.places).toEqual(rows.places);
+    expect(was.dumper.dump().rows.places).toEqual(rows.places);
     const d = memSql();
     const older = new StoreCore({ sql: d.sql, tx: d.tx, keys: {}, now: () => now, notify: () => {} });
     expect(older.load({ rows: { places: rows.places.map((r) => osm(r as unknown[]).slice(0, -3)) } })).toMatchObject({ ok: true, places: 24 });
@@ -570,10 +567,10 @@ describe('the record', () => {
     const old = new StoreCore({ sql: m.sql, tx: m.tx, keys: {}, now: () => now, notify: () => {} });
     m.db.exec('DROP TABLE places');
     m.db.exec("UPDATE meta SET v = '7' WHERE k = 'schema_v'");
-    expect(old.counts).toBeDefined();
+    expect(old.dumper.counts).toBeDefined();
     const s = new StoreCore({ sql: m.sql, tx: m.tx, keys: {}, now: () => now, notify: () => {} });
     expect(s.schemaV()).toBe(SCHEMA_V);
-    expect(s.counts().places).toBe(0);
+    expect(s.dumper.counts().places).toBe(0);
   });
   it('step 9: a record at step 8 migrates, its rows kept', () => {
     const m = memSql();
@@ -612,7 +609,7 @@ describe('the record', () => {
     old.places.apply(fixtureItems(), true);
     const [id] = old.places.ids()[0];
     old.places.setDetails({ rows: [[id, { at: 1, hours: null }]] });
-    const before = old.dump().rows.places;
+    const before = old.dumper.dump().rows.places;
     for (const c of ['place_id TEXT', 'types TEXT', 'hours TEXT', 'oh TEXT', 'website TEXT', 'enriched_at INTEGER', 'src TEXT']) m.db.exec(`ALTER TABLE places ADD COLUMN ${c}`);
     m.db.exec("UPDATE places SET hours = 'x', src = 'osm'; UPDATE meta SET v = '11' WHERE k = 'schema_v'");
     const s = new StoreCore({ sql: m.sql, tx: m.tx, keys: {}, now: () => now, notify: () => {} });
@@ -620,7 +617,7 @@ describe('the record', () => {
     const cols = (m.db.prepare('PRAGMA table_info(places)').all() as { name: string }[]).map((r) => r.name);
     expect(cols).not.toContain('hours');
     expect(cols).toHaveLength(22);
-    expect(s.dump().rows.places).toEqual(before);
+    expect(s.dumper.dump().rows.places).toEqual(before);
     expect((m.db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'places' AND name LIKE 'places_%' ORDER BY name").all() as { name: string }[]).map((r) => r.name)).toEqual(['places_uncat', 'places_ver']);
   });
   it('the whole payload says the latest sync, though nothing changed (its cache by version and sync)', () => {

@@ -1,4 +1,4 @@
-// The months on Tokyo's calendar (finance/dates.ts), ported from the shared-expense app's dates tests.
+// The months on Tokyo's calendar (finance/dates.ts).
 import { describe, expect, it } from 'vitest';
 import { dayInMonth, monthNumber, shiftMonth } from './dates.ts';
 import { isLocalDate } from '#lib/contract/api.ts';

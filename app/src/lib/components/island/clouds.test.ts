@@ -1,7 +1,7 @@
 // The sky's clouds and the island's little loops held and stepped by the island's frames (clouds.ts): no endless
 // animation running at rest.
 import { describe, expect, it } from 'vitest';
-import { holdCloud, holdLoop, stepHeld } from './clouds.ts';
+import { holdCloud, holdLoop, holdMover, stepHeld } from './clouds.ts';
 
 /** A cloud whose animation the browser makes late (WebKit: at the first style after the mount); its getAnimations()
  *  calls and playState reads counted (each flushes pending style). */
@@ -56,7 +56,7 @@ describe('the clouds', () => {
   });
 });
 
-describe('the island\'s endless little loops (a twinkle, a glint, the foam, the ♪)', () => {
+describe('the island\'s endless little loops (a twinkle)', () => {
   it('held once there, set to each island frame\'s time, looked for at most each 500 ms till then, let go on release', () => {
     const c = cloud();
     const release = holdLoop(c.el);
@@ -69,7 +69,7 @@ describe('the island\'s endless little loops (a twinkle, a glint, the foam, the 
     expect(c.a.currentTime).toBe(0);
     stepHeld(1500);
     expect([c.state(), c.a.currentTime]).toEqual(['paused', 1500]);
-    // (every frame: the island's 12 a second at rest, its 30 while it moves)
+    // (every frame: the island's 30 a second while anything moves)
     stepHeld(1583);
     expect(c.a.currentTime).toBe(1583);
     stepHeld(1616);
@@ -95,5 +95,26 @@ describe('the island\'s endless little loops (a twinkle, a glint, the foam, the 
     stepHeld(20_200);
     expect([cl.a.currentTime, lp.a.currentTime]).toEqual([20_200, 20_200]);
     for (const r of releases) r();
+  });
+});
+
+describe('the weather\'s movers (the aurora\'s curtains, the fog\'s banks)', () => {
+  it('stepped as a loop is, and stepHeld true while one is held: a cloud or a loop alone asks for no frames', () => {
+    const cloudy = cloud(), star = cloud(), curtain = cloud(), bank = cloud();
+    const offCloud = holdCloud(cloudy.el), offStar = holdLoop(star.el);
+    expect(stepHeld(10_000)).toBe(false);
+    const offCurtain = holdMover(curtain.el), offBank = holdMover(bank.el);
+    curtain.make();
+    expect(stepHeld(10_600)).toBe(true);
+    expect([curtain.state(), curtain.a.currentTime]).toEqual(['paused', 10_600]);
+    offCurtain();
+    expect([curtain.state(), stepHeld(10_700)]).toEqual(['running', true]);
+    // (released twice, as a Svelte attachment's cleanup never is: counted once)
+    offCurtain();
+    expect(stepHeld(10_800)).toBe(true);
+    offBank();
+    expect(stepHeld(10_900)).toBe(false);
+    offCloud();
+    offStar();
   });
 });

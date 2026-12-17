@@ -19,20 +19,22 @@ const h = vi.hoisted(() => ({
   /** A test's own relay (else: whoami by key, an empty snapshot held till `pending`). */
   relay: null as null | ((c: { action: string; body: Record<string, unknown>; key: string }) => Record<string, unknown> | undefined)
 }));
-vi.mock('#lib/sync/transport.ts', () => ({
-  relayUrl: () => 'https://relay.test/api',
-  post: async (action: string, body: Record<string, unknown>, o: { key: string }) => {
+vi.mock('#lib/sync/transport.ts', () => {
+  const post = async (action: string, body: Record<string, unknown>, o: { key: string }) => {
     const call = { action, body, key: o.key };
     h.calls.push(call);
     const own = h.relay?.(call);
     if (own) return own;
     if (action === 'pairredeem') return h.redeem;
     if (action === 'whoami') return { ok: true, me: o.key === 'KB' ? 'B' : o.key === 'KG' ? 'G' : 'A' };
+    // (the member's bank lines: none, at once; `snapshots` counts the reads, one `fin` each)
+    if (body.kinds === 'bank') return { ok: true, now: '2026-11-29T00:00:00.000Z', rows: { events: [] } };
     h.snapshots++;
     if (h.pending === null) await new Promise<void>((ok) => (h.pending = ok));
     return { ok: true, now: '2026-11-29T00:00:00.000Z', rows: { events: [] } };
-  }
-}));
+  };
+  return { relayUrl: () => 'https://relay.test/api', post, whoami: (key: string) => post('whoami', {}, { key }) };
+});
 
 vi.mock('../moneyCache.ts', () => ({ dropMoney: async () => {} }));
 vi.mock('#lib/sync/cache.ts', () => ({ clearCache: async () => {} }));
@@ -59,7 +61,7 @@ const snap = (events: unknown[], next?: string): Reply => ({ ok: true, now: '202
 const edit = (before: FinEntry, after: FinEntry, id = 'dke1'): Batch => ({ id, label: '編集', ops: [{ type: 'fin_e', before: before as never, after: after as never }] });
 /** The record: a snapshot of `rows`, and `events` answered by `events` (default: all taken). */
 function relay(rows: () => unknown[], events: (c: Call) => Reply = (c) => ({ ok: true, results: (c.body.events as unknown[]).map(() => ({ ok: true })) })) {
-  h.relay = (c) => (c.action === 'snapshot' ? snap(rows()) : c.action === 'events' ? events(c) : undefined);
+  h.relay = (c) => (c.action === 'snapshot' ? snap(c.body.kinds === 'bank' ? [] : rows()) : c.action === 'events' ? events(c) : undefined);
 }
 
 describe('お金の管理 (desk): the load', () => {
@@ -100,10 +102,11 @@ describe('お金の管理 (desk): the load', () => {
       p1: snap([], 'p2'),
       p2: snap([row(e('b')), row(e('a', { amt: 2500 }))])
     };
-    h.relay = (c) => (c.action === 'snapshot' ? pages[String(c.body.after ?? '')] : undefined);
+    h.relay = (c) => (c.action === 'snapshot' && c.body.kinds === 'fin' ? pages[String(c.body.after ?? '')] : undefined);
     const s = await signedIn();
     await s.load();
-    expect(h.calls.filter((c) => c.action === 'snapshot').map((c) => [c.body.after, c.body.kinds])).toEqual([[undefined, 'fin'], ['p1', 'fin'], ['p2', 'fin']]);
+    // (then the member's own bank lines, `kinds: 'bank'`)
+    expect(h.calls.filter((c) => c.action === 'snapshot').map((c) => [c.body.after, c.body.kinds])).toEqual([[undefined, 'fin'], ['p1', 'fin'], ['p2', 'fin'], [undefined, 'bank']]);
     expect(s.status).toBe('ready');
     expect(s.ledger.entries.map((x) => [x.id, x.amt]).sort()).toEqual([['a', 2500], ['b', 1000]]);
     expect(s.ledger.config.cats).toEqual(['Rent']);
@@ -156,7 +159,8 @@ describe('お金の管理 (desk): a batch sent', () => {
     await s.load();
     expect(await s.send(edit(e('a'), e('a', { desc: '夕飯  2人' })))).toEqual({ ok: true });
     const sent = h.calls.find((c) => c.action === 'events')!;
-    expect(sent.body.events).toEqual([{ id: 'dke1-0', type: 'fin_e', data: e('a', { desc: '夕飯 2人' }), group: 'dke1' }]);
+    // (with the entry it was made over: the record refuses it stale if that moved)
+    expect(sent.body.events).toEqual([{ id: 'dke1-0', type: 'fin_e', data: e('a', { desc: '夕飯 2人' }), group: 'dke1', base: e('a') }]);
     expect(s.current('fin_e', 'a')?.desc).toBe('夕飯 2人');
     expect(s.unsent).toEqual([]);
     expect(s.undoStack.map((b) => b.id)).toEqual(['dke1']);
@@ -225,6 +229,14 @@ describe('お金の管理 (desk): a batch sent', () => {
     expect(s.current('fin_e', 'a')?.amt).toBe(2);
   });
 
+  it('bank lines (kinds bank): kept apart from the ledger, by key; the entries they link', async () => {
+    const line = { id: 'A:sony:2026-11-01:-1000:0', acct: 'sony', d: '2026-11-01', yen: -1000, bal: 5000, memo: 'shop', x: 'a' };
+    h.relay = (c) => (c.action === 'snapshot' ? snap(c.body.kinds === 'bank' ? [row(line as never, 'fin_b')] : [row(e('a'))]) : undefined);
+    const s = await signedIn();
+    await s.load();
+    expect([s.ledger.bad, s.ledger.entries.length, [...s.bank.keys()], [...s.linked]]).toEqual([0, 1, ['A:sony:2026-11-01:-1000:0'], [['a', 'A:sony:2026-11-01:-1000:0']]]);
+  });
+
   it('再送 refused: dropped and the record read again whole', async () => {
     let refuse = false;
     relay(() => [row(e('a'))], () => (refuse ? { ok: false, error: 'bad_request' } : { ok: false, error: 'offline' }));
@@ -235,7 +247,7 @@ describe('お金の管理 (desk): a batch sent', () => {
     const reads = h.calls.filter((c) => c.action === 'snapshot').length;
     expect(await s.resend()).toBe(true);
     expect(s.unsent).toEqual([]);
-    expect(h.calls.filter((c) => c.action === 'snapshot').length).toBe(reads + 1);
+    expect(h.calls.filter((c) => c.action === 'snapshot').length).toBe(reads + 2);
     expect(s.current('fin_e', 'a')?.amt).toBe(1000);
   });
 });
@@ -271,6 +283,22 @@ describe('お金の管理 (desk): ⌘Z', () => {
     for (let i = 0; i < 52; i++) await s.send(edit(e('a', { amt: 1000 + i }), e('a', { amt: 1001 + i }), `b${i}`));
     expect(s.undoStack.length).toBe(50);
     expect(s.undoStack[0].id).toBe('b2');
+  });
+
+  it('a batch the record never took (offline): dropped from 未送信, its slots back as they were, nothing sent; 再送 sends nothing of it', async () => {
+    let down = true;
+    relay(() => [row(e('a'))], (c) => (down ? { ok: false, error: 'offline' } : { ok: true, results: (c.body.events as unknown[]).map(() => ({ ok: true })) }));
+    const s = await signedIn();
+    await s.load();
+    await s.send({ id: 'dkb9', label: 'x', ops: [edit(e('a'), e('a', { amt: 2 })).ops[0], { type: 'fin_e', before: null, after: e('n') as never }] });
+    expect([s.unsent.length, s.current('fin_e', 'a')?.amt, s.current('fin_e', 'n')?.id]).toEqual([1, 2, 'n']);
+    const posts = () => h.calls.filter((c) => c.action === 'events').length;
+    const before = posts();
+    expect(await s.undo()).toEqual({ label: 'x', skipped: 0, ok: true });
+    expect([s.unsent, s.undoStack, s.current('fin_e', 'a')?.amt, s.current('fin_e', 'n'), s.ledger.entries.map((x) => x.id)]).toEqual([[], [], 1000, null, ['a']]);
+    down = false;
+    expect(await s.resend()).toBe(true);
+    expect(posts()).toBe(before);
   });
 });
 
@@ -364,7 +392,7 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
     const local = kv({ [LIVE.key]: 'KA', [LIVE.me]: '"A"', [LIVE.queue]: '[{"id":"x"}]' }), session = kv();
     const s = await store(local, session);
     const ask = vi.fn((_m: string) => false);
-    expect(await s.pair('abcd-efgh', true, ask)).toBeNull();
+    expect(await s.pair('abcd-efgh', true, ask)).toBe('ok');
     expect([ask.mock.calls.length, local.m.get(LIVE.key), local.m.get(LIVE.moneyOff), s.key(), s.me, s.sessionOnly]).toEqual([0, 'KA', '1', 'KB', 'B', true]);
     await s.setSessionOnly(false, ask);
     expect([ask.mock.calls[0][0], local.m.get(LIVE.key), s.key(), s.sessionOnly]).toEqual([expect.stringContaining('ウェイのキー'), 'KA', 'KB', true]);
@@ -375,7 +403,7 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
   it("confirmed: replaced, the other person's unsent island events dropped", async () => {
     const local = kv({ [LIVE.key]: 'KA', [LIVE.me]: '"A"', [LIVE.queue]: '[{"id":"x"}]', [LIVE.outbox]: '[1]' }), session = kv();
     const s = await store(local, session);
-    expect(await s.pair('abcd-efgh', false, () => true)).toBeNull();
+    expect(await s.pair('abcd-efgh', false, () => true)).toBe('ok');
     expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue), local.m.get(LIVE.outbox)]).toEqual(['KB', '"B"', undefined, undefined]);
     expect(s.sessionOnly).toBe(false);
   });
@@ -405,7 +433,7 @@ describe('お金の管理 (desk): pairing on a browser with the island’s key',
     await s.load();
     expect([s.status, s.me]).toEqual(['guest', 'G']);
     const ask = vi.fn(() => true);
-    expect(await s.pair('abcd-efgh', false, ask)).toBeNull();
+    expect(await s.pair('abcd-efgh', false, ask)).toBe('ok');
     expect(ask.mock.calls[0]).toEqual([expect.stringContaining('ゲストのキー')]);
     expect([local.m.get(LIVE.key), local.m.get(LIVE.me), local.m.get(LIVE.queue)]).toEqual(['KB', '"B"', undefined]);
     expect([s.status, s.me, s.key()]).toEqual(['ready', 'B', 'KB']);

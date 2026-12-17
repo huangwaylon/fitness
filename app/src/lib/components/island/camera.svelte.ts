@@ -11,6 +11,7 @@ import { getContext, setContext } from 'svelte';
 import { zIndexAt } from '#lib/world/geom.ts';
 import { CAMS, PLAN, type Pt } from '#lib/world/world.ts';
 import type { At } from '../world3d/engine.ts';
+import type { Proj3 } from '../world3d/types.ts';
 
 /** A scratch point for the camera (Proj3 at()'s `out`): no object a call. */
 const Q: At = { sx: 0, sy: 0, k: 0, up: 0, ground: 0, depth: 0, visible: false };
@@ -30,8 +31,10 @@ interface NodeSpec {
   /** Set --inv = 1 / scale on the node (a caption drawn at its true size). */
   inv?: boolean;
 }
-/** The 3D island's game clock: the World steps itself at least this often (ms) while anything moves, drawn or not. */
-const SIM_MS = 33;
+/** The 3D island's game clock: the World steps itself at least this often (ms) while anything moves, drawn or not.
+ *  Over the island's frame (30 a second: 33 ms), so its frames always step it first: at 33 ms the clock woke
+ *  the page two or three times a frame at rest, for steps a frame would have done (perf review 12-07). */
+const SIM_MS = 90;
 
 /** The island's log (world3d/bend.ts): its radius (u), engine.ts's (not imported there: the 3D chunk would split this
  *  module off the first load's; camera.svelte.test checks they agree). */
@@ -65,43 +68,6 @@ export interface Screen {
 }
 /** Off screen: before the 3D camera is up. */
 const NOWHERE: Screen = { sx: -1e5, sy: -1e5, scale: 1, ground: 1, depth: Infinity, visible: false };
-
-/** The 3D island's camera (world3d/engine.ts): every world point is placed through it. Px are from the scene's top-left. */
-export interface Proj3 {
-  /** A world point `lift` units above the ground under it: where it is on screen, the px a unit across there (an upright
-   *  thing's scale), how much an upright `model` is foreshortened there (its height's px over k), the ground's
-   *  foreshortening (a flat mark's), its distance from the camera, and whether it's in front of the horizon. */
-  at(x: number, z: number, lift: number, out?: At): At;
-  /** A model instance's silhouette on screen (px from the scene's top-left: its outline's points), or null (none built,
-   *  or some of it behind the camera). */
-  outline?(id: string): readonly (readonly [number, number])[] | null;
-  /** The ground under a screen point, or null in the sky. */
-  ground(sx: number, sy: number): { x: number; z: number } | null;
-  /** The ground's height where feet stand at (x, z) (world y): `at`'s lift is above it. */
-  feet?(x: number, z: number): number;
-  /** The horizon's height on screen (px from the top). */
-  horizon(): number;
-  /** Bumped on every camera move. */
-  rev(): number;
-  /** The camera moving fast under a gesture (a drag, a pinch, a fast fling: engine.ts rushing): a touch landing on it
-   *  only stops it (world3d/pick3d.ts). */
-  rushing?(): boolean;
-  /** Ask for a frame (the engine runs the World's step in it, then draws). */
-  kick(): void;
-  /** No frame pending. */
-  idle(): boolean;
-  /** Drawing paused (a sheet over the island): the World's own clock holds too. */
-  paused?(): boolean;
-  /** The bulletin board's (docs/board.md "The 3D hooks"): dolly and zoom to look at a rect face-on (its middle x, z on
-   *  the ground, y above it, w × h u), framed in the screen between `top` and `bottom` px and filling `fill` of it, over `ms` (600):
-   *  the user's one exception to "x centred, nothing but the finger moves the camera"; the finger does nothing while
-   *  focused; called again it re-frames from where it is. unfocus() goes back to exactly the view the first focus left. */
-  focus?(f: { x: number; z: number; y: number; w: number; h: number; yaw?: number; top?: number; bottom?: number; fill?: number }, ms?: number): Promise<void>;
-  unfocus?(ms?: number): Promise<void>;
-  /** A three.js object riding on a model instance by its id (the board's face plane with its CanvasTexture), in that
-   *  model's own units, placed, turned, scaled and bent with it; null takes it off. */
-  attach?(id: string, obj: object | null): void;
-}
 
 interface Node extends NodeSpec {
   el: HTMLElement;
@@ -316,14 +282,17 @@ export class World {
     }
     const going = more === true || this.moving.length > 0;
     this.going = more === true ? 'walk' : this.moving.length ? `nodes:${this.moving.at(-1)}` : null;
-    // (someone walking off screen: the ambience's frames, the game clock stepping it between them, its tap area and
-    // its walking into view)
+    // (someone walking off screen: the ambience's frames, the game clock stepping it between them when they're further
+    // apart than SIM_MS (a software renderer's few), its tap area and its walking into view)
     this.simWants = going || more === 'ambient';
+    // (put off afresh at each step: it fires only once no frame has stepped the World for SIM_MS)
+    if (this.simTimer) clearTimeout(this.simTimer);
+    this.simTimer = 0;
     if (this.simWants) this.simLater();
     return going || (more === 'ambient' && 'ambient');
   }
 
-  /** The game clock's next step, SIM_MS on (it waits while the engine's frames step it). */
+  /** The game clock's next step, SIM_MS on (put off by each step the engine's frames make). */
   private simLater(): void {
     if (this.simTimer || !this.three) return;
     this.simTimer = setTimeout(this.simTick, SIM_MS);

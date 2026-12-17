@@ -2,7 +2,8 @@
 // may have no key of its own (LINE's browser, Safari: the PWA's storage is apart). The key is the gym Worker's
 // LINK_KEY, member A's there and nowhere else (never the relay's). Read once from the hash, which then leaves the URL,
 // and kept for this tab (a reload); config.ts sends it before the phone's own key.
-export const TAB = 'island.gymLink';
+import { SESSION } from '#lib/sync/storage.ts';
+export const TAB = SESSION.gymLink;
 export const KEY_RE = /^[0-9a-f]{32,128}$/;
 
 let key: string | null = null;

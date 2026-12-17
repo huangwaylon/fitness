@@ -54,6 +54,9 @@ type Props = { prep: Prepared | null; scrub: Fix | null; fix: Loc | null; bottom
 function setup() {
   const st = { prep: $.state(null), scrub: $.state(null), fix: $.state(null), bottom: $.state(200), top: $.state(150) };
   const props = new Proxy({} as Props, { get: (_, k: keyof Props) => $.get(st[k]), set: (_, k: keyof Props, v) => ($.set(st[k], v), true) });
+  // (the engine's $state holder: TrailMap's MapHost)
+  const held = $.state(null);
+  const host = { get engine() { return $.get(held) as Engine | null; }, set engine(e: Engine | null) { $.set(held, e); } };
   let feed!: EngineFeed;
   const stop = $.effect_root(() => {
     feed = new Feed({
@@ -62,17 +65,17 @@ function setup() {
       get fix() { return props.fix; },
       get bottom() { return props.bottom; },
       get top() { return props.top; }
-    });
+    }, host);
   });
   flushSync();
-  return { props, feed, stop };
+  return { props, host, feed, stop };
 }
 
 describe('EngineFeed', () => {
   it('draws a track that comes after the engine (a second trail: the map chunk already loaded)', () => {
-    const { props, feed, stop } = setup();
+    const { props, host, stop } = setup();
     const { engine, calls } = fakeEngine();
-    feed.engine = engine;
+    host.engine = engine;
     flushSync();
     expect(calls).toEqual(['track none', 'scrub none', 'fix none', 'fit 200 150']);
     calls.length = 0;
@@ -83,21 +86,21 @@ describe('EngineFeed', () => {
   });
 
   it('draws a track that came before the engine (the first trail)', () => {
-    const { props, feed, stop } = setup();
+    const { props, host, stop } = setup();
     props.prep = PREP;
     flushSync();
     const { engine, calls } = fakeEngine();
-    feed.engine = engine;
+    host.engine = engine;
     flushSync();
     expect(calls).toContain('track set');
     stop();
   });
 
   it('a scrub moves the dot alone (the track not redrawn: its redraw refits the camera); the locate button flies once', () => {
-    const { props, feed, stop } = setup();
+    const { props, host, feed, stop } = setup();
     const { engine, calls } = fakeEngine();
     props.prep = PREP;
-    feed.engine = engine;
+    host.engine = engine;
     flushSync();
     calls.length = 0;
     props.scrub = { lon: 0.5, lat: 0.5 };
@@ -114,11 +117,11 @@ describe('EngineFeed', () => {
   });
 
   it('nothing reaches an engine gone with its view', () => {
-    const { props, feed, stop } = setup();
+    const { props, host, stop } = setup();
     const { engine, calls } = fakeEngine();
-    feed.engine = engine;
+    host.engine = engine;
     flushSync();
-    feed.engine = null;
+    host.engine = null;
     calls.length = 0;
     props.prep = PREP;
     flushSync();

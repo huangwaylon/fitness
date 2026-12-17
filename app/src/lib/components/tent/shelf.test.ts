@@ -118,13 +118,24 @@ describe('shelve', () => {
     expect(fx.series).toEqual([['log', 3], ['rattan', 1]]);
     expect(fx.theme).toEqual([['gym', 1], ['camp', 1], ['living room', 2], ['outdoors', 1]]);
   });
-  it('1,000 owned pieces: a search and a sort in well under a frame', () => {
-    const many: Entry[] = codes.slice(0, 1000).map((code, i) => ({ code, got: i, src: STARTER.includes(code) ? 'start' : 'buy' }));
-    const hay = new Map(many.map((e) => [e.code, fold(`${e.code} item ${e.code.length}`)]));
-    const c: ShelfCtx = { counts: new Map(), hay: (k) => hay.get(k)!, name: (k) => k };
-    const t0 = performance.now();
-    for (let i = 0; i < 10; i++) shelve(many, { kind: null, query: queryOf('item'), filters: NO_FILTERS, sort: 'name' }, c);
-    expect((performance.now() - t0) / 10).toBeLessThan(100); // (a few ms alone; quadratic is seconds; 100, not 20: loaded runs)
+  it('1,000 owned pieces: a search and a sort in n log n steps, never a pass over the list per piece', () => {
+    // (the work counted, not timed: every read of the list, of a piece, of the context and every name comparison; a
+    // bound in ms fails on a loaded machine)
+    const work = (n: number) => {
+      let ops = 0;
+      const counted = <T extends object>(o: T): T => new Proxy(o, { get: (t, k, r) => (ops++, Reflect.get(t, k, r)) });
+      const many: Entry[] = codes.slice(0, n).map((code, i) => ({ code, got: i, src: STARTER.includes(code) ? 'start' : 'buy' }));
+      const hay = new Map(many.map((e) => [e.code, fold(`${e.code} item ${e.code.length}`)]));
+      const collator = { compare: (a: string, b: string) => (ops++, a < b ? -1 : a > b ? 1 : 0) } as Intl.Collator;
+      const c: ShelfCtx = { counts: new Map(), hay: (k) => (ops++, hay.get(k)!), name: (k) => (ops++, k), collator };
+      const out = shelve(counted(many.map(counted)), { kind: null, query: queryOf('item'), filters: NO_FILTERS, sort: 'name' }, c);
+      expect(out).toHaveLength(n);
+      return ops;
+    };
+    expect(codes.length).toBeGreaterThanOrEqual(1000);
+    const [small, big] = [work(250), work(1000)];
+    // (n log n: 4 × log 1000 / log 250 = 5× (5.4 counted); a pass over the list per piece or per comparison: 16× and more)
+    expect(big / small).toBeLessThan(7);
   });
 });
 

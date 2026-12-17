@@ -5,36 +5,27 @@
   // not fit where the home stands (its door stays put: model.ts originOf) is refused here, so the island stays valid;
   // the change goes out as the home's `h` op (store/layout.svelte.ts), every phone's island and the editor live.
   import Icon from '../ui/Icon.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
   import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
   import PICK from '#lib/layout/homes-picker.json' with { type: 'json' };
-  import { HOME_IDS, SHAPES, catalogue, doorPartOf, partOf, type HomeStyle, type Who } from '#lib/layout/homes.ts';
+  import type { Who } from '#lib/types.ts';
+  import { HOME_IDS, SHAPES, catalogue, doorPartOf, partOf, type HomeStyle } from '#lib/layout/homes.ts';
   import { withChanges } from '#lib/layout/model.ts';
   import { validate } from '#lib/layout/validate.ts';
-  import { cue } from '#lib/sound/cues.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
+  import { staticUrl } from '#lib/staticUrl.ts';
   import '#lib/i18n/sheets.ts';
 
   let { open = $bindable(), who }: { open: boolean; who: Who } = $props();
 
   const cat = catalogue();
-  const base = new URL('room/homes/', new URL(document.baseURI)).href;
-  const MAT: Record<string, string> = {
-    Stucco: '漆喰', Brick: 'レンガ', Metal: 'トタン', Woodsiding: '板張り', Log: '丸太', Stone: '石', Japanese: '和風', Oriental: 'オリエンタル',
-    Wood: '木', Soil: '土', Standard: '普通', Woodframe: '木造', Tile: '瓦', Slate: 'スレート', Thatched: '茅葺き', Woodpanel: '板張り',
-    Woodtile: 'こけら葺き', Stoneweight: '石置き', Westerntile: '洋瓦'
-  };
-  const DOOR: Record<string, string> = {
-    Simple: 'シンプル', Standard: 'スタンダード', Simplicity: 'すっきり', Window: '窓', VerticalWindow: '縦窓', CercleWindow: '丸窓', Lattice: '格子',
-    Iron: '鉄', IronGrill: 'アイアングリル', Ironparts: '金具', Relief: 'レリーフ', Carving: '彫り物', Chinese: '中華', Japanese: '和風'
-  };
-  /** A material's or a door's name: NH's Japanese, else its English key spaced out (Woodsiding → Wood siding). */
-  const named = (ja: Record<string, string>, k: string) => (i18n.locale === 'ja' ? (ja[k] ?? k) : k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^(\w)(\w*?)(siding|frame|panel|tile|weight)$/i, (_, a, b, c) => `${a}${b} ${c}`));
+  /** A material's or a door's name (`homes.mat.*`, `homes.door.*`: NH's Japanese). */
+  const named = (kind: 'mat' | 'door', k: string) => t(`homes.${kind}.${k}`);
   const MODELS = ['house', 'tent-n', 'tent-p', 'campsite'] as const;
   const kebab = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   // the swatches and icons: one atlas (scripts/home-models.ts), each a cell of it drawn `px` wide
-  const atlas = `url(${base}${PICK.file})`;
+  const atlas = `url(${staticUrl(`room/homes/${PICK.file}`)})`;
   const cell = (x: number, y: number, n: number, px: number) => {
     const k = px / n;
     return `background-image:${atlas};background-size:${PICK.w * k}px ${PICK.h * k}px;background-position:${-x * k}px ${-y * k}px`;
@@ -51,10 +42,10 @@
     return j < 0 ? '' : cell((j % cols) * step + PICK.pad, PICK.iconY + Math.floor(j / cols) * step + PICK.pad, PICK.icon, px);
   };
 
-  // the look being chosen (from the home's own)
+  // the look being chosen (from the home's own as it opens: an island change landing meanwhile keeps the choice)
   let style = $state<HomeStyle>({ m: 'campsite' });
   $effect(() => {
-    if (open) style = { ...islandLayout.home(who) };
+    if (open) style = untrack(() => ({ ...islandLayout.home(who) }));
   });
   const wall = $derived(partOf('wall', style.w));
   const roof = $derived(partOf('roof', style.r));
@@ -97,7 +88,6 @@
     if (same || fit) return;
     const op = { sc: 'h' as const, id: `h${who}` as 'hA' | 'hB' | 'hG', at: islandLayout.stamp(), m: style.m, ...(style.w ? { w: style.w } : {}), ...(style.r ? { r: style.r } : {}), ...(style.d ? { d: style.d } : {}), ...(style.f !== undefined ? { f: style.f } : {}) };
     islandLayout.apply([op]);
-    cue('confirm');
     open = false;
   }
 
@@ -140,7 +130,7 @@
       const shown: ReturnType<typeof resourcesOf> = new Set();
       show = (s: HomeStyle) => {
         const n = ++seq;
-        void buildHome(s, base).then((g) => {
+        void buildHome(s).then((g) => {
           if (gone || n !== seq || !g) return releaseHome(g);
           resourcesOf(spin, shown);
           spin.children.forEach(releaseHome);
@@ -178,9 +168,13 @@
   });
 </script>
 
-<Sheet bind:open title={t('homes.title')} name="homes">
+<Sheet bind:open title={t('homes.title')} name="homes" verb={{ label: t('homes.choose'), disabled: same || !!fit, hook: 'home-choose', onclick: choose }}>
   <div class="pick" data-home-picker={who}>
-    <div class="stage"><canvas bind:this={canvas} class="preview" data-home-preview aria-hidden="true"></canvas></div>
+    <!-- (why a look can't be chosen: under the preview, pinned with it, so it shows whatever is scrolled) -->
+    <div class="stage">
+      <canvas bind:this={canvas} class="preview" data-home-preview aria-hidden="true"></canvas>
+      {#if fit && !same}<p class="why" role="status">{t('homes.noFit', { why: fit })}</p>{/if}
+    </div>
     <div class="chips" role="group" aria-label={t('homes.facing')}>
       <span class="lbl sec-label">{t('homes.facing')}</span>
       <button type="button" class="chip" data-sfx="tick" data-home-turn onclick={() => (style = { ...style, f: ((((style.f ?? islandLayout.current.objects.get(HOME_IDS[who])?.f ?? 0) + 1) % 4) as 0 | 1 | 2 | 3) })}><Icon name="rotate" size={18} stroke={2.4} />{t('decor.turn')}</button>
@@ -207,10 +201,10 @@
       <h3 class="sec-label">{t('homes.wall')}</h3>
       {#each cat.walls[shape] ?? [] as w (w.material)}
         <div class="row">
-          <span class="mat">{#if shape === 'PA04'}<span class="ico" style={icon(`wall-pa04-${kebab(w.material)}`, 28)}></span>{/if}{named(MAT, w.material)}</span>
+          <span class="mat">{#if shape === 'PA04'}<span class="ico" style={icon(`wall-pa04-${kebab(w.material)}`, 28)}></span>{/if}{named('mat', w.material)}</span>
           <div class="swatches">
             {#each w.colours as c (c)}
-              <button type="button" data-sfx="tick" class="sw hit44" data-wall={`${w.material}.${c}`} aria-label={`${named(MAT, w.material)} ${c}`} aria-pressed={wall?.material === w.material && wall?.colour === c}
+              <button type="button" data-sfx="tick" class="sw hit44" data-wall={`${w.material}.${c}`} aria-label={`${named('mat', w.material)} ${c}`} aria-pressed={wall?.material === w.material && wall?.colour === c}
                 style={swatch(`wall-${shape.toLowerCase()}-${kebab(w.material)}`, c)} onclick={() => setWall(w.material, c)}></button>
             {/each}
           </div>
@@ -219,10 +213,10 @@
       <h3 class="sec-label">{t('homes.roof')}</h3>
       {#each cat.roofs[shape] ?? [] as r (r.material)}
         <div class="row">
-          <span class="mat">{#if shape === 'PA04'}<span class="ico" style={icon(`roof-pa04-${kebab(r.material)}`, 28)}></span>{/if}{named(MAT, r.material)}</span>
+          <span class="mat">{#if shape === 'PA04'}<span class="ico" style={icon(`roof-pa04-${kebab(r.material)}`, 28)}></span>{/if}{named('mat', r.material)}</span>
           <div class="swatches">
             {#each r.colours as c (c)}
-              <button type="button" data-sfx="tick" class="sw hit44" data-roof={`${r.material}.${c}`} aria-label={`${named(MAT, r.material)} ${c}`} aria-pressed={roof?.material === r.material && roof?.colour === c}
+              <button type="button" data-sfx="tick" class="sw hit44" data-roof={`${r.material}.${c}`} aria-label={`${named('mat', r.material)} ${c}`} aria-pressed={roof?.material === r.material && roof?.colour === c}
                 style={swatch(`roof-${shape.toLowerCase()}-${kebab(r.material)}`, c)} onclick={() => setRoof(r.material, c)}></button>
             {/each}
           </div>
@@ -233,7 +227,7 @@
         {#each cat.doors as d (d.style)}
           <button type="button" data-sfx="tick" class="door press" data-door={d.style} aria-pressed={door?.style === d.style} onclick={() => setDoor(d.style, door?.shape ?? 'R', door?.colour ?? 'A')}>
             <span class="ico" style={icon(`door-${kebab(d.style)}-${(door?.style === d.style ? door.shape : d.shapes[0]).toLowerCase()}`, 44)}></span>
-            <span>{named(DOOR, d.style)}</span>
+            <span>{named('door', d.style)}</span>
           </button>
         {/each}
       </div>
@@ -255,12 +249,6 @@
       {/if}
     {/if}
   </div>
-  {#snippet footer()}
-    <div class="foot">
-      {#if fit && !same}<p class="why" role="status">{t('homes.noFit', { why: fit })}</p>{/if}
-      <button type="button" class="btn" data-home-choose data-sfx="self" aria-disabled={same || !!fit} onclick={choose}>{t('homes.choose')}</button>
-    </div>
-  {/snippet}
 </Sheet>
 
 <style>
@@ -293,7 +281,6 @@
   }
   .door[aria-pressed='true'] { background: var(--ctl-sel); color: var(--c-ink); }
   .door .ico { width: 44px; height: 44px; }
-  .foot { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
-  .why { margin: 0; font: 700 var(--fs-s)/1.4 var(--font-ui); color: var(--text); text-align: center; }
+  .why { margin: 6px 0 0; font: 700 var(--fs-s)/1.4 var(--font-ui); color: var(--text); text-align: center; }
   .why::before { content: '! '; color: var(--coral-text); }
 </style>

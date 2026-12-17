@@ -1,35 +1,28 @@
 // What keeps the 3D island's frames coming for the island's own life drawn by its models' `live` positions (a critter
 // swimming, darting, fading: critters.svelte.ts), read by the effects' frame (effects.ts) each frame: `ambient` > 0 the
-// ambient rate at least (a shadow drifting: the engine's 30 a second), any of `full` > 0 the full rate, by kind (a
-// fish's dart, a bug's move, the tarantula rearing: perf.rest's crit-fish, crit-bug, crit-rear). `slow`: a slow move (under SLOW_PX on screen) or one off screen may be ambience (Island3D: not where the
-// ambience is a software renderer's few frames). Plain values, no dependencies (the island's chunk imports this, not three.js).
-export const pace = { ambient: 0, full: { fish: 0, bug: 0, rear: 0 }, slow: true };
+// ambient rate at least (a shadow drifting: the engine's 30 a second) while `seen` (asked each frame, when set) says
+// some of them are in view (off screen they draw nothing); any of `full` > 0 the full rate, by kind (a fish's dart, a
+// bug's move, the tarantula rearing: perf.rest's crit-fish, crit-bug, crit-rear). `slow`: a slow move (under SLOW_PX on
+// screen) or one off screen may be ambience (Island3D: not where the ambience is a software renderer's few frames).
+// Plain values, no dependencies (the island's chunk imports this, not three.js).
+export const pace = { ambient: 0, seen: null as (() => boolean) | null, full: { fish: 0, bug: 0, rear: 0 }, slow: true };
 export type CritKind = keyof typeof pace.full;
 /** A move slower than this on screen (px/s) is ambience: drawn at the ambient rate, not the full one. */
 export const SLOW_PX = 60;
 
 /** A point on screen (px from the scene's top-left) and whether it's in front of the camera. */
 interface OnScreen { sx: number; sy: number; visible: boolean }
-/** Whether a move is drawn at the full rate: one with no time, or that fled (a startled bug), else one with an end on
- *  screen (an 80 px margin) going at least SLOW_PX a second there (`from`: where its model is now, `to`: where it goes,
- *  in `ms`); with no model to start from yet, one that ends on screen (one spawned off screen held the whole island at
- *  the full rate till its model was in, review 2026-11-13). A dart or a hop is judged by its speed too: these never
- *  pause, and forced to the full rate they held the resting island at 30 frames a second, not 12-20, while most crossed
- *  under 60 px a second. */
+/** Whether a move is drawn at the full rate: a fled one (a startled bug) with an end on screen; else one with an end on
+ *  screen (an 80 px margin) going at least SLOW_PX a second there (`from`: where its model is now, or with no model yet
+ *  where its move starts, `to`: where it goes, in `ms`). One with no time (a spawn's placing, a jump) is the frame it's
+ *  drawn in; one with no start to judge it by, the ambience. A dart or a hop is judged by its speed too (they never
+ *  pause; most cross under 60 px a second). */
 export function moveFast(ms: number, fled: boolean, from: OnScreen | null, to: OnScreen, view: { vw: number; vh: number }): boolean {
-  if (ms <= 0 || fled) return true;
   const on = (s: OnScreen) => s.visible && s.sx > -80 && s.sx < view.vw + 80 && s.sy > -80 && s.sy < view.vh + 80;
-  if (!from) return on(to);
+  if (fled) return on(to) || (!!from && on(from));
+  if (ms <= 0 || !from) return false;
   return (on(from) || on(to)) && (Math.hypot(from.sx - to.sx, from.sy - to.sy) / ms) * 1000 >= SLOW_PX;
 }
-
-/** No finger for this long (ms), a critter's dart or move asks for the ambient rate only (12 fps at rest), not the full
- *  one; the next touch brings the full rate back (the user, 2026-11-14: perf.rest had the critters at ~24% of the
- *  resting island's full-rate frames). */
-export const CRIT_CALM_MS = 15_000;
-/** What `n` critter moves of a kind (pace.full) ask of a frame, `idleMs` after the last touch: the full rate, the ambient
- *  rate once untouched CRIT_CALM_MS, or nothing. */
-export const critWant = (n: number, idleMs: number): boolean | 'ambient' => (n <= 0 ? false : idleMs >= CRIT_CALM_MS ? 'ambient' : true);
 
 /** The display frames the pacers have asked for, all told (the log's perf.rest: wake-ups a second at rest). */
 export const wakes = { n: 0 };

@@ -3,7 +3,7 @@
 // our origins, a JSON body of at most PUSH_BODY_MAX bytes; the work is the record's object's (pusher.ts), whose answer
 // is the reply: `{ok: true, push}` or `{ok: false, error}` with its status. Free of the Workers runtime
 // (test/push.test.ts).
-import { bearerOf, corsRoute } from './auth.ts';
+import { keyedRoute, type KeyedEnv } from './auth.ts';
 import { jsonCapped } from './body.ts';
 import { errName } from './log.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
@@ -18,19 +18,15 @@ const OPS: Record<string, PushOp> = { [PUSH_PATHS.status]: 'state', [PUSH_PATHS.
 /** Whether a path is one of the push routes. */
 export const isPushPath = (p: string): boolean => p in OPS;
 
-export interface PushRouteEnv {
-  allowed: string;
-  roleOf(key: string): Who | null;
+export interface PushRouteEnv extends KeyedEnv {
   /** The record's object's push op (storeObject.ts pushOp). */
   op(op: PushOp, who: Who, body: Record<string, unknown>): Promise<PushAnswer>;
 }
 
 export async function pushRoute(req: Request, path: string, env: PushRouteEnv): Promise<Response> {
-  const headers = corsRoute(req, env.allowed, 'Authorization, Content-Type');
-  if (headers instanceof Response) return headers;
-  const json = (o: object, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
-  const who = env.roleOf(bearerOf(req));
-  if (!who) return json({ ok: false, error: 'unauthorized' }, 401);
+  const k = keyedRoute(req, env);
+  if (k instanceof Response) return k;
+  const { role: who, json } = k;
   const b = await jsonCapped(req, PUSH_BODY_MAX);
   if (!b.ok) return b.why === 'too_large' ? json({ ok: false, error: 'too_large' }, 413) : json({ ok: false, error: 'bad_request' }, 400);
   if (!isRec(b.json)) return json({ ok: false, error: 'bad_request' }, 400);

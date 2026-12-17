@@ -6,8 +6,17 @@
 // made. A short still touch is a tap: it goes on to whatever is under it (an overlay's button, else SceneTaps' router), and
 // a drag or a pinch never ends in one (its click is swallowed), nor does a touch landing on a fast fling (it only stops
 // it, as iOS's scroll: the tap areas lag a rush, engine.ts rushing). Pointer events on the scene, never captured (a
-// capture would send the tap's click to the scene instead of its button).
+// capture would send the tap's click to the scene instead of its button). A still hold (`hold`: on another character in
+// winter, the snowball throw) fires after HOLD_MS where the touch landed: the slop, a second finger, a lift or a cancel
+// before it clears it; once fired the gesture is spent (no scroll, its click swallowed).
 import { ISLAND_SLOP, TAP_MS } from '#lib/touch.ts';
+
+/** A still hold's length (ms: past the tent's 400, short of TAP_MS and iOS's own 500) and when its charge shows (a
+ *  quick tap never flashes it). */
+export const HOLD_MS = 420, CHARGE_MS = 150;
+/** What a still hold where a touch landed does (docs/design.md "Snowballs"): `charge` at CHARGE_MS (the wind-up's
+ *  ring), `fire` at HOLD_MS. */
+export interface Hold { charge?(): void; fire(): void }
 
 export interface Cam {
   pan(dy: number, dx?: number): void;
@@ -23,9 +32,15 @@ export interface Cam {
 /** A second finger this soon after the first makes the gesture a pinch from its start (the first's scroll undone). */
 const PINCH_JOIN_MS = 220;
 
-export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => boolean; top: () => number; left?: () => number }): () => void {
+export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => boolean; top: () => number; left?: () => number; hold?: (x: number, y: number) => Hold | null }): () => void {
   const pts = new Map<number, { x: number; y: number }>();
-  let mode: 'none' | 'tap' | 'pan' | 'pinch' = 'none';
+  let mode: 'none' | 'tap' | 'pan' | 'pinch' | 'held' = 'none';
+  /** The hold under way: its timers. */
+  let held: ReturnType<typeof setTimeout>[] | null = null;
+  function unhold() {
+    held?.forEach(clearTimeout);
+    held = null;
+  }
   let t0 = 0, start = { x: 0, y: 0 }, startZ = 0, startK = 1, startX: number | undefined, pinchD = 0;
   /** The scene's corner on screen, read once a pinch starts: a read on each move forced a style and layout pass
    *  right after the frame's writes (the camera's nodes), every move of a pinch. */
@@ -54,7 +69,22 @@ export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => bo
       trail = [{ x: e.clientX, y: e.clientY, t: e.timeStamp }];
       stopper = !!cam.rushing?.();
       cam.touching(true);
+      unhold();
+      const h = stopper ? null : (o.hold?.(e.clientX, e.clientY) ?? null);
+      if (h) {
+        const me: NonNullable<typeof held> = (held = []);
+        me.push(
+          setTimeout(() => held === me && mode === 'tap' && h.charge?.(), CHARGE_MS),
+          setTimeout(() => {
+            if (held !== me || mode !== 'tap') return;
+            held = null;
+            mode = 'held';
+            h.fire();
+          }, HOLD_MS)
+        );
+      }
     } else if (pts.size === 2) {
+      unhold();
       // a pinch (from its start, if this finger came just after the first: its scroll undone)
       if (mode === 'pan' && e.timeStamp - t0 < PINCH_JOIN_MS) cam.go(startZ, startK, false, startX);
       mode = 'pinch';
@@ -75,8 +105,7 @@ export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => bo
     p.y = e.clientY;
     if (mode === 'pinch') {
       if (pts.size < 2) return;
-      const d = dist();
-      const [a, b] = [...pts.values()];
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       if (pinchD > 0 && d > 0) cam.zoom(d / pinchD, (a.y + b.y) / 2 - top, (a.x + b.x) / 2 - left);
       pinchD = d;
       e.preventDefault();
@@ -84,6 +113,7 @@ export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => bo
     }
     if (mode === 'tap') {
       if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < ISLAND_SLOP) return;
+      unhold();
       mode = 'pan';
       // (from where the finger is now: no jump by the slop)
       return;
@@ -97,19 +127,21 @@ export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => bo
   function up(e: PointerEvent) {
     if (!pts.delete(e.pointerId)) return;
     if (pts.size) return;
+    unhold();
     if (mode === 'pan') {
       const a = trail[0], b = trail[trail.length - 1];
       if (a && b && b !== a && e.timeStamp - b.t < 80) cam.fling((b.y - a.y) / Math.max(1, b.t - a.t), (b.x - a.x) / Math.max(1, b.t - a.t));
     }
     // (a press held past TAP_MS and lifted in place is nothing, as in the rooms: a resting thumb never casts or walks)
-    const held = mode === 'tap' && e.timeStamp - t0 >= TAP_MS;
-    if (mode === 'pan' || mode === 'pinch' || (mode === 'tap' && stopper) || held) swallowUntil = performance.now() + 400;
+    const long = mode === 'tap' && e.timeStamp - t0 >= TAP_MS;
+    if (mode === 'pan' || mode === 'pinch' || mode === 'held' || (mode === 'tap' && stopper) || long) swallowUntil = performance.now() + 400;
     mode = 'none';
     cam.touching(false);
   }
   function cancel(e: PointerEvent) {
     if (!pts.delete(e.pointerId) || pts.size) return;
-    if (mode === 'pan' || mode === 'pinch') swallowUntil = performance.now() + 400;
+    unhold();
+    if (mode === 'pan' || mode === 'pinch' || mode === 'held') swallowUntil = performance.now() + 400;
     mode = 'none';
     cam.touching(false);
   }
@@ -142,6 +174,7 @@ export function attachGestures(el: HTMLElement, cam: Cam, o: { enabled: () => bo
   el.addEventListener('gesturestart', gesture);
   el.addEventListener('wheel', wheel, { passive: false });
   return () => {
+    unhold();
     el.removeEventListener('pointerdown', down, true);
     window.removeEventListener('pointermove', move, true);
     window.removeEventListener('pointerup', up, true);

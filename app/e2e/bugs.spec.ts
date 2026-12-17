@@ -4,7 +4,7 @@
 // flowers. Each keeps clear of every control and is a ずかん find, never ベル. `?critter=<id>` brings one on at once.
 import { expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
-import { BUTTONS, critter, geo, islandUp, isOut, loaded3d, mid, quiet, tapAt, tapBox, type W3 as World3 } from './island.ts';
+import { BUTTONS, critter, geo, isOut, loaded3d, mid, pointOn, quiet, tapAt, tapBox, type W3 as World3, openDemo } from './island.ts';
 import { CATCH_LINES } from '../src/lib/world/catchLines.ts';
 import { PERCH_3D, REAR_MS, type Perch } from '../src/lib/world/critters.ts';
 import { hudBells } from './hud.ts';
@@ -13,9 +13,7 @@ const said = (id: keyof typeof CATCH_LINES) => CATCH_LINES[id][0].replace(/\s+/g
 test.use({ viewport: { width: 390, height: 844 } });
 
 async function open(page: Page, q: string) {
-  await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-  await page.goto(`?demo${q}`);
-  await islandUp(page);
+  await openDemo(page, q, { cues: true });
   return hudBells(page).getAttribute('aria-label');
 }
 /** Critter `id`'s middle on screen now (client px). */
@@ -77,6 +75,17 @@ test('a tap on my villager sends a flea hopping off into the grass; a tap on it 
   await expect(page.locator('[data-fx="catch"]')).toContainText(said('flea'));
 });
 
+// (critters.svelte.ts fromBush, from SceneTaps' bush tap: dead for weeks once, when the tap passed the bush's x for its id)
+test('a shaken bush lets a bug out (?bush=bug: its 1 in 3 roll won)', async ({ page }) => {
+  await open(page, '&date=2026-07-10T12:00&bush=bug');
+  await quiet(page);
+  const bugsOut = () => page.evaluate(() => (window as unknown as { __world3d: World3 }).__world3d.critters().filter((c) => c.water === null && !c.gone).length);
+  expect(await bugsOut()).toBe(0);
+  const p = (await pointOn(page, 'bush', 'plumeria-w'))!;
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(bugsOut).toBe(1);
+});
+
 // (a bug on a trunk netted where it's drawn: the 3D perch test below; where each kind is: critters.test)
 test('a stink bug on the flowers is netted, clear of every control', async ({ page }) => {
   const id = 'man-faced-stink-bug';
@@ -103,7 +112,11 @@ test('NH’s flower bugs: a mantis sits still on a flower’s head (and is nette
   const id = 'orchid-mantis';
   await open(page, `&date=2026-05-10T12:00&critter=${id}`);
   await expect.poll(() => isOut(page, id)).toBe(true);
-  await page.waitForTimeout(900);
+  // the island's models in (the flowers' too: onFlowerHead reads where they're drawn) and the mantis's: till then its
+  // box is 24 px round its anchor (critterTaps bugBox), and its model's silhouette, a few px higher, came in during
+  // the wait below on a loaded runner (moved 4.6 px: the flake; a fixed 900 ms wait here before)
+  await loaded3d(page);
+  await expect.poll(() => page.evaluate((id) => !!(window as unknown as { __world3d: World3 }).__world3d.drawn('critter', id), id)).toBe(true);
   const p = await at(page, id);
   expect(await onFlowerHead(page, p), id).toBe(true);
   // clear of every control (a wandering villager may pass in front of it for a moment)

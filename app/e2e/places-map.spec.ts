@@ -2,7 +2,7 @@
 // tiles (e2e/mapTiles.ts), a paired phone, invented places (e2e/places.ts). The matches clustered at the opening view;
 // a cluster's tap zooms in to where it splits; a row's flight draws the badges (each drawn as the map first asks for
 // it) and the chosen one's ring; the view kept over a reopen. Taps in WebKit, clicks in Chromium.
-import { expect, test, type BrowserContext, type Page, type Route } from './fixtures.ts';
+import { expect, howOf, test, type BrowserContext, type Page, type Route } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -16,7 +16,7 @@ const view = (p: Page) => p.locator('dialog[open] [data-places]');
 const settled = (p: Page) => expect.poll(async () => ((s) => s?.mode === 'ready' && s.settled)(await st(p)), { timeout: 30_000 }).toBe(true);
 
 test('drawn: the matches clustered, a cluster’s tap zooms in, a row’s flight draws the badges and the ring, the view kept', async ({ page, context }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await mapsDrawn(page);
   await fixtureTiles(page);
   await newRecord().pair(context, 'A');
@@ -51,7 +51,7 @@ test('drawn: the matches clustered, a cluster’s tap zooms in, a row’s flight
 });
 
 test('drawn, a fresh phone: the map opens about the places (none kept, far from Tokyo); my location a sky dot, the disc a sky icon (no fill: following is the trail’s)', async ({ page, context }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await mapsDrawn(page);
   await fixtureTiles(page);
   await newRecord().pair(context, 'A');
@@ -79,7 +79,7 @@ test('drawn, a fresh phone: the map opens about the places (none kept, far from 
 });
 
 test('drawn, a fresh phone with the location already allowed: the first view is about me, the list nearest first (not every place fitted)', async ({ page, context }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await mapsDrawn(page);
   await fixtureTiles(page);
   await newRecord().pair(context, 'A');
@@ -109,7 +109,7 @@ async function motobu(page: Page, context: BrowserContext) {
 // The maps' one status rule (MapStatus, DECISIONS 5): no tile 2 s in, 「地図を読み込み中…」 under the bar's controls,
 // gone with the first; the credit's pill (DECISIONS 4) over the peek, hidden while the sheet is at full.
 test('drawn: no tile yet, 「地図を読み込み中…」, gone with the first tile; the credit hidden at the full sheet', async ({ page, context }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await motobu(page, context);
   // (the tiles held: asked before fixtureTiles' route, page.route's latest first)
   const TILES = /^https:\/\/tiles\.openfreemap\.org\/planet\/fixture\//;
@@ -142,7 +142,7 @@ test('drawn: no tile yet, 「地図を読み込み中…」, gone with the first
 // tried): the places rule, a note and no もう一度 panel (DECISIONS 5); back online, drawn by itself. (The sheet's own
 // chunk needs a first opening online: offline before it, the pill says so, as りょこう's.)
 test('drawn, offline with the engine in no cache: the places note, no failed panel; back online drawn by itself', async ({ page, context }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await motobu(page, context);
   await fromMenu(page, 'places', how);
   await settled(page);

@@ -5,17 +5,17 @@
 // counts a seq clash. Synthetic data only.
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { StoreCore, type Sql } from '../src/store.ts';
+import { StoreCore } from '../src/store.ts';
 import { apiRoute, type StoreRoom } from '../src/storeRoute.ts';
 import { apiWithMeta, type ReqMeta } from '../src/reqMeta.ts';
 import { roleOfKey } from '../src/auth.ts';
 import { FINLOG_PER_MINUTE, FINLOG_SCAN_MAX } from '../src/finance.ts';
-import { finDumpCheck, Sha256, sha256Hex } from '../src/finImport.ts';
+import { finDumpCheck, Sha256, sha256Hex } from '../src/finDigest.ts';
 import { FINLOG_PAGE_MAX } from '../../app/src/lib/contract/finance.ts';
 import { memSql } from './sqlite.ts';
+import type { Sql } from '../src/sql.ts';
+import { KEY_A, KEY_B, KEY_C, KEYS, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
-const KEYS = { KEY_A, KEY_B, KEY_C };
 const T0 = Date.parse('2026-11-29T03:00:00.000Z');
 
 type Row = { seq: number; at: string; who: string; type: string; id: string; before: string | null; after: string; g: string | null };
@@ -40,7 +40,6 @@ const b = (action: string, extra: object = {}) => call(KEY_B, action, extra);
 const ev = (id: string, type: string, data: object, group?: string) => ({ id, type, data, ...(group ? { group } : {}) });
 const log = (): Row[] => db.db.prepare('SELECT seq, at, who, type, id, before, after, g FROM fin_log ORDER BY seq').all() as Row[];
 const js = (t: string | null) => (t === null ? null : JSON.parse(t));
-const imp = (rows: object[], o: object = {}) => store.fin.importRows({ rows, ...o }) as Record<string, any>;
 
 describe('completeness: every write path, exactly one row (none for a no-op, a duplicate or a stale row)', () => {
   type Case = { name: string; setup?: () => void; act: () => void; rows: { who: string; type: string; id: string; before: object | null; after: object }[]; g?: string | null | 'shared' };
@@ -65,17 +64,11 @@ describe('completeness: every write path, exactly one row (none for a no-op, a d
       act: () => a('events', { events: ['e1', 'e2'].map((id, i) => ev(`dk4-${i}`, 'fin_e', entry(id), 'dk4')) }),
       rows: ['e1', 'e2'].map((id) => ({ who: 'A', type: 'fin_e', id, before: entry(id, { del: T0 }), after: entry(id) })), g: 'dk4-0'
     },
-    { name: 'import', act: () => imp([{ type: 'fin_e', data: entry('i1') }, { type: 'fin_t', data: tpl() }], { run: 'imp-20261129' }), rows: [{ who: 'imp', type: 'fin_e', id: 'i1', before: null, after: entry('i1', { imp: 1 }) }, { who: 'imp', type: 'fin_t', id: 'rent', before: null, after: tpl() }], g: 'imp-20261129' },
-    // the 11-28 carry-over's shape (the retired sync's run, the live record's fin_log holds it): a plain import's rows
-    { name: 'import under a sync- run', act: () => imp([{ type: 'fin_e', data: entry('s1') }], { run: 'sync-20261128' }), rows: [{ who: 'imp', type: 'fin_e', id: 's1', before: null, after: entry('s1', { imp: 1 }) }], g: 'sync-20261128' },
-    // none: the same data again (a new id; its keys in another order too), a retry, an import's duplicate, a refusal,
-    // a retired sync, the guest
+    // none: the same data again (a new id; its keys in another order too), a retry, a refusal, the guest
     { name: 'no-op', setup: () => a('event', ev('p1', 'fin_e', entry('e1'))), act: () => b('event', ev('p2', 'fin_e', entry('e1'))), rows: [] },
     { name: 'no-op, keys reordered', setup: () => a('event', ev('p1', 'fin_e', entry('e1'))), act: () => b('event', ev('p2', 'fin_e', Object.fromEntries(Object.entries(entry('e1')).reverse()))), rows: [] },
     { name: 'no-op in a group', setup: () => a('event', ev('p1', 'fin_e', entry('e1'))), act: () => a('events', { events: [ev('dk5-0', 'fin_e', entry('e1'), 'dk5'), ev('dk5-1', 'fin_e', entry('e2'), 'dk5')] }), rows: [{ who: 'A', type: 'fin_e', id: 'e2', before: null, after: entry('e2') }], g: 'dk5-0' },
     { name: 'duplicate (a retry)', setup: () => a('event', ev('p1', 'fin_e', entry('e1'))), act: () => a('event', ev('p1', 'fin_e', entry('e1', { amt: 9 }))), rows: [] },
-    { name: 'import duplicate', setup: () => imp([{ type: 'fin_e', data: entry('i1') }]), act: () => imp([{ type: 'fin_e', data: entry('i1', { amt: 7 }) }]), rows: [] },
-    { name: 'a sync (retired)', setup: () => imp([{ type: 'fin_e', data: entry('s1') }]), act: () => imp([{ type: 'fin_e', data: entry('s1', { amt: 2000 }), base: 'fin-imp-fin_e|s1' }], { sync: true }), rows: [] },
     { name: 'refused (bad amount)', act: () => a('event', ev('p1', 'fin_e', entry('e1', { amt: 0 }))), rows: [] },
     { name: 'the guest', act: () => call(KEY_C, 'event', ev('g1', 'fin_e', entry('e1'))), rows: [] }
   ];
@@ -98,24 +91,6 @@ describe('completeness: every write path, exactly one row (none for a no-op, a d
     expect(new Set(got.map((r) => r.g)).size).toBeLessThanOrEqual(1);
     // and the check agrees with the slots
     expect(store.fin.check()).toMatchObject({ drift: false, slots: 0 });
-  });
-
-  it('an import without a run id: its rows share one of its own (`imp-<at>`); a bad run id refused', () => {
-    imp([{ type: 'fin_e', data: entry('i1') }, { type: 'fin_e', data: entry('i2') }]);
-    const [r1, r2] = log();
-    expect(r1.g).toBe(`imp-${r1.at}`);
-    expect(r2.g).toBe(r1.g);
-    for (const run of ['', 'x'.repeat(65), 'a b', 7]) expect(imp([], { run })).toEqual({ ok: false, error: 'bad_request' });
-  });
-
-  it('a whole import of 300 rows over two chunks under one run: one g, each chunk contiguous', () => {
-    const rows = Array.from({ length: 300 }, (_, i) => ({ type: 'fin_e', data: entry(`i${i}`) }));
-    imp(rows.slice(0, 200), { run: 'imp-run' });
-    a('event', ev('p1', 'fin_e', entry('between')));
-    imp(rows.slice(200), { run: 'imp-run' });
-    const l = log();
-    expect(l.filter((r) => r.g === 'imp-run')).toHaveLength(300);
-    expect(a('finlog', { g: 'imp-run', limit: 100 }).rows).toHaveLength(100);
   });
 });
 
@@ -160,7 +135,6 @@ describe('paging over 1,001 rows: no gap, no repeat; each filter', () => {
     const gid = l.find((r) => r.g)!.g!;
     for (const [q, f] of [
       [{ who: 'B' }, (r: Row) => r.who === 'B'],
-      [{ who: 'imp' }, (r: Row) => r.who === 'imp'],
       [{ type: 'fin_t' }, (r: Row) => r.type === 'fin_t'],
       [{ type: 'fin_e', who: 'A' }, (r: Row) => r.type === 'fin_e' && r.who === 'A'],
       [{ id: 'e5' }, (r: Row) => r.id === 'e5'],
@@ -179,7 +153,7 @@ describe('paging over 1,001 rows: no gap, no repeat; each filter', () => {
 });
 
 describe('members only: the guest refused every new param, at the Worker and in the record', () => {
-  const bodies = [{}, { id: 'e1' }, { type: 'fin_e' }, { who: 'A' }, { who: 'imp' }, { g: 'dk1-0' }, { after: 3 }, { desc: true }, { limit: 5 }, { id: 'e1', who: 'B', g: 'x', type: 'fin_t', after: 1, desc: false, limit: 100 }];
+  const bodies = [{}, { id: 'e1' }, { type: 'fin_e' }, { who: 'A' }, { who: 'B' }, { g: 'dk1-0' }, { after: 3 }, { desc: true }, { limit: 5 }, { id: 'e1', who: 'B', g: 'x', type: 'fin_t', after: 1, desc: false, limit: 100 }];
   it('the record', () => {
     for (const q of bodies) expect(call(KEY_C, 'finlog', q), JSON.stringify(q)).toEqual({ ok: false, error: 'forbidden' });
   });
@@ -192,7 +166,12 @@ describe('members only: the guest refused every new param, at the Worker and in 
     expect(reached).toEqual([]);
     expect(metas.every((m) => m.role === 'G' && m.st === 'forbidden')).toBe(true);
     // a member's goes through
-    expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'imp' }))).toEqual({ ok: true, rows: [] });
+    expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'B' }))).toMatchObject({ ok: true });
+    // a refusal names the field that failed (its name only, never its value), in the reply and the `req` log's why
+    metas.length = 0;
+    expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', who: 'imp' }))).toEqual({ ok: false, error: 'bad_request', detail: 'who' });
+    expect(await send(JSON.stringify({ key: KEY_A, action: 'finlog', limit: 0 }))).toEqual({ ok: false, error: 'bad_request', detail: 'limit' });
+    expect(metas.map((m) => [m.st, m.why])).toEqual([['bad_request', 'finlog.who'], ['bad_request', 'finlog.limit']]);
   });
 });
 
@@ -210,7 +189,7 @@ describe('the read guards', () => {
   it('a key\'s requests capped a minute (each key its own); malformed ones refused first, uncounted', () => {
     for (let i = 0; i < FINLOG_PER_MINUTE; i++) expect(a('finlog', { id: 'e1' }).ok).toBe(true);
     expect(a('finlog', { id: 'e1' })).toEqual({ ok: false, error: 'busy' });
-    expect(a('finlog', { limit: 101 })).toEqual({ ok: false, error: 'bad_request' });
+    expect(a('finlog', { limit: 101 })).toEqual({ ok: false, error: 'bad_request', detail: 'limit' });
     expect(b('finlog').ok).toBe(true);
     now += 60_000;
     expect(a('finlog').ok).toBe(true);
@@ -219,8 +198,8 @@ describe('the read guards', () => {
   it('a page at most FINLOG_PAGE_MAX (the default), more refused', () => {
     expect(FINLOG_PAGE_MAX).toBe(100);
     expect(a('finlog', { limit: 100 }).ok).toBe(true);
-    expect(a('finlog', { limit: 101 })).toEqual({ ok: false, error: 'bad_request' });
-    for (const q of [{ who: 'G' }, { who: 'a' }, { g: '' }, { g: 'x'.repeat(129) }, { g: 5 }]) expect(a('finlog', q), JSON.stringify(q)).toEqual({ ok: false, error: 'bad_request' });
+    expect(a('finlog', { limit: 101 })).toEqual({ ok: false, error: 'bad_request', detail: 'limit' });
+    for (const q of [{ who: 'G' }, { who: 'a' }, { g: '' }, { g: 'x'.repeat(129) }, { g: 5 }]) expect(a('finlog', q), JSON.stringify(q)).toMatchObject({ ok: false, error: 'bad_request', detail: 'who' in q ? 'who' : 'g' });
   });
 
   it('a filtered look reads FINLOG_SCAN_MAX rows at most: short pages with `next`, all found walking on', () => {
@@ -278,17 +257,15 @@ describe('the read guards', () => {
     }
     for (const q of [{ who: 'A' }, { type: 'fin_t' }, { who: 'B', desc: true }]) expect(measure(q).reads, JSON.stringify(q)).toBeLessThanOrEqual(FINLOG_SCAN_MAX + FINLOG_PAGE_MAX + 1);
     // the nightly check over it all: the log and the events read at most twice (~110k), no drift; then again (the digest
-    // compared). The rows read, not the clock, is the bound: alone ~0.2 s, but a busy full run took 1.1 s once (a red
-    // `< 1 s`, review 11-29); 5 s still fails a check that re-reads the log per entry (quadratic: minutes)
-    const r0 = db.reads(), t0 = performance.now();
+    // compared). The rows read, not the clock, is the bound (a check that re-reads the log per entry reads millions); a
+    // clock bound was a busy run's flake (1.1 s against `< 1 s`, review 11-29), so none is kept
+    const r0 = db.reads();
     expect(store.fin.check()).toMatchObject({ drift: false, slots: 0, digest: true, n: 5000 });
-    const r1 = db.reads(), t1 = performance.now();
+    const r1 = db.reads();
     expect(store.fin.check()).toMatchObject({ drift: false, digest: true });
-    const r2 = db.reads(), t2 = performance.now();
+    const r2 = db.reads();
     expect(r1 - r0).toBeLessThanOrEqual(2 * 55_000 + 10);
     expect(r2 - r1).toBeLessThanOrEqual(2 * 55_000 + 10);
-    expect(t1 - t0).toBeLessThan(5000);
-    expect(t2 - t1).toBeLessThan(5000);
   });
 });
 
@@ -378,14 +355,14 @@ describe('integrity: the nightly check', () => {
     const r = store.fin.check();
     expect(r).toMatchObject({ drift: false, digest: true, slots: 0, ids: [] });
     const line = logged.filter(([e]) => e === 'fin.check').at(-1)![1];
-    expect(line).toEqual({ n: 3, drift: false, logN: 3, slots: 0, digest: true, head: r.head.h, ms: expect.any(Number) });
+    expect(line).toEqual({ n: 3, drift: false, logN: 3, slots: 0, digest: true, multi: 0, disagree: 0, amt: 0, uncat: 0, bad: 0, head: r.head.h, ms: expect.any(Number) });
     expect(r.head.h).toMatch(/^[0-9a-f]{8}$/);
     // drifted: still no id or amount in the log
     setSlot('fin_e|e3', entry('e3', { amt: 778 }));
     store.fin.check();
     expect(JSON.stringify(logged)).not.toMatch(/e3|777|778|lunch|Dining/);
     // the head: the dump's metadata
-    expect(store.dumpPage({ limit: 10 })).toMatchObject({ finHead: { seq: log().at(-1)!.seq, h: expect.stringMatching(/^[0-9a-f]{8}$/) } });
+    expect(store.dumper.dumpPage({ limit: 10 })).toMatchObject({ finHead: { seq: log().at(-1)!.seq, h: expect.stringMatching(/^[0-9a-f]{8}$/) } });
   });
 
   it('the digest is SHA-256 over the rows in seq order (an outside copy can recompute it)', () => {
@@ -396,7 +373,7 @@ describe('integrity: the nightly check', () => {
 
 describe('verify-dump: a dump\'s money checked offline (finDumpCheck)', () => {
   type Dump = { finHead?: { seq: number; h: string }; rows: Record<string, unknown[][]> };
-  const dumped = (): Dump => JSON.parse(JSON.stringify(store.dumpPage({ all: true })));
+  const dumped = (): Dump => JSON.parse(JSON.stringify(store.dumper.dumpPage({ all: true })));
   beforeEach(() => {
     a('events', { events: [ev('dk1-0', 'fin_e', entry('e1'), 'dk1'), ev('dk1-1', 'fin_e', entry('e2'), 'dk1')] });
     b('event', ev('p3', 'fin_e', entry('e1', { amt: 1200 })));
@@ -444,7 +421,7 @@ describe('SHA-256 fed in pieces', () => {
 describe('load: a seq clash is skipped and counted', () => {
   it('the same rows again: nothing, no clash; a seq held with other content: a clash, never written over; a dump from before g', () => {
     a('events', { events: [ev('dk1-0', 'fin_e', entry('e1'), 'dk1'), ev('dk1-1', 'fin_e', entry('e2'), 'dk1')] });
-    const rows = store.dump().rows.fin_log!;
+    const rows = store.dumper.dump().rows.fin_log!;
     expect(rows[0]).toEqual([1, expect.any(String), 'A', 'fin_e', 'e1', null, JSON.stringify(entry('e1')), 'dk1-0']);
     expect(store.load({ rows: { fin_log: rows } })).toMatchObject({ ok: true, fin_log: 0, skipped: 0, fin_clash: 0 });
     const changed = [1, rows[0][1], 'A', 'fin_e', 'e1', null, JSON.stringify(entry('e1', { amt: 9 })), 'dk1-0'];
@@ -453,9 +430,9 @@ describe('load: a seq clash is skipped and counted', () => {
     // a 7-element row (a dump before g) equal but for g: no clash; into an empty record its g null
     expect(store.load({ rows: { fin_log: rows.map((r) => r.slice(0, 7)) } })).toMatchObject({ fin_log: 0, fin_clash: 0 });
     const db2 = memSql();
-    const s2 = new StoreCore({ sql: db2.sql, tx: db2.tx, keys: KEYS, now: () => now, notify: () => {} });
+    const s2 = storeOf(db2, () => now);
     expect(s2.load({ rows: { fin_log: [...rows.map((r) => r.slice(0, 7)), [3, rows[0][1], 'B', 'fin_e', 'e3', null, '{}', 7]] } })).toMatchObject({ fin_log: 2, skipped: 1, fin_clash: 0 });
-    expect(s2.dump().rows.fin_log!.map((r) => r[7])).toEqual([null, null]);
+    expect(s2.dumper.dump().rows.fin_log!.map((r) => r[7])).toEqual([null, null]);
   });
 });
 

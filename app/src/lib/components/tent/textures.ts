@@ -5,9 +5,6 @@
 import { CanvasTexture, DataTexture, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
 import { loadTexture as load } from '../rooms/roomCore.ts';
 
-/** A clear pixel: the card of one with no render (its model only). */
-export const BLANK_PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=';
-
 /** A picture as a texture, or null once it fails (counted: swallow:tex.tent). Never rejects. */
 export const loadTexture = (url: string): Promise<Texture | null> => load(url, 'tex.tent');
 

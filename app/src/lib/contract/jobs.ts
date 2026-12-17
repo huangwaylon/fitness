@@ -7,7 +7,7 @@ import { isNum, isRec } from './guards.ts';
 export type JobGroup = 'server' | 'github' | 'bot';
 export type JobId =
   | 'tick' | 'wx' | 'places' | 'nightly' | 'backup'
-  | 'health' | 'its-health' | 'places-pull' | 'places-details' | 'e2e-flake-hunt' | 'kalori-scrape' | 'kalori-watch' | 'pages' | 'relay' | 'e2e-logic-full'
+  | 'health' | 'its-health' | 'places-pull' | 'places-details' | 'e2e-flake-hunt' | 'e2e-webkit' | 'kalori-scrape' | 'kalori-watch' | 'pages' | 'relay' | 'e2e-logic-full'
   | 'dispatch' | 'gym';
 
 const MIN = 60_000, H = 60 * MIN, D = 24 * H;
@@ -24,7 +24,9 @@ export const JOBS: readonly { id: JobId; group: JobGroup; every: number | null; 
   { id: 'its-health', group: 'github', every: 30 * MIN, at: '2026-11-24T00:15+09:00' },
   { id: 'places-pull', group: 'github', every: 30 * MIN, at: '2026-11-24T00:15+09:00' },
   { id: 'places-details', group: 'github', every: D, at: '2026-11-24T03:30+09:00' },
+  // (its-bot dispatches these two at their times: dispatch.ts dispatchFlake, dispatchWebkit)
   { id: 'e2e-flake-hunt', group: 'github', every: D, at: '2026-11-24T04:30+09:00' },
+  { id: 'e2e-webkit', group: 'github', every: 12 * H, at: '2026-11-24T07:00+09:00' },
   { id: 'kalori-watch', group: 'github', every: 6 * H, at: '2026-11-24T03:29+09:00' },
   { id: 'kalori-scrape', group: 'github', every: 7 * D, at: '2026-11-25T02:41+09:00' },
   { id: 'pages', group: 'github', every: null },
@@ -99,10 +101,25 @@ export interface UsageLimit {
  *  `shape`, `fetch`), the limits then the day's last good read, or none. */
 export interface Usage { at: number; day: string | null; limits: UsageLimit[]; err: string | null }
 
-const REPO_URL = 'https://github.com/huangwaylon/fitness';
+const REPO_URL = 'https://github.com/waymu/fitness';
 export const runUrl = (id: number): string => `${REPO_URL}/actions/runs/${id}`;
 export const issueUrl = (n: number): string => `${REPO_URL}/issues/${n}`;
 export const workflowUrl = (wf: string): string => `${REPO_URL}/actions/workflows/${wf}.yml`;
+/** The account's name before its rename (2026-12-17): a link stored before it (Kalori's status.json, the ITS runner's
+ *  last report) is read as the new name's (the old one's redirect lasts only until someone takes the name). */
+const OLD_REPO_URL = 'https://github.com/huangwaylon/fitness';
+/** One of the repo's own pages (a run, a release, a PR), else null: another host or repo, a scheme, a quote, a `..` or
+ *  `%2e` segment (the browser would resolve it out of the repo), longer than `max`; the old name's read as the new. */
+export function repoLink(x: unknown, max = 300): string | null {
+  if (typeof x !== 'string' || x.length > max || /[\s"'<>\\]/.test(x)) return null;
+  const u = x.startsWith(`${OLD_REPO_URL}/`) ? REPO_URL + x.slice(OLD_REPO_URL.length) : x;
+  if (!u.startsWith(`${REPO_URL}/`)) return null;
+  try {
+    return new URL(u).href === u ? u : null;
+  } catch {
+    return null;
+  }
+}
 
 const STS: readonly RunSt[] = ['ok', 'warn', 'fail', 'idle', 'run'];
 const BYS: readonly RunBy[] = ['s', 'd', 'p', 'r', 'm'];

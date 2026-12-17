@@ -10,7 +10,7 @@ import { seeded, shuffle } from '#lib/random.ts';
 import type { Who } from '#lib/types.ts';
 import { LEVEL } from '../game.ts';
 import { PICTURES, tierOf } from '../pictures.ts';
-import { isStage } from './hands.ts';
+import { isStage, landerAt } from './hands.ts';
 import { capStars } from './stars.ts';
 import type { Ctx, Deal, Hand, MiniGame, Play, Result } from './types.ts';
 
@@ -110,7 +110,7 @@ function nextTurn(s: ChainState, passed: boolean): ChainState {
 
 export const chain: MiniGame<ChainState> = {
   deal(d: Deal): ChainState {
-    const from = Math.max(0, d.seats.findIndex((x) => x.who === d.lander));
+    const from = landerAt(d.seats, d.lander);
     const seats = d.seats.map((_, k) => d.seats[(from + k) % d.seats.length]);
     const s0 = { seed: d.seed, starts: 0, chain: [] };
     return { seed: d.seed, seats, chain: [startLink(s0)], at: 0, stage: 0, hinted: false, passes: 0, starts: 1 };

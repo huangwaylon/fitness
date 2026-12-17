@@ -2,8 +2,8 @@
 // and round the campsite's clearing (おく), lit as jack-o'-lanterns from 17:00 under a purple and orange wash; Jack visits at
 // centre stage 17:00–24:00 and asks for candy: a treat delights him, nothing earns his trick (a goofy face on my
 // villager). Never under a control; no ベル.
-import { expect, test, type Page } from './fixtures.ts';
-import { camTo, geo, islandUp, propsOut, stageCam, tapFigure, villager, visitorOut, w3, type W3 } from './island.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
+import { camTo, geo, islandUp, propsOut, stageCam, tapFigure, treatSeen, villager, visitorOut, w3, type W3 } from './island.ts';
 import { hudBells } from './hud.ts';
 
 type Rect = { left: number; top: number; width: number; height: number };
@@ -96,8 +96,9 @@ test('Halloween night: lanterns lit, Jack at centre stage (K.K. on his own stool
   // the question and its answers cover none of the HUD's controls (they may sit over the island's, by Jack)
   expect(await hudUnder(page, '[data-fx="talk"], .choices.asking')).toEqual([]);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/halloween-jack-ask-390.png` });
+  const treated = treatSeen(page, 'jack');
   await press(page, 'キャンディを あげる');
-  await expect.poll(async () => (await jack(page))?.treat).toBe(true);
+  expect(await treated).toBe(true);
   await expect(page.locator('[data-fx="talk"].placed .sr')).toContainText('キャンディ');
   if (process.env.SHOTS) await page.waitForTimeout(300), await page.screenshot({ path: `${process.env.SHOTS}/halloween-jack-treat-390.png` });
   await expect.poll(async () => (await villager(page))?.tricked).toBe(false);
@@ -140,7 +141,7 @@ test('nothing for Jack: his trick puts goofy glasses on my villager', async ({ p
 });
 
 test('?event=halloween brings the evening on any day', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&event=halloween');
+  await page.goto(`?demo&date=${PINNED_DATE}&event=halloween`);
   await islandUp(page);
   await camera(page, await stageCam(page));
   await expect.poll(async () => (await jack(page))?.shown).toBe(true);

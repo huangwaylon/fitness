@@ -5,7 +5,7 @@
 # Restore: gh release download <tag> -p '*' && shasum -a 256 -c SHA256SUMS && cat NAME.tar.zst.part-* | zstd -d | tar -xf - -C <dest>
 set -eu
 export GH_HOST=github.com
-REPO=huangwaylon/fitness
+REPO=waymu/fitness
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=${FITNESS:-$(cd "$HERE/../.." && pwd)}   # FITNESS: the checkout holding the gitignored sources
 TAG=${1:-assets-$(date +%Y-%m-%d)}

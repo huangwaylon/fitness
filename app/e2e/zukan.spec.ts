@@ -1,11 +1,12 @@
 // The ずかん (docs/design.md "Zukan"): the HUD menu's ずかん sheet, every fish, bug, fossil and shell; the found ones with their icon, name
 // and first find (shared between us), silhouettes and ？？？ for the rest.
-import { expect, test } from './fixtures.ts';
+import { PINNED_DATE, expect, test } from './fixtures.ts';
 import { CATCH_LINES } from '../src/lib/world/catchLines.ts';
 import { BUGS, FISH } from '../src/lib/world/critters.ts';
 import { POND_FISH } from '../src/lib/world/pondFish.ts';
 import { FOSSILS, FOSSIL_SETS, SHELLS, digSpots } from '../src/lib/world/beach.ts';
 import { SEA } from '../src/lib/world/sea.ts';
+import { CAST } from '../src/lib/world/visitorRoles.ts';
 import { addDays } from '../src/lib/time/dates.ts';
 import { readFileSync } from 'node:fs';
 import { fossilOnScreen, islandUp } from './island.ts';
@@ -215,7 +216,29 @@ test('the catalogue and the recipes: found entries with their counts, in all and
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/recipes-390.png` });
 });
 
-// From 設定's 図鑑 row: on the rows ‹ goes back to 設定 (reopened where it was scrolled, the row focused); a kind's ‹
+test('the catalogue names failing to load (offline before their chunk was kept): 読み込めませんでした and もう一度, then the names', async ({ page }) => {
+  const fail = (r: import('@playwright/test').Route) => r.abort();
+  await page.addInitScript(() => {
+    const at = Date.parse('2026-07-04T11:00:00+09:00');
+    const events = [{ id: 'seed-0', type: 'find', data: { kind: 'item', id: 'froggy-chair' }, queuedAt: at, tries: 0, nextAt: 0, ackedAt: at, person: 'A' }];
+    localStorage.setItem('island-demo.events', JSON.stringify({ day: '2026-07-04', events }));
+  });
+  await page.goto('?demo&date=2026-07-04T12:00');
+  await islandUp(page);
+  await fromMenu(page, 'zukan');
+  // (the sheet's own code is in by now: what fails is the names' chunk, the one the catalogue still needs)
+  await page.route('**/_app/immutable/**/*.js', fail);
+  await page.locator('[data-zukan="item"]').click();
+  const failed = page.locator('[data-zukan-names-failed]');
+  await expect(failed).toBeVisible();
+  await expect(page.locator('button.tile[data-entry="froggy-chair"]')).toHaveAttribute('aria-label', '');
+  await page.unroute('**/_app/immutable/**/*.js', fail);
+  await failed.getByRole('button').click();
+  await expect(failed).toHaveCount(0);
+  await expect(page.locator('button.tile[data-entry="froggy-chair"]')).toHaveAttribute('aria-label', 'カエルのチェア');
+});
+
+// 設定's 図鑑 row pushes ずかん's kinds as a level of 設定: ‹ goes back to 設定 (where it was scrolled, the row focused); a kind's ‹
 // back to the rows; ✕ to the island.
 test('ずかん from 設定: ‹ back to 設定 where it was, ✕ to the island', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 500 }); // short enough that 設定 scrolls to its 図鑑 row
@@ -242,7 +265,7 @@ test('ずかん from 設定: ‹ back to 設定 where it was, ✕ to the island'
 });
 
 test('なかま: NH’s special characters by where we meet them, the ones with no role on our island in here only', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await fromMenu(page, 'zukan');
   await page.locator('[data-zukan="cast"]').click();
@@ -251,5 +274,6 @@ test('なかま: NH’s special characters by where we meet them, the ones with 
   await expect(cast.locator('[data-cast-id="timmy"]')).toContainText('まめきち');
   await expect(cast.locator('[data-cast-id="katrina"]')).toContainText('ハッケミィ');
   await expect(cast.locator('[data-cast-id="porter"]')).toContainText('えきいんさん');
-  await expect(cast.locator('[data-cast-id]')).toHaveCount(63);
+  // every one of the cast (its ids: it grows with the visitors)
+  await expect.poll(() => cast.locator('[data-cast-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-cast-id')!).sort())).toEqual(CAST.map(([id]) => id).sort());
 });

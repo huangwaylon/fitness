@@ -5,7 +5,7 @@
 // walks anyone, never sits under the HUD, closes on ✕, Esc or a tap elsewhere (a tap on it is its own); the button
 // hides under a sheet and in もようがえ. Own text is capped at 20 characters and cleaned; it's shown as text. No ベル.
 //   SHOTS=<dir> npm run e2e -- say      also writes iPhone-sized screenshots to <dir>/say-*.png
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { feetOf, fxSince, islandUp, lawnTap, pageNow, quiet, tapOn, villager, w3, watchComings } from './island.ts';
 import { KEYBOARD_PX, aboveKeyboard, fakeKeyboard, keyboard } from './keyboard.ts';
 import { fromMenu, hudBells } from './hud.ts';
@@ -26,7 +26,7 @@ const shot = async (page: Page, name: string) => {
 };
 const feet = async (page: Page) => (await feetOf(page))!.map(Math.round);
 
-async function open(page: Page, at = '2026-11-04T12:00', said?: string[]) {
+async function open(page: Page, at = PINNED_DATE, said?: string[]) {
   // my own words kept from before (island.says, newest first)
   if (said) await page.addInitScript((s) => localStorage.setItem('island.says', s), JSON.stringify(said));
   await page.goto(`?demo&date=${at}`);

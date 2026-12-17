@@ -10,7 +10,7 @@
   import { counts, FILTERS, groupPlan, visibleTasks, type Filter, type Group, type Task } from './view.ts';
   import type { Overall } from '#lib/wedding/progress.ts';
   import type { Who } from '#lib/types.ts';
-  import { monthLabel } from '#lib/i18n/format.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
   import { t } from '#lib/i18n/index.ts';
 
   interface Props {

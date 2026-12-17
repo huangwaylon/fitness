@@ -12,13 +12,13 @@ const h = vi.hoisted(() => ({ toasts: [] as string[] }));
 vi.mock('#lib/ui-state/toast.svelte.ts', () => ({ toasts: { show: (text: string) => void h.toasts.push(text) } }));
 beforeEach(() => void (h.toasts = []));
 
-function fakeSource(ok = true, rows: FinRow[] = []): MoneySource & { sent: { type: FinType; data: Record<string, unknown> }[] } {
-  const sent: { type: FinType; data: Record<string, unknown> }[] = [];
+function fakeSource(ok = true, rows: FinRow[] = []): MoneySource & { sent: { type: FinType; data: Record<string, unknown>; base?: Record<string, unknown> }[] } {
+  const sent: { type: FinType; data: Record<string, unknown>; base?: Record<string, unknown> }[] = [];
   return {
     me: 'A', names: { A: 'ウェイ', B: 'うめ' }, today: '2026-11-28', ledger: ledgerOf(rows), pending: new Set(), offline: true, sent,
-    send(type, data) {
+    send(type, data, base) {
       if (!ok) return false;
-      sent.push({ type, data });
+      sent.push({ type, data, ...(base ? { base } : {}) });
       return true;
     },
     refresh: () => Promise.resolve()
@@ -30,7 +30,7 @@ const e = (o: Partial<FinEntry> = {}): FinEntry => ({ id: 'e1', k: 'x', d: '2026
 describe('a phone’s money writes', () => {
   it('an entry with a doubled space, a tab or a line break in its note is sent clean and shows at once (offline too)', () => {
     const src = fakeSource();
-    saveEntry(src, e({ desc: 'ランチ  with\tうめ\nさん ' }), false);
+    saveEntry(src, e({ desc: 'ランチ  with\tうめ\nさん ' }));
     removeEntry(src, e({ id: 'e2', desc: 'a  b' }));
     const events = src.sent.map((s, i) => ({ id: `q${i}`, ...s }));
     const { ledger, pending } = finFold([], events);
@@ -49,12 +49,31 @@ describe('a phone’s money writes', () => {
   });
 });
 
+describe('a write over the entry as this phone has it (its base: the record refuses it stale if the other phone changed it meanwhile, LM-04)', () => {
+  const tpl: FinTemplate = { id: 't1', desc: '家賃', cat: '住居', payer: 'B', amt: 120000, ps: null, months: [], day: 27, from: '2026-01', to: null };
+  it('an edit, a delete, a restore and a cost\'s edit carry the slot as the ledger holds it; an add none', () => {
+    const held = e({ amt: 1500 });
+    const src = fakeSource(true, [{ type: 'fin_e', d: { ...held } }, { type: 'fin_t', d: { ...tpl } }]);
+    saveEntry(src, e({ id: 'new1' }));
+    saveEntry(src, e({ amt: 1500, desc: 'メモ' }), e());
+    removeEntry(src, e());
+    saveTemplate(src, { ...tpl, amt: 130000 }, 'fin.toast.saved', tpl);
+    expect(src.sent.map((x) => x.base ?? null)).toEqual([null, held, held, tpl]);
+  });
+  it('a restore\'s base is the deleted entry (its del with it)', () => {
+    const gone = e({ del: Date.parse('2026-11-20T00:00:00Z') });
+    const src = fakeSource(true, [{ type: 'fin_e', d: { ...gone } }]);
+    restoreEntry(src, gone);
+    expect(src.sent[0].base).toEqual(gone);
+  });
+});
+
 describe('each action’s op and its toast', () => {
   const tpl: FinTemplate = { id: 't1', desc: '家賃', cat: '住居', payer: 'B', amt: 120000, ps: null, months: [], day: 27, from: '2026-01', to: null };
-  it('an add or an edit: the entry live (a delete cleared), never the import’s mark; 追加しました / 保存しました', () => {
+  it('an add or an edit: the entry live (a delete cleared); 追加しました / 保存しました', () => {
     const src = fakeSource();
-    saveEntry(src, e(), false);
-    saveEntry(src, e({ imp: 1, del: 5, amt: 2000 }), true);
+    saveEntry(src, e());
+    saveEntry(src, e({ del: 5, amt: 2000 }), e());
     expect(src.sent).toEqual([{ type: 'fin_e', data: e() }, { type: 'fin_e', data: e({ amt: 2000 }) }]);
     expect(h.toasts).toEqual(['追加しました', '保存しました']);
   });
@@ -62,8 +81,8 @@ describe('each action’s op and its toast', () => {
     vi.useFakeTimers({ now: Date.parse('2026-11-28T03:00:00Z') });
     try {
       const src = fakeSource();
-      removeEntry(src, e({ imp: 1 }));
-      restoreEntry(src, e({ del: 123, imp: 1 }));
+      removeEntry(src, e());
+      restoreEntry(src, e({ del: 123 }));
       expect(src.sent.map((s) => s.data)).toEqual([{ ...e(), del: Date.parse('2026-11-28T03:00:00Z') }, e()]);
       expect(h.toasts).toEqual(['削除しました', '元に戻しました']);
     } finally {
@@ -81,7 +100,7 @@ describe('each action’s op and its toast', () => {
   });
   it('an op that can’t be queued (no key, the guest) says 保存できませんでした, never 追加しました', () => {
     const src = fakeSource(false);
-    saveEntry(src, e(), false);
+    saveEntry(src, e());
     deleteTemplate(src, tpl);
     expect(h.toasts).toEqual(['保存できませんでした。', '保存できませんでした。']);
   });
@@ -92,11 +111,13 @@ describe('each action’s op and its toast', () => {
     expect(ids[2]).toMatch(/^t[0-9a-f]{16}$/);
     expect(ids[4]).toMatch(/^dkb[0-9a-f]{20}$/);
   });
-  it('without crypto: still its length, still its own', () => {
-    vi.stubGlobal('crypto', undefined);
+  it('without randomUUID (an insecure dev context): still hex, its length, its own', () => {
+    const real = globalThis.crypto;
+    vi.stubGlobal('crypto', { getRandomValues: (b: Uint8Array<ArrayBuffer>) => real.getRandomValues(b) });
     try {
       const ids = [newEntryId(), newEntryId(), newTemplateId()];
       expect([ids[0].length, ids[2].length, new Set(ids).size]).toEqual([32, 17, 3]);
+      expect(ids[0]).toMatch(/^[0-9a-f]{32}$/);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -111,6 +132,19 @@ describe('a write from a form opened before another phone’s change', () => {
     const src = fakeSource(true, now);
     removeEntry(src, e());
     expect(src.sent[0].data).toMatchObject({ amt: 2000, desc: 'スーパー（うめ）', del: expect.any(Number) });
+  });
+  it('an entry edited: only the fields the form changed, over the entry as it is now (うめ’s amount and note stay)', () => {
+    const src = fakeSource(true, now);
+    saveEntry(src, e({ cat: '日用品' }), e());
+    // (its base the entry as the ledger has it)
+    expect(src.sent).toEqual([{ type: 'fin_e', data: e({ amt: 2000, desc: 'スーパー（うめ）', cat: '日用品' }), base: e({ amt: 2000, desc: 'スーパー（うめ）' }) }]);
+    expect(h.toasts).toEqual(['保存しました']);
+  });
+  it('an edit of an entry another phone deleted since: nothing sent (never revived), said', () => {
+    const src = fakeSource(true, [{ type: 'fin_e', d: { ...e(), del: Date.parse('2026-11-20T00:00:00Z') } }]);
+    saveEntry(src, e({ amt: 3000 }), e());
+    expect(src.sent).toEqual([]);
+    expect(h.toasts).toEqual(['この記録はほかの端末で削除されています。']);
   });
   it('a cost stopped or started again: only what the form changed, over the cost as it is now', () => {
     const src = fakeSource(true, now);

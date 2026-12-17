@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { boundedCache, EVICT_MAX, TIDY_MS } from './bounded.ts';
-import type { RoomIndex } from './caches.ts';
+import type { RoomIndex } from './evict.ts';
 
 const INDEX = 'https://x/__idx';
 /** An in-memory Cache: the calls the bounded cache makes. */
@@ -19,6 +19,14 @@ function memCache(files: Record<string, string> = {}) {
 }
 const indexOf = async (m: Map<string, Response>) => (await m.get(INDEX)!.clone().json()) as RoomIndex;
 
+/** Whether `p` has settled by the time the microtasks queued now have run. */
+const settledNow = async (p: Promise<unknown>): Promise<boolean> => {
+  let done = false;
+  void p.then(() => (done = true));
+  await vi.advanceTimersByTimeAsync(0);
+  return done;
+};
+
 describe('a bounded cache\'s index', () => {
   beforeEach(() => vi.useFakeTimers({ now: 1_000_000 }));
   afterEach(() => vi.useRealTimers());
@@ -31,10 +39,29 @@ describe('a bounded cache\'s index', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(done).toBe(true);
     expect(m.has(INDEX)).toBe(false);
-    expect(used.pending()).not.toBeNull();
+    expect(await settledNow(used.pending())).toBe(false);
     await vi.advanceTimersByTimeAsync(TIDY_MS);
     expect((await indexOf(m))['https://x/a']).toEqual([4, 1_000_000]);
-    expect(used.pending()).toBeNull();
+    expect(await settledNow(used.pending())).toBe(true);
+  });
+
+  it('pending() waits for a write already running, not only the next one scheduled (the worker\'s flushed)', async () => {
+    const { m, cache } = memCache({ 'https://x/a': 'a' });
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    const put = cache.put.bind(cache);
+    vi.spyOn(cache, 'put').mockImplementationOnce(async (u, r) => { await slow; return put(u, r); });
+    const used = boundedCache(async () => cache, INDEX, () => []);
+    await used('https://x/a');
+    await vi.advanceTimersByTimeAsync(TIDY_MS); // the write starts, then waits on its put
+    let flushed = false;
+    void used.pending().then(() => (flushed = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(flushed).toBe(false);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(flushed).toBe(true);
+    expect(m.has(INDEX)).toBe(true);
   });
 
   it('one write for a burst, the bound applied then', async () => {
@@ -95,7 +122,7 @@ describe('a bounded cache\'s index', () => {
     const used = boundedCache(async () => cache, INDEX, () => []);
     await used('https://x/a');
     await vi.advanceTimersByTimeAsync(TIDY_MS);
-    expect(used.pending()).toBeNull();
+    expect(await settledNow(used.pending())).toBe(true);
     await used('https://x/a');
     await vi.advanceTimersByTimeAsync(TIDY_MS);
     expect(put).toHaveBeenCalledTimes(2);

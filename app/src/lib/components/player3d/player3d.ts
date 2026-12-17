@@ -16,22 +16,20 @@ import {
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ktx2On, textureFrom } from '../world3d/ktx2.ts';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { lean } from '../world3d/release.ts';
-import { WHITE, withMaps } from '../world3d/blank.ts';
-import { keepUsed } from '../world3d/keepUsed.ts';
+import { NH_LIFT, WHITE, withMaps } from '../world3d/blank.ts';
+import { freeModel, modelCache } from '../world3d/modelCache.ts';
+import { mapsOf, releaseAll } from '../world3d/release.ts';
 import { animateModel, type Villager3D } from '../villager3d/villager3d.ts';
 import { PARTS, bodyFile, covers, faceFile, irisFile, loadParts, meshFile, partBytes, texFile, warmEveryday, type ItemSpec, type PartFile, type PartTable, type TexSpec } from './parts.ts';
-import { sharedSkin } from './skin.ts';
+import { dropRemaps, sharedSkin } from './skin.ts';
 import { playerKind } from './tune.ts';
 import { hooksOn } from '#lib/ui-state/preview.ts';
 
 import { portrait } from './portrait.ts';
-/** @public (the 2D heads' portraits, the closet's tiles) */
-export { portrait };
 import { DEFAULT_LOOKS, isOnepiece, type PlayerLook } from '#lib/contract/look.ts';
 import { glbLoader } from '../world3d/gltf.ts';
 
-interface Player3D extends Villager3D {
+export interface Player3D extends Villager3D {
   /** Wear another look: what changed is swapped in place (a texture, a tint, a mesh); resolves once it's on. */
   dress(look: PlayerLook): Promise<void>;
   /** The look it wears now. */
@@ -59,60 +57,32 @@ const luma = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
   return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
 };
-/** The self-light (villager3d's: lit a little by its own colour). */
-const LIFT = 0.32;
 /** How far past the sphere round its joints at rest (model units) the figure may reach in any pose: its tallest hair
  *  or hat 3.6 over it, its body at most 2.3 in any state or action (a hop's lift moves the sphere with it), with room. */
 const REACH = 10;
 
-const loader = glbLoader({ ktx2: true });
-/** By their file's key (parts.ts PartFile: `mesh/<key>.glb?v=…`). */
-const glbs = new Map<string, Promise<GLTF>>();
-const texs = new Map<string, Promise<Texture>>();
-
-function glb(f: PartFile, dir: string): Promise<GLTF> {
-  let p = glbs.get(f.key);
-  if (!p) {
-    p = partBytes(f, dir).then((b) => {
-      if (!b) throw new Error(`player: no ${f.key}`);
-      return loader.parseAsync(b, '');
-    }).then(lean);
-    p.catch(() => glbs.delete(f.key));
-    glbs.set(f.key, p);
-  }
-  return p;
-}
-/** How many of the parts' meshes worn each part's GLB is (by key; the body's is never counted: every player's), and
- *  the ones none wears, the least recently worn first: GLB_KEEP of those stay decoded (back in a look at once, the
- *  closet's way back and forth), the older let go of (geometry, images closed; fetched again if worn again). Before,
- *  every hairstyle, top and hat ever tried on stayed for the page's life (the reviewer's closet run: 377 GLBs). */
+/** The parts' GLBs, by their file's key (parts.ts PartFile: `mesh/<key>.glb?v=…`; world3d/modelCache.ts): how many of
+ *  the parts' meshes worn each is (the body's is never counted: every player's), and of the ones none wears, the least
+ *  recently worn first, GLB_KEEP stay decoded (back in a look at once, the closet's way back and forth), the older let
+ *  go of (geometry, and through skin.ts's WeakMap on it the remapped copies; images closed; fetched again if worn
+ *  again). Before, every hairstyle, top and hat ever tried on stayed for the page's life (the reviewer's closet run:
+ *  377 GLBs). A part's GLB is taken (use) before its load is awaited: an idle one's eviction never frees what a put is
+ *  about to clone. */
 const GLB_KEEP = 16;
-/** (a part's GLB taken before its load is awaited: an idle one's eviction never frees what a put is about to clone) */
-const glbUse = keepUsed<string>(GLB_KEEP, (key) => {
-  const p = glbs.get(key);
-  glbs.delete(key);
-  void p?.then(freeGlb, () => {});
+const glbs = modelCache<GLTF, { f: PartFile; dir: string }>(GLB_KEEP, (key, { f, dir }) => partBytes(f, dir).then((b) => {
+  if (!b) throw new Error(`player: no ${key}`);
+  return glbLoader({ ktx2: true }).parseAsync(b, '');
+}), 'player: part', {
+  // (its geometries' common remaps first: skin.ts, theirs on the renderer too)
+  free: (g, close, seen) => {
+    g.scene.traverse((n) => void ((n as Mesh).isMesh && dropRemaps((n as Mesh).geometry)));
+    freeModel(g.scene, close, seen);
+  }
 });
-const useGlb = glbUse.use, unuseGlb = glbUse.unuse;
-/** An evicted part's model let go of: its geometries' GPU copies (and, through skin.ts's WeakMap on them, the remapped
- *  copies), its textures' and their decoded images. */
-function freeGlb(g: GLTF) {
-  g.scene.traverse((n) => {
-    const m = n as Mesh;
-    if (!m.isMesh) return;
-    m.geometry.dispose();
-    for (const mat of ([] as Material[]).concat(m.material)) {
-      for (const v of Object.values(mat)) {
-        if (!(v instanceof Texture)) continue;
-        v.dispose();
-        (v.image as { close?: () => void } | null)?.close?.();
-      }
-      mat.dispose();
-    }
-  });
-}
+const glb = (f: PartFile, dir: string): Promise<GLTF> => glbs.load(f.key, { f, dir }).then((g) => g ?? Promise.reject(new Error(`player: no ${f.key}`)));
+const texs = new Map<string, Promise<Texture>>();
 /** @public (tests) The parts' GLBs kept: in use (worn), and decoded but worn by none. */
-export const glbStats = () => ((s) => ({ cached: glbs.size, worn: s.used, idle: s.idle }))(glbUse.stats());
+export const glbStats = () => ((s) => ({ cached: s.loaded, worn: s.used, idle: s.idle }))(glbs.stats());
 /** A texture (once per file, while some player wears it: `uses`): a KTX2's if it has one (the bundled table's: `k`),
  *  else its WebP (as TextureLoader draws it: flipped, the KTX2 encoded so). */
 function tex(f: PartFile, dir: string): Promise<Texture> {
@@ -160,10 +130,11 @@ export const texStats = () => ({ held: uses.size, refs: [...uses.values()].reduc
 // (the leak probe's and the console's: dev builds and test mode)
 if (typeof window !== 'undefined' && hooksOn(new URLSearchParams(location.search)))
   (window as unknown as { __player3d: unknown }).__player3d = { glbs: glbStats, texs: texStats };
-/** The textures a material draws: its maps, and those its shader takes from elsewhere (userData: the iris, the bare
- *  legs; world3d/release.ts resourcesOf finds them there too). Not the shared white stand-in (blank.ts): no player's. */
+/** The textures a material draws (world3d/release.ts mapsOf: its maps, the iris and bare legs its shader takes from
+ *  its userData), but the shared white stand-in (blank.ts): no player's. */
 function texturesOf(m: Material, into: Set<Texture>) {
-  for (const v of [...Object.values(m), ...Object.values(m.userData ?? {})]) if (v instanceof Texture && v !== WHITE) into.add(v);
+  mapsOf(m, into);
+  into.delete(WHITE);
 }
 
 /** A material whose texture's alpha says where it takes the tint (255 − 127 × the tint's share: never 0, where a
@@ -172,7 +143,7 @@ function texturesOf(m: Material, into: Set<Texture>) {
 /** The eye's iris: its mask (the eye atlas's cells: 1 the iris, ~0.5 the pupil) and the eye colour it takes. */
 interface Iris { map: { value: Texture | null }; colour: Color }
 function maskMaterial(name: string, map: Texture, tint: Color, mask: { value: number }, iris: Iris | null = null): MeshLambertMaterial {
-  const m = new MeshLambertMaterial({ name, map, emissive: new Color(0xffffff), emissiveMap: map, emissiveIntensity: LIFT });
+  const m = new MeshLambertMaterial({ name, map, emissive: new Color(0xffffff), emissiveMap: map, emissiveIntensity: NH_LIFT });
   const uTint = { value: tint };
   m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
     s.uniforms.uTint = uTint;
@@ -203,12 +174,58 @@ function partMaterial(name: string, map: Texture | null, spec: { color?: string;
   const color = tint ?? new Color(spec.color ?? 0xffffff);
   // (a tinted one glows by its tint: the very same colour, so a new tint changes both)
   const m = new MeshLambertMaterial({
-    name, map, color, emissiveMap: map, emissiveIntensity: LIFT,
+    name, map, color, emissiveMap: map, emissiveIntensity: NH_LIFT,
     ...(spec.cut ? { alphaTest: 0.5, side: DoubleSide } : {}),
     ...(spec.glass !== undefined ? { transparent: true, opacity: spec.glass, depthWrite: false } : {})
   });
   m.emissive = tint ?? (map ? new Color(0xffffff) : color.clone().multiplyScalar(0.5));
   return withMaps(m);
+}
+
+/** How far a hairstyle stands off the head, along its normals: the player's model's units (its head ~20 across), at
+ *  the scale a scene draws it. */
+const HAIR_LIFT = 0.15;
+/** A hairstyle's mesh drawn a little off the scalp it lies on: PlayerHair31's buzz-cut shell all but touches the
+ *  head's skin, and the two interleaved in patches (the more so far off on the island). Pushed out in view space after
+ *  the skinning, by the scale `root` (the player's model) is drawn at, read as it's drawn: a GLB's own units are its
+ *  quantisation's (each mesh its own), and a depth offset by slope pulled the back hair through the chin edge-on. */
+function lifted(mesh: SkinnedMesh, m: MeshLambertMaterial, root: Object3D): void {
+  const before = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m), uLift = { value: 0 };
+  m.onBeforeCompile = (s, r) => {
+    before(s, r);
+    s.uniforms.uHairLift = uLift;
+    s.vertexShader = `uniform float uHairLift;\n${s.vertexShader}`.replace('#include <project_vertex>', `#include <project_vertex>
+  mvPosition.xyz += normalize( transformedNormal ) * uHairLift;
+  gl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => `${key()}-lifted`;
+  mesh.onBeforeRender = () => {
+    const e = root.matrixWorld.elements;
+    uLift.value = HAIR_LIFT * Math.hypot(e[0], e[1], e[2]);
+  };
+}
+
+/** A hairstyle's shaved layer (mHairSkin: an undercut's sides and nape, cornrows, buns), as NH draws it: its stubble
+ *  grey × the hair colour, the skin's where its texture's alpha says (the skin's share, 255 − 127 × it as maskMaterial's:
+ *  the forehead strip under the bangs, the partings); its self-light likewise. */
+function hairSkinMaterial(name: string, map: Texture | null, hair: Color, skin: Color): MeshLambertMaterial {
+  const m = partMaterial(name, map, {}, hair);
+  const uSkin = { value: skin };
+  m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
+    s.uniforms.uSkin = uSkin;
+    s.uniforms.uLift = { value: NH_LIFT };
+    s.fragmentShader = `uniform vec3 uSkin;\nuniform float uLift;\n${s.fragmentShader}`
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  diffuseColor.rgb = sampledDiffuseColor.rgb * mix( diffuseColor.rgb, uSkin, clamp( ( 1.0 - sampledDiffuseColor.a ) * 2.0, 0.0, 1.0 ) );
+#endif`)
+      .replace('#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP
+  vec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );
+  totalEmissiveRadiance = emissiveColor.rgb * mix( totalEmissiveRadiance, uSkin * uLift, clamp( ( 1.0 - emissiveColor.a ) * 2.0, 0.0, 1.0 ) );
+#endif`);
+  };
+  m.customProgramCacheKey = () => 'player-hair-skin';
+  return m;
 }
 
 /** A part worn: its mesh's key, its GLB's file key (null once let go of: unwear). */
@@ -379,13 +396,13 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
     const f = meshFile(p.key, T);
     if (!f) throw new Error(`player: no mesh ${p.key}`);
     const u = f.key;
-    useGlb(u);
+    glbs.use(u);
     let g: GLTF;
     try {
       g = await glb(f, dir);
       alive();
     } catch (e) {
-      unuseGlb(u);
+      glbs.unuse(u);
       throw e;
     }
     const part = cloneSkinned(g.scene);
@@ -428,7 +445,7 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
     }
     const w: Worn = { key: p.key, url: u, meshes: ms, bones: added, mats: [] };
     try {
-      await dressPart(slot, w, p.item);
+      await dressPart(w, p.item);
     } catch (e) {
       // (gone mid-way: its meshes and materials swept with the rest)
       if (e === GONE) dressing.add(w);
@@ -438,16 +455,21 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
     return w;
   }
   /** A worn part's materials: its item's textures (a hairstyle's own, tinted). */
-  async function dressPart(slot: Slot, w: Worn, item: ItemSpec | null) {
+  async function dressPart(w: Worn, item: ItemSpec | null) {
     for (const m of w.mats) disposeMat(m);
     w.mats = [];
+    // (a hairstyle with hair besides its shaved layer: an undercut)
+    const undercut = !item && w.meshes.some((m) => (m.material as Material).name === 'mHair');
     for (const m of w.meshes) {
       const s = m.material as MeshStandardMaterial, n = s.name;
       let mat: MeshLambertMaterial;
       if (!item) {
-        // a hairstyle: its greyscale texture in its mesh, tinted (its skin parts with the skin's)
-        const t = (s.userData?.tint as 'hair' | 'skin' | undefined) ?? (/HairSkin$/.test(n) ? 'skin' : 'hair');
-        mat = partMaterial(n, s.map, {}, t === 'skin' ? skin : hair);
+        // a hairstyle: its greyscale texture in its mesh, the hair's colour. Its shaved layer: a style that is that layer
+        // alone (PlayerHair34's cornrows, 35's buns) keeps its mask, the skin in the partings only (hairSkinMaterial); an
+        // undercut's takes the hair colour whole (the user's call: NH's fade to the skin read as a second, skin-coloured
+        // hairstyle under PlayerHair24's bowl)
+        mat = /HairSkin$/.test(n) && !undercut ? hairSkinMaterial(n, s.map, hair, skin) : partMaterial(n, s.map, {}, hair);
+        lifted(m, mat, model);
       } else {
         const spec: TexSpec = item.tex[n] ?? Object.values(item.tex)[0] ?? {};
         const map = spec.file ? await tex(texFile(spec, T)!, dir) : null;
@@ -469,7 +491,6 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
       w.mats.push(mat);
       owned.push(mat);
     }
-    void slot;
   }
   function disposeMat(m: Material) {
     const i = owned.indexOf(m);
@@ -478,7 +499,7 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
   }
   /** A part's GLB no longer worn by it (once). */
   function unwear(w: Worn) {
-    if (w.url) unuseGlb(w.url);
+    if (w.url) glbs.unuse(w.url);
     w.url = null;
   }
   /** Parts put while dispose() ran (not yet worn): swept with the rest. */
@@ -566,6 +587,10 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
       // swap it let go of the new image's, another player's face if it wore that one, and orphaned its own)
       t.dispose();
       t.source = src;
+      // (a KTX2 sheet, a phone's: its image is its mipmaps, and the clone's were the first face's; a swapped eye,
+      // mouth or blush uploaded the old picture)
+      t.mipmaps = sheet.mipmaps;
+      t.format = sheet.format;
       t.needsUpdate = true;
     }
     if (prev.eye !== cur.eye) {
@@ -590,7 +615,7 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
       const a = partOf(slot, prev), b = partOf(slot, cur), w = worn.get(slot);
       if (a?.key === b?.key && w) {
         // the same mesh: another colour's textures (or the same)
-        if (b?.item && cur[slot as Exclude<Slot, 'hair'>] !== prev[slot as Exclude<Slot, 'hair'>]) await dressPart(slot, w, b.item);
+        if (b?.item && cur[slot as Exclude<Slot, 'hair'>] !== prev[slot as Exclude<Slot, 'hair'>]) await dressPart(w, b.item);
         continue;
       }
       remove(slot);
@@ -644,14 +669,10 @@ export async function createPlayer(id: string, look: PlayerLook, dir: string, se
       dispose();
       // (every texture it drew let go of on every renderer, though another player still wears it: that one's renderer
       // uploads it again, where kept it held this one's renderer, the room's or the すがた page's, alive)
-      for (const t of held) {
-        t.dispose();
-        letGo(t);
-      }
+      releaseAll([], [...held, ...owned, ...Object.values(faceTex).filter((t) => !!t)]);
+      for (const t of held) letGo(t);
       held.clear();
       rigSkin.dispose(allSkinned());
-      for (const m of owned) m.dispose();
-      for (const t of Object.values(faceTex)) t?.dispose();
       for (const w of worn.values()) unwear(w);
     }
   }) as Player3D;
@@ -703,20 +724,25 @@ export async function wearable(look: PlayerLook, t: PartTable, dir: string, base
   return out;
 }
 
-/** The portraits' own player (a scene's on screen stays as it is): made on the first shot, dressed in each look in
- *  turn, its head drawn through `renderer` (player3d portrait: a render target, never another context) as a PNG data
- *  URL (null: `gone()` by then). One shot at a time is the caller's (a queue). */
+/** A player of its own for stills (a scene's on screen stays as it is): made on the first, dressed in each look in
+ *  turn, posed at rest (`pose`); `shoot` draws its head through `renderer` (player3d portrait: a render target, never
+ *  another context) as a PNG data URL (null: `gone()` by then). One at a time is the caller's (a queue). */
 export type Shooter = ReturnType<typeof createShooter>;
 export function createShooter(name: string, dir: string) {
   let made: Promise<Player3D> | null = null;
+  const pose = async (look: PlayerLook): Promise<Player3D> => {
+    // (a failed one let go of: the next tries again)
+    made ??= createPlayer(name, look, dir, 0).then((p) => (p.step(0), p.step(1000), p), (e: unknown) => ((made = null), Promise.reject(e)));
+    const p = await made;
+    await p.dress(look);
+    p.face(null);
+    p.step(2000);
+    return p;
+  };
   return {
+    pose,
     async shoot(renderer: WebGLRenderer, look: PlayerLook, px: number, gone: () => boolean): Promise<string | null> {
-      // (a failed one let go of: the next shot tries again)
-      made ??= createPlayer(name, look, dir, 0).then((p) => (p.step(0), p.step(1000), p), (e: unknown) => ((made = null), Promise.reject(e)));
-      const p = await made;
-      await p.dress(look);
-      p.face(null);
-      p.step(2000);
+      const p = await pose(look);
       return gone() ? null : portrait(renderer, p, px, null).toDataURL('image/png');
     },
     /** Its player let go of (made again on the next shot). */

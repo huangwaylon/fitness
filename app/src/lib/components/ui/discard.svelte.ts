@@ -1,7 +1,8 @@
-// A sheet's half-filled forms (docs/design.md "Navigation"): every way a sheet closes (✕, the backdrop, Esc) asks
-// first while a form in it holds input not saved: 「入力した内容を破棄しますか？」 [破棄する] [編集を続ける] (ui/Sheet).
+// A sheet's half-filled forms (docs/design.md "Navigation"): every way a sheet closes (✕, ‹, the backdrop, Esc, a swipe
+// down) asks first while a form in it holds input not saved: 「入力した内容を破棄しますか？」 [編集を続ける] [破棄する] (ui/Sheet).
 // A form inside the sheet registers how it knows (`guardForm`); a level that throws its draft away on ‹ asks through
-// `askDiscard` (the sheet's own question). A form that is its own sheet passes Sheet's `dirty` instead.
+// `askDiscard` (the sheet's own question). A form that is its own sheet passes Sheet's `dirty` instead. NavBar's ✕ goes
+// through `navGuard` (the same ask, once: a guard inside a guard, or an ask once 破棄する was given, runs at once).
 import { getContext, setContext } from 'svelte';
 
 interface Discard {
@@ -9,6 +10,8 @@ interface Discard {
   form(dirty: () => boolean): () => void;
   /** Ask, then `run` on 破棄する. */
   ask(run: () => void): void;
+  /** `run` at once when nothing is unsaved, else after 破棄する. */
+  guard(run: () => void): void;
 }
 const KEY = Symbol('discard');
 
@@ -25,4 +28,10 @@ export function guardForm(dirty: () => boolean): void {
 export function askDiscard(): (run: () => void) => void {
   const d = getContext<Discard | undefined>(KEY);
   return (run) => (d ? d.ask(run) : run());
+}
+
+/** In a component's setup (NavBar's ✕): `run` once the sheet round it has nothing unsaved, or after 破棄する (none: at once). */
+export function navGuard(): (run: () => void) => void {
+  const d = getContext<Discard | undefined>(KEY);
+  return (run) => (d ? d.guard(run) : run());
 }

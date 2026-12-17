@@ -2,8 +2,8 @@
 // what the section shows after each outcome, and POST /gym/act (its body and headers, the answer's config, the
 // refusals with the bot's hint, a 409's config, a 429's Retry-After, offline; each failure logged as gym.fail).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchConfig, openAt, parseConfig, postAct, settle, type ConfigReply, type GymConfig } from './config.ts';
-import { addDays, type DayRow } from './contract.ts';
+import { checkRan, fetchConfig, openAt, parseConfig, postAct, settle, type ConfigReply, type GymConfig } from './config.ts';
+import { CHECK_ACT_MS, addDays, type DayRow } from './contract.ts';
 import { takeLinkKey } from './linkKey.ts';
 
 const logs = vi.hoisted(() => [] as unknown[][]);
@@ -34,6 +34,17 @@ function wire(): GymConfig {
 }
 
 describe('parseConfig', () => {
+  it('each day\'s gym, the 名古屋 lessons at any clock with their kind; a gym change\'s g and filled', () => {
+    const w = wire();
+    const x = { ...w, rows: w.rows.map((r) => ({ ...r, gym: r.day >= '2026-10-05' && r.day <= '2026-10-08' ? 'chikusa' : 'togoshi' })),
+      open: [...w.open!, { day: '2026-10-05', start: '10:15', end: '10:45', programs: ['training'], gym: 'chikusa', kind: 'weight' }, { day: '2026-10-05', start: '11:15', end: '11:45', programs: [], gym: 'togoshi' }],
+      changes: [{ t: NOW, by: 'A', who: 'ウェイ', a: 'gym', d: '2026-10-05', g: 'chikusa', filled: true, text: '…' }] };
+    const c = parseConfig(JSON.parse(JSON.stringify(x)))!;
+    expect([1, 2, 5, 6].map((i) => c.rows[i].gym)).toEqual(['togoshi', 'chikusa', 'chikusa', 'togoshi']);
+    // (a quarter-hour clock is 名古屋's only: the home gym's slot at 11:15 is garbled, left out)
+    expect(c.open).toEqual([w.open![0], { day: '2026-10-05', start: '10:15', end: '10:45', programs: ['training'], gym: 'chikusa', kind: 'weight' }]);
+    expect(c.changes[0]).toMatchObject({ a: 'gym', g: 'chikusa', filled: true });
+  });
   it('keeps it all', () => {
     expect(parseConfig(JSON.parse(JSON.stringify(wire())))).toEqual(wire());
   });
@@ -210,6 +221,17 @@ describe('postAct', () => {
     ]);
   });
 
+  it('今すぐ確認 waited for as long as its requests can take (the contract\'s CHECK_ACT_MS, 30 s at least), another act 20 s', async () => {
+    const clock = vi.spyOn(AbortSignal, 'timeout');
+    answer(200, { ok: true, changed: false, reply: '', config: wire(), lines: [], slots: [] });
+    await postAct({ a: 'check' }, undefined, URL_, KEY);
+    answer(200, { ok: true, changed: true, reply: '', config: wire() });
+    await postAct({ a: 'pause' }, undefined, URL_, KEY);
+    expect(clock.mock.calls.map((c) => c[0])).toEqual([CHECK_ACT_MS, 20_000]);
+    expect(CHECK_ACT_MS).toBeGreaterThanOrEqual(30_000);
+    clock.mockRestore();
+  });
+
   it('offline, garbage, no key; the page’s own abort is no failure', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed'); }));
     expect(await postAct({ a: 'pause' }, undefined, URL_, KEY)).toEqual({ ok: false, err: 'offline', http: null });
@@ -221,5 +243,18 @@ describe('postAct', () => {
     logs.splice(0);
     await postAct({ a: 'pause' }, ctl.signal, URL_, KEY);
     expect(logs).toEqual([]);
+  });
+});
+
+describe('checkRan (a 今すぐ確認 whose answer was lost: the settings read again)', () => {
+  const before = wire();
+  it('ran: a check since the one before, the 🔎 cooldown on, none running', () => {
+    expect(checkRan(before, { ...wire(), lastCheck: NOW + 5_000, checkReadyAt: NOW + 60_000 })).toBe(true);
+    expect(checkRan(null, { ...wire(), lastCheck: NOW + 5_000, checkReadyAt: NOW + 60_000 })).toBe(true);
+  });
+  it('not: no check since, an alarm\'s alone (no cooldown), or one still running', () => {
+    expect(checkRan(before, { ...wire(), checkReadyAt: NOW + 60_000 })).toBe(false);
+    expect(checkRan(before, { ...wire(), lastCheck: NOW + 5_000 })).toBe(false);
+    expect(checkRan(before, { ...wire(), lastCheck: NOW + 5_000, checkReadyAt: NOW + 60_000, checking: true })).toBe(false);
   });
 });

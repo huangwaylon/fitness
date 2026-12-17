@@ -1,21 +1,7 @@
 <script lang="ts">
-  // A recipe (マイレシピ; a level over a meal's search or a recipe's amount, docs/design.md "Gohan"). Mine or a new one: its name, how many
-  // servings (−/＋, 1–20), its ingredients (each: its category's tile, the food, its amount and everyday name, its kcal; a tap → its amount to change or
-  // take out), ＋ ざいりょうを ついか (→ the search → the amount), what it adds up to (a serving's kcal and P/F/C/salt, and
-  // the whole's), then けす (a saved one; tapped twice: the board's ほんとうに？) and ほぞん. Anyone else's: the same
-  // editor (anyone edits any recipe since 2026-11-20: contract/food.ts sharedAccept), with who made it over its name and
-  // 「コピーして編集」 (a copy of my own, opened here) in place of けす (its creator's alone). Deleted while open (by its
-  // creator, from either phone): a read-only view, 「削除されました」, its copy still offered and, opened from its
-  // amount, 「ごはんに追加」. On top, its picture: four of its ingredients that have one, the most grams first (foodUi.ts recipePlate),
-  // 2 × 2 (one alone: itself, 160 px); none: nothing. An ingredient of no known weight (a マイ食品's serving, a chain
-  // menu's) counts its values, never a weight, and makes the dish log by the serving (contract/food.ts recipeSnap):
-  // under its row (mine) a grams field for its portion's weight (「この材料の重さ（ひとつまみあたり）」) and the food
-  // data's nearest food with one as a chip (weighHint); the total says how many have none (「150g＋重さ不明 1品」).
-  // Under 何人前, 「できあがりの重さ（g）」 (optional, `cw`: the pot weighed once cooked): set, the dish's values spread over
-  // it, and it logs by weight even with an ingredient of no known weight (contract/food.ts recipeWeight); the total says
-  // 「全部で 240 kcal（500g） · 2人前なので 1人前は 120 kcal」. Its ingredients are shown as their foods are now
-  // (Food.svelte, fresh.ts resolveItems): taken so, one quiet line over them 「材料の値が新しくなりました」; one changed too
-  // much to take unasked (bigChange), 「材料の値が大きく変わっています · 最新の値にする（…）」 (the link anyone's).
+  // A recipe (マイレシピ; a level over a meal's search or a recipe's amount, docs/design.md "Gohan"): its name, servings,
+  // ingredients and totals. Anyone edits any recipe (contract/food.ts sharedAccept); its creator alone deletes it. An
+  // ingredient of no known weight logs the dish by the serving unless its cooked weight is set (recipeSnap, recipeWeight).
   import { untrack } from 'svelte';
   import type { Who } from '#lib/types.ts';
   import { FOOD_GRAMS, RECIPE, recipeDensityOk, recipeTotals, recipeWeight, round1, type RepeatItem } from '#lib/contract/food.ts';
@@ -32,6 +18,7 @@
   import { held, wantImages } from './dbHold.svelte.ts';
   import { weighHint } from './recipeFlow.svelte.ts';
   import PastSwitch from './PastSwitch.svelte';
+  import FoodFoot from './FoodFoot.svelte';
   import NutCells from './NutCells.svelte';
   import OwnerLine from './OwnerLine.svelte';
 
@@ -39,11 +26,11 @@
     draft: RecipeDraft;
     /** Someone else's: who made it (shown), copied instead of removed. */
     owner?: { who: Who; name: string; villager: string | null } | null;
-    /** A saved recipe of mine (けす), not a new one. */
+    /** A saved recipe of mine (削除), not a new one. */
     saved?: boolean;
-    /** Deleted since it was opened: shown only, with a note (no editor whose ほぞん would be refused). */
+    /** Deleted since it was opened: shown only, with a note (no editor whose 保存 would be refused). */
     gone?: boolean;
-    /** Nothing changed since it was saved: ほぞん waits. */
+    /** Nothing changed since it was saved: 保存 waits. */
     clean?: boolean;
     onadd?: () => void;
     onitem?: (i: number) => void;
@@ -89,7 +76,6 @@
     const all = !unweighed ? (w > 0 ? t('food.rcp.allOf', { k, g }) : t('food.rcp.all', { k })) : t(w > 0 ? 'food.rcp.allMixed' : 'food.rcp.allNone', { k, g, n: unweighed });
     return { all, per: draft.sv > 1 ? t('food.rcp.perOf', { n: draft.sv, k: formatNum(Math.round(tot.k / draft.sv)) }) : null };
   });
-  let removing = $state(false);
   /** The catalog (each ingredient's category tile and everyday name), in once it loads (as FoodMeal's), and the pictures. */
   const db = $derived(held.db), imgs = $derived(held.images);
   /** (a chain menu's picture, chainPic, read again as its id shard comes in: Food.svelte wantIds the recipes') */
@@ -113,10 +99,6 @@
 
   function servings(d: -1 | 1) {
     draft.sv = Math.max(RECIPE.servings.min, Math.min(RECIPE.servings.max, draft.sv + d));
-  }
-  function remove() {
-    if (!removing) return void (removing = true);
-    onremove?.();
   }
 </script>
 
@@ -143,17 +125,17 @@
     {:else}
       {#if owner}<OwnerLine {owner} mark="recipe" />{/if}
       <label class="field">
-        <span class="lbl">{t('food.rcp.name')}</span>
+        <span class="sec-label">{t('food.rcp.name')}</span>
         <input class="input" type="text" bind:value={draft.n} data-sfx="none" data-recipe-n maxlength={RECIPE.nameChars} autocomplete="off" enterkeyhint="done"
           placeholder={t('food.rcp.nameHint')} />
       </label>
     {/if}
     <div class="sv">
-      <span class="lbl">{t('food.rcp.howMany')}</span>
+      <span class="sec-label">{t('food.rcp.howMany')}</span>
       {#if !ro}
         <button type="button" class="btn-step" data-sfx="tick" data-sv-step="-1" aria-label={t('food.less')} aria-disabled={draft.sv <= RECIPE.servings.min} onclick={() => servings(-1)}>−</button>
       {/if}
-      <b class="money" data-recipe-sv aria-live="polite">{t('food.rcp.servings', { n: draft.sv })}</b>
+      <b class="money" data-recipe-sv>{t('food.rcp.servings', { n: draft.sv })}</b>
       {#if !ro}
         <button type="button" class="btn-step" data-sfx="tick" data-sv-step="1" aria-label={t('food.more')} aria-disabled={draft.sv >= RECIPE.servings.max} onclick={() => servings(1)}>＋</button>
       {/if}
@@ -162,9 +144,9 @@
       {#if draft.cw !== undefined}<p class="who" data-recipe-cw-of>{t('food.rcp.cwOf', { g: gramsText(draft.cw) })}</p>{/if}
     {:else}
       <div class="cw">
-        <label class="lbl" for="rcp-cw">{t('food.rcp.cw')}</label>
+        <label class="sec-label" for="rcp-cw">{t('food.rcp.cw')}</label>
         <input id="rcp-cw" class="input num" type="text" inputmode="decimal" data-sfx="none" data-recipe-cw autocomplete="off" enterkeyhint="done" maxlength="8"
-          value={cwText} aria-invalid={!!cwBad || undefined} aria-describedby="rcp-cw-hint" oninput={(e) => typeCw(e.currentTarget.value)} />
+          value={cwText} aria-invalid={!!cwBad || undefined} oninput={(e) => typeCw(e.currentTarget.value)} />
         <small id="rcp-cw-hint" class="cwh">{t('food.rcp.cwHint')}</small>
         {#if cwBad}<p class="note bad cwh" role="status" data-recipe-cw-bad><Phrases text={t(cwBad === 'dense' ? 'food.rcp.cwBad' : 'food.rcp.cwNan')} /></p>{/if}
       </div>
@@ -219,20 +201,18 @@
   </section>
 
   {#if past && !ro}<PastSwitch {...past} />{/if}
-  <div class="acts level-acts">
-    {#if ro}
+  {#if !ro && !clean && !ok && !cwBad}<p class="why" data-recipe-why>{t('food.rcp.why')}</p>{/if}
+  <FoodFoot>
+    {#if !ro && saved}
+      <button type="button" class="btn paper small" data-sfx="undo" data-recipe-remove onclick={() => onremove?.()}>{t('food.rcp.remove')}</button>
+    {:else if ro || owner}
       <button type="button" class="btn paper small" data-sfx="confirm" data-recipe-copy onclick={() => oncopy?.()}>{t('food.rcp.copy')}</button>
-      {#if onlog && !gone}<button type="button" class="btn small" data-sfx="page" data-recipe-log onclick={() => onlog()}>{t('food.rcp.log')}</button>{/if}
-    {:else}
-      {#if saved}
-        <button type="button" class="btn paper small" data-sfx={removing ? 'undo' : 'tick'} data-recipe-remove onclick={remove}>{t(removing ? 'food.rcp.removeSure' : 'food.rcp.remove')}</button>
-      {:else if owner}
-        <button type="button" class="btn paper small" data-sfx="confirm" data-recipe-copy onclick={() => oncopy?.()}>{t('food.rcp.copy')}</button>
-      {/if}
-      {#if !clean && !ok && !cwBad}<p class="why" data-recipe-why>{t('food.rcp.why')}</p>{/if}
-      <button type="submit" class="btn small" data-sfx="confirm" data-recipe-save aria-disabled={!ok}>{t(andLog ? 'food.my.saveLog' : 'common.save')}</button>
     {/if}
-  </div>
+    {#snippet verb()}
+      {#if !ro}<button type="submit" class="btn small" data-sfx="confirm" data-recipe-save aria-disabled={!ok}>{t(andLog ? 'food.my.saveLog' : 'common.save')}</button>
+      {:else if onlog && !gone}<button type="button" class="btn small" data-sfx="page" data-recipe-log onclick={() => onlog()}>{t('food.rcp.log')}</button>{/if}
+    {/snippet}
+  </FoodFoot>
 </form>
 
 <style>
@@ -242,18 +222,20 @@
   .hero.one { grid-template-columns: 160px; grid-auto-rows: 160px; }
   .title { margin: 0; font-size: var(--fs-talk); font-weight: 700; overflow-wrap: anywhere; }
   .who { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
-  h4, .lbl { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
+  h4 { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
+  /* (a field's label: the kit's section label, flush in its field) */
+  .sec-label { margin: 0; }
   .field { display: grid; gap: 6px; }
   .sv { display: flex; align-items: center; gap: 8px; }
-  .sv .lbl { margin-right: auto; }
+  .sv .sec-label { margin-right: auto; }
   .sv b { min-width: 4em; text-align: center; font-size: var(--fs-talk); }
   .sv .btn-step { margin-bottom: var(--lip-h); }
   .ih { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .ih b { font-size: var(--fs-body); white-space: nowrap; }
   .ih .big { font-size: var(--fs-title); }
   ul { list-style: none; margin: 0; padding: 0; }
-  /* why 保存 waits (a name or an ingredient missing), a line of its own over it */
-  .why { flex: 1 1 100%; margin: 0 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); text-align: center; }
+  /* why 保存 waits (a name or an ingredient missing): one quiet line over the foot */
+  .why { margin: 0 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); text-align: center; }
   li + li { border-top: 1.5px dashed var(--stitch); }
   /* FoodMeal's rows */
   .row {

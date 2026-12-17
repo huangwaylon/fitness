@@ -3,11 +3,14 @@
 // the start to the spring's pond), a click on a segment's "+" adds one, Delete or a right-click takes one away, ⌘Z / ⇧⌘Z
 // step its history, a red check holds ✓; ✓ saves the new river as tiles (one action), the other phone has it at once,
 // and the editor reopened after a reload derives the same river from the tiles.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 
-test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+// (a desktop's editor, as a Mac's: its pixel ratio 2. Without it the WebKit project's iPhone 15 gave the desktop viewport
+// a ratio of 3, a 3840×2400 plan canvas, a device nobody has: Linux WebKit paints a canvas in software, 0.3-0.9 s each
+// pointer move and 5-6 s to open the river tool in run 49779621699's traces, the test out of its 30 s 5 of 5)
+test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, deviceScaleFactor: 2 });
 
-const Q = 'editor/?demo&preview=0&date=2026-11-04T12:00';
+const Q = `editor/?demo&preview=0&date=${PINNED_DATE}`;
 type Knot = { c: number; r: number; pin?: 'fall' };
 type R = {
   knots(): Knot[];
@@ -105,8 +108,11 @@ test('knots: hover, insert with "+", delete with Delete and a right-click, ⌘Z 
 
 test('✓ saves the river to the east coast: one burst, the partner has it, the bridge moved; reloaded, the same river', async ({ context }) => {
   const partner = await context.newPage();
-  await partner.goto('?demo&as=B&date=2026-11-04T12:00');
+  await partner.goto(`?demo&as=B&date=${PINNED_DATE}`);
   await partner.waitForFunction(() => (window as unknown as { __layout?: unknown }).__layout);
+  // (its 3D island up on the old river first, while its tab is in front: a ground still being made when the river
+  // came was made on it, no rebuild to count; the change lands on a mounted island, the rebuild this checks)
+  await partner.waitForFunction(() => !!(window as unknown as { __world3d?: { onLayout(): boolean } }).__world3d?.onLayout(), null, { timeout: 30_000 });
   const page = await context.newPage();
   await open(page);
   const kind = (p: Page, c: number, r: number) => p.evaluate(([c, r]) => (window as unknown as { __layout: { kind(c: number, r: number): string } }).__layout.kind(c, r), [c, r] as const);
@@ -131,16 +137,23 @@ test('✓ saves the river to the east coast: one burst, the partner has it, the 
   await expect(page.locator('[data-river-tool]')).toHaveCount(0);
   await expect(page.getByRole('status')).toContainText('川を変えました（橋を1つ動かしました）');
   expect(await kind(page, 16, 20)).toBe('river');
+  // (the partner's tab in front at once, as the partner's phone is: a tab behind the editor's has its timers and frames
+  // throttled by WebKit, and its ground's rebuild, below, would only start once it came forward)
+  await partner.bringToFront();
 
   // the partner's island: the new river, the old reach land, the bridge across the new water
   await expect.poll(() => kind(partner, 16, 20), { timeout: 10_000 }).toBe('river');
   expect(await kind(partner, 5, 24)).toBe('grass');
   expect(await kind(partner, 9, 24)).toBe('dirt');
   expect(await partner.evaluate(() => (window as unknown as { __layout: { obj(id: string): { x: number; z: number; f: number } } }).__layout.obj('bridge'))).toMatchObject({ x: 14, z: 24, f: 1 });
-  // its ground rebuilt from the fields' worker and swapped in (Island3D's layout listener: no long task on the phone)
-  await expect.poll(() => partner.evaluate(() => (window as unknown as { __world3d: { groundRev(): number } }).__world3d.groundRev()), { timeout: 10_000 }).toBeGreaterThan(0);
+  // its ground rebuilt from the fields' worker and swapped in (Island3D's layout listener: no long task on the phone; the
+  // worker's answer may take its 4 s (fieldsPrime.ts) before the main thread makes the fields itself: 20 s for a 3-core
+  // runner's WebKit)
+  await expect.poll(() => partner.evaluate(() => (window as unknown as { __world3d: { groundRev(): number } }).__world3d.groundRev()), { timeout: 20_000 }).toBeGreaterThan(0);
 
-  // reloaded: the tool reads the same river from the tiles
+  // reloaded: the tool reads the same river from the tiles (the editor's tab in front again, as for its user: a tab
+  // behind takes no key, the river tool's 'r')
+  await page.bringToFront();
   await page.reload();
   await page.waitForFunction(() => (window as unknown as { __editor?: unknown }).__editor);
   await expect.poll(() => kind(page, 16, 20)).toBe('river');

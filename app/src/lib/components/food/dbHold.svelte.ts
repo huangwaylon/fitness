@@ -31,7 +31,7 @@ export function foodDb(): Promise<FoodDb> {
     },
     (e: unknown) => {
       if (dbP === p) dbP = null;
-      // (data newer than this build: Kit asked for the deployed one now, taken at the next safe moment: ui-state/update.ts)
+      // (data newer than this build: Kit asked for the deployed one now, taken at the next safe moment: ui-state/update.svelte.ts)
       if (e instanceof NewerFoodData) void import('$app/state').then(({ updated }) => updated.check()).catch(() => {});
       throw e;
     }
@@ -43,7 +43,7 @@ let dropT: ReturnType<typeof setTimeout> | undefined;
 /** How long the catalog outlives ごはん's close: a quick reopen stays instant. */
 export const FOOD_KEEP_MS = 5 * 60_000;
 /** ごはん open (Food.svelte's $effect): the catalog (~18 MB of JS heap with the products, ~35 MB more with the chain
- *  menus' 54k items: measured in V8, 2026-11-13) and the pictures' index kept while it is, and FOOD_KEEP_MS after its close (a reopen cancels that);
+ *  menus' 54k items: measured in V8) and the pictures' index kept while it is, and FOOD_KEEP_MS after its close (a reopen cancels that);
  *  the next opening reads them again from the service worker's cache, at idle (foodDbSoon). */
 export function holdFoodDb(): () => void {
   holders++;

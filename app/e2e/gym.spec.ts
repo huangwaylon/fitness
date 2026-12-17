@@ -2,13 +2,13 @@
 // treadmill put down there stays (a reload) and is on both phones at once; a tap on it walks my villager up to it and
 // it runs on it (the 3D villager's 'run'), and the other phone sees it running too (the walk is all the relay carries:
 // standing still on its spot is on it, island/sitting.ts).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { camTo, geo, islandUp, openEditor, openNear, tapOn, villager } from './island.ts';
 import { HELD_SCALE } from '../src/lib/components/world3d/benchBar.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 const GYM = ['pullup', 'weight-bench', 'exercise-bike', 'treadmill', 'punching-bag', 'exercise-ball', 'barbell', 'kettlebell', 'protein-shaker', 'water-cooler', 'digital-scale', 'climbing-wall', 'upright-locker'];
 
 type IE = { sel(): { id?: string; k: string; x: number; z: number; f: number; why: string | null } | null; tileScreen(c: number, r: number): [number, number] | null };

@@ -1,9 +1,9 @@
 <script lang="ts">
   // The rooms' one teaching of the two-finger pan (docs/design.md "The tent"): a cream kana chip under the top row (clear
   // of the floor's door, where my villager comes in), 「2ほんゆびで うごかせるよ」, the first time this phone shows the room
-  // (`on`: the room drawn, at its own view, nothing over it), gone after SHOW_MS or at the first pan. The shop's
-  // (`untilPan`: its counter starts off a phone's edge) comes each visit till the first pan there, and goes for the
-  // visit after UNTIL_PAN_MS or once something covers it (its list open). A hint, never a camera move (the rooms'
+  // (`on`: the room drawn, at its own view, nothing over it; the museum's after フータ's welcome closes), gone after SHOW_MS
+  // or at the first pan. The shop's (`untilPan`: its stage wider than a phone) comes each visit till the first pan there,
+  // and goes for the visit after UNTIL_PAN_MS or once something covers it (its list open). A hint, never a camera move (the rooms'
   // no-recentring rule); a finger goes through.
   import { onMount, untrack } from 'svelte';
   import { fade } from 'svelte/transition';

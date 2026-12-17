@@ -10,7 +10,7 @@ import {
 } from './catalog.ts';
 import { inPool, seasons, slug, withArticle } from '../../../../scripts/catalog.ts';
 import { packedArt } from '../../../../scripts/art-packs.ts';
-import { precachable } from '../../../service-worker/caches.ts';
+import { precachable } from '../../../service-worker/paths.ts';
 import { art } from '#lib/art.ts';
 
 const STATIC = join(import.meta.dirname, '..', '..', '..', '..', 'static');

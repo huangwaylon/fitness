@@ -30,8 +30,9 @@ const PIPE = `${TEX_V}.${ENC}.${meta.wasm}.`;
 const CAPS: Partial<Record<string, number>> = meta.caps;
 /** `path` under the site. */
 const site = (path: string) => new URL(path, new URL(document.baseURI)).href;
-/** The transcoder's worker is let go of this long after its last answer (ms): its wasm's memory back. */
-const IDLE_MS = 10_000;
+/** The transcoder's worker is let go of as the page hides, or this long after its last answer (ms): its wasm's memory
+ *  back (shorter, a critter's texture each minute or so made the worker and fetched its 527 KB wasm again each time). */
+const IDLE_MS = 300_000;
 
 const FORMATS: Record<Target, [PixelFormat | CompressedPixelFormat, PixelFormat | CompressedPixelFormat]> = {
   etc: [RGB_ETC2_Format, RGBA_ETC2_EAC_Format],
@@ -62,8 +63,12 @@ export function ktx2Default(r: Pick<WebGLRenderer, 'extensions'>): void {
   if (!said) ktx2Target(r);
 }
 
-// ---- the transcoder's worker: made on the first miss (or ahead, on a first launch), let go of when idle ----
+// ---- the transcoder's worker: made on the first miss (or ahead, on a first launch), let go of hidden or long idle ----
 let worker: Worker | null = null, idle: ReturnType<typeof setTimeout> | 0 = 0, stall: ReturnType<typeof setTimeout> | 0 = 0, seq = 0;
+/** The page's hide stops the worker (listened for from its first making), once nothing's asked of it (a texture asked
+ *  for as it hid still has its answer: the worker stops after it). */
+let hideStops = false;
+const offHidden = () => document.hidden && !asks.size && stop();
 /** The worker failed (an error, or silent past STALL_MS): misses draw their WebPs from then on. */
 let broken = false;
 const asks = new Map<number, (t: Transcoded | null) => void>();
@@ -83,9 +88,11 @@ function post(buf?: ArrayBuffer, t?: Target, ok?: (t: Transcoded | null) => void
       asks.delete(data.id);
       clearTimeout(stall);
       if (asks.size) stall = setTimeout(fail, STALL_MS);
+      else if (document.hidden) stop();
       else idle = setTimeout(stop, IDLE_MS);
     };
     worker.onerror = fail;
+    hideStops ||= (addEventListener('pagehide', offHidden), document.addEventListener('visibilitychange', offHidden), true);
   }
   clearTimeout(idle);
   const wasm = site(`room/basis/basis_transcoder.wasm?v=${meta.wasm}`);
@@ -164,7 +171,7 @@ const ktx2Url = (path: string): string => site(`${path}${path.includes('?') ? '&
 /** The KTX2 files whose textures were read back from the cache (texCache.ts), told to the service worker (its room
  *  cache's index, service-worker/index.ts `used`) a moment after a burst, each once a page: a warm launch fetches none,
  *  so else the island's own (~3.4 MB) looked least recently used and were the first let go past the room's cap, then
- *  fetched again at the next pipeline's bump (review 11-13 r2 N-B). */
+ *  fetched again at the next pipeline's bump. */
 const toTell = new Set<string>(), told = new Set<string>();
 let telling: ReturnType<typeof setTimeout> | 0 = 0;
 function usedFile(url: string): void {
@@ -181,6 +188,12 @@ function usedFile(url: string): void {
 
 /** The files fetched lately (a pack's entries are asked for one by one, about together: one fetch). */
 const files = new Map<string, Promise<ArrayBuffer | null>>();
+/** A pack's entries, read once per fetched buffer (a model pack's textures each ask: its header parsed once). */
+const packEntries = new WeakMap<ArrayBuffer, Map<string, [number, number]> | null>();
+function entriesOf(buf: ArrayBuffer): Map<string, [number, number]> | null {
+  if (!packEntries.has(buf)) packEntries.set(buf, entries(buf));
+  return packEntries.get(buf)!;
+}
 /** A KTX2's bytes (a copy: the worker takes them), a file's or a pack entry's; null on any trouble. */
 async function fetchKtx2(w: Where): Promise<ArrayBuffer | null> {
   let f = files.get(w.path);
@@ -191,7 +204,7 @@ async function fetchKtx2(w: Where): Promise<ArrayBuffer | null> {
   }
   const buf = await f;
   if (!buf || w.entry === undefined) return buf && buf.slice(0);
-  const at = entries(buf)?.get(w.entry);
+  const at = entriesOf(buf)?.get(w.entry);
   return at ? buf.slice(at[0], at[0] + at[1]) : null;
 }
 
@@ -245,7 +258,6 @@ type WebpIndex = { packs: string[]; ids: Record<string, number> };
 let webpIndex: Promise<WebpIndex | null> | null = null;
 /** The packs, fetched whole (~1 MB each: the service worker's room cache keeps them), held while in use. */
 const webpPacks = new PackStore({ url: (stem) => site(`room/tex/${stem}.pak`), tag: 'webp', cap: 12_000_000, idleMs: 10_000, dropOnHide: true });
-const packEntries = new WeakMap<ArrayBuffer, Map<string, [number, number]> | null>();
 /** A WebP fallback's bytes (a copy), by its id; null when it can't be had. */
 async function fallbackWebp(id: string): Promise<ArrayBuffer | null> {
   webpIndex ??= quiet(fetch(site(`room/tex/webp.${meta.webp}.json`)).then((r) => (r.ok ? (r.json() as Promise<WebpIndex>) : null)), 'webp.index', null).then((ix) => {
@@ -256,8 +268,7 @@ async function fallbackWebp(id: string): Promise<ArrayBuffer | null> {
   if (!ix || n === undefined) return null;
   const buf = await webpPacks.pack(ix.packs[n]);
   if (!buf) return null;
-  if (!packEntries.has(buf)) packEntries.set(buf, entries(buf));
-  const at = packEntries.get(buf)?.get(id);
+  const at = entriesOf(buf)?.get(id);
   return at ? buf.slice(at[0], at[0] + at[1]) : null;
 }
 

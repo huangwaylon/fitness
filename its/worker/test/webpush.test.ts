@@ -45,7 +45,7 @@ describe('VAPID (RFC 8292)', () => {
     const kp = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
     const pub = new Uint8Array((await crypto.subtle.exportKey('raw', kp.publicKey)) as ArrayBuffer);
     const d = ((await crypto.subtle.exportKey('jwk', kp.privateKey)) as JsonWebKey).d!;
-    const v = { publicKey: b64url(pub), privateKey: d, subject: 'https://huangwaylon.github.io/fitness/' };
+    const v = { publicKey: b64url(pub), privateKey: d, subject: 'https://island-fund.pages.dev' };
     const now = 1_800_000_000_000;
     const h = await vapidAuth('https://web.push.apple.com/QGuQyavXutnMH4/abc', v, now);
     const m = /^vapid t=([\w-]+)\.([\w-]+)\.([\w-]+), k=([\w-]+)$/.exec(h)!;

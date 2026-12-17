@@ -1,8 +1,6 @@
-// Money as whole yen and shares as basis points (contract/finance.ts), ported from the shared-expense app's money.js:
-// reading what a person types (an amount, a share), showing yen, summing. One currency, so nothing takes one: no scale
-// to guess, no 100× error to make. Functions taking yen throw rather than let NaN reach a balance; only the readers of
-// human input answer null. The split itself is the contract's (finSplit), shared with the record's nightly check.
-// Pure.
+// Money as whole yen and shares as basis points (contract/finance.ts): reading what a person types, showing yen,
+// summing. Functions taking yen throw rather than let NaN reach a balance; only the readers of human input answer null.
+// The split itself is the contract's (finSplit), shared with the record's nightly check. Pure.
 import { FIN_BP } from '#lib/contract/finance.ts';
 
 /** Blank space (NBSP and the thin spaces too) and any currency sign. */
@@ -10,8 +8,6 @@ const NOISE = /[\s\u00a0\u202f\u2009]|\p{Sc}/gu;
 const NUMERIC_ONLY = /^[0-9.,]+$/;
 /** An integer part's digits at most: inside Number.MAX_SAFE_INTEGER. */
 const MAX_INT_DIGITS = 13;
-/** A share, its trailing `%` off: digits with at most one dot, nothing else. */
-const SHARE_TEXT = /^\d*\.?\d+$/;
 
 /** What a Japanese keyboard types by default (full-width digits, ￥, ，, ．, ％, the ideographic space) as the ASCII
  *  it means: NFKC, before any reading. */
@@ -87,36 +83,11 @@ export function formatYen(yen: number, locale = 'ja'): string {
   return f.format(assertYen(yen)).replace('￥', '¥');
 }
 
-/**
- * A share a person or a spreadsheet wrote, as a fraction in [0, 1], or null for junk (so the caller's default wins).
- * Above 1 is a percentage, as is anything with a trailing `%` (`1%` a hundredth, `80` and `80%` 0.8); past 100 %
- * clamps. The whole string must be a number (`0,5` is refused, never read as 0: the payer covering nothing).
- */
-export function parseShare(value: unknown): number | null {
-  let raw: number;
-  let percent = false;
-  if (typeof value === 'number') raw = value;
-  else if (typeof value === 'string') {
-    const t = typed(value).trim();
-    percent = t.endsWith('%');
-    const text = percent ? t.slice(0, -1) : t;
-    if (!SHARE_TEXT.test(text)) return null;
-    raw = Number(text);
-  } else return null;
-  if (!Number.isFinite(raw) || raw < 0) return null;
-  return Math.min(1, Math.max(0, percent || raw > 1 ? raw / 100 : raw));
-}
-
-/** A whole percent typed (the desk's share boxes: A's part, `30` or `30%`), 0…100, or null. */
-export function parsePercent(text: string): number | null {
-  const m = /^(\d{1,3})%?$/.exec(typed(text).trim());
-  return m && Number(m[1]) <= 100 ? Number(m[1]) : null;
-}
-
-/** A percent typed or pasted (a share: `60`, `60%`, or to two decimals, `33.33`: the old app's thirds, which the grid
- *  copies exactly so a paste or ⌘D never rounds a share) as basis points 0…FIN_BP, or null. */
+/** THE share a person types or pastes, the payer's: a percent (`60`, `60%`, or to two decimals, `33.33`:
+ *  thirds, which the grid copies exactly so a paste or ⌘D never rounds a share), or the desk's split as it shows it
+ *  (desk/labels.ts splitText: `60 : 40`, the payer's part read), as basis points 0…FIN_BP, or null. */
 export function percentBp(text: string): number | null {
-  const m = /^(\d{1,3})(?:\.(\d{1,2}))?%?$/.exec(typed(text).trim());
+  const m = /^(\d{1,3})(?:\.(\d{1,2}))?%?(?:\s*:\s*\d{1,3}(?:\.\d{1,2})?%?)?$/.exec(typed(text).trim());
   if (!m) return null;
   const bp = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
   return bp <= FIN_BP ? bp : null;

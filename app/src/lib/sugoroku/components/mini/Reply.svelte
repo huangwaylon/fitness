@@ -10,7 +10,7 @@
   import Nudge from '../Nudge.svelte';
   import { flashNote } from './note.svelte.ts';
   import { cardLine, replyOn, type ReplyState } from '../../mini/reply.ts';
-  import { stagePlay } from '../../mini/hands.ts';
+  import { stageTimer } from './stageTimer.svelte.ts';
   import type { Play } from '../../mini/types.ts';
   import type { Who } from '#lib/types.ts';
   import { s as tr } from '../../i18n.ts';
@@ -52,12 +52,7 @@
   });
 
   // the round's timer: its `next` (online the seats one after another; passed round this phone's)
-  $effect(() => {
-    if (!live || !round || (mode === 'online' && !seat)) return;
-    const at = stage, wait = turnMs + (mode === 'online' ? seatIdx * 1500 : 0), who = seat ?? round.asker;
-    const id = setTimeout(() => play(stagePlay(at), who), wait);
-    return () => clearTimeout(id);
-  });
+  stageTimer(() => (!live || !round || (mode === 'online' && !seat) ? null : { stage, ms: turnMs, online: mode === 'online', seatIdx, who: seat ?? round.asker }), (p, w) => play(p, w));
 </script>
 
 <div class="re" data-sg-reply={s.r}>

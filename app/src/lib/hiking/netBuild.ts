@@ -19,7 +19,8 @@
 import { prepare } from './track.ts';
 import { trackHash, type LonLat, type NetBranch, type NetFile, type NetFork, type NetLine, type NetPoi, type PoiKind } from './net.ts';
 import type { TrackFile } from './types.ts';
-import { M_LAT, mLon } from './flat.ts';
+import { M_LAT, mLon } from '#lib/contract/geo.ts';
+import { dist } from '#lib/math.ts';
 
 /** The ways that make forks, and those drawn besides (bridleway; roads near the track for the valley approaches). */
 export const TRAIL_KINDS = ['path', 'footway', 'track', 'steps'] as const;
@@ -84,7 +85,6 @@ function plane(lat0: number, lon0: number) {
   };
 }
 const round5 = (x: number) => Math.round(x * 1e5) / 1e5;
-const dist = (a: XY, b: XY) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 /** Bearing a → b (°, 0 north, clockwise), whole degrees in [0, 360). */
 const bearing = (a: XY, b: XY) => (Math.round((Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI) + 360) % 360;
 /** The angle between two bearings (0–180). */

@@ -3,7 +3,7 @@
 // screen (the e2e's, the greeting's).
 import { Plane, Raycaster, Vector3, type Box3, type Mesh, type Object3D } from 'three';
 import { VILLAGER_H, type roomScreen } from '../rooms/view.ts';
-import { DOORMAT, OPENINGS, PLAQUE_H, PLAQUE_W, TILE, inRect, roomIdAt, roomOf, walkable, type Nav, type Pt, type Rect, type RoomId } from './plan.ts';
+import { DOORMAT, OPENINGS, PLAQUE_H, PLAQUE_W, TILE, inRect, roomIdAt, roomOf, sideOf, walkable, type Nav, type Pt, type Rect, type RoomId } from './plan.ts';
 import { fingerQuad, inPoly, segDist, type Px } from './hud.ts';
 import { KICK, type Doorway } from './walls.ts';
 import { spotOf, type Walker } from './walkers.ts';
@@ -18,7 +18,7 @@ const DORMAT_PAD: Rect = { x0: DOORMAT.x0 - 2, x1: DOORMAT.x1 + 2, z0: DOORMAT.z
 export function through(cur: RoomId, r: RoomId): Hit | null {
   const o = OPENINGS.find((o) => (o.room === cur && o.next === r) || (o.room === r && o.next === cur));
   if (!o) return null;
-  const mid = (o.from + o.to) / 2, k = (o.axis === 'x' ? roomIdAt(o.at + 5, mid) : roomIdAt(mid, o.at + 5)) === r ? 1 : -1;
+  const mid = (o.from + o.to) / 2, k = sideOf(o, r);
   return o.axis === 'x' ? { kind: 'floor', x: o.at + k * THROUGH, z: mid } : { kind: 'floor', x: mid, z: o.at + k * THROUGH };
 }
 
@@ -116,7 +116,7 @@ export function museumTaps(c: Ctx, screen: ReturnType<typeof roomScreen>, villag
     for (const d of sh.doorways) {
       const o = d.o;
       if (o.room !== cur && o.next !== cur) continue;
-      const mid = (o.from + o.to) / 2, k = (o.axis === 'x' ? roomIdAt(o.at + 5, mid) : roomIdAt(mid, o.at + 5)) === cur ? 1 : -1;
+      const mid = (o.from + o.to) / 2, k = sideOf(o, cur);
       const top = d.cut ? KICK : d.top;
       const P = (t: number, y: number, off: number): Px => (o.axis === 'x' ? client(o.at + off, y, t) : client(t, y, o.at + off));
       const a = P(o.from, 0, 0), b = P(o.to, 0, 0);

@@ -27,15 +27,16 @@ export type W3 = {
   camStill(): boolean;
   /** Nothing moving: no gesture, fling, settle or activity (the engine's idle). */
   idle(): boolean;
-  /** `drawn`: false in the logic tier (E2E_RENDER=none: the frames run, nothing is drawn, `calls` 0). */
-  stats(): { frames: number; calls: number; loading: number; lamps: number; points: number; drawn: boolean; paused: boolean };
+  /** `drawn`: false in the logic tier (E2E_RENDER=none: the frames run, nothing is drawn, `calls` 0); `why`: what wanted
+   *  the last frame (engine.ts: `~name` the ambience's only). */
+  stats(): { frames: number; calls: number; loading: number; lamps: number; points: number; drawn: boolean; paused: boolean; why: string[] };
   view(): { camZ: number; zoom: number; pitch: number; camX: number };
   limits(): { min: number; max: number };
   client(x: number, z: number, lift?: number): [number, number];
   /** Where model `id` is drawn, `lift` above its base (`where`'s y is world height, the raised ground's in it); null: not in, or hidden. */
   modelAt(id: string, lift?: number): [number, number] | null;
   things(id: string): boolean;
-  where(id: string): { x: number; y: number; z: number; hidden: boolean; model: string } | null;
+  where(id: string): { x: number; y: number; z: number; hidden: boolean; model: string; fade: number } | null;
   /** The ids of the lamps lit now (a stand-in's `s:` prefixed). */
   lamps(): string[];
   /** What a tap at client (cx, cy) goes to (a villager, a door, a tree, a seat, …: island/probe.ts), or null: the
@@ -68,6 +69,8 @@ export type W3 = {
   /** The visitors out (K.K.'s id `kk`): slot, phase, way, stage, asleep, motion, vegAsk, walking; K.K.'s mode and
    *  playing; shown, card, emote, fx, treat, heart, mumble (its caption's text) (visitor.svelte.ts, kk.svelte.ts). */
   visitors(): Visitor[];
+  /** The visitors' phases as they changed, `id:phase` (island/visitor.svelte.ts phasesSeen). */
+  visitorPhases?(): string[];
   /** The visit in `slot` (visitor) ends now: they set off. */
   leave(slot?: string): void;
   /** The day's props out: the cake (out), the arch, Toy Day's presents, Halloween and its pumpkins (lit), the tape deck
@@ -83,6 +86,12 @@ export type W3 = {
   finds(): Find[];
   /** The care things out (the day's weeds, `sprout` just up; the rock, uid `rock`): shown, foot, art's box. */
   care(): Care[];
+  /** Winter's snowballs (snowballs.svelte.ts): where each is now, its size (0–1), gone (broken, not back yet), rolling,
+   *  shown, its foot and its box. */
+  snowballs(): { id: string; x: number; z: number; s: number; gone: boolean; rolling: boolean; shown: boolean; foot: [number, number] }[];
+  /** The snowboys standing (snowboys.svelte.ts): his day, where, his sizes (0–100), perfect, his melting stage, shown;
+   *  `said`: his last line's key, the talks and the snowflakes he gave on this phone. */
+  snowboys(): { d: string; at: [number, number]; b: number; h: number; perfect: boolean; stage: number; shown: boolean; said: { line: string | null; talks: number; flakes: number } }[];
   /** The day's dig spots and weeds wherever they are, shown or not (world x, z). */
   spots(): { digs: [number, number][]; weeds: [number, number][] };
   /** The 3D island's effects as they fired, oldest first, the last 200 (a tap's `ring`: mine v null, a partner's
@@ -100,6 +109,14 @@ async function ready3d(page: Page) {
  *  villagers, finds, critters: hidden at the scene's corner until then; a step of the game's clock after the mount, not
  *  the first frame drawn). The HUD shows first: the island mounts once the ground's fields are in (worker or cache:
  *  layout/fieldsPrime.ts), and a box read or a tap before that missed. Not the models loaded: `is3d`. */
+/** The demo island at `?demo&<q>` (`q`: the rest of the query, its leading & optional), once it's up; `cues`: the
+ *  page's sound cues recorded from the first load (window.__cues). */
+export async function openDemo(page: Page, q = '', { cues = false }: { cues?: boolean } = {}) {
+  if (cues) await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
+  await page.goto(`?demo${q && !q.startsWith('&') ? '&' : ''}${q}`);
+  await islandUp(page);
+}
+
 export async function islandUp(page: Page, { timeout = 30_000 }: { timeout?: number } = {}) {
   await expect(hudMenu(page)).toBeVisible({ timeout });
   const up = await page.waitForFunction(() => {
@@ -116,8 +133,15 @@ export async function islandUp(page: Page, { timeout = 30_000 }: { timeout?: num
 }
 
 /** The 3D island's first models loaded (its hooks there; no check for the no-WebGL message: `is3d`). */
+/** (Drawn, also its flourishes' warm-up over, `fxWarmed`: its programs' first uses are sync reads that wait for the GPU,
+ *  and under software GL on a loaded machine they held the page's main thread ~10 s just after the models came in, a
+ *  tap, a menu or a poll's budget spent inside that stall: the render tier at mbp3's load 45, 12-10. Logic mode draws
+ *  nothing: not waited for.) */
 export const loaded3d = (page: Page, timeout = 30_000) =>
-  page.waitForFunction(() => !!(window as unknown as { __world3d?: { loaded(): boolean } }).__world3d?.loaded(), null, { timeout });
+  page.waitForFunction(() => {
+    const w = (window as unknown as { __world3d?: { loaded(): boolean; fxWarmed(): boolean; stats(): { drawn: boolean } } }).__world3d;
+    return !!w?.loaded() && (!w.stats().drawn || w.fxWarmed());
+  }, null, { timeout });
 
 /** The app's own navigation to `path` (a link's click: SvelteKit's router), as a door does. */
 export const nav = (page: Page, path: string) => page.evaluate((h) => {
@@ -138,8 +162,9 @@ export async function is3d(page: Page): Promise<boolean> {
 
 /** A tap on thing (`kind`, `id`) at the first point of its box (`__world3d.box`, row by row from the top) a tap there
  *  goes to (the router's: the scene's chain's `claim`, else `pick`: it, or the same tap area as another thing, a bench's
- *  seat): never through something standing in front of it (polled: a villager in front may still be walking). Frame-locked (tapAt), the mouse's. */
-export const tapOn = (page: Page, kind: BoxKind, id = '', { mouse = true }: { mouse?: boolean } = {}) =>
+ *  seat): never through something standing in front of it (polled: a villager in front may still be walking). Frame-locked (tapAt), the mouse's
+ *  (`twice`: a finger's two taps sent from the page at once, tapAt's `twice`). */
+export const tapOn = (page: Page, kind: BoxKind, id = '', { mouse = true, twice }: { mouse?: boolean; twice?: boolean } = {}) =>
   tapAt(page, (w, [kind, id]) => {
     // (a building's tap area is its footprint's box till its model is in, then the model's outline: a point read in the
     // box may be off the tent, a ground tap behind it on the museum's footprint, when the camera has just come and the
@@ -153,7 +178,7 @@ export const tapOn = (page: Page, kind: BoxKind, id = '', { mouse = true }: { mo
         if (c ? c.kind === kind && (!c.id || c.id === id) : p && [p, ...p.also].some((t: { kind: string; id: string }) => t.kind === kind && t.id === id)) return [x, y];
       }
     return null;
-  }, [kind, id] as const, { clear: null, mouse, message: `a point of ${kind} ${id} not covered by anything in front of it` });
+  }, [kind, id] as const, { clear: null, mouse, dispatch: twice, twice, message: `a point of ${kind} ${id} not covered by anything in front of it` });
 
 /** A point of thing (`kind`, `id`)'s box a tap there goes to (`pick`: it, or the same tap area as another thing), its
  *  middle first, then out from it (`fy`: up its middle from `fy` of the way down instead, null when none: a trunk's
@@ -186,7 +211,9 @@ export async function watchFor(page: Page, things: readonly (string | ActorIs | 
     const key = (t: string | ActorIs | VisitorIs) => (typeof t === 'string' ? t : JSON.stringify(t));
     const saw: Record<string, boolean> = (W.__saw = Object.fromEntries(things.map((t) => [key(t), false])));
     const is = (t: ActorIs | VisitorIs) => {
-      if ('visitor' in t) return !!W.__world3d?.visitors().some((v) => v.id === t.visitor && `phase:${v.phase}` === t.is);
+      // (or one that came and went between two looks: the page's own record of the changes)
+      if ('visitor' in t)
+        return !!W.__world3d?.visitors().some((v) => v.id === t.visitor && `phase:${v.phase}` === t.is) || !!W.__world3d?.visitorPhases?.().includes(`${t.visitor}:${t.is.slice(6)}`);
       return (t.actor === '*' ? ['mine', 'partner', 'third'] : [t.actor]).some((s) => {
         const a = W.__world3d?.actor(s);
         return !!a && (t.is === 'walking' ? a.walking : t.is.startsWith('act:') ? a.act === t.is.slice(4) : a.fx.includes(t.is.slice(3)));
@@ -243,10 +270,11 @@ const HOLD = `(window.__e2eHold ??= (() => {
  *  only these kinds of thing; null: anything goes);
  *  then one tap. `dispatch`: the finger's events (pointerdown, pointerup, click) sent from the page in the same task as
  *  the read, nothing at all between them (not even a lazy tap area coming in), but untrusted: exactTaps.ts leaves them
- *  be. Where it tapped, and on what. */
-export async function tapAt<A>(page: Page, aim: Aim<A>, arg: A, o: { clear?: readonly PickKind[] | null; message?: string; timeout?: number; intervals?: number[]; mouse?: boolean; dispatch?: boolean } = {}): Promise<Tapped> {
+ *  be; `twice`: two such taps back to back in that task (a double tap no round trip can spread). Where it tapped, and
+ *  on what. */
+export async function tapAt<A>(page: Page, aim: Aim<A>, arg: A, o: { clear?: readonly PickKind[] | null; message?: string; timeout?: number; intervals?: number[]; mouse?: boolean; dispatch?: boolean; twice?: boolean } = {}): Promise<Tapped> {
   const clear = o.clear === undefined ? 'all' : o.clear;
-  const read = () => page.evaluate(`(async (aim, arg, clear, dispatch) => {
+  const read = () => page.evaluate(`(async (aim, arg, clear, dispatch, taps) => {
     if (!dispatch) await ${HOLD}.on();
     const p = aim(window, arg), [x, y] = p || [];
     const el = p && document.elementFromPoint(x, y), hit = el && clear ? window.__world3d.pick(x, y) : null;
@@ -259,9 +287,11 @@ export async function tapAt<A>(page: Page, aim: Aim<A>, arg: A, o: { clear?: rea
     if (dispatch) {
       const at = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0 };
       const finger = { ...at, pointerId: 7001, pointerType: 'touch', isPrimary: true, width: 10, height: 10 };
-      el.dispatchEvent(new PointerEvent('pointerdown', finger));
-      el.dispatchEvent(new PointerEvent('pointerup', finger));
-      el.dispatchEvent(new MouseEvent('click', at));
+      for (let i = 0; i < taps; i++) {
+        el.dispatchEvent(new PointerEvent('pointerdown', finger));
+        el.dispatchEvent(new PointerEvent('pointerup', finger));
+        el.dispatchEvent(new MouseEvent('click', at));
+      }
       return { x, y, on, ground };
     }
     window.__e2eTapped = new Promise((ok) => {
@@ -270,7 +300,7 @@ export async function tapAt<A>(page: Page, aim: Aim<A>, arg: A, o: { clear?: rea
       addEventListener('click', seen, true);
     });
     return { x, y, on, ground };
-  })(${aim.toString()}, ${JSON.stringify(arg)}, ${JSON.stringify(clear)}, ${!!o.dispatch})`) as Promise<Tapped | { why: string }>;
+  })(${aim.toString()}, ${JSON.stringify(arg)}, ${JSON.stringify(clear)}, ${!!o.dispatch}, ${o.twice ? 2 : 1})`) as Promise<Tapped | { why: string }>;
   let last = { why: 'not tried' } as Tapped | { why: string };
   await expect.poll(async () => 'x' in (last = await read()) || last.why, { timeout: o.timeout ?? 10_000, intervals: o.intervals, message: o.message ?? 'a frame-locked tap' }).toBe(true);
   const t = last as Tapped;
@@ -306,10 +336,11 @@ export const tapBox = (page: Page, kind: BoxKind, id = '', o: { clear?: readonly
 export const tapThing = (page: Page, id: string, { lift = 0 }: { lift?: number } = {}) =>
   tapAt(page, (w, [id, lift]) => w.__world3d.modelAt(id, lift), [id, lift] as const, { clear: null, message: `the 3D model ${id}, shown` });
 
-/** The 3D island at rest: its camera still and nothing moving (polled; a villager wandering by doesn't count). */
+/** The 3D island at rest: its camera still and nothing moving (polled; a villager wandering by doesn't count). Not at
+ *  rest, the poll's value says what keeps it going (the camera, the engine's frame wants: `why`). */
 export async function settled(page: Page) {
   await ready3d(page);
-  await expect.poll(() => w3(page, (w) => w.camStill() && w.idle()), { timeout: 20_000, message: 'the 3D island at rest' }).toBe(true);
+  await expect.poll(() => w3(page, (w) => (w.camStill() && w.idle()) || `${w.camStill() ? '' : 'the camera; '}${w.stats().why.join(' ')}`), { timeout: 20_000, message: 'the 3D island at rest' }).toBe(true);
 }
 
 /** The camera to world z and held there (again till it holds: the scene may still re-fit its camera as it opens, a
@@ -356,6 +387,15 @@ export const feetOf = async (page: Page, slot = 'mine'): Promise<[number, number
  *  'jack'))?.shown).toBe(true)`. */
 export const visitorOut = async (page: Page, id: string, slot?: string): Promise<Visitor | null> =>
   (await ready3d(page), page.evaluate(([id, slot]) => (window as unknown as { __world3d: W3 }).__world3d.visitors().find((v) => v.id === id && (!slot || v.slot === slot)) ?? null, [id, slot ?? null] as const));
+/** Visitor `id`'s treat seen popping up (`treat`: true for its 2.4 s): watched in the page every 50 ms from this call
+ *  on, so start it before what pops it and await it after. A poll from here missed it under load (its round trips and
+ *  backoff outlasted the 2.4 s, #73); in the page, the watch's next tick always comes before the treat's end. */
+export const treatSeen = async (page: Page, id: string): Promise<boolean> => {
+  await ready3d(page);
+  return page.evaluate((id) => new Promise<boolean>((ok) => {
+    const t = setInterval(() => (window as unknown as { __world3d: W3 }).__world3d.visitors().some((v) => v.id === id && v.treat) && (clearInterval(t), ok(true)), 50);
+  }), id);
+};
 /** The visitors out but K.K. (the day's one), only `slot`'s if given. */
 export const visitorsOut = async (page: Page, slot?: string): Promise<Visitor[]> =>
   (await ready3d(page), page.evaluate((slot) => (window as unknown as { __world3d: W3 }).__world3d.visitors().filter((v) => v.id !== 'kk' && (!slot || v.slot === slot)), slot ?? null));
@@ -802,12 +842,13 @@ export async function watchComings(page: Page, things: Record<string, Coming>) {
     }, [k, typeof t !== 'string' && 'fx' in t ? t : null, t0] as const);
   };
 }
-/** The page's installed clock paused about now: a moment ahead of the page's time, which runs on during the round
- *  trip (pauseAt can't go back: again further ahead if the page got there first). */
-export async function pauseNow(page: Page) {
+/** The page's installed clock (or its context's, `clock`: every page of it) paused about now: a moment ahead of the
+ *  page's time, which runs on during the round trip (pauseAt can't go back: again further ahead if the page got there
+ *  first). */
+export async function pauseNow(page: Page, clock: Pick<Page['clock'], 'pauseAt'> = page.clock) {
   for (let ahead = 250; ; ahead *= 2) {
     const at = await page.evaluate((ms) => Date.now() + ms, ahead);
-    if (await page.clock.pauseAt(at).then(() => true, (e: Error) => (/to the past/.test(e.message) && ahead < 8000 ? false : Promise.reject(e)))) return;
+    if (await clock.pauseAt(at).then(() => true, (e: Error) => (/to the past/.test(e.message) && ahead < 8000 ? false : Promise.reject(e)))) return;
   }
 }
 /** The popup's box (or ''), read once. */

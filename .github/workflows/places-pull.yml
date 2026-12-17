@@ -36,19 +36,31 @@ jobs:
       run:
         working-directory: relay
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
+      # (the runner's DNS out for over a minute, 12-16 00:18, 49676807141: checkout's own 3 tries in 85 s all "Could
+      # not resolve host: github.com", the run red for GitHub's network, not the list's. Once more after a minute: one
+      # retry, bounded, and only this step's; the list's own requests stay a warning, health.yml's placesH the alert)
+      - id: checkout
+        continue-on-error: true
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: &checkout
           persist-credentials: false
           sparse-checkout: |
             relay
             app/src/lib
             .github/scripts
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+            .github/actions
+      - if: steps.checkout.outcome == 'failure'
+        working-directory: .
+        run: |
+          echo "::warning::the checkout failed (the runner's network): once more in 60 s"
+          sleep 60
+      - if: steps.checkout.outcome == 'failure'
+        id: checkout2
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: *checkout
+      - uses: ./.github/actions/node-app
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: relay/package-lock.json
-      - run: npm ci --ignore-scripts
+          dir: relay
       - name: The list (one Google request, the whole once in 20 h, else the newest 50)
         env:
           PLACES_KEY: ${{ secrets.RELAY_PLACES_KEY }}
@@ -57,8 +69,9 @@ jobs:
           if [ -z "$PLACES_KEY" ]; then echo "::warning::no RELAY_PLACES_KEY secret: nothing pulled"; exit 0; fi
           # (a refusal is a warning, not a red run every half hour: health.yml alerts on a list 3 h unpulled)
           node scripts/record.ts places-pull ${FORCE:+"$FORCE"} || echo "::warning::the list not pulled"
+      # (the repo's scripts there: not after both checkouts failed, the network's, never the list's)
       - name: The alert (a run failed, twice in a row)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.checkout2.outcome == 'success') }}
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}

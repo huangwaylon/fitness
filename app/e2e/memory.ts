@@ -3,16 +3,17 @@
 // Blink's own (decoded images) and the DOM nodes; with `watch` before the goto, the WebGL contexts alive (WeakRefs:
 // alive only while something still holds their canvas; the trip map's apart), the window's and document's listeners
 // and the fonts loaded.
-import type { Page } from './fixtures.ts';
+import type { CDPSession, Page } from './fixtures.ts';
 
 /** `gl` the WebGL contexts alive (`map` the trip map's: a `maplibregl-canvas`'s), `ls` the window's and document's
  *  listeners, `fonts` document.fonts (each -1 without `watch`); `heap`, `ab` (ArrayBuffers) and `emb` (Blink's) MB. */
 export type Probe = { gl: number; map: number; ls: number; fonts: number; nodes: number; ab: number; heap: number; emb: number };
 type Watched = Pick<Probe, 'gl' | 'map' | 'ls' | 'fonts'>;
 
-/** Before the goto: count the WebGL contexts made and the window's and document's listeners, net (one per listener,
- *  type and phase); window.__mem() reads them. */
-export const watch = (page: Page) => page.addInitScript(() => {
+/** Before the goto (on a page, or a context: scripts/leak-probe.ts): count the WebGL contexts made and the window's and
+ *  document's listeners, net (one per listener, type and phase); window.__mem() reads them, window.__gls() the
+ *  contexts alive, oldest first. */
+export const watch = (on: Pick<Page, 'addInitScript'>) => on.addInitScript(() => {
   const gls: WeakRef<object>[] = [], maps: WeakRef<object>[] = [];
   const get = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
@@ -40,18 +41,25 @@ export const watch = (page: Page) => page.addInitScript(() => {
     if (s?.delete(key(this, type, o))) n--;
     return rem.call(this, type, f as EventListener, o as EventListenerOptions);
   };
-  (window as unknown as { __mem: () => Watched }).__mem = () => ({ gl: gls.filter((r) => r.deref()).length, map: maps.filter((r) => r.deref()).length, ls: n, fonts: document.fonts.size });
+  const W = window as unknown as { __mem: () => Watched; __gls: () => object[] };
+  W.__mem = () => ({ gl: gls.filter((r) => r.deref()).length, map: maps.filter((r) => r.deref()).length, ls: n, fonts: document.fonts.size });
+  W.__gls = () => gls.map((r) => r.deref()).filter((c) => c !== undefined);
 });
 
 /** What `watch` counts now, no GC (-1s without it). */
 export const watched = (page: Page): Promise<Watched> =>
   page.evaluate(() => (window as unknown as { __mem?: () => Watched }).__mem?.() ?? { gl: -1, map: -1, ls: -1, fonts: -1 });
 
+/** Chromium's GC, three times over (what one leaves, the next takes). */
+export async function collect(cdp: CDPSession) {
+  for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage');
+}
+
 /** The page's memory now, GC'd. */
 export async function measure(page: Page): Promise<Probe> {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Performance.enable');
-  for (let i = 0; i < 3; i++) await cdp.send('HeapProfiler.collectGarbage');
+  await collect(cdp);
   // (the DOM nodes alive, in the document or detached and still held)
   const { metrics } = await cdp.send('Performance.getMetrics');
   // (the ArrayBuffers' bytes: JSHeapUsedSize leaves them out, and on the island they're most of the page's memory)

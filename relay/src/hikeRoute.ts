@@ -11,7 +11,7 @@
 // - The answer: `{ok, meta, track}` (contract/yamap.ts HikeImportReply; the track fitTrack's, null with < 2 points).
 //   **Nothing is written** (the phone previews and saves its `hike` and `hike_trk` through the queue) and nothing of the
 //   answer kept: the log's `hike.import` carries the outcome, the point counts and the time, never the link.
-import { bearerOf, corsRoute } from './auth.ts';
+import { keyedRoute, type KeyedEnv } from './auth.ts';
 import { jsonCapped, readCapped } from './body.ts';
 import { errName, type RelayEvent } from './log.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
@@ -28,11 +28,8 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
 /** What the route needs of `fetch` (the Workers runtime's, a test's). */
 export type HikeFetch = (url: string, init: { signal: AbortSignal; headers: Record<string, string>; redirect: 'manual' }) => Promise<Response>;
 
-export interface HikeEnv {
-  allowed: string;
-  /** The key's owner (auth.ts keyOwner), or null. */
-  roleOf(key: string): Who | null;
-  /** One of the role's imports today (log.ts spend), or false when spent. */
+export interface HikeEnv extends KeyedEnv {
+  /** One of the role's imports today (index.ts capOf: log.ts spend), false when spent; never rejects. */
   spend(role: Who): Promise<boolean>;
   fetch: HikeFetch;
   log(evs: RelayEvent[]): void;
@@ -69,11 +66,9 @@ async function getJson(fetch: HikeFetch, url: string, signal: AbortSignal): Prom
 }
 
 export async function hikeRoute(req: Request, env: HikeEnv): Promise<Response> {
-  const headers = corsRoute(req, env.allowed, 'Authorization, Content-Type');
-  if (headers instanceof Response) return headers;
-  const json = (o: HikeImportReply, status: number) => new Response(JSON.stringify(o), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
-  const role = env.roleOf(bearerOf(req));
-  if (!role) return json({ ok: false, error: 'unauthorized' }, 401);
+  const k = keyedRoute(req, env);
+  if (k instanceof Response) return k;
+  const { role } = k, json = (o: HikeImportReply, status: number) => k.json(o, status);
   const t0 = env.now();
   const done = (err: HikeImportError | null, d: { pts?: number; kept?: number } = {}, body?: HikeImportReply) => {
     env.log([{ e: 'hike.import', l: err && err !== 'capped' && err !== 'bad_link' && err !== 'not_found' ? 2 : 1, role, d: { ms: env.now() - t0, ok: !err, ...(err ? { err } : {}), ...d } }]);
@@ -85,7 +80,7 @@ export async function hikeRoute(req: Request, env: HikeEnv): Promise<Response> {
   if (typeof url !== 'string') return done('bad_request');
   const link = yamapLink(url);
   if (!link) return done('bad_link');
-  if (!(await env.spend(role).catch(() => false))) return done('capped');
+  if (!(await env.spend(role))) return done('capped');
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), HIKE_FETCH_MS);
   try {

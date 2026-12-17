@@ -1,0 +1,47 @@
+# Linux WebKit's quarantine: the gate's WebKit lane (pages.yml e2e-webkit, Linux) leaves these out (--test-list-invert;
+# docs/ops/testing.md "Flakes"). Each fails in CI's Linux WebKit and passes in macOS WebKit, the phones' engine: the
+# twice-daily WebKit tier (macOS) and the nightly hunt run them all. An entry's reason is the comment above it; out once
+# it passes on Linux (e2e-webkit.yml by hand, runner linux).
+# Two sections: structural entries stay by design (Linux WebKit lacks what they need: a fake mic or camera that works, the
+# system fonts), never re-tested on a date, each green in the latest macOS WebKit tier run named in its header; flaky
+# entries fail Linux WebKit now and then, each to be re-tested (e2e-webkit.yml by hand, runner linux, repeat 5) by its
+# section's date, out once 5/5. scripts/e2e-quarantine.ts checks both (owner lines, the run named, the date not past).
+
+## structural: Linux WebKit lacks the fake mic, camera or system fonts, or always runs past the waits; covered by the macOS WebKit tier twice daily (green in run 49769971114, 12-16 10:00 UTC)
+
+# owner: English (speech, すごろく speaking), since 2026-12-09: Linux WebKit's fake mic records nothing (no WAV bytes,
+# 録音中… never shown) (re-tested 12-12 (run 48930626597, Linux ×5): all 0/5, kept)
+[webkit] › speech.spec.ts › paired, the sound on: the mic opens (the session allows it), a take goes as a 16 kHz WAV, the words shown
+[webkit] › speech.spec.ts › an upload that never reached the relay is sent once more, the same WAV: the words shown
+[webkit] › speech.spec.ts › a leave mid-take (the browser’s back): the mic closed, nothing sent; a double tap asks the mic once
+[webkit] › sugoroku-speak.spec.ts › speak → 聞こえた文 → the feedback: the recast, the tip, +2; saying it again +1; 次へ adds them
+[webkit] › sugoroku-speak.spec.ts › an edit is graded again; a great sentence’s other way said
+[webkit] › sugoroku-speak.spec.ts › no answer from /grade in 4 s: praise only, the stars still given
+[webkit] › sugoroku-speak.spec.ts › left mid-take (the game’s 「‹ 英語」): the mic closed, nothing sent; a double tap asks the mic once
+[webkit] › sugoroku-watch.spec.ts › the speaking step: B sees 録音中…, 聞こえた文 and the feedback (the recast, the tip); then its own turn
+
+# owner: トレイル, since 2026-12-09: Linux's fonts set the sheet's lines taller: a 1 px sliver of the chart shows at the peek
+# (re-tested 12-12 ×5: 0/5, kept)
+[webkit] › hiking.spec.ts › hike mode: 歩きはじめる (a row under the chart, the sheet opened to it); the strip is the peek (歩いた · のこり · のぼり · 山頂到着 ごろ), fresh fixes; off the route after 3 fixes over 20 s, back on it; the wake switch; 終了 and its 取り消す
+
+# owner: ジム bot page, since 2026-12-10: Linux's system fonts lack glyphs the page draws, so WebKit falls back to the
+# app's own Zen Maru subsets too (the "no app font files" check, run 48459374153, both tries); passes ×2 in macOS WebKit
+# (re-tested 12-12 ×5: 0/5, kept)
+[webkit] › bare-pages.spec.ts › /gym: its own title and the paper's theme-color, its own font files, no app shell
+
+# owner: ごはん scan, since 2026-12-10: the whole file in Linux WebKit: its fake camera stream often never plays or never
+# hands the decoder a frame (the scanner held at 'start', or 「バーコードを枠に入れてください」 with the code never read):
+# 30 failures over 11 of its tests in a ×10 hunt with retries off (run 48493823044); macOS WebKit (the phones' engine)
+# runs it in the nightly hunt (re-tested 12-12 ×5: 17 of 70 failed, kept)
+[webkit] › food-scan.spec.ts
+
+# owner: island 3D and /editor, since 2026-12-09, structural since 2026-12-16 (the lead's call): its work sums past the
+# 30 s on Linux WebKit's 3-vCPU runner, never a race: the partner's island's first load 8-10.6 s, the editor's 2-4 s, the
+# edits ~5 s, the partner's ground rebuild (allowed 20 s), a reload: its own waits exceed its timeout, and it runs out at
+# whichever step is running (traces of runs 49779621699 0/5, 49783912717 1/5, a hand hunt's wk-N/traces/); 3.1 s in
+# macOS WebKit, 20/20 locally; its desktop at a Mac's pixel ratio since fb87c5124 (the iPhone's 3 painted a 3840×2400
+# canvas in software: 0.3-0.9 s a pointer move)
+[webkit] › editor-river.spec.ts › ✓ saves the river to the east coast: one burst, the partner has it, the bridge moved; reloaded, the same river
+
+## flaky, re-test by 2026-12-23: Linux WebKit's slowness or decoding, green in the macOS tier (run 48884713057)
+

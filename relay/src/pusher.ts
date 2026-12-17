@@ -11,9 +11,12 @@ import type { PushPresence, PushStatus, PushSubscribeInput, TodoPushPayload } fr
 import { endpointOk, epOf, keysOk, outcomeOf, reasonOf } from '../../its/worker/src/push.ts';
 import { pushRequest, type Vapid } from '../../its/worker/src/webpush.ts';
 import { inWindow, payloadOf, remindersOf, retryAt, testPayloadOf, type Reminder } from './remind.ts';
-import type { Sql } from './store.ts';
 import { errName } from './log.ts';
+import type { Sql } from './sql.ts';
 
+/** A push service's answer, at most (Apple's and Mozilla's answer in well under a second; a hung one is a `retry`,
+ *  never the alarm held). */
+const PUSH_TIMEOUT_MS = 10_000;
 const SUBS_PER_WHO = 5;
 const SUB_KEEP_MS = 30 * 86_400_000;
 const SENT_KEEP_MS = 7 * 86_400_000;
@@ -139,7 +142,7 @@ export class Pusher {
   private async send(sub: Sub, payload: TodoPushPayload, now: number): Promise<{ code: PushOutcome; status: number; reason?: string }> {
     try {
       const req = await pushRequest(sub, JSON.stringify(payload), this.io.vapid!, now, { ttl: TTL_S, urgency: 'high' });
-      const res = await this.io.deps().fetch(req);
+      const res = await this.io.deps().fetch(new Request(req, { signal: AbortSignal.timeout(PUSH_TIMEOUT_MS) }));
       const code = outcomeOf(res.status);
       const reason = code === 'ok' ? undefined : reasonOf((await res.text().catch(() => '')).slice(0, 2000));
       return { code, status: res.status, ...(reason ? { reason } : {}) };

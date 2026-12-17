@@ -6,7 +6,7 @@
   import Host from '#lib/components/characters/Host.svelte';
   import Silhouette from '#lib/components/characters/Silhouette.svelte';
   import Emote from '#lib/components/characters/Emote.svelte';
-  import LeafCoin from '#lib/components/ui/LeafCoin.svelte';
+  import BellsBag from '#lib/components/ui/BellsBag.svelte';
   import IslandScene from '#lib/components/island/IslandScene.svelte';
   import Fx from '#lib/components/characters/Fx.svelte';
   import { REACTIONS as ICONS, MARKS, COLOUR_GLYPHS, art, artKeys } from '#lib/art.ts';
@@ -101,7 +101,7 @@
   <section>
     <h2>Money</h2>
     <div class="row">
-      <span class="amt"><LeafCoin size="1.1em" />26 ベル</span>
+      <span class="amt"><BellsBag size="1.1em" />26 ベル</span>
     </div>
   </section>
 

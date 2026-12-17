@@ -4,7 +4,7 @@
   // user: its strip cost height; one rule across the app's sheets): the grip is unseen, 160 × 44 in the middle: REACH px over the
   // map's edge (clear of the discs and pills at the sides) and the STRIP px inset at the paper's top (the content's side
   // padding), so nothing on the paper (a card's ‹, the search field) is covered; the peek, the head and a low
-  // list drag the sheet too. Focused (a keyboard, VoiceOver), the whole sheet is ringed.
+  // list drag the sheet too. Focused from the keyboard, the whole sheet is ringed.
   import type { Snippet } from 'svelte';
   import type { DragSheet } from './sheet.svelte.ts';
 

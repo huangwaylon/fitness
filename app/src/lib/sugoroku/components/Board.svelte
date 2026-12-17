@@ -7,12 +7,11 @@
   // a window onto it, under the whole screen (the 3D board's slot, its fallback), that follows whose turn it is (and
   // scrolls by hand), centred in the part the overlays leave (`top` and `bottom`: what they cover, CSS px).
   import Avatar from '#lib/components/characters/Avatar.svelte';
-  import { W, riverY, type Board } from '../board.ts';
+  import { STONE_MARK, W, riverY, type Board } from '../board.ts';
   import type { Player } from '../game.ts';
   import { s } from '../i18n.ts';
 
   let { board, players, shown, turn, top = 0, bottom = 0, letters = {}, played = [] }: { board: Board; players: readonly Player[]; shown: readonly number[]; turn: number; top?: number; bottom?: number; letters?: Readonly<Record<number, string>>; played?: readonly number[] } = $props();
-  const MARK = { start: '', word: 'A', double: '×2', sentence: '文', picture: '絵', event: '!', goal: '' } as const;
   const BOARD = $derived(board.spaces);
   const H = $derived(board.h);
   const edges = $derived(BOARD.flatMap((sp, i) => sp.next.map((j) => [i, j] as const)));
@@ -64,7 +63,7 @@
         <g class="heads" transform="translate({sp.x} {sp.y})"><circle cx="-5" cy="-4" r="3.6" /><circle cx="5" cy="-4" r="3.6" /><path d="M-11 9 a6 5.5 0 0 1 12 0 Z M-1 9 a6 5.5 0 0 1 12 0 Z" /></g>
       {:else}
         <circle class="stone k-{sp.kind}" cx={sp.x} cy={sp.y} r="16" />
-        <text class="mark" x={sp.x} y={sp.y + 5}>{MARK[sp.kind]}</text>
+        <text class="mark" x={sp.x} y={sp.y + 5}>{STONE_MARK[sp.kind]}</text>
         {#if letters[i]}<g class="lstone" transform="translate({sp.x + 13} {sp.y - 13})"><rect x="-8" y="-8" width="16" height="16" rx="3" /><text y="4">{letters[i].toUpperCase()}</text></g>{/if}
       {/if}
     {/each}

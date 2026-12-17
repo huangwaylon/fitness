@@ -57,7 +57,7 @@
   <div class="qty">
     <button type="button" class="btn-step" data-sfx="tick" aria-label={t('food.less')} aria-disabled={a.atFloor} data-step="-1" onclick={() => a.step(-1)}>−</button>
     {#if a.custom}<b class="mult money">{gramsText(a.shownG)}{a.unit}</b>
-    {:else}<b class="mult money" aria-hidden="true">×{a.mult}</b><span class="sr-only" aria-live="polite">{t('food.times', { n: a.mult })}</span>{/if}
+    {:else}<b class="mult money">×{a.mult}</b>{/if}
     <button type="button" class="btn-step" data-sfx="tick" aria-label={t('food.more')} aria-disabled={a.atCap} data-step="1" onclick={() => a.step(1)}>＋</button>
     {#if !a.serving || a.named}<label class="grams">
       <span class="sr-only">{t(a.unit === 'ml' ? 'food.ml' : 'food.grams')}</span>

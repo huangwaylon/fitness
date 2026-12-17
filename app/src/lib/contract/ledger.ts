@@ -13,7 +13,7 @@
 //
 // The record judges a new op against the parts and steps them in the op's transaction (ledgerStep, tallyStep); a phone
 // steps its own unsent ops onto the parts it last heard the same way (model/shop.ts). A give-back takes from the pocket
-// and the totals, never below 0, and owes nothing (the user, 2026-11-24: a catch sold before a lost claim race keeps
+// and the totals, never below 0, and owes nothing (the user's call: a catch sold before a lost claim race keeps
 // its かいがら). Never ベル. Shared by the record and the model; pure.
 import { isRec } from './guards.ts';
 import { isLocalDate } from './api.ts';

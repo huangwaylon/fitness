@@ -1,7 +1,7 @@
 // Two phones' live sync through what a phone's network does to them (docs/backend.md#live-sync): the relay's real
 // room and record in the test's process (e2e/liveRoom.ts), each phone its own browser context, in the logic tier's way
 // (nothing drawn). What the reviewer's two-phone experiments found, each kept as a regression (kill, an intent made
-// offline and the app killed before it went: sync-offline.spec.ts, in the gate set):
+// offline and the app killed before it went: sync-offline.spec.ts):
 //   E15  a 3.5 s app switch while the partner writes: the record's change is fetched on coming back
 //   E14  the relay closes the socket (1012, a deploy) while the partner writes: fetched after the reconnect
 //   dead a socket that stays open and carries nothing: found out and replaced, what was sent goes again
@@ -11,21 +11,16 @@
 //   devs one person on two devices (the Mac's editor, the phone's island): neither evicts the other, the editor's edit
 //        reaches the phone live
 import { expect, test, type Browser, type Page } from './fixtures.ts';
-import { islandUp } from './island.ts';
 import { newIsland, setVisible } from './liveRoom.ts';
 import { connected, demoPhone, fakeCatch, w, type W } from './liveSync.ts';
+import { phone as pairedPhone } from './record.ts';
 
 type Island = ReturnType<typeof newIsland>;
 type Who = 'A' | 'B';
 
 /** A paired phone (the live app) on `island`. */
 async function phone(browser: Browser, island: Island, who: Who) {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
-  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await island.pair(context, who);
-  const page = await context.newPage();
-  await page.goto('');
-  await islandUp(page, { timeout: 20_000 });
+  const page = await pairedPhone(browser, island, who);
   await expect.poll(() => island.sockets(who), { timeout: 10_000 }).toBe(1);
   return page;
 }
@@ -170,7 +165,7 @@ test('two tabs of one phone: each one’s layout op is kept, and the other tab f
 test('devs: one person\'s Mac editor and phone keep both sockets, and the editor\'s move reaches the phone live', async ({ browser }) => {
   const island = newIsland();
   const phoneA = await phone(browser, island, 'A');
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.pair(ctx, 'A');
   const mac = await ctx.newPage();

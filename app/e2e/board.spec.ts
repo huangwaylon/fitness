@@ -2,19 +2,19 @@
 // its face); a note written there is on the board, on every phone at once (the demo's tabs share
 // the record's rows through localStorage, as phones share the record), with a 「！」 over the board for the others; an
 // author edits their own, and anyone (the guest too) takes down anyone's. Also: a member's and the guest's removals, a
-// note after a reload and from the record's snapshot, 「もどる」 under the HUD and the face under both. The face is a
+// note after a reload and from the record's snapshot, 「‹ しま」 under the HUD and the face under both. The face is a
 // canvas: read through `window.__board.drawn()` (its texts) and `__board.face3()` (the 3D face's box: on the cork, in
 // front of NH's notes). The keyboard: e2e/keyboard.ts stubs `visualViewport` as iOS changes it (336 px: an iPhone 15's
 // keyboard and its bar) and checks the field and its controls lie in the visible part, the face above them;
 // `SHOTS=<dir>` writes `board-keyboard.png`.
 import { expect, test, type BrowserContext, type Page, PINNED_DATE } from './fixtures.ts';
-import { boardUnseen, islandUp, tapBoard } from './island.ts';
-import { RELAY } from './relay.ts';
+import { boardUnseen, islandUp, settled, tapBoard, w3 } from './island.ts';
+import { RELAY_ORIGIN } from './relay.ts';
 import { KEYBOARD_PX, aboveKeyboard, fakeKeyboard, keyboard } from './keyboard.ts';
 import { hudMenu } from './hud.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 
 async function open(ctx: BrowserContext, as: 'A' | 'B' | 'G') {
   const page = await ctx.newPage();
@@ -105,13 +105,13 @@ test('a second phone sees the note at once; an author edits and takes down their
   await expect(view(b).getByRole('button', { name: '編集' })).toHaveCount(0);
   await write(b, 'うめの メモ');
   await note(b, 'つりたいかい 4じから').click();
+  // 削除: at once, 取り消す on the banner (no tap-twice ask)
   await view(b).getByRole('button', { name: '削除' }).click();
-  await view(b).getByRole('button', { name: '本当に削除しますか？' }).click();
   await expect(note(b, 'つりたいかい 4じから')).toHaveCount(0);
+  await expect(b.getByRole('button', { name: '取り消す' })).toBeVisible();
   // うめ takes down her own
   await note(b, 'うめの メモ').click();
   await view(b).getByRole('button', { name: '削除' }).click();
-  await view(b).getByRole('button', { name: '本当に削除しますか？' }).click();
   await expect(view(b).locator('[data-note]')).toHaveCount(0);
   await expect(view(b)).toHaveAttribute('data-board-view', '3d');
   await close(b);
@@ -168,7 +168,7 @@ test('a note written is drawn on the face at once, and still after a reload', as
   expect(await drawn(page)).toEqual(['よみかえし テスト']);
 });
 
-test('「もどる」 sits under the HUD, never over it, and the face under both', async ({ page }) => {
+test('「‹ しま」 sits under the HUD, never over it, and the face under both', async ({ page }) => {
   // (the 3D island loads its models: 20-odd s on CI before the board opens)
   test.setTimeout(60_000);
   await page.goto(`?demo&date=${DATE}`);
@@ -196,7 +196,7 @@ async function pairedWithPost(page: Page) {
   };
   await page.addInitScript(() => localStorage.setItem('island.key', 'ab'.repeat(16)));
   await page.routeWebSocket(/\/room/, () => {});
-  await page.route(`${RELAY}/**`, (route) => {
+  await page.route(`${RELAY_ORIGIN}/**`, (route) => {
     let action = '';
     try {
       action = JSON.parse(route.request().postData() ?? '{}').action;
@@ -292,5 +292,31 @@ test('writing with the keyboard up: the field, its controls and the face with th
   expect(await drawn(page)).toEqual(['やっぱり やめ', text]);
   await view(page).getByRole('button', { name: 'キャンセル' }).click();
   expect(await drawn(page)).toEqual([text]);
+});
+
+// (engine.ts restore: a focus move cutting into it, BoardView's re-frame as the visible part changed, used to leave the
+// camera in the board's framing with no focus to go back from, till the island remounted)
+test('the keyboard still going down as the board closes (a note just posted): the camera comes back exactly where it was', async ({ page }) => {
+  await fakeKeyboard(page);
+  await page.goto(`?demo&date=${DATE}`);
+  await islandUp(page);
+  await settled(page);
+  const cam = () => w3(page, (w) => w.view());
+  const was = await cam();
+  await openBoard(page);
+  await expect(view(page)).toHaveAttribute('data-board-view', '3d');
+  await expect(view(page)).toHaveAttribute('data-ready', 'true', { timeout: 10_000 });
+  await view(page).getByRole('button', { name: '書き込む' }).click();
+  await view(page).getByRole('textbox', { name: 'メモ' }).fill('またね');
+  await keyboard(page, KEYBOARD_PX);
+  await view(page).getByRole('button', { name: '貼る' }).click();
+  // 戻る at once, iOS's keyboard (the field blurred) still on its way down: the visible part changes as the camera
+  // dollies back
+  await view(page).getByRole('button', { name: '戻る' }).click();
+  await keyboard(page, 0);
+  await expect(view(page)).toBeHidden();
+  await settled(page);
+  const now = await cam();
+  for (const k of ['camZ', 'zoom', 'camX'] as const) expect(Math.abs(now[k] - was[k]), k).toBeLessThan(0.5);
 });
 

@@ -3,6 +3,7 @@
 // English name to spell (やさしい: one of three spellings; ふつう: its letters, the first given; むずかしい: its letters and
 // two more), its tier by the seat's level (TIERS).
 import data from './pictures.json';
+import { shuffle } from '#lib/random.ts';
 
 export interface Picture {
   /** Its English name (what's spelt). */
@@ -49,10 +50,7 @@ export function lettersFor(p: Picture, level: number, r: () => number): string[]
   const pool = extra.length ? extra : ['k', 'm'];
   const more = level >= 3 ? [pool[Math.floor(r() * pool.length)], pool[Math.floor(r() * pool.length)]] : [];
   const tiles = [...p.w, ...more];
-  for (let i = tiles.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
-  }
+  shuffle(tiles, r);
   for (let k = 0; k < tiles.length && reads(tiles, p.w, level); k++) tiles.push(tiles.shift()!);
   return tiles;
 }
@@ -68,9 +66,6 @@ export function choicesFor(p: Picture, r: () => number): string[] {
     if (c !== w) near.add(c);
   }
   const out = [w, ...near];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
+  shuffle(out, r);
   return out;
 }

@@ -1,9 +1,11 @@
 // お金's own app's worker (service-worker/money.ts): which worker a registration is, the build's list read safely, how
 // each request is answered (only a same-origin GET of its own, never the relay), and activate's deletes (its own older
 // caches only); the island's worker never deletes its cache (caches.ts staleCaches).
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MONEY_PREFIX, SHELL, staleCaches } from './caches.ts';
-import { heldDone, installMoney, isMoneyWorker, moneyCacheName, moneyFiles, moneyRoute, moneyShell, staleMoneyCaches } from './money.ts';
+import { MONEY_DESK, MONEY_PREFIX, SHELL } from './paths.ts';
+import { staleCaches } from './caches.ts';
+import { heldDone, installMoney, isMoneyWorker, moneyCacheName, moneyFiles, moneyNav, moneyRoute, moneyShell, staleMoneyCaches } from './money.ts';
 
 const ROOT = 'https://island.example/';
 const SCOPE = `${ROOT}money/`;
@@ -36,9 +38,13 @@ describe('money worker', () => {
     expect(r(`${ROOT}money/`, 'POST', 'navigate')).toBe('pass');
   });
 
+  it("the desk's mark is the one routes/money writes (its name written out there)", () => {
+    expect(readFileSync(new URL('../routes/money/+page.svelte', import.meta.url), 'utf8')).toContain(`const MONEY_DESK = '${MONEY_DESK}';`);
+  });
+
   it('activate deletes its own older caches only', () => {
     const cur = moneyCacheName('2026-11-28.bbb');
-    const keys = [`${MONEY_PREFIX}2026-11-27.aaa`, cur, `${SHELL}2026-11-28.bbb`, 'island-fonts-v1', 'island-offline-x'];
+    const keys = [`${MONEY_PREFIX}2026-11-27.aaa`, MONEY_DESK, cur, `${SHELL}2026-11-28.bbb`, 'island-fonts-v1', 'island-offline-x'];
     expect(staleMoneyCaches(keys, cur)).toEqual([`${MONEY_PREFIX}2026-11-27.aaa`]);
   });
 
@@ -77,9 +83,21 @@ describe('money worker: a deploy', () => {
     expect(await installMoney(list, memCache().cache, [], ROOT)).toEqual(list);
   });
 
+  it("fails when the shell it fetched is another build's (a deploy between the worker's fetch and these): asked again, never kept for the build", async () => {
+    const shell = `${ROOT}money/`;
+    const as = (v: string) => {
+      const c = memCache();
+      c.cache.addAll = async (rs: Request[]) => { for (const r of rs) c.m.set(r.url, new Response(r.url === shell ? `<script>version: "${v}"</script>` : 'x')); };
+      return c;
+    };
+    await expect(installMoney(list, as('v2').cache, [], ROOT, { shell, version: 'v1' })).rejects.toThrow('another build');
+    expect(await installMoney(list, as('v1').cache, [], ROOT, { shell, version: 'v1' })).toEqual(list);
+  });
+
   it('keeps the newest older cache while a page open at activate is; the older ones go', () => {
     const keys = [`${MONEY_PREFIX}v1`, `${MONEY_PREFIX}v2`, `${MONEY_PREFIX}v3`];
     expect(staleMoneyCaches(keys, `${MONEY_PREFIX}v3`)).toEqual([`${MONEY_PREFIX}v2`, `${MONEY_PREFIX}v1`]);
+    expect(staleMoneyCaches(keys, `${MONEY_PREFIX}v2`), 'v3 is the next deploy\'s, installing: never older').toEqual([`${MONEY_PREFIX}v1`]);
     const held = { cache: `${MONEY_PREFIX}v2`, clients: ['page-1'] };
     expect(heldDone(held, ['page-1', 'page-2'])).toBe(false);
     expect(heldDone(held, ['page-2'])).toBe(true);
@@ -94,5 +112,13 @@ describe('money worker: a launch', () => {
     expect(await (await moneyShell(c.cache, `${ROOT}money/`, '2026-11-29.aaa'))?.text()).toBe(html('2026-11-29.aaa'));
     expect(await moneyShell(c.cache, `${ROOT}money/`, '2026-11-29.bbb')).toBeUndefined();
     expect(await moneyShell(memCache().cache, `${ROOT}money/`, '2026-11-29.aaa')).toBeUndefined();
+  });
+
+  it("is the cached shell on the phone, online or not; the network on the desk online (its reload the deployed build)", () => {
+    expect(moneyNav({ own: true, desk: false, online: true })).toBe('shell');
+    expect(moneyNav({ own: true, desk: false, online: false })).toBe('shell');
+    expect(moneyNav({ own: true, desk: true, online: true })).toBe('net');
+    expect(moneyNav({ own: true, desk: true, online: false })).toBe('shell');
+    expect(moneyNav({ own: false, desk: false, online: true })).toBe('net');
   });
 });

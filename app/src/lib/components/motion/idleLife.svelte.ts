@@ -159,12 +159,9 @@ export function startIdleLife(ctx: IdleContext): (() => void) & { owned: () => n
     actors[id].busyUntil = Date.now() + 2_400;
     switch (action) {
       case 'look':
-      case 'daydream':
         return setMotion(id, 'turn');
       case 'wiggle':
         return setMotion(id, 'wiggle');
-      case 'hum':
-        return setMotion(id, 'hum');
       case 'hop':
         return setMotion(id, 'hop');
       case 'peek':

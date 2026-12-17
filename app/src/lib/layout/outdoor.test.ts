@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import O from './outdoor.json' with { type: 'json' };
 import ITEMS_JSON from '../components/tent/items.json' with { type: 'json' };
 import MORE from '../components/tent/more.json' with { type: 'json' };
-import SEATS from '../components/villager3d/seats3d.json' with { type: 'json' };
+import SEATS from '../components/tent/seats-own.json' with { type: 'json' };
 import SEATS_MORE from '../components/tent/seats-more.json' with { type: 'json' };
 import JA from '../i18n/tent.ja.json' with { type: 'json' };
 import EN from '../i18n/tent.en.json' with { type: 'json' };
@@ -39,7 +39,7 @@ describe('the outdoor catalogue (outdoor.json)', () => {
     const text = readFileSync(join(APP, 'src', 'lib', 'layout', 'outdoor.json'), 'utf8');
     for (const c of Object.keys(PIECES)) expect(text.split(`"${c}": {`).length - 1, c).toBe(1);
     expect(Object.keys(PIECES).length).toBeGreaterThan(380);
-    const edit = readFileSync(join(APP, 'src', 'lib', 'components', 'layoutEdit', 'IslandEdit.svelte'), 'utf8');
+    const edit = readFileSync(join(APP, 'src', 'lib', 'components', 'editor', 'IslandEdit.svelte'), 'utf8');
     const desk = readFileSync(join(APP, 'src', 'lib', 'components', 'editor', 'Palette.svelte'), 'utf8');
     for (const t of O.tabs) {
       expect(Object.values(PIECES).some((p) => p.t === t), t).toBe(true);
@@ -119,7 +119,7 @@ describe('its kinds on the island', () => {
         const l = withChanges(defaultLayout(), { set: [o] });
         const spots = seatsOf(l, o), on = outdoorSeatOn(o.k)!;
         expect(spots.length, c).toBe(on.x.length);
-        const sh = shapeOf('island', o.k)!;
+        const sh = shapeOf(o.k)!;
         const a = anchorsOf(sh, { x: 0, z: 0, y: 0, yaw: 0, s: DECOR_U });
         // (the spot a step in front, across where the anchor gets on: a bed along x has its sleepers on one side;
         // further out when that's inside the piece's footprint on the island: seatSpots.test)

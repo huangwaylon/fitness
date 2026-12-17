@@ -9,6 +9,8 @@
 // it's over. The director (motion/director.svelte.ts, actor 'visitor') moves them; visitor.svelte.ts draws them.
 import type { EmoteIcon } from '#lib/art.ts';
 import { pickOne, shuffle } from '#lib/random.ts';
+import { pathLength } from '#lib/math.ts';
+import { SPEED } from '#lib/world/speed.ts';
 import type { FxKind, Motion } from '../motion/reactions.ts';
 import type { VisitorId } from '#lib/world/visitors.ts';
 import type { Pt } from '#lib/world/walkGraph.ts';
@@ -150,10 +152,6 @@ export function strollSpots(home: Pt, roam: number, rnd: () => number): Pt[] {
 /** The little move before a line (a hop; Wisp wobbles, Gulliver starts). */
 export const tapMotion = (id: VisitorId): Motion => (id === 'wisp' ? 'wiggle' : id === 'gulliver' ? 'surprise' : 'hop');
 
-/** Strolling speed (u/s): slower than a villager's wander (NH's visitors amble); arriving from the campsite at the
- *  world's stroll (spec §4: 90 u/s). */
-export const VISITOR_SPEED = { stroll: 48, arrive: 90 } as const;
-
 /** Gulliver wakes on the fifth nudge (NH: talk to him five times). */
 export const GULLIVER_WAKE = 5;
 /** A nudge on sleeping Gulliver: the nudges so far, and whether this one woke him. */
@@ -165,7 +163,7 @@ export function nudge(taps: number): { taps: number; woke: boolean } {
 export const MUMBLES = 3;
 
 /** How long an arrival or a departure that doesn't walk takes (ms). A walk takes its route's length at
- *  VISITOR_SPEED.arrive. On a page's first paint a visitor is simply there (a short pop in place, `POP_MS`). */
+ *  SPEED.wander. On a page's first paint a visitor is simply there (a short pop in place, `POP_MS`). */
 export const WAY_MS: Record<Exclude<Way, 'walk' | 'hop'>, number> = { float: 2200, fly: 1600, appear: 900, spook: 1200 };
 export const POP_MS = 700;
 /** The fade at the end of a walk off (and the start of one on) at the campsite's door (ms). */
@@ -173,7 +171,7 @@ export const EDGE_FADE_MS = 500;
 
 /** An arrival or departure's length (ms): a walk by its route's length, else the way's own. */
 export function wayMs(way: Way, routeLen = 0): number {
-  if (way === 'walk' || way === 'hop') return Math.round((routeLen / VISITOR_SPEED.arrive) * 1000) + EDGE_FADE_MS;
+  if (way === 'walk' || way === 'hop') return Math.round((routeLen / SPEED.wander) * 1000) + EDGE_FADE_MS;
   return WAY_MS[way];
 }
 
@@ -196,7 +194,7 @@ export function strollTrack(id: VisitorId, home: Pt, t: number, kind: string, wa
   if (r() >= STROLL_ODDS) return null;
   const t0 = slotStart(at.date, slot) + DECIDE_MS, budget = STROLL_SLOTS * SLOT_MS - DECIDE_MS - 500;
   const linger = STROLL_LINGER[0] + r() * (STROLL_LINGER[1] - STROLL_LINGER[0]);
-  const ms = (from: Pt, pts: readonly Pt[]) => Math.round((pts.reduce((s, p, i) => s + Math.hypot(p[0] - (i ? pts[i - 1] : from)[0], p[1] - (i ? pts[i - 1] : from)[1]), 0) / VISITOR_SPEED.stroll) * 1000);
+  const ms = (from: Pt, pts: readonly Pt[]) => Math.round((pathLength(from, pts) / SPEED.stroll) * 1000);
   for (const p of strollSpots(home, roam, r)) {
     if (!walkable(p[0], p[1])) continue;
     const out = route(home, p);

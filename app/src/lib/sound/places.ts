@@ -2,6 +2,7 @@
 // hour (or event) music, and leaving hands it back. Pure: the ids, which track a room plays, and the doorway's settle
 // (a room's track changes once the player has stayed through its door a moment). sound.svelte.ts setPlace() plays it;
 // what wins over what is choose.ts pickMusic.
+import { TIMERS, type Timers } from './session.ts';
 import type { MusicTrack } from './hourly.ts';
 
 /** The rooms with music, the tracks under static/audio/manifest.json `places.<id>` (loops, the hours' shape): the
@@ -25,8 +26,6 @@ export function placeTrack(id: PlaceId | null, files: Partial<Record<PlaceId, Mu
  *  changes nothing): NH changes the museum's music as one walks between its rooms, never at the threshold's flicker. */
 export const PLACE_SETTLE_MS = 600;
 
-type Timers = { set: (f: () => void, ms: number) => unknown; clear: (id: unknown) => void };
-const TIMERS: Timers = { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
 
 /** A value that only passes on once it has held for `ms`: `to(v)` as often as it's read (a frame), `apply` runs once
  *  per settled change; `now(v)` passes at once (the room opening). `stop()` drops what's pending. */

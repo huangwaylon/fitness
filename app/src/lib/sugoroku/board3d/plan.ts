@@ -102,16 +102,6 @@ export function restOf(n: number, yaw = 0): Quaternion {
   return new Quaternion().setFromAxisAngle(UP, yaw).multiply(up);
 }
 
-/** The value on top of a die turned `q`. */
-export function topFace(q: Quaternion): number {
-  let best = 0, bestY = -Infinity;
-  NORMALS.forEach((nv, i) => {
-    const y = new Vector3(...nv).applyQuaternion(q).y;
-    if (y > bestY) (bestY = y), (best = i);
-  });
-  return DIE_FACES[best];
-}
-
 /** A roll's length (ms), and the die's size (world units). */
 export const ROLL_MS = 900, DIE_SIZE = 9;
 /** The tumble's turns before it settles. */
@@ -161,7 +151,8 @@ export function visibleOf(h: number, top: number, bottom: number): { top: number
   return { top: t, hv: Math.max(1, hv) };
 }
 
-/** How far below the horizon (degrees) the canvas's top ray is, the visible part `hv` tall starting `top` down. */
+/** How far below the horizon (degrees) the canvas's top ray is, the visible part `hv` tall starting `top` down.
+ *  @internal (exported for the tests: PITCH and HALF stay here) */
 export const topRayOf = (top: number, hv: number): number => ((PITCH - Math.atan(HALF * (1 + (2 * top) / hv))) * 180) / Math.PI;
 
 /** The camera for a visible part of `aspect` (its w / hv: the canvas less the overlays) following plan-world point

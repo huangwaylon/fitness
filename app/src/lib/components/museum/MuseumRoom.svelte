@@ -1,7 +1,7 @@
 <script lang="ts">
   // はくぶつかん: the museum's inside (docs/design.md "The museum"), behind its door on the island. The museum (engine.ts,
-  // three.js) comes in its own chunk once the screen opens; until its first frame the door's black covers it
-  // (ui-state/doorTransition.ts). Only the room my villager is in is drawn; through a doorway the screen dips to the next
+  // three.js) comes in its own chunk once the screen opens (no door iris: ui-state/doorTransition.ts plays the tent's
+  // only). Only the room my villager is in is drawn; through a doorway the screen dips to the next
   // room's colour and the room changes inside the dip (engine.ts showRoom, onDip). A tap on the floor walks my villager
   // there (through the hall's openings into a wing);
   // a tap on an exhibit (a fish, a bug, a sea creature, a fossil, an artwork) shows its card (MuseumCard: its names, who
@@ -10,7 +10,7 @@
   // rooms/seating.ts, its seats seats.ts), the first tap then gets it up (only that); a tap on the curator at the desk (フータ: curator.ts, his idle life) is his line in NH's balloon (Talk, lines.ts),
   // and he greets my villager once on the way in; with a card open, any tap only closes it; a doorway's dip closes every
   // balloon; the finds of the last day get a NEW tag (newTags.ts), the chip's 「あたらしい n」 and a dot on the hall's plaque;
-  // the doormat or ‹ しまへ goes back out. What's on show is the ずかん's (model/finds.ts: every fish, bug, sea creature
+  // the doormat or ‹ しま goes back out. What's on show is the ずかん's (model/finds.ts: every fish, bug, sea creature
   // and fossil anyone has found, the guest's too, and every genuine artwork a present has held), and comes as it's
   // found; the sea creatures', the fossils' and the art's wings are built (their models fetched) only once my villager
   // comes near (plan.ts nearRooms). The others in here are seen (the relay's `tent` with `sc: 'm'`,
@@ -19,24 +19,20 @@
   import Talk from '../island/Talk.svelte';
   import RoomSay from '../rooms/RoomSay.svelte';
   import RoomShell from '../rooms/RoomShell.svelte';
-  import { ROOM_DIRS, heardRoom, insetsOf, onPresence, roomExit, showOthers, startRoom, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
+  import { insetsOf, roomExit, startRoom, walkIntent, type MyWalk } from '../rooms/roomLife.ts';
+  import { createRoomScreen } from '../rooms/roomScreen.svelte.ts';
   import { roomTiming } from '../rooms/roomTiming.ts';
-  import { replayWalk, roomRelay } from '../rooms/roomRelay.ts';
-  import { nightOf } from '../rooms/speaker.ts';
-  import { gestures, roomCamera } from '../rooms/gesture.ts';
-  import { firstPerson } from '#lib/store/firstPerson.svelte.ts';
+  import { nightOf, speakerAt } from '../rooms/speaker.ts';
+  import { firstPerson } from '#lib/ui-state/firstPerson.svelte.ts';
   import { lens } from '../rooms/lens.svelte.ts';
   import { shot } from '../rooms/shot.svelte.ts';
   import MuseumCard, { type Shown } from './MuseumCard.svelte';
   import RoomChip from './RoomChip.svelte';
-  import { DIP_FADE_MS, NEW_MS, cardDock, chipName, freshFinds, freshIn, freshWings, roomTally, tagsOf, unitOf } from './hud.ts';
+  import { DIP_FADE_MS, NEW_MS, cardDock, chipName, freshFinds, freshIn, freshWings, nameKey, roomTally, tagsOf, unitOf } from './hud.ts';
+  import { bare } from '#lib/world/critterBits.ts';
   import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
-  import type { SaySpeaker } from '#lib/world/say.ts';
   import { url3d } from '../villager3d/manifest.ts';
-  import { person3 } from '../person3d/person3d.ts';
-  import { art, artUrl, villagerArt } from '#lib/art.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
-  import { lookOf as wornOf } from '#lib/store/look.ts';
   import type { WeekView } from '#lib/types.ts';
   import { theme } from '#lib/ui-state/theme.svelte.ts';
   import { cue } from '#lib/sound/cues.ts';
@@ -45,12 +41,10 @@
   import { week } from '#lib/store/week.svelte.ts';
   import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
   import { world as shared } from '#lib/store/world.svelte.ts';
-  import { where } from '#lib/store/where.svelte.ts';
   import { ui } from '#lib/ui-state/ui.svelte.ts';
   import { leaveBy } from '../island/doorOut.ts';
   import { findsView } from '#lib/model/finds.ts';
   import { zukanTotals } from '#lib/model/tally.ts';
-  import type { Intent, Relayed } from '#lib/contract/live-protocol.ts';
   import { now } from '#lib/time/clock.ts';
   import { ENTRANCE, ROOM_IDS, boundsOf, nearRooms, wingOfRoom, type Pt, type RoomId, type Wing } from './plan.ts';
   import { hourOf, onShow, type Specimen } from './species.ts';
@@ -58,7 +52,7 @@
   import { artOnShow, type ArtOnShow } from './art.ts';
   import { CURATOR, curatorLine } from './lines.ts';
   import { benchSeats, seatOf, type MuseumSeat } from './seats.ts';
-  import { createSeating } from '../rooms/seating.ts';
+  import { createSeating, type Seating } from '../rooms/seating.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
   import '#lib/i18n/sheets.ts';
@@ -68,27 +62,41 @@
   import type { Crowd3D } from './crowd3d.ts';
   import type { Curator } from './curator.ts';
   import type { NewTags } from './newTags.ts';
-  import type { Hit, Look, Museum, Who } from './types.ts';
+  import type { Hit, Museum, Who } from './types.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
 
   let { view }: { view: WeekView } = $props();
 
   let canvas = $state<HTMLCanvasElement>();
+  /** The canvas's generation (RoomShell's {#key}): a new one for the engine's second ask (rooms/madeGL.ts). */
+  let canvasGen = $state(0);
+  const gl = { now: () => canvas, renew: () => void (canvasGen += 1) };
   let eng = $state<Museum | null>(null);
   let failed = $state(false);
-  // svelte-ignore state_referenced_locally
-  const me: Who = view.viewer;
-  // svelte-ignore state_referenced_locally
-  const partner: Who = view.viewer === 'G' ? 'A' : view.partner;
-  const others: Who[] = (['A', 'B', 'G'] as const).filter((w) => w !== me);
-  const nameOf = (w: Who) => (w === 'G' ? view.guest.villagerName : view.people[w].villagerName);
-  const sideX = (w: Who) => (w === 'A' ? -8 : w === 'B' ? 8 : 0);
-
-  // ---- the relay: the phone's one socket (the demo's two tabs share a channel; ?relay=&key= a test relay) ----
+  /** At my villager's eyes (docs/design.md "First person"): the phone's choice. Local only. */
+  const fpv = $derived(firstPerson.on);
+  // ---- the screen (rooms/roomScreen.svelte.ts): who's who, my presence (`tent` with `sc: 'm'`), the others (on a
+  //      seat: one villager a seat, the first to sit keeps it; mine gets up if they were there first), the finger ----
   const demo = !!week.demo;
-  const { own, relay, now: relayNow } = roomRelay(demo, me);
-  /** My presence and walks in here: the rooms' `tent` intent, this place's scope. */
-  const send = (i: Intent) => relay?.send(i.kind === 'tent' ? ({ ...i, sc: 'm' } as Intent) : i) ?? false;
+  const rs = createRoomScreen({
+    view: () => view, demo, eng: () => eng, sc: 'm', place: 'M', sayWhere: () => sayWhere(), fpv: () => fpv, tap: (x, y) => tap(x, y),
+    door: (w, side) => [ENTRANCE[0] + side(w), ENTRANCE[1] - 10],
+    // (one not here any more lets go of their seat)
+    off: (w) => seats.gone(w),
+    heard(w, m, e) {
+      const { seat, yields } = seats.heard(w, m), mine = seats.mine();
+      if (yields && mine) {
+        walkTo(mine.from);
+        cue('boop');
+      }
+      const st = seat && seatOf(seat.id, seat.n);
+      if (st) e.sit(w, st.anchor);
+      return !!st;
+    },
+    start: () => (roomSay?.hold(true), talk?.hold(true)),
+    end: () => (roomSay?.hold(false), talk?.hold(false))
+  });
+  const { me, partner, others, nameOf, sideX, own, relay, relayNow, send, lookOf, camera, fingers } = rs;
 
   // ---- what's on show: the ずかん's first finds (everyone's), the tallies for the card ----
   const finds = $derived(week.model ? findsView(week.model.state) : null);
@@ -158,7 +166,7 @@
   let dip = $state<string | null>(null), dipColor = $state('#000');
 
   // ---- the benches (seats.ts): walk up to the nearest free seat, then on; one villager a seat, the first keeps it ----
-  const seats = createSeating<MuseumSeat>(me);
+  const seats: Seating<MuseumSeat> = createSeating<MuseumSeat>(me);
   /** Up off my seat, at its step. */
   function standUp() {
     if (!eng || !seats.stand()) return;
@@ -173,53 +181,6 @@
       sayWhere();
     });
     if (go === 'full') cue('boop');
-  }
-
-  // ---- the others: each here only while they're in the museum (store/where.svelte.ts) ----
-  const theirAt = new Map<Who, Pt>(others.map((w) => [w, [ENTRANCE[0] + sideX(w), ENTRANCE[1] - 10] as Pt]));
-  /** Who draws them (person3d: the look they wear, their villager or their human player; a villager with no model its
-   *  render, as a card). */
-  function lookOf(w: Who): Look {
-    const villager = w === 'G' ? view.guest.villager : view.people[w].villager;
-    const p = person3(w, wornOf(w), villager, ROOM_DIRS);
-    if (p.has3d) return p;
-    const key = villagerArt(p.villager), a = art(key), url = artUrl(key);
-    return a && url ? { ...p, card: { url, aspect: a.w / a.h } } : p;
-  }
-  // a look changed (on leaving すがた, or the partner's phone): the model swapped where it is
-  $effect(() => {
-    for (const w of [me, ...others]) void wornOf(w);
-    untrack(() => {
-      if (!eng) return;
-      if (eng.at(me)) eng.villager(me, lookOf(me));
-      othersShown();
-    });
-  });
-  // (one not here any more lets go of their seat)
-  const othersShown = () => showOthers(eng, others, 'M', lookOf, theirAt, undefined, seats.gone);
-  function heardTent(m: Extract<Relayed, { kind: 'tent' }>) {
-    // someone walked in here: where I am, said to them at once
-    heardRoom(m, (m) => m.sc === 'm', sayWhere);
-    // (heard before the engine is up: drawn from where.tentOf once it is)
-    if (eng) showTent(m);
-  }
-  /** What a `tent` says of someone, shown here (or nowhere, in another place). */
-  function showTent(m: Extract<Relayed, { kind: 'tent' }>) {
-    if (!eng) return;
-    if (m.sc !== 'm') return othersShown();
-    const w = m.who;
-    if (m.to) theirAt.set(w, m.to);
-    othersShown();
-    // on a seat: one villager a seat, the first to sit keeps it (mine gets up if they were there first)
-    const { seat, yields } = seats.heard(w, m), mine = seats.mine();
-    if (yields && mine) {
-      walkTo(mine.from);
-      cue('boop');
-    }
-    const st = seat && seatOf(seat.id, seat.n);
-    if (st) return void eng.sit(w, st.anchor);
-    if (!m.in || !m.to) return;
-    replayWalk(eng, m, relayNow());
   }
 
   // ---- the phrases (rooms/RoomSay): as in the rooms, this place's `sc` ----
@@ -252,18 +213,7 @@
   let curatorSaid: string | undefined;
   /** NH's name tag colour for him (his brown). */
   const CURATOR_TAG = '#A0784A';
-  const curatorSpeaker: SaySpeaker = {
-    get isConnected() {
-      return !!eng && !!curator;
-    },
-    getBoundingClientRect() {
-      const p = curator?.where(CURATOR);
-      if (!eng || !p) return new DOMRect();
-      const [hx, hy] = eng.client(p[0], p[1], p[2]), [, fy] = eng.client(p[0], p[1] * 0.45, p[2]);
-      const tall = Math.max(12, fy - hy), wide = tall * 0.9;
-      return new DOMRect(hx - wide / 2, hy, wide, tall);
-    }
-  };
+  const curatorSpeaker = speakerAt(() => eng, () => curator?.where(CURATOR));
   function curatorTalk() {
     if (!eng || !curator) return;
     cue('host-tap');
@@ -286,8 +236,13 @@
     const him = curator;
     if (!him) return;
     him.talk([...line].length);
-    talk?.say(t('museum.curator'), line, curatorSpeaker, { colour: CURATOR_TAG, ondone: () => him.quiet(), ...o });
+    talk?.say(t('museum.curator'), line, curatorSpeaker, { colour: CURATOR_TAG, ...o, ondone: () => (him.quiet(), (hostHold = false)) });
   }
+  /** The two-finger hint (PanHint) held while his welcome is up: from the room's start till his line closes (any of his
+   *  lines), HOST_HOLD_MS at most (a welcome that never came: him out of view). */
+  let hostHold = $state(true);
+  let hostTimer: ReturnType<typeof setTimeout> | undefined;
+  const HOST_HOLD_MS = 5000;
   /** His welcome, once a visit, untapped: the first frame on the way in with him drawn and on screen (its first line
    *  only, ~2 s, kept off the plaques: where one's eye goes to pick a wing); a tap then has his other lines. */
   let greeted = false;
@@ -344,9 +299,10 @@
   function kanaName(id: string): { ja: string; en: string } | null {
     const s = specimens.find((x) => x.id === id), kind = s ? s.kind : fossils.some((f) => f.id === id) ? 'fossil' : artworks.some((a) => a.id === id) ? 'art' : null;
     if (!kind) return null;
-    const key = `${{ fish: 'critter.name', bug: 'critter.name', sea: 'sea.name', fossil: 'beach.name', art: 'art.name' }[kind]}.${id}`;
+    const key = nameKey(kind, id);
     const ja = (catchJa as Record<string, string>)[key], en = (catchEn as Record<string, string>)[key];
-    return ja && en ? { ja, en: en.replace(/^(an?|the) /, '') } : null;
+    // (the article off as the card has it: critterBits bare)
+    return ja && en ? { ja, en: bare(en) } : null;
   }
   /** The seats players sit on (a visitor stands by one instead). */
   function seatsHeld(): ReadonlySet<string> {
@@ -358,18 +314,7 @@
     }
     return held;
   }
-  const visitorSpeaker = (id: string): SaySpeaker => ({
-    get isConnected() {
-      return !!eng && !!crowd3?.where(id);
-    },
-    getBoundingClientRect() {
-      const p = crowd3?.where(id);
-      if (!eng || !p) return new DOMRect();
-      const [hx, hy] = eng.client(p[0], p[1], p[2]), [, fy] = eng.client(p[0], p[1] * 0.45, p[2]);
-      const tall = Math.max(12, fy - hy), wide = tall * 0.9;
-      return new DOMRect(hx - wide / 2, hy, wide, tall);
-    }
-  });
+  const visitorSpeaker = (id: string) => speakerAt(() => eng, () => crowd3?.where(id));
   /** A tap on a visitor: it stops where it is, turns to my villager with a hop and says its line (nobody walks). */
   function visitorTalk(id: string) {
     if (!eng || !crowd) return;
@@ -393,31 +338,10 @@
     });
   });
 
-  // ---- the finger: a tap walks (or shows a creature's card); a drag turns the camera; two fingers pinch to zoom and pan ----
-  let turned = $state(false);
-  const camera = roomCamera(() => eng, () => fpv, (off) => (turned = off));
-  const fingers = gestures({
-    tap: (x, y) => tap(x, y),
-    start() {
-      eng?.moving(true);
-      roomSay?.hold(true);
-      talk?.hold(true);
-    },
-    ...camera.fingers,
-    end() {
-      eng?.moving(false);
-      roomSay?.hold(false);
-      talk?.hold(false);
-    }
-  });
+  // ---- the finger (rs): a tap walks (or shows a creature's card); a drag turns the camera; two fingers pinch ----
   function onDown(e: PointerEvent) {
     if (roomSay?.closedBy(e)) return;
-    canvas?.setPointerCapture(e.pointerId);
-    fingers.down(e);
-  }
-  function resetView() {
-    eng?.resetView();
-    turned = false;
+    rs.down(e, canvas);
   }
   function tap(cx: number, cy: number) {
     if (!eng) return;
@@ -458,16 +382,8 @@
   // ---- out of the door: on the island just out of the museum's door, on every phone (island/doorOut.ts) ----
   const leave = roomExit(() => (leaveBy('museum', me), send({ kind: 'tent', in: false })));
 
-  $effect(() => eng?.night(nightOf(theme.tod)));
-  /** At my villager's eyes (docs/design.md "First person"): the phone's choice. Local only. */
-  const fpv = $derived(firstPerson.on);
   $effect(() => eng?.firstPerson(fpv));
-  $effect(() => eng?.lens(lens.fov));
   $effect(() => eng?.faceCam(shot.faceCam));
-  $effect(() => {
-    for (const w of others) void where.inTent[w];
-    untrack(() => othersShown());
-  });
   $effect(() => {
     const m = week.model;
     if (m) untrack(() => islandLayout.rows(m.state.layout));
@@ -501,13 +417,10 @@
     if (relay) {
       offs.push(relay.on((m) => {
         if (m.who === me) return;
-        if (m.kind === 'tent') heardTent(m);
+        if (m.kind === 'tent') rs.heardTent(m);
         else if (m.kind === 'say' && m.sc === 'm') roomSay?.say(m.who, m.text);
       }));
-      offs.push(onPresence(relay, others, (_, came) => {
-        if (came) sayWhere();
-        othersShown();
-      }));
+      offs.push(rs.presence());
     }
     // (alive only: a refused context asked again after leaving threw into a room gone)
     const fail = () => void (alive && (failed = true));
@@ -515,7 +428,7 @@
       async ([{ createMuseum }, { walkPath }, { buildCurator }, { crowdOf }, { buildCrowd }, { VISITOR_ROOMS, VISITOR_POINTS }, { buildNewTags }]) => {
         if (!alive || !canvas) return;
         // (no WebGL context to be had: the door opens on the room's stand-in, the tent's way)
-        const e = await startRoom(() => createMuseum(canvas!, { base: staticUrl('room/museum/'), world: staticUrl('room/world3d/') }), () => alive && !!canvas, (e) => {
+        const e = await startRoom((c) => createMuseum(c, { base: staticUrl('room/museum/'), world: staticUrl('room/world3d/') }), gl, () => alive, (e) => {
           walkPathOf = (from, to) => walkPath(e.nav(), from, to);
           e.resize(insets());
           e.night(nightOf(theme.tod));
@@ -549,15 +462,9 @@
         }, fail);
         if (!e) return;
         eng = e;
+        hostTimer = setTimeout(() => (hostHold = false), HOST_HOLD_MS);
         timing.engine(e, () => e.stats().loading);
-        // the others already in here where their last word has them (heard on the island, or before the engine was up;
-        // their phones say it again as mine comes in), and mine said at once (they answer it)
-        for (const w of others) {
-          const m = where.tentOf(w);
-          if (m?.sc === 'm') showTent(m);
-        }
-        othersShown();
-        sayWhere();
+        rs.entered();
         // (once the hall's first frame is drawn: it waits for my villager's model, engine.ts holding)
         void e.ready.then(() => {
           if (!alive) return;
@@ -569,7 +476,9 @@
     );
     return () => {
       alive = false;
+      rs.dispose();
       clearTimeout(wings);
+      clearTimeout(hostTimer);
       music.stop();
       setPlace(null);
       send({ kind: 'tent', in: false });
@@ -681,9 +590,9 @@
   <div class="dip" class:on={!!dip} style:background={dipColor} style:--dip-in="{DIP_FADE_MS}ms" aria-hidden="true" data-museum-dip={dip ? 'on' : 'off'}></div>
 {/snippet}
 
-<RoomShell room="museum" title={t('museum.title')} label={t('museum.room')} failText="はくぶつかんを ひらけませんでした" {failed} mark="data-museum-room" bind:canvas bind:top bind:el={scene}
-  finger={{ down: onDown, move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} back={t('tent.back')} onback={leave}
-  reset={turned && !fpv} onreset={resetView} hint={!!eng && !fpv && !card} onresize={() => eng?.resize(insets())} {under}
+<RoomShell room="museum" label={t('museum.room')} failText={t('tent.museumFailed')} {failed} mark="data-museum-room" gen={canvasGen} bind:canvas bind:top bind:el={scene}
+  finger={{ down: onDown, move: (e) => fingers.move(e), up: (e) => fingers.up(e), cancel: (e) => fingers.cancel(e) }} {camera} onback={leave}
+  reset={rs.turned && !fpv} onreset={rs.resetView} hint={!!eng && !fpv && !card && !hostHold} onresize={() => eng?.resize(insets())} {under}
   style="background: #1d1712" data-museum>
   {#if eng && !fpv}<RoomChip name={chipName(roomId)} found={chipTally?.found} total={chipTally?.total} fresh={freshIn(roomId, fresh)} />{/if}
   {#if card && counts}

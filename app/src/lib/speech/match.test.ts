@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchOf, micMiss, takeMiss, trimSilence, wav16k, wordsOf } from './match.ts';
+import { alignWords, matchOf, micMiss, takeMiss, trimSilence, wav16k, wordsOf } from './match.ts';
 
 describe('speech test: the take and the match', () => {
   it('a WAV the relay takes: RIFF/WAVE, 16 kHz mono 16-bit, capped at 10 s', () => {
@@ -21,6 +21,22 @@ describe('speech test: the take and the match', () => {
     expect(m.words.filter((w) => !w.ok).map((w) => w.w)).toEqual(['train']);
     expect(matchOf('Good morning.', '').score).toBe(0);
     expect(matchOf('Good morning.', 'good morning good morning good morning').score).toBe(0);
+  });
+  it('the edit distance, of letters too (a misheard word, 英語すごろく): a change counts 1, or 2 with only drops and adds', () => {
+    const dist = (a: string, b: string, lcs?: boolean) => alignWords(a.split(''), b.split(''), { lcs }).dist;
+    expect([dist('boring', 'bowling'), dist('cat', 'cat'), dist('', 'abc'), dist('kitten', 'sitting')]).toEqual([2, 0, 3, 3]);
+    expect(dist('kitten', 'sitting', true)).toBe(5);
+    expect(alignWords(['x', 'b'], ['b', 'y'])).toEqual({ keepA: [false, false], keepB: [false, false], dist: 2 });
+    expect(alignWords(['x', 'b'], ['b', 'y'], { lcs: true })).toEqual({ keepA: [false, true], keepB: [true, false], dist: 2 });
+  });
+  it('which asked words a tie marks heard: the later of a repeat, a swap marks neither, a skip only the skipped', () => {
+    const ok = (asked: string, heard: string) => matchOf(asked, heard).words.map((w) => w.ok);
+    expect(ok('the the', 'the')).toEqual([false, true]);
+    expect(ok('go home', 'home go')).toEqual([false, false]);
+    expect(ok('I want to go', 'I go')).toEqual([true, false, false, true]);
+    expect(ok('a b a', 'b a b')).toEqual([true, true, false]);
+    expect(matchOf('a b a', 'b a b').score).toBeCloseTo(1 / 3);
+    expect(matchOf('I want to go home', 'want go home now').score).toBe(0.4);
   });
   it("getUserMedia's errors in the test's words; WebKit's audio-session refusal its own", () => {
     expect(['NotAllowedError', 'NotFoundError', 'OverconstrainedError', 'NotReadableError', 'AbortError', 'InvalidStateError', 'SecurityError', 'TypeError', 'Weird', undefined].map(micMiss))

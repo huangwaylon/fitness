@@ -1,10 +1,7 @@
 <script lang="ts">
-  // ツール (docs/english.md "The page"): the lesson bar's ツール icon opens it. 字幕 オフ / 英語 / 日本語 (the lesson's, as the
-  // chip), 字幕の大きさ 小 / 中 / 大 / 特大 (this phone's, 大 by default: YouTube's captions fontSize), 再生速度 1× / 0.75×
-  // (when the frame offers it) and, for a clip with scenes, the 場面のあらすじ switch (this phone's); then the ways into the
-  // clip's words: 場面のあらすじ's list, セリフ (a bank with lines only) and この動画のセリフと解説 (it shows the answers, and
-  // says so); then ⚑ この動画を報告 and the credit. Each setting applies at once, the clip playing on; a row closes the
-  // sheet and opens its own.
+  // ツール (docs/english.md "The page"), the lesson bar's sheet: 字幕, 字幕の大きさ, 再生速度, 場面のあらすじ, then the ways
+  // into the clip's words (場面のあらすじ's list, セリフ, この動画のセリフと解説), ⚑ and the credit. A setting applies at once,
+  // the clip playing on; a row closes the sheet and opens its own.
   import Sheet from '#lib/components/ui/Sheet.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Segmented from '#lib/components/ui/Segmented.svelte';
@@ -54,17 +51,17 @@
     {/if}
     <div class="prows">
       {#if scenes}
-        <button type="button" class="prow" data-sfx="open" data-en-tools-scenes onclick={() => go('scenes')}><span class="prl">{s('scenesTitle')}<small>{s('scenesAll')}</small></span><Icon name="chevron-right" size={18} /></button>
+        <button type="button" class="prow" data-sfx="open" data-en-tools-scenes onclick={() => go('scenes')}><span class="prl">{s('scenesTitle')}<small>{s('scenesAll')}</small></span><span class="chev" aria-hidden="true"></span></button>
       {/if}
       {#if lines}
-        <button type="button" class="prow" data-sfx="open" data-en-transcript-open onclick={() => go('lines')}><span class="prl">{s('transcriptAll')}</span><Icon name="chevron-right" size={18} /></button>
+        <button type="button" class="prow" data-sfx="open" data-en-transcript-open onclick={() => go('lines')}><span class="prl">{s('transcriptAll')}</span><span class="chev" aria-hidden="true"></span></button>
       {/if}
       <button type="button" class="prow" data-sfx="open" data-en-phrases-open onclick={() => go('phrases')}>
-        <span class="prl">{s('phrases')}<small>{s('phrasesSpoil')}</small></span><Icon name="chevron-right" size={18} />
+        <span class="prl">{s('phrases')}<small>{s('phrasesSpoil')}</small></span><span class="chev" aria-hidden="true"></span>
       </button>
     </div>
     <button type="button" class="prow" data-sfx="open" data-en-flag="clip" onclick={() => go('flag')}>
-      <span class="prl fl"><Icon name="flag" size={16} />{s('flagClipRow')}</span><Icon name="chevron-right" size={18} />
+      <span class="prl fl"><Icon name="flag" size={16} />{s('flagClipRow')}</span><span class="chev" aria-hidden="true"></span>
     </button>
     <p class="credit">{s('credit', { credit })}</p>
   </div>
@@ -74,8 +71,6 @@
   .tools { display: grid; gap: 8px; padding-bottom: calc(var(--safe-bottom) + 8px); }
   .sec-label { margin: 4px 4px 0; }
   .tools > .prow, .prows { margin-top: 10px; }
-  .prow :global(svg) { flex: none; color: var(--text-soft); }
   .fl { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }
-  .fl :global(svg) { color: inherit; }
   .credit { margin: 6px 4px 0; font-size: var(--fs-s); color: var(--text-soft); }
 </style>

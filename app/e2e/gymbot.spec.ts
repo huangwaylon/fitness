@@ -1,4 +1,4 @@
-// ボット's ジム tab (docs/bots.md): a member's ボット sheet, on ジム (the tab last shown): the gym bot's GET
+// ボット's ジム tab (docs/bots.md): a member's ボット sheet, on ジム (the session's first): the gym bot's GET
 // /status (lib/gym/status.ts, mocked here): its head (the dot inline, ⋯; the dot opens Jobs on the Gym bot row: the
 // word, the sentence, the strip, 24 cells a check interval: tap or ← → names one, 前回 ringed, idle alarms low; the
 // counts, the open slots and Next on one row; the facts), the calendar from the members-only GET /gym/config (with the phone's key:
@@ -10,7 +10,7 @@
 // nothing (⋯'s rows, 選択 and the day's editor aria-disabled, bots.viewOnly). Phones paired with a record of
 // their own (e2e/record.ts); the payloads' rules (tones, cells, lines, a garbled answer) are status.test.ts's and
 // config.test.ts's.
-import { expect, test, type BrowserContext, type Page, type Route } from './fixtures.ts';
+import { expect, howOf, test, type BrowserContext, type Page, type Route } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { newRecord } from './record.ts';
@@ -58,8 +58,6 @@ async function phone(page: Page, context: BrowserContext, who: 'A' | 'G', answer
       body: status === 200 ? JSON.stringify(payload(rec.now())) : '{"error":"boom"}'
     });
   });
-  // (ジム the tab last shown on this phone)
-  await context.addInitScript(() => sessionStorage.setItem('island.botsTab', 'gym'));
   await page.goto('');
   await islandUp(page);
   await fromMenu(page, 'bots');
@@ -248,7 +246,7 @@ test('the phone’s key reads 現在の設定; a failed read has its own もう�
 });
 
 test('offline after a first load: the last status and settings, one quiet note (no error rows), the dot dimmed; back online it reads again; after a reload too', async ({ page, context }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   const { calls, sheet } = await phone(page, context, 'A');
   const gym = sheet.locator('[data-gym-page]');
   const note = gym.locator('[data-gym-error]');

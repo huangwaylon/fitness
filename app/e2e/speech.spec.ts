@@ -1,23 +1,27 @@
 // The speech test (docs/speech-test.md): reached from English Study's ⚙, its sentences stepped through to 自由に話す
-// and round, ‹ back to English Study's home (the demo has no key: 録音 off with its note). Paired, with
+// and round, ‹ back to English Study's tab it came from (the demo has no key: 録音 off with its note). Paired, with
 // the island's sound on (its audio session 'ambient', which WebKit refuses the mic under) and the mic stood in
 // (e2e/mic.ts): a take recorded, sent as a 16 kHz WAV and shown; a refusal says why. The logic tier.
 import { expect, test, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
-import { RELAY } from './relay.ts';
-import { heldFor, liveTracks, micAsks, standInMic } from './mic.ts';
+import { heldFor, liveTracks, micAsks, speechRelay, standInMic } from './mic.ts';
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
 
-test('the speech test from English Study’s ⚙: 音声認識テスト opens it, its sentences, ‹ back to English Study’s home', async ({ page }) => {
+test('the speech test from English Study’s ⚙: 音声認識テスト opens it, its sentences, 「‹ 英語」 back to English Study’s ⚙ on the tab it came from (history as it was)', async ({ page }) => {
   await page.goto('?demo');
   await islandUp(page);
   await fromMenu(page, 'english', 'tap');
+  // (from すごろく's tab, where its speaking step sends one: back on it after)
+  await page.locator('dialog[open] [data-en-tab="game"]').tap();
+  const was = await page.evaluate(() => history.length);
   await page.locator('dialog[open] [data-en-gear]').tap();
   await page.locator('dialog[open] [data-en-speech]').tap();
   const sp = page.locator('[data-speech]');
   await expect(sp).toBeVisible();
+  // a page's way back: the labelled pill, no ✕
+  await expect(sp.locator('.navbar [data-nav-close], .navbar [data-nav-back]')).toHaveCount(0);
   await expect(page).toHaveURL(/\/speech\?demo=?&from=en$/);
   await expect(sp.locator('[data-speech-at]')).toHaveAttribute('data-speech-at', '0');
   await expect(sp.locator('[data-speech-mic]')).toHaveAttribute('aria-disabled', 'true');
@@ -25,9 +29,14 @@ test('the speech test from English Study’s ⚙: 音声認識テスト opens it
   await expect(sp.locator('[data-speech-at]')).toHaveAttribute('data-speech-at', 'free');
   await sp.getByRole('button', { name: '次の文' }).tap();
   await expect(sp.locator('[data-speech-at]')).toHaveAttribute('data-speech-at', '0');
-  await sp.getByRole('button', { name: '戻る' }).tap();
-  await expect(page.locator('dialog[open] [data-english] [data-en-home]')).toBeVisible();
+  await sp.getByRole('button', { name: '英語に戻る' }).tap();
+  await expect(page.locator('dialog[open] [data-english] [data-en-settings]')).toBeVisible();
   expect(new URL(page.url()).searchParams.has('from')).toBe(false);
+  // (history.back(): no stray entry; its ‹ back to すごろく's menu, the tab it was opened on)
+  expect(await page.evaluate(() => history.length)).toBe(was + 1);
+  await page.locator('dialog[open] [data-en-settings] [data-nav-back]').tap();
+  await expect(page.locator('dialog[open] [data-english] [data-sugoroku]')).toBeVisible();
+  await expect(page.locator('dialog[open] [data-en-tab="game"]')).toHaveAttribute('aria-selected', 'true');
 });
 
 /** A paired phone with 効果音 on, on /speech, its /stt answering `text` (the first `drop` uploads never reaching it);
@@ -39,17 +48,11 @@ async function paired(page: Page, o: { refuse?: string; drop?: number; viaMenu?:
   });
   await standInMic(page, o);
   const sent: Buffer[] = [];
-  const json = { contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' } };
-  await page.routeWebSocket(/\/room/, () => {});
-  await page.route(`${RELAY}/**`, (r) => r.fulfill({ ...json, status: 200, body: '{"ok":true}' }));
+  // (the page's warm-up as it opens: when, in uploads)
   const warm: number[] = [];
-  await page.route(`${RELAY}/stt`, (r) => {
-    const body = r.request().postDataBuffer();
-    // (the page's warm-up as it opens, an empty body: lib/speech/stt.ts warmStt)
-    if (!body?.length) return (warm.push(sent.length), r.fulfill({ status: 204, headers: json.headers }));
-    sent.push(body);
-    if (sent.length <= (o.drop ?? 0)) return r.abort('failed');
-    return r.fulfill({ ...json, status: 200, body: JSON.stringify({ ok: true, text: 'Good morning!', aiMs: 300 }) });
+  await speechRelay(page, {
+    warm: () => warm.push(sent.length),
+    stt: (wav) => (sent.push(wav), sent.length <= (o.drop ?? 0) ? undefined : { text: 'Good morning!', aiMs: 300 })
   });
   if (o.viaMenu) {
     // (in the page, from English Study's ⚙: the browser's back then stays in this document)

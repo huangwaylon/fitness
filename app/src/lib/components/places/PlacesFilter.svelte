@@ -1,6 +1,6 @@
 <script lang="ts">
   // 保存した場所's 絞り込み (docs/places.md "Search"): the ⇅ chip's paper sheet, live (each pick changes the chips and
-  // the list behind it at once; 「412件を表示」 closes it). 並び順; 営業 (指定なし · 営業中 · 今日営業 · 日時を指定: a
+  // the list behind it at once: navNoDraft, nothing a close throws away; 「412件を表示」 closes it). 並び順; 営業 (指定なし · 営業中 · 今日営業 · 日時を指定: a
   // day, 今日 or 日〜土, and an hour or 終日); 評価, 距離, 保存日 (one each, 指定なし first; a typed value not on the
   // list shown picked beside them); メモあり; ジャンル
   // (the tops with counts, a picked one's subs under it). Each section replaces its own kind of chip; the chips stay the
@@ -13,7 +13,7 @@
   import { SF, SORT_LABEL, weekday } from '#lib/places/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { formatNum } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   interface Props {
     open: boolean;
@@ -91,7 +91,8 @@
   </section>
 {/snippet}
 
-<Sheet bind:open name="places-filter" title={pick(SF.title, L)}>
+<Sheet bind:open name="places-filter" title={pick(SF.title, L)}
+  verb={{ label: pick(SF.show, L).replace('{n}', formatNum(total)), hook: 'places-filter-show', sfx: 'tick', onclick: () => (open = false) }}>
   <div class="pf" data-places-filter>
     <section>
       <h3>{pick(SF.sort, L)}</h3>
@@ -141,9 +142,6 @@
       </section>
     {/if}
   </div>
-  {#snippet footer()}
-    <button type="button" class="btn" data-places-filter-show data-sfx="tick" onclick={() => (open = false)}>{pick(SF.show, L).replace('{n}', formatNum(total))}</button>
-  {/snippet}
 </Sheet>
 
 <style>

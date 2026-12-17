@@ -9,13 +9,13 @@ import {
   after, ARCHIVE_KEEP, assetName, backoff, due, encrypt, gzip, NO_STATE, openDump, retention, retryAt, RETRY_MAX_MS, RETRY_MIN_MS,
   botAsset, botCount, botDay, runArchive, runBots, slotOf, upload, type ArchiveIO, type ArchiveState, type BotsIO, type GitHub
 } from '../src/archive.ts';
-import { StoreCore } from '../src/store.ts';
 import { LogCore } from '../src/log.ts';
+import { dumpVia } from '../scripts/record/io.ts';
 import { memSql } from './sqlite.ts';
 import { idOf, jpeg } from './imgfix.ts';
 import { fakeGitHub, TOKEN } from './github.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64), KEY_B = 'b'.repeat(64), KEY_C = 'c'.repeat(64);
 const H = 3_600_000;
 /** 03:00 Tokyo on 2026-11-11 (18:00 UTC the 10th) */
 const T3 = Date.parse('2026-11-10T18:00:00Z');
@@ -83,7 +83,7 @@ describe('the dump', () => {
   it('is byte for byte what record.ts dump writes from the admin dump pages, and the record writes nothing', async () => {
     const db = memSql();
     let now = Date.parse('2026-11-01T00:00:00Z');
-    const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+    const store = storeOf(db, () => now);
     const metrics: unknown[][] = [], events: unknown[][] = [];
     for (let i = 0; i < 40; i++) {
       const at = new Date(now + i * 60_000).toISOString(), date = `2026-10-${String(10 + (i % 20)).padStart(2, '0')}`;
@@ -95,49 +95,41 @@ describe('the dump', () => {
     // (25 pictures: more than one page of imgdump's and of the text's)
     for (let i = 0; i < 25; i++) {
       const b = jpeg({ seed: i, pad: 50 });
-      await store.imgPut('A', await idOf(b), b);
+      await store.imgPut('food', 'A', await idOf(b), b);
     }
     now += H;
     // (a money row and a check: the dump carries the log's digest head, record.ts too)
     store.handle({ key: KEY_A, action: 'event', id: 'f1', type: 'fin_e', data: { id: 'e1', k: 'x', d: '2026-11-01', amt: 1000, payer: 'A', ps: 5000, desc: '', cat: '' } }, 0);
     const head = store.fin.check().head;
-    // record.ts dump(): the pages put together, then the pictures' pages
-    const rows = { metrics: [] as unknown[], events: [] as unknown[], uploads: [] as unknown[], held: [] as unknown[], share: [] as unknown[], share_visit: [] as unknown[], places: [] as unknown[], img: [] as unknown[], ledger: [] as unknown[], ledger_log: [] as unknown[], fin_log: [] as unknown[] };
-    let after: unknown, rev: unknown, finHead: unknown = null;
-    do {
-      const r = { rev: store.rev(), ...store.dumpPage({ limit: 7, ...(after ? { after } : {}) }) } as unknown as { rev: string; next?: string; rows: typeof rows; finHead?: unknown };
-      rev = r.rev;
-      if (!after) finHead = r.finHead ?? null;
-      for (const k of ['metrics', 'events', 'uploads', 'held', 'share', 'share_visit', 'places', 'ledger', 'ledger_log', 'fin_log'] as const) rows[k].push(...(r.rows[k] ?? []));
-      after = r.next;
-    } while (after);
-    do {
-      const r = store.imgDump(after ? { after } : {}) as { next?: string; img: unknown[] };
-      rows.img.push(...r.img);
-      after = r.next;
-    } while (after);
+    // record.ts dump (scripts/record/io.ts dumpVia): the pages put together, then the pictures' pages
+    const call = async (o: object) => {
+      const q = o as Record<string, unknown>;
+      return JSON.parse(JSON.stringify(q.op === 'dump' ? { rev: store.rev(), ...store.dumper.dumpPage(q) } : store.imgDump(q))) as Record<string, unknown>;
+    };
+    const d = (await dumpVia(call, () => {}, 7)) as { rev: string; finHead?: unknown; rows: Record<string, unknown[]> };
+    const { rows, rev } = d, finHead = d.finHead ?? null;
     expect(rows.img).toHaveLength(25);
     expect(finHead).toEqual({ seq: 1, h: head.h });
     expect(head.h).toMatch(/^[0-9a-f]{8}$/);
     const tool = `${JSON.stringify({ ok: true, rev, ...(finHead ? { finHead } : {}), rows })}\n`;
     const before = db.db.prepare('SELECT total_changes() AS n').get() as { n: number };
-    for (const page of [1, 3, 2000]) expect([...store.dumpText(page)].join('')).toBe(tool);
+    for (const page of [1, 3, 2000]) expect([...store.dumper.dumpText(page)].join('')).toBe(tool);
     expect(tool).toContain('"uploads":[["');
     expect((db.db.prepare('SELECT total_changes() AS n').get() as { n: number }).n).toBe(before.n);
   });
   it('a row written between its pages is in it once or not at all; a new epoch under it throws', () => {
     const db = memSql();
     let now = Date.parse('2026-11-01T00:00:00Z');
-    const store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+    const store = storeOf(db, () => now);
     const metrics = Array.from({ length: 10 }, (_, i) => [new Date(now + i * 1000).toISOString(), 'A', `2026-10-${10 + i}`, 'steps', i]);
     store.load({ rows: { metrics, events: [] } });
     now += H;
-    const it = store.dumpText(4);
+    const it = store.dumper.dumpText(4);
     const head = [it.next().value, it.next().value];
     store.load({ rows: { metrics: [[new Date(now).toISOString(), 'B', '2026-10-31', 'steps', 99]], events: [] } });
     const d = JSON.parse(head.join('') + [...it].join('')) as { rows: { metrics: unknown[][] } };
     expect(d.rows.metrics.map((r) => r[4])).toEqual([...metrics.map((r) => r[4]), 99]);
-    const it2 = store.dumpText(4);
+    const it2 = store.dumper.dumpText(4);
     it2.next();
     store.bumpRev();
     expect(() => [...it2]).toThrow(expect.objectContaining({ name: 'epoch' }));
@@ -214,7 +206,7 @@ describe('a run', () => {
   let recipient: string;
   let id: string;
   const io = (o: Partial<ArchiveIO> = {}): ArchiveIO => ({
-    dump: () => ({ pieces: ['{"ok":true,"rev":"e1","rows":{"metrics":[[1]],', '"events":[[2]],"uploads":[],"held":[]}}\n'], metrics: 1, events: 1 }),
+    dump: () => ({ pieces: ['{"ok":true,"rev":"e1","rows":{"metrics":[[1]],', '"events":[[2]],"uploads":[],"held":[]}}\n'], empty: false, rows: { metrics: 1, events: 1 } }),
     gh: { fetch: f.fetch, token: TOKEN, repo: 'o/r', tag: 'dumps' }, recipient, now: () => (t += 5), ...o
   });
   beforeEach(async () => {
@@ -233,7 +225,7 @@ describe('a run', () => {
   });
   it('without a token: no_token, no call; an empty record: nothing uploaded; GitHub refusing: its step and status only', async () => {
     expect(await runArchive(io({ gh: { fetch: f.fetch, repo: 'o/r', tag: 'dumps' } }))).toMatchObject({ ok: false, st: 'no_token' });
-    expect(await runArchive(io({ dump: () => ({ pieces: [], metrics: 0, events: 3 }) }))).toMatchObject({ ok: false, st: 'empty' });
+    expect(await runArchive(io({ dump: () => ({ pieces: [], empty: true, rows: { metrics: 0, events: 3 } }) }))).toMatchObject({ ok: false, st: 'empty' });
     expect(f.calls).toEqual([]);
     const bad = fakeGitHub({ fail: { method: 'POST', status: 403 } });
     const r = await runArchive(io({ gh: { fetch: bad.fetch, token: TOKEN, repo: 'o/r', tag: 'dumps' } }));
@@ -279,7 +271,7 @@ describe('the log’s backupH', () => {
     expect(log.stats()).toMatchObject({ backupH: 2, backupSt: 'ok' });
     expect(db.sql.exec<{ v: string }>("SELECT v FROM meta WHERE k = 'backup'").toArray()).toHaveLength(1);
     // a day of other rows: the newest backup isn't looked for among them
-    for (let i = 0; i < 50; i++) log.add([{ e: 'room.close', l: 1, d: { code: 1000 } }]);
+    for (let i = 0; i < 50; i++) log.add([{ e: 'room.close', l: 1, d: { code: 1006 } }]);
     log.add([{ e: 'cron.backup', l: 2, d: { ok: false, st: 'no_token' } }]);
     expect(log.stats()).toMatchObject({ backupH: 2, backupSt: 'no_token' });
     // the good one older than the log keeps: none
@@ -346,8 +338,8 @@ describe('the bots’ state', () => {
   });
   it('the day before’s counts from each bot’s X-Bot-Day header, on the line (2026-11-24); another day’s or junk: none', async () => {
     const day = (bot: string, x: unknown) => () => Promise.resolve(new Response(JSON.stringify(bot === 'its' ? ITS : GYM), { headers: { 'X-Bot-Day': JSON.stringify(x) } }));
-    const r = await runBots(io({ bots: { its: day('its', { d: '2026-11-10', rep: 120, runErr: 2, disp: 1, dispFail: 0, inc: 1, alert: 0, push: 3, pushFail: 1 }), gym: day('gym', { d: '2026-11-10', checks: 96, fail: 1, down: 0, push: 2, pushFail: 0, acts: 4, other: 9 }) } }));
-    expect(r).toMatchObject({ its: 'ok', gym: 'ok', itsRep: 120, itsRunErr: 2, itsDisp: 1, itsDispFail: 0, itsInc: 1, itsAlert: 0, itsPush: 3, itsPushFail: 1, gymChecks: 96, gymFail: 1, gymDown: 0, gymPush: 2, gymPushFail: 0, gymActs: 4 });
+    const r = await runBots(io({ bots: { its: day('its', { d: '2026-11-10', rep: 120, runErr: 2, disp: 1, dispFail: 0, inc: 1, alert: 0, push: 3, pushFail: 1 }), gym: day('gym', { d: '2026-11-10', checks: 96, fail: 1, down: 0, push: 2, pushFail: 0, acts: 4, views: 6, pageViews: 2, other: 9 }) } }));
+    expect(r).toMatchObject({ its: 'ok', gym: 'ok', itsRep: 120, itsRunErr: 2, itsDisp: 1, itsDispFail: 0, itsInc: 1, itsAlert: 0, itsPush: 3, itsPushFail: 1, gymChecks: 96, gymFail: 1, gymDown: 0, gymPush: 2, gymPushFail: 0, gymActs: 4, gymViews: 6, gymPageViews: 2 });
     expect(r).not.toHaveProperty('other');
     expect(botDay('gym', JSON.stringify({ d: '2026-11-09', checks: 1 }), '2026-11-10')).toEqual({});
     expect(botDay('gym', '{', '2026-11-10')).toEqual({});
@@ -356,6 +348,6 @@ describe('the bots’ state', () => {
   });
   it('what counts as each one’s state', () => {
     expect([botCount('its', ITS), botCount('its', { settings: {}, bookings: [] }), botCount('its', null)]).toEqual([2, null, null]);
-    expect([botCount('gym', GYM), botCount('gym', { version: '3' }), botCount('gym', [])]).toEqual([3, null, null]);
+    expect([botCount('gym', GYM), botCount('gym', { version: 4, away: null }), botCount('gym', { version: 5, gyms: {} }), botCount('gym', { version: '3' }), botCount('gym', [])]).toEqual([3, 4, 5, null, null]);
   });
 });

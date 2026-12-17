@@ -1,13 +1,5 @@
 // A play's questions, drawn from the clip's bank (docs/english.md "Content", question-framework §3.3), pure and seeded:
-// the same draw comes back on a resume or the other phone. 6 items under 90 s, 7 under 180 s, else 8: a gist (a set-up
-// one, not one giving the ending away), then the best set of the rest (a bounded search): unseen items before
-// any repeat, then the group quotas (form-heavy for an A2 learner; play 2 and later trade a form item for an
-// interpretive one), then a context item (`ctx`), then spread over the clip (most of its parts, no two on much the
-// same lines), new points first, a B1 opening; then an easy opening (a B1 listening item, detail, number or who, among the first three
-// lines; else never a dictation) and the rest in clip order, the gist too (the A2 learners, 11-16..22, got half the gists and a third of the
-// pragma items played first, 85 % of the detail and every number item). One gist a play (a second only to fill a small bank).
-// At most one C1 a play. The native tier (C2) only with `harder` (⚙ 難しめ): then ≤ 1 a play, wanted while one
-// is unseen. Never two items on one point, nor one that gives another away (`reveals`); ≤ 1 dictation, humor, predict, pragma.
+// the same draw comes back on a resume or the other phone. The rules: draw()'s doc; the numbers: draw.test.ts.
 import type { EventRow } from '#lib/contract/api.ts';
 import { listenOf } from '#lib/contract/listen.ts';
 import { seeded, shuffle } from '#lib/random.ts';
@@ -20,7 +12,7 @@ export const GROUP_OF: Record<Skill, Group> = {
   gist: 'G', detail: 'L', number: 'L', who: 'L', infer: 'I', attitude: 'I', pragma: 'I', humor: 'I', predict: 'I', marker: 'F', phrase: 'F', sound: 'F', dict: 'F'
 };
 
-/** Skills a play takes at most one of: a pragma item too (the A2 learners got a third of them first time, 11-16..22). */
+/** Skills a play takes at most one of: a pragma item too (the A2 learners got a third of them first time). */
 const ONE = new Set<Skill>(['dict', 'humor', 'predict', 'pragma']);
 
 /** An item's past: the play it was last seen in (1-based) and whether it was right first then. */
@@ -58,7 +50,13 @@ function clash(a: Question, b: Question): boolean {
 
 /**
  * The questions of play `play` (1-based) of `clip`, given what was seen before (`seen`), drawn with `seed`. Fewer
- * than the size only when the bank has fewer that fit together.
+ * than the size only when the bank has fewer that fit together. A gist (a set-up one, not one giving the ending away; a
+ * second only to fill a small bank), then the best set of the rest (a bounded search): unseen items before any repeat,
+ * the group quotas (form-heavy for an A2 learner; play 2 and later trade a form item for an interpretive one), a
+ * context item (`ctx`), spread over the clip (no two on much the same lines), new points first. Played in clip order
+ * after an easy opening (a B1 listening item among the first three, else never a dictation: the A2 learners got half
+ * the gists right first time, 85 % of the detail and every number item). ≤ 1 C1; the native tier (C2) only with
+ * `harder` (then ≤ 1, wanted while one is unseen). Never two items on one point, nor one giving another away.
  */
 export function draw(clip: Clip, seen: History, play: number, seed: string, opts: { harder?: boolean } = {}): Question[] {
   const all = clip.questions.filter((q) => !q.retired);

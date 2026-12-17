@@ -1,23 +1,20 @@
 <script lang="ts">
-  // これまでの記録 (docs/english.md "Progress"), a level from home's これまでの記録 row and 今週's これまで N本 ›: the counts (clips, days, time; never a
-  // rate), then my plays by month, the latest first, 20 at a time: each its day and time, the clip, 「k回目」 on a replay,
-  // 「もう一度聞きたい場面 n」 when it has any, 途中まで quietly. Mine only (the guest's own: progress.ts playsOf). A play opens
-  // its page (HistoryPlay); a clip gone from the library is listed, not linked. The rows shown and the scroll are kept
-  // by the sheet while a page is open.
-  import { onMount } from 'svelte';
+  // これまでの記録 (docs/english.md "Progress"), a level from home's row and 今週's これまで N本 ›: the counts (never a rate),
+  // then my plays by month, the latest first, 20 at a time; a play opens its page (HistoryPlay). Mine only. The rows
+  // shown are kept by the sheet while a page is open.
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
-  import Icon from '#lib/components/ui/Icon.svelte';
   import Thumb from './Thumb.svelte';
   import { week } from '#lib/store/week.svelte.ts';
-  import { formatDate, monthLabel } from '#lib/i18n/format.ts';
+  import { formatDate } from '#lib/i18n/format.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
   import { metaById } from '../data.ts';
   import { missesOf, playsOf, studyOf, type Play } from '../progress.ts';
   import { s } from '../i18n.ts';
   import type { Who } from '#lib/types.ts';
 
   const PAGE = 20;
-  let { count = $bindable(PAGE), scroll = $bindable(0), onopen, onback, onclose }: { count?: number; scroll?: number; onopen: (key: string) => void; onback: () => void; onclose: () => void } = $props();
+  let { count = $bindable(PAGE), onopen, onback, onclose, backTo, closes }: { count?: number; onopen: (key: string) => void; onback: () => void; onclose: () => void; backTo?: string; closes?: string } = $props();
 
   const me = $derived<Who>(week.model?.me ?? 'A');
   const rows = $derived(week.model?.state.listen ?? []);
@@ -39,13 +36,11 @@
     return m >= 60 ? s('histTime', { h: Math.floor(m / 60), m: m % 60 }) : s('histTimeMin', { m: Math.max(1, m) });
   });
 
-  let body: HTMLElement | undefined = $state();
-  onMount(() => body?.scrollTo({ top: scroll }));
 </script>
 
 <section class="screen" data-en-history>
-  <div class="top"><NavBar pad title={s('history')} {onback} {onclose} /></div>
-  <div class="body sheet-scroll" bind:this={body} onscroll={() => (scroll = body?.scrollTop ?? 0)}>
+  <div class="top"><NavBar pad title={s('history')} {onback} {backTo} {onclose} {closes} /></div>
+  <div class="body sheet-scroll">
     {#if plays.length}
       <p class="sum card pad" data-en-hist-sum>
         <b>{s('clips', { n: study.clips.size })}</b><span aria-hidden="true"> · </span><b>{s('histDays', { n: study.days.size })}</b>
@@ -69,7 +64,7 @@
             {/snippet}
             {#if c}
               <button type="button" class="row play" data-sfx="page" data-en-play={p.key} data-en-play-clip={p.u} onclick={() => onopen(p.key)}>
-                {@render inner()}<Icon name="chevron-right" size={18} stroke={2.6} />
+                {@render inner()}<span class="chev" aria-hidden="true"></span>
               </button>
             {:else}
               <div class="row play gone" data-en-play={p.key} data-en-play-clip={p.u}>{@render inner()}</div>
@@ -100,6 +95,5 @@
   .gone .name { font-weight: 400; color: var(--text-soft); }
   .sub { font-size: var(--fs-s); color: var(--text-soft); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .tags { display: flex; gap: 8px; }
-  .play :global(svg) { flex: none; color: var(--text-soft); }
   .more { width: 100%; justify-content: center; font-weight: 700; color: var(--text-soft); }
 </style>

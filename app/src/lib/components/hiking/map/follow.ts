@@ -1,7 +1,7 @@
 // The location button's camera modes (docs/hiking.md "In-hike map"), pure: one disc, a loop off → 追従 (follow: the
 // dot kept centred) → off. `free`: the dot shown but the camera let go (a pan drops follow, as Google Maps does; the
 // disc hollow). In hike mode the position is needed, so the loop never goes off: a tap re-centres (追従 again). The
-// compass never turns the map: it only draws the cone (decided 2026-11-22).
+// compass never turns the map: it only draws the cone.
 export type Cam = 'off' | 'free' | 'follow';
 
 /** The disc tapped. */

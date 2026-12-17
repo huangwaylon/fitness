@@ -3,14 +3,11 @@
 // sheet's cell (the whole 384 px file; cells.ts draws it), for every row, the amount, FoodPhoto and a recipe's plate. A
 // deleted food or picture is gone from here, so its rows fall back to the tile. The photo cache (service worker:
 // OWN_PHOTO_CACHE) is pruned to what a live food names. A photo just made (FoodCustom's) is drawn from its bytes at once
-// and waits in OWN_PHOTO_PENDING (offline too: the service worker serves it) till `POST /img` takes it (drainPhotos: at
-// its ほぞん, as ごはん opens, back online), then moves to the cache.
-import { relayUrl } from '#lib/sync/transport.ts';
-import { getKey } from '#lib/sync/storage.ts';
-import { count } from '#lib/sync/log.ts';
-import { keyed } from '#lib/keyed.ts';
+// and waits in OWN_PHOTO_PENDING (offline too: the service worker serves it) till `POST /img` takes it (sync/picQueue.ts;
+// drainPhotos: at its 保存, as ごはん opens, back online), then moves to the cache.
+import { picQueue } from '#lib/sync/picQueue.ts';
 import { primeCell } from '#lib/food/cells.ts';
-import { OWN_PHOTO_CACHE, OWN_PHOTO_PENDING } from '../../../service-worker/caches.ts';
+import { OWN_PHOTO_CACHE, OWN_PHOTO_PENDING } from '../../../service-worker/paths.ts';
 import { ownPics, type FoodImg } from '#lib/food/images.ts';
 
 /** The pictures' size (the relay takes only this: relay/src/img.ts). */
@@ -19,16 +16,22 @@ export const OWN_PX = 384;
 type Pic = { img: string; ig: boolean };
 let pics = $state.raw(new Map<string, Pic>());
 
+const queue = picQueue({
+  cache: OWN_PHOTO_PENDING, route: '/img', fail: 'act:food.photo.fail.upload', answerMs: 20_000,
+  taken: (url, b) => caches.open(OWN_PHOTO_CACHE).then((c) => c.put(url, new Response(b, { headers: { 'content-type': b.type } })))
+});
 /** A picture's URL (the relay's), '' in a build with no relay. */
-const ownPicUrl = (img: string): string => relayUrl(`/img/${img}`);
+const ownPicUrl = queue.url;
 
 /** The live custom foods (all of them, once the record is in): their pictures, by food id `custom:<id>`. */
 export function setCustomPics(cs: readonly { id: string; img?: string; ig?: true }[]): void {
   const next = new Map<string, Pic>();
   for (const c of cs) if (c.img) next.set(`custom:${c.id}`, { img: c.img, ig: c.ig === true });
   if (next.size === pics.size && [...next].every(([k, v]) => pics.get(k)?.img === v.img && pics.get(k)?.ig === v.ig)) return;
+  // (to none from some: the last one's food deleted, its photo pruned too; none from the start, nothing: the record not in yet)
+  const had = pics.size;
   pics = next;
-  prune();
+  if (next.size || had) prune();
 }
 
 /** A custom food's picture as a cell (the whole file), or null. */
@@ -50,10 +53,9 @@ export function picCell(img: string): FoodImg | null {
 export const isOwnPhoto = (id: string): boolean => pics.get(id)?.ig === false;
 
 let pruning: ReturnType<typeof setTimeout> | undefined;
-/** The cached pictures no live custom food names, deleted a moment after the foods change (none while none has one:
- *  the record not in yet). */
+/** The cached pictures no live custom food names, deleted a moment after the foods change. */
 function prune(): void {
-  if (!pics.size || typeof caches === 'undefined') return;
+  if (typeof caches === 'undefined') return;
   clearTimeout(pruning);
   pruning = setTimeout(async () => {
     const named = new Set([...pics.values()].map((p) => ownPicUrl(p.img)));
@@ -66,38 +68,13 @@ function prune(): void {
   }, 2000);
 }
 
-/** A photo made here, kept till the relay has it (`keepPhoto`), drawn from its bytes meanwhile. */
-export async function keepPhoto(img: string, b: Blob): Promise<void> {
+/** A photo made here, kept till the relay has it, drawn from its bytes meanwhile. */
+export async function keepPhoto(img: string, b: Blob): Promise<boolean> {
   const url = ownPicUrl(img);
-  if (!url) return;
+  if (!url) return false;
   primeCell(url, b);
-  if (typeof caches === 'undefined') return;
-  await caches.open(OWN_PHOTO_PENDING).then((c) => c.put(url, new Response(b, { headers: { 'content-type': b.type } }))).catch(() => {});
+  return queue.keep(img, b);
 }
 
-let draining: Promise<void> | null = null;
-/** The photos waiting, each to `POST /img` (taken or held already: into the cache; refused: let go, counted; else kept
- *  for the next try). One run at a time. */
-export function drainPhotos(): Promise<void> {
-  return (draining ??= drain().finally(() => (draining = null)));
-}
-async function drain(): Promise<void> {
-  if (typeof caches === 'undefined') return;
-  const key = getKey();
-  if (!key) return;
-  const pending = await caches.open(OWN_PHOTO_PENDING).catch(() => null);
-  for (const req of (await pending?.keys()) ?? []) {
-    const id = /\/img\/([0-9a-f]{32})$/.exec(req.url)?.[1];
-    const res = id ? await pending!.match(req) : undefined;
-    if (!id || !res) continue;
-    const b = await res.blob();
-    const r = await keyed(relayUrl(`/img?id=${id}`), key, { method: 'POST', headers: { 'Content-Type': b.type }, body: await b.arrayBuffer() }, 20_000);
-    if (r.ok) {
-      await caches.open(OWN_PHOTO_CACHE).then((c) => c.put(req.url, new Response(b, { headers: { 'content-type': b.type } }))).catch(() => {});
-      await pending!.delete(req);
-    } else if (r.res && r.res.status >= 400 && r.res.status < 500 && r.res.status !== 429) {
-      await pending!.delete(req);
-      count('act:food.photo.fail.upload');
-    } else return; // (offline, the relay's trouble, the day's cap: next time)
-  }
-}
+/** The photos waiting, each to `POST /img` (taken: into the cache). */
+export const drainPhotos = queue.drain;

@@ -25,6 +25,11 @@ describe('a row’s health', () => {
     expect(rowHealth(row('backup', [{ t: NOW - 51 * H, st: 'ok' }]), NOW).why).toBe('stopped');
     expect(rowHealth(row('pages', [{ t: NOW - 9 * D, st: 'ok' }]), NOW).why).toBe('ok');
   });
+  it('kalori-watch (6-hourly, GitHub runs it about twice a day): late past 12 h 10 min, stopped only past 36 h', () => {
+    expect(rowHealth(row('kalori-watch', [{ t: NOW - 12 * H, st: 'ok' }]), NOW).why).toBe('ok');
+    expect(rowHealth(row('kalori-watch', [{ t: NOW - 30 * H, st: 'ok' }]), NOW)).toEqual({ tone: 'warn', why: 'late' });
+    expect(rowHealth(row('kalori-watch', [{ t: NOW - 37 * H, st: 'ok' }]), NOW)).toEqual({ tone: 'bad', why: 'stopped' });
+  });
 
   it('by its last finished runs: one failure warn, two bad (idle and running ones pass), a part warn; none: unknown; only idle: idle', () => {
     expect(rowHealth(row('pages', [{ t: NOW, st: 'run' }, { t: NOW - H, st: 'fail' }, { t: NOW - 2 * H, st: 'ok' }]), NOW)).toEqual({ tone: 'warn', why: 'failed' });
@@ -141,7 +146,7 @@ describe('the folds', () => {
     const s = status(JOBS.map((j) => row(j.id, j.id === 'relay' ? [] : [{ t: NOW - 5 * MIN, st: 'ok' }])));
     const by = Object.fromEntries(layout(s, NOW, [], null).sections.map((x) => [x.id, x]));
     expect([by.behind.fold, by.behind.summary, by.behind.tone]).toEqual([true, 'All 3 OK', 'good']);
-    expect([by.ship.fold, by.ship.summary]).toEqual([true, '3 OK · 1 not run yet']);
+    expect([by.ship.fold, by.ship.summary]).toEqual([true, '4 OK · 1 not run yet']);
     expect([by.bots.foldable, by.data.foldable, by.yours.foldable, by.behind.foldable]).toEqual([false, false, false, true]);
   });
 });
@@ -167,7 +172,7 @@ it('a payload read back: unknown jobs and bad runs dropped, the copy’s fields'
 });
 
 describe('メニュー (the Kalori scraper) as a row, and the sections', () => {
-  const PR = 'https://github.com/huangwaylon/fitness/pull/901';
+  const PR = 'https://github.com/waymu/fitness/pull/901';
   const k = (over: Record<string, unknown>) => parseStatus({ v: 1, at: NOW - MIN, verdict: 'healthy', reasons: [], next: NOW + 3 * D, history: [], ...over }, NOW)!;
   const all = (kalori: KaloriStatus | null, watch: JobRow['runs'] = [{ t: NOW - H, st: 'ok' }]) => status(JOBS.map((j) => j.id === 'kalori-watch' ? row(j.id, watch) : row(j.id, [{ t: NOW - 5 * MIN, st: 'ok' }])), [], null, kalori);
   const of = (s: JobsView) => {
@@ -184,7 +189,7 @@ describe('メニュー (the Kalori scraper) as a row, and the sections', () => {
       ['data', ['wx', 'places-pull', 'places', 'places-details', 'kalori-scrape']],
       ['yours', ['backup', 'nightly']],
       ['behind', ['tick', 'dispatch', 'health']],
-      ['ship', ['pages', 'relay', 'e2e-logic-full', 'e2e-flake-hunt']]
+      ['ship', ['pages', 'relay', 'e2e-logic-full', 'e2e-webkit', 'e2e-flake-hunt']]
     ]);
     expect(of(s).length).toBe(JOBS.length - 1);
     expect(verdictOf(s, NOW)).toMatchObject({ tone: 'good', sentence: 'All 15 OK. Nothing to do.', needsLook: false });
@@ -201,7 +206,9 @@ describe('メニュー (the Kalori scraper) as a row, and the sections', () => {
     expect(of(all(k({ verdict: 'failing', reasons: ['crash'] })))[0]).toEqual(['needs', 'kalori-scrape', 'failed']);
     const none = layout(all(k({ verdict: 'none' })), NOW, [], null).sections[1].items.find((r) => r.key === 'kalori-scrape');
     expect(none?.kind === 'job' && none.h).toEqual({ tone: 'idle', why: 'first', next: NOW + 3 * D });
-    expect(of(all(k({}), [{ t: NOW - 30 * H, st: 'ok' }]))[0]).toEqual(['needs', 'kalori-scrape', 'watch']);
+    expect(of(all(k({}), [{ t: NOW - 37 * H, st: 'ok' }]))[0]).toEqual(['needs', 'kalori-scrape', 'watch']);
+    // (a day without a watch run is GitHub's usual: no Watch stopped)
+    expect(of(all(k({}), [{ t: NOW - 30 * H, st: 'ok' }])).find((x) => x[1] === 'kalori-scrape')).toEqual(['data', 'kalori-scrape', 'ok']);
     expect(of(all(null)).find((x) => x[1] === 'kalori-scrape')).toEqual(['data', 'kalori-scrape', 'ok']);
   });
 
@@ -217,9 +224,9 @@ describe('English only, whatever the app’s language', () => {
     await loadEnglish();
     expect(i18n.locale).toBe('ja');
     expect([agoOf(NOW - 30_000, NOW), agoOf(NOW - 5 * MIN, NOW), agoOf(NOW - 2 * H, NOW), agoOf(NOW - 3 * D, NOW)]).toEqual(['Just now', '5 min ago', '2 h ago', '3 d ago']);
-    expect(runLine({ t: NOW - D, st: 'fail', c: 'failure', ms: 9000, by: 's' }, NOW)).toBe('Mon 11/23 12:20 · Failed (failure) · 9 s · Scheduled');
+    expect(runLine({ t: NOW - D, st: 'fail', c: 'failure', ms: 9000, by: 's' }, NOW)).toBe('11/23 (Mon) 12:20 · Failed (failure) · 9 s · Scheduled');
     expect(runLine({ t: NOW, st: 'ok', ms: 300_000, by: 'p' }, NOW)).toBe('12:20 · OK · 5 min · Push');
-    expect(dayCells(row('wx', [], [['2026-11-24', 2, 1]]), NOW).at(-1)!.label).toBe('Tue 11/24 · 2 OK · 1 failed');
+    expect(dayCells(row('wx', [], [['2026-11-24', 2, 1]]), NOW).at(-1)!.label).toBe('11/24 (Tue) · 2 OK · 1 failed');
     expect(extraRows({ id: 'nightly', runs: [], days: [], x: { ledgercheck: 9.3, tombprune: -1 } }, NOW)).toEqual([
       { id: 'ledgercheck', label: 'Ledger check', value: '9 h ago' }, { id: 'tombprune', label: 'Deleted-row prune', value: 'Not yet' }
     ]);
@@ -230,7 +237,7 @@ describe('English only, whatever the app’s language', () => {
       diff: { added: 12, gone: 1200, valuesChanged: 38, endedChanged: 3, tripped: [{ code: 'band_gone', key: 'gone', share: 0.021, limit: 0.015 }] } }, NOW)!;
     const m = menuDetail(k, NOW);
     expect([m.say, m.next, m.outcome, m.change?.summary]).toEqual([
-      "Too many changes, not applied (Removed 2.1%, limit 1.5%). The app keeps Wed 11/18's data.", 'Fri 11/27 12:20', '54,269 items · 448 shops', 'Last changes: Added 12, Values changed 38, Ended 3, Removed 1,200'
+      "Too many changes, not applied (Removed 2.1%, limit 1.5%). The app keeps 11/18 (Wed)'s data.", '11/27 (Fri) 12:20', '54,269 items · 448 shops', 'Last changes: Added 12, Values changed 38, Ended 3, Removed 1,200'
     ]);
     expect(m.weeks.empty?.text).toBe('First update around 11/27');
     const all = [verdictOf(status([row('tick', [{ t: NOW - 3 * H, st: 'ok' }])]), NOW).word, m.facts.map((f) => f.label + f.value).join(), m.weeks.summary];
@@ -251,7 +258,7 @@ describe('Chain menus’ last run', () => {
   it('is status.json’s run, the one Took times: its start, state, duration and trigger', () => {
     const last = lastRun(gh, done)!;
     expect(last).toEqual({ t: scrape.t, st: 'ok', ms: 16 * MIN + 20_000, by: 'd' });
-    expect(runLine(last, now)).toBe('Wed 11/18 3:42 · OK · 16 min · Dispatched');
+    expect(runLine(last, now)).toBe('11/18 (Wed) 3:42 · OK · 16 min · Dispatched');
     expect(menuDetail(done, now).facts.find((f) => f.id === 'took')?.value).toBe('16 min');
     expect(agoOf(last.t, now)).toBe('6 d ago');
   });

@@ -4,7 +4,7 @@
   import type { Snippet } from 'svelte';
   import Segmented from '../ui/Segmented.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { monthLabel } from '#lib/i18n/format.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
 
   interface Props {
     id: string;

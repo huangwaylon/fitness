@@ -68,7 +68,7 @@ export interface PlaceDet {
   /** How many photos /places/pics has (absent: none). */
   pn?: number;
 }
-/** A place's photos at most (the scrape asks Google for this many; 3 till 2026-11-24). @public (relay/src/places.ts) */
+/** A place's photos at most (the scrape asks Google for this many). @public (relay/src/places.ts) */
 export const PICS_MAX = 10;
 const DESC_MAX = 240, KIND_MAX = 100, WEB_MAX = 200;
 const TEL = /^[+0-9 ()-]{5,20}$/;
@@ -118,13 +118,8 @@ export interface Place {
   sub: string;
   /** When it was put on the list (epoch seconds). */
   added: number;
-  /** Always null now (the relay's OpenStreetMap hours, dropped 2026-11-24: the details' `det` instead); kept so older
-   *  builds' check (placesPayloadOf) still takes the payload. */
-  hours: Period[] | null;
-  /** Its IANA time zone (the hours' and openAt's). */
+  /** Its IANA time zone (the hours': places/hours.ts; the hours and website are the details', `det`). */
   tz: string;
-  /** Always '' now (as `hours`). */
-  web: string;
   /** The note on the list ('' none). Members only: never in the guest's payload. */
   note?: string;
   /** Who put it on the list (an index into the payload's `people`, -1 unknown). Members only. */
@@ -156,9 +151,7 @@ export interface PlacesPayload {
     cat: PlaceCat[];
     sub: string[];
     added: number[];
-    hours: (Period[] | null)[];
     tz: string[];
-    web: string[];
     note?: string[];
     by?: number[];
     /** Google's details (older relays: absent; older builds ignore it). */
@@ -169,10 +162,10 @@ export interface PlacesPayload {
   /** The adders' display names (members only). */
   people?: string[];
 }
-/** @public (the app's cache key) */
-export const PLACES_V = 1;
 
-/** `GET /places/status`'s answer (the same keys), and `POST /places/sync`'s (older app builds: it fetches nothing).
+const PLACES_V = 1;
+
+/** `GET /places/status`'s answer (the same keys).
  *  @public (relay/src/places.ts) */
 export interface PlacesStatus {
   ok: true;
@@ -185,7 +178,7 @@ export interface PlacesStatus {
   lastError?: { what: string; at: number };
 }
 
-const COLS = ['id', 'name', 'lat', 'lng', 'addr', 'cat', 'sub', 'added', 'hours', 'tz', 'web'] as const;
+const COLS = ['id', 'name', 'lat', 'lng', 'addr', 'cat', 'sub', 'added', 'tz'] as const;
 const isStrArr = (v: unknown, n: number): v is string[] => Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'string');
 const isNumArr = (v: unknown, n: number): v is number[] => Array.isArray(v) && v.length === n && v.every(isNum);
 
@@ -194,10 +187,9 @@ export function placesPayloadOf(j: unknown): PlacesPayload | null {
   if (!isRec(j) || j.v !== PLACES_V || !isNum(j.ver) || typeof j.full !== 'boolean' || !isNum(j.n) || !isRec(j.cols)) return null;
   if (!(j.syncedAt === null || isNum(j.syncedAt)) || !isStrArr(j.gone, (j.gone as unknown[] | undefined)?.length ?? -1)) return null;
   const c = j.cols, n = j.n;
-  for (const k of ['id', 'name', 'addr', 'sub', 'tz', 'web'] as const) if (!isStrArr(c[k], n)) return null;
+  for (const k of ['id', 'name', 'addr', 'sub', 'tz'] as const) if (!isStrArr(c[k], n)) return null;
   for (const k of ['lat', 'lng', 'added'] as const) if (!isNumArr(c[k], n)) return null;
   if (!Array.isArray(c.cat) || c.cat.length !== n || !c.cat.every(isPlaceCat)) return null;
-  if (!Array.isArray(c.hours) || c.hours.length !== n || !c.hours.every((h) => h === null || (Array.isArray(h) && h.every(isPeriod)))) return null;
   if (c.note !== undefined && !isStrArr(c.note, n)) return null;
   if (c.by !== undefined && !isNumArr(c.by, n)) return null;
   // (a det that fails its check is read as none: one odd field never costs the list)
@@ -210,10 +202,10 @@ export function placesPayloadOf(j: unknown): PlacesPayload | null {
 }
 
 /** A payload's rows as objects (note and by only when the payload has them). */
-export function placeRows(p: PlacesPayload): Place[] {
+function placeRows(p: PlacesPayload): Place[] {
   const c = p.cols, out: Place[] = [];
   for (let i = 0; i < p.n; i++) {
-    const r: Place = { id: c.id[i], name: c.name[i], lat: c.lat[i], lng: c.lng[i], addr: c.addr[i], cat: c.cat[i], sub: c.sub[i], added: c.added[i], hours: c.hours[i], tz: c.tz[i], web: c.web[i] };
+    const r: Place = { id: c.id[i], name: c.name[i], lat: c.lat[i], lng: c.lng[i], addr: c.addr[i], cat: c.cat[i], sub: c.sub[i], added: c.added[i], tz: c.tz[i] };
     if (c.note) r.note = c.note[i];
     if (c.by) r.by = c.by[i];
     if (c.det) r.det = c.det[i];
@@ -236,7 +228,7 @@ const byAdded = (a: Place, b: Place) => b.added - a.added || (a.id < b.id ? -1 :
 
 /** The columnar payload of some rows (the relay's; `people` passed for a member's). */
 export function placesPayload(rows: readonly Place[], o: { ver: number; full: boolean; syncedAt: number | null; gone?: string[]; people?: string[] }): PlacesPayload {
-  const cols = Object.fromEntries(COLS.map((k) => [k, rows.map((r) => r[k])])) as PlacesPayload['cols'];
+  const cols = Object.fromEntries(COLS.map((k) => [k, rows.map((r) => r[k])])) as unknown as PlacesPayload['cols'];
   if (o.people) {
     cols.note = rows.map((r) => r.note ?? '');
     cols.by = rows.map((r) => r.by ?? -1);
@@ -249,23 +241,4 @@ export function placesPayload(rows: readonly Place[], o: { ver: number; full: bo
 export function placeUrl(p: Pick<Place, 'id' | 'name' | 'lat' | 'lng'>): string {
   if (/^\d+$/.test(p.id)) return `https://maps.google.com/?cid=${p.id}`;
   return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
-}
-
-/** The minute of the week (0 = Sunday 00:00) at `at` (epoch ms) in `tz` (the app's "closes at"). @public */
-export function weekMinute(at: number, tz: string): number {
-  const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
-  const parts = Object.fromEntries(f.formatToParts(new Date(at)).map((x) => [x.type, x.value]));
-  const d = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
-  return d * 1440 + Number(parts.hour) * 60 + Number(parts.minute);
-}
-
-/** Whether the place is open at `at` (epoch ms): null when its hours are unknown. A period past Saturday midnight
- *  wraps to Sunday. */
-export function openAt(hours: readonly Period[] | null, tz: string, at: number): boolean | null {
-  if (!hours) return null;
-  const m = weekMinute(at, tz);
-  return hours.some((p) => {
-    const o = p.d * 1440 + p.o, c = p.d * 1440 + p.c;
-    return (m >= o && m < c) || (c > WEEK_MIN && m < c - WEEK_MIN);
-  });
 }

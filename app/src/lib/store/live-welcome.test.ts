@@ -33,7 +33,8 @@ const relay = vi.hoisted(() => {
   };
 });
 vi.mock('#lib/sync/live.ts', () => ({ LIVE_URL: 'wss://relay.example/room', liveRelay: () => relay.live }));
-vi.mock('./world.svelte.ts', () => ({ world: { attach() {} } }));
+const attached = vi.hoisted(() => [] as unknown[][]);
+vi.mock('./world.svelte.ts', () => ({ world: { attach: (...a: unknown[]) => void attached.push(a) } }));
 const { LiveBackend } = await import('./live.ts');
 
 class Mem implements KV {
@@ -209,5 +210,16 @@ describe('LiveBackend on each welcome', () => {
     await settle();
     expect(snapshots).toBe(3);
     expect(h.offline).toBe(false);
+  });
+
+  it('paired again as someone else (no reload): the shared world speaks for the new person (R9c SY-L3)', async () => {
+    const b = new LiveBackend(host());
+    const opening = b.refresh({});
+    await vi.advanceTimersByTimeAsync(2100);
+    await opening;
+    expect(attached.at(-1)?.[1]).toBe('A');
+    setKey('cd'.repeat(32), 'B');
+    b.reset();
+    expect(attached.at(-1)).toEqual([relay.live, 'B']);
   });
 });

@@ -85,7 +85,7 @@ const minute = (ms: number): string => `${localDateAt(ms)}T${clockAt(ms)}`;
 const link = (label: string, uri: string): Json => ({ type: 'uri', label, uri });
 
 /** The menu: 📱 first (the app's gym page, when the bot has its link), then the days' taps. 🔎, 🔧 and ❓ live in the
- *  app now (the user, 2026-11-24); old cards' taps for them still answer (actions below). */
+ *  app; old cards' taps for them still answer (actions below). */
 export function menuCard(bot: Bot): Json {
   const app = bot.appLink;
   return card(messages.panelText(bot.store.paused), [

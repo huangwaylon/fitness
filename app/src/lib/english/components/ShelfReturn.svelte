@@ -1,9 +1,7 @@
 <script lang="ts">
-  // 聞けたセリフ's returns on home (docs/english.md "聞けたセリフ"; shelf.ts dueOf): the lines back today, above today's
-  // clip, one at a time: 聞いてみる mounts the player (iOS: a tap before a play), then 聞き取りチャレンジ's card
-  // (CatchLine) with no text at full speed. Caught first try at full speed with no tile given: 聞けた, the count said;
-  // else only "back in a few days". とじる hides them till the sheet opens again (nothing recorded). The line is the
-  // shelf's own copy: no bank needed.
+  // 聞けたセリフ's returns on home (docs/english.md "聞けたセリフ"; shelf.ts dueOf): the lines back today, one at a time:
+  // 聞いてみる mounts the player (iOS: a tap before a play), then CatchLine with no text at full speed. とじる hides them
+  // till the sheet opens again (nothing recorded). The line is the shelf's own copy: no bank needed.
   import { untrack } from 'svelte';
   import CatchLine from './CatchLine.svelte';
   import Player from './Player.svelte';

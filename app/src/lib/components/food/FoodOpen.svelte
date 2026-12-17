@@ -9,11 +9,11 @@
   // 追加 with the kcal (logged in the search's meal), one 44 px row. Its height and fade come in over 150 ms (FoodSearch
   // closes it the same way); `still`: come back to from くわしく, already open.
   import type { Item } from '#lib/food/index.ts';
-  import { amountCheck, g1, itemById } from '#lib/food/index.ts';
-  import { count } from '#lib/sync/log.ts';
+  import { amountCheck, itemById } from '#lib/food/index.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';
   import Phrases from '../ui/Phrases.svelte';
   import FoodPortion from './FoodPortion.svelte';
+  import NutLine from './NutLine.svelte';
   import { AmountPick } from './amount.svelte.ts';
   import { fibreAt, isBroth, kaloriTrust } from './foodUi.ts';
 
@@ -51,12 +51,8 @@
   /** Fibre at this amount, when the food knows it and has some. */
   const fib = $derived(fibreAt(it, a.ok ? a.g : 0));
   /** More salt or kcal than one sitting holds (amountCheck: a ×20 slipped in): 「量を確認」 under the values, as the
-   *  amount level's, counted once an open. */
+   *  amount level's. */
   const slip = $derived(a.ok ? amountCheck(a.n, { name: it.name, g: a.named ? a.shownG : null }) : null);
-  let slipSeen = false;
-  $effect(() => {
-    if (slip && !slipSeen) (slipSeen = true), count('act:food.big.shown');
-  });
 </script>
 
 <div class="ex" class:shut={closing} class:still {id} role="group" aria-label={it.name} data-food-open={it.id} onanimationend={(e) => closing && e.target === e.currentTarget && onclosed?.()}>
@@ -68,14 +64,7 @@
       </div>
     {/if}
     <FoodPortion {a} />
-    <dl class="nut" data-food-open-live>
-      <div><dt>{t('food.p')}</dt><dd class="money">{g1(a.n.p)}{#if a.n.p !== null}<small>g</small>{/if}</dd></div>
-      <div><dt>{t('food.fa')}</dt><dd class="money">{g1(a.n.fa)}{#if a.n.fa !== null}<small>g</small>{/if}</dd></div>
-      <div><dt>{t('food.c')}</dt><dd class="money">{g1(a.n.c)}{#if a.n.c !== null}<small>g</small>{/if}</dd></div>
-      <div><dt>{t('food.s')}</dt><dd class="money" data-salt>{g1(a.n.s)}{#if a.n.s !== null}<small>g</small>{/if}</dd></div>
-      {#if fib !== null}<div data-food-open-fib><dt>{t('food.fi')}</dt><dd class="money">{fib.toFixed(1)}<small>g</small></dd></div>{/if}
-    </dl>
-    {#if slip}<p class="slip" data-food-big={slip}><b>{t('food.big.head')}</b>{' '}<Phrases text={t(`food.big.${slip}`, { n: formatNum(slip === 'salt' ? Math.round(a.n.s ?? 0) : slip === 'mix' ? a.shownG : a.n.kcal) })} /></p>{/if}
+    <NutLine n={a.n} {fib} {slip} shownG={a.shownG} data-food-open-live />
     <div class="foot">
       <button type="button" class="btn paper small more" data-sfx="page" data-food-open-more aria-label={t('food.detailsOf', { name: it.name })} onclick={() => a.ok && onmore(set())}>{t('food.details')}<span aria-hidden="true">›</span></button>
       <button type="button" class="btn small add" data-sfx="confirm" data-food-open-add aria-disabled={!a.ok} onclick={() => a.ok && onadd(set())}>
@@ -99,18 +88,6 @@
   .ab p { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .ds { color: var(--text); }
   .how { color: var(--text-soft); }
-  /* what the amount holds: label over value, as the amount level's head */
-  .nut { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding-top: 10px; border-top: 1.5px dashed var(--stitch); }
-  .nut div { min-width: 0; }
-  /* five (fibre too): each as wide as its label, spread (たんぱく質 whole on an iPhone 15) */
-  .nut:has(> :nth-child(5)) { display: flex; justify-content: space-between; }
-  .nut:has(> :nth-child(5)) div { min-width: auto; }
-  .nut dt { font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .nut dd { margin: 2px 0 0; font-size: var(--fs-body); }
-  .nut small { margin-left: 2px; font-size: var(--fs-s); color: var(--text-soft); }
-  /* 量を確認: quiet, as the amount level's 表示値を確認 */
-  .slip { margin: -4px 0 0; font-size: var(--fs-s); color: var(--text-soft); line-height: 1.4; }
-  .slip b { color: var(--text); }
   /* the foot: くわしく › (paper) and 追加 (the wider), one 44 px row */
   .foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
   .foot .btn { margin: 0 0 var(--lip-h); width: 100%; padding-inline: 10px; white-space: nowrap; }

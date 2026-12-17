@@ -143,7 +143,7 @@ describe('packing', () => {
     expect(packing.addItem('nz', SEED, 'ok-0', 'x', 'ja')).toBeNull();
     expect(packing.rename('nz', SEED, 'ok-0-0', 'x', 'ja')).toBe(false);
     expect(packing.tick('nz', 'ok-0-0', true)).toBe(false);
-    expect(packing.resetHeld('nz', 0).ok).toBe(false);
+    expect(packing.reset('nz')).toBe(false);
     expect(fake.sent).toEqual([]);
   });
 
@@ -153,7 +153,7 @@ describe('packing', () => {
     expect(packing.tick('nz', 'ok-0-0', true)).toBe(true);
     expect(packing.tick('nz', 'ok-1-0', true)).toBe(true);
     expect(ticks()).toEqual(['AB', '', 'A']);
-    expect(packing.resetHeld('nz', 0).ok).toBe(true);
+    expect(packing.reset('nz')).toBe(true);
     expect(ticks()).toEqual(['B', '', '']);
     // the clock behind the reset: the tick still goes after it
     fake.now = T - 1_000_000;
@@ -169,7 +169,7 @@ describe('packing', () => {
       rec(T + 7_200_000, 'B', 'pack_chk', { trip: 'nz', id: 'ok-0-1', at: T + 7_200_000, v: 1 }),
       rec(T + 9_000_000, 'A', 'pack_chk', { trip: 'xx', id: 'nz-0-0', at: T + 9_000_000, v: 1 })
     ];
-    expect(packing.resetHeld('nz', 0).ok).toBe(true);
+    expect(packing.reset('nz')).toBe(true);
     // after my own tick of this trip, not the others' nor another trip's
     expect(fake.sent.at(-1)!.data.at).toBe(T + 3_600_001);
     expect(packing.list('nz', SEED)[0].items.map((i) => i.ticks.join(''))).toEqual(['', 'B']);
@@ -218,7 +218,7 @@ describe('a trip that’s over (when.ts readOnly)', () => {
     expect(packing.rename('okinawa', SEED, 'ok-0-0', 'x', 'ja')).toBe(false);
     expect(packing.move('okinawa', SEED, 'ok-0-0', 1)).toBe(false);
     expect(packing.removeHeld('okinawa', SEED, 'ok-0-0', 0).ok).toBe(false);
-    expect(packing.resetHeld('okinawa', 0).ok).toBe(false);
+    expect(packing.reset('okinawa')).toBe(false);
     expect(fake.sent).toEqual([]);
   });
   it('one rule for every trip: NZ is editable till it’s over, then frozen with its tick kept; its trip note still read', () => {

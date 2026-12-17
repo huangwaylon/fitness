@@ -16,28 +16,13 @@ import { GOALS, isGoalValue, type GoalId } from '#lib/contract/goals.ts';
 import { newOpId } from '#lib/contract/ops.ts';
 import type { RoomSaveOp } from '#lib/contract/roomSave.ts';
 import type { CheckKind } from '#lib/contract/checks.ts';
+import type { SnowboyOp } from '#lib/contract/snow.ts';
 import { sellPrice, SG_REWARD_MAX, shopRowOf } from '#lib/contract/shop.ts';
 import { isGoods } from '#lib/contract/pocket.ts';
 import { shopView } from '#lib/model/shop.ts';
 import { world } from './world.svelte.ts';
 import { DEMO, LIVE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
-
-export { UNDO_MS };
-
-/**
- * The banner for an action held UNDO_MS: it names what was done and carries 取り消す (`world`: an act in the world, the
- * world's 「とりけす」: docs/design.md "Copy"); hovering, touching or focusing it holds both the banner and the send. A
- * refused action shows nothing here.
- */
-export function undoBanner(text: string, r: SendResult, opts: { reaction?: string; world?: boolean } = {}): void {
-  if (!r.ok) return;
-  const undo = r.undo;
-  toasts.show(text, UNDO_MS, {
-    reaction: opts.reaction ?? 'pleased',
-    hold: r.hold,
-    ...(undo ? { action: { label: t(opts.world ? 'world.undo' : 'common.undo'), run: () => undo() } } : {})
-  });
-}
+import { villagerNameOf } from '#lib/ui-state/viewer.ts';
 
 export function confirmHarvest(): SendResult {
   const wk = week.view?.harvest?.weekKey;
@@ -73,7 +58,7 @@ export function undoSpend(spendId: string): SendResult {
 
 /**
  * `who`'s goal of `id`, or null to clear it (a clearable one): rounded to its grid's decimals, in its range and on its
- * grid (`{ok:false}` for anything else). Each person sets only their own (the user, 2026-11-24; the record refuses
+ * grid (`{ok:false}` for anything else). Each person sets only their own (the record refuses
  * another's): a member's with its `person`, the guest's without (and no からだ goal: contract/guest.ts). A goal a day
  * keeps applies from today on (`day`), never to earlier days.
  */
@@ -214,7 +199,7 @@ function keptCounted(claim: string): { key: string; date: LocalDate; w: number }
  * The partner got there first (store/world.svelte.ts: the relay heard their claim before mine, `beat`): what my claim
  * put in my pocket comes out again, and a gentle line says who has it. A day's counts only grow on the record
  * (contract/tally.ts mergeTally), so a catch counted in the tally still waiting to be sent (held a minute, or queued
- * while offline) is taken out of it; one whose tally went is given back by a `tally_back` of its day (2026-11-05:
+ * while offline) is taken out of it; one whose tally went is given back by a `tally_back` of its day (
  * the record keeps it while that day's tally covers it), as is one counted before a reload (the claim kept with its
  * day: `island.counted`). True when it was taken back (the line shows either way, unless `quiet`: the island's own
  * news says so).
@@ -226,7 +211,7 @@ export function lostRace(claim: string, who: Who, quiet = false): boolean {
   const took = (c.w !== 0 && c.w === held?.w && uncount(c.key)) || giveBack(c.date, c.key);
   if (!quiet) {
     const v = week.view;
-    const name = !v ? '' : who === 'G' ? v.guest.villagerName : v.people[who].villagerName;
+    const name = v ? villagerNameOf(v, who) : '';
     toasts.show(t('world.partner.first', { who: name }), 3200, { reaction: 'sheepishness' });
   }
   return took;
@@ -291,6 +276,11 @@ export function setCheck(date: LocalDate, k: CheckKind, v: true | null): boolean
   return week.send('check', { d: date, k, v }).ok;
 }
 
+/** The day's snowboy built (contract/snow.ts: one a day, the latest kept), on the record for its four days. */
+export function sendSnowboy(op: SnowboyOp): boolean {
+  return week.send('snowboy', { ...op }).ok;
+}
+
 /** Record a pick-up the ずかん has no page for (contract/pocket.ts GOODS and GOAL_GOODS: wood, a branch, fruit, a weed…): one more in
  *  today's tally, so in my pocket for the shop; never a find. `claim` as recordFind's. */
 export function recordGoods(id: string, claim?: string): void {
@@ -342,7 +332,7 @@ export function sell(picks: ReadonlyMap<string, number>, opts: { group?: boolean
  * 英語すごろく's かいがら for a game that ended (docs/backend.md#events `sg_reward`): `v` (at most SG_REWARD_MAX: more
  * pays that) for each of `to`, once a game (`gameId`, /^[a-z0-9:.-]{6,40}$/), dated today; the row checked by the
  * record's own reading (contract/shop.ts rewardOf), never sent when it would refuse it. Whether it was queued: false for a bad shape, or
- * when it would pay none of `to` (each one's game paid already, by this phone's wallets: another phone's send). Its
+ * when it would pay none of `to` (each one's game paid already, by this phone's ledgers: another phone's send). Its
  * かいがら show at once (model/shop.ts); the record keeps it while it pays one of them.
  */
 export function rewardGame(gameId: string, v: number, to: readonly Who[]): boolean {
@@ -373,10 +363,9 @@ export function sendIslandDay(date: LocalDate, row: object): void {
   islandHeld = r.undo ? { date, until: now + holdMs, r } : null;
 }
 
-// ---- The island's decorations (docs/backend.md#events `decor`): each change of mine is one op, sent at once (the
-// sheet keeps each item's latest; store/decor.svelte.ts merges them).
+// ---- The rooms' and the island layout's `decor` ops (docs/backend.md#events `decor`): each change of mine sent at once.
 
-/** A decoration's op (placed, moved or removed) for the sheet. */
+/** A room's op (a piece placed, moved or removed) for the record. */
 export function sendDecor(op: object): void {
   if (week.model) week.send('decor', { ...op });
 }

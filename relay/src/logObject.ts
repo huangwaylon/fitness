@@ -5,10 +5,10 @@
 // The write guard's account-wide count (log.ts writes): Cloudflare's GraphQL (cfUsage.ts, the isolate's copy) asked at
 // most every USAGE_TTL_MS while calls come in; no token (the test copy), the object's own count alone.
 import { DurableObject } from 'cloudflare:workers';
-import { cfUsage, USAGE_CACHE, USAGE_TTL_MS } from './cfUsage.ts';
+import { cfUsage, USAGE_BG_TIMEOUT_MS, USAGE_CACHE, USAGE_TTL_MS } from './cfUsage.ts';
 import { DAY, LogCore, type LogQuery, type RelayEvent } from './log.ts';
-import type { Sql } from './store.ts';
 import type { Env } from './index.ts';
+import type { Sql } from './sql.ts';
 
 
 export class IslandLog extends DurableObject<Env> {
@@ -23,7 +23,9 @@ export class IslandLog extends DurableObject<Env> {
       now: () => Date.now(),
       // (the test copy's lower: its reads share the account's quota with production's)
       shedPct: Number(env.READS_SHED_PCT) || undefined,
-      writeShedPct: Number(env.WRITES_SHED_PCT) || undefined
+      ownShedPct: Number(env.READS_OWN_SHED_PCT) || undefined,
+      writeShedPct: Number(env.WRITES_SHED_PCT) || undefined,
+      capsPct: Number(env.LOG_CAPS_PCT) || undefined
     });
     // the daily prune: armed whenever it isn't (a first start, an alarm that failed for good)
     void ctx.blockConcurrencyWhile(async () => {
@@ -32,7 +34,7 @@ export class IslandLog extends DurableObject<Env> {
   }
 
   /** The caps' counts not written yet (log.ts pending) are written by a timer in this instance: memory is all they're in
-   *  (an alarm 30 s on often woke a fresh instance, the counts gone, on the test relay 2026-11-10), and the timer keeps
+   *  (an alarm 30 s on often woke a fresh instance, the counts gone, on the test relay), and the timer keeps
    *  the instance up meanwhile. */
   private saving: ReturnType<typeof setTimeout> | null = null;
   private soon(): void {
@@ -44,16 +46,16 @@ export class IslandLog extends DurableObject<Env> {
     }, Math.max(0, at - Date.now()));
   }
 
-  /** The account's rows written today, asked of Cloudflare in the background (at most every USAGE_TTL_MS). */
+  /** The account's rows written and read today, asked of Cloudflare in the background (at most every USAGE_TTL_MS). */
   private usageAt = 0;
   private usage(): void {
     const token = this.env.CF_ANALYTICS_TOKEN;
     if (!token || Date.now() - this.usageAt < USAGE_TTL_MS) return;
     this.usageAt = Date.now();
-    this.ctx.waitUntil(cfUsage(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token, log: (e) => void this.core.add([e]) })
+    this.ctx.waitUntil(cfUsage(USAGE_CACHE, { now: Date.now, fetch: (u, i) => fetch(u, i), token, timeoutMs: USAGE_BG_TIMEOUT_MS, log: (e) => void this.core.add([e]) })
       .then((u) => {
-        const w = u.limits.find((l) => l.k === 'doWrite');
-        if (u.day && w) this.core.account(u.day, w.used);
+        const w = u.limits.find((l) => l.k === 'doWrite'), r = u.limits.find((l) => l.k === 'doRead');
+        if (u.day && (w || r)) this.core.account(u.day, w ? w.used : -1, r?.used);
       }, () => {}));
   }
 

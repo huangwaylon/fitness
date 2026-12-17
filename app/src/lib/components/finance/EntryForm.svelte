@@ -1,55 +1,85 @@
 <script lang="ts">
-  // Add or edit one entry: 金額, メモ, カテゴリー, 支払った人, 日付, 分担 (a settlement: 金額, 支払った人, 日付); an edit's 履歴
-  // last. A refused amount is said at its field. The footer: an edit's trash, キャンセル, 追加 / 保存.
+  // Add or edit one entry (docs/finance.md "The phone"): 金額, メモ, カテゴリー, 支払った人, 日付, 分担 (a settlement: 金額,
+  // 支払った人, 日付); an edit's 履歴 (a level inside the sheet), then 削除, asked first. The verb is FinSheet's `verb`, sunk
+  // while 金額 is blank; Return in 金額 goes on to メモ (the number pad has none), elsewhere it saves.
   import { untrack } from 'svelte';
   import Phrases from '../ui/Phrases.svelte';
+  import Lazy from '../ui/Lazy.svelte';
+  import { NavLevels, levelMotion } from '#lib/ui-state/levels.svelte.ts';
+  import { partnerOf } from '#lib/types.ts';
   import { defaultSplitFor } from '#lib/finance/split.ts';
   import { FIN_DESC, type FinConfig, type FinEntry } from '#lib/contract/finance.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t } from './lang.svelte.ts';
   import FinSheet from './FinSheet.svelte';
   import FinSegmented from './FinSegmented.svelte';
-  import FinIcon from './FinIcon.svelte';
+  import CategoryField from './CategoryField.svelte';
   import SplitField from './SplitField.svelte';
-  import { otherOf, PEOPLE_AB, PERSON_MARK, type People } from './view.ts';
-  import { draftYen, entryOf, shownSplit, type Draft } from './entryDraft.ts';
+  import { PEOPLE_AB, PERSON_MARK, titleOf, type Names, type People } from './view.ts';
+  import { amountMessage, draftOf, draftYen, entryFromDraft, groupedAmount, sameTyped, typedAmount, shownSplit, type Draft, type Opening } from './entryDraft.ts';
 
   interface Props {
-    draft: Draft;
-    /** What the form first showed (`draft` after a delete's キャンセル is what was typed): the discard question's measure. */
-    base?: Draft;
+    /** What it opens on (entryDraft draftOf: a new expense, an entry to edit, a recurring month). */
+    opening: Opening;
     /** The entry's id (a new UUID, a recurring month's instance, or the edited entry's). */
     id: string;
     /** The stored entry (an edit: its delete), else null. */
     editing: FinEntry | null;
     config: FinConfig;
     people: People;
+    /** An edit's 履歴 level (HistorySheet): the names, and whether the phone is offline. */
+    names: Names;
+    offline: boolean;
     onsave: (e: FinEntry) => void;
-    ondelete: (e: FinEntry, typed: Draft) => void;
-    /** An edit's 履歴 (HistorySheet of this entry; hands back what was typed, as a delete's キャンセル does). */
-    onhistory?: ((e: FinEntry, typed: Draft) => void) | null;
+    /** 削除: its question, over the form. */
+    ondelete: (e: FinEntry) => void;
     onclose: () => void;
   }
-  let { draft, base, id, editing, config, people, onsave, ondelete, onhistory = null, onclose }: Props = $props();
+  let { opening, id, editing, config, people, names, offline, onsave, ondelete, onclose }: Props = $props();
 
-  // (the form's own copy: what's typed; `draft` is only where it starts)
-  let d = $state<Draft>(untrack(() => ({ ...draft })));
+  /** Where the form starts (what's typed is `d`). */
+  const draft = untrack(() => draftOf(opening, config));
+  let d = $state<Draft>(untrack(() => ({ ...draft, amt: groupedAmount(draft.amt) })));
   let rejected = $state<string | null>(null);
-  /** Typed and not saved: every close but キャンセル asks first (ui/discard.svelte.ts's question). */
-  const dirty = () => JSON.stringify($state.snapshot(d)) !== JSON.stringify(base ?? draft);
+  /** Typed and not saved: every close asks first (ui/discard.svelte.ts's question). */
+  const dirty = () => !sameTyped($state.snapshot(d), draft);
   const uid = $props.id();
   const settlement = $derived(d.k === 's');
   const configured = $derived(defaultSplitFor(config, d.payer));
   const split = $derived(shownSplit(d.held, configured));
   const yen = $derived(draftYen(d.amt));
   const cats = $derived(config.cats.includes(d.cat) || !d.cat ? config.cats : [d.cat, ...config.cats]);
-  const amountError = $derived(rejected !== null && d.amt === rejected ? t('fin.form.amountError', { example: '1250' }) : null);
+  const amountError = $derived(rejected !== null && d.amt === rejected
+    ? amountMessage(d.amt) : null);
   const title = $derived(settlement ? t('fin.form.editSettlementTitle') : editing ? t('fin.form.editTitle') : t('fin.form.addTitle'));
   let amountInput: HTMLInputElement | undefined = $state();
+  let noteInput: HTMLInputElement | undefined = $state();
+  /** Nothing typed: the verb sunk (anything typed can be tried, a refusal said at the field). */
+  const blank = $derived(!d.amt.trim());
+  /** Return in 金額 (a hardware keyboard's): on to メモ, never a submit; a settlement has none, so it submits. */
+  function amountKey(e: KeyboardEvent) {
+    if (e.key !== 'Enter' || e.isComposing || !noteInput) return;
+    e.preventDefault();
+    noteInput.focus();
+  }
+
+  /** Return elsewhere (a hardware keyboard's): 追加 / 保存, as the bar's verb (not while it's sunk). */
+  function enter(e: KeyboardEvent) {
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !(e.target instanceof HTMLInputElement)) return;
+    e.preventDefault();
+    if (!blank) submit();
+  }
+
+  /** The level over the form: its 履歴 (the form kept as typed under it). */
+  let box: HTMLElement | undefined = $state();
+  const levels = new NavLevels<'history'>({
+    scroller: () => box?.parentElement, root: () => box?.closest('dialog'),
+    title: (l) => (l && editing ? t('fin.hist.entryTitle', { name: titleOf(editing, t) }) : title)
+  });
 
   function submit(e?: SubmitEvent) {
     e?.preventDefault();
-    const out = entryOf(d, id, config);
+    const out = entryFromDraft(d, id, config);
     if (!out) {
       rejected = d.amt;
       amountInput?.focus();
@@ -59,30 +89,27 @@
   }
 </script>
 
-{#snippet footer()}
-  {#if editing}
-    <button type="button" class="fbtn fbtn--icon push-end" aria-label={t('fin.form.deleteEntry')} data-fin-remove data-sfx="tick" onclick={() => ondelete(editing, $state.snapshot(d))}><FinIcon name="trash" /></button>
-  {/if}
-  <button type="button" class="fbtn fbtn--ghost" data-fin-cancel data-sfx="back" onclick={onclose}>{t('fin.cancel')}</button>
-  <button type="submit" form="{uid}-f" class="fbtn fbtn--primary" data-fin-save data-sfx="confirm">{editing ? t('fin.save') : t('fin.add')}</button>
-{/snippet}
-
-<FinSheet {title} name="money.form" {onclose} {footer} {dirty} focusField={!editing} full={!settlement}>
-  <form id="{uid}-f" class="stack" data-fin-form={settlement ? 'settle' : 'expense'} onsubmit={submit} novalidate>
+<FinSheet title={levels.title} name="money.form" shown={levels.top ? 'money.history' : undefined} {onclose} {dirty} focusField={!editing} full={!settlement || levels.depth > 0}
+  verb={levels.top ? undefined : { label: editing ? t('fin.save') : t('fin.add'), onclick: submit, disabled: blank, hook: 'fin-save' }}
+  depth={levels.depth} backTo={levels.under} onback={() => levels.back()}>
+  <div class="lvls" bind:this={box}>
+  <div hidden={levels.depth > 0}>
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Return in its fields: a hardware keyboard's save) -->
+  <form class="stack" data-fin-form={settlement ? 'settle' : 'expense'} onsubmit={submit} onkeydown={enter} novalidate>
     <div class="field">
-      <label class="field__label" for="{uid}-amt">{t('fin.form.amount')}</label>
+      <label class="field__label" for="{uid}-amt">{t('fin.form.amount')}{#if d.refund}{' '}<span class="field__hint" data-fin-refund>{t('fin.form.refund')}</span>{/if}</label>
       <div class="amount-input">
         <span class="amount-input__symbol" aria-hidden="true">¥</span>
         <input id="{uid}-amt" bind:this={amountInput} class="finput input--amount tnum" type="text" inputmode="numeric" autocomplete="off" placeholder="0"
-          bind:value={d.amt} data-fin-field="amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} aria-describedby={amountError ? `${uid}-ae` : undefined} />
+          onkeydown={amountKey} onblur={() => (d.amt = groupedAmount(d.amt))} value={d.amt} oninput={(e) => (d.amt = typedAmount(e.currentTarget.value))} data-fin-field="amt" data-sfx="none" aria-invalid={amountError ? 'true' : undefined} />
       </div>
-      {#if amountError}<p class="field__error" id="{uid}-ae" role="status" data-fin-error="amt"><Phrases text={amountError} /></p>{/if}
+      {#if amountError}<p class="field__error" role="status" data-fin-error="amt"><Phrases text={amountError} /></p>{/if}
     </div>
 
     {#if !settlement}
       <div class="field">
         <label class="field__label" for="{uid}-note">{t('fin.form.note')} <span class="field__hint">{t('fin.optional')}</span></label>
-        <input id="{uid}-note" class="finput" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"
+        <input id="{uid}-note" bind:this={noteInput} class="finput" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"
           maxlength={FIN_DESC} placeholder={t('fin.form.notePlaceholder')} bind:value={d.desc} data-fin-field="desc" data-sfx="none" />
         {#if config.notes.length}
           <div class="frow" role="group" aria-label={t('fin.notePresets')}>
@@ -93,17 +120,12 @@
         {/if}
       </div>
 
-      <div class="field">
-        <label class="field__label" for="{uid}-cat">{t('fin.form.category')}</label>
-        <select id="{uid}-cat" class="fselect" bind:value={d.cat} data-fin-field="cat" data-sfx="none">
-          {#each cats as c (c)}<option value={c}>{c}</option>{/each}
-        </select>
-      </div>
+      <CategoryField label={t('fin.form.category')} value={d.cat} {cats} attr="cat" onpick={(c) => (d.cat = c)} />
     {/if}
 
     <FinSegmented name="payer" label={t('fin.whoPaid')} value={d.payer} attr="fin-payer" onpick={(p: PersonId) => (d.payer = p)}
       options={PEOPLE_AB.map((p) => ({ id: p, label: people.label(p), mark: PERSON_MARK[p] }))}
-      hint={settlement ? t('fin.form.settlementHint', { payer: people.label(d.payer), other: people.label(otherOf(d.payer)) }) : null} />
+      hint={settlement ? t('fin.form.settlementHint', { payer: people.label(d.payer), other: people.label(partnerOf(d.payer)) }) : null} />
 
     <div class="field">
       <label class="field__label" for="{uid}-date">{t('fin.form.date')}</label>
@@ -113,12 +135,27 @@
     </div>
 
     {#if !settlement}
-      <SplitField {split} {people} payer={d.payer} {configured} amountYen={yen} onset={(s) => (d.held = s)} />
+      <SplitField {split} {people} payer={d.payer} {configured} amountYen={yen !== null && d.refund ? -yen : yen} onset={(s) => (d.held = s)} />
     {/if}
 
-    {#if editing && onhistory}
-      <div class="frow form-history"><button type="button" class="fbtn fbtn--ghost fbtn--sm" aria-haspopup="dialog" data-fin-entry-history data-sfx="open"
-        onclick={() => onhistory?.(editing, $state.snapshot(d))}>{t('fin.hist.link')}</button></div>
+    {#if editing}
+      <div class="frow"><button type="button" class="fbtn fbtn--ghost fbtn--sm" data-fin-entry-history data-sfx="open"
+        onclick={() => levels.go('history', '[data-fin-entry-history]')}>{t('fin.hist.link')}</button></div>
+      <button type="button" class="danger-row" aria-haspopup="dialog" data-fin-remove data-sfx="tick" onclick={() => ondelete(editing)}>{t('fin.form.deleteEntry')}</button>
     {/if}
   </form>
+  </div>
+  {#if levels.top === 'history' && editing}
+    <div in:levelMotion={levels} out:levelMotion={levels}>
+      <Lazy load={() => import('./HistorySheet.svelte')}>{#snippet children(HistorySheet)}
+        <HistorySheet {names} {offline} target={{ type: 'fin_e', id: editing.id, title: titleOf(editing, t) }} />
+      {/snippet}</Lazy>
+    </div>
+  {/if}
+  </div>
 </FinSheet>
+
+<style>
+  /* (a level popped leaves over the form, absolute in this box) */
+  .lvls { position: relative; }
+</style>

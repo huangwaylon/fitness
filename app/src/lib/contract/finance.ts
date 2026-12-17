@@ -1,15 +1,18 @@
-// The couple's shared money (the /money app; ported from the shared-expense app's money rules): three event types,
+// The couple's shared money (the /money app): five event types,
 // each one slot per id, the record keeping the latest op of each (contract/record.ts).
-// - `fin_e` an entry: an expense (`k` 'x') or a settlement (`k` 's': the payer covers none of it, never spend). Its id
-//   a UUID, a recurring instance `<template id>#YYYY-MM` (finInstanceId), or an imported row's old id. A delete is
+// - `fin_e` an entry: an expense (`k` 'x'; a negative amount a refund) or a settlement (`k` 's': the payer covers none
+//   of it, never spend); `k` never changes. Its id a UUID, a recurring instance `<template id>#YYYY-MM`
+//   (finInstanceId), or a carried-over row's old id (opaque). A delete is
 //   `del` (ms) set by an edit, cleared by the next: never the record's removal, so a deleted entry can come back and a
 //   recurring month stays recorded.
 // - `fin_t` a recurring cost's declaration, never a schedule: every instance is an entry someone records, its id the
 //   template's and the month's, so a second tap is a no-op. Retiring sets `to` (inclusive), never a delete, as the
 //   instance ids are the only link between a template and the months it has posted.
 // - `fin_c` the config, one slot (id 'cfg'): the categories, each person's default share as the payer (independent:
-//   they need not sum to 100 %, only the payer's is read), the note presets and, optional, the desk's import rules
-//   (FinRule: members-only data, never in the repo; an older client's config without them still reads).
+//   they need not sum to 100 %, only the payer's is read) and the note presets.
+// - `fin_b` a member's bank line (contract/finBank.ts): its owner's alone (finSlot.ts FIN_AUDIENCE), never a phone's,
+//   never money: no balance reads it.
+// - `fin_r` a member's import rules (contract/finRules.ts), one slot each, theirs alone.
 // Money is integer yen; a share is integer basis points (FIN_BP = 100 %), the payer's own share, so the other person
 // owes the rest and a settlement (share 0) needs no special case in the arithmetic (finSplit, finNet).
 // Members only: never the guest's to read or write (contract/guest.ts). Shared by the record (relay/src/store.ts: it
@@ -17,10 +20,11 @@
 // and dependency-free (the plain text rules: contract/text.ts).
 import type { PersonId } from '../types.ts';
 import { isLocalDate } from './api.ts';
-import { cleanLine } from './text.ts';
+import { cleanLine, isClean } from './text.ts';
 import { isInt, isMs, only } from './ops.ts';
+import { FIN_CFG_ID, isFinId, isTplId, type FinType } from './finSlot.ts';
 import { isRec } from './guards.ts';
-import { FIN_CFG_ID, finSlot, isFinId, isFinType, isTplId, type FinType } from './finSlot.ts';
+import { sameData } from './sameData.ts';
 export type { FinType };
 
 type Rec = Record<string, unknown>;
@@ -36,15 +40,9 @@ export const FIN_CAT = 40;
 /** The config's categories at most, its note presets'. */
 const FIN_CATS_MAX = 50;
 const FIN_NOTES_MAX = 50;
-/** The import rules at most, a rule's pattern's characters at most. @public (the desk's 取り込み) */
-export const FIN_RULES_MAX = 200;
-export const FIN_RULE_P = 60;
-/** The config's data at most (JSON characters): its rules make it the money's largest op (the record's own cap for
- *  the rest is 20,000). @public (relay/src/store.ts) */
-export const FIN_CFG_CHARS = 60_000;
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
-/** An entry: an expense or a settlement. */
+/** An entry: an expense (`amt` ±1…FIN_AMT_MAX, never 0: negative a refund) or a settlement (1…FIN_AMT_MAX). */
 export interface FinEntry {
   id: string;
   k: 'x' | 's';
@@ -55,7 +53,6 @@ export interface FinEntry {
   desc: string;
   cat: string;
   del?: number;
-  imp?: 1;
 }
 
 /** A recurring cost's declaration. `amt` null: variable (the form asks each month); `ps` null: the payer's default;
@@ -74,28 +71,11 @@ export interface FinTemplate {
   del?: number;
 }
 
-/** An import rule (the desk's 取り込み, bank statements): a row whose text contains `p` (folded: kana, width, case,
- *  dashes; components/finance/desk/importRules.ts), its amount within `min`…`max` when given, is `m`: the payer's own
- *  (`own`, share 100 %), shared (`share`, the payer's share `ps`, else the import's default), a settlement (`settle`)
- *  or not money of the two (`skip`); `cat` its category, `payer` who paid (else the statement's person). First match
- *  wins. */
-export interface FinRule {
-  p: string;
-  m: 'own' | 'share' | 'settle' | 'skip';
-  cat?: string;
-  payer?: PersonId;
-  ps?: number;
-  min?: number;
-  max?: number;
-}
-const RULE_MODES: readonly unknown[] = ['own', 'share', 'settle', 'skip'];
-
-/** The config. `rules` only when set (the desk's import; the phone never reads them). */
+/** The config. */
 export interface FinConfig {
   cats: string[];
   split: Record<PersonId, number>;
   notes: string[];
-  rules?: FinRule[];
 }
 
 /** The config before anyone writes one: an even default split. */
@@ -112,9 +92,7 @@ export const isBp = (v: unknown): v is number => isInt(v, 0, FIN_BP);
 /** A month `YYYY-MM`. @public (lib/finance/) */
 export const isMonthKey = (v: unknown): v is string => typeof v === 'string' && MONTH.test(v);
 const isPayer = (v: unknown): v is PersonId => v === 'A' || v === 'B';
-/** A text as the record keeps it: one clean line (contract/text.ts cleanLine) of at most `max` characters; '' allowed
- *  when `empty`. */
-const isClean = (v: unknown, max: number, empty: boolean): v is string => typeof v === 'string' && (v === '' ? empty : cleanLine(v, max) === v);
+/** At most `n` distinct texts, each one clean line (contract/text.ts isClean) of at most `max` characters, none ''. */
 const isCleanList = (v: unknown, max: number, n: number): v is string[] =>
   Array.isArray(v) && v.length <= n && v.every((s) => isClean(s, max, false)) && new Set(v).size === v.length;
 /** The months a template runs in: 1…12, sorted, distinct ([] every month). */
@@ -129,36 +107,41 @@ export function finClean(type: FinType, d: Rec): Rec {
   const out: Rec = { ...d };
   if (typeof d.desc === 'string') out.desc = cleanLine(d.desc, FIN_DESC);
   if (typeof d.cat === 'string') out.cat = cleanLine(d.cat, FIN_CAT);
+  // (a bank line's: contract/finBank.ts)
+  if (typeof d.memo === 'string') out.memo = cleanLine(d.memo, FIN_DESC);
+  if (typeof d.note === 'string') out.note = cleanLine(d.note, FIN_DESC);
   if (type === 'fin_c') {
     // (an item not a string kept as it is, for finConfigOf to refuse)
     const list = (v: unknown, max: number): unknown => (Array.isArray(v) ? [...new Set(v.map((s) => (typeof s === 'string' ? cleanLine(s, max) : s)).filter((s) => s !== ''))] : v);
     out.cats = list(d.cats, FIN_CAT);
     out.notes = list(d.notes, FIN_DESC);
-    // a rule's texts one clean line each (a rule not an object, or its keys, left for finConfigOf to refuse)
-    if (Array.isArray(d.rules)) out.rules = d.rules.map((r: unknown) => {
-      if (typeof r !== 'object' || r === null || Array.isArray(r)) return r;
-      const o = { ...(r as Rec) };
-      if (typeof o.p === 'string') o.p = cleanLine(o.p, FIN_RULE_P);
-      if (typeof o.cat === 'string') o.cat = cleanLine(o.cat, FIN_CAT);
-      return o;
-    });
   }
   return out;
 }
 
-/** An entry from an op's data, its known keys only, each well-formed (texts already clean), or null. `imp` (the
- *  import's mark) only when `imp` is allowed: the record's import sets it, a phone's op carrying it is refused. */
-export function finEntryOf(d: Rec, { imp = false }: { imp?: boolean } = {}): FinEntry | null {
-  if (!only(d, ['id', 'k', 'd', 'amt', 'payer', 'ps', 'desc', 'cat', 'del', 'imp'])) return null;
-  if (!isFinId(d.id) || (d.k !== 'x' && d.k !== 's') || !isLocalDate(d.d) || !isFinYen(d.amt) || !isPayer(d.payer) || !isBp(d.ps)) return null;
+/**
+ * Whether a money edit was made over a copy its slot has moved on from (refused `FIN_STALE`, never a silent
+ * revert of the other phone's change): an entry's or a recurring cost's edit with a base (contract/api.ts
+ * FIN_BASE_KEY) whose slot, `held`, now holds other data than it (the base cleaned as the record keeps it, finClean,
+ * keys in any order, sameData). An empty slot or no base (a new entry, an older app's edit) is never stale.
+ * @public (relay/src/store.ts, the desk's stalePlan)
+ */
+export function finBaseStale(type: string, held: Rec | null, base: unknown): boolean {
+  return (type === 'fin_e' || type === 'fin_t') && held !== null && isRec(base) && !sameData(held, finClean(type, base));
+}
+
+/** An entry from an op's data, its known keys only, each well-formed (texts already clean), or null. */
+export function finEntryOf(d: Rec): FinEntry | null {
+  if (!only(d, ['id', 'k', 'd', 'amt', 'payer', 'ps', 'desc', 'cat', 'del'])) return null;
+  if (!isFinId(d.id) || (d.k !== 'x' && d.k !== 's') || !isLocalDate(d.d) || !isPayer(d.payer) || !isBp(d.ps)) return null;
+  // (an expense's amount either sign, never 0: a refund negative; a settlement's positive)
+  if (d.k === 'x' ? !isInt(d.amt, -FIN_AMT_MAX, FIN_AMT_MAX) || d.amt === 0 : !isFinYen(d.amt)) return null;
   if (d.k === 's' && d.ps !== 0) return null;
   if (!isClean(d.desc, FIN_DESC, true) || !isClean(d.cat, FIN_CAT, true)) return null;
   if (d.del !== undefined && !isMs(d.del)) return null;
-  if (d.imp !== undefined && (!imp || d.imp !== 1)) return null;
   return {
-    id: d.id, k: d.k, d: d.d, amt: d.amt, payer: d.payer, ps: d.ps, desc: d.desc, cat: d.cat,
-    ...(d.del !== undefined && { del: d.del as number }),
-    ...(d.imp !== undefined && { imp: 1 as const })
+    id: d.id, k: d.k, d: d.d, amt: d.amt as number, payer: d.payer, ps: d.ps, desc: d.desc, cat: d.cat,
+    ...(d.del !== undefined && { del: d.del as number })
   };
 }
 
@@ -177,76 +160,44 @@ export function finTemplateOf(d: Rec): FinTemplate | null {
   };
 }
 
-/** An import rule from a config's list, its known keys only, each well-formed (texts already clean), or null. */
-function finRuleOf(r: unknown): FinRule | null {
-  if (typeof r !== 'object' || r === null || Array.isArray(r)) return null;
-  const o = r as Rec;
-  if (!only(o, ['p', 'm', 'cat', 'payer', 'ps', 'min', 'max']) || !isClean(o.p, FIN_RULE_P, false) || !RULE_MODES.includes(o.m)) return null;
-  if (o.cat !== undefined && !isClean(o.cat, FIN_CAT, true)) return null;
-  if ((o.payer !== undefined && !isPayer(o.payer)) || (o.ps !== undefined && (o.m !== 'share' || !isBp(o.ps)))) return null;
-  if ((o.min !== undefined && !isFinYen(o.min)) || (o.max !== undefined && !isFinYen(o.max)) || (o.min !== undefined && o.max !== undefined && (o.min as number) > (o.max as number))) return null;
-  return {
-    p: o.p, m: o.m as FinRule['m'],
-    ...(o.cat !== undefined && { cat: o.cat }), ...(o.payer !== undefined && { payer: o.payer }), ...(o.ps !== undefined && { ps: o.ps as number }),
-    ...(o.min !== undefined && { min: o.min as number }), ...(o.max !== undefined && { max: o.max as number })
-  };
-}
-
-/** The config from an op's data (`{id: 'cfg', cats, split: {A, B}, notes, rules?}`, every key but `rules`), or null.
- *  Categories and presets: distinct clean lines, at least one category; rules ≤ FIN_RULES_MAX, each finRuleOf. */
+/** The config from an op's data (`{id: 'cfg', cats, split: {A, B}, notes}`, every key), or null. Categories and
+ *  presets: distinct clean lines, at least one category. */
 export function finConfigOf(d: Rec): FinConfig | null {
-  if (!only(d, ['id', 'cats', 'split', 'notes', 'rules']) || d.id !== FIN_CFG_ID) return null;
+  if (!only(d, ['id', 'cats', 'split', 'notes']) || d.id !== FIN_CFG_ID) return null;
   if (!isCleanList(d.cats, FIN_CAT, FIN_CATS_MAX) || d.cats.length === 0 || !isCleanList(d.notes, FIN_DESC, FIN_NOTES_MAX)) return null;
   const s = d.split;
   if (typeof s !== 'object' || s === null || Array.isArray(s) || !only(s as Rec, ['A', 'B'])) return null;
   const { A, B } = s as Rec;
   if (!isBp(A) || !isBp(B)) return null;
-  let rules: FinRule[] | undefined;
-  if (d.rules !== undefined) {
-    if (!Array.isArray(d.rules) || d.rules.length > FIN_RULES_MAX) return null;
-    rules = [];
-    for (const r of d.rules) {
-      const rule = finRuleOf(r);
-      if (!rule) return null;
-      rules.push(rule);
-    }
-  }
-  return { cats: [...d.cats], split: { A, B }, notes: [...d.notes], ...(rules && { rules }) };
+  return { cats: [...d.cats], split: { A, B }, notes: [...d.notes] };
 }
 
-/** Whether the record keeps a `fin_*` op (its texts already clean, finClean): an entry (never `imp`, the import's mark:
- *  the admin's alone, relay/src/finance.ts), a recurring template, the config; members only (contract/guest.ts). The
- *  record's whole check's (contract/shopCheck.ts validEvent). */
+/** Whether the record keeps a members' `fin_*` op (its texts already clean, finClean): an entry, a
+ *  recurring template, the config; a bank line is contract/finBank.ts's (finBankOf). Members only (contract/guest.ts).
+ *  The record's whole check's (contract/shopCheck.ts validEvent). */
 export const finValid = (type: FinType, d: Rec): boolean =>
-  type === 'fin_e' ? finEntryOf(d) !== null : type === 'fin_t' ? finTemplateOf(d) !== null : finConfigOf(d) !== null;
-
-/** An import's row (`{type, data}`: the admin's, relay/src/finance.ts importRows and relay/scripts/record.ts
- *  fin-import) as the record keeps it: cleaned (finClean), an entry marked `imp: 1`, checked as its type's op, with its
- *  slot (contract/finSlot.ts) and, an entry's, the entry; null when refused. @public (relay/) */
-export function finImportOf(r: unknown): { type: FinType; d: Rec; slot: string; entry: FinEntry | null } | null {
-  if (!isRec(r) || !isFinType(r.type) || !isRec(r.data)) return null;
-  const type = r.type, d: Rec = { ...finClean(type, r.data), ...(type === 'fin_e' ? { imp: 1 } : {}) };
-  const entry = type === 'fin_e' ? finEntryOf(d, { imp: true }) : null;
-  const ok = type === 'fin_e' ? entry !== null : type === 'fin_t' ? finTemplateOf(d) !== null : finConfigOf(d) !== null;
-  const slot = ok ? finSlot(type, d) : null;
-  return slot ? { type, d, slot, entry } : null;
-}
+  type === 'fin_e' ? finEntryOf(d) !== null : type === 'fin_t' ? finTemplateOf(d) !== null : type === 'fin_c' && finConfigOf(d) !== null;
 
 /** A template's entry id for a month: `<template id>#YYYY-MM`. */
 export const finInstanceId = (templateId: string, month: string): string => `${templateId}#${month}`;
 
 /**
- * An amount split between the payer and the other person: the payer's part Math.round(amt × ps / FIN_BP) (the old
- * app's arithmetic exactly, on the share as a double, so a row moved over keeps its yen to the one: never integer
- * half-up, 1 yen more at ¥45 × 70 %), the other's the rest, so the two always add back to `amt`. `amt` integer yen
- * (0 allowed: a draft's), `ps` basis points; anything else throws rather than reaching a balance.
+ * An amount split between the payer and the other person, symmetric around zero: the payer's part
+ * sign · Math.round(|amt| × ps / FIN_BP) (the old app's arithmetic exactly, on the share as a double, so a row moved
+ * over keeps its yen to the one: never integer half-up, 1 yen more at ¥45 × 70 %), the other's the rest, so the two
+ * always add back to `amt` and a refund (negative) cancels its expense to the yen. `amt` integer yen (0 allowed: a
+ * draft's), `ps` basis points; anything else throws rather than reaching a balance.
  */
 export function finSplit(amt: number, ps: number): { payerYen: number; otherYen: number } {
-  if (!isInt(amt, 0, FIN_AMT_MAX)) throw new TypeError(`amt must be integer yen 0…${FIN_AMT_MAX}, got ${String(amt)}`);
+  if (!isInt(amt, -FIN_AMT_MAX, FIN_AMT_MAX)) throw new TypeError(`amt must be integer yen ±${FIN_AMT_MAX}, got ${String(amt)}`);
   if (!isBp(ps)) throw new TypeError(`ps must be integer basis points 0…${FIN_BP}, got ${String(ps)}`);
-  const payerYen = Math.round(amt * (ps / FIN_BP));
+  const part = Math.round(Math.abs(amt) * (ps / FIN_BP));
+  const payerYen = amt < 0 && part ? -part : part;
   return { payerYen, otherYen: amt - payerYen };
 }
+
+/** A payer's share (basis points) as the desk writes every split, `payer : other`: `70 : 30`, exact (`33.33 : 66.67`). */
+export const splitText = (ps: number): string => `${ps / 100} : ${(FIN_BP - ps) / 100}`;
 
 /** What the other person owes the payer for an entry (yen). @public (lib/finance/) */
 export const finOwed = (e: Pick<FinEntry, 'amt' | 'ps'>): number => finSplit(e.amt, e.ps).otherYen;
@@ -261,10 +212,10 @@ export function finNet(entries: Iterable<Pick<FinEntry, 'amt' | 'ps' | 'payer' |
 
 // ---------------------------------------------------------------- the change history (`finlog`, relay/src/finance.ts)
 
-/** Who wrote a fin_log row: a member, or `imp` (the admin's import; the 11-28 carry-over's rows too). @public (relay/src/finance.ts) */
-export type FinLogWho = PersonId | 'imp';
+/** Who wrote a fin_log row: a member (never the admin's import: the log holds no `imp`). @public (relay/src/finance.ts) */
+export type FinLogWho = PersonId;
 /** The `who` filter's values. @public (relay/src/finance.ts) */
-export const FIN_LOG_WHO: readonly FinLogWho[] = ['A', 'B', 'imp'];
+export const FIN_LOG_WHO: readonly FinLogWho[] = ['A', 'B'];
 /**
  * A `finlog` row: the record's `seq` (the order), the server's `at` (ISO), who, the slot's type and id, its data
  * before (null: the slot's first op) and after (JSON text), and `g`: the batch it came in (a desk group's first event
@@ -273,8 +224,8 @@ export const FIN_LOG_WHO: readonly FinLogWho[] = ['A', 'B', 'imp'];
  */
 export type FinLogRow = [seq: number, at: string, who: FinLogWho, type: FinType, id: string, before: string | null, after: string, g: string | null];
 /** `finlog`'s request (members only): `id` one row's history, else the feed (refused `budget` over the day's read
- *  budget); filters `type`, `who`, `g`; `after` a reply's `next`; `desc` newest first; `limit` ≤ FINLOG_PAGE_MAX.
+ *  budget); filters `type`, `who`, `g`, `run` (a desk run's groups, `run-<ts>`); `after` a reply's `next`; `desc` newest first; `limit` ≤ FINLOG_PAGE_MAX.
  *  @public (the desk's 履歴) */
-export interface FinLogQuery { id?: string; type?: FinType; who?: FinLogWho; g?: string; after?: number; desc?: boolean; limit?: number }
+export interface FinLogQuery { id?: string; type?: FinType; who?: FinLogWho; g?: string; run?: string; after?: number; desc?: boolean; limit?: number }
 /** `finlog`'s rows a page at most (and by default). @public (relay/src/finance.ts) */
 export const FINLOG_PAGE_MAX = 100;

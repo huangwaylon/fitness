@@ -58,6 +58,15 @@ export function drawn3(w: { three: { outline?(id: string): readonly (readonly [n
   for (const [x, y] of pts) (l = Math.min(l, x)), (t = Math.min(t, y)), (r = Math.max(r, x)), (b = Math.max(b, y));
   return { left: l + w.view.left, top: t + w.view.top, width: r - l, height: b - t, right: r + w.view.left, bottom: b + w.view.top };
 }
+/** A prop's box on screen (client px): its model's silhouette (drawn3), till that's in one `wd` × `ht` u standing on
+ *  its foot (`mid`: round it). */
+export function propBox(w: { three: Parameters<typeof drawn3>[0]['three']; view: { left: number; top: number; s: number }; clientAt(x: number, z: number): readonly [number, number]; scaleAt(x: number, z: number): number },
+  id: string, x: number, z: number, wd: number, ht: number, how: 'stand' | 'mid' = 'stand') {
+  const r = drawn3(w, id);
+  if (r) return { left: r.left, top: r.top, width: r.width, height: r.height };
+  const [cx, cy] = w.clientAt(x, z), k = w.scaleAt(x, z) * w.view.s;
+  return { left: cx - (wd * k) / 2, top: how === 'stand' ? cy - ht * k : cy - (ht * k) / 2, width: wd * k, height: ht * k };
+}
 /** A drawn box's tap box (the 3D island's: drawn3) grown to MIN_HIT, and what it draws BARE px round it (a finger on its edge is on it). */
 export const hitRect = (r: Rect | null, min = MIN_HIT): HitBox | null => r && grow(r, min);
 export const bareRect = (r: Rect | null): HitBox | null => r && { l: r.left - BARE, t: r.top - BARE, r: r.right + BARE, b: r.bottom + BARE };

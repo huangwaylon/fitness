@@ -1,11 +1,11 @@
 // Weather days (docs/design.md "Weather"), after NH: most days are fine; about one in six it rains (lightly all day,
 // a downpour, a wet morning, or hours of heavy rain that clear late in the afternoon and leave a rainbow 16:00–17:00,
-// one in eight a double one); in NH's winter (December to February) the wet days snow instead. Rare extras on fine
-// days: heavy fog at 07:00 on autumn-to-spring mornings (October to March) and the aurora on winter nights, never on
-// a meteor shower's night. A weather day runs 05:00 → 05:00 (NH's day), seeded by its date (beach.ts dayRand), so
-// both phones agree. Tokyo's real sky (realWeatherAt: the relay's timeline, live-protocol.ts Wx) takes its place in
-// the `real` mode while the phone has a timeline that covers the hour; the seeded one is the fallback and the `game`
-// mode. Pure; the island's state is weatherNow.svelte.ts. Nothing here pays: no ベル.
+// one in eight a double one); in NH's winter (December to February) the wet days snow instead, half of them heavily
+// (December 24–30 most). Rare extras on fine days: heavy fog at 07:00 on autumn-to-spring mornings (October to March)
+// and the aurora on winter nights, never on a meteor shower's night. A weather day runs 05:00 → 05:00 (NH's day),
+// seeded by its date (beach.ts dayRand), so both phones agree. Tokyo's real sky (realWeatherAt: the relay's timeline,
+// live-protocol.ts Wx) takes its place in the `real` mode while the phone has a timeline that covers the hour; the
+// seeded one is the fallback and the `game` mode. Pure; the island's state is weatherNow.svelte.ts. Nothing here pays: no ベル.
 import { weighted } from '#lib/random.ts';
 import type { Wx, WxSky } from '#lib/contract/live-protocol.ts';
 import { ISLAND_SEED, dayRand } from './daySeed.ts';
@@ -13,17 +13,19 @@ import { showAt } from './fireworks.ts';
 import { showerAt } from './meteor.ts';
 import { gameWet, showerNight } from '#lib/contract/wet.ts';
 import { FIREWORKS_FROM, weddingDay } from './wedding.ts';
-import { addDays } from '#lib/time/dates.ts';
-import { ZONE_OFFSET_MS } from '#lib/contract/tokyo.ts';
+import { addDays, localDateAt, tokyoHour } from '#lib/time/dates.ts';
+import { mdOf, snowGround } from '#lib/ui-state/season.ts';
 
 /** The sky at an hour: fine, cloudy (NH's 曇り: fine for the game's rules, only its look differs; the real weather's),
- *  rain, a downpour, snow. */
-export type Sky = 'clear' | 'cloudy' | 'rain' | 'heavy' | 'snow';
+ *  rain, a downpour, snow, heavy snow (NH's 大雪: snow for every rule, only its look differs). */
+export type Sky = 'clear' | 'cloudy' | 'rain' | 'heavy' | 'snow' | 'heavy-snow';
 /** A grey sky's darkening: a colour multiplied in at an opacity (Weather's ground plane and IslandScene's sprite tint);
  *  cloudy at about half a wet day's. */
-export const WET: Record<Exclude<Sky, 'clear'>, readonly [string, number]> = { cloudy: ['#C6CDD8', 0.3], rain: ['#AEB8C8', 0.55], heavy: ['#97A2B4', 0.65], snow: ['#DCE2EA', 0.5] };
+export const WET: Record<Exclude<Sky, 'clear'>, readonly [string, number]> = { cloudy: ['#C6CDD8', 0.3], rain: ['#AEB8C8', 0.55], heavy: ['#97A2B4', 0.65], snow: ['#DCE2EA', 0.5], 'heavy-snow': ['#CBD2DD', 0.58] };
 /** Rain falling (the ground wet: the rain-only critters, the footsteps' splash, no fireflies). */
 export const isRain = (sky: Sky): boolean => sky === 'rain' || sky === 'heavy';
+/** Snow falling, light or heavy (no critters but the snow's, the snow's music and wind). */
+export const isSnow = (sky: Sky): boolean => sky === 'snow' || sky === 'heavy-snow';
 /** A day's weather: fine all day; rain all day (light or heavy); rain until noon; heavy rain until 16:00, then clear
  *  (the rainbow's day); snow all day (light or heavy). */
 export type Pattern = 'clear' | 'rain' | 'heavy' | 'am-rain' | 'clears' | 'snow' | 'heavy-snow';
@@ -49,7 +51,9 @@ export interface WeatherNow {
 }
 
 const RAIN_PATTERNS = [['rain', 4], ['heavy', 2], ['am-rain', 2], ['clears', 2]] as const;
-const SNOW_PATTERNS = [['snow', 7], ['heavy-snow', 3]] as const;
+/** NH's snowy days: about half heavy; Christmas week (December 24–30) mostly heavy. */
+const SNOW_PATTERNS = [['snow', 1], ['heavy-snow', 1]] as const;
+const XMAS_SNOW = [['snow', 1], ['heavy-snow', 3]] as const;
 const FOG_ODDS = 1 / 8;
 const AURORA_ODDS = 1 / 10;
 const DOUBLE_ODDS = 1 / 8;
@@ -68,7 +72,8 @@ function dayDraw(date: string, seed: string): { pattern: Pattern; fog: boolean; 
   const month = Number(date.slice(5, 7));
   const winter = winterMonth(month);
   r(); // (the wet draw: contract/wet.ts gameWet, the record's rain)
-  const kind = weighted<Pattern>(winter ? SNOW_PATTERNS : RAIN_PATTERNS, r);
+  const day = Number(date.slice(8, 10));
+  const kind = weighted<Pattern>(winter ? (month === 12 && day >= 24 && day <= 30 ? XMAS_SNOW : SNOW_PATTERNS) : RAIN_PATTERNS, r);
   const fogRoll = r(), auroraRoll = r(), doubleRoll = r();
   return {
     pattern: gameWet(date, seed) ? kind : 'clear',
@@ -86,22 +91,20 @@ export function dayWeather(date: string, seed = ISLAND_SEED): DayWeather {
 
 /** The sky of a pattern at an hour of its day (0–23; before 05:00 belongs to the day before). */
 export function skyOf(p: Pattern, hour: number): Sky {
-  if (p === 'rain' || p === 'snow') return p;
-  if (p === 'heavy') return 'heavy';
-  if (p === 'heavy-snow') return 'snow';
+  if (p === 'rain' || p === 'heavy' || p === 'snow' || p === 'heavy-snow') return p;
   if (p === 'am-rain') return hour >= DAY_START && hour < 12 ? 'rain' : 'clear';
   if (p === 'clears') return hour >= DAY_START && hour < RAINBOW_HOUR ? 'heavy' : 'clear';
   return 'clear';
 }
 
 /** Forced weathers (`?weather=`, dev or test mode). */
-export const FORCED = ['clear', 'cloudy', 'rain', 'heavy', 'snow', 'fog', 'aurora', 'rainbow'] as const;
+export const FORCED = ['clear', 'cloudy', 'rain', 'heavy', 'snow', 'heavy-snow', 'fog', 'aurora', 'rainbow'] as const;
 export type Forced = (typeof FORCED)[number];
 
 /** The weather at a Tokyo date and hour. `force`: the dev hook, any hour. */
 export function weatherAt(date: string, hour: number, seed = ISLAND_SEED, force: Forced | null = null): WeatherNow {
   if (force) {
-    const sky: Sky = force === 'cloudy' || force === 'rain' || force === 'heavy' || force === 'snow' ? force : 'clear';
+    const sky: Sky = force === 'fog' || force === 'aurora' || force === 'rainbow' ? 'clear' : force;
     return { sky, fog: force === 'fog', rainbow: force === 'rainbow' ? 1 : 0, aurora: force === 'aurora' };
   }
   const day = hour < DAY_START ? addDays(date, -1) : date;
@@ -126,11 +129,8 @@ const LETTER: Record<WxSky, Sky> = { c: 'clear', o: 'cloudy', r: 'rain', h: 'hea
 /** A rainbow comes in the first fine hour of these after rain (NH: by day), once a day. */
 const RAINBOW_HOURS = [7, 17] as const;
 
-/** Snow on the ground (ui-state/season.ts: December 11 – February 24): what falls from the sky then is snow (NH). */
-export function snowSeason(date: string): boolean {
-  const md = Number(date.slice(5, 7)) * 100 + Number(date.slice(8, 10));
-  return md >= 1211 || md < 225;
-}
+/** Snow on the ground (ui-state/season.ts snowGround): what falls from the sky then is snow (NH). */
+export const snowSeason = (date: string): boolean => snowGround(mdOf(date));
 
 /** The hours held fine whatever Tokyo is doing (NH's promise): the fireworks (August Sundays 19:00–24:00, New Year's
  *  23:00–01:00), a meteor shower's night (20:00–04:00) and our wedding night (from its fireworks, 19:00). The days
@@ -142,20 +142,19 @@ export function heldFine(date: string, hour: number, seed = ISLAND_SEED): boolea
 }
 
 /** An absolute hour (hours since the epoch) as Tokyo's date and hour. */
-function tokyoHour(h: number): { date: string; hour: number } {
-  const d = new Date(h * HOUR_MS + ZONE_OFFSET_MS);
-  return { date: d.toISOString().slice(0, 10), hour: d.getUTCHours() };
+function tokyoAt(h: number): { date: string; hour: number } {
+  return { date: localDateAt(h * HOUR_MS), hour: tokyoHour(h * HOUR_MS) };
 }
 
-/** The game's sky of absolute hour `h` by a timeline (snow in the snowy season, fine on the held nights), or null when
- *  it doesn't cover it. */
+/** The game's sky of absolute hour `h` by a timeline (snow in the snowy season: a downpour's heavy snow; fine on the
+ *  held nights), or null when it doesn't cover it. */
 function realSkyAt(wx: Wx, h: number, seed: string): { sky: Sky; fog: boolean } | null {
   const i = h - wx.h0;
   if (i < 0 || i >= wx.s.length) return null;
-  const { date, hour } = tokyoHour(h);
+  const { date, hour } = tokyoAt(h);
   if (heldFine(date, hour, seed)) return { sky: 'clear', fog: false };
   const sky = LETTER[wx.s[i] as WxSky];
-  return { sky: (sky === 'rain' || sky === 'heavy') && snowSeason(date) ? 'snow' : sky, fog: wx.fx?.includes(i) ?? false };
+  return { sky: isRain(sky) && snowSeason(date) ? (sky === 'heavy' ? 'heavy-snow' : 'snow') : sky, fog: wx.fx?.includes(i) ?? false };
 }
 
 /**
@@ -168,7 +167,7 @@ export function realWeatherAt(wx: Wx | null, now: number, seed = ISLAND_SEED): W
   const h = Math.floor(now / HOUR_MS);
   const here = realSkyAt(wx, h, seed);
   if (!here) return null;
-  const { date, hour } = tokyoHour(h);
+  const { date, hour } = tokyoAt(h);
   const t = dayDraw(hour < DAY_START ? addDays(date, -1) : date, seed);
   const fine = here.sky === 'clear';
   return {
@@ -183,7 +182,7 @@ export function realWeatherAt(wx: Wx | null, now: number, seed = ISLAND_SEED): W
  *  rain: the snowy season's falls as snow, and leaves none), by the timeline's hours (its past ones: the relay keeps
  *  12). */
 function rainbowAt(wx: Wx, h: number, seed: string): boolean {
-  const { hour } = tokyoHour(h);
+  const { hour } = tokyoAt(h);
   if (hour < RAINBOW_HOURS[0] || hour >= RAINBOW_HOURS[1]) return false;
   const bow = (k: number) => realSkyAt(wx, k, seed)?.sky === 'clear' && isRain(realSkyAt(wx, k - 1, seed)?.sky ?? 'clear');
   for (let k = h - (hour - RAINBOW_HOURS[0]); k < h; k++) if (bow(k)) return false;
@@ -191,13 +190,13 @@ function rainbowAt(wx: Wx, h: number, seed: string): boolean {
 }
 
 /** The music's arrangement and the ambience's rain for a sky (sound/hourly.ts Weather). */
-export const musicWeather = (sky: Sky): 'sunny' | 'rain' | 'snow' => (isRain(sky) ? 'rain' : sky === 'snow' ? 'snow' : 'sunny');
+export const musicWeather = (sky: Sky): 'sunny' | 'rain' | 'snow' => (isRain(sky) ? 'rain' : isSnow(sky) ? 'snow' : 'sunny');
 
 /** The sky the critters come by at `ms` (yieldSky's, for any instant): the dev hook's, else Tokyo's real one in `real`
  *  mode while the timeline serves, else the seeded day's. A shared critter's species is picked by the sky at its slot's
  *  start, so both phones pick the same one across a change of weather (each phone's live sky turned at its own minute). */
 export function yieldSkyAt(ms: number, seed: string, real: boolean, wx: Wx | null, dev: Forced | null = null): Sky {
-  const t = new Date(ms + ZONE_OFFSET_MS), date = t.toISOString().slice(0, 10), hour = t.getUTCHours();
+  const date = localDateAt(ms), hour = tokyoHour(ms);
   if (dev) return weatherAt(date, hour, seed, dev).sky;
   return ((real ? realWeatherAt(wx, ms, seed) : null) ?? weatherAt(date, hour, seed)).sky;
 }

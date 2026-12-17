@@ -2,14 +2,14 @@
 // the store's backend and the store recomputes the view with it at once (store/actions.ts).
 import { week } from './week.svelte.ts';
 import type { SendResult } from './backend.ts';
-import { world } from './world.svelte.ts';
+import { opClock, world } from './world.svelte.ts';
 import type { LocalDate, Who } from '#lib/types.ts';
 import { localDateAt } from '#lib/time/dates.ts';
 import {
   customSnap, foodCustomOp, foodOp, foodRecipeOp, foodRepeatOp, newCustomId, newFoodId, newRecipeId, newRepeatId, recipeSnap, repeatCovers, round1, withHalf,
   type FoodEntry, type FoodRepeat, type FoodSnap, type Meal, type RepeatItem, type RepeatOp
 } from '#lib/contract/food.ts';
-import { nextDay, prevDay } from '#lib/contract/tokyo.ts';
+import { nextDay, prevDay } from '#lib/time/dates.ts';
 import { customs, foodDay, foodEntries, mealItems, recipes, repeats } from '#lib/model/food.ts';
 
 // ---- The meal log (ごはん, docs/backend.md#events `food`): each change of mine is one op carrying the entry's whole
@@ -17,11 +17,9 @@ import { customs, foodDay, foodEntries, mealItems, recipes, repeats } from '#lib
 // entries change; a typed-in meal never earns ベル.
 
 let foodLast = 0;
-/** An op's time: the relay's clock, never twice the same, after the op it follows. */
-function foodNow(after = 0): number {
-  foodLast = Math.max(Math.round(world.now()), foodLast + 1, after + 1);
-  return foodLast;
-}
+/** An op's time (world.svelte.ts opClock: the relay's clock, never a preview's; never twice the same, after the op it
+ *  follows). */
+const foodNow = (after = 0): number => (foodLast = opClock(foodLast, after));
 
 /** Send a food op as the record will keep it (contract/food.ts foodOp); `{ok:false}` when it isn't one. */
 function sendFood(d: Record<string, unknown>): SendResult {
@@ -220,6 +218,18 @@ export function stopRepeat(repeatId: string): SendResult {
   return endRepeat(r, now);
 }
 
+/** A stop taken back (its banner's 取り消す): repeat `was` (as it was before stopRepeat) again from tomorrow, or from its
+ *  own first day if that's later (a stop removed it), its weekdays, items, last day and skipped days as they were. The
+ *  new repeat's id; `{ok:false}` while another of mine fills its meal from then. */
+export function resumeRepeat(was: FoodRepeat): SendResult & { id?: string } {
+  const m = week.model;
+  const from = was.from > today() ? was.from : nextDay(today());
+  if (!m || (was.to !== undefined && was.to < from)) return { ok: false };
+  if (repeats(m.state, m.me).some((r) => r.m === was.m && (r.to === undefined || r.to >= from))) return { ok: false };
+  const op = repeatOf({ m: was.m, it: was.it, w: was.w, from, to: was.to, sk: was.sk?.filter((d) => d >= from) });
+  return op ? sendNewRepeat(op, from, []) : { ok: false };
+}
+
 // ---- My recipes (マイレシピ, docs/backend.md#events `food_recipe`): a recipe of mine is one op carrying its whole state.
 // Anyone's recipe is mine to log: an ordinary entry of mine whose food is the recipe per 100 g (contract/food.ts
 // recipeSnap), a snapshot, so a later edit of the recipe never changes a meal already logged.
@@ -239,7 +249,7 @@ const aRecipe = (id: string) => {
 /**
  * Save a recipe of mine: `n` its name, `sv` the servings it makes, `it` its ingredients (`g` grams of each food), `cw`
  * its finished weight (できあがりの重さ, g; none: unknown). With
- * `id`, an edit of one held, anyone's (everyone edits any recipe since 2026-11-20; it stays its creator's:
+ * `id`, an edit of one held, anyone's (everyone edits any recipe; it stays its creator's:
  * contract/food.ts sharedAccept); without, a new one of mine, which is also how another's is copied to mine (its `n`,
  * `sv`, `it` and `cw`). The recipe's id.
  */

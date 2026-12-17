@@ -6,12 +6,13 @@
   // (lib/hiking/start.ts), 日の入り後に下山 when the finish passes the sunset.
   import Icon from '../ui/Icon.svelte';
   import StartChip from './StartChip.svelte';
-  import { hikes } from './hikes.svelte.ts';
+  import { useSource } from './source.ts';
   import { shiftPlan } from '#lib/hiking/start.ts';
   import type { Plan } from '#lib/hiking/types.ts';
   import { S, fmtDur, fmtParty, span } from '#lib/hiking/strings.ts';
-  import { fmtM, hrefOf, pick, render } from '../travel/text.ts';
-  import { fmtKm } from '../travel/units.ts';
+  import { pick } from '#lib/i18n/pair.ts';
+  import { hrefOf, render } from '../travel/text.ts';
+  import { fmtKm, fmtM } from '#lib/units.ts';
   import { i18n } from '#lib/i18n/index.ts';
   import { formatDate } from '#lib/i18n/format.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
@@ -29,7 +30,8 @@
   const by = $derived(priv(plan.by));
   /** A plan whose day has gone by is the day it was hiked (山行日), not one to come (山行予定). */
   const past = $derived(plan.dateISO < dayKey(minuteNow()));
-  const sh = $derived(shiftPlan(plan, hikes.start(slug)));
+  const src = useSource();
+  const sh = $derived(shiftPlan(plan, src.start(slug)));
   const rows = $derived(sh.stops.map((s, i) => ({ s, stay: s.depart ? span(s.time, s.depart) : 0, leg: i < sh.stops.length - 1 ? span(s.depart ?? s.time, sh.stops[i + 1].time) : null })));
 </script>
 
@@ -38,7 +40,7 @@
 <section class="card dense plan" data-plan>
   <div class="head">
     <Icon name="calendar" size={16} />
-    <span class="lbl" data-plan-past={past || undefined}>{pick(past ? S.secPlanPast : S.secPlan, L)}</span>
+    <span class="sec-label leaf" data-plan-past={past || undefined}>{pick(past ? S.secPlanPast : S.secPlan, L)}</span>
     {#if href}
       <a class="yamap" {href} target="_blank" rel="noopener noreferrer" aria-label={pick(S.planYamapAria, L)} data-sfx="open" data-plan-link>{pick(S.planYamap, L)}<Icon name="arrow-up-right" size={14} /></a>
     {/if}
@@ -51,12 +53,12 @@
     <span class="tag"><Icon name="mountain" size={14} />{fmtM(plan.gainM)}</span>
   </div>
   <details class="tl-wrap" open>
-    <summary class="tl-title" data-sfx="tick">{pick(S.secSchedule, L)}<span class="caret"><Icon name="chevron-down" size={16} /></span></summary>
+    <summary class="sec-label fold tl-title" data-sfx="tick">{pick(S.secSchedule, L)}<span class="chev" aria-hidden="true"></span></summary>
     <StartChip {slug} from={sh.from} />
     <div class="meta">
-      <span><Icon name="sunrise" size={14} /> {plan.sunrise}<span class="sr-only">{pick(S.schedRise, L)}</span></span>
-      <span class:late={sh.late}><Icon name="sunset" size={14} /> {plan.sunset}<span class="sr-only">{pick(S.schedSet, L)}</span></span>
-      <span><Icon name="hourglass" size={14} /> {plan.totalTime}<span class="sr-only">{pick(S.schedTotal, L)}</span></span>
+      <span><Icon name="sunrise" size={14} /> {plan.sunrise}</span>
+      <span class:late={sh.late}><Icon name="sunset" size={14} /> {plan.sunset}</span>
+      <span><Icon name="hourglass" size={14} /> {plan.totalTime}</span>
     </div>
     {#if sh.late}<p class="late-note" data-plan-late><Icon name="sunset" size={16} />{pick(S.lateSunset, L)}</p>{/if}
     <ol class="tl">
@@ -75,7 +77,7 @@
 <style>
   .card.plan { flex: none; padding: 10px 12px 12px; }
   .head { display: flex; align-items: center; gap: 6px; min-height: 24px; color: var(--leaf-text); }
-  .lbl { font: 700 var(--fs-s)/1.2 var(--font-ui); }
+  .head .sec-label { margin: 0; }
   .yamap {
     position: relative; margin-left: auto; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
     font: 700 var(--fs-s)/1 var(--font-ui); color: var(--leaf-text); text-decoration: none;
@@ -90,11 +92,9 @@
   .foot { margin-top: 10px; font-size: var(--fs-s); color: var(--text-soft); line-height: 1.5; }
 
   .tl-wrap { margin-top: 10px; border-top: 1.5px dashed var(--stitch); padding-top: 8px; }
-  .tl-title { display: flex; align-items: center; min-height: var(--hit); margin-block: -6px 0; cursor: pointer; list-style: none; font: 700 var(--fs-xs)/1.2 var(--font-ui); color: var(--text-soft); }
-  .tl-title::-webkit-details-marker { display: none; }
-  .caret { margin-left: auto; display: flex; transition: transform var(--dur-quick); }
-  .tl-wrap[open] .caret { transform: rotate(180deg); }
-  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 10px; font: 600 var(--fs-s)/1.2 var(--font-num); color: var(--text); }
+  /* (its head: theme.css .sec-label.fold) */
+  .tl-title { margin-block: -6px 0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 10px; font: 600 var(--fs-s)/1.2 var(--font-num); color: var(--text); }
   .meta > span { display: inline-flex; align-items: center; gap: 4px; }
   .meta :global(svg) { color: var(--text-soft); }
   .meta .late, .meta .late :global(svg) { color: var(--coral-text); }

@@ -3,7 +3,7 @@
 // the stood-in embed's commands (e2e/youtube.ts).
 // The sheet needs the island's HUD, not the island: open() waits for the menu, never islandUp (under a loaded runner
 // the island's first step came after the test's 30 s, and nothing here taps the island).
-import { expect, PINNED_DATE, type Page } from './fixtures.ts';
+import { expect, PINNED_DATE, type How, type Page } from './fixtures.ts';
 import { fromMenu, hudMenu } from './hud.ts';
 import { ytCommands } from './youtube.ts';
 import { waitress } from '../src/lib/english/clips/waitress.ts';
@@ -37,6 +37,8 @@ export const from = async (p: Page, n: number, func: string) => {
 };
 
 export const sheet = (p: Page) => p.locator('dialog[open] [data-english]');
+/** 英語すごろく's game (its own page or the sheet's level). */
+export const sgSheet = (p: Page) => p.locator('[data-sugoroku]');
 export const lesson = (p: Page) => sheet(p).locator('[data-en-lesson]');
 export const at = (p: Page) => lesson(p).getAttribute('data-en-at');
 
@@ -52,7 +54,7 @@ export async function open(page: Page, q = '') {
   await toSheet(page);
 }
 /** English Study from the HUD menu, on its home (the page loaded: a goto or a reload). */
-export async function toSheet(page: Page, how: 'click' | 'tap' = 'click') {
+export async function toSheet(page: Page, how: How = 'click') {
   await expect(hudMenu(page)).toBeVisible({ timeout: 30_000 });
   await fromMenu(page, 'english', how);
   await expect(sheet(page).locator('[data-en-home]')).toBeVisible();
@@ -63,6 +65,8 @@ export async function start(page: Page) {
   await sheet(page).locator('[data-en-start]').click();
   await expect(lesson(page)).toBeVisible();
   await expect(lesson(page).locator('[data-yt-state]')).toHaveAttribute('data-yt-state', 'ready');
+  // (its slide-in over: boxes measured meanwhile are a fraction off, translated)
+  await expect.poll(() => lesson(page).evaluate((e) => e.closest('.lvl')?.getAnimations().length ?? 0)).toBe(0);
 }
 
 /** フレーズ's deck as the build makes it (catalog.ts deckOf), by card key. */
@@ -72,6 +76,23 @@ const HELD = PLAN.slice(AHEAD.length, AHEAD.length + 3).map((c) => c.id);
 export const tabOf = (p: Page, id: string) => sheet(p).locator(`[data-en-tab="${id}"]`);
 export const deckCard = (p: Page) => sheet(p).locator('[data-en-deck]');
 export const back = (p: Page) => sheet(p).locator('.navbar .back').click();
+
+/** Records each level's slide (ui-state/levels levelMotion: a Web Animation moving its box by translateX; Svelte's
+ *  css transitions run through Element.animate) as `<the box's first class>:in|out` (out: the level left, held over
+ *  the one below: data-lvl-out). Before the page loads; `slides` takes what was recorded since the last call. */
+export async function recordSlides(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __slides: string[] };
+    w.__slides = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, k: Keyframe[] | PropertyIndexedKeyframes | null, o?: number | KeyframeAnimationOptions) {
+      const f = Array.isArray(k) ? k : [];
+      if (f.some((x) => String(x.transform ?? '').includes('translateX'))) w.__slides.push(`${this.classList[0]}:${this.hasAttribute('data-lvl-out') ? 'out' : 'in'}`);
+      return animate.call(this, k, o);
+    };
+  });
+}
+export const slides = (page: Page) => page.evaluate(() => (window as unknown as { __slides: string[] }).__slides.splice(0));
 /** The card shown: its key and its deck entry. */
 export async function shownCard(p: Page) {
   const k = (await deckCard(p).getAttribute('data-en-deck'))!;

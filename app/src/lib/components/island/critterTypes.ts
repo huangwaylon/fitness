@@ -1,16 +1,21 @@
 // The island's critters' shapes (critters.svelte.ts): a fish shadow, a bug, another's line, and where a shadow swims
 // (a pool). Pure.
-import type { Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
 import type { Leg, P3 } from './critterPath.ts';
 import type { BugId, BugPlace, FishId, Flight, JunkId, StalkState, Swim } from '#lib/world/critters.ts';
 import type { Water } from '#lib/world/critterBits.ts';
 import type { PondFishId } from '#lib/world/pondFish.ts';
+import type { DiveItem } from '#lib/world/sea.ts';
 
 /** Where a shadow is, one at a time each: a stretch of the coast (coast.ts: `sea` off the front beach, `sea1`…
  *  round the rest, ambient life's sea channels) or a fresh water. */
 export type Pool = Water | `sea${number}`;
 export const seaPool = (coast = 0): Pool => (coast ? `sea${coast}` : 'sea');
 export const poolOf = (water: Water, coast = 0): Pool => (water === 'sea' ? seaPool(coast) : water);
+
+/** Spooked (critterFish.svelte.ts fleeFrom: an early pull, or the bite missed): how far it darts off from the float
+ *  (u: a sea shadow; a small water's dives instead) and in how long (ms, EASE.dash). */
+export const FLEE = { sea: 40, small: 14, ms: 650 } as const;
 
 /** A world point (units) and its height above the ground. */
 export type { P3 } from './critterPath.ts';
@@ -55,3 +60,7 @@ export interface Bug {
 /** A shared critter's id and where its itinerary comes from: its seed, when it came (relay ms) and how long it stays
  *  in all (ms). */
 export interface Shared { cid?: string; path?: { seed: number; t0: number; total: number } }
+/** A spot of bubbles in the sea: something to dive for. */
+export interface Bubbles { n: number; item: DiveItem; x: number; z: number; cid?: string }
+/** A dive: the splash, then (a quick one) its shadow darting off, catchable until `until`. */
+export interface Dive { n: number; item: DiveItem; x: number; z: number; ax: number; az: number; ms: number; size: number; chase: boolean; until: number; gone: boolean; cid?: string }

@@ -7,7 +7,8 @@
 #   kalori-deploy.sh backstop          kalori-watch.yml: one look at a merge still pending 160 min after status.json's write
 # Food data checks failed: Deploy UI's unfinished runs of it cancelled, the commit reverted on main (only the bot's
 # "(auto)" one; once), pages.yml dispatched (reverted). Deploy UI failed: its failed jobs re-run once (refused, and not
-# begun elsewhere: deploy_failed at once), then deploy_failed. Both green: ok. A run not seen: failed.
+# begun elsewhere: deploy_failed at once), then deploy_failed. Both green: ok (a pushed run holding the merge counts, so
+# a dispatched run cancelled by it is no failure). A run not seen, or only cancelled ones, by the time limit: failed.
 # Env: GH_REPO, GH_TOKEN, git's credentials (gh auth setup-git); KALORI_DEPLOY_POLL (s); KALORI_NOW (ms),
 # KALORI_STATUS_REMOTE: the tests.
 set -euo pipefail
@@ -17,13 +18,20 @@ run_url=${GITHUB_RUN_ID:+${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/actio
 bot='github-actions[bot]'
 botmail='41898282+github-actions[bot]@users.noreply.github.com'
 
-# $tmp/runs.json: main's dispatched runs since $since (less 2 min; one call for both workflows: the token's hourly
-# quota); $also: their heads, other than $sha, that hold it (main fetched for a head not known yet).
+# $tmp/runs.json: the two deploy workflows' runs on main since $since (less 2 min), any event: a later push's run
+# replaces a dispatched one in Deploy UI's concurrency group (the dispatched one cancelled: decide reads it as
+# replaced, the push's run holding the merge decides; 2026-12-15). One call a workflow (kalori_status.py DEPLOY_WF;
+# their own runs only, so 100 is plenty), joined by id; $also: their heads, other than $sha, that hold it (main
+# fetched for a head not known yet).
 runs() {
-  local from h fetched=''
+  local from h fetched='' wf
   from=$(jq -rn --arg t "$since" '($t | fromdateiso8601) - 120 | todate')
-  gh api "repos/$GH_REPO/actions/runs?branch=main&event=workflow_dispatch&created=%3E%3D$from&per_page=100" \
-    --jq .workflow_runs > "$tmp/runs.json" || return 1
+  : > "$tmp/runs.part"
+  for wf in pages.yml food-data.yml; do
+    gh api "repos/$GH_REPO/actions/workflows/$wf/runs?branch=main&created=%3E%3D$from&per_page=100" \
+      --jq .workflow_runs >> "$tmp/runs.part" || return 1
+  done
+  jq -s 'add // [] | unique_by(.id)' "$tmp/runs.part" > "$tmp/runs.json" || return 1
   also=''
   for h in $(jq -r --arg s "$sha" '[.[].head_sha | select(. != $s)] | unique | .[]' "$tmp/runs.json"); do
     if ! git -C "$root" cat-file -e "$h^{commit}" 2>/dev/null && [ -z "$fetched" ]; then

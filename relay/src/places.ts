@@ -5,15 +5,15 @@
 // /sorry-blocks Cloudflare); the cron's tick (storeObject.ts placesTick) only categorises. Hours, websites, photos:
 // Google's details on each place (DET_COLS, admin places_details from places-details.yml).
 // Free of the Workers runtime (test/places.test.ts). The list's contents are logged nowhere: counts and classes only.
-import type { Sql } from './store.ts';
-import { corsOf, bearerOf } from './auth.ts';
+import { keyedRoute, type KeyedEnv } from './auth.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
-import type { Who } from '../../app/src/lib/contract/api.ts';
 import type { RelayEvent } from './log.ts';
 import { tzOf } from './tz.ts';
 import {
   isPlaceCat, isPlaceSub, picTokenOf, PICS_MAX, placeDetOf, placesPayload, PLACE_CATS, WEEK_MIN, type Period, type Place, type PlaceCat, type PlaceDet, type PlacesStatus
 } from '../../app/src/lib/contract/places.ts';
+import { inserted, type Sql } from './sql.ts';
+import { aiAnswer, aiJsonInput, type AiModel } from './aiRoute.ts';
 
 // ---------------------------------------------------------------- the list
 
@@ -28,9 +28,11 @@ export const PLACES_ALL = 5000;
 const MASS_DELETE = 0.2;
 /** The answer's size at most (the whole list ~1.9 MB). */
 const LIST_READ_MAX = 8_000_000;
+/** Chars under which an unreadable answer is `short` (the newest 50 are ~26 KB; a broken shape is as long). */
+const SHORT_MAX = 1024;
 const LIST_FETCH_MS = 15_000;
 
-/** The list's URL (maps.google.com: www.google.com sends Cloudflare's egress to its /sorry page; probed 2026-11-22). */
+/** The list's URL (maps.google.com: www.google.com sends Cloudflare's egress to its /sorry page). */
 export const listUrl = (id: string, n: number): string =>
   `https://maps.google.com/maps/preview/entitylist/getlist?authuser=0&hl=ja&gl=jp&pb=!1m4!1s${encodeURIComponent(id)}!2e2!3m1!1e1!2e2!3e2!4i${n}!6m3!1s!7e81!28e2!8i3!16b1`;
 /** A desktop browser's (Google's /sorry page meets a bare client sooner). */
@@ -53,7 +55,7 @@ export interface ListItem {
   modified: number;
 }
 
-type ListFail = 'blocked' | 'http' | 'parse' | 'count' | 'coords' | 'timeout' | 'too_large' | 'mass_delete' | 'fetch';
+type ListFail = 'blocked' | 'http' | 'parse' | 'short' | 'count' | 'coords' | 'timeout' | 'too_large' | 'mass_delete' | 'fetch';
 export type ListRead = { ok: true; total: number; items: ListItem[]; skipped: number } | { ok: false; why: ListFail };
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -282,29 +284,13 @@ const CAT_SCHEMA = {
   required: ['items']
 } as const;
 
-export interface CatAi {
-  run(model: string, input: Record<string, unknown>): Promise<unknown>;
-}
-
 /** Workers AI's categories for some places (the name and its short address only: never the note), by index; one
  *  it didn't answer for, or answered outside the taxonomy, is その他. Throws when the call fails, the answer isn't
  *  JSON or holds none of them (the places are tried again next tick). */
-export async function aiCats(ai: CatAi, xs: readonly { name: string; short: string }[]): Promise<{ cat: PlaceCat; sub: string }[]> {
+export async function aiCats(ai: AiModel, xs: readonly { name: string; short: string }[]): Promise<{ cat: PlaceCat; sub: string }[]> {
   const lines = xs.map((x, i) => `${i}\t${x.name.replace(/[\t\n]/g, ' ').slice(0, 80)}\t${x.short.replace(/[\t\n]/g, ' ').slice(0, 40)}`).join('\n');
-  const out = await ai.run(CAT_MODEL, {
-    messages: [{ role: 'system', content: CAT_SYSTEM }, { role: 'user', content: lines }],
-    response_format: { type: 'json_schema', json_schema: CAT_SCHEMA },
-    chat_template_kwargs: { enable_thinking: false },
-    temperature: 0,
-    max_tokens: 40 * xs.length + 50
-  });
-  const o = out as { response?: unknown; choices?: { message?: { content?: unknown } }[] } | null;
-  let r: unknown = o?.response ?? o?.choices?.[0]?.message?.content;
-  if (typeof r === 'string') {
-    const a = r.indexOf('{'), b = r.lastIndexOf('}');
-    r = a >= 0 && b > a ? JSON.parse(r.slice(a, b + 1)) : null;
-  }
-  if (!isRec(r) || !Array.isArray(r.items)) throw Object.assign(new Error('not an answer'), { name: 'ai_answer' });
+  const r = aiAnswer(await ai.run(CAT_MODEL, aiJsonInput(CAT_SYSTEM, lines, CAT_SCHEMA, 40 * xs.length + 50)));
+  if (!r || !Array.isArray(r.items)) throw Object.assign(new Error('not an answer'), { name: 'ai_answer' });
   const res = xs.map((): { cat: PlaceCat; sub: string } => ({ cat: 'その他', sub: '' }));
   let n = 0;
   for (const it of r.items) {
@@ -339,7 +325,7 @@ const LIST_COLS = ['id', 'cid', 'ftid', 'kg', 'name', 'lat', 'lng', 'addr', 'sho
  *  yet), `pics` its photos' tokens as JSON, `det_at` the last look-up (a miss too: the scrape's queue). */
 const DET_COLS = ['det', 'pics', 'det_at'] as const;
 const ALL_COLS = [...LIST_COLS, 'deleted_at', 'ver', 'category', 'sub', 'cat_src', 'tz', ...DET_COLS] as const;
-/** OpenStreetMap's columns (2026-11-22 to 11-23: hours, websites, its matches), dropped at step 12. */
+/** OpenStreetMap's columns (hours, websites, its matches), dropped at step 12. */
 const OSM_COLS = ['place_id', 'types', 'hours', 'oh', 'website', 'enriched_at', 'src'] as const;
 /** A dump's row from before step 12 (its OSM columns; before step 11, without the details too): ALL_COLS' indexes in it. */
 const OLD_ROW = [...LIST_COLS, 'deleted_at', 'ver', 'category', 'sub', 'cat_src', 'place_id', 'types', 'hours', 'oh', 'tz', 'website', 'enriched_at', 'src', ...DET_COLS];
@@ -358,9 +344,9 @@ export function addDetCols(sql: Sql): void {
   for (const [c, t] of [['det', 'TEXT'], ['pics', 'TEXT'], ['det_at', 'INTEGER']] as const) if (!have.has(c)) sql.exec(`ALTER TABLE places ADD COLUMN ${c} ${t}`);
 }
 
-/** MIGRATIONS step 12: OpenStreetMap's columns dropped (no build reads them: the payload's hours and web are null and
- *  ''), so the dump no longer carries them: the table copied once into the new shape (one pass of its rows, not one
- *  per column as DROP COLUMN would), its indexes made again. */
+/** MIGRATIONS step 12: OpenStreetMap's columns dropped (no build reads them; the payload sends no hours or web), so
+ *  the dump no longer carries them: the table copied once into the new shape (one pass of its rows, not one per column
+ *  as DROP COLUMN would), its indexes made again. */
 export function dropOsmCols(sql: Sql): void {
   const have = new Set(sql.exec<{ name: string }>('PRAGMA table_info(places)').toArray().map((r) => r.name));
   if (!OSM_COLS.some((c) => have.has(c))) return;
@@ -380,8 +366,11 @@ export interface PlacesState {
   /** The last refused ingest, while it's the latest outcome. */
   err: { what: string; at: number } | null;
   /** The live places (status' count), kept with each write: a whole-table count on every wake was ~20k rows an hour
-   *  (each pull's status twice, each cron tick's jobs; 2026-11-25). Absent: counted once. */
+   *  (each pull's status twice, each cron tick's jobs). Absent: counted once. */
   n?: number;
+  /** The adders' names, sorted (a read's `people`), kept as the list's rows change: a DISTINCT over every row on the
+   *  first read after each version bump or wake was ~3.4k rows a places open. Absent: found once. */
+  adders?: string[];
 }
 const NO_STATE: PlacesState = { ver: 0, syncedAt: null, fullAt: null, err: null };
 
@@ -399,8 +388,6 @@ export interface ApplyOut { added: number; changed: number; gone: number; ver: n
 export class PlacesCore {
   /** The last full payload built, by version, sync time and audience (a read between two changes serves it again). */
   private cache: { key: string; body: string } | null = null;
-  /** The adders' names at a version (`people`: a delta's indices are the full payload's). */
-  private people: { ver: number; names: string[] } | null = null;
   private io: PlacesIO;
   constructor(io: PlacesIO) {
     this.io = io;
@@ -469,7 +456,10 @@ export class PlacesCore {
         else added++;
       }
       const any = added + changed + gone > 0;
-      this.setState({ ...s, ver: any ? ver : s.ver, syncedAt: now, ...(full ? { fullAt: now } : {}), err: null, ...(typeof s.n === 'number' ? { n: s.n + added - gone } : {}) });
+      // (a new adder: the names found again on the next read; one whose places all went keeps its place in the list)
+      const { adders, ...kept } = s;
+      const newAdder = !adders || items.some((it) => it.adder && !adders.includes(it.adder as string));
+      this.setState({ ...kept, ...(newAdder ? {} : { adders }), ver: any ? ver : s.ver, syncedAt: now, ...(full ? { fullAt: now } : {}), err: null, ...(typeof s.n === 'number' ? { n: s.n + added - gone } : {}) });
       return { added, changed, gone, ver: any ? ver : s.ver };
     });
   }
@@ -499,8 +489,11 @@ export class PlacesCore {
     const key = `${s.ver}|${s.syncedAt}`;
     if (full && this.cache?.key === key) return { ver: s.ver, body: this.cache.body };
     const rows = this.io.sql.exec<Row>(`SELECT ${ALL_COLS.join(', ')} FROM places WHERE ${full ? 'deleted_at IS NULL' : 'ver > ?'} ORDER BY added DESC, id`, ...(full ? [] : [since])).toArray();
-    if (this.people?.ver !== s.ver) this.people = { ver: s.ver, names: this.io.sql.exec<{ adder: string }>("SELECT DISTINCT adder FROM places WHERE adder != '' ORDER BY adder").toArray().map((r) => r.adder) };
-    const people = this.people!.names;
+    let people = s.adders;
+    if (!people) {
+      people = this.io.sql.exec<{ adder: string }>("SELECT DISTINCT adder FROM places WHERE adder != '' ORDER BY adder").toArray().map((r) => r.adder);
+      this.setState({ ...s, adders: people });
+    }
     const pix = new Map(people.map((p, i) => [p, i]));
     const live = rows.filter((r) => r.deleted_at === null);
     const places: Place[] = live.map((r) => {
@@ -508,8 +501,7 @@ export class PlacesCore {
       const p: Place = {
         id: r.id as string, name: r.name as string, lat: r.lat as number, lng: r.lng as number, addr: r.short as string || (r.addr as string),
         cat, sub: isPlaceSub(cat, r.sub) ? (r.sub as string) : '', added: r.added as number,
-        // (no hours, no website: the details' now; older builds still read the keys)
-        hours: null, tz: r.tz as string, web: '',
+        tz: r.tz as string,
         note: r.note as string, by: pix.get(r.adder as string) ?? -1,
         det: typeof r.det === 'string' ? placeDetOf(JSON.parse(r.det)) : null
       };
@@ -590,51 +582,14 @@ export class PlacesCore {
   }
 
   /** A categorised place's category again from its keywords and kind (placeCat; none: the guess kept; a kind of the
-   *  same category keeps the finer sub there is); true: changed (`dry`: would). */
-  private recat(id: string, ver: number, dry = false): boolean {
+   *  same category keeps the finer sub there is); true: changed. */
+  private recat(id: string, ver: number): boolean {
     const p = this.io.sql.exec<{ name: string; note: string; det: string | null; category: string | null; sub: string | null }>(
       'SELECT name, note, det, category, sub FROM places WHERE id = ? AND category IS NOT NULL', id).toArray()[0];
     const c = p && placeCat(p.name, p.note, kindOf(p.det));
     if (!c || c.cat === p.category && (c.sub === (p.sub ?? '') || (c.src === 'kind' && p.sub))) return false;
-    if (!dry) this.io.sql.exec('UPDATE places SET category = ?, sub = ?, cat_src = ?, ver = ? WHERE id = ?', c.cat, c.sub, c.src, ver, id);
+    this.io.sql.exec('UPDATE places SET category = ?, sub = ?, cat_src = ?, ver = ? WHERE id = ?', c.cat, c.sub, c.src, ver, id);
     return true;
-  }
-
-  /** Admin `places_recat_kind`: every categorised live place again by placeCat (Google's kind since 11-24); idempotent.
-   *  Counts answered (`dry`: nothing written). */
-  recatAll(dry: boolean): { ok: true; n: number; changed: number } {
-    return this.io.tx(() => {
-      const s = this.state(), ver = s.ver + 1;
-      const ids = this.io.sql.exec<{ id: string }>('SELECT id FROM places WHERE deleted_at IS NULL AND category IS NOT NULL').toArray();
-      let changed = 0;
-      for (const { id } of ids) if (this.recat(id, ver, dry)) changed++;
-      if (changed && !dry) {
-        this.setState({ ...s, ver });
-        this.cache = null;
-      }
-      return { ok: true as const, n: ids.length, changed };
-    });
-  }
-
-  /** Admin `places_retz`: every place's zone again from its coordinates (src/tz.ts); only the ones that differ written,
-   *  a new version for them (the phones' delta); idempotent. Counts answered (`dry`: nothing written). */
-  retz(dry: boolean): { ok: true; n: number; changed: number } {
-    return this.io.tx(() => {
-      const s = this.state(), ver = s.ver + 1;
-      const rows = this.io.sql.exec<{ id: string; lat: number; lng: number; tz: string }>('SELECT id, lat, lng, tz FROM places').toArray();
-      let changed = 0;
-      for (const r of rows) {
-        const tz = tzOf(r.lat, r.lng);
-        if (tz === r.tz) continue;
-        changed++;
-        if (!dry) this.io.sql.exec('UPDATE places SET tz = ?, ver = ? WHERE id = ?', tz, ver, r.id);
-      }
-      if (changed && !dry) {
-        this.setState({ ...s, ver });
-        this.cache = null;
-      }
-      return { ok: true as const, n: rows.length, changed };
-    });
   }
 
   /** `GET /places/pics?id=`: a live place's photo tokens ([] none); its card's openings counted (place_opens). */
@@ -672,14 +627,13 @@ export class PlacesCore {
         out.skipped++;
         continue;
       }
-      const w = this.io.sql.exec(`INSERT OR IGNORE INTO places (${ALL_COLS.join(', ')}) VALUES (${ALL_COLS.map(() => '?').join(', ')})`, ...(r as (string | number | null)[])) as { rowsWritten?: number };
-      if (w.rowsWritten !== 0) out.places++;
+      if (inserted(this.io.sql, `INSERT OR IGNORE INTO places (${ALL_COLS.join(', ')}) VALUES (${ALL_COLS.map(() => '?').join(', ')})`, ...(r as (string | number | null)[]))) out.places++;
       top = Math.max(top, r[VER] as number);
     }
-    const { n: _n, ...s } = this.state();
-    // (the count again on the next status: a load's rows came)
+    const { n: _n, adders: _a, ...s } = this.state();
+    // (the count and the adders again on the next status and read: a load's rows came)
     this.setState({ ...s, ver: Math.max(s.ver, top) });
-    this.cache = this.people = null;
+    this.cache = null;
     return out;
   }
 }
@@ -689,7 +643,7 @@ export class PlacesCore {
 /** What a tick needs from outside (the object's: storeObject.ts). */
 export interface TickDeps {
   core: PlacesCore;
-  ai?: CatAi;
+  ai?: AiModel;
   now(): number;
 }
 
@@ -726,7 +680,9 @@ async function readList(g: ListGot, n: number): Promise<ListRead> {
   if (g.status !== 200 || !g.body) return { ok: false, why: 'http' };
   const text = await new Response(g.body).text();
   if (text.length > LIST_READ_MAX) return { ok: false, why: 'too_large' };
-  return parseList(text, n);
+  const r = parseList(text, n);
+  // (an answer under SHORT_MAX unreadable: Google's empty or cut reply, a blip the next pull retries, not its shape changed)
+  return !r.ok && r.why === 'parse' && text.length < SHORT_MAX ? { ok: false, why: 'short' } : r;
 }
 
 /** The list fetched by `fetch` (record.ts places-pull and places-pull.yml's probe), or why not. */
@@ -798,12 +754,12 @@ export async function ingestOp(o: Record<string, unknown>, tick: (full: boolean,
 }
 
 /** A tick as the log's `cron.places` (null: nothing worth saying): an ingest refused (an error: Google changed its
- *  shape, or half an answer; the last good list serves), a change, a whole read, a categoriser call that failed. Counts
+ *  shape, or half an answer; a warning: a `short` one, the next pull's retry; the last good list serves), a change, a whole read, a categoriser call that failed. Counts
  *  and classes only. */
 export function placesLog(r: TickOut): RelayEvent | null {
   const { ok, full, why, n, added, changed, gone, ruled, ai, aiFail, ms } = r;
   const d = { ok, full, why, n, added, changed, gone, ruled, ai, aiFail, ms };
-  if (!ok) return { e: 'cron.places', l: 3, d };
+  if (!ok) return { e: 'cron.places', l: why === 'short' ? 2 : 3, d };
   if (aiFail) return { e: 'cron.places', l: 2, d };
   return full || added || changed || gone ? { e: 'cron.places', l: 1, d } : null;
 }
@@ -823,26 +779,17 @@ export function cronLog(r: TickOut, syncedAt: number | null, now: number, prev: 
 
 // ---------------------------------------------------------------- the routes
 
-/** `GET /places[?since=<ver>]`, `GET /places/pics?id=` (a place's photo tokens: the card's), `GET /places/status` and `POST /places/sync` (the Worker's): any of the three keys as a Bearer (the
- *  same payload for each), CORS for our origins. `POST /places/sync` fetches nothing (places-pull.yml is the list's
- *  only reader): the status, for app builds that still ask it. No ETag: the app reads deltas (`?since=`,
+/** `GET /places[?since=<ver>]`, `GET /places/pics?id=` (a place's photo tokens: the card's) and `GET /places/status`:
+ *  any of the three keys as a Bearer (the same payload for each), CORS for our origins. No ETag: the app reads deltas (`?since=`,
  *  a couple of hundred bytes when nothing changed), the whole only without a copy; Cloudflare compresses it (~200 KB). */
-export async function placesRoute(req: Request, path: string, env: {
-  allowed: string;
-  roleOf(key: string): Who | null;
+export async function placesRoute(req: Request, path: string, env: KeyedEnv & {
   read(since: number | null): Promise<{ body: string }>;
   status(): Promise<PlacesStatus>;
   pics(id: string): Promise<string[]>;
 }): Promise<Response> {
-  const cors = corsOf(req.headers.get('Origin'), env.allowed);
-  if (!cors) return new Response('forbidden', { status: 403 });
-  const base = { ...cors, 'Cache-Control': 'private, no-cache' };
-  const method = path === '/places/sync' ? 'POST' : 'GET';
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...base, 'Access-Control-Allow-Methods': method, 'Access-Control-Allow-Headers': 'Authorization', 'Access-Control-Max-Age': '86400' } });
-  if (req.method !== method) return new Response('method not allowed', { status: 405, headers: { ...base, Allow: method } });
-  const json = (body: string, status = 200) => new Response(body, { status, headers: { ...base, 'Content-Type': 'application/json' } });
-  const role = env.roleOf(bearerOf(req));
-  if (!role) return json('{"ok":false,"error":"unauthorized"}', 401);
+  const k = keyedRoute(req, env, { method: 'GET', allow: 'Authorization', cache: 'private, no-cache' });
+  if (k instanceof Response) return k;
+  const { json } = k;
   try {
     if (path === '/places/pics') {
       const id = new URL(req.url).searchParams.get('id') ?? '';

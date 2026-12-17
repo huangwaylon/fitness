@@ -20,18 +20,23 @@
     playMode: 'local' | 'online';
     onstart: () => void;
     onback: () => void;
-    onclose: () => void;
+    /** ‹'s name: the level below's title (「〇〇に戻る」). */
+    backTo?: string;
+    /** ✕ (none on the game's own screen: a page's way out is its 「‹ 英語」, ‹ here back to 結果). */
+    onclose?: (() => void) | null;
+    closes?: string;
   }
-  let { people, me, nameOf, picked = $bindable(), levels = $bindable(), length = $bindable(), playMode = $bindable(), onstart, onback, onclose }: Props = $props();
+  let { people, me, nameOf, picked = $bindable(), levels = $bindable(), length = $bindable(), playMode = $bindable(), onstart, onback, backTo, onclose = null, closes }: Props = $props();
   // (the kit's Segmented: 36 drawn in a 44 hit, docs/design.md "Sizes")
-  const LEVELS = ([1, 2, 3] as const).map((lv) => ({ id: String(lv) as '1' | '2' | '3', label: s(`level.${lv}`) }));
-  const LENGTHS = (['short', 'normal', 'long'] as const).map((id) => ({ id, label: s(`length.${id}`) }));
-  const MODES = (['local', 'online'] as const).map((id) => ({ id, label: s(`mode.${id}`) }));
+  // ($derived: a 言語 change while it's up words them again)
+  const LEVELS = $derived(([1, 2, 3] as const).map((lv) => ({ id: String(lv) as '1' | '2' | '3', label: s(`level.${lv}`) })));
+  const LENGTHS = $derived((['short', 'normal', 'long'] as const).map((id) => ({ id, label: s(`length.${id}`) })));
+  const MODES = $derived((['local', 'online'] as const).map((id) => ({ id, label: s(`mode.${id}`) })));
   const toggle = (w: Who) => (picked = picked.includes(w) ? picked.filter((p) => p !== w) : picked.length < MAX_PLAYERS ? [...picked, w] : picked);
   const canStart = $derived(picked.length >= MIN_PLAYERS && (playMode === 'local' || picked.includes(me)));
 </script>
 
-<div class="top"><NavBar pad title={s('setupTitle')} {onback} {onclose} /></div>
+<div class="top"><NavBar pad title={s('setupTitle')} {onback} {backTo} {onclose} {closes} /></div>
 <div class="body sheet-scroll">
   <Segmented items={MODES} value={playMode} label={s('mode')} attr="sg-mode" onpick={(id) => (playMode = id)} />
   <p class="note"><Phrases text={playMode === 'online' ? s('onlineNote') : s('setupNote')} /></p>

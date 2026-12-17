@@ -1,9 +1,9 @@
 <script lang="ts">
-  // A task's form (結婚式's ＋ and 編集), the kit's form sheet (ui/Sheet: ✕ in its title bar, 保存 at its foot;
+  // A task's form (結婚式's ＋ and 編集), the kit's form sheet (ui/Sheet: ✕ in its title bar, 保存 its slim footer's verb;
   // Enter in a field saves, the checklist's adds an item): the title, the category (the board's
   // list as chips; one no longer in it stays a chip while it's this task's; a tap on the picked one clears it), the
   // start day (optional, クリア) and the due day (必須), the checklist (renamed, removed and added here, all applied on
-  // 保存), and in 編集 the task's 削除 (the banner's とりけす brings it back). ✕, the backdrop or Esc with anything changed
+  // 保存), and in 編集 the task's 削除 (the banner's 取り消す brings it back). ✕, the backdrop or Esc with anything changed
   // ask first (破棄する / 編集を続ける). Every missing field is said at once. A
   // task promoted from a checklist (it names a parent the board no longer holds) has no dates and no checklist.
   import { tick, untrack } from 'svelte';
@@ -12,7 +12,7 @@
   import ChipRow from '../ui/ChipRow.svelte';
   import Icon from '../ui/Icon.svelte';
   import { board } from './board.svelte.ts';
-  import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
+  import { toasts, undoBanner } from '#lib/ui-state/toast.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import { WTASK_TITLE } from '#lib/contract/wedding.ts';
   import type { Fields, Task } from './view.ts';
@@ -64,7 +64,8 @@
     const pending = sub.trim() ? [...items, { title: sub.trim() }] : items;
     if (!task) {
       const id = board.addTask({ title, cat: draft.cat, due: draft.due, ...(draft.start ? { start: draft.start } : {}) });
-      if (!id) return true;
+      // (refused: the form stays, what was typed kept)
+      if (!id) return (toasts.show(t('wed.saveFailed'), 3200, { low: true }), false);
       for (const it of pending) if (!it.gone && it.title.trim()) board.addSub(id, it.title.trim());
       onadded(id, title);
       return true;
@@ -89,22 +90,19 @@
     const x = task;
     board.remove(x.id);
     open = false;
-    toasts.show(t('wed.removed', { title: x.title }), UNDO_MS, { action: { label: t('common.undo'), run: () => void board.restore(x.id) } });
+    undoBanner(t('wed.removed', { title: x.title }), () => void board.restore(x.id));
     onremoved();
   }
 </script>
 
-{#snippet footer()}
-  <button type="submit" form="{uid}-f" class="btn" data-wed-save data-sfx="confirm">{t('common.save')}</button>
-{/snippet}
-
-<Sheet bind:open title={task ? t('wed.editTask') : t('wed.newTask')} focusField {footer} dirty={unsaved} name="wed.task">
+<Sheet bind:open title={task ? t('wed.editTask') : t('wed.newTask')} focusField verb={{ label: t('common.save'), hook: 'wed-save', onclick: () => void (save() && (open = false)) }}
+  dirty={unsaved} name="wed.task">
   <form class="form" id="{uid}-f" data-wed-form onsubmit={submit}>
     <label class="f">
       <span class="fl">{t('wed.field.title')}<b class="req">{t('wed.field.required')}</b></span>
       <input class="input" type="text" enterkeyhint="done" maxlength={WTASK_TITLE} bind:value={draft.title} aria-required="true" data-wed-field="title" data-sfx="none"
-        aria-invalid={errors.title || undefined} aria-describedby={errors.title ? `${uid}-t` : undefined} />
-      {#if errors.title}<span class="err" id="{uid}-t" role="alert" data-wed-error="title">{t('wed.needTitle')}</span>{/if}
+        aria-invalid={errors.title || undefined} />
+      {#if errors.title}<span class="err" role="alert" data-wed-error="title">{t('wed.needTitle')}</span>{/if}
     </label>
 
     {#if !promoted}
@@ -118,9 +116,8 @@
         </label>
         <label class="f">
           <span class="fl">{t('wed.field.due')}<b class="req">{t('wed.field.required')}</b></span>
-          <input class="input" type="date" bind:value={draft.due} aria-required="true" data-wed-field="due" data-sfx="none" aria-invalid={errors.due || undefined}
-            aria-describedby={errors.due ? `${uid}-d` : undefined} />
-          {#if errors.due}<span class="err" id="{uid}-d" role="alert" data-wed-error="due">{t('wed.needDue')}</span>{/if}
+          <input class="input" type="date" bind:value={draft.due} aria-required="true" data-wed-field="due" data-sfx="none" aria-invalid={errors.due || undefined} />
+          {#if errors.due}<span class="err" role="alert" data-wed-error="due">{t('wed.needDue')}</span>{/if}
         </label>
       </div>
     {/if}
@@ -148,7 +145,7 @@
                 <span class="ring" aria-hidden="true"></span>
                 <input class="input sname" type="text" bind:value={it.title} maxlength={WTASK_TITLE} enterkeyhint="done" aria-label={t('wed.renameSub', { title: it.was ?? it.title })}
                   data-wed-sub-name={it.id ?? ''} data-sfx="none" onkeydown={(e) => e.key === 'Enter' && e.preventDefault()} />
-                <button type="button" class="rm" aria-label={t('wed.removeSub', { title: it.title })} data-wed-sub-remove={it.id ?? ''} data-sfx="tick"
+                <button type="button" class="icon-btn" aria-label={t('wed.removeSub', { title: it.title })} data-wed-sub-remove={it.id ?? ''} data-sfx="tick"
                   onclick={() => (it.id ? (it.gone = true) : items.splice(i, 1))}><Icon name="close" size={18} /></button>
               </li>
             {/if}
@@ -189,7 +186,6 @@
   .sname::placeholder { color: var(--leaf-text); font-weight: 600; }
   .add { color: var(--leaf-text); }
   .add .chip { margin-right: 6px; }
-  .rm { appearance: none; border: 0; background: none; cursor: pointer; width: var(--hit); height: var(--hit); display: grid; place-items: center; color: var(--text-soft); flex: none; }
   .danger { color: var(--coral-text); font: 700 var(--fs-body)/1.2 var(--font-ui); }
   @media (max-width: 359px) { .two { grid-template-columns: 1fr; } }
 </style>

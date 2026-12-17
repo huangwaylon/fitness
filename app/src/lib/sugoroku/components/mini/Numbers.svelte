@@ -25,12 +25,6 @@
   let okAt = $state<number | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(timer));
-  // (a new seat at the phone: its own stream from the start)
-  $effect(() => {
-    void seat;
-    at = 0;
-    missed = null;
-  });
   const item = $derived(stream.length ? stream[at % stream.length] : null);
   function pick(k: number) {
     if (!live || !item || missed !== null) return;
@@ -54,7 +48,7 @@
       <span class="tag kind">{tr(`nuKind.${item.kind}`)}</span>
       <b lang="en">{item.text}</b>
     </div>
-    <p class="note" aria-live="polite"><Phrases text={missed !== null ? tr('nuAnswer', { a: item.choices[missed] }) : tr('nuAsk')} /></p>
+    <p class="note"><Phrases text={missed !== null ? tr('nuAnswer', { a: item.choices[missed] }) : tr('nuAsk')} /></p>
     <div class="choices">
       {#each item.choices as c, k (`${at}:${k}`)}
         <button type="button" class="choice press" class:hint={missed === k} disabled={!live || (missed !== null && missed !== k)} data-sfx="tick" data-sg-nu-choice={c} data-right={k === item.a ? '' : undefined} onclick={() => pick(k)}>{c}</button>

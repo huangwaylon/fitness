@@ -2,13 +2,13 @@
 // own pieces: `sc` u and v), anyone comes in and arranges any of them (2026-11-10: was its owner's alone, the tent's
 // all three's); and each owner changes their home's look (いえを かえる: NH's houses, the tents), which every phone's island holds live. The demo's
 // players are tabs of one browser (`?demo&as=B`), as two phones over the relay.
-import { expect, test, type Browser, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Browser, type Page } from './fixtures.ts';
 import { openRoom, roomUp, tentStill } from './rooms.ts';
-import { newRecord } from './record.ts';
+import { newRecord, phone as pairedPhone } from './record.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-const Q = '?demo&date=2026-11-04T12:00&preview=0';
+const Q = `?demo&date=${PINNED_DATE}&preview=0`;
 type T = { stats(): { frames: number }; pieces(): { id: string; item: string }[]; fill(codes: string[]): number; starter(): string[] };
 const tent = <R,>(page: Page, fn: (t: T) => R) => page.evaluate(`(${fn.toString()})(window.__tent)`) as Promise<R>;
 
@@ -103,6 +103,32 @@ test('いえを かえる: うめ picks a Japanese house for hers; the other pho
   await expect.poll(facing).toBe((f0 + turns) % 4);
 });
 
+// (HomePicker once took the look afresh on every island change, the half-picked one lost: the partner at /editor, a
+// queued row landing, another tab)
+test('いえを かえる keeps the look being picked while an island change lands', async ({ context }) => {
+  const b = await context.newPage();
+  await openRoom(b, 'B', 'B');
+  await b.locator('[data-home-look]').click();
+  await b.locator('[data-shape="NC"]').click();
+  await expect(b.locator('[data-shape="NC"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(b.locator('[data-home-choose]')).not.toHaveAttribute('aria-disabled', 'true');
+  // ウェイ's tab moves the rock (an op in the demo's shared storage: a storage event in うめ's)
+  const a = await context.newPage();
+  await a.goto(`${Q}&as=A`);
+  await a.waitForFunction(() => (window as unknown as { __layout?: unknown }).__layout);
+  type L = { __layout: { obj(id: string): { k: string; x: number; z: number; f: number } | null } };
+  const rockX = (p: Page) => p.evaluate(() => (window as unknown as L).__layout.obj('rock')?.x);
+  const x0 = await rockX(b);
+  await a.evaluate(() => {
+    const ops = JSON.parse(localStorage.getItem('island-demo.layout') ?? '[]') as { at: number }[];
+    const at = Math.max(Date.now(), ...ops.map((o) => o.at + 1)), r = (window as unknown as L).__layout.obj('rock')!;
+    localStorage.setItem('island-demo.layout', JSON.stringify([...ops, { sc: 'o', id: 'rock', at, k: r.k, x: r.x + 1, z: r.z, f: r.f, who: 'A' }]));
+  });
+  await expect.poll(() => rockX(b)).toBe(x0! + 1);
+  await expect(b.locator('[data-shape="NC"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(b.locator('[data-home-choose]')).not.toHaveAttribute('aria-disabled', 'true');
+});
+
 // ---- on a record (e2e/record.ts): a paired phone sends the real way, the record checks and keeps it, a phone opening
 // later reads it there (2026-11-03: the edit tray took the tent's room in every home, so うめ's and the guest's arranging
 // never left the phone) ----
@@ -116,13 +142,8 @@ const SC = { A: 't', B: 'u', G: 'v' } as const;
 
 /** A phone paired as `who` on `rec`, fresh (nothing kept from another), in `home`'s room. */
 async function phone(browser: Browser, rec: Rec, who: W, home: W) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
-  // the logic mode whatever the tier (the room's hooks on a paired phone: TentRoom.svelte hooks)
-  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await rec.pair(context, who);
-  const page = await context.newPage();
-  await page.goto(`tent/${home !== 'A' ? `?home=${home}` : ''}`);
-  await roomUp(page, 'tent');
+  // (the room's hooks on a paired phone: TentRoom.svelte hooks)
+  const page = await pairedPhone(browser, rec, who, { viewport: { width: 390, height: 844 }, url: `tent/${home !== 'A' ? `?home=${home}` : ''}`, ready: (p) => roomUp(p, 'tent') });
   await expect(page.locator(`[data-room-home="${home}"]`)).toBeVisible();
   return page;
 }
@@ -132,7 +153,7 @@ async function tap(p: Page, x: number, z: number) {
   await p.mouse.click(cx, cy);
 }
 /** The record's latest op of piece `id` in scope `sc`, with who sent it. */
-const kept = (rec: Rec, sc: string, id: string) => rec.decor().filter(([, d]) => d.sc === sc && d.id === id).map(([who, d]) => ({ who, ...d })).at(-1);
+const kept = (rec: Rec, sc: string, id: string) => rec.rowsOf('decor').filter(([, d]) => d.sc === sc && d.id === id).map(([who, d]) => ({ who, ...d })).at(-1);
 
 /** `who` arranges `home`'s room through the tray: places the cot, moves it and turns it; the record keeps each op as
  *  theirs, every event acked. */
@@ -173,7 +194,7 @@ for (const who of ['B', 'G'] as const) {
     const page = await phone(browser, rec, who, who);
     const p = await placeMoveTurn(page, rec, who, who);
     // the tent's room is another: nothing went there
-    expect(rec.decor().filter(([, d]) => d.sc !== SC[who])).toEqual([]);
+    expect(rec.rowsOf('decor').filter(([, d]) => d.sc !== SC[who])).toEqual([]);
     await page.context().close();
     // a phone opening later (nothing kept on it) has it where it was put, from the record
     const later = await phone(browser, rec, who, who);
@@ -201,7 +222,7 @@ test('うめ and the guest arrange the tent on the record; ウェイ’s phone o
     ids.push((await placeMoveTurn(page, rec, who, 'A')).id);
     await page.context().close();
   }
-  expect(rec.decor().map(([who, d]) => [who, d.sc])).toEqual(expect.arrayContaining([['B', 't'], ['G', 't']]));
+  expect(rec.rowsOf('decor').map(([who, d]) => [who, d.sc])).toEqual(expect.arrayContaining([['B', 't'], ['G', 't']]));
   const a = await phone(browser, rec, 'A', 'A');
   await expect.poll(() => room(a, (t) => t.pieces().map((p) => p.id).sort())).toEqual([...ids].sort());
   await a.context().close();

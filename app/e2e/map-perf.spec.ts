@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { expect, test, type Page, type TestInfo } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page, type TestInfo } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { unfoldMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -386,7 +386,7 @@ perf('profile: トレイル (8,000 points) opened again at 4×', async ({ page, 
   await page.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: track }));
   await page.route('**/hiking/net/*.json', (r) => r.fulfill({ status: 404, body: '' }));
   await routePlaces(page, trailPlaces(track));
-  await page.goto(`/?demo&date=2026-11-04T12:00`);
+  await page.goto(`/?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await unfoldMenu(page);
   await page.locator('[data-hud-hiking]').click();
@@ -416,7 +416,7 @@ for (const prof of PROFILES) {
     await routePlaces(page, rows);
     const thr = prof.net ? await slow(page, prof.net, (u) => (/\/hiking\/tracks\//.test(u) ? 60_000 : undefined)) : null;
     const net = netLog(page);
-    await page.goto(`/?demo&date=2026-11-04T12:00`);
+    await page.goto(`/?demo&date=${PINNED_DATE}`);
     await islandUp(page, { timeout: 90_000 });
     await cpu(page, prof.cpu);
     const sheet = page.locator('dialog[open] [data-hiking]');
@@ -487,7 +487,7 @@ for (const prof of PROFILES) {
     await routePlaces(page, nzPlaces());
     const thr = prof.net ? await slow(page, prof.net) : null;
     const net = netLog(page);
-    await page.goto(`/?demo&date=2026-11-04T12:00`);
+    await page.goto(`/?demo&date=${PINNED_DATE}`);
     await islandUp(page, { timeout: 90_000 });
     await cpu(page, prof.cpu);
     await unfoldMenu(page);
@@ -509,7 +509,7 @@ for (const prof of PROFILES) {
     }
     const tm = () => page.evaluate(() => (window as unknown as { __travelMap: { state(): { settled: boolean; places: number } } }).__travelMap.state());
     await expect.poll(async () => (await tm()).settled, { timeout: 60_000 }).toBe(true);
-    // each day: the chip's tap to the next frame (nearRoute and the pins), then to settled
+    // each day: the chip's tap to the next frame (nearTrack and the pins), then to settled
     const chips = sheet.locator('[data-map-day]');
     const days = [];
     for (let k = 0; k < (await chips.count()); k++) {
@@ -544,7 +544,7 @@ perf('memory: each map opened and closed 10×, the trip’s days switched 20×, 
   await page.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: track }));
   await page.route('**/hiking/net/*.json', (r) => r.fulfill({ status: 404, body: '' }));
   await routePlaces(page, [...trailPlaces(track).slice(0, 1700), ...nzPlaces().slice(0, 1700)]);
-  await page.goto(`/?demo&date=2026-11-04T12:00`);
+  await page.goto(`/?demo&date=${PINNED_DATE}`);
   await islandUp(page, { timeout: 90_000 });
   const placesSt = () => page.evaluate(() => (window as unknown as { __placesMap?: { state(): { mode: string; settled: boolean } } }).__placesMap?.state() ?? null);
   const tm = () => page.evaluate(() => (window as unknown as { __travelMap?: { state(): { mode: string; settled: boolean } } }).__travelMap?.state() ?? null);
@@ -573,10 +573,11 @@ perf('memory: each map opened and closed 10×, the trip’s days switched 20×, 
     await expect.poll(async () => Number((await trailSt(page)).track), { timeout: 30_000 }).toBeGreaterThan(0);
     await closeAll(page);
   });
-  // (the sheet opens again on the trip and page last shown)
+  // (the sheet opens again where it was left; a trip popped by closeAll's first Esc may still slide out as it opens,
+  // inert: the live level's view only)
   const nzMap = async () => {
-    const view = page.locator('dialog[open] [data-trip-view="nz"]');
-    await expect(page.locator('dialog[open] [data-trip="nz"], dialog[open] [data-trip-view="nz"]').first()).toBeVisible();
+    const view = page.locator('dialog[open] .lvl:not([inert]) [data-trip-view="nz"]');
+    await expect(page.locator('dialog[open] [data-trip="nz"], dialog[open] .lvl:not([inert]) [data-trip-view="nz"]').first()).toBeVisible();
     if (!(await view.count())) await page.locator('dialog[open] [data-trip="nz"]').click();
     await view.locator('[data-trip-tab="map"]').click();
   };

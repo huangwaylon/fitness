@@ -34,8 +34,6 @@ type Opts = { edit?: (s: Status) => Status };
 async function phone(page: Page, context: BrowserContext, who: 'A' | 'G', answer: Answer = () => undefined, opts: Opts = {}) {
   const rec = newRecord();
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  // (保養所 the tab last shown on this phone: ジム is the first opening's)
-  await context.addInitScript(() => sessionStorage.setItem('island.botsTab', 'its'));
   await rec.pair(context, who);
   const calls: Call[] = [];
   const first = (opts.edit ?? ((s) => s))(payload(rec.now()));
@@ -70,6 +68,7 @@ async function phone(page: Page, context: BrowserContext, who: 'A' | 'G', answer
   await unfoldMenu(page);
   await expect.poll(() => calls.length).toBe(1);
   await fromMenu(page, 'bots');
+  await page.locator('dialog[open] [data-bots-tab="its"]').click(); // (ジム is the session's first opening's)
   const sheet = page.locator('dialog[open] [data-bots]');
   const set = (f: (s: Status) => Status) => void (state = f(state));
   return { calls, sheet, first, set, state: () => state, its: sheet.locator('[data-its-page]') };
@@ -102,11 +101,11 @@ async function svcRow(sheet: ReturnType<Page['locator']>) {
   return row;
 }
 
-/** ⋯'s 開始, or its 停止 (asked first: 停止する). */
+/** ⋯'s 開始, or its 停止 (asked first: 停止). */
 async function runAct(page: Page, its: ReturnType<Page['locator']>, action: 'start' | 'stop') {
   await its.locator('[data-its-menu]').click();
   await page.locator(`dialog[open] [data-action="${action}"]`).click();
-  if (action === 'stop') await page.getByRole('dialog', { name: '保養所の確認を停止しますか？' }).locator('[data-action="stop"]').click();
+  if (action === 'stop') await page.getByRole('dialog', { name: '保養所の確認を停止しますか？' }).locator('[data-confirm-yes]').click();
 }
 
 test('ボット opens on 保養所 (its tab yuzu 「!」: 要対応): the head (its dot inline), 確認が必要 (the act, the hold to finish by mail, its deadline), くわしく (最近の動き); the dot opens Jobs (前回, 次回, the facts); ジム leaves it', async ({ page, context }) => {
@@ -185,7 +184,7 @@ test('ボット opens on 保養所 (its tab yuzu 「!」: 要対応): the head (
   await expect(search.locator('[data-its-part="search"] [data-its-hotel]')).toHaveCount(fit.length);
   const out = search.locator('[data-its-part="unfit"]');
   await expect(out.locator('h4')).toHaveText(`日程に合わない${unfit.length}件`);
-  // its heading outside the summary (VoiceOver's headings reach it), the summary a button named by it
+  // its heading outside the summary, the summary a button named by it
   await expect(out.getByRole('heading', { level: 4 })).toHaveAccessibleName(`日程に合わない ${unfit.length}件`);
   await expect(out.locator('summary')).toHaveAccessibleName(`日程に合わない ${unfit.length}件`);
   await expect(search.locator('[data-its-part="off"] h4')).toHaveText(`除外${SKIPPED.length}件`);
@@ -228,7 +227,7 @@ test('保養所’s dot opens Jobs on the ITS bot row (English): the word and th
   await expect(row.locator('[data-its-empty]')).toHaveText('No checks'); // running: a neutral line
   await expect(row.locator('[data-its-fact="phase"] dd')).toHaveText('Checking for rooms');
   await expect(row.locator('[data-its-fact="scan"]')).toContainText('11:59 (120 checks)');
-  await expect(row.locator('[data-its-fact="run"] a')).toHaveAttribute('href', 'https://github.com/huangwaylon/fitness/actions/runs/19283746');
+  await expect(row.locator('[data-its-fact="run"] a')).toHaveAttribute('href', 'https://github.com/waymu/fitness/actions/runs/19283746');
   await expect(row.locator('[data-its-fact="error"]')).toContainText('Room check');
   await expect(row.locator('[data-its-fact="report"]')).toContainText('11:59');
   await expect(row.locator('[data-its-fact="mode"] dd')).toHaveText('On');
@@ -248,7 +247,7 @@ test('停止 goes out at once, outside the draft; the edits go in one PUT with �
   await page.locator('dialog[open] [data-action="stop"]').click();
   const ask = page.getByRole('dialog', { name: '保養所の確認を停止しますか？' });
   await expect(ask).toContainText('次の区切りで止まります。');
-  await ask.locator('[data-action="cancel"]').click();
+  await ask.locator('[data-confirm-no]').click();
   expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
   await runAct(page, its, 'stop');
   await expect(its).toHaveAttribute('data-its-run', 'stopped');
@@ -307,13 +306,13 @@ test('a draft isn’t dropped by a stray ✕, Esc or the ジム tab: each asks f
   expect(await look(push)).toEqual(await look(auto));
   await auto.click();
   // the note wraps by phrase (never 「予 / 約」)
-  await expect(page.locator('dialog[open] .note wbr').first()).toBeAttached();
-  await page.locator('dialog[open] [data-action="cancel"]').click();
+  await expect(page.locator('dialog[open] .ask wbr').first()).toBeAttached();
+  await page.locator('dialog[open] [data-confirm-no]').click();
   await expect(auto).toBeFocused();
   await expect(auto).toHaveAttribute('aria-checked', 'false');
   await auto.click();
-  const on = page.locator('dialog[open] [data-action="on"]');
-  await expect(on).toHaveText('自動で確定する');
+  const on = page.locator('dialog[open] [data-confirm-yes]');
+  await expect(on).toHaveText('自動確定');
   await on.click();
   await expect(auto).toHaveAttribute('aria-checked', 'true');
   await expect(auto).toBeFocused();
@@ -401,10 +400,10 @@ test('a poll moving the saved settings under a draft: the notice, 保存 becomes
   await poll(page);
   await expect(save).toHaveText('上書き保存');
   await save.click();
-  const yes = page.locator('dialog[open] [data-action="yes"]');
-  await expect(yes).toHaveText('上書きする');
+  const yes = page.locator('dialog[open] [data-confirm-yes]');
+  await expect(yes).toHaveText('上書き');
   const before = calls.length;
-  await page.locator('dialog[open] [data-action="cancel"]').click();
+  await page.locator('dialog[open] [data-confirm-no]').click();
   expect(calls.length).toBe(before);   // やめる sends nothing
   await save.click();
   await yes.click();
@@ -595,13 +594,12 @@ test('日付: a calendar (this month or next): a tap puts a night in or out, a w
   await expect(its.locator('[data-its-date="2026-11-21"] [data-its-night]')).toHaveCount(0);
   const total = ROSTER.length - SKIPPED.length;
   const fit = ROSTER.filter((h) => (h.kind === 'direct' || h.kind === 'year') && !SKIPPED.includes(h.name)).length;
-  const seasonal = ROSTER.filter((h) => h.kind === 'summer' || h.kind === 'winter' || h.kind === 'both').length;
   await expect(its.locator('[data-its-dates-total]')).toHaveAttribute('data-its-dates-total', String(total));
   // 11/22: 18 days on, November: 直営 and 通年 searched, the seasonal ones 季節外, スキージャム勝山 掲載終了
   const row = its.locator('[data-its-date="2026-11-22"]');
   const night = row.locator('[data-its-night]');
   await expect(row.locator('.nn')).toHaveText(`${fit}/${total}施設`);
-  await expect(night).toHaveAccessibleName(`11/22（日）、あと18日。${total}件中${fit}件を探しています。季節外で${seasonal}件、掲載終了で1件除外。`);
+  await expect(night).toHaveAccessibleName(new RegExp(`^11/22（日）\\s*あと18日\\s*${fit}/${total}施設$`)); // (named by what it shows)
   await night.click();
   await expect(night).toHaveAttribute('aria-expanded', 'true');
   const list = row.locator('[data-its-night-list]');

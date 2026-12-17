@@ -5,11 +5,11 @@
 // stall's door swings open and shut and hides who's in, the barbell comes up into the hands, the bench's barbell off its
 // rack. The partner's phone shows the use too. WebKit taps, Chromium clicks. `SHOTS=<dir>` writes shot-<use>-<who>.png of
 // every use, my human player's and the partner's villager's.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type V = { state: string; box: [number[], number[]]; at: number[]; head: number[] | null } | null;
 type T = {
@@ -27,7 +27,7 @@ type T = {
   hidden(w: string): boolean;
   orbit(a: number, p?: number): void;
   zoom(f: number): void;
-  stats(): { frames: number };
+  stats(): { frames: number; settling: boolean };
 };
 const tent = <R,>(page: Page, fn: (t: T) => R) => page.evaluate(`(${fn.toString()})(window.__tent)`) as Promise<R>;
 
@@ -37,7 +37,8 @@ async function room(page: Page, codes: string[], who: 'A' | 'B' = 'A', fresh = t
   await page.goto('tent' + Q + (who === 'B' ? '&as=B' : ''));
   await roomUp(page, 'tent');
   if (codes.length) expect(await page.evaluate((c) => (window as unknown as { __tent: T }).__tent.fill(c, 0), codes)).toBe(codes.length);
-  await page.waitForFunction(() => (window as unknown as { __tent: T }).__tent.loading() === 0);
+  // (its model in and done popping in: till then it is drawn at 0.7-1.1× its size, a tall piece away from where px aims)
+  await page.waitForFunction(() => ((t) => t.loading() === 0 && !t.stats().settling)((window as unknown as { __tent: T }).__tent));
   await expect.poll(() => tent(page, (t) => t.v3('A')), { timeout: 15_000 }).not.toBeNull();
   return tent(page, (t) => t.pieces());
 }
@@ -144,17 +145,18 @@ const SHOTS: [string, string, number, number][] = [
   ['f13683', 'yoga', 0.3, 0.4], ['f4006', 'climb', 12, 0.3], ['f1757', 'soak', 5, 0.5], ['f4008', 'soak-kettle', 5, 0.5], ['f3819', 'soak-barrel', 8, 0.4],
   ['f14554', 'soak-yuzu', 5, 0.5], ['f1235', 'stall', 9, 0.5]
 ];
-/** About `ms` on, by the room's own frames (a use's loop draws 12 a second at rest). */
+/** About `ms` on, by the room's own frames (a use's loop draws the frame rate, 30 a second, at rest too). */
 const after = async (page: Page, ms: number) => {
   const f0 = await tent(page, (t) => t.stats().frames);
-  await expect.poll(() => tent(page, (t) => t.stats().frames), { timeout: ms + 5000, intervals: [250] }).toBeGreaterThan(f0 + (ms * 12) / 1000);
+  await expect.poll(() => tent(page, (t) => t.stats().frames), { timeout: ms + 5000, intervals: [250] }).toBeGreaterThan(f0 + (ms * 30) / 1000);
 };
 if (process.env.SHOTS) for (const who of ['A', 'G'] as const) for (const [code, name, , wait] of SHOTS) test(`shots: ${name}, ${who === 'A' ? 'a player' : 'a villager'}`, async ({ page, browserName }) => {
   const tag = `${name}-${who === 'A' ? 'player' : 'villager'}`;
   await page.goto('tent' + Q + `&as=${who}`);
   await roomUp(page, 'tent');
   expect(await page.evaluate((c) => (window as unknown as { __tent: T }).__tent.fill([c], 0), code)).toBe(1);
-  await page.waitForFunction(() => (window as unknown as { __tent: T }).__tent.loading() === 0);
+  // (its model in and done popping in: till then it is drawn at 0.7-1.1× its size, a tall piece away from where px aims)
+  await page.waitForFunction(() => ((t) => t.loading() === 0 && !t.stats().settling)((window as unknown as { __tent: T }).__tent));
   await expect.poll(() => page.evaluate((w) => (window as unknown as { __tent: T }).__tent.v3(w), who), { timeout: 15_000 }).not.toBeNull();
   const p = (await tent(page, (t) => t.pieces())).filter((q) => q.item === code).pop()!;
   // (its own floor tile's middle: the piece, whatever's open there)

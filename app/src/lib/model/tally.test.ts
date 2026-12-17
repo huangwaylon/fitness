@@ -90,20 +90,26 @@ describe('the counts (model/tally.ts)', () => {
     expect(addToTally(full, 'fish:dab')).toBe(full);
     expect(addToTally(full, 'item:x0')['item:x0']).toBe(2);
   });
-  it('sums years of rows fast (two people, three years, the latest of several sends a day)', () => {
-    const rows: TallyRow[] = [];
-    let at = 0, date = '2026-11-01';
-    for (let d = 0; d < 3 * 365; d++, date = addDays(date, 1))
-      for (const p of ['A', 'B'] as const)
-        for (let send = 1; send <= 2; send++)
-          rows.push(row(++at, p, date, Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`fish:f${(d + i) % 80}`, send + (i % 3)]))));
-    const t0 = performance.now();
-    const t = tallyTotals(rows);
-    const ms = performance.now() - t0;
-    expect(t.all.size).toBe(80);
-    expect([...t.all.values()].reduce((s, n) => s + n, 0)).toBe(2 * 3 * 365 * (10 * 2 + 10 * 3 + 10 * 4));
-    // (linear: ~10 ms alone; a quadratic one, each row re-reading the rows before it, takes seconds. 250, not 50: a
-    // loaded runner's other files ran it in 70)
-    expect(ms).toBeLessThan(250);
+  it('sums years of rows in one pass (two people, three years, the latest of several sends a day)', () => {
+    // (the work counted, not timed: every read of the list and of a row; a bound in ms fails on a loaded machine)
+    const sum = (days: number) => {
+      let reads = 0;
+      const counted = <T extends object>(o: T): T => new Proxy(o, { get: (t, k, r) => (reads++, Reflect.get(t, k, r)) });
+      const rows: TallyRow[] = [];
+      let at = 0, date = '2026-11-01';
+      for (let d = 0; d < days; d++, date = addDays(date, 1))
+        for (const p of ['A', 'B'] as const)
+          for (let send = 1; send <= 2; send++)
+            rows.push(counted(row(++at, p, date, Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`fish:f${(d + i) % 80}`, send + (i % 3)])))));
+      const t = tallyTotals(counted(rows));
+      expect(t.all.size).toBe(80);
+      expect([...t.all.values()].reduce((s, n) => s + n, 0)).toBe(2 * days * (10 * 2 + 10 * 3 + 10 * 4));
+      return reads / rows.length;
+    };
+    // (linear: the same few reads a row at 9 months and at 3 years; a quadratic one, each row re-reading the rows
+    // before it, reads 4× as many a row at 4× the rows)
+    const [short, long] = [sum(270), sum(4 * 270)];
+    expect(long).toBeLessThan(12); // (9 counted)
+    expect(long / short).toBeLessThan(1.1);
   });
 });

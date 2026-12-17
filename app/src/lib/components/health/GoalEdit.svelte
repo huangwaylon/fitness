@@ -15,7 +15,8 @@
   // 「今日から」), −/＋ by the spec's step around a 16px field with its keypad (nothing focused, so no keyboard until the
   // field is tapped), the range (coral after a refused 決定), then 目標を外す (a goal that may be cleared, once set),
   // キャンセル and 決定. No title: the card's heading and the open chip say whose goal it is. Esc, キャンセル or a tap
-  // anywhere else close it unchanged; the focus goes back to the chip. Read-only (a fixed goal, another's): the
+  // anywhere else close it unchanged; the focus goes back to the chip. Its value changed, a stray tap elsewhere keeps it
+  // open (only キャンセル or Esc throw it away), and the sheet's ✕ asks first. Read-only (a fixed goal, another's): the
   // label alone. A goal that may be unwise (`warn`: the kcal goal under the person's resting energy or the safe floor)
   // gets a gentle note under the range as it's typed, and still saves ("warn, allow"). One shared control for every goal, けんこう's and ごはん's (`goals.ts` GOAL_SPECS).
   // Placed in a card's `header` (display: flex; flex-wrap: wrap): the chip and the tray are its items.
@@ -24,6 +25,7 @@
   import '#lib/i18n/sheets.ts';
   import Glyph from '../kiroku/Glyph.svelte';
   import { goalField, nudge, type GoalSpec } from './goals.ts';
+  import { guardForm } from '../ui/discard.svelte.ts';
 
   interface Props {
     /** What it is and how it's typed (absent: read-only, as without `onsave`). */
@@ -48,7 +50,11 @@
   const me = nextId++;
   const open = $derived(openId === me && !!onsave && !!spec);
   let field = $state('');
+  /** The field as the tray opened (changed from it: an outside tap keeps the tray). */
+  let field0 = '';
   let tried = $state(false);
+  const changed = $derived(open && field !== field0);
+  guardForm(() => changed);
   const v = $derived(spec?.parse(field) ?? null);
   const bad = $derived(tried && v === null);
   const note = $derived(v !== null && warn ? warn(v) : null);
@@ -58,7 +64,7 @@
   async function show() {
     if (!spec) return;
     if (open) return close();
-    field = value === null ? '' : goalField(spec, value);
+    field = field0 = value === null ? '' : goalField(spec, value);
     tried = false;
     openId = me;
     await tick();
@@ -84,12 +90,13 @@
     onsave?.(null);
   }
   /** A tap anywhere but the chip or the tray closes it, unchanged (the tap goes on to what it hit: on its click, not its
-   *  pointerdown, so the tray folding away doesn't move what the finger is on before it lifts, another card's chip say). */
+   *  pointerdown, so the tray folding away doesn't move what the finger is on before it lifts, another card's chip say);
+   *  a changed value stays (a stray tap on the chart never loses what was typed). */
   $effect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => {
       const n = e.target as Node | null;
-      if (n && !chip?.contains(n) && !tray?.contains(n)) close(false);
+      if (n && !chip?.contains(n) && !tray?.contains(n) && !changed) close(false);
     };
     /** Esc closes the editor, not the sheet. */
     const esc = (e: KeyboardEvent) => {
@@ -108,12 +115,12 @@
 </script>
 
 {#if onsave && spec}
-  <button type="button" class="gchip" class:open data-goal={id} data-sfx={open ? 'back' : 'page'} aria-expanded={open} aria-controls="goal-{id}"
+  <button type="button" class="chip s gchip" data-goal={id} data-sfx={open ? 'back' : 'page'} aria-expanded={open} aria-controls="goal-{id}"
     aria-label={t('goal.change', { what: spec.head(), g: value === null ? t('goal.notSet') : label })} bind:this={chip} onclick={show}>
-    <span class="pill"><i class="gl {tone}" aria-hidden="true"></i><span>{label}</span><Glyph kind="pen" size={12} /></span>
+    <i class="gl {tone}" aria-hidden="true"></i><span>{label}</span><Glyph kind="pen" size={12} />
   </button>
 {:else}
-  <span class="gchip ro" data-goal={id}><i class="gl {tone}" aria-hidden="true"></i>{label}</span>
+  <span class="gchip" data-goal={id}><i class="gl {tone}" aria-hidden="true"></i>{label}</span>
 {/if}
 
 {#if open && spec}
@@ -125,12 +132,12 @@
       <label class="fld">
         <span class="sr-only">{spec.head()}</span>
         <input class="input num" type="text" inputmode={spec.decimals ? 'decimal' : 'numeric'} data-sfx="none" autocomplete="off" enterkeyhint="done" maxlength="7" size="6"
-          placeholder={goalField(spec, start ?? spec.start)} bind:value={field} aria-invalid={bad} aria-describedby="goal-{id}-hint" oninput={() => (tried = false)} />
+          placeholder={goalField(spec, start ?? spec.start)} bind:value={field} aria-invalid={bad} oninput={() => (tried = false)} />
         <span class="u" aria-hidden="true">{spec.unit()}</span>
       </label>
       <button type="button" class="btn-step" data-sfx="tick" data-goal-step="1" aria-label={t('goal.more')} onclick={() => step(1)}>＋</button>
     </div>
-    <p id="goal-{id}-hint" class="hint" class:bad>{spec.hint()}</p>
+    <p class="hint" class:bad>{spec.hint()}</p>
     {#if note}<p class="warn" data-goal-warn role="status">{note}</p>{/if}
     <div class="acts">
       {#if spec.clearable && value !== null}<button type="button" class="text-link clr" data-sfx="undo" onclick={clear}>{t('weight.clearGoal')}</button>{/if}
@@ -141,24 +148,17 @@
 {/if}
 
 <style>
-  /* the chip: the card's goal line (the swatch, 「目標 …」), a quiet sunk pill (the stat line's chip's skin) with ✎ when
-     it can be changed, yuzu while its tray is open */
+  /* the chip: the card's goal line (the swatch, 「目標 …」), the kit's small chip (theme.css .chip.s) with ✎ when it can be
+     changed, yuzu while its tray is open; shown only (another's card), the soft line alone. The header keeps its height
+     (the margins) */
   .gchip {
-    margin-left: auto; position: relative; display: inline-flex; align-items: center; gap: 5px; flex: none;
+    margin-left: auto; display: inline-flex; align-items: center; gap: 5px; flex: none;
     font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); font-variant-numeric: tabular-nums; white-space: nowrap;
   }
-  /* 44px to the touch (its box), a 28px pill to the eye; the header keeps its height (the margins) */
-  button.gchip {
-    appearance: none; border: 0; background: none; padding: 0; cursor: pointer; min-height: var(--hit); margin-block: -8px;
-  }
-  .pill {
-    display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 8px; border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--lip) 35%, transparent); transition: transform var(--dur-tap) var(--ease-squash);
-  }
-  button.gchip:active .pill { transform: translateY(1px); }
-  button.gchip.open .pill { background: var(--ctl-sel); color: var(--c-ink); }
+  button.gchip { margin-block: -4px; color: var(--text); }
   button.gchip :global(svg) { color: var(--text-soft); }
-  button.gchip.open :global(svg) { color: inherit; }
+  button.gchip[aria-expanded='true'] { color: var(--c-ink); }
+  button.gchip[aria-expanded='true'] :global(svg) { color: inherit; }
   .gl { width: 10px; border-top: 2px solid var(--text-soft); }
   .gl.yuzu { border-top-color: var(--c-yuzu-lip); }
 

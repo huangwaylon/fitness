@@ -7,20 +7,21 @@
 // forgotten, the map draws from the saved area alone.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page, type Route } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type How, type Page, type Route } from './fixtures.ts';
 import { fromMenu } from './hud.ts';
 import { islandUp } from './island.ts';
 import { drawn, gotoTrips, mapReady, mapState, pickTrip, tripsSheet } from './trips.ts';
-import { storeKeys } from './swFiles.ts';
+import { savedArea, storeKeys } from './swFiles.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const howOf = (project: string) => (project.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 const row = (p: Page, id: string) => tripsSheet(p).locator(`[data-offline-row="trip-${id}"]`);
 const act = (p: Page, id: string, a: string) => row(p, id).locator(`[data-offline-act="${a}"]`);
-const AREA = 'island-offline-trip-okinawa';
+const AREA = 'trip-okinawa';
 const FIX = join(import.meta.dirname, 'fixtures', 'travel');
 const CORS = { 'access-control-allow-origin': '*' };
-const hasArea = (page: Page) => page.evaluate((n) => caches.has(n), AREA);
+const hasArea = async (page: Page) => !!(await savedArea(page, AREA)).rec;
+/** The list's ⚙ (設定, a level over it). */
+const gear = (p: Page) => tripsSheet(p).locator('[data-travel-settings-open]');
 
 /** OpenFreeMap's tiles held until `go()` (the TileJSON answered: the save starts, 0 of its tiles in). */
 async function holdTiles(page: Page) {
@@ -29,14 +30,22 @@ async function holdTiles(page: Page) {
   await page.route('https://tiles.openfreemap.org/planet/**/*.pbf', (r) => (open ? r.fallback() : void held.push(r)));
   return { go: () => ((open = true), Promise.all(held.splice(0).map((r) => r.fallback()))) };
 }
-async function settings(page: Page, how: 'tap' | 'click') {
+async function settings(page: Page, how: How) {
   await gotoTrips(page);
-  await tripsSheet(page).locator('[data-travel-tab="settings"]')[how]();
+  await gear(page)[how]();
   await expect(row(page, 'okinawa')).toBeVisible();
 }
 
 test('saved from 設定: progress, saved on reopening and offline on the map; the trash asks first', async ({ page, context }, info) => {
   const how = howOf(info.project.name);
+  // (the area's deletions counted, its record's in the store: an area taken back with 取り消す is never deleted after)
+  await page.addInitScript((n) => {
+    const del = IDBObjectStore.prototype.delete;
+    IDBObjectStore.prototype.delete = function (key: IDBValidKey | IDBKeyRange) {
+      if (this.name === 'areas' && key === n) (globalThis as { areaDels?: number }).areaDels = ((globalThis as { areaDels?: number }).areaDels ?? 0) + 1;
+      return del.call(this, key);
+    };
+  }, AREA);
   const tiles = await holdTiles(page);
   await settings(page, how);
   // the trips with a map, in the list's order (coming, then past); Seattle's none
@@ -56,14 +65,17 @@ test('saved from 設定: progress, saved on reopening and offline on the map; th
   await expect(row(page, 'okinawa')).toContainText(/保存済み · \d+\/\d+ · \d+\.\d MB/);
   expect(await hasArea(page)).toBe(true);
 
-  // reopened: as it was
+  // reopened (Esc on 設定 is ‹, then ✕): as it was
+  await page.keyboard.press('Escape');
+  await expect(gear(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await fromMenu(page, 'travel', how);
+  await gear(page)[how]();
   await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved');
 
   // the trip's 地図: its title, no save pill; offline: 「保存した範囲のみ」
-  await tripsSheet(page).locator('[data-travel-tab="trips"]')[how]();
+  await tripsSheet(page).locator('.nav.back')[how]();
   await pickTrip(page, 'okinawa', 'map');
   await expect(tripsSheet(page).locator('[data-trip-view] h2')).toHaveText('沖縄 · 地図');
   await expect(tripsSheet(page).locator('[data-offline-save], [data-offline-delete]')).toHaveCount(0);
@@ -72,23 +84,59 @@ test('saved from 設定: progress, saved on reopening and offline on the map; th
   await context.setOffline(false);
   await expect(tripsSheet(page).locator('[data-map-note="saved"]')).toHaveCount(0);
 
-  // the trash: キャンセル keeps it, 削除 frees it
+  // the trash: gone at once, 取り消す brings it back (its tiles kept, and never deleted after: 取り消す clicked, the
+  // pointer on the banner holding it, then from the keyboard, focused); again, 取り消す focused and the
+  // sheet closed with Esc: the banner keeps its time left (never the hold's minute) and as it ends the area's freed, one
+  // deletion in all
   await tripsSheet(page).locator('.nav.back')[how]();
-  await tripsSheet(page).locator('[data-travel-tab="settings"]')[how]();
+  await gear(page)[how]();
   await act(page, 'okinawa', 'delete')[how]();
-  await expect(page.getByRole('dialog', { name: '沖縄の地図を削除しますか？' })).toBeVisible();
-  await page.locator('[data-confirm-no]')[how]();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
+  await expect(page.locator('[data-confirm-yes]')).toHaveCount(0);
+  const undo = page.getByRole('button', { name: '取り消す' });
+  await undo.click();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved');
+  expect(await hasArea(page)).toBe(true);
+  await page.mouse.move(0, 0); // (off where the next banner comes: a hover holds it)
+  await act(page, 'okinawa', 'delete')[how]();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
+  await undo.focus();
+  await page.keyboard.press('Enter');
   await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved');
   await act(page, 'okinawa', 'delete')[how]();
-  await page.locator('[data-confirm-yes]')[how]();
   await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
-  expect(await hasArea(page)).toBe(false);
+  // (Esc on 設定 is ‹ first: back on the list, 取り消す focused again, then Esc closes the sheet)
+  await undo.focus();
+  await page.keyboard.press('Escape');
+  await expect(gear(page)).toBeVisible();
+  await undo.focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  // (UNDO_MS: the banner's 4 s, then the area let go)
+  await expect(page.locator('.banner')).toHaveCount(0, { timeout: 10_000 });
+  await expect.poll(() => hasArea(page), { timeout: 10_000 }).toBe(false);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
+  expect(await page.evaluate(() => (globalThis as { areaDels?: number }).areaDels)).toBe(1);
+
+  // saved again, deleted, and the page reloaded at once: unlisted and marked as it went (never back after the reload),
+  // the area let go then or when 設定 looks again (areas.refresh finishes a marked one: WebKit cuts its deletion off)
+  await fromMenu(page, 'travel', how);
+  await gear(page)[how]();
+  await act(page, 'okinawa', 'save')[how]();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved', { timeout: 30_000 });
+  await act(page, 'okinawa', 'delete')[how]();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
+  await page.reload();
+  await fromMenu(page, 'travel', how);
+  await gear(page)[how]();
+  await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'none');
   expect(await page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
+  await expect.poll(() => hasArea(page)).toBe(false);
 });
 
 test('stopped: 一部のみ, もう一度 goes on; offline: says why; a gone area forgotten without asking', async ({ page, context }, info) => {
   const how = howOf(info.project.name);
-  // NZ saved once, its cache since evicted (Safari): 消えました
+  // NZ saved once, its tiles since evicted (Safari): 消えました
   await page.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
@@ -140,7 +188,7 @@ test.describe('with the worker', () => {
       return route.fulfill({ contentType: 'application/x-protobuf', body: f && existsSync(f) ? readFileSync(f) : Buffer.alloc(0), headers: CORS });
     });
     await drawn(page);
-    await page.goto('?demo&date=2026-11-04T12:00');
+    await page.goto(`?demo&date=${PINNED_DATE}`);
     await islandUp(page);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60_000 });
     // (the map once online: MapLibre's chunk kept by the worker, as on the phone)
@@ -148,7 +196,7 @@ test.describe('with the worker', () => {
     await pickTrip(page, 'okinawa', 'map');
     await mapReady(page);
     await tripsSheet(page).locator('.nav.back').click();
-    await tripsSheet(page).locator('[data-travel-tab="settings"]').click();
+    await gear(page).click();
     await act(page, 'okinawa', 'save').click();
     await expect(row(page, 'okinawa')).toHaveAttribute('data-offline-state', 'saved', { timeout: 60_000 });
     // offline, nothing seen kept: what draws is the area's
@@ -159,7 +207,6 @@ test.describe('with the worker', () => {
     await page.reload();
     await islandUp(page);
     await fromMenu(page, 'travel');
-    await tripsSheet(page).locator('[data-travel-tab="trips"]').click();
     await pickTrip(page, 'okinawa', 'map');
     // (the screen reaches past the area's rings at z10+: those tiles fail, so the map may say offline too; the note is
     // the saved one either way)
@@ -168,7 +215,7 @@ test.describe('with the worker', () => {
     await expect.poll(async () => (await mapState(page)).stops, { timeout: 15_000 }).toBeGreaterThan(0);
     await expect.poll(async () => (await mapState(page)).settled, { timeout: 15_000 }).toBe(true);
     // no tile the area holds asked of the network (one past its rings may be: the screen is wider than its 3 km band)
-    const held = await page.evaluate(async (n) => (await (await caches.open(n)).keys()).map((r) => r.url).filter((u) => u.endsWith('.pbf')).map((u) => u.split('/planet/_/')[1]), AREA);
+    const held = (await savedArea(page, AREA)).keys.filter((u) => u.endsWith('.pbf')).map((u) => u.split('/planet/_/')[1]);
     expect(held.length).toBeGreaterThan(300);
     expect(missed.map((u) => u.split('/planet/fixture/')[1]).filter((k) => k && held.includes(k))).toEqual([]);
     await context.setOffline(false);

@@ -1,10 +1,7 @@
 <script lang="ts">
-  // 聞き取りチャレンジ's one line (docs/english.md "Catch the line"; catch.ts): ▶ 聞く plays it with no text, then its
-  // tiles (chunks and 1–2 distractors, seeded) are tapped in the order heard into the slots. A tile out of order bounces
-  // back and the next chunk is placed for the learner (sky), the line again at 0.75×. Complete: the line at full speed,
-  // its chunks lit in time (the reward), then its Japanese and `after`. Never "wrong", no red, no score. The player is
-  // the caller's (the lesson's pinned one, or the shelf's); YouTube's captions are off while a line is caught, its
-  // speed and captions put back after.
+  // 聞き取りチャレンジ's one line (docs/english.md "Catch the line"; catch.ts): played with no text, its tiles tapped in the
+  // order heard. Never "wrong", no red, no score. The player is the caller's; YouTube's captions are off while a line
+  // is caught, its speed and captions put back after.
   import { onDestroy, untrack, type Snippet } from 'svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
@@ -82,12 +79,12 @@
   {@render head()}
   {#if !heard}
     <p class="how"><Phrases text={s('catchHow')} /></p>
-    <button type="button" class="btn sky go" data-sfx="tick" disabled={!player || player.state === 'loading'} data-en-catch-play onclick={listen}>
+    <button type="button" class="btn sky go" data-sfx="tick" aria-disabled={!player || player.state === 'loading' || undefined} data-en-catch-play onclick={listen}>
       <Icon name="play" />{s('catchPlay')}
     </button>
   {:else}
     <!-- the slots: the chunks placed so far, in the line's order; lit in time in the reward -->
-    <p class="slots" lang="en" aria-live="polite" data-en-catch-slots>
+    <p class="slots" lang="en" data-en-catch-slots>
       {#each line.tiles as _, k (k)}
         {@const i = placed(k)}
         <span class="slot" class:filled={i !== undefined} class:given={c.given.includes(k)} class:lit={complete && k <= lit} data-en-slot={k}>{i !== undefined ? c.all[i] : ''}</span>

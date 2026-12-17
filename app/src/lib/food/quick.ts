@@ -1,9 +1,10 @@
-// ごはん's one-tap adds (FoodMeal's 「＋飲み物」 · 「＋間食」 · 「＋油・ドレッシング」 · 「＋お酒」, review 11-24 T2: the items
+// ごはん's one-tap adds (FoodMeal's 「＋飲み物」 · 「＋間食」 · 「＋油・ドレッシング」 · 「＋お酒」: the items
 // most often left out). A tap logs that person's own most-logged food of the kind (QUICK_DAYS back: the most entries, the
 // latest a tie's winner) at their most-logged amount for it; with none, the kind's everyday generic (QUICK_GENERIC).
 // Pure: the caller passes the entries and how a food id's category is known (the catalog's, else as this phone remembers
 // it), the name the fallback when neither knows it.
 import type { FoodEntry, FoodSnap, Meal } from '#lib/contract/food.ts';
+import { addDays } from '#lib/contract/tokyo.ts';
 
 /** A Tokyo date, YYYY-MM-DD. */
 type LocalDate = string;
@@ -62,8 +63,7 @@ export type CatOf = (id: string) => string | undefined;
 
 /** The days a pick reads: `today` and QUICK_DAYS − 1 before it (Tokyo dates compare as text). */
 function recent(entries: readonly FoodEntry[], today: LocalDate, days: number): FoodEntry[] {
-  const t = Date.parse(`${today}T00:00:00Z`) - (days - 1) * 86_400_000;
-  const from = new Date(t).toISOString().slice(0, 10);
+  const from = addDays(today, -(days - 1));
   return entries.filter((e) => !e.rep && e.d >= from && e.d <= today);
 }
 

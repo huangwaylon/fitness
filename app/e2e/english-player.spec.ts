@@ -2,8 +2,9 @@
 // 英語 / 日本語 and their size, 場面のあらすじ and its beats, ツール's levels, セリフ and この動画のセリフと解説. Helpers:
 // e2e/english.ts.
 import { expect, test } from './fixtures.ts';
-import { fakeYoutube, ytCommands } from './youtube.ts';
+import { fakeYoutube, ytCommands, ytRate } from './youtube.ts';
 import { cardAt, questionAt, since, from, sheet, lesson, open, start, toSheet } from './english.ts';
+import { back, expectLands } from './nav.ts';
 import { waitress } from '../src/lib/english/clips/waitress.ts';
 import waitressScenes from '../src/lib/english/scenes/lm2MpPpkGL8.json' with { type: 'json' };
 import waitressEn from '../src/lib/english/transcripts/lm2MpPpkGL8.en.json' with { type: 'json' };
@@ -33,7 +34,7 @@ test('the player offline: a note in its place, the embed once back online; today
   await expect(lesson(page).locator('[data-yt-state]')).toHaveAttribute('data-yt-state', 'ready');
 });
 
-test('offline, the watch card’s フレーズを練習する opens the フレーズ tab', async ({ page, context }) => {
+test('offline, the watch card’s フレーズを練習する pushes フレーズ over the lesson: ‹ back to it, its place kept', async ({ page, context }) => {
   await fakeYoutube(page);
   const ahead = page.waitForResponse(/\/english\/c\/waitress\.\w+\.json$/);
   await open(page);
@@ -42,6 +43,13 @@ test('offline, the watch card’s フレーズを練習する opens the フレ�
   await sheet(page).locator('[data-en-start]').click();
   await lesson(page).locator('[data-en-offline-phrases]').click();
   await expect(sheet(page)).toHaveAttribute('data-level', 'phrases');
+  // a level of its own: フレーズ, its ‹ named after the lesson; no tab bar
+  await expectLands(page, { title: 'フレーズ', canBack: true });
+  await expect(sheet(page).locator('[data-en-tab]')).toHaveCount(0);
+  await expect(page.locator('dialog[open] [data-nav-back]:visible')).toHaveAccessibleName(`${waitress.title}に戻る`);
+  await back(page, 'chevron');
+  await expect(sheet(page)).toHaveAttribute('data-level', 'lesson');
+  await expect(lesson(page).locator('[data-en-watch]')).toBeVisible();
 });
 
 test('a video that can’t be embedded: the note, YouTube’s link, もう一度読み込む', async ({ page }) => {
@@ -302,8 +310,12 @@ test('場面のあらすじ: one place, directly under the video, following the 
   await lesson(page).locator('[data-en-tools]').click();
   await page.locator('dialog[open] [data-en-tools-sheet] [data-en-tools-scenes]').click();
   await expect(rows).toHaveCount(scenes.length);
+  // (Esc is ‹: back to ツール, whose row opened it; Esc again closes ツール)
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open] [data-en-scenes]')).toHaveCount(0);
+  await expect(page.locator('dialog[open] [data-en-tools-sheet]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open] [data-en-tools-sheet]')).toHaveCount(0);
   while (!(await lesson(page).locator('[data-en-end]').count())) await lesson(page).locator('[data-en-next]').click();
   await expect(strip).toBeVisible();
   // あらすじ off (ツール): gone, and still off in the next lesson (this phone's)
@@ -491,7 +503,9 @@ test('この動画のセリフと解説: from ツール (which says it holds the
 });
 
 test('セリフ: from ツール when the bank has lines, every line in time order with its Japanese, the playhead’s line marked and a tap seeks; no row when the bank has none', async ({ page }) => {
-  await fakeYoutube(page, { rate: 8 });
+  // (the clock held till the tapped line is seen marked: at 8× line 4 is 0.36 s of the page's time, past before a loaded
+  // runner's check came: the WebKit hunt saw 8, 9 … 19, never 4)
+  await fakeYoutube(page, { rate: 0 });
   await open(page);
   await start(page);
   const lines = waitressEn.lines;
@@ -516,6 +530,7 @@ test('セリフ: from ツール when the bank has lines, every line in time orde
   await expect(lvl).toHaveAttribute('data-en-at', '4');
   await expect(rows.nth(4)).toHaveAttribute('aria-current', 'true');
   // playing on (8×): the mark follows the playhead
+  await ytRate(page, 8);
   await expect.poll(() => lvl.getAttribute('data-en-at')).not.toBe('4');
   // ‹ back to ツール (it was opened there), its ✕ the watch card
   await page.locator('dialog[open] [data-en-lesson] .navbar .back').click();

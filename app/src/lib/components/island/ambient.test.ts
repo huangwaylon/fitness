@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { shuffle, seeded } from '#lib/random.ts';
 import type { PersonId as Who } from '#lib/types.ts';
 import {
@@ -8,6 +8,13 @@ import {
 import { FISH, pickBug, pickFish } from '#lib/world/critters.ts';
 import { pickAct } from './visitorLife.ts';
 import { SPOT_MIN, bugPath, critterId } from './critterPath.ts';
+
+/** The seeded streams made (a slot's roll, a channel's chain…): ambient's work, counted (a day's cost, not timed). */
+const streams = vi.hoisted(() => ({ n: 0 }));
+vi.mock('#lib/world/daySeed.ts', async (orig) => {
+  const m = await orig<typeof import('#lib/world/daySeed.ts')>();
+  return { ...m, dayRand: (...a: Parameters<typeof m.dayRand>) => (streams.n++, m.dayRand(...a)) };
+});
 
 /** The critters coming in `slot`. */
 const spawnsIn = (date: string, slot: number, coasts = 1): Spawn[] => crittersAt(date, slot, coasts).filter((s) => s.slot === slot);
@@ -83,11 +90,19 @@ describe('ambient life: the same on both phones', () => {
     expect(JSON.stringify(Array.from({ length: 100 }, (_, i) => villagerBeats(world(), '2026-11-02', 4000 + i)))).not.toBe(a);
   });
 
-  it('computes a whole day, villagers and critters, in well under a second (one slot per 10 s on a phone)', () => {
-    const t = performance.now();
+  it('computes a whole day, villagers and critters, in a few seeded streams a slot (one slot per 10 s on a phone)', () => {
+    // (the streams counted, not the time: a bound in ms fails on a loaded machine. Each stream is a
+    // hash and a PRNG: a slot's villager roll and its look back over the recent rolls, a critter channel's chain once a
+    // block (kept); a look back grown to the hour, or the chains no longer kept, makes it tens to hundreds a slot)
+    streams.n = 0;
     day(world());
+    const villagers = streams.n / SLOTS_PER_DAY;
+    streams.n = 0;
     for (let s = 0; s < SLOTS_PER_DAY; s++) spawnsIn(DATE, s);
-    expect(performance.now() - t).toBeLessThan(1500);
+    const critters = streams.n / SLOTS_PER_DAY;
+    // (9.4 and 8 counted: the roll and its ~8 back; 8 channels, each slot's draw once)
+    expect(villagers).toBeLessThan(16);
+    expect(critters).toBeLessThan(16);
   });
 });
 

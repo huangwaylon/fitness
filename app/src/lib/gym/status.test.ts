@@ -196,9 +196,14 @@ describe('parseStatus', () => {
     for (const x of [null, 'oops', [], {}, { ...wire(), v: 2 }, { ...wire(), verdict: 'great' }, { ...wire(), now: 'soon' }]) expect(parseStatus(x)).toBeNull();
   });
   it('leaves out a garbled check, an unknown reason and a bad field', () => {
-    const s = parseStatus({ ...wire(), reasons: ['overdue', 'gremlins'], checks: [{ t: 1, by: 'alarm', r: { training: 'ok' } }, 'x', { t: 2, by: 'tap', r: ok, push: '?' }], nextCheck: 'later', line: null });
+    const s = parseStatus({ ...wire(), reasons: ['overdue', 'gremlins'], checks: [{ t: 1, by: 'alarm', r: { training: 'nope' } }, { t: 3, by: 'alarm', r: {} }, 'x', { t: 2, by: 'tap', r: ok, push: '?' }], nextCheck: 'later', line: null });
     expect(s).toMatchObject({ reasons: ['overdue'], nextCheck: null, line: { used: null, limit: null, webhookOk: null, asOf: null } });
     expect(s!.checks).toEqual([{ t: 2, by: 'tap', ms: 0, r: ok, open: 0, fresh: 0, push: 'none' }]);
+  });
+  it('a check reads the parts it fetched: the away gym\'s lessons alone, or with 戸越銀座\'s programs (an away-only check isn\'t idle)', () => {
+    const s = parseStatus({ ...wire(), checks: [{ t: 1, by: 'alarm', r: { lessons: 'ok' } }, { t: 2, by: 'alarm', r: { training: 'ok', pilates: 'timeout', lessons: 'ok' } }] });
+    expect(s!.checks.map((c) => c.r)).toEqual([{ lessons: 'ok' }, { training: 'ok', pilates: 'timeout', lessons: 'ok' }]);
+    expect(s!.checks.every((c) => !c.idle)).toBe(true);
   });
 });
 

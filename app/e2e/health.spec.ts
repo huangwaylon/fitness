@@ -1,9 +1,9 @@
 // けんこう (design.md "Kenkou"): the health popup for the trainer (the HUD's dumbbell). Open it, switch the period,
 // page through the history (‹ ›, a drag on a chart, きょう), tap a bar for its numbers, switch whose data (one person
 // at a time: whose data in the title bar left of けんこう, the かつどう / からだ switch with the period beside it), each
-// goal at its card's upper right (setting them: demo.spec; with no data yet: health-goals.spec, in the gate set), 体's
+// goal at its card's upper right (setting them: demo.spec; with no data yet: health-goals.spec), 体's
 // pace card (its rules: model/pace.test.ts); on `?demo` and a longer `?demo&weeks=60`, at 390 and 320.
-import { expect, test, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Page } from './fixtures.ts';
 
 const sheet = (page: Page) => page.locator('dialog[open]');
 
@@ -47,7 +47,10 @@ test('the tab: one person at a time, a card per metric; かつどう (steps, the
   expect(Math.abs(ttl.x + ttl.width / 2 - (sheetBox.x + sheetBox.width / 2))).toBeLessThan(3); // the title still centred
   expect(x.x).toBeGreaterThan(ttl.x + ttl.width); // ✕ right of it
   await expect(sheet(page).locator('.health > *').first()).toHaveClass(/sel/);
-  await expect(sheet(page).locator('.health > .sel > .seg')).toHaveAttribute('aria-label', 'データ');
+  // the row: which cards, 平均 · 最新, the period
+  await expect(sheet(page).locator('.health > .sel > .seg')).toHaveCount(2);
+  await expect(sheet(page).locator('.health > .sel > .seg').first()).toHaveAttribute('aria-label', 'データ');
+  await expect(sheet(page).locator('.health > .sel > .seg').nth(1)).toHaveAttribute('aria-label', '数値');
   await expect(sheet(page).locator('.health > .sel > .seg + .dd select')).toHaveAttribute('data-pick', 'period');
   await expect(sheet(page).locator('.health > .sel + .nav')).toHaveCount(1);
   const [g, p] = [(await sheet(page).locator('[data-group=body]').boundingBox())!, (await periodSel(page).boundingBox())!];
@@ -163,7 +166,11 @@ test('体重: one stat line, the latest (its day, unless the period’s last) an
   const line = card.locator('.sl');
   await pickPeriod(page, 'month');
   await line.scrollIntoViewIfNeeded();
-  await expect(line).toHaveText(/^\d+\.\d kg \d+\/\d+\s+\d+日で [+−±]\d+\.\d kg 傾向線$/); // (傾向線: the line's toggle at its end)
+  // 平均 by default: the period's weigh-ins averaged, how many said; 最新: the last weigh-in and its day
+  await expect(line).toHaveText(/^\d+\.\d kg\s+\d+回の平均\s+\d+日で [+−±]\d+\.\d kg 傾向線$/);
+  await expect(card.locator('[data-stat=avg]')).toHaveText(/^\d+\.\d kg$/);
+  await sheet(page).locator('[data-health-show=latest]').click();
+  await expect(line).toHaveText(/^\d+\.\d kg\s+\d+\/\d+\s+\d+日で [+−±]\d+\.\d kg 傾向線$/); // (傾向線: the line's toggle at its end)
   await expect(card.locator('[data-stat=latest]')).toHaveText(/^\d+\.\d kg$/);
   await expect(card.locator('[data-stat=since]')).toHaveText(/^[+−±]\d+\.\d kg$/);
   expect((await line.boundingBox())!.height).toBeLessThan(32); // one line
@@ -191,14 +198,15 @@ test('体重: one stat line, the latest (its day, unless the period’s last) an
   expect(last).toBe(0);
 });
 
-test('体重のペース: 体’s first card as of today, the 体重 goal’s chip, 推移 ⓘ unfolds how; 体重 draws its line and, today, the projection; never the guest’s', async ({ page }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+test('体重のペース: 体’s first card as of today, no goal chip (体重’s sets it), 推移 ⓘ unfolds how; 体重 draws its line and, today, the projection; never the guest’s', async ({ page }, info) => {
+  const how = howOf(info.project.name);
   await openHealth(page);
   await sheet(page).locator('[data-group=body]')[how]();
   const card = sheet(page).locator('.health section.card').first();
   await expect(card).toHaveAttribute('data-metric', 'pace');
   await expect(card.locator('h3')).toHaveText('体重のペース');
-  await expect(card.locator('button[data-goal=pace-goal]')).toHaveText(/66\.0\skg\s前後/); // the demo's 体重 goal, the same chip
+  await expect(card.locator('button[data-goal]')).toHaveCount(0); // one chip per goal: 体重's
+  await expect(sheet(page).locator('.bc[data-metric=weight] button[data-goal]')).toHaveText(/66\.0\skg\s前後/); // the demo's 体重 goal
   await expect(card.locator('.pc .h')).not.toBeEmpty();
   const state = await card.locator('[data-pace]').getAttribute('data-pace');
   await expect(card.locator('[data-pace-rate]')).toHaveText(/^[+−±]\d\.\d kg\/週$/);
@@ -253,7 +261,7 @@ test('体重のペース: 体’s first card as of today, the 体重 goal’s ch
 });
 
 test('〰 傾向線 on 体重’s card: on by default, every からだ card’s trend line; a tap shows the thin lines instead (no trend, no projection), kept across a reload', async ({ page }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await openHealth(page);
   await sheet(page).locator('[data-group=body]')[how]();
   await pickPeriod(page, 'month');
@@ -318,7 +326,29 @@ test('体重のペース’s period line: from 体重’s line, the period’s o
   await expect(card.locator('[data-pace-rate] + span')).toHaveText('（4週）');
 });
 
-test('the body cards: each its latest and its change in its unit, its own chart, per person; a tap shows a day', async ({ page }) => {
+test('平均 · 最新: every card’s big number the period’s average by default, a tap its last measurement (its day), kept on this phone', async ({ page }) => {
+  await openHealth(page);
+  const avg = sheet(page).locator('[data-health-show=avg]'), latest = sheet(page).locator('[data-health-show=latest]');
+  await expect(avg).toHaveAttribute('aria-pressed', 'true');
+  const steps = sheet(page).locator('.mc[data-metric=steps] .sl');
+  await expect(steps).toHaveAttribute('data-show', 'avg');
+  await expect(steps).toContainText('1日平均');
+  await latest.click();
+  await expect(latest).toHaveAttribute('aria-pressed', 'true');
+  await expect(steps).toHaveAttribute('data-show', 'latest');
+  await expect(steps.locator('[data-stat=latest]')).toHaveText(/^[\d,]+歩$/);
+  await expect(steps.locator('[data-stat=date]')).toHaveText(/^最新 (今日|\d+\/\d+)$/);
+  await expect(steps.locator('[data-change]')).toHaveCount(0); // (the change of averages: 平均's)
+  await sheet(page).locator('[data-group=body]').click();
+  await expect(sheet(page).locator('.bc[data-metric=weight] [data-stat=latest]')).toHaveText(/^\d+\.\d kg$/);
+  // kept on this phone: opened again, still 最新
+  expect(await page.evaluate(() => localStorage.getItem('island.health.show'))).toBe('latest');
+  await page.reload();
+  await page.getByRole('button', { name: 'けんこう', exact: true }).click();
+  await expect(sheet(page).locator('[data-health-show=latest]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the body cards: each its average (平均, the default) and its change in its unit, its own chart, per person; a tap shows a day', async ({ page }) => {
   await openHealth(page);
   await sheet(page).locator('[data-group=body]').click();
   await pickPeriod(page, 'month');
@@ -328,7 +358,7 @@ test('the body cards: each its latest and its change in its unit, its own chart,
     const card = sheet(page).locator(`.bc[data-metric=${m}]`);
     await card.scrollIntoViewIfNeeded();
     await expect(card).toHaveAttribute('data-person', 'A');
-    await expect(card.locator('[data-stat=latest]')).toHaveText(unit);
+    await expect(card.locator('[data-stat=avg]')).toHaveText(unit);
     await expect(card.locator('[data-stat=since]')).toHaveText(deltas[m]);
     expect(await card.locator('circle.dot.pA').count()).toBeGreaterThan(15);
     await expect(card.getByRole('img', { name: new RegExp(`^ウェイの${await card.locator('h3').textContent()} `) })).toHaveCount(1);
@@ -504,10 +534,10 @@ for (const [w, h] of [[390, 844], [320, 568]]) {
       await pickPeriod(page, per);
       await sheet(page).locator(`[data-group=${g}]`).click();
       const m = await page.evaluate(() => {
-        // (a Segmented pill: 36 drawn, its ::after the 44 hit: ごはん's きろく · グラフ's size; 体's 推定 ⓘ the same way)
+        // (a Segmented pill: 36 drawn, its ::after the 44 hit: ごはん's きろく · グラフ's size; 体's 推定 ⓘ and a goal's .chip.s the same way)
         const hit = (b: Element) => {
           const r = b.getBoundingClientRect();
-          if (!b.matches('.seg .sb, .est')) return r;
+          if (!b.matches('.seg .sb, .est, .chip')) return r;
           const a = getComputedStyle(b, '::after');
           return { width: r.width - 2 * parseFloat(a.left), height: r.height - 2 * parseFloat(a.top) };
         };
@@ -562,8 +592,8 @@ test('every chart has its goal: a chip at the card’s upper right with its dire
   await expect(ex.locator('svg[role=img]')).toHaveAttribute('aria-label', /目標 30分\s以上/);
   // からだ: each its own, its direction (weight and BMI near a value, body fat at most, lean mass at least)
   await sheet(page).locator('[data-group=body]').click();
-  // (the pace card's chip is 体重's)
-  await expect(chips).toHaveText(['目標 66.0 kg 前後', '目標 66.0 kg 前後', /^目標(なし| [\d.]+%\s以下)$/, '目標なし', '目標なし', '目標なし', '目標なし']);
+  // (the pace card has none: 体重's is the one)
+  await expect(chips).toHaveText(['目標 66.0 kg 前後', /^目標(なし| [\d.]+%\s以下)$/, '目標なし', '目標なし', '目標なし', '目標なし']);
   // (基礎代謝量 follows 除脂肪体重: no goal of its own)
   expect(await sheet(page).locator('.health section.card').evaluateAll((cs) => cs.map((c) => c.getAttribute('data-goal-dir')))).toEqual(['target', 'target', 'atMost', 'target', 'atLeast', 'atLeast', 'atLeast', null]);
   const bmi = sheet(page).locator('.bc[data-metric=bmi]');

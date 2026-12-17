@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ reply: null as unknown }));
-vi.mock('#lib/bots/memberCall.ts', () => ({ memberCall: async () => h.reply }));
+vi.mock('#lib/keyed.ts', async (orig) => ({ ...(await orig<object>()), keyed: async () => h.reply }));
 vi.mock('#lib/kalori/status.ts', async (orig) => ({ ...(await orig<object>()), fetchStatus: async () => ({ ok: false }) }));
 
 const { fetchJobs } = await import('./status.ts');
@@ -11,7 +11,7 @@ const { outage } = await import('./outage.svelte.ts');
 
 const NOW = Date.parse('2026-11-25T03:20:00Z');
 const USAGE = { at: NOW, day: '2026-11-25', err: null, limits: [{ k: 'doRead', used: 5_000_000, max: 5_000_000, by: [{ name: 'relay/IslandStore', n: 5_000_000 }] }] };
-const sent = (status: number, json: unknown) => ({ ok: true, res: new Response(null, { status }), json, rid: 'r', ms: 1 });
+const sent = (status: number, body: unknown) => ({ ok: status < 300, ...(status < 300 ? {} : { why: 'failed' }), res: new Response(null, { status }), body, rid: 'r', ms: 1 });
 
 describe('/jobs in an outage', () => {
   beforeEach(() => void (outage.usage = null));

@@ -1,16 +1,17 @@
 // 英語すごろく (docs/sugoroku.md): English Study's third tab, すごろく; a new game for the two members, one at むずかしい;
 // turns play through (the dice, the fork's 遠回り, then the space's ことば with ヒント and これにする, ぶん and 絵 tapped in any order till 答えはこれ); the game
-// resumes after a reload; ⋯'s 終了する shows the results. A game plays on its own screen (/sugoroku: the 3D board). The logic tier.
+// resumes after a reload; ⋯'s 終了 shows the results. A game plays on its own screen (/sugoroku: the 3D board). The logic tier.
 // Hermetic: each game's seed is pinned (`?sgSeed=`, test mode only), so its board, dice and stones are the same every
 // run and each turn's phases are asserted, not probed. Taps, so the spec runs in WebKit too (`--project webkit`).
 import { expect, test, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
+import { recordSlides, sgSheet as sheet, slides } from './english.ts';
+import { popped } from './nav.ts';
 
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
 
 /** The game: in English Study's tab (the sheet), or on its own screen (/sugoroku: the 3D board). */
-const sheet = (p: Page) => p.locator('[data-sugoroku]');
 /** English Study from the leaf menu, then its すごろく tab. */
 async function openGame(p: Page) {
   await fromMenu(p, 'english', 'tap');
@@ -74,6 +75,25 @@ async function start(page: Page, seed: string) {
   await sheet(page).locator('[data-sg-new]').tap();
 }
 
+test('遊び方 and だれが遊ぶ？ are levels over the menu: each slides in, ‹ slides it out and focuses the button that opened it', async ({ page }) => {
+  await recordSlides(page);
+  await page.goto('?demo');
+  await islandUp(page);
+  await openGame(page);
+  await expect(sheet(page)).toHaveAttribute('data-level', 'menu');
+  for (const [opener, level] of [['[data-sg-how]', 'how'], ['[data-sg-new]', 'setup']] as const) {
+    await slides(page);
+    await sheet(page).locator(opener).tap();
+    await expect(sheet(page)).toHaveAttribute('data-level', level);
+    await expect.poll(() => slides(page)).toContain('lvl:in');
+    await sheet(page).locator('[data-nav-back]:visible').tap();
+    await expect(sheet(page)).toHaveAttribute('data-level', 'menu');
+    await expect.poll(() => slides(page)).toContain('lvl:out');
+    await popped(page);
+    await expect(sheet(page).locator(opener)).toBeFocused();
+  }
+});
+
 test('a game for two at two levels: the board, turns, 終了, the results', async ({ page }) => {
   await start(page, 'e2e-8');
   // the members picked by default, in order, each ふつう till changed
@@ -101,7 +121,7 @@ test('a game for two at two levels: the board, turns, 終了, the results', asyn
   await playTurn(page, ['sentence']);
   await playTurn(page, ['fork', 'picture']);
 
-  // ⋯ → 終了する (asked once more), the results: a winner and the words made
+  // ⋯ → 終了 (asked once more), the results: a winner and the words made
   await sheet(page).locator('[data-sg-menu]').tap();
   await sheet(page).locator('dialog[open] [data-sg-end]').tap();
   // (passed round: the stars so far, the leaf verb)
@@ -115,8 +135,11 @@ test('a game for two at two levels: the board, turns, 終了, the results', asyn
   await expect(sheet(page).locator('[data-sg-hl]')).toHaveCount(2);
   // (ended in round 1: no かいがら yet, said so)
   await expect(sheet(page).locator('[data-sg-shells]')).toHaveAttribute('data-sg-shells', '0');
-  // ‹: back to the island, English Study on the tab; the finished game isn't offered again
-  await sheet(page).locator('.navbar button').first().tap();
+  // 「‹ 英語」 (no ✕: a page's way back), named: back to the island, English Study on the tab; the
+  // finished game isn't offered again
+  await expect(sheet(page).locator('.navbar [data-nav-close]')).toHaveCount(0);
+  await expect(sheet(page).locator('[data-sg-leave]')).toHaveAccessibleName('英語に戻る');
+  await sheet(page).locator('[data-sg-leave]').tap();
   await expect(page.locator('dialog[open] [data-sugoroku]')).toHaveAttribute('data-level', 'menu');
   await expect(sheet(page).locator('[data-sg-resume]')).toHaveCount(0);
 });
@@ -220,7 +243,7 @@ test('on two phones: A starts a game for A and B, B is invited and joins, each p
   await a.bringToFront();
   await expect(sheet(a).locator('[data-sg-team]')).toHaveAttribute('data-sg-team', (await sheet(b).locator('[data-sg-team]').getAttribute('data-sg-team'))!);
   await expect(sheet(a).locator('[data-sg-spin]')).toBeVisible();
-  // ⋯ → 終了する online: everyone's game ends, so the verb is the danger one and the note says so
+  // ⋯ → 終了 online: everyone's game ends, so the verb is the danger one and the note says so
   await sheet(a).locator('[data-sg-menu]').tap();
   await sheet(a).locator('dialog[open] [data-sg-end]').tap();
   await expect(a.locator('[data-sg-end-note]')).toHaveText('全員のゲームが終わるよ');

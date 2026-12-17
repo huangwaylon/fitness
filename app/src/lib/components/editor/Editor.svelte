@@ -18,6 +18,7 @@
   import { roomIconUrl } from './roomIcon.ts';
   import { GRID, PATHS, TILE, type Kind } from '#lib/layout/grid.ts';
   import { Layout, extentOf, fromJson, footOf, objMid, opsBetween, toJson, type Obj } from '#lib/layout/model.ts';
+  import { editHistory } from './history.svelte.ts';
   import type { LayoutOp } from '#lib/contract/layout.ts';
   import { validate, type Issue } from '#lib/layout/validate.ts';
   import { riverStems } from '#lib/layout/river.ts';
@@ -29,11 +30,13 @@
   import type { Undrawn } from '../world3d/drawCheck.ts';
   import HomePicker from '../homes/HomePicker.svelte';
   import ResetConfirm from './ResetConfirm.svelte';
-  import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import Palette from './Palette.svelte';
   import IssueList from './IssueList.svelte';
   import IslandSize, { EDGE_NAME } from './IslandSize.svelte';
   import NavButton from '../ui/NavButton.svelte';
+  import NavBar from '../ui/NavBar.svelte';
+  import { leave } from '#lib/ui-state/leave.ts';
   import Phrases from '../ui/Phrases.svelte';
   import { planFingers } from './planFingers.ts';
   import { draw, fitView, tileUnder, toScreen, toWorld, zoomAt, type AutoSpot, type View } from './plan.ts';
@@ -50,6 +53,7 @@
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/sheets.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
+  import { online } from '#lib/ui-state/online.svelte.ts';
 
   let { me, relay }: { me: 'A' | 'B' | 'G'; relay: Live | null } = $props();
 
@@ -100,19 +104,13 @@
   let riverLine = $state(true);
   const stems = $derived(riverLine || new URLSearchParams(location.search).has('check') ? riverStems(cur) : []);
 
-  // ---- history: each action's before and after; undo reverts it over the island as it is now ----
-  // Kept as plain data, never the Layouts: the caches keyed by a layout (layout/fields.ts, height.ts, mesh.ts: the 3D
-  // preview's ~4 MB of rasters a layout) live as long as it does. Raw: the layouts aren't proxied.
-  type Snap = Pick<Layout, 'codes' | 'objects' | 'homes'>;
-  interface Action { before: Snap; after: Snap; label: string }
-  const snap = (l: Layout): Snap => ({ codes: l.codes, objects: l.objects, homes: l.homes });
-  const unsnap = (s: Snap): Layout => new Layout(s.codes, s.objects, s.homes);
-  let undoStack = $state.raw<Action[]>([]);
-  let redoStack = $state.raw<Action[]>([]);
+  // ---- history (history.svelte.ts): each action's before and after; undo reverts it over the island as it is now ----
+  const hist = editHistory({ now: () => store.current, send: (next) => void send(next), say: (t) => say(t) });
+  const { undo, redo } = hist;
 
   function send(next: Layout): number {
     const now = store.current;
-    const ops = opsBetween(now, next, store.stamp());
+    const ops = opsBetween(now, next, store.stamp(), me);
     if (!ops.length) return 0;
     const took = store.apply(ops);
     sent += took.length;
@@ -124,24 +122,7 @@
     next = carryTops(before, next);
     if (sameLayout(before, next)) return;
     if (!send(next)) return;
-    undoStack = [...undoStack.slice(-199), { before: snap(before), after: snap(next), label }];
-    redoStack = [];
-  }
-  function undo(): void {
-    const a = undoStack.at(-1);
-    if (!a) return;
-    undoStack = undoStack.slice(0, -1);
-    send(revert(store.current, unsnap(a.before), unsnap(a.after)));
-    redoStack = [...redoStack, a];
-    say(`取り消した: ${a.label}`);
-  }
-  function redo(): void {
-    const a = redoStack.at(-1);
-    if (!a) return;
-    redoStack = redoStack.slice(0, -1);
-    send(revert(store.current, unsnap(a.after), unsnap(a.before)));
-    undoStack = [...undoStack, a];
-    say(`やり直した: ${a.label}`);
+    hist.push(before, next, label);
   }
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   function say(t: string): void {
@@ -190,7 +171,6 @@
     turn?: number;
     before?: Layout;
     view?: View;
-    lastSent?: number;
   }
   let drag = $state<Drag | null>(null);
   let space = $state(false);
@@ -318,7 +298,7 @@
   /** The selection picked up (a table carries what's on its top). */
   function startMove(px: number, py: number, tile: [number, number]) {
     const ids = [...selected], kids = [...cur.objects.values()].filter((k) => k.on && selected.has(k.on) && !selected.has(k.id)).map((k) => k.id);
-    drag = { mode: 'move', x: px, y: py, tile, ids: [...ids, ...kids], dc: 0, dr: 0, turn: 0, lastSent: 0 };
+    drag = { mode: 'move', x: px, y: py, tile, ids: [...ids, ...kids], dc: 0, dr: 0, turn: 0 };
   }
   /** The piece being placed put down at a tile; a fence or a crop (`run`: a drag on) one a tile as the pointer goes on,
    *  the run one action as it lifts. True if a run began. */
@@ -384,7 +364,10 @@
   }
   function moveTo(px: number, py: number) {
     const tile = tileUnder(view, px, py);
-    hover = tile[0] >= 0 && tile[1] >= 0 && tile[0] < GRID.cols && tile[1] < GRID.rows ? tile : null;
+    // (a new hover only on another tile: the plan draws again on each, and a pointer moves many times within one)
+    const on = tile[0] >= 0 && tile[1] >= 0 && tile[0] < GRID.cols && tile[1] < GRID.rows;
+    if (!on) hover = null;
+    else if (hover?.[0] !== tile[0] || hover[1] !== tile[1]) hover = tile;
     if (!drag) return;
     if (drag.mode === 'pan') {
       view = { ...drag.view!, ox: drag.view!.ox + px - drag.x, oy: drag.view!.oy + py - drag.y };
@@ -414,17 +397,6 @@
     if (drag.mode === 'move') {
       const dc = tile[0] - drag.tile[0], dr = tile[1] - drag.tile[1];
       if (dc !== drag.dc || dr !== drag.dr) drag = { ...drag, dc, dr };
-      // the partner sees it move (presence: ~10 a second)
-      const now = performance.now();
-      if (relay && now - (drag.lastSent ?? 0) > 100 && drag.ids?.length) {
-        drag.lastSent = now;
-        for (const id of drag.ids.slice(0, 8)) {
-          const o = cur.objects.get(id);
-          if (!o) continue;
-          const [mx, mz] = objMid(cur, { ...o, x: o.x + dc, z: o.z + dr, n: undefined });
-          relay.send({ kind: 'drag', sc: 'o', id, x: Math.round(mx), z: Math.round(mz), f: (o.f + (drag.turn ?? 0)) % 4 } as never);
-        }
-      }
     }
   }
   function onUp(e: PointerEvent) {
@@ -454,7 +426,6 @@
       let next = move(store.current, d.ids, d.dc ?? 0, d.dr ?? 0);
       if (d.turn) next = rotate(next, d.ids, d.turn, me);
       commit(next, d.ids.length > 1 ? `${d.ids.length}個動かした` : `${labelOf(store.current.objects.get(d.ids[0])?.k ?? '', d.ids[0])}を動かした`);
-      dragEnd(d.ids);
     } else if (d.mode === 'box' && hover) {
       const ids = inBox(cur, d.tile[0], d.tile[1], hover[0], hover[1]);
       selected = new Set([...(shift ? selected : []), ...ids]);
@@ -462,20 +433,8 @@
   }
   /** The drag given up (a pinch took over, the system took the finger): nothing kept. */
   function dropDrag() {
-    const d = drag;
     drag = null;
     work = null;
-    if (d?.mode === 'move' && d.ids) dragEnd(d.ids);
-  }
-  /** The partner's drag ghosts put where the pieces are now. */
-  function dragEnd(ids: string[]) {
-    for (const id of ids.slice(0, 8)) {
-      const o = store.current.objects.get(id);
-      if (o && relay) {
-        const [mx, mz] = objMid(store.current, o);
-        relay.send({ kind: 'drag', sc: 'o', id, x: Math.round(mx), z: Math.round(mz), f: o.f, end: true } as never);
-      }
-    }
   }
   function onWheel(e: WheelEvent) {
     e.preventDefault();
@@ -500,7 +459,7 @@
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
     const cmd = e.metaKey || e.ctrlKey;
-    if (e.key === ' ') {
+    if (e.key === ' ' && (!t || t === document.body || t.tagName === 'CANVAS')) {
       space = true;
       e.preventDefault();
       return;
@@ -533,7 +492,7 @@
     if (cmd) return;
     switch (e.key) {
       case 'Escape':
-        // (a drag given up: a move's ghosts on the partner's plan cleared, a stroke or a run never saved)
+        // (a drag given up: a move, a stroke or a run never saved)
         if (drag) dropDrag();
         else if (tool !== 'select') setTool('select');
         else selected = new Set();
@@ -631,8 +590,8 @@
     const ripe = `（熟した株 ${r.ripe}）`;
     fieldAsk = {
       ...(r.gone
-        ? { title: '畑を消しますか？', verb: '消す', text: `${r.fields > 1 ? '選んだ畑' : 'この畑'}には ${r.n}株あります${ripe}。消すと株は畑の外に残ります。` }
-        : { title: '畑を小さくしますか？', verb: '小さくする', text: `小さくすると ${r.n}株が畑の外に残ります${ripe}。` }),
+        ? { title: '畑を消しますか？', verb: '削除', text: `${r.fields > 1 ? '選んだ畑' : 'この畑'}には ${r.n}株あります${ripe}。消すと株は畑の外に残ります。` }
+        : { title: '畑を小さくしますか？', verb: '縮小', text: `小さくすると ${r.n}株が畑の外に残ります${ripe}。` }),
       go: () => {
         const now = make();
         if (now) go(now);
@@ -641,6 +600,10 @@
     };
     fieldAskOpen = true;
   }
+  /** The selection let go (its card's ✕). */
+  const deselect = () => ((selected = new Set()), (multi = false));
+  /** A phone's 「‹ しま」: back to the island (ui-state/leave.ts: history.back() when entered from it, else in this page's place). */
+  const toIsland = () => leave({ query: location.search });
   function setTool(t: Tool) {
     tool = t;
     sheet = null;
@@ -729,15 +692,16 @@
       say('読み込んだ');
     } catch {
       say('このファイルは読み込めません');
+    } finally {
+      // (cleared however it ends: the same file picked again is a change)
+      (e.target as HTMLInputElement).value = '';
     }
-    (e.target as HTMLInputElement).value = '';
   }
   function resetAll() {
     const before = store.current;
     const at = store.stamp();
     store.apply([{ sc: 'r', id: 'reset', at }]);
-    undoStack = [...undoStack, { before: snap(before), after: snap(store.current), label: '最初の島に戻した' }];
-    redoStack = [];
+    hist.push(before, store.current, '最初の島に戻した');
     say('最初の島に戻した');
   }
 
@@ -793,18 +757,15 @@
   // the badge: the relay's socket as it is (connected, coming back, offline) and the edits the record hasn't taken yet
   // (the write queue's layout ops: queue.ts; looked at again at each change, each status and every few seconds)
   let connected = $state(false);
-  let online = $state(navigator.onLine);
   // (called at once with the status as it is)
   $effect(() => relay?.onStatus((s) => (connected = s.connected)));
   let tick = $state(0);
   onMount(() => {
-    const on = () => (online = navigator.onLine), t = setInterval(() => tick++, 3000);
-    addEventListener('online', on);
-    addEventListener('offline', on);
-    return () => (clearInterval(t), removeEventListener('online', on), removeEventListener('offline', on));
+    const t = setInterval(() => document.visibilityState === 'visible' && tick++, 3000);
+    return () => clearInterval(t);
   });
   const unsent = $derived((void week.view, void sent, void tick, void connected, queued().filter((e) => e.type === 'decor').length));
-  const badge = $derived(liveBadge(!!relay && connected, !!relay && online, unsent));
+  const badge = $derived(liveBadge(!!relay && connected, !!relay && online.current, unsent));
 
   const present = (d: KindDef) => !!d.fixed && [...cur.objects.values()].some((o) => o.k === d.k);
   const footText = (o: Obj) => footOf(cur, o).join('×');
@@ -896,14 +857,11 @@
       <h1>島のエディター</h1>
       <span class="live {badge.state}" data-live={badge.state} data-unsent={unsent}>{badge.short}</span>
       {@render history()}
-      <button type="button" class="b3d" data-show3d aria-pressed={show3d} onclick={() => ((show3d = !show3d), (sheet = null))}>3D</button>
+      <button type="button" class="chip s" data-show3d aria-pressed={show3d} onclick={() => ((show3d = !show3d), (sheet = null))}>3D</button>
     </header>
     {#if sheet}
       <section class="sheet" data-sheet={sheet} aria-label={sheet === 'palette' ? '置く' : '島'}>
-        <div class="shead">
-          <h2>{sheet === 'palette' ? '置く' : '島'}</h2>
-          <NavButton kind="close" onclick={() => (sheet = null)} data-sheet-close />
-        </div>
+        <div class="shead"><NavBar title={sheet === 'palette' ? '置く' : '島'} onclose={() => (sheet = null)} /></div>
         <div class="sbody">
           {#if sheet === 'palette'}{@render palette()}{:else}{@render riverToggle()}{@render islandPanel()}{/if}
         </div>
@@ -914,14 +872,18 @@
           {#if selected.size}{@render inspector()}{:else}<p class="hint">タップで選ぶ · 選んだ物はドラッグで移動</p>{/if}
         {:else if tool === 'place' && placing}
           {@const iu = placing.icon ? iconUrl(placing.icon) : null}
-          <div class="placing" data-placing={placing.k}>
-            {#if iu}<img src={iu} alt="" />{/if}
-            <strong>{labelOf(placing.k)}</strong>
-            {#if placing.variants}
-              <select bind:value={placeS} aria-label="種類">{#each placing.variants as v (v)}<option value={v}>{variantName(placing.k, v)}</option>{/each}</select>
+          <!-- (its ✕ the title bar's: 置くのをやめる, back to 選択) -->
+          {#snippet turn()}<NavButton kind="tool" icon="rotate" label="回す" data-turn onclick={() => turnPlacing(1)} />{/snippet}
+          <div data-placing={placing.k}>
+            <NavBar title={labelOf(placing.k)} trailing={turn} onclose={() => setTool('select')} />
+            {#if iu || placing.variants}
+              <div class="placing">
+                {#if iu}<img src={iu} alt="" />{/if}
+                {#if placing.variants}
+                  <select bind:value={placeS} aria-label="種類">{#each placing.variants as v (v)}<option value={v}>{variantName(placing.k, v)}</option>{/each}</select>
+                {/if}
+              </div>
             {/if}
-            <button type="button" data-turn aria-label="回す" onclick={() => turnPlacing(1)}><Icon name="rotate" size={18} stroke={2.4} /></button>
-            <button type="button" aria-label="置くのをやめる" onclick={() => setTool('select')}><Icon name="close" size={18} stroke={2.4} /></button>
           </div>
           <p class="hint"><Phrases text={runs(placing.k) ? 'タップで置く · ドラッグで続けて置く' : 'タップで置く · ドラッグで地図を動かす'} /></p>
         {:else}
@@ -929,6 +891,7 @@
         {/if}
       </div>
     {/if}
+    <div class="home"><NavButton kind="back" text="しま" to="しま" float data-editor-home onclick={toIsland} /></div>
     {#if !sheet && !show3d}
       <button type="button" class="fit" data-fit aria-label="島の全体を見る" onclick={fitAll}><Icon name="map" size={18} stroke={2.4} /><span>全体</span></button>
     {/if}
@@ -946,17 +909,24 @@
 </div>
 {#if picking}<HomePicker bind:open={picking} who={me} />{/if}
 <ResetConfirm bind:open={confirmReset} onconfirm={resetAll} />
-<Sheet name="editor.field" bind:open={fieldAskOpen} onclose={() => fieldAskRev++} label={fieldAsk?.title ?? ''} title={fieldAsk?.title}
-  confirm={{ verb: fieldAsk?.verb ?? '', danger: true, cancel: 'やめる', focusNo: true, sfx: 'tick', yes: 'field-ask-yes', no: 'field-ask-no', onyes: () => ((fieldAskOpen = false), fieldAsk?.go()) }}>
+<!-- (navNoDraft: the editor's fields are on the page, not in a sheet, each change applied at once: nothing to lose) -->
+<ConfirmSheet name="editor.field" bind:open={fieldAskOpen} onclose={() => fieldAskRev++} label={fieldAsk?.title ?? ''} title={fieldAsk?.title} verb={fieldAsk?.verb ?? ''} danger sfx="tick" yes="field-ask-yes" no="field-ask-no" onyes={() => ((fieldAskOpen = false), fieldAsk?.go())}>
   <div class="field-ask" data-field-ask>
     <p><Phrases text={fieldAsk?.text ?? ''} /></p>
     <p class="small">畑の外の株は、お店の「畑の外の株」から苗に戻せます。</p>
   </div>
-</Sheet>
+</ConfirmSheet>
 
 {#snippet history()}
-  <button type="button" class="hist" data-undo onclick={undo} disabled={!undoStack.length} title="Cmd+Z" aria-label="取り消す"><Icon name="undo" size={18} stroke={2.4} /><span>取り消す</span></button>
-  <button type="button" class="hist" data-redo onclick={redo} disabled={!redoStack.length} title="Cmd+Shift+Z" aria-label="やり直す"><span class="flip"><Icon name="undo" size={18} stroke={2.4} /></span><span>やり直す</span></button>
+  {#if phone}
+    <!-- (the phone's bar: the kit's discs, as NavButton's tools; no room for words at 393) -->
+    <button type="button" class="disc" data-undo onclick={undo} disabled={!hist.canUndo} title="Cmd+Z" aria-label="取り消す"><Icon name="undo" size={20} /></button>
+    <button type="button" class="disc" data-redo onclick={redo} disabled={!hist.canRedo} title="Cmd+Shift+Z" aria-label="やり直す"><span class="flip"><Icon name="undo" size={20} /></span></button>
+  {:else}
+    <!-- (the desktop's header: the words beside the glyph) -->
+    <button type="button" class="hist" data-undo onclick={undo} disabled={!hist.canUndo} title="Cmd+Z"><Icon name="undo" size={18} stroke={2.4} /><span>取り消す</span></button>
+    <button type="button" class="hist" data-redo onclick={redo} disabled={!hist.canRedo} title="Cmd+Shift+Z"><span class="flip"><Icon name="undo" size={18} stroke={2.4} /></span><span>やり直す</span></button>
+  {/if}
 {/snippet}
 
 {#snippet riverToggle()}
@@ -992,7 +962,8 @@
     {#if one}
       {@const d = kindDef(one.k)}
       <section class="inspect" data-inspect>
-        <div class="ihead"><h2>{labelOf(one.k, one.id)} <small>{footText(one)}<span class="oid"> · {one.id}</span></small></h2>{@render deselect()}</div>
+        <NavBar title={labelOf(one.k, one.id)} onclose={deselect} />
+        <div class="small foot">{footText(one)}<span class="oid"> · {one.id}</span></div>
         {#if one.k === 'field'}
           {@const f = fieldOf(one.s)}
           {@const planted = plantsOn(one)}
@@ -1013,7 +984,7 @@
       </section>
     {:else if selected.size > 1}
       <section class="inspect" data-inspect>
-        <div class="ihead"><h2>{selected.size}個選択中</h2>{@render deselect()}</div>
+        <NavBar title="{selected.size}個選択中" onclose={deselect} />
         {@render actions(false)}
       </section>
     {/if}
@@ -1026,10 +997,6 @@
     <button type="button" data-delete disabled={fixed} onclick={removeSel}><Icon name="trash" size={16} stroke={2.4} />削除</button>
     {#if phone}<button type="button" data-multi aria-pressed={multi} onclick={() => (multi = !multi)}>複数</button>{/if}
   </div>
-{/snippet}
-
-{#snippet deselect()}
-  <NavButton kind="close" label="選択を解除" onclick={() => ((selected = new Set()), (multi = false))} data-deselect />
 {/snippet}
 
 {#snippet islandPanel()}
@@ -1067,12 +1034,12 @@
   .field-ask { display: grid; gap: 10px; padding: 0 0 8px; }
   .field-ask p { margin: 0; line-height: 1.45; }
   /* (the editor's controls, its parts' too: Palette, IslandSize, IssueList; never the kit's NavButton) */
-  :global(:where(.ed) button:not(.disc)) {
+  :global(:where(.ed) button:not(.disc, .chip.s)) {
     font: inherit; font-weight: 700; font-size: 13px; color: var(--c-ink); background: var(--c-card); border: 2px solid var(--c-edge);
     border-radius: 10px; padding: 6px 10px; cursor: pointer;
   }
-  :global(:where(.ed) button:not(.disc)[aria-pressed='true']) { background: var(--c-yuzu); }
-  :global(:where(.ed) button:not(.disc):disabled) { opacity: 0.45; cursor: default; }
+  :global(:where(.ed) button:not(.disc, .chip.s)[aria-pressed='true']) { background: var(--c-yuzu); }
+  :global(:where(.ed) button:not(.disc, .chip.s):disabled) { opacity: 0.45; cursor: default; }
   .ed .danger { border-color: #c4553f; color: #a23a26; }
   .brushes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .ed .swatch { background: var(--c); color: #2c2218; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5); }
@@ -1093,15 +1060,16 @@
   .bar { display: flex; gap: 6px; }
   .hist { display: inline-flex; align-items: center; gap: 4px; }
   .flip { display: inline-flex; transform: scaleX(-1); }
+  /* 3D: the kit's small chip, a finger wide */
+  .top .chip { min-width: 44px; justify-content: center; }
   .inspect, .file, .mine { background: var(--c-card); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
-  .ihead { display: flex; align-items: center; gap: 6px; }
-  .ihead h2 { flex: 1; min-width: 0; margin: 0; }
+  .inspect .foot { margin: -6px 0 0; text-align: center; }
 
 
   /* ---- a phone: the plan full-bleed, the bar over it, the card or a sheet over the dock ---- */
   .ed.phone { display: block; --dock-h: calc(62px + var(--safe-bottom)); }
   .phone .plan { position: absolute; inset: 0; }
-  .phone :global(button:not(.disc)) { min-height: 44px; font-size: 14px; }
+  .phone :global(button:not(.disc, .chip.s)) { min-height: 44px; font-size: 14px; }
   .phone :global(select), .phone :global(input:not([type='checkbox'])) { font-size: 16px; min-height: 44px; }
   .phone .toast { top: calc(var(--ui-top) + 66px); max-width: calc(100% - 24px); white-space: normal; text-align: center; }
   .top {
@@ -1115,14 +1083,12 @@
   .live.on::before { background: #3fae5a; }
   .live.wait::before { background: #d7a323; }
   .top .live { font-size: 13px; color: var(--c-ink-soft); flex: none; }
+  .ed .home { position: absolute; z-index: 3; top: calc(var(--ui-top) + 62px); left: calc(10px + var(--safe-left)); }
   .ed .fit {
     position: absolute; z-index: 3; top: calc(var(--ui-top) + 66px); right: calc(10px + var(--safe-right)); display: inline-flex; align-items: center; gap: 4px;
     border-radius: 999px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
   }
   .sheet[data-sheet='palette'] { height: 62%; }
-  .phone .hist { min-width: 44px; justify-content: center; padding: 6px; }
-  .phone .hist span:not(.flip) { display: none; }
-  .ed .b3d { min-width: 52px; }
   .dock {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
     padding: 7px calc(8px + var(--safe-right)) calc(var(--safe-bottom) + 7px) calc(8px + var(--safe-left));
@@ -1144,9 +1110,7 @@
   .card .swatch { flex: none; min-width: 60px; }
   .placing { display: flex; align-items: center; gap: 8px; }
   .placing img { width: 40px; height: 40px; object-fit: contain; flex: none; }
-  .placing strong { font-size: 15px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .placing select { flex: 1; min-width: 0; }
-  .placing button { min-width: 44px; padding: 6px; display: inline-flex; align-items: center; justify-content: center; }
   .acts button { flex: 1 1 auto; justify-content: center; }
   .phone .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
   .phone .acts button { padding: 4px; }
@@ -1155,8 +1119,7 @@
     position: absolute; left: 0; right: 0; bottom: var(--dock-h); z-index: 3; max-height: 62%; display: flex; flex-direction: column;
     background: var(--c-paper); border-top: 2px solid var(--c-lip); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.16);
   }
-  .shead { display: flex; align-items: center; justify-content: space-between; padding: 4px calc(4px + var(--safe-right)) 0 calc(14px + var(--safe-left)); min-height: 48px; }
-  .shead h2 { margin: 0; font-size: 18px; }
+  .shead { flex: none; padding: 4px calc(6px + var(--safe-right)) 0 calc(6px + var(--safe-left)); }
   .sbody {
     overflow-y: auto; overscroll-behavior: contain; padding: 0 calc(12px + var(--safe-right)) 14px calc(12px + var(--safe-left));
     display: flex; flex-direction: column; gap: 10px;

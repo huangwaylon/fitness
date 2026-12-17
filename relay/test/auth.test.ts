@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bearerOf, corsOf, corsRoute, keyOwner, originAllowed, preflight, tokenOk } from '../src/auth.ts';
+import { bearerOf, corsOf, corsRoute, keyedRoute, keyOwner, originAllowed, preflight, tokenOk } from '../src/auth.ts';
 import { sameKey } from '../../app/src/lib/contract/ticket.ts';
 import { Bucket } from '../src/bucket.ts';
 
@@ -27,14 +27,14 @@ describe('keys', () => {
 });
 
 describe('origins', () => {
-  const allowed = 'https://huangwaylon.github.io, https://example.test';
+  const allowed = 'https://island-fund.pages.dev, https://example.test';
   it('allows the listed origins and localhost only', () => {
-    expect(originAllowed('https://huangwaylon.github.io', allowed)).toBe(true);
+    expect(originAllowed('https://island-fund.pages.dev', allowed)).toBe(true);
     expect(originAllowed('https://example.test', allowed)).toBe(true);
     expect(originAllowed('http://localhost:5173', allowed)).toBe(true);
     expect(originAllowed('http://127.0.0.1', allowed)).toBe(true);
-    expect(originAllowed('https://huangwaylon.github.io.evil.test', allowed)).toBe(false);
-    expect(originAllowed('http://huangwaylon.github.io', allowed)).toBe(false);
+    expect(originAllowed('https://island-fund.pages.dev.evil.test', allowed)).toBe(false);
+    expect(originAllowed('http://waymu.github.io', allowed)).toBe(false);
     expect(originAllowed('http://localhost.evil.test', allowed)).toBe(false);
     expect(originAllowed(null, allowed)).toBe(false);
     expect(originAllowed('null', allowed)).toBe(false);
@@ -74,6 +74,23 @@ describe('the HTTP helpers', () => {
     expect([get.status, get.headers.get('Allow'), get.headers.get('Access-Control-Allow-Origin'), get.headers.get('Cache-Control')]).toEqual([405, 'POST', O, 'no-store']);
     expect(corsRoute(req('POST'), O, 'Content-Type')).toEqual({ 'Access-Control-Allow-Origin': O, Vary: 'Origin', 'Cache-Control': 'no-store' });
     expect(corsRoute(req('POST', null), O, 'Content-Type')).toEqual({ 'Cache-Control': 'no-store' });
+  });
+
+  it('keyedRoute: corsRoute with its method and cache, then off (503), then the Bearer key (401), else the role and a JSON reply', async () => {
+    const O = 'https://example.test', env = { allowed: O, roleOf: (k: string) => (k === 'good' ? ('A' as const) : null) };
+    const req = (method: string, key?: string) => new Request('https://r/x', { method, headers: { Origin: O, ...(key ? { Authorization: `Bearer ${key}` } : {}) } });
+    const o = { method: 'GET', allow: 'Authorization', cache: 'private, no-cache' } as const;
+    const pre = keyedRoute(req('OPTIONS'), env, o) as Response;
+    expect([pre.status, pre.headers.get('Access-Control-Allow-Methods'), pre.headers.get('Access-Control-Allow-Headers'), pre.headers.get('Cache-Control')]).toEqual([204, 'GET', 'Authorization', 'private, no-cache']);
+    expect((keyedRoute(req('POST', 'good'), env, o) as Response).status).toBe(405);
+    const off = keyedRoute(req('POST'), env, { off: true }) as Response;
+    expect([off.status, await off.json()]).toEqual([503, { ok: false, error: 'off' }]);
+    const no = keyedRoute(req('POST', 'bad'), env) as Response;
+    expect([no.status, await no.json(), no.headers.get('Content-Type')]).toEqual([401, { ok: false, error: 'unauthorized' }, 'application/json']);
+    const k = keyedRoute(req('GET', 'good'), env, o);
+    if (k instanceof Response) throw new Error('refused');
+    const r = k.json('{"ok":true}', 202);
+    expect([k.role, r.status, await r.text(), r.headers.get('Cache-Control'), r.headers.get('Access-Control-Allow-Origin')]).toEqual(['A', 202, '{"ok":true}', 'private, no-cache', O]);
   });
 
   it('bearerOf: the token of a Bearer header, else empty', () => {

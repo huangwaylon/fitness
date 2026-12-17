@@ -19,7 +19,7 @@
 </script>
 
 <!-- shown: a tap outside the bubble and its ⓘ folds it, Esc too (only the bubble: the panel stays) -->
-<section class="shop" aria-label={t('wallet.title')} {@attach info && dismiss(() => (info = null), { inside: '[data-info], [data-info-tip]', stopEsc: true })}>
+<section class="shop" aria-label={t('wallet.rewards')} {@attach info && dismiss(() => (info = null), { inside: '[data-info], [data-info-tip]', stopEsc: true })}>
   {#each SHOP as item (item.id)}
     {@const price = prices[item.id]}
     {@const short = price - balance}
@@ -60,10 +60,10 @@
   .nm { max-width: 100%; font-size: var(--fs-talk); line-height: 1.25; }
   .pr { font-size: var(--fs-talk); }
 
-  /* ⓘ: a 24px cream-on-soft-brown disc in the tile's top-right corner, its 44px target grown by ::after */
+  /* ⓘ: a 24px cream-on-brown disc (the edge brown: 4.3:1 for the glyph, and the disc on the tile) in the tile's top-right corner, its 44px target grown by ::after */
   .info {
     position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; margin: 0; padding: 0; display: grid; place-items: center;
-    appearance: none; border: 0; border-radius: 50%; cursor: pointer; background: var(--c-lip); color: var(--c-cream);
+    appearance: none; border: 0; border-radius: 50%; cursor: pointer; background: var(--c-edge); color: var(--c-cream);
     -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 120ms var(--ease-squash), background-color 160ms;
   }
   .info::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; }

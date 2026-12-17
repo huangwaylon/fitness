@@ -3,8 +3,9 @@
 // when the page is hidden (an iOS app switch fires only visibilitychange; pagehide on a navigation or the bfcache) and
 // on a lost WebGL context (iOS short of memory takes those first).
 // An open sheet is never let go.
+import { onHidden } from '#lib/onReturn.ts';
 
-/** At most this many kept (the open ones among them). */
+/** At most this many kept (the open ones among them). @internal (exported for the tests) */
 export const KEEP_MAX = 3;
 
 interface Kept { id: number; release: () => void; isOpen: () => boolean }
@@ -33,8 +34,7 @@ export function keepSheet(id: number, release: () => void, isOpen: () => boolean
   trim(KEEP_MAX);
   if (listening || typeof addEventListener !== 'function') return;
   listening = true;
-  addEventListener('pagehide', releaseSheets);
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && releaseSheets());
+  onHidden(releaseSheets);
   // (the canvas's event doesn't bubble: seen on the way down)
   addEventListener('webglcontextlost', releaseSheets, { capture: true });
 }

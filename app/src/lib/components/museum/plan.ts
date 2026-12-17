@@ -111,7 +111,7 @@ export const FLAG_OFF = 2.5;
  *  never stack on the screen. */
 export function plaqueAt(o: Opening, side: 'room' | 'next' = 'room', off = FLAG_OFF): { x: number; y: number; z: number; yaw: number } {
   const mid = (o.from + o.to) / 2, wallTop = o.room === 'hall' ? CORNICE : WING_H, top = doorTop(o);
-  const k = (o.axis === 'x' ? roomIdAt(o.at + 5, mid) : roomIdAt(mid, o.at + 5)) === o.room ? 1 : -1, s = side === 'room' ? k : -k;
+  const k = sideOf(o, o.room), s = side === 'room' ? k : -k;
   if (o.axis === 'z') {
     const y = o.room === 'hall' ? wallTop - PLAQUE_H / 2 - 1 : (top + wallTop) / 2;
     return { x: mid, y, z: o.at + s * (WALL_T / 2 + 0.2), yaw: s > 0 ? 0 : Math.PI };
@@ -209,6 +209,11 @@ export function roomIdAt(x: number, z: number): RoomId | null {
   for (const { id, r } of ROOMS) if (inRect(r, x, z)) return id;
   return null;
 }
+/** Which side of a doorway's wall line room `room` lies on (+1: the +x or +z side, −1 the other). */
+export const sideOf = (o: Opening, room: RoomId | null): 1 | -1 => {
+  const mid = (o.from + o.to) / 2;
+  return (o.axis === 'x' ? roomIdAt(o.at + 5, mid) : roomIdAt(mid, o.at + 5)) === room ? 1 : -1;
+};
 /** Whether (x, z) is in a doorway: within its span, `band` either side of its wall's line. */
 export const inOpening = (o: Opening, x: number, z: number, band: number): boolean => {
   const [along, across] = o.axis === 'x' ? [z, x] : [x, z];

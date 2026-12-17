@@ -1,11 +1,10 @@
-// お金's screens' pure logic (components/finance/view.ts): the people as the old app named them, a row's title and
+// お金's screens' pure logic (components/finance/view.ts, template.ts): the people as named for the viewer, a row's title and
 // meta, the labels, the split control's transitions and what it saves, the template drafts in and out, the
-// donut's slices.
+// donut's slices, and the entries' identity kept across folds.
 import { describe, expect, it } from 'vitest';
-import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
-import {
-  dayLabel, donutSlices, metaOf, monthLabel, newTemplate, peopleOf, templateOf, templateProblem, titleOf, tplDraftOf
-} from './view.ts';
+import { FIN_DESC, type FinEntry, type FinTemplate } from '#lib/contract/finance.ts';
+import { dayLabel, donutSlices, entryKeeper, metaOf, peopleOf, titleOf } from './view.ts';
+import { heldOfShare, newTemplate, templateOf, templateProblem, tplDraftOf } from './template.ts';
 import { draftYen, nextSplit, savedShare, shownSplit, splitAtPercent, toSplit } from './entryDraft.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
@@ -32,9 +31,7 @@ describe('people and rows', () => {
 });
 
 describe('labels', () => {
-  it('a month with its year only when it isn’t this year; a day as 今日, 昨日, else with its weekday', () => {
-    expect(monthLabel('2026-11', '2026-11')).toBe('11月');
-    expect(monthLabel('2025-12', '2026-11')).toBe('2025年12月');
+  it('a day as 今日, 昨日, else with its weekday', () => {
     const L = { today: '今日', yesterday: '昨日' };
     expect(dayLabel('2026-11-28', '2026-11-28', L)).toBe('今日');
     expect(dayLabel('2026-11-27', '2026-11-28', L)).toBe('昨日');
@@ -85,6 +82,27 @@ describe('the template form', () => {
   it('a new cost: mine, from this month, every month, on the 1st', () => {
     expect(newTemplate('t2', 'B', '2026-11', cfg)).toEqual({ id: 't2', desc: '', cat: '食費', payer: 'B', amt: null, ps: null, months: [], day: 1, from: '2026-11', to: null });
   });
+  it('the desk’s fields: months in order, a blank end null, the note capped at FIN_DESC, the record’s key order kept', () => {
+    const d = { ...tplDraftOf(tpl, cfg), months: [12, 3], to: '2027-03', desc: ` ${'あ'.repeat(FIN_DESC + 5)} ` };
+    const out = templateOf(tpl, d);
+    expect(out).toMatchObject({ months: [3, 12], to: '2027-03', desc: 'あ'.repeat(FIN_DESC) });
+    expect(Object.keys(out)).toEqual(['id', 'desc', 'cat', 'payer', 'amt', 'ps', 'months', 'day', 'from', 'to']);
+    expect(templateOf(tpl, { ...d, to: '' }).to).toBeNull();
+    expect(tplDraftOf({ ...tpl, to: '2026-12' }, cfg)).toMatchObject({ months: [1, 4], from: '2026-01', to: '2026-12' });
+  });
+  it('a deleted cost (`del`) saved as edited: its del kept, last, as the record has it', () => {
+    const gone = { ...tpl, del: 1765000000000 };
+    const out = templateOf(gone, { ...tplDraftOf(gone, cfg), desc: '家賃2' });
+    expect(out).toEqual({ ...tpl, desc: '家賃2', del: 1765000000000 });
+    expect(Object.keys(out)).toEqual(['id', 'desc', 'cat', 'payer', 'amt', 'ps', 'months', 'day', 'from', 'to', 'del']);
+  });
+  it('the desk’s percent box: blank follows the default (null saved), a share exact to its basis points, junk refused', () => {
+    expect(savedShare(heldOfShare(' ', 8000)!)).toBeNull();
+    expect(heldOfShare('', 8000)!.pct).toBe(80);
+    expect(savedShare(heldOfShare('33.33', 8000)!)).toBe(3333);
+    expect(savedShare(heldOfShare('50%', 8000)!)).toBe(5000);
+    expect(heldOfShare('abc', 8000)).toBeNull();
+  });
 });
 
 describe('the donut', () => {
@@ -104,5 +122,22 @@ describe('the donut', () => {
     expect(s.reduce((n, x) => n + x.amt, 0)).toBe(cats.reduce((n, x) => n + x.amt, 0));
     // six or fewer: その他 is a category like any
     expect(donutSlices(cats.slice(0, 6), 'その他', '未分類').map((x) => x.key)).toContain('その他');
+  });
+});
+
+describe('entryKeeper', () => {
+  it('keeps each unchanged entry’s object across folds; a changed, new or gone one as the fold has it', () => {
+    const keep = entryKeeper();
+    const first = keep([e({ id: 'a' }), e({ id: 'b' }), e({ id: 'c' })]);
+    // the next fold: every object new, b edited, c gone, d added
+    const next = keep([e({ id: 'a' }), e({ id: 'b', amt: 2000 }), e({ id: 'd' })]);
+    expect(next[0]).toBe(first[0]);
+    expect(next[1]).not.toBe(first[1]);
+    expect(next[1].amt).toBe(2000);
+    expect(next.map((x) => x.id)).toEqual(['a', 'b', 'd']);
+    // a field gained (deleted) or lost is a change; back as it was, the kept object is the latest one
+    const del = keep([e({ id: 'a', del: 5 }), next[1], next[2]]);
+    expect(del[0]).not.toBe(first[0]);
+    expect(keep([e({ id: 'a' }), next[1], next[2]])[0]).not.toBe(first[0]);
   });
 });

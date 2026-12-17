@@ -1,0 +1,51 @@
+<script lang="ts">
+  // A pin's floating card on トレイル's overview map (docs/hiking.md "Screens" › 地図): the level's sticker, the name and
+  // area, distance · gain, how it's reached from Tokyo (AccessBadges, with its minutes), and ✕. The card is the button
+  // that opens the trail (as a list row does); ✕, a tap on empty map, Esc or the other tab close it (the parent's).
+  // Over the map's foot, clear of the attribution's pill.
+  import Icon from '../ui/Icon.svelte';
+  import NavButton from '../ui/NavButton.svelte';
+  import AccessBadges from './AccessBadges.svelte';
+  import type { Trail } from '#lib/hiking/types.ts';
+  import { DIFF, DIFF_TONE } from '#lib/hiking/strings.ts';
+  import { pick } from '#lib/i18n/pair.ts';
+  import { fmtKm, fmtM } from '#lib/units.ts';
+  import { i18n } from '#lib/i18n/index.ts';
+
+  let { trail, onopen, onclose }: { trail: Trail; onopen: () => void; onclose: () => void } = $props();
+  const L = $derived(i18n.locale);
+  const fig = $derived([trail.lengthKm ? fmtKm(trail.lengthKm) : '', trail.gainM ? fmtM(trail.gainM) : ''].filter(Boolean).join(' · '));
+</script>
+
+<div class="tf map-float" data-trail-float={trail.slug} role="dialog" aria-label={pick(trail.name, L)}>
+  <button type="button" class="go" data-sfx="page" data-trail-open onclick={onopen}>
+    <span class="sticker {DIFF_TONE[trail.diff]}">{pick(DIFF[trail.diff], L)}</span>
+    <span class="tt">
+      <span class="nm">{pick(trail.name, L)}</span>
+      {#if trail.area.ja}<span class="ar">{pick(trail.area, L)}</span>{/if}
+      <span class="ln">{#if fig}<span class="fig">{fig}</span>{/if}<AccessBadges slug={trail.slug} time /></span>
+    </span>
+    <Icon name="chevron-right" size={20} />
+  </button>
+  <span class="x"><NavButton kind="close" onclick={onclose} /></span>
+</div>
+
+<style>
+  .tf {
+    position: absolute; z-index: 560; bottom: 30px; left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); display: flex; align-items: center; gap: 4px;
+    padding: 4px 6px 4px 4px;
+  }
+  .go {
+    appearance: none; border: 0; margin: 0; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 4px 8px 8px; border-radius: calc(var(--r-card) - 4px);
+    background: none; color: var(--c-ink-soft); text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .go:active { background: var(--hl); }
+  .go:focus-visible { outline-offset: -3px; }
+  .sticker { flex: none; align-self: flex-start; }
+  .tt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .nm { font: 700 var(--fs-body)/1.3 var(--font-ui); color: var(--c-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ar { font: 600 var(--fs-s)/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ln { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; }
+  .fig { font: 600 var(--fs-s)/1.3 var(--font-num); color: var(--c-ink); font-variant-numeric: tabular-nums; }
+  .x { flex: none; align-self: flex-start; }
+</style>

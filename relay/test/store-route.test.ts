@@ -2,7 +2,7 @@
 // a Shortcut or a server, and the signed /import.
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { adminRoute, apiRoute, type StoreRoom } from '../src/storeRoute.ts';
+import { adminRoute, apiRoute, resetRefusedReq, type StoreRoom } from '../src/storeRoute.ts';
 import { adminSecret, adminSig, placesSecret } from '../src/sign.ts';
 import { StoreCore } from '../src/store.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
@@ -12,7 +12,7 @@ import { roleOfKey } from '../src/auth.ts';
 
 const KEY_A = 'a1'.repeat(16);
 const KEY_B = 'b2'.repeat(16);
-const ALLOWED = 'https://huangwaylon.github.io';
+const ALLOWED = 'https://island-fund.pages.dev';
 const NOW = Date.parse('2026-11-02T03:00:00.000Z');
 
 let core: StoreCore;
@@ -20,6 +20,7 @@ let told: Notice[];
 let room: StoreRoom;
 const PLACES_KEY = 'd4'.repeat(32);
 beforeEach(() => {
+  resetRefusedReq();
   const db = memSql();
   told = [];
   core = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, PLACES_KEY }, now: () => NOW, notify: (n) => told.push(n) });
@@ -38,6 +39,17 @@ const req = (body: string, headers: Record<string, string> = {}, method = 'POST'
   new Request('https://relay.example/api', { method, body: method === 'POST' ? body : undefined, headers: { 'Content-Type': 'text/plain', ...headers } });
 
 describe('/api', () => {
+  it('the record object failing (a reset for a deploy, overloaded, the day\'s rows out): HTTP 200 `unavailable`, the queue\'s transient (retried, never dropped: sync/queue-batch.test.ts), its class in the log', async () => {
+    for (const msg of ['Durable Object reset because its code was updated.', 'Durable Object is overloaded. Too many requests queued.', 'Exceeded allowed rows read in Durable Objects free tier.']) {
+      const metas: ReqMeta[] = [];
+      const down: StoreRoom = { ...room, apiMeta: () => Promise.reject(new Error(msg)) };
+      const r = await apiRoute(req(JSON.stringify({ key: KEY_A, action: 'events', events: [{ id: 'q1', type: 'todo', data: { t: 'x' } }] })), ALLOWED, () => down, (m) => void metas.push(m));
+      expect([r.status, await r.json()]).toEqual([200, { ok: false, error: 'unavailable' }]);
+      expect(metas[0]).toMatchObject({ st: 'unavailable' });
+      expect(JSON.stringify(metas[0])).not.toContain('Durable Object');
+    }
+  });
+
   it('answers a page on an allowed origin with CORS, a request without an Origin (a Shortcut) without; another site 403', async () => {
     const page = await apiRoute(req(JSON.stringify({ key: KEY_A, action: 'whoami' }), { Origin: ALLOWED }), ALLOWED, () => room, () => NOW);
     expect(page.headers.get('Access-Control-Allow-Origin')).toBe(ALLOWED);
@@ -102,6 +114,15 @@ describe('/api before the record (the Worker)', () => {
     expect(metas.map((m) => [m.action, m.rid, m.sid])).toEqual([['whoami', null, null], ['ingest', 'r1abcdef', 's1abcdef'], ['other', null, null]]);
     expect(JSON.stringify(metas)).not.toContain(fake);
   });
+  it('a flood of refused bodies costs the log a line a minute a kind, the rest counted into the next one (`same`)', async () => {
+    const metas: ReqMeta[] = [];
+    const fake = 'c4'.repeat(32);
+    for (let i = 0; i < 50; i++) await apiRoute(req(JSON.stringify({ key: fake, action: 'whoami' })), ALLOWED, () => room, (m) => void metas.push(m), keys);
+    expect(metas.map((m) => m.st)).toEqual(['unauthorized']);
+    // (another kind its own line)
+    await apiRoute(req(JSON.stringify({ key: fake, action: 'ingest' })), ALLOWED, () => room, (m) => void metas.push(m), keys);
+    expect(metas.map((m) => m.action)).toEqual(['whoami', 'ingest']);
+  });
 });
 
 describe('/admin', () => {
@@ -113,7 +134,8 @@ describe('/admin', () => {
   it('takes an op signed by who holds both keys (a load: a dump’s rows, idempotent); refuses an unsigned, stale or tampered one', async () => {
     const body = JSON.stringify({ op: 'load', rows: { metrics: [['2026-11-01T00:00:00.000Z', 'A', '2026-11-01', 'steps', 1]] } });
     const ok = await adminRoute(await signed(body), () => room, { KEY_A, KEY_B }, () => NOW);
-    expect(await ok.json()).toEqual({ ok: true, metrics: 1, events: 0, uploads: 0, skipped: 0, counts: { metrics: 1, events: 0, ids: 0, uploads: 0, img: 0, share: 0, share_visit: 0, places: 0, fin_log: 0 } });
+    // (its own tallies only: a count of every table on each chunk read the record over again, R9c H3)
+    expect(await ok.json()).toEqual({ ok: true, metrics: 1, events: 0, uploads: 0, skipped: 0 });
     expect(await (await adminRoute(await signed(body), () => room, { KEY_A, KEY_B }, () => NOW)).json()).toMatchObject({ metrics: 0 }); // again: nothing new
     // a load that added rows tells the phones (once: the second added nothing)
     expect(told).toEqual([{ what: 'ingest', who: 'A', at: '2026-11-01T00:00:00.000Z', rev: 'e1' }]);
@@ -129,7 +151,7 @@ describe('/admin', () => {
     expect(reached).toBe(0);
     expect((await adminRoute(await signed('{"rows":{}}'), () => room, { KEY_A, KEY_B }, () => NOW)).status).toBe(400); // no op
     expect(await (await adminRoute(await signed('{"op":"load","rows":{"metrics":5}}'), () => room, { KEY_A, KEY_B }, () => NOW)).json()).toEqual({ ok: false, error: 'bad_request' });
-    expect(core.counts().metrics).toBe(1);
+    expect(core.dumper.counts().metrics).toBe(1);
   });
 
   it('a places_ingest (the pulled list, ~2 MB as JSON) passes the gate signed, never unsigned', async () => {

@@ -1,18 +1,24 @@
 // The live relay's wire protocol (docs/backend.md#live-relay), shared by the Worker (relay/, imported by relative path)
 // and the client (live.ts). Intents, not positions: a tap's target and what it did, never a stream of coordinates.
 // Every message is one small JSON object (≤ MAX_BYTES), versioned by `v`, and checked by the same parsers on both
-// sides. Its one import is contract/layout.ts (the layout's bounds, ids and scope rule: the record's).
+// sides. Its imports are the record's own contract parts (layout.ts's bounds, ids and scope rule; decor.ts, tent.ts and
+// layout.ts's op parsers for a `decor` op; island.ts's ids; the shared guards, ops, tokyo and api helpers), all pure.
 
-import type { EventType } from './api.ts';
-import { isRec } from './guards.ts';
-import { HOME_ID, OBJ_ID, PART, TILE_RE, TOKEN, WORLD_X, WORLD_Z, X_MAX, Z_MAX, isChunkId, isRoomScope, scopeMayWrite } from './layout.ts';
+import { isWho, type EventType, type Who } from './api.ts';
+import { isRec, oneOf } from './guards.ts';
+import { isInt } from './ops.ts';
+import { DAY_MS, ZONE_OFFSET_MS } from './tokyo.ts';
+import { BALL_ID, WORLD_ID, WORLD_WHAT } from './island.ts';
+import { decorOpOf, type DecorOp } from './decor.ts';
+import { tentOpOf, type TentOp } from './tent.ts';
+import { OBJ_ID, TOKEN, WORLD_X, WORLD_Z, layoutOpOf, scopeMayWrite, type LayoutOp } from './layout.ts';
 
 export const LIVE_V = 3;
-/** @public (sync/live.ts, relay/) The protocol's revision within LIVE_V (2026-11-22): bumped with every change of this
+/** @public (sync/live.ts, relay/) The protocol's revision within LIVE_V: bumped with every change of this
  *  file's code (compat.test.ts holds each revision's fingerprint and its note), said in the hello (`pr`) and passed on to
  *  the others (`ver`), so a page on an older revision can tell its person to update. A page reads what it can of a newer
  *  revision's messages (intentOf `lax`): an unknown place is "inside somewhere", a point past its extent clamped. */
-export const LIVE_REV = 2;
+export const LIVE_REV = 8;
 /** @public (relay/) The versions the relay speaks: v3 only (the rolling-log world with the guest, `G`:
  *  docs/backend.md#the-guest). v1 and v2 went on 2026-11-05, once every phone's hello said v3 (the log's `ws.hello` then; the phone's `ws.close` `v` since 2026-11-13). */
 export const LIVE_VS = [3] as const;
@@ -20,6 +26,9 @@ export const LIVE_VS = [3] as const;
 export type LiveV = (typeof LIVE_VS)[number];
 /** Anything longer is dropped unread by both sides (but a `replay`, the relay's day in one message: REPLAY_BYTES). */
 export const MAX_BYTES = 256;
+/** A message from the room at most (its replay apart): an intent of MAX_BYTES relayed, `who` and `t` added (~28 chars;
+ *  a walk at its largest relayed was 257 and its partner dropped it). @public (sync/live.ts) */
+export const SERVER_BYTES = MAX_BYTES + 48;
 /** A `replay` message (relay → client): today's world in as few messages as this allows. @public (relay/, sync/live.ts) */
 export const REPLAY_BYTES = 16_000;
 /** A walk's waypoints between `from` and `to` (more: the receiver plans the way itself). */
@@ -28,7 +37,6 @@ export const VIA_MAX = 10;
 const WALK_MS_MAX = 60_000;
 
 /** Who is on the island: the two members, and the guest (`G`). */
-export type Who = 'A' | 'B' | 'G';
 
 /** What my villager did with a tap (the partner's villager plays it too: the tool, the motion): `id` names the thing (a
  *  bush, the rock, a shadow being cast at), `pt` where it is (a world point). `wake`: a dozing villager woke (`id` whose,
@@ -58,6 +66,11 @@ export type FishPhase = (typeof FISH_PHASES)[number];
 export const DROPS = ['none', 'branch', 'nest', 'bagworm', 'spider', 'coconut'] as const;
 export type Drop = (typeof DROPS)[number];
 
+/** How a snowball's kick or push ended (a `roll`): rolling on, stopped by something in its way, broken (water, a
+ *  drop, melted away), or stacked on the other ball (a snowboy). */
+export const ROLL_ENDS = ['ok', 'stop', 'broke', 'stacked'] as const;
+export type RollEnd = (typeof ROLL_ENDS)[number];
+
 /** Which way a villager faces at a walk's end: as drawn (toward the camera), toward the island's middle, left, right. */
 const FACES = ['home', 'in', 'l', 'r'] as const;
 export type Face = (typeof FACES)[number];
@@ -76,8 +89,9 @@ export type Intent =
   /** A villager's walk: to `to`; with `from`, `via` (the waypoints between, ≤ VIA_MAX), `s` (when it set off, the
    *  relay's clock) and `ms` (how long it takes; 0: put there), the partner's phone plays the very same walk at the same
    *  time (docs/backend.md#shared-world "Villagers"), facing `f` at the end; its end (`s` + `ms`) is when it sits, on a
-   *  seat there (of two on one, the earlier keeps it: island/sitting.ts yieldsSeat). */
-  | { kind: 'walk'; to: Target; at?: number; from?: Pt; via?: Pt[]; s?: number; ms?: number; f?: Face }
+   *  seat there (of two on one, the earlier keeps it: island/sitting.ts yieldsSeat). `b`: the walk pushes
+   *  that snowball (BALL_ID) ahead of it (world/snowball.ts: the partner's phone rolls it along the same walk). */
+  | { kind: 'walk'; to: Target; at?: number; from?: Pt; via?: Pt[]; s?: number; ms?: number; f?: Face; b?: string }
   | { kind: 'act'; act: Act; id?: string; at?: number; pt?: Pt }
   | { kind: 'catch'; what: string; id?: string; at?: Pt; how?: How }
   | { kind: 'pick'; id: string; what: string; at?: Pt }
@@ -86,28 +100,36 @@ export type Intent =
    *  day row, so a shake heard twice (the relay, the row) is one. */
   | { kind: 'shake'; tree: string; drop: Drop; at?: number }
   | { kind: 'world'; op: WorldOp; id: string }
+  /** A snowball's state at the end of a kick or a push (docs/design.md "Snowballs", world/snowball.ts): ball `id`
+   *  (BALL_ID) rests at `at`, its size `s` (0–100, a hundredth of SNOW_S's range), or broke there (`end`); `stop` it
+   *  hit something. Kept by the room for the day, the last of each ball only (relay/src/room.ts keep). */
+  | { kind: 'roll'; id: string; at: Pt; s: number; end: RollEnd }
   /** I just wrote rows to the sheet (an event was acked): the partner refetches the snapshot now. */
   | { kind: 'saved' }
   /** An island decoration set (placed or moved: its whole state) or removed (`rm`), contract/decor.ts's op; `at` the
    *  sender's relay clock. Kept by the room for the day; the sheet keeps it for good. */
   | ({ kind: 'decor' } & DecorWire)
   /** A piece of a home's furniture being dragged (`sc`: none the tent, `u` / `v` the other homes; `o` an outdoor
-   *  object, x and z its middle in world units) (presence only: relayed to the partner while they're there, never
+   *  object, x and z its middle in world units: still parsed, but no phone sends it now, nor draws it) (presence only: relayed to the partner while they're there, never
    *  kept, replayed or written; the drop is its `decor` op): where the finger has it now (`x`, `z` model units of the
    *  room, the piece's middle), its facing, `it` the item when it isn't placed yet, `end` when the finger let go. */
   | { kind: 'drag'; id: string; x: number; z: number; f: number; it?: string; end?: true; sc?: 'u' | 'v' | 'o' }
   /** My villager in a home (presence only, like a drag; `sc` which: none the tent, ウェイ's, `u` うめ's, `v` the
    *  guest's; `m` the museum, routes/museum, its points within MUSEUM_U; `s` the shop, its points within SHOP_U, no
-   *  seats (points since 2026-11-10: an older app drops a shop walk, so the shop says a bare `in` too, which it reads):
-   *  `in` whether it's inside; a walk there (`from` → `via` → `to`,
-   *  model units of the room, set off at `s` on the relay's clock, `ms` long), or where it stands (`to` alone); sitting
-   *  or lying on a piece (`seat`: its id, `n`: which of its seats, `lie`), since `s`. */
+   *  seats): `in` whether it's inside; a walk there (`from` → `via` → `to`, model units of the room, set off at `s` on
+   *  the relay's clock, `ms` long), or where it stands (`to` alone); sitting or lying on a piece (`seat`: its id, `n`:
+   *  which of its seats, `lie`), since `s`. */
   | { kind: 'tent'; in: boolean; to?: Pt; from?: Pt; via?: Pt[]; s?: number; ms?: number; seat?: string; n?: number; lie?: true; sc?: TentScope }
   /** A phrase my villager says (docs/design.md "Villager taps"): its speech balloon over it on both phones for a
    *  few seconds. Presence only: never kept, never replayed, never in the sheet. `text` as cleanSay leaves it. `sc`
    *  (additive): where the speaker is, a home's room (`t` the tent, `u` うめ's, `v` the guest's), the museum (`m`; none: the island), so
    *  it shows only to phones in the same place (one place at a time; an older phone, which sends none, is on the island). */
   | { kind: 'say'; text: string; sc?: SayScope }
+  /** A snowball thrown (docs/design.md "Snowballs", world/snowThrow.ts): at `to`'s villager (a person, or `vis` the
+   *  visitor), `s` when it left the hand (the relay's clock). Presence only, like a phrase: never kept, replayed or in
+   *  the sheet; one a person each SNOW_GAP_MS (the room drops the rest). Each phone flies it between the two as it has
+   *  them, so a hit is a hit on every phone. */
+  | { kind: 'snow'; to: Who | 'vis'; s: number }
   /** A high-five to the partner (docs/design.md "Villager taps"): `at` when it was tapped, the relay's clock (its
    *  identity on both phones: a second hearing of it is the same one). Numbered (acked, sent again after a reconnect);
    *  relayed live, and while the partner is away the room holds the last one for them (HIGHFIVE_HOLD_MS), handing it
@@ -241,19 +263,13 @@ export const musicAt = (at: number, t: number): number => (Math.abs(at - t) > MU
 const SONG = /^[a-z0-9-]{1,32}$/;
 
 /** A decor op on the wire: the island's decorations (no scope, contract/decor.ts), a home's room (`sc` t, u, v,
- *  contract/tent.ts) or the island's layout (`sc` o, c, r, h, contract/layout.ts), checked as it's relayed. */
-type DecorWire =
-  | { sc?: 't' | 'u' | 'v'; id: string; at: number; item: string; x: number; z: number; f: number; p: number; on?: string; l?: number; rm?: undefined }
-  | { sc?: 't' | 'u' | 'v' | 'o'; id: string; at: number; rm: true }
-  /** A room light's switch alone (contract/tent.ts, 2026-11-05). */
-  | { sc: 't' | 'u' | 'v'; id: string; at: number; lt: 0 | 1 }
-  | { sc: 'o'; id: string; at: number; k: string; x: number; z: number; f: number; s?: string; rm?: undefined }
-  | { sc: 'c'; id: string; at: number; g: string }
-  | { sc: 'r'; id: 'reset'; at: number }
-  | { sc: 'h'; id: string; at: number; m: string; w?: string; r?: string; d?: string; f?: number };
+ *  contract/tent.ts) or the island's layout (`sc` o, c, r, h, contract/layout.ts), checked as it's relayed by the
+ *  record's own parsers (decorOpOf, tentOpOf, layoutOpOf: never a hand copy of their rules, which drifted: an outdoor
+ *  op's table top `on` was dropped on the wire). */
+type DecorWire = (DecorOp & { sc?: undefined }) | TentOp | LayoutOp;
 
 /**
- * The heartbeat (2026-11-05): a fixed message and its fixed answer, which the room's runtime answers by itself without
+ * The heartbeat: a fixed message and its fixed answer, which the room's runtime answers by itself without
  * waking the room (Durable Objects' setWebSocketAutoResponse matches the request exactly), so a quiet socket's liveness
  * probe costs no duration. Liveness only: the relay's clock is the timed `ping`'s. A room that answers it says so in its
  * welcome (`hb`). @public (relay/, sync/live.ts)
@@ -267,13 +283,13 @@ export const HB_PONG = '{"v":3,"kind":"hb","t":0}';
  *  `build`, left out). An intent's `c` (this phone's sequence number, increasing
  *  through the day) asks for an `ack`, and makes a resend of it (after a reconnect) the same intent, not a second. */
 export type ClientMsg =
-  /** `beat` (2026-11-05): this phone sends something, the heartbeat at least, whenever it has sent nothing for 20 s, so
+  /** `beat`: this phone sends something, the heartbeat at least, whenever it has sent nothing for 20 s, so
    *  the room may take SILENT_MS' silence (45 s) for a ghost (relay/src/room.ts sweepSilent).
-   *  `dev` (2026-11-09): this device's id (sync/live.ts deviceId), so a hello replaces only this device's earlier socket,
+   *  `dev`: this device's id (sync/live.ts deviceId), so a hello replaces only this device's earlier socket,
    *  not the person's other devices' (one without it replaces only the others without it: the phones before it).
-   *  `sg` (2026-11-18): the すごろく game this phone holds and how many of its moves (`n`): the room replays that game
+   *  `sg`: the すごろく game this phone holds and how many of its moves (`n`): the room replays that game
    *  from move `n` (and its end) whatever `since` says (a game crosses Tokyo midnight, `since` doesn't).
-   *  `b`, `pr`, `sv` (2026-11-22): this page's build (`2026-11-22.ab12cd3`), protocol revision (LIVE_REV) and seat
+   *  `b`, `pr`, `sv`: this page's build (`2026-11-22.ab12cd3`), protocol revision (LIVE_REV) and seat
    *  tables' version (villager3d/seats3d.ts): the room logs them and tells the others (`ver`). */
   | { v: LiveV; kind: 'hello'; key: string; since?: number; beat?: true; dev?: string; sg?: SgAt } & PageVer
   | { v: LiveV; kind: 'ping'; c: number }
@@ -292,7 +308,7 @@ const SEATS_V = /^[0-9a-z]{1,12}$/;
 /** A hello's (or a `ver`'s) PageVer fields, the bad ones left out. */
 function verOf(o: Obj): PageVer {
   return {
-    ...(typeof o.b === 'string' && BUILD.test(o.b) ? { b: o.b } : {}), ...(within(o.pr, [0, 1e6]) ? { pr: o.pr as number } : {}),
+    ...(typeof o.b === 'string' && BUILD.test(o.b) ? { b: o.b } : {}), ...(isInt(o.pr, 0, 1e6) ? { pr: o.pr as number } : {}),
     ...(typeof o.sv === 'string' && SEATS_V.test(o.sv) ? { sv: o.sv } : {})
   };
 }
@@ -309,25 +325,25 @@ export type Relayed = Intent & { v: LiveV; who: Who; t: number };
 /** Relay → client. `ack`: my intent `c` reached the room at `t` (`ok` false: refused, a claim already made, a nest too
  *  soon, a walk older than one it holds). `replay`: today's world since the hello's `since`, in the room's order. */
 export type ServerMsg =
-  /** `peer`: a member's partner is here (the guest's: either member). `here`: everyone else who is. `gone`
-   *  (2026-11): when the room last saw each person's last socket close, on its clock, for those not here (mine:
+  /** `peer`: a member's partner is here (the guest's: either member). `here`: everyone else who is. `gone`:
+   *  when the room last saw each person's last socket close, on its clock, for those not here (mine:
    *  my previous one's): one gone quiet inside a room is out of it a while after (store/where.svelte.ts). `mine`
-   *  (2026-11-09, to a hello with `dev`): another device of mine is here (it hears my layout ops; a `presence` of my
+   *  (to a hello with `dev`): another device of mine is here (it hears my layout ops; a `presence` of my
    *  own `who` says when that changes). */
   | { v: LiveV; kind: 'welcome'; me: Who; peer: boolean; t: number; rec?: RecordMark; here?: Who[]; gone?: Gone; hb?: true; mine?: true }
   | { v: LiveV; kind: 'pong'; c: number; t: number }
   /** The heartbeat's answer (HB_PONG: `t` 0, the runtime's fixed reply, never a clock). */
   | { v: LiveV; kind: 'hb'; t: number }
   | { v: LiveV; kind: 'ack'; c: number; t: number; ok: boolean }
-  /** My numbered intent `c` came over the room's rate limit (2026-11-05): dropped, neither relayed nor kept; send it
+  /** My numbered intent `c` came over the room's rate limit: dropped, neither relayed nor kept; send it
    *  again later. Its own kind, so a phone that doesn't know it ignores it and keeps the intent for its next resend. */
   | { v: LiveV; kind: 'busy'; c: number; t: number }
   | { v: LiveV; kind: 'replay'; es: Relayed[]; t: number }
-  /** `re` (2026-11-22, with `on`): `who` said hello again while the room still held a socket of theirs (a phone back
+  /** `re` (with `on`): `who` said hello again while the room still held a socket of theirs (a phone back
    *  on another network, a relaunch with a new tab id, another device): nothing changes in who's here, but they have
    *  nothing of mine; a page tells them where it is again (sync/live.ts onRejoin). */
   | { v: LiveV; kind: 'presence'; who: Who; on: boolean; t: number; re?: true }
-  /** (2026-11-22) What `who`'s page is (PageVer): after the welcome, of each one here, and of each who says hello. A
+  /** What `who`'s page is (PageVer): after the welcome, of each one here, and of each who says hello. A
    *  page from before it reads no such kind (dropped). */
   | ({ v: LiveV; kind: 'ver'; who: Who; t: number } & PageVer)
   | ({ v: LiveV; kind: 'changed'; t: number } & Notice)
@@ -394,10 +410,10 @@ export interface Notice {
   who: Who;
   at: string;
   rev: string;
-  /** (2026-11-09) The writing page's session id (the /api body's `sid`): that page skips its own change, the writer's
+  /** The writing page's session id (the /api body's `sid`): that page skips its own change, the writer's
    *  other devices fetch it. */
   sid?: string;
-  /** (r3 L9) Every event of the write is one the island doesn't draw (CALM_EVENTS): a phone fetches a run of them
+  /** Every event of the write is one the island doesn't draw (CALM_EVENTS): a phone fetches a run of them
    *  once it pauses, not one fetch an event (a partner's meal log: 12 snapshots in 80 s). */
   calm?: true;
 }
@@ -419,9 +435,7 @@ export const CLOSE = {
   version: 4004
 } as const;
 
-const ID = /^[\w:.-]{1,32}$/;
-/** What was caught, picked or put: a token, `kind:id` (a find's) or `kind:id:id` (a present's catalog item). */
-const WHAT = /^[a-z][\w:.-]{0,63}$/;
+const ID = WORLD_ID, WHAT = WORLD_WHAT;
 const KEY = /^[0-9a-f]{32,128}$/;
 const AT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const REV = /^[0-9a-z]{1,24}$/;
@@ -429,10 +443,9 @@ const REV = /^[0-9a-z]{1,24}$/;
 const SID = /^[0-9a-z]{6,15}$/;
 /** A decoration's id and its item (contract/decor.ts: the item list is the app's; any token here). */
 const DECOR_ID = /^d[0-9a-z]{6,24}$/;
-/** A home's room: its tiles (a `decor` op's x and z with `sc`: contract/tent.ts ROOM_X, ROOM_Z) and its floor's extent
- *  in model units, across and deep (a drag, a walk: every size's, tent/grid.ts rectOf, grid.test; ±40 till 2026-11-22,
- *  the 8 × 8: an older phone drops a walk or a drag past it, its villager standing where it was last heard). */
-const TENT_X = [-8, 15] as const, TENT_Z = [-8, 7] as const;
+/** A home's room: its floor's extent in model units, across and deep (a drag, a walk: every size's, tent/grid.ts
+ *  rectOf, grid.test; ±40 till 2026-11-22, the 8 × 8: an older phone drops a walk or a drag past it, its villager
+ *  standing where it was last heard). */
 const TENT_UX = [-50, 50] as const, TENT_UZ = [-120, 40] as const;
 /** The museum's extent (model units: every room of museum/plan.ts ROOMS within it, plan.test), a walk's points there.
  *  (±320 till 2026-11-11, the fossils' loop: an older phone drops a walk beyond it, presence only, its villager
@@ -442,9 +455,9 @@ const MUSEUM_U = [-560, 560] as const;
 const SHOP_U = [-80, 80] as const;
 /** The places a `tent` is sent with (TentScope but `x`, a page's own). */
 const SENT_SCOPES: readonly TentScope[] = ['u', 'v', 'm', 's'];
-const isTentPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && within(x[0], TENT_UX) && within(x[1], TENT_UZ);
-const isMuseumPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && within(x[0], MUSEUM_U) && within(x[1], MUSEUM_U);
-const isShopPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && within(x[0], SHOP_U) && within(x[1], SHOP_U);
+const isTentPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && isInt(x[0], ...TENT_UX) && isInt(x[1], ...TENT_UZ);
+const isMuseumPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && isInt(x[0], ...MUSEUM_U) && isInt(x[1], ...MUSEUM_U);
+const isShopPt = (x: unknown): x is Pt => Array.isArray(x) && x.length === 2 && isInt(x[0], ...SHOP_U) && isInt(x[1], ...SHOP_U);
 
 /** A phrase's length at most (code points; NH's balloon scale). */
 export const SAY_MAX = 20;
@@ -457,71 +470,47 @@ export type SayScope = (typeof SAY_SCOPES)[number];
 const SAY_BREAK = /[\t\n\v\f\r\u0085\u2028\u2029]/gu;
 const SAY_STRIP = /[\p{Cc}\p{Cs}\u00AD\u061C\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB]/gu;
 
-/** A phrase as both phones and the relay keep it: NFC, every control and invisible character out (a run of blanks one
- *  space), trimmed, at most SAY_MAX code points; null when nothing is left (or it isn't text). */
-export function cleanSay(s: unknown): string | null {
+/** A text as both phones and the relay keep it: NFC, every control and invisible character out (a run of blanks one
+ *  space), trimmed, at most `max` code points ('' when nothing is left); null when it isn't text. */
+function liveText(s: unknown, max: number): string | null {
   if (typeof s !== 'string' || s.length > 4 * MAX_BYTES) return null;
   const t = s.replace(SAY_BREAK, ' ').replace(SAY_STRIP, '').normalize('NFC').replace(/\s{2,}/gu, ' ').trim();
-  return Array.from(t).slice(0, SAY_MAX).join('').trim() || null;
+  return Array.from(t).slice(0, max).join('').trim();
 }
-
-/** A view's text as both sides keep it: cleanSay's rules (NFC, no control or invisible characters, trimmed), at most
- *  SGV_TEXT_MAX code points; '' kept (an empty place). Null when it isn't text. */
-function cleanViewText(s: unknown): string | null {
-  if (typeof s !== 'string' || s.length > 4 * MAX_BYTES) return null;
-  const t = s.replace(SAY_BREAK, ' ').replace(SAY_STRIP, '').normalize('NFC').replace(/\s{2,}/gu, ' ').trim();
-  return Array.from(t).slice(0, SGV_TEXT_MAX).join('').trim();
-}
+/** A phrase as both sides keep it (liveText, at most SAY_MAX); null when nothing is left. */
+export const cleanSay = (s: unknown): string | null => liveText(s, SAY_MAX) || null;
+/** A view's text (liveText, at most SGV_TEXT_MAX; '' kept: an empty place). */
+const cleanViewText = (s: unknown): string | null => liveText(s, SGV_TEXT_MAX);
 
 type Obj = Record<string, unknown>;
 const isTime = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e14;
 const isId = (x: unknown): x is string => typeof x === 'string' && ID.test(x);
 const isWhat = (x: unknown): x is string => typeof x === 'string' && WHAT.test(x);
 const isSeq = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0 && (x as number) < 1e15;
-const within = (x: unknown, [lo, hi]: readonly [number, number]): boolean => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi;
 /** A world point within the world's extent (contract/layout.ts WORLD_X, WORLD_Z). @public (tests) */
 export const isWorldPt = (x: unknown): x is readonly [number, number] =>
-  Array.isArray(x) && x.length === 2 && within(x[0], WORLD_X) && within(x[1], WORLD_Z);
+  Array.isArray(x) && x.length === 2 && isInt(x[0], ...WORLD_X) && isInt(x[1], ...WORLD_Z);
 /** A walk's target: a node id, or a world point. */
 const isTarget = (x: unknown): x is Target => isId(x) || isWorldPt(x);
+const isBall = (x: unknown): x is string => typeof x === 'string' && BALL_ID.test(x);
 const isWalkMs = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= WALK_MS_MAX;
 const isVia = (x: unknown): x is Pt[] => Array.isArray(x) && x.length <= VIA_MAX && x.every(isWorldPt);
 const opt = <T>(o: Obj, k: string, ok: (x: unknown) => x is T): boolean => o[k] === undefined || ok(o[k]);
-const isWho = (x: unknown): x is Who => x === 'A' || x === 'B' || x === 'G';
 /** A welcome's `gone`: each person's time, the rest left out. */
 function goneOf(o: Record<string, unknown>): Gone {
   const out: Gone = {};
   for (const w of ['A', 'B', 'G'] as const) if (isTime(o[w])) out[w] = o[w] as number;
   return out;
 }
-const oneOf = <T extends string>(list: readonly T[]) => (x: unknown): x is T => list.includes(x as T);
 
-/** A layout op's fields (`sc` o, c, r, h: contract/layout.ts layoutOpOf's rules) from `o`, null when malformed, or
- *  undefined when `o` isn't one (another scope, or none). */
-function layoutWire(o: Obj): DecorWire | null | undefined {
-  const id = o.id as string, at = o.at as number;
-  switch (o.sc) {
-    case 'o': {
-      if (!OBJ_ID.test(id)) return null;
-      if (o.rm !== undefined) return o.rm === true ? { sc: 'o', id, at, rm: true } : null;
-      if (typeof o.k !== 'string' || !TOKEN.test(o.k) || !within(o.x, [0, X_MAX]) || !within(o.z, [0, Z_MAX]) || !within(o.f, [0, 3])) return null;
-      if (o.s !== undefined && (typeof o.s !== 'string' || !TOKEN.test(o.s))) return null;
-      return { sc: 'o', id, at, k: o.k, x: o.x as number, z: o.z as number, f: o.f as number, ...(o.s !== undefined ? { s: o.s as string } : {}) };
-    }
-    case 'c':
-      return isChunkId(id) && typeof o.g === 'string' && TILE_RE.test(o.g) ? { sc: 'c', id, at, g: o.g } : null;
-    case 'r':
-      return id === 'reset' ? { sc: 'r', id: 'reset', at } : null;
-    case 'h': {
-      if (!HOME_ID.test(id) || typeof o.m !== 'string' || !TOKEN.test(o.m)) return null;
-      const part = (k: 'w' | 'r' | 'd') => (o[k] === undefined ? {} : typeof o[k] === 'string' && PART.test(o[k] as string) ? { [k]: o[k] as string } : null);
-      const w = part('w'), r = part('r'), d = part('d');
-      if (o.f !== undefined && !within(o.f, [0, 3])) return null;
-      return w && r && d ? { sc: 'h', id, at, m: o.m, ...w, ...r, ...d, ...(o.f !== undefined ? { f: o.f as number } : {}) } : null;
-    }
-    default:
-      return undefined;
-  }
+/** A `decor` intent's own fields (every scope's: decor.ts, tent.ts, layout.ts): what the record's parsers read, the
+ *  message's own (`kind`, `v`, `c`, `who`, `t`) and anything else left out before they check it. */
+const DECOR_KEYS: readonly string[] = ['sc', 'id', 'at', 'rm', 'lt', 'item', 'x', 'z', 'f', 'p', 'on', 'l', 'k', 's', 'g', 'm', 'w', 'r', 'd'];
+/** A decor op from a message's fields, checked as the record checks it (record.ts's chain), or null. */
+function decorWire(o: Obj): DecorWire | null {
+  const d: Obj = {};
+  for (const k of DECOR_KEYS) if (o[k] !== undefined) d[k] = o[k];
+  return decorOpOf(d) ?? tentOpOf(d) ?? layoutOpOf(d);
 }
 
 /** Whether `who` may send a `decor` op of this scope: contract/layout.ts scopeMayWrite, the record's rule.
@@ -529,9 +518,13 @@ function layoutWire(o: Obj): DecorWire | null | undefined {
 export const scopeMaySend = (who: Who, sc: string | undefined, id: string): boolean => scopeMayWrite(who, { sc, id });
 
 /** Whether `who` may pick up this thing (`pick`'s id): a goal tree's fruit (`fr:<person>:<fruit>`) its owner alone
- *  (2026-11-16: credited to the tree's owner, contract/pocket.ts GOAL_GOODS), anything else anyone. The room refuses
- *  the rest. @public (relay/, island/FruitTree.svelte) */
-export const pickMaySend = (who: Who, id: string): boolean => !id.startsWith('fr:') || id.startsWith(`fr:${who}:`);
+ *  (credited to the tree's owner, contract/pocket.ts GOAL_GOODS), a snowboy's large snowflake
+ *  (`sf:<person>:<b|t>`, the day's one for building, the day's one for talking: contract/snow.ts) its person alone,
+ *  anything else anyone. The room refuses the rest. @public (relay/, island/FruitTree.svelte) */
+export const pickMaySend = (who: Who, id: string): boolean => {
+  const own = id.startsWith('fr:') ? 'fr' : id.startsWith('sf:') ? 'sf' : null;
+  return own === null || id.startsWith(`${own}:${who}:`);
+};
 
 /** A point as a page reads a newer build's (intentOf `lax`): two finite numbers, rounded and held within [x0, x1] ×
  *  [z0, z1] (an extent widened since this build: the villager at its edge, not left where it was last heard), else
@@ -555,23 +548,27 @@ function laxOf(o: Obj, x: readonly [number, number], z: readonly [number, number
 
 /** The intent in `o`, rebuilt from its known fields only (anything extra is dropped), or null. `lax` (a relayed one, as
  *  a page reads it: parseServer): what a newer build may send this one can't check is read as well as it can be, not
- *  dropped whole (2026-11-22: a widened extent or a new place dropped the whole `tent`, its villager left where it was
+ *  dropped whole (a widened extent or a new place would drop the whole `tent`, its villager left where it was
  *  last heard): a `tent` in a place it doesn't know is inside somewhere (`sc` `x`), a point past its extent clamped, a
  *  walk's length held within WALK_MS_MAX, an optional field it can't read (a facing, a seat, a phase's shadow) left out.
  *  The relay is strict (parseClient): it deploys first, and never relays what it can't check. */
 function intentOf(o: Obj, lax = false): Intent | null {
   switch (o.kind) {
     case 'walk': {
-      if (lax) o = laxOf(o, WORLD_X, WORLD_Z, ['from', ...(Array.isArray(o.to) ? ['to'] : [])], { at: isTime, s: isTime, f: oneOf(FACES) });
+      if (lax) o = laxOf(o, WORLD_X, WORLD_Z, ['from', ...(Array.isArray(o.to) ? ['to'] : [])], { at: isTime, s: isTime, f: oneOf(FACES), b: isBall });
       if (!isTarget(o.to) || !opt(o, 'at', isTime)) return null;
       // the very walk: where from, the way, when and how long
-      if ((o.from !== undefined && !isWorldPt(o.from)) || !opt(o, 's', isTime) || !opt(o, 'ms', isWalkMs) || !opt(o, 'via', isVia) || !opt(o, 'f', oneOf(FACES))) return null;
+      if ((o.from !== undefined && !isWorldPt(o.from)) || !opt(o, 's', isTime) || !opt(o, 'ms', isWalkMs) || !opt(o, 'via', isVia) || !opt(o, 'f', oneOf(FACES)) || !opt(o, 'b', isBall)) return null;
       return {
         kind: 'walk', to: o.to, ...(o.at !== undefined ? { at: o.at as number } : {}), ...(o.from !== undefined ? { from: o.from as Pt } : {}),
         ...(o.via !== undefined ? { via: o.via as Pt[] } : {}), ...(o.s !== undefined ? { s: o.s as number } : {}), ...(o.ms !== undefined ? { ms: o.ms as number } : {}),
-        ...(o.f !== undefined ? { f: o.f as Face } : {})
+        ...(o.f !== undefined ? { f: o.f as Face } : {}), ...(o.b !== undefined ? { b: o.b as string } : {})
       };
     }
+    case 'roll':
+      if (lax) o = laxOf(o, WORLD_X, WORLD_Z, ['at'], {});
+      if (!isBall(o.id) || !isWorldPt(o.at) || !isInt(o.s, 0, 100) || !oneOf(ROLL_ENDS)(o.end)) return null;
+      return { kind: 'roll', id: o.id, at: o.at, s: o.s as number, end: o.end };
     case 'act':
       if (!oneOf(ACTS)(o.act) || !opt(o, 'id', isId) || !opt(o, 'at', isTime) || !opt(o, 'pt', isWorldPt)) return null;
       return { kind: 'act', act: o.act, ...(o.id !== undefined ? { id: o.id as string } : {}), ...(o.at !== undefined ? { at: o.at as number } : {}), ...(o.pt !== undefined ? { pt: o.pt as Pt } : {}) };
@@ -595,34 +592,19 @@ function intentOf(o: Obj, lax = false): Intent | null {
     case 'saved':
       return { kind: 'saved' };
     case 'decor': {
-      if (typeof o.id !== 'string' || !isTime(o.at)) return null;
-      const lay = layoutWire(o);
-      if (lay !== undefined) return lay && { kind: 'decor', ...lay };
-      if (!DECOR_ID.test(o.id) || (o.sc !== undefined && !isRoomScope(o.sc))) return null;
-      const room = o.sc !== undefined;
-      const sc = room ? { sc: o.sc as 't' | 'u' | 'v' } : {};
-      if (o.rm !== undefined) return o.rm === true ? { kind: 'decor', ...sc, id: o.id, at: o.at, rm: true } : null;
-      // a room light's switch alone (never its place)
-      if (o.lt !== undefined) return room && (o.lt === 0 || o.lt === 1) ? { kind: 'decor', sc: o.sc as 't' | 'u' | 'v', id: o.id, at: o.at, lt: o.lt } : null;
-      const [xs, zs] = room ? [TENT_X, TENT_Z] : [WORLD_X, WORLD_Z];
-      if (typeof o.item !== 'string' || !TOKEN.test(o.item) || !within(o.x, xs) || !within(o.z, zs) || !within(o.f, [0, 3]) || !isTime(o.p)) return null;
-      // a room's piece on another's surface (`on`: that piece's id), a light's switch (`l`)
-      if (o.on !== undefined && (!room || typeof o.on !== 'string' || !DECOR_ID.test(o.on))) return null;
-      if (o.l !== undefined && (!room || (o.l !== 0 && o.l !== 1))) return null;
-      return {
-        kind: 'decor', ...sc, id: o.id, at: o.at, item: o.item, x: o.x as number, z: o.z as number, f: o.f as number, p: o.p,
-        ...(o.on !== undefined ? { on: o.on as string } : {}), ...(o.l !== undefined ? { l: o.l as number } : {})
-      };
+      const op = decorWire(o);
+      return op && { kind: 'decor', ...op };
     }
     case 'drag': {
       if (typeof o.id !== 'string' || (o.sc !== undefined && o.sc !== 'u' && o.sc !== 'v' && o.sc !== 'o')) return null;
       // an outdoor object's drag is in world units (its middle), a room piece's in the room's model units
       const out = o.sc === 'o';
+      const ex: readonly [number, number] = out ? WORLD_X : TENT_UX, ez: readonly [number, number] = out ? WORLD_Z : TENT_UZ;
       if (lax) {
-        const p = clampPt([o.x, o.z], out ? WORLD_X : TENT_UX, out ? WORLD_Z : TENT_UZ);
+        const p = clampPt([o.x, o.z], ex, ez);
         o = { ...o, ...(p ? { x: p[0], z: p[1] } : {}), ...(o.it !== undefined && !(typeof o.it === 'string' && TOKEN.test(o.it)) ? { it: undefined } : {}) };
       }
-      if (typeof o.id !== 'string' || !(out ? OBJ_ID : DECOR_ID).test(o.id) || !within(o.x, out ? WORLD_X : TENT_UX) || !within(o.z, out ? WORLD_Z : TENT_UZ) || !within(o.f, [0, 3])) return null;
+      if (typeof o.id !== 'string' || !(out ? OBJ_ID : DECOR_ID).test(o.id) || !isInt(o.x, ...ex) || !isInt(o.z, ...ez) || !isInt(o.f, 0, 3)) return null;
       if ((o.it !== undefined && (typeof o.it !== 'string' || !TOKEN.test(o.it))) || (o.end !== undefined && o.end !== true)) return null;
       return {
         kind: 'drag', id: o.id as string, x: o.x as number, z: o.z as number, f: o.f as number, ...(o.it !== undefined ? { it: o.it as string } : {}), ...(o.end ? { end: true as const } : {}),
@@ -636,12 +618,12 @@ function intentOf(o: Obj, lax = false): Intent | null {
       }
       // (the museum's and the shop's points over their own extents)
       const ext = o.sc === 'm' ? [MUSEUM_U, MUSEUM_U] : o.sc === 's' ? [SHOP_U, SHOP_U] : [TENT_UX, TENT_UZ];
-      if (lax) o = laxOf(o, ext[0], ext[1], ['to', 'from'], { s: isTime, seat: (x) => typeof x === 'string' && DECOR_ID.test(x), n: (x) => within(x, [0, 7]), lie: (x) => x === true });
+      if (lax) o = laxOf(o, ext[0], ext[1], ['to', 'from'], { s: isTime, seat: (x) => typeof x === 'string' && DECOR_ID.test(x), n: (x) => isInt(x, 0, 7), lie: (x) => x === true });
       if (lax && o.seat === undefined) o = { ...o, n: undefined, lie: undefined };
       const isPt = o.sc === 'm' ? isMuseumPt : o.sc === 's' ? isShopPt : isTentPt;
       if (typeof o.in !== 'boolean' || !opt(o, 'to', isPt) || (o.from !== undefined && !isPt(o.from)) || !opt(o, 's', isTime) || !opt(o, 'ms', isWalkMs)) return null;
       if (o.via !== undefined && !(Array.isArray(o.via) && o.via.length <= VIA_MAX && o.via.every(isPt))) return null;
-      if ((o.seat !== undefined && (typeof o.seat !== 'string' || !DECOR_ID.test(o.seat))) || !opt(o, 'n', (x): x is number => within(x, [0, 7])) || (o.lie !== undefined && o.lie !== true)) return null;
+      if ((o.seat !== undefined && (typeof o.seat !== 'string' || !DECOR_ID.test(o.seat))) || !opt(o, 'n', (x): x is number => isInt(x, 0, 7)) || (o.lie !== undefined && o.lie !== true)) return null;
       if (o.sc !== undefined && !SENT_SCOPES.includes(o.sc as TentScope)) return null;
       // (the shop: walks, nowhere to sit)
       if (o.sc === 's' && o.seat !== undefined) return null;
@@ -664,7 +646,7 @@ function intentOf(o: Obj, lax = false): Intent | null {
       };
     case 'music': {
       if (!oneOf(MUSIC_SRCS)(o.src) || !isTime(o.at)) return null;
-      if (o.song !== undefined && (typeof o.song !== 'string' || !SONG.test(o.song) || !within(o.ms, [1, MUSIC_MS_MAX]))) return null;
+      if (o.song !== undefined && (typeof o.song !== 'string' || !SONG.test(o.song) || !isInt(o.ms, 1, MUSIC_MS_MAX))) return null;
       if (o.song === undefined && o.ms !== undefined) return null;
       if (o.pc !== undefined && (o.src === 'isl' || typeof o.pc !== 'string' || !DECOR_ID.test(o.pc))) return null;
       return {
@@ -673,7 +655,7 @@ function intentOf(o: Obj, lax = false): Intent | null {
       };
     }
     case 'sg': {
-      if (typeof o.g !== 'string' || !SG_GAME.test(o.g) || !within(o.i, [0, SG_MOVES_MAX]) || !oneOf(SG_ACTS)(o.a)) return null;
+      if (typeof o.g !== 'string' || !SG_GAME.test(o.g) || !isInt(o.i, 0, SG_MOVES_MAX) || !oneOf(SG_ACTS)(o.a)) return null;
       const one = (k: string) => o[k] === undefined || o[k] === 1;
       const out: SgIntent = { kind: 'sg', g: o.g, i: o.i as number, a: o.a };
       if (o.a === 'start') {
@@ -681,14 +663,14 @@ function intentOf(o: Obj, lax = false): Intent | null {
         if (o.r !== undefined && (typeof o.r !== 'string' || !SG_RULES.test(o.r))) return null;
         return { ...out, s: o.s, l: o.l, ...(o.r !== undefined ? { r: o.r } : {}) };
       }
-      if (o.i === 0 || !one('h') || !one('u') || !one('p') || !opt(o, 'm', (x): x is number => within(x, [0, 2]))) return null;
+      if (o.i === 0 || !one('h') || !one('u') || !one('p') || !opt(o, 'm', (x): x is number => isInt(x, 0, 2))) return null;
       if (o.a === 'mg') {
         if ((o.b !== 0 && o.b !== 1) || (o.s !== undefined && (typeof o.s !== 'string' || !SG_HERE.test(o.s) || new Set(o.s).size !== o.s.length))) return null;
         return { ...out, b: o.b, ...(o.s !== undefined ? { s: o.s as string } : {}) };
       }
       if (o.a === 'mp') {
-        if (!['w', 'k', 'n', 'y', 'op'].some((f) => o[f] !== undefined) || !opt(o, 'w', (x): x is string => typeof x === 'string' && SG_PLAY_WORD.test(x)) || !opt(o, 'k', (x): x is number => within(x, [0, SG_K_MAX]))
-          || !opt(o, 'n', (x): x is number => within(x, [0, SG_N_MAX])) || !one('y') || !opt(o, 'op', (x): x is string => typeof x === 'string' && SG_CHIP.test(x))) return null;
+        if (!['w', 'k', 'n', 'y', 'op'].some((f) => o[f] !== undefined) || !opt(o, 'w', (x): x is string => typeof x === 'string' && SG_PLAY_WORD.test(x)) || !opt(o, 'k', (x): x is number => isInt(x, 0, SG_K_MAX))
+          || !opt(o, 'n', (x): x is number => isInt(x, 0, SG_N_MAX)) || !one('y') || !opt(o, 'op', (x): x is string => typeof x === 'string' && SG_CHIP.test(x))) return null;
         return {
           ...out, ...(o.w !== undefined ? { w: o.w as string } : {}), ...(o.k !== undefined ? { k: o.k as number } : {}), ...(o.n !== undefined ? { n: o.n as number } : {}),
           ...(o.y ? { y: 1 as const } : {}), ...(o.op !== undefined ? { op: o.op as string } : {})
@@ -708,12 +690,14 @@ function intentOf(o: Obj, lax = false): Intent | null {
       };
     }
     case 'sgv': {
-      if (typeof o.g !== 'string' || !SG_GAME.test(o.g) || !within(o.i, [0, SG_MOVES_MAX]) || !oneOf(SG_PANELS)(o.p) || typeof o.s !== 'string' || !SGV_STATE.test(o.s)) return null;
+      if (typeof o.g !== 'string' || !SG_GAME.test(o.g) || !isInt(o.i, 0, SG_MOVES_MAX) || !oneOf(SG_PANELS)(o.p) || typeof o.s !== 'string' || !SGV_STATE.test(o.s)) return null;
       if (o.x === undefined) return { kind: 'sgv', g: o.g, i: o.i as number, p: o.p, s: o.s };
       if (!Array.isArray(o.x) || o.x.length > SGV_TEXTS) return null;
       const x = o.x.map(cleanViewText);
       return x.every((t): t is string => t !== null) ? { kind: 'sgv', g: o.g, i: o.i as number, p: o.p, s: o.s, x } : null;
     }
+    case 'snow':
+      return (o.to === 'vis' || isWho(o.to)) && isTime(o.s) ? { kind: 'snow', to: o.to, s: o.s } : null;
     case 'say': {
       const text = cleanSay(o.text);
       if (o.sc !== undefined && !SAY_SCOPES.includes(o.sc as SayScope)) return null;
@@ -744,7 +728,7 @@ export function parseClient(raw: unknown): ClientMsg | null {
     if (typeof o.key !== 'string' || !KEY.test(o.key) || !opt(o, 'since', isTime)) return null;
     const dev = typeof o.dev === 'string' && SID.test(o.dev) ? o.dev : undefined;
     // (a bad `sg` is left out, the hello kept)
-    const g = o.sg as Obj | undefined, sg = g && typeof g === 'object' && typeof g.g === 'string' && SG_GAME.test(g.g) && within(g.n, [0, SG_MOVES_MAX]) ? { g: g.g, n: g.n as number } : undefined;
+    const g = o.sg as Obj | undefined, sg = g && typeof g === 'object' && typeof g.g === 'string' && SG_GAME.test(g.g) && isInt(g.n, 0, SG_MOVES_MAX) ? { g: g.g, n: g.n as number } : undefined;
     return { v, kind: 'hello', key: o.key, ...(o.since !== undefined ? { since: o.since as number } : {}), ...(o.beat === true ? { beat: true as const } : {}), ...(dev ? { dev } : {}), ...(sg ? { sg } : {}), ...verOf(o) };
   }
   if (o.kind === 'ping') return isTime(o.c) ? { v, kind: 'ping', c: o.c } : null;
@@ -783,8 +767,8 @@ function relayedOf(o: unknown): Relayed | null {
 /** A relay message as the client accepts it, or null. A `replay` may be longer (≤ REPLAY_BYTES); its events that don't
  *  parse are left out. */
 export function parseServer(raw: unknown): ServerMsg | null {
-  const big = typeof raw === 'string' && raw.length > MAX_BYTES && raw.includes('"kind":"replay"');
-  const o = parseObj(raw, [LIVE_V], big ? REPLAY_BYTES : MAX_BYTES);
+  const big = typeof raw === 'string' && raw.length > SERVER_BYTES && raw.includes('"kind":"replay"');
+  const o = parseObj(raw, [LIVE_V], big ? REPLAY_BYTES : SERVER_BYTES);
   if (!o || !isTime(o.t)) return null;
   const t = o.t;
   if (big && o.kind !== 'replay') return null;
@@ -824,17 +808,16 @@ export function parseServer(raw: unknown): ServerMsg | null {
 
 // ---------- the shared world's day (docs/backend.md#shared-world) ----------
 
-/** Tokyo's offset from UTC (no daylight saving): the island's day starts at Tokyo midnight (time/dates.ts'
- *  ZONE_OFFSET_MS, restated: no imports here). */
-const TOKYO_MS = 9 * 3600_000;
-const DAY_MS = 86_400_000;
 /** The Tokyo day (days since the epoch) a relay time falls in: the room keeps one day's world. */
-export const tokyoDayNum = (t: number): number => Math.floor((t + TOKYO_MS) / DAY_MS);
+export const tokyoDayNum = (t: number): number => Math.floor((t + ZONE_OFFSET_MS) / DAY_MS);
 /** When Tokyo day `d` begins (ms since the epoch). */
-export const dayStart = (d: number): number => d * DAY_MS - TOKYO_MS;
+export const dayStart = (d: number): number => d * DAY_MS - ZONE_OFFSET_MS;
 
 /** At most one wasp nest per tree per hour (NH), on both phones: the relay refuses a second within the hour. */
 export const NEST_GAP_MS = 3600_000;
+
+/** A person's snowballs (`snow`) at most one each this long (ms): the room drops one sooner. @public (relay/) */
+export const SNOW_GAP_MS = 700;
 
 /** A high-five the room holds for a partner who is away is theirs this long (ms); older, it's let go. @public (relay/) */
 export const HIGHFIVE_HOLD_MS = 24 * 3600_000;
@@ -850,9 +833,9 @@ export const isAcked = (i: Intent): boolean => isStored(i) || i.kind === 'highfi
 export const isLayoutIntent = (i: Intent): boolean => i.kind === 'decor' && (i.sc === 'o' || i.sc === 'c' || i.sc === 'r' || i.sc === 'h');
 
 /** Whether the room keeps an intent in the day's world (replayed to a phone that opens later): the shared world's
- *  changes (not the layout's) and each person's last walk (where their villager stands). */
+ *  changes (not the layout's), each person's last walk (where their villager stands) and each snowball's last roll. */
 export const isStored = (i: Intent): boolean =>
-  i.kind === 'world' || (i.kind === 'decor' && !isLayoutIntent(i)) || i.kind === 'pick' || i.kind === 'put' || i.kind === 'shake' || i.kind === 'walk' || (i.kind === 'catch' && i.id !== undefined) || i.kind === 'sg';
+  i.kind === 'world' || (i.kind === 'decor' && !isLayoutIntent(i)) || i.kind === 'pick' || i.kind === 'put' || i.kind === 'shake' || i.kind === 'walk' || i.kind === 'roll' || (i.kind === 'catch' && i.id !== undefined) || i.kind === 'sg';
 
 /** What an intent claims for the day, if anything: a critter (by its shared id), a thing on the ground, a thing put
  *  down. The first claim the relay hears wins; a later one of the same key is dropped (never relayed, never kept). */

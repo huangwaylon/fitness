@@ -7,16 +7,17 @@ import { LIMITS } from '#lib/contract/rules.ts';
 import { addDays, instantOrNull, jstMs, localDateAt, toLocalDate, weekKeyOf } from '#lib/time/dates.ts';
 import { isTally } from '#lib/contract/tally.ts';
 import { isIslandDay, type IslandDayData } from '#lib/contract/island.ts';
-import { decorOpOf, type DecorEntry } from '#lib/contract/decor.ts';
 import { boardOpOf, type BoardRow } from '#lib/contract/board.ts';
 import { packRowOf, type PackEntry } from '#lib/contract/pack.ts';
 import { wedRowOf, type WedEntry } from '#lib/contract/wedding.ts';
 import { todoRowOf, type TodoEntry } from '#lib/contract/todo.ts';
 import { hikeRowOf, type HikeEntry } from '#lib/contract/hike.ts';
 import { hikeStartOf, type HikeStartOp } from '#lib/contract/hikeStart.ts';
+import { hikeCoverOf, hikePicRowOf, type HikeCoverOp, type HikePicEntry } from '#lib/contract/hikePic.ts';
 import { goalFallback, goalKeysOf, goalOfKey, GOALS, isGoalValue, type DailyGoalId, type LatestGoalKey } from '#lib/contract/goals.ts';
 import { tentFavsOk, tentOpOf, type TentEntry } from '#lib/contract/tent.ts';
 import { roomSaveOf, type RoomSaveOp } from '#lib/contract/roomSave.ts';
+import { snowboyOf, type SnowboyOp } from '#lib/contract/snow.ts';
 import { isRoomScope, layoutOpOf, type LayoutEntry } from '#lib/contract/layout.ts';
 import { shopRowOf, type LedgerEvent, type ShopRowAt } from '#lib/contract/shop.ts';
 import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
@@ -30,10 +31,8 @@ import type { TallyRow } from './tally.ts';
 import { appendedTo, rowAt } from './snapshot.ts';
 import {
   BODY_BOUNDS, DATE_RE, eventSubject, EVENT_TYPES, GOAL_FROM_KEY, isFind, isId, isLocalDate, isPersonId, isWho, isActivityMetric, isBodyMetric, isSeasonLook, isWeatherMode, roundKg, WEIGHT_KG,
-  type ActivityMetric, type BodyMetric, type EventRow, type EventType, type FindKind, type MetricRow, type SeasonLook, type SnapshotRows, type Wallets, type WeatherMode
+  type ActivityMetric, type BodyMetric, type EventRow, type EventType, type FindKind, type MetricRow, type SeasonLook, type SnapshotRows, type WeatherMode
 } from '#lib/contract/api.ts';
-
-export const partnerOf = (p: PersonId): PersonId => (p === 'A' ? 'B' : 'A');
 
 // ---------- time ----------
 
@@ -115,11 +114,8 @@ export interface State {
    *  (a day's rows fold by each entry's largest count). Never read by the economy. */
   tallies: TallyRow[];
   /** Each person's island days (`island`: their part of a day's shared island, contract/island.ts), in server order,
-   *  replaced rows included (a day's latest wins: `latestIslandDay`). Never read by the economy. */
+   *  replaced rows included (a day's latest wins). Never read by the economy. */
   islandDays: IslandDayRow[];
-  /** The island's decorations (`decor`: each item's ops, contract/decor.ts), in server order; the layout is their merge
-   *  (store/decor.svelte.ts). Never read by the economy. */
-  decor: DecorEntry[];
   /** The tent's room (`decor` with `sc: 't'`: each piece's ops, the wallpaper's and the floor's, contract/tent.ts), in
    *  server order (store/tent.svelte.ts merges them). Never read by the economy. */
   tent: TentEntry[];
@@ -130,6 +126,9 @@ export interface State {
   /** The rooms' saved arrangements (`room_save`: contract/roomSave.ts), in server order: a slot's last row is it. Never
    *  read by the economy. */
   roomSaves: (RoomSaveOp & { who: Who })[];
+  /** The snowboys (`snowboy`: contract/snow.ts), in server order, their builder's: a day's last row is it. Never read by
+   *  the economy. */
+  snowboys: (SnowboyOp & { who: Who })[];
   /** The bulletin board (`board`: each post's ops, contract/board.ts), in server order, a queued one marked `queued`;
    *  the posts are their fold (components/board/posts.svelte.ts). Never read by the economy. */
   board: BoardRow[];
@@ -152,6 +151,11 @@ export interface State {
   /** The trails' start times (`hike_start`: contract/hikeStart.ts), anyone's, in server order: a slug's last row is it
    *  (hikeStartsOf). Never read by the economy. */
   hikeStarts: HikeStartOp[];
+  /** The trails' own photos (`hike_pic`: contract/hikePic.ts), anyone's, in server order, a queued one marked `queued`;
+   *  the photos are their fold (hikePicBookOf). Never read by the economy. */
+  hikePic: HikePicEntry[];
+  /** The trails' card photos chosen (`hike_cover`), in server order: a slug's last row is it (hikeCoversOf). */
+  hikeCovers: HikeCoverOp[];
   /** The meal log (`food`: each entry's ops, contract/food.ts) as raw rows (RAW_EVENTS: unparsed, in the order given);
    *  the entries are their fold (model/food.ts). Never read by the economy. */
   food: EventRow[];
@@ -210,9 +214,6 @@ export interface State {
   rev: string | null;
   /** Server `at`s of the accepted-for-indexing rows (the raw ones aside), ascending, per tab (`rowsUpTo`). */
   ats: number[][];
-  /** The relay's かいがら wallets as last heard (docs/backend.md#the-wallet: sync/cache.ts), or none (an older relay:
-   *  the phones fold the rows instead, model/shop.ts). Set by view.ts composeModel, never by a reduce. */
-  wallets?: Wallets;
   /** The relay's stored ledgers as last heard (docs/backend.md#the-ledger: sync/cache.ts), or none (an older relay:
    *  the phones fold the rows, model/shop.ts, model/tally.ts). Set by view.ts composeModel, never by a reduce. */
   ledgers?: Ledgers;
@@ -297,6 +298,8 @@ const weekOf = (d: LocalDate): WeekKey => {
  * memoised per row and per list (model/food.ts opOf, entriesOf). A new such type is one entry here, a list in State
  * and its reader.
  */
+/** The types the server accepts (a Set: each row's look, not a scan of 47). */
+const KNOWN: ReadonlySet<string> = new Set(EVENT_TYPES);
 const RAW_EVENTS = new Map<string, 'food' | 'foodRepeat' | 'foodRecipe' | 'foodCustom' | 'listen' | 'eflag' | 'inbody' | 'hikeTrk'>([
   ['food', 'food'], ['food_repeat', 'foodRepeat'], ['food_recipe', 'foodRecipe'], ['food_custom', 'foodCustom'], ['listen', 'listen'], ['eflag', 'eflag'], ['eflag_done', 'eflag'], ['inbody', 'inbody'], ['hike_trk', 'hikeTrk']
 ]);
@@ -357,10 +360,10 @@ function reduceAll(r: SnapshotRows, rev: string | null, queued?: ReadonlySet<str
     finds: [],
     tallies: [],
     islandDays: [],
-    decor: [],
     tent: [],
     layout: [],
     roomSaves: [],
+    snowboys: [],
     board: [],
     pack: [],
     wedding: [],
@@ -368,6 +371,8 @@ function reduceAll(r: SnapshotRows, rev: string | null, queued?: ReadonlySet<str
     hike: [],
     hikeTrk: [],
     hikeStarts: [],
+    hikePic: [],
+    hikeCovers: [],
     food: [],
     foodRepeat: [],
     foodRecipe: [],
@@ -432,11 +437,12 @@ function reduceAll(r: SnapshotRows, rev: string | null, queued?: ReadonlySet<str
     const [, person, id, type, raw] = row;
     const d = parseData(raw);
     // A type the server doesn't accept (a hand edit of the sheet) is ignored, and so is a bad `person`.
-    if (!d || !(EVENT_TYPES as readonly string[]).includes(type)) continue;
+    if (!d || !KNOWN.has(type)) continue;
     const subject = eventSubject(type, d, person);
-    const from = queuedFrom(s), tallyFrom = s.tallies.length;
+    // (the "before" taken ahead of the handler, and only for a queued row: a cold reduce's every row allocated it)
+    const mark = queued?.has(id) ? { from: queuedFrom(s), tallyFrom: s.tallies.length } : null;
     if (subject) ON_EVENT[type as Exclude<EventType, RawEvent>](s, subject, at, d);
-    if (queued?.has(id)) markQueued(s, from, unsent?.has(id), tallyFrom);
+    if (mark) markQueued(s, mark.from, unsent?.has(id), mark.tallyFrom);
   }
   return s;
 }
@@ -522,7 +528,7 @@ function foldRows(base: State, metrics: readonly MetricRow[], events: readonly E
     (s.ats[1] = mine(s.ats[1], (x) => [...x])).push(at);
     const [, person, , type, raw] = row;
     const d = parseData(raw);
-    if (!d || !(EVENT_TYPES as readonly string[]).includes(type)) continue;
+    if (!d || !KNOWN.has(type)) continue;
     const subject = eventSubject(type, d, person);
     if (subject) ON_EVENT[type as Exclude<EventType, RawEvent>](s, subject, at, d);
   }
@@ -553,7 +559,7 @@ export function foldEvents(base: State, events: readonly EventRow[], rev: string
     }
     (s.ats[1] = mine(s.ats[1], (x) => [...x])).push(at);
     const d = parseData(row[4]);
-    if (!d || !(EVENT_TYPES as readonly string[]).includes(type)) continue;
+    if (!d || !KNOWN.has(type)) continue;
     const subject = eventSubject(type, d, row[1]);
     const from = queuedFrom(s), tallyFrom = s.tallies.length;
     if (subject) ON_EVENT[type as Exclude<EventType, RawEvent>](s, subject, at, d);
@@ -563,7 +569,7 @@ export function foldEvents(base: State, events: readonly EventRow[], rev: string
 }
 
 /** The lists whose rows a queued event marks `queued` (not the record's yet). */
-const QUEUED_LISTS = ['shop', 'pack', 'board', 'wedding', 'todo', 'hike', 'farm'] as const;
+const QUEUED_LISTS = ['shop', 'pack', 'board', 'wedding', 'todo', 'hike', 'hikePic', 'farm'] as const;
 /** Each such list's length: where an event's rows will start. */
 const queuedFrom = (s: State): number[] => QUEUED_LISTS.map((k) => s[k].length);
 /** The rows each list gained from `from` on are queued ones; a shop or a field row also `unsent` while not
@@ -596,7 +602,7 @@ const noGoals = (): DayGoals => ({ steps: [], move: [], exercise: [], stand: [] 
 
 /** A packing row (contract/pack.ts, anyone's), a wedding board row (contract/wedding.ts, anyone's), a to-do row (contract/todo.ts, anyone's) or a hike
  *  (contract/hike.ts, anyone's), as the record judged it, onto its list. */
-const rowEvent = <K extends 'pack' | 'wedding' | 'todo' | 'hike'>(list: K, rowOf: (type: string, d: Data, who: Who) => State[K][number] | null, type: string): OnEvent => (s, person, _at, d) => {
+const rowEvent = <K extends 'pack' | 'wedding' | 'todo' | 'hike' | 'hikePic'>(list: K, rowOf: (type: string, d: Data, who: Who) => State[K][number] | null, type: string): OnEvent => (s, person, _at, d) => {
   const r = rowOf(type, d, person);
   if (r) put(s, list, r);
 };
@@ -647,13 +653,9 @@ const ON_EVENT: Record<Exclude<EventType, RawEvent>, OnEvent> = {
       if (t) put(s, 'tent', { ...t, who: person } as TentEntry);
       return;
     }
-    if (d.sc !== undefined) {
-      const l = layoutOpOf(d);
-      if (l) put(s, 'layout', { ...l, who: person } as LayoutEntry);
-      return;
-    }
-    const op = decorOpOf(d);
-    if (op) put(s, 'decor', { ...op, who: person } as DecorEntry);
+    // (an island decoration of the retired もようがえ, no `sc`: kept in the record, never drawn)
+    const l = d.sc === undefined ? null : layoutOpOf(d);
+    if (l) put(s, 'layout', { ...l, who: person } as LayoutEntry);
   },
   sell: shopRow('sell'),
   buy: shopRow('buy'),
@@ -676,6 +678,10 @@ const ON_EVENT: Record<Exclude<EventType, RawEvent>, OnEvent> = {
     const op = checkOf(d);
     if (op) put(s, 'checks', { ...op, at, person });
   }),
+  snowboy(s, person, _at, d) {
+    const op = snowboyOf(d);
+    if (op) put(s, 'snowboys', { ...op, who: person });
+  },
   room_save(s, person, _at, d) {
     const op = roomSaveOf(d);
     if (op) put(s, 'roomSaves', { ...op, who: person });
@@ -697,6 +703,11 @@ const ON_EVENT: Record<Exclude<EventType, RawEvent>, OnEvent> = {
   hike_start(s, _person, _at, d) {
     const op = hikeStartOf(d);
     if (op) put(s, 'hikeStarts', op);
+  },
+  hike_pic: rowEvent('hikePic', hikePicRowOf, 'hike_pic'),
+  hike_cover(s, _person, _at, d) {
+    const op = hikeCoverOf(d);
+    if (op) put(s, 'hikeCovers', op);
   },
   pref(s, person, at, d) {
     if (d.key === 'weatherMode') {
@@ -757,7 +768,9 @@ const ON_EVENT: Record<Exclude<EventType, RawEvent>, OnEvent> = {
   // the shared money (contract/finance.ts): nothing of the island's; read from the rows by its own model (lib/finance/)
   fin_e() {},
   fin_t() {},
-  fin_c() {}
+  fin_c() {},
+  fin_b() {},
+  fin_r() {}
 };
 
 /**
@@ -791,11 +804,4 @@ interface IslandDayRow {
   at: number;
   person: Who;
   data: IslandDayData;
-}
-
-/** `person`'s latest island day of `date` (a later row of the same day replaces an earlier one), or null. */
-export function latestIslandDay(rows: readonly IslandDayRow[], person: PersonId, date: string): IslandDayRow | null {
-  let best: IslandDayRow | null = null;
-  for (const r of rows) if (r.person === person && r.data.date === date && (!best || r.at >= best.at)) best = r;
-  return best;
 }

@@ -1,7 +1,7 @@
 // The visitors' spots in the desktop editor (docs/island-layout.md "Derived, never hand-made", "The editor"):
 // Gulliver's goes down beside a palm with no warning (his rule relaxed 2026-11-11); the plaza by a flower warns,
 // naming the flower and marking its tile; the derived spot drawn dashed with its one label, the old 「ステージ」 never. The plan is a canvas: its labels are read from fillText.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { Layout, type Obj } from '../src/lib/layout/model.ts';
 import { beachOk, spotWhy } from '../src/lib/layout/spots.ts';
 
@@ -40,7 +40,7 @@ test('Gulliver beside a palm: no warning; the plaza by a flower says why; the de
       return w === undefined ? fill.call(this, t, x, y) : fill.call(this, t, x, y, w);
     };
   });
-  await page.goto('editor/?demo&preview=0&date=2026-11-04T12:00');
+  await page.goto(`editor/?demo&preview=0&date=${PINNED_DATE}`);
   await expect(page.locator('[data-editor]')).toBeVisible();
   await page.waitForFunction(() => (window as unknown as { __editor?: unknown }).__editor);
   const texts = () => page.evaluate(() => [...(window as unknown as { __texts: Set<string> }).__texts]);

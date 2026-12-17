@@ -1,6 +1,5 @@
 // The 3D island's own small models (docs/design.md "World: in 3D"), for what NH's files have no model of: the
-// pond's lily flower (and a pad, should fx/lily-pad be missing), a winter flower's snow cap, a decoration's footprint
-// marker, an empty plot's ＋ (a place to plant).
+// pond's lily pad and flower, a winter flower's snow cap, an empty plot's ＋ (a place to plant).
 // Built in code (a few hundred triangles each), in model units at the scale given in PROC (a tile is 10 units, as NH's
 // furniture), drawn by things.ts as any model (instanced, bent, NH's soft Lambert).
 import {
@@ -14,8 +13,6 @@ export const PROC: Record<string, AssetKey> = {
   'proc/lily-pad': { m: 'proc/lily-pad', cat: 'scenery', s: 3, anchor: 'feet', hit: 12, shadow: false },
   'proc/lily-flower': { m: 'proc/lily-flower', cat: 'scenery', s: 3, anchor: 'feet', hit: 12, shadow: false },
   'proc/snow-cap': { m: 'proc/snow-cap', cat: 'scenery', s: 1, anchor: 'feet', hit: 0, shadow: false },
-  'proc/foot-ok': { m: 'proc/foot-ok', cat: 'decor', s: 3, anchor: 'feet', hit: 12, shadow: false },
-  'proc/foot-bad': { m: 'proc/foot-bad', cat: 'decor', s: 3, anchor: 'feet', hit: 12, shadow: false },
   'proc/plot-plus': { m: 'proc/plot-plus', cat: 'decor', s: 3, anchor: 'feet', hit: 0, shadow: false }
 };
 
@@ -24,8 +21,6 @@ export const PROC_BOUNDS: Record<string, { min: number[]; max: number[]; tris: n
   'proc/lily-pad': { min: [-3, 0, -3], max: [3, 0.1, 3], tris: 40, kb: 0, v: 'p1' },
   'proc/lily-flower': { min: [-1.2, 0, -1.2], max: [1.2, 1.4, 1.2], tris: 80, kb: 0, v: 'p1' },
   'proc/snow-cap': { min: [-1, 0, -1], max: [1, 0.45, 1], tris: 60, kb: 0, v: 'p1' },
-  'proc/foot-ok': { min: [-5, 0, -5], max: [5, 0.1, 5], tris: 8, kb: 0, v: 'p1' },
-  'proc/foot-bad': { min: [-5, 0, -5], max: [5, 0.1, 5], tris: 8, kb: 0, v: 'p1' },
   'proc/plot-plus': { min: [-1.6, 1.1, -1.6], max: [1.6, 1.1, 1.6], tris: 10, kb: 0, v: 'p1' }
 };
 
@@ -63,10 +58,6 @@ export function procScene(name: string): Group | null {
       // flower's size); in the world, not a DOM node over the canvas (28 of them, each its own layer under the wet
       // sky's url() tint, held a snowy scroll at ~35 fps on the iOS Simulator)
       part(g, new SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffffff), 0, 0, 0).scale.set(1, 0.45, 1);
-      return g;
-    }
-    case 'proc/foot-ok': case 'proc/foot-bad': {
-      part(g, new RingGeometry(3.6, 4.6, 4, 1, Math.PI / 4), mat(name === 'proc/foot-ok' ? 0x7fd36a : 0xe8564a, { opacity: 0.85, side: 2 }), 0, 0.1, 0, -Math.PI / 2);
       return g;
     }
     case 'proc/plot-plus': {

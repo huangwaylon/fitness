@@ -119,10 +119,7 @@
   }
   .sweat .p { translate: -50% -50%; animation: sweat 900ms ease-in both; }
   @keyframes sweat { 0% { transform: translateY(-2px) scale(.6); opacity: 0; } 20% { transform: none; opacity: 1; } 100% { transform: translateY(8px); opacity: 0; } }
-  .z {
-    font: 700 1em/1 var(--font-num); color: var(--fx-zzz); -webkit-text-stroke: 1px #fff; paint-order: stroke;
-    animation: zzz 1800ms ease-out infinite; animation-duration: 1800ms;
-  }
+  .z { font: 700 1em/1 var(--font-num); color: var(--fx-zzz); -webkit-text-stroke: 1px #fff; paint-order: stroke; }
   .zzz .z { animation: zzz 3000ms ease-out infinite; }
   @keyframes zzz {
     0% { transform: translate(0, 0) scale(.6); opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; }

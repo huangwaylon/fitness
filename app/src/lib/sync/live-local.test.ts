@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLocalLive } from './live-local.ts';
 import type { Live } from './live.ts';
-import type { Relayed, Who } from '../contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import type { Relayed } from '../contract/live-protocol.ts';
 
 /** Until `ok()` holds (the BroadcastChannel's messages are a task apart). */
 async function until(ok: () => boolean): Promise<void> {
@@ -39,6 +40,15 @@ describe('the demo relay (two tabs and the guest’s over a BroadcastChannel)', 
     expect(g.heard[0]).toMatchObject({ kind: 'say', text: 'go', who: 'A' });
   });
 
+  it('a tab’s second relay (the island’s after すごろく’s, one player) is answered too: it has the other tab here at once', async () => {
+    vi.stubGlobal('addEventListener', () => {});
+    vi.stubGlobal('removeEventListener', () => {});
+    const a = open('A'), b1 = open('B');
+    await until(() => a.live.status().here.length === 1 && b1.live.status().here.length === 1);
+    const b2 = open('B');
+    await until(() => b2.live.status().here.join() === 'A');
+  });
+
   it('a music stage set from a clock more than MUSIC_SKEW_MS off is taken at the relay’s clock, as the relay does', async () => {
     vi.stubGlobal('addEventListener', () => {});
     vi.stubGlobal('removeEventListener', () => {});
@@ -58,7 +68,7 @@ describe('the demo relay (two tabs and the guest’s over a BroadcastChannel)', 
     const a = open('A'), b = open('B');
     await until(() => a.live.status().here.length === 1 && b.live.status().here.length === 1);
     const acks: string[] = [];
-    for (const [w, l] of [['A', a], ['B', b]] as const) l.live.onAck!((i, ok) => void acks.push(`${w}${(i as { i: number }).i}${ok ? '+' : '-'}`));
+    for (const [w, l] of [['A', a], ['B', b]] as const) l.live.onAck!(([i, ok]) => void acks.push(`${w}${(i as { i: number }).i}${ok ? '+' : '-'}`));
     const g = 'sgrace0001';
     a.live.send({ kind: 'sg', g, i: 1, a: 'mp', n: 3 });
     // (the same index from B: the room's is A's, kept already)
@@ -71,7 +81,7 @@ describe('the demo relay (two tabs and the guest’s over a BroadcastChannel)', 
     // alone, a move is answered at once
     b.live.stop();
     const solo: boolean[] = [];
-    a.live.onAck!((_i, ok) => void solo.push(ok));
+    a.live.onAck!(([, ok]) => void solo.push(ok));
     await until(() => a.live.status().here.length === 0);
     a.live.send({ kind: 'sg', g, i: 3, a: 'mc' });
     await until(() => solo.length === 1);

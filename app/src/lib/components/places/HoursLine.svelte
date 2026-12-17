@@ -8,7 +8,7 @@
   import { dayIn, hoursNow, weekRows } from '#lib/places/hours.ts';
   import { S, hoursLine, weekday } from '#lib/places/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   const SHUT = { ja: '休業中かも · 営業日の表示なし', en: 'Maybe closed · no open days listed' };
   const GONE = { ja: '閉業 · Google の表示', en: 'Permanently closed (Google)' };
@@ -25,12 +25,12 @@
 {#if hours?.length && week && !closed}
   <button type="button" class="hl hit44 {line.tone}" aria-expanded={open} data-hours={line.tone} data-sfx="tick" onclick={() => (open = !open)}>
     <span class="dot" aria-hidden="true"></span><span class="txt">{line.text}</span>
-    <svg class="chev" class:up={open} viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+    <span class="chev" aria-hidden="true"></span>
   </button>
   {#if open}
     <table class="wk" data-week aria-label={pick(S.week, L)}>
       <tbody>
-        {#each weekRows(hours) as r (r.d)}
+        {#each weekRows(hours, L) as r (r.d)}
           <tr class:today={r.d === today} class:off={!r.spans.length} data-day={r.d}>
             <th scope="row">{weekday(r.d, L)}</th>
             <td>{r.spans.length ? r.spans.join('  ') : pick(S.dayOff, L)}</td>
@@ -57,8 +57,6 @@
   .open .dot { background: var(--c-leaf); }
   .soon { color: var(--coral-text); }
   .soon .dot { background: var(--c-coral); }
-  .chev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: rotate .2s var(--ease-soft); }
-  .chev.up { rotate: 180deg; }
   .wk { width: 100%; border-collapse: collapse; margin: 2px 0 4px; font: 600 var(--fs-s)/1.35 var(--font-ui); font-variant-numeric: tabular-nums; }
   .wk th { width: 4em; white-space: nowrap; padding: 3px 8px; text-align: start; font-weight: 700; color: var(--text-soft); }
   .wk td { padding: 3px 8px; color: var(--text); white-space: pre-wrap; }

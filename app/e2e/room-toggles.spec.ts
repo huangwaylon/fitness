@@ -1,12 +1,12 @@
 // What a tap on a room's piece does (docs/design.md "The tent": Things that do something; tent/toggles.ts): a TV on, its
 // channel changed, kept over a reload and on the other phone (its light switch); a piano walked up to and played; a
-// fan on, its blades at the ambient rate only, still again once off.
+// fan on, its blades at the frame rate (30, as the island at rest), still again once off.
 //   SHOTS=/tmp/interact-c npx playwright test room-toggles --project=webkit   a TV on, a fan on, a piano played
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp, tentStill } from './rooms.ts';
 
 const VIEW = { viewport: { width: 393, height: 852 } } as const;
-const Q = (who: 'A' | 'B') => `tent?demo&date=2026-11-04T12:00${who === 'B' ? '&as=B' : ''}`;
+const Q = (who: 'A' | 'B') => `tent?demo&date=${PINNED_DATE}${who === 'B' ? '&as=B' : ''}`;
 type Piece = { id: string; item: string; x: number; z: number; f: number };
 type Toggle = { id: string; item: string; fam: string; on?: boolean; ch?: number };
 type T = {
@@ -97,7 +97,7 @@ test('a piano: a tap walks my villager up to it and it plays a few seconds, then
   await ctx.close();
 });
 
-test('a fan: on with a tap, its blades at the ambient rate (12 a second, never 30), still again once off', async ({ browser, browserName }) => {
+test('a fan: on with a tap, its blades at the frame rate (30 a second, as the island at rest), still again once off', async ({ browser, browserName }) => {
   const ctx = await browser.newContext({ ...VIEW, hasTouch: browserName === 'webkit' });
   const a = await ctx.newPage();
   await furnished(a, ['f2736']);
@@ -109,11 +109,12 @@ test('a fan: on with a tap, its blades at the ambient rate (12 a second, never 3
   expect(await te(a, (t) => t.moving())).toBe(0);
   await tap();
   await expect.poll(() => evalArg(a, (t, id) => t.fx(id), fan.id)).toMatchObject({ on: true, moving: true });
-  // the tap's own frames over (the jiggle, my villager turning), then the blades' alone: the last frames ~83 ms apart
+  // the tap's own frames over (the jiggle, my villager turning), then the blades' alone: the frame rate's, ~33 ms apart
   const f0 = (await te(a, (t) => t.stats())).frames;
   await expect.poll(async () => (await te(a, (t) => t.stats())).frames, { timeout: 6000 }).toBeGreaterThan(f0 + 30);
-  await expect.poll(() => te(a, (t) => t.stats().gap), { timeout: 6000 }).toBeGreaterThan(70);
-  expect(await te(a, (t) => t.stats().gap)).toBeLessThan(110);
+  const gap = await te(a, (t) => t.stats().gap);
+  expect(gap).toBeGreaterThan(25);
+  expect(gap).toBeLessThan(50);
   await snap(a, 'fan-on');
   await tap();
   await expect.poll(() => evalArg(a, (t, id) => t.fx(id), fan.id)).toMatchObject({ on: false, moving: false });

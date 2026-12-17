@@ -1,17 +1,16 @@
 <script lang="ts">
-  // One grid of the すがた level's closet (docs/players.md "The closet"), NH's wardrobe way: a tile per item (in the variant
-  // worn, else the one last chosen, else the first; the colour filter's when one is set), a tap wears it and shows its
-  // colours on the stage (the level's dots, never in the grid: the grid doesn't move). A なし tile first where the slot
-  // may be empty. Built a slice per frame (a few
-  // hundred tops at once is a long task on a phone); a garment's tile is its catalogue icon, loaded lazily and tinted to
-  // the colour shown (closet.ts Variant.tint); a face part's or hairstyle's its number. The closet's items have no
-  // names: a tile is 「トップス 3、いろ 4しゅるい」 to a screen reader.
+  // One grid of すがた's closet (docs/players.md "The closet"): a tile per item, a tap wears it; built a slice a frame;
+  // a garment's tile its catalogue icon, a hairstyle's, eye's or mouth's a picture (LookShot).
+  import { untrack } from 'svelte';
   import type { PartId, PlayerLook } from '#lib/contract/look.ts';
+  import { progressive } from '#lib/ui-state/progressive.svelte.ts';
   import { roving } from '../ui/roving.ts';
   import { closet, GARMENT_KINDS, OPTIONAL_KINDS, wornIn, type ClosetItem, type ClosetKind, type Hue, type Variant } from './closet.ts';
   import { t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
   import { artSrc, artSrcNow } from '#lib/artPack/artPack.ts';
+  import LookShot from './LookShot.svelte';
+  import { frameOf, pickLook } from './shots.svelte.ts';
 
   interface Props {
     kind: ClosetKind;
@@ -26,21 +25,17 @@
   let { kind, look, hue, chosen, onwear, ontap }: Props = $props();
 
   const COLS = 5;
-  const FIRST = 30;
-  const STEP = 60;
+  /** A picture's pixels a side (a tile's ~66 CSS px at 2.5×). */
+  const SHOT_PX = 160;
   const garment = $derived(GARMENT_KINDS.has(kind));
   const worn = $derived(wornIn(look, kind));
   const all = $derived(closet().items(kind));
   const shown = $derived(hue ? all.filter((i) => i.variants.some((v) => v.hue === hue)) : all);
-  let limit = $derived.by(() => {
-    void shown;
-    return FIRST;
-  });
-  $effect(() => {
-    if (limit >= shown.length) return;
-    const raf = requestAnimationFrame(() => (limit += STEP));
-    return () => cancelAnimationFrame(raf);
-  });
+  // (a slice per frame: 30 at once, 60 more a frame; a new filter starts over. A grid of pictures 10 and 10: each tile's
+  // picture is a component and a watch on its place, and the frame the 髪 tab opened in ran ~60 ms on the iOS Simulator
+  // with 30)
+  const [FIRST, STEP] = GARMENT_KINDS.has(untrack(() => kind)) ? [30, 60] : [10, 10];
+  const slice = progressive(() => shown.length, () => shown, FIRST, STEP);
 
   type Tile = { item: ClosetItem | null; v: Variant | null; n: number };
   /** The variant a tile shows: the worn one, the last chosen, the first (within the filter). */
@@ -50,7 +45,7 @@
   }
   const tiles = $derived<Tile[]>([
     ...(OPTIONAL_KINDS.has(kind) && !hue ? [{ item: null, v: null, n: 0 }] : []),
-    ...shown.slice(0, limit).map((item) => ({ item, v: face(item), n: all.indexOf(item) + 1 }))
+    ...shown.slice(0, slice.limit).map((item) => ({ item, v: face(item), n: all.indexOf(item) + 1 }))
   ]);
   /** The shown tiles' icons' pictures (art keys: packed, lib/artPack/artPack.ts; a tab's icons are its pack's first). */
   let urls = $state<Record<string, string | null>>({});
@@ -101,7 +96,10 @@
   {:else if garment}
     <span class="sw" style:background={tile.v.swatch}></span><span class="n">{tile.n}</span>
   {:else}
-    <span class="n big">{tile.n - 1}</span>
+    {@const k = kind as 'hair' | 'eye' | 'mouth'}
+    <LookShot look={pickLook(look, k, tile.v.id)} frame={frameOf(k)} px={SHOT_PX} order={tile.n}>
+      {#snippet fallback()}<span class="n big">{tile.n - 1}</span>{/snippet}
+    </LookShot>
   {/if}
 {/snippet}
 

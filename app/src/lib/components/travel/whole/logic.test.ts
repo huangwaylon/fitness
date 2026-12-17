@@ -144,8 +144,9 @@ describe('the style', () => {
 
 describe('the saved places’ path, the far fix, the candidates', () => {
   it('the path: the focused day’s lines and stops, every day’s under 全体; none for a day with nothing', () => {
-    expect(pathOf(days, 1)).toEqual([[0, 0], [2, 1], [0, 0], [2, 1]]);
-    expect(pathOf(days, null)!.length).toBe(pathOf(days, 1)!.length + pathOf(days, 2)!.length);
+    // (each line and each stop a piece of its own, a break between: TR-L2)
+    expect(pathOf(days, 1)).toEqual([[0, 0], [2, 1], [NaN, NaN], [0, 0], [NaN, NaN], [2, 1]]);
+    expect(pathOf(days, null)!.length).toBe(pathOf(days, 1)!.length + 1 + pathOf(days, 2)!.length);
     expect(pathOf(days, 3)).toBeNull();
   });
   it('a fix over 50 km from every stop is far (home before the trip); one by a stop is not', () => {

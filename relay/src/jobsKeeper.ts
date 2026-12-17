@@ -10,7 +10,7 @@ import { errName } from './log.ts';
 const GH_TOKEN = 'gh_token_jobs';
 
 export interface KeeperDeps {
-  storage: Pick<DurableObjectStorage, 'get' | 'put'>;
+  storage: { get<T>(k: string): Promise<T | undefined>; put<T>(k: string, v: T): Promise<void> };
   now(): number;
   /** The App's secrets (unset: no GitHub rows, `no_token`). */
   app: { appId?: string; installationId?: string; key?: string };
@@ -77,10 +77,11 @@ export class JobsKeeper {
     await this.d.storage.put(KEY.nightly, noteDayRun(await this.d.storage.get<Ring>(KEY.nightly), run, now));
   }
 
-  /** A backup's run (storeObject.ts archiveRun): ok (warn: the bots' state failed), idle (no token), else fail. */
-  async backup(r: { ok: boolean; st: string; botsBad: boolean; by?: string }, t0: number): Promise<void> {
+  /** A backup's run (storeObject.ts archiveRun): ok (warn: the bots' state or トレイル's photos failed), idle (no token),
+   *  else fail. */
+  async backup(r: { ok: boolean; st: string; botsBad: boolean; photosBad?: boolean; by?: string }, t0: number): Promise<void> {
     const now = this.d.now();
-    const run: JobRun = r.ok ? { t: t0, st: r.botsBad ? 'warn' : 'ok', ms: now - t0, c: r.botsBad ? 'bots' : (r.by ?? 'ok') }
+    const run: JobRun = r.ok ? { t: t0, st: r.botsBad || r.photosBad ? 'warn' : 'ok', ms: now - t0, c: r.botsBad ? 'bots' : r.photosBad ? 'photos' : (r.by ?? 'ok') }
       : { t: t0, st: r.st === 'no_token' || r.st === 'no_config' ? 'idle' : 'fail', ms: now - t0, c: r.st };
     await this.d.storage.put(KEY.backup, noteRun(await this.d.storage.get<Ring>(KEY.backup), run, now));
   }

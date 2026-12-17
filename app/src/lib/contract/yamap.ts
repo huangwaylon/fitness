@@ -7,7 +7,7 @@
 // - Only the fields below are read: an activity also carries its members (names, gender, birth year), its photos and
 //   text, never taken, logged or passed on.
 import { cleanLine } from './text.ts';
-import { isRec } from './guards.ts';
+import { isNum, isRec } from './guards.ts';
 import type { TrackFile, TrackPt, TrackWpt } from './hikeTrack.ts';
 import type { HikeDiff } from './hike.ts';
 
@@ -63,7 +63,8 @@ export interface YamapMeta {
   diff?: HikeDiff;
 }
 
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+/** A finite number, else undefined. */
+const num = (v: unknown): number | undefined => (isNum(v) ? v : undefined);
 const NAME = 60;
 
 /** Seconds as 'h:mm' (under 100 h), or undefined. */
@@ -106,8 +107,8 @@ function figures(o: Rec): Pick<YamapMeta, 'km' | 'gainM' | 'downM' | 'diff'> {
   };
 }
 
-/** An activity's day in its own zone (`time_zone`, hours; Tokyo's if none). */
-function dayOf(startS: number, tzH: number | undefined): string | undefined {
+/** An activity's day in its own zone (`time_zone`, hours; Tokyo's if none). @public (hiking/yamapData.ts) */
+export function dayOf(startS: number, tzH: number | undefined): string | undefined {
   const ms = (startS + (tzH ?? 9) * 3600) * 1000;
   return ms > 1e12 && ms < 1e14 ? new Date(ms).toISOString().slice(0, 10) : undefined;
 }

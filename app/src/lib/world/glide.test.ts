@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EASE, Glide, bezier, turn, yawOf } from './glide.ts';
+import { EASE, Glide, bezier, turnToward, yawOf } from './glide.ts';
 
 describe('glide (the 3D critters’ moves frame by frame)', () => {
   it('bezier is CSS’s cubic-bezier: its ends, the linear one, and the ease-in-out’s middle', () => {
@@ -33,8 +33,8 @@ describe('glide (the 3D critters’ moves frame by frame)', () => {
   });
 
   it('turns the short way round, by its time constant', () => {
-    expect(turn(3, -3, 1e6, 100)).toBeCloseTo(-3 + Math.PI * 2, 4);
-    const a = turn(0, 1, 100, 100);
+    expect(turnToward(3, -3, 1e6, 100)).toBeCloseTo(-3 + Math.PI * 2, 4);
+    const a = turnToward(0, 1, 100, 100);
     expect(a).toBeCloseTo(1 - Math.exp(-1), 4);
     expect(yawOf(0, -1)).toBeCloseTo(0);
   });

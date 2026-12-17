@@ -224,7 +224,7 @@ const LIST: KindDef[] = [
   // kind's, edits.ts place), taken away and put back in the editor as anything else (the user, 2026-11-25)
   k({ k: 'beach-chair', group: 'season', ja: 'ビーチチェア（夏）', en: 'Beach chair (summer)', w: 2, d: 1, block: true, foot: [56, 22], on: 'land', h: 30, icon: 'deco/beach-chair', turns: true, one: true }),
   k({ k: 'sandcastle', group: 'season', ja: 'すなのおしろ（夏）', en: 'Sandcastle (summer)', w: 1, d: 1, block: true, foot: [26, 18], on: 'land', h: 30, icon: 'deco/sandcastle', one: true }),
-  k({ k: 'snowboy', group: 'season', ja: 'ゆきだるま（冬）', en: 'Snowboy (winter)', w: 1, d: 1, block: true, foot: [30, 20], on: 'land', h: 40, icon: 'deco/snowboy-0', one: true }),
+  k({ k: 'snowboy', group: 'season', ja: 'ゆきだまの ばしょ（冬）', en: 'Snowball spot (winter)', w: 1, d: 1, block: true, foot: [30, 20], on: 'land', h: 40, icon: 'deco/snowboy-0', one: true }),
   // structures that join terrain: a bridge over water (its deck walkable), stairs up a cliff (f 0: rising away)
   k({ k: 'bridge', group: 'structure', ja: '橋', en: 'Bridge', w: 1, d: 3, block: false, on: 'span', h: 12, icon: 'bridges/stone-front', turns: true, variants: ['stone', 'wood', 'log', 'brick', 'red', 'iron', 'japanese', 'suspension'] }),
   // a pond to put down (the old 3D island's: its water rippling, lily pads and a lily on it, stones round its edge), on

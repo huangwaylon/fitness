@@ -2,12 +2,12 @@
 // a piece, a tap on another one doesn't take it (what I hold shakes its head, and the first few times the bar says
 // 「いまの かぐを おいてね」), a drag from another one turns the camera, a tap on the floor puts what I hold there, a long
 // press on another one puts what I hold down and takes that one, and a tap off the room puts it down.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 type Piece = { id: string; item: string; x: number; z: number; f: number };
 type T = {
   tile(x: number, z: number): [number, number];

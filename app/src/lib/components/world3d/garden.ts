@@ -8,6 +8,7 @@ import type { AssetModel } from './assets.ts';
 import { isGarden } from '#lib/layout/garden.ts';
 import type { Layout } from '#lib/layout/model.ts';
 import { WINDOWS } from '#lib/world/fixedDecor.ts';
+import { mdOf } from '#lib/ui-state/season.ts';
 import { once } from '#lib/once.ts';
 
 let ready = false;
@@ -27,7 +28,7 @@ export const loadGarden: () => Promise<void> = once(() =>
  *  illumi: Dec 15 – Jan 6, the illuminated tree's). */
 export function cedarLit(date: string | undefined): boolean {
   if (!date) return false;
-  const md = Number(date.slice(5, 7)) * 100 + Number(date.slice(8, 10)), [a, b] = WINDOWS.illumi;
+  const md = mdOf(date), [a, b] = WINDOWS.illumi;
   return md >= a || md <= b;
 }
 

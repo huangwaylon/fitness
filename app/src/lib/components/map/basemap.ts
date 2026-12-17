@@ -3,7 +3,7 @@
 // reader's locale in the app's font. Everything that knows the schema's layer and field names is here (the source is
 // style.ts's BASEMAP): another schema is another module with the same exports. OpenFreeMap's `liberty` style was the
 // reference for the filters only.
-import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, FilterSpecification, LayerSpecification, Map as GlMap } from 'maplibre-gl';
 import type { Theme } from './theme.ts';
 import type { Locale } from '#lib/i18n/index.ts';
 
@@ -15,7 +15,18 @@ export function labelField(locale: Locale): ExpressionSpecification {
 /** The labels' locale-dependent layout (engine.ts re-sets it when the locale changes): the field, and the width a line
  *  wraps at (ems): Japanese breaks between any two kana, so 12 keeps a name like エメラルドビーチ whole; Latin
  *  breaks only at spaces, ~2 letters an em. */
-export const labelLayout = (locale: Locale) => ({ 'text-field': labelField(locale), 'text-max-width': locale === 'ja' ? 12 : 9 });
+const labelLayout = (locale: Locale) => ({ 'text-field': labelField(locale), 'text-max-width': locale === 'ja' ? 12 : 9 });
+
+/** A drawn map's basemap labels (the symbol layers on `source`) switched to `locale` (設定's language, no reload). */
+export function relabel(map: GlMap, source: string, locale: Locale): void {
+  const l = labelLayout(locale);
+  for (const layer of map.getStyle().layers) {
+    if (layer.type === 'symbol' && 'source' in layer && layer.source === source) {
+      map.setLayoutProperty(layer.id, 'text-field', l['text-field']);
+      map.setLayoutProperty(layer.id, 'text-max-width', l['text-max-width']);
+    }
+  }
+}
 
 type Stops = [zoom: number, px: number][];
 const interp = (stops: Stops, base = 1.4): ExpressionSpecification => ['interpolate', ['exponential', base], ['zoom'], ...stops.flat()];

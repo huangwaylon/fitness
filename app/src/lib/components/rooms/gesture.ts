@@ -98,12 +98,18 @@ export function gestures(h: GestureHandlers): Gestures {
       ly = p.y;
     } else if (ptrs.size >= 2) two();
   }
+  /** Every finger let go of (`quiet`: the gesture dropped, nothing finished). */
+  function reset(quiet = false) {
+    ptrs.clear();
+    if (quiet) (kind = null), (started = false);
+    else finish();
+  }
   return {
     get count() {
       return ptrs.size;
     },
     down(e) {
-      if (e.isPrimary) this.reset();
+      if (e.isPrimary) reset();
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (ptrs.size === 1) {
         kind = 'maybe';
@@ -147,11 +153,7 @@ export function gestures(h: GestureHandlers): Gestures {
       const p = kind === 'maybe' && ptrs.size === 1 ? ptrs.get(id) : undefined;
       return p ? { x: p.x, y: p.y } : null;
     },
-    reset(quiet = false) {
-      ptrs.clear();
-      if (quiet) (kind = null), (started = false);
-      else finish();
-    }
+    reset
   };
 }
 

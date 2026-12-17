@@ -8,10 +8,8 @@ import { migrate } from '../src/todoMigrate.ts';
 import { todoFold, todoItems, todoRowOf, TODO_NOTE, type TodoRow } from '../../app/src/lib/contract/todo.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-20T03:00:00.000Z');
 type W = 'A' | 'B' | 'G';
 
@@ -22,7 +20,7 @@ describe('やること in the record', () => {
   let db: ReturnType<typeof memSql>;
   let store: StoreCore;
   let armed = 0;
-  const open = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: (n) => notices.push(n), onTodo: () => armed++, log: (e, d) => logged.push([e, d]) });
+  const open = () => storeOf(db, () => now, { notify: (n) => notices.push(n), onTodo: () => armed++, log: (e, d) => logged.push([e, d]) });
   beforeEach(() => {
     now = T0;
     armed = 0;
@@ -82,9 +80,9 @@ describe('やること in the record', () => {
     for (const d of bad) expect(send('A', d), JSON.stringify(d)).toMatchObject({ ok: false, error: 'bad_request' });
   });
 
-  it('an older build’s list or list item op is acknowledged and dropped, never kept', () => {
-    expect(send('A', { id: 'dlist01', at: at(), title: '買い物', ord: 0 })).toMatchObject({ ok: true, duplicate: true });
-    expect(send('B', { id: 'ditem01', at: at(), list: 'dlist01', text: '牛乳', ord: 0, done: 0 })).toMatchObject({ ok: true, duplicate: true });
+  it('an older build’s list or list item op is refused, never kept (R9c CT-L6)', () => {
+    expect(send('A', { id: 'dlist01', at: at(), title: '買い物', ord: 0 })).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(send('B', { id: 'ditem01', at: at(), list: 'dlist01', text: '牛乳', ord: 0, done: 0 })).toMatchObject({ ok: false, error: 'bad_request' });
     expect(rows()).toEqual([]);
   });
 
@@ -93,7 +91,7 @@ describe('やること in the record', () => {
     expect(armed).toBe(1);
     expect(item('B', 'ditem01', '歯医者', { due: '2026-11-24T09:30', rem: 'b60', to: ['A', 'G'], done: 1 })).toMatchObject({ ok: true });
     expect(items(KEY_C)).toEqual([{ id: 'ditem01', text: '歯医者', ord: 0, done: true, due: '2026-11-24T09:30', rem: 'b60', to: ['A', 'G'] }]);
-    expect(store.todoItems()[0]).toMatchObject({ due: '2026-11-24T09:30', rem: 'b60' });
+    expect(store.books.todoItems()[0]).toMatchObject({ due: '2026-11-24T09:30', rem: 'b60' });
     for (const x of [{ due: '2026-02-30' }, { rem: 'at', to: ['A'] }, { due: '2026-11-24', rem: 'at', to: ['A'] }, { due: '2026-11-24', to: ['A'] }, { due: '2026-11-24', rem: 'am', to: ['A', 'A'] }])
       expect(item('A', 'ditem01', 'x', x), JSON.stringify(x)).toMatchObject({ ok: false, error: 'bad_request' });
     // an op beaten by the one held: acknowledged, no re-arm; one without the fields clears them
@@ -116,7 +114,7 @@ describe('やること in the record', () => {
     item('G', 'db00001', 'b', { note: 'x\ny' });
     item('G', 'db00001', 'b2', { ord: 3 });
     const before = items();
-    const dumped = store.dump().rows.events;
+    const dumped = store.dumper.dump().rows.events;
     db = memSql();
     store = open();
     expect(store.load({ rows: { events: dumped } })).toMatchObject({ ok: true, events: dumped.length, skipped: 0 });

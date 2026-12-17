@@ -1,46 +1,30 @@
 <script lang="ts">
-  // ボット's 保養所 tab (docs/bots.md): the ITS booker as its Worker reports it (lib/its: GET /its/status) and
-  // its settings, on BotPage: its head (空室の確認, the status dot inline: a tap opens its row in Jobs, where the status
-  // lives, `onjobs`) with ⋯ (an ActionSheet: 開始 at once, off without a stay; 停止 asks first), a failed 開始 / 停止
-  // under it; 確認が必要 (what a person must do, the holds to finish by mail: bookingRows' action rows, their deadline
-  // and steps; a failed dispatch); 日付, never folded: the calendar
-  // (ItsCalendar: this month or next, a switch beside the heading, 未保存 while the draft changed it; a tap a night, a
-  // weekday's header its column) and the nights under it (any, up to 400 days ahead; ✕; tapped open to their
-  // facilities by why: view.ts dateRows); 予約 (the other stays); 設定, its rows folded
-  // (plain <details>, each with its summary and 未保存 while the draft changed it): 施設 (探す is the allow-list; presets,
-  // then 探す · 日程に合わない · 除外, the new ones' banners above the rows, never folded), 間隔と人数 (確認の間隔, 人数),
-  // 通知 (自動で確定 first, in the draft: 保存で反映 under it; this phone's push, at once: ItsNotify, the same switch row) and 最近の操作; くわしく last: 最近の動き. The settings are one draft
-  // saved with 保存 (the sticky bar while it differs, with why: someone else's save, the draft note or the refusal; ✕,
-  // the backdrop and Esc ask first: guardForm, a tab switch too: `leave`). Read every 15 s while the runner is on its
-  // way or running, every minute otherwise, only while shown (useBot.svelte.ts); 保存 / 開始 / 停止 abort a read in
-  // flight (an answer older than the one shown is dropped). A poll never touches a draft: when the saved settings moved
-  // under it it says so, with 読み込み直す, and 保存 becomes 上書き保存 (asks first). No priority: the
-  // app sends none (every facility alike). Not in demo mode (no tab: no fixture). The guest's phone reads it all and
-  // changes nothing (the Worker refuses its key on /its/settings and /its/run): no draft, ⋯'s 開始 / 停止 off, the
-  // settings' controls aria-disabled (a tap boops: sound/taps.ts), bots.viewOnly in 設定's hint; its own 通知 (ItsNotify) works.
+  // ボット's 保養所 tab on BotPage (docs/bots.md): the ITS booker's status (lib/its: GET /its/status), its calendar and
+  // nights, and its settings as one 保存 draft (a poll never touches it; ✕, Esc, the backdrop and a tab switch ask
+  // first). The guest's phone reads it all and changes nothing (the Worker refuses its key); its own 通知 works.
   import Icon from '../ui/Icon.svelte';
   import { tick } from 'svelte';
   import Segmented from '../ui/Segmented.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import Chip from '../ui/Chip.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { askDiscard, guardForm } from '../ui/discard.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
-  import { monthLabel } from '#lib/i18n/format.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
   import { shortDay } from '#lib/i18n/when.ts';
   import { dayKey, minuteNow, now as sceneNow } from '#lib/time/clock.ts';
-  import { twoMonths } from '#lib/contract/tokyo.ts';
+  import { twoMonths } from '#lib/time/dates.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { villagerNameOf } from '#lib/ui-state/viewer.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { GUESTS_MAX, GUESTS_MIN, INTERVALS_SEC, daysUntil, type IntervalSec, type ItsStatus, type Member, type RunInput } from '#lib/its/contract.ts';
   import { postRun, putSettings, type ItsReply } from '#lib/its/client.ts';
-  import {
-    PRESETS, applyPreset, attentionLines, bookingRows, controlLine, dateRows, draftOf, eventLines, nightGrid, removeDate, toggleColumn, toggleNight,
-    changedParts, hotelHint, hotelParts, hotelRows, hotelSummary, settingsSummary, presetOf, sameDraft, saveError, savedLine, setSearch,
-    stopsAtBooked, toInput, toggleSearch, type Draft, type HotelRow, type ListRow
-  } from '#lib/its/view.ts';
+  import { changedParts, draftOf, nightGrid, removeDate, sameDraft, settingsSummary, toInput, toggleColumn, toggleNight, type Draft } from '#lib/its/draft.ts';
+  import { PRESETS, applyPreset, dateRows, hotelParts, hotelRows, hotelSummary, presetOf, setSearch, toggleSearch, type HotelRow, type ListRow } from '#lib/its/hotels.ts';
+  import { bookingRows } from '#lib/its/bookings.ts';
+  import { attentionLines, controlLine, eventLines, hotelHint, intervalText, saveError, savedLine, stopsAtBooked } from '#lib/its/view.ts';
   import { driver } from '#lib/its/bot.ts';
   import { pushOn } from '#lib/its/push.ts';
   import ItsNotify from './ItsNotify.svelte';
@@ -50,7 +34,6 @@
   import { monthPick } from './monthPick.svelte.ts';
   import { useBot } from './useBot.svelte.ts';
   import { accept } from './summary.svelte.ts';
-
 
   /** A tab switch's guard (BotsSheet): asks first while the draft holds changes. `onjobs`: the dot's tap (Jobs, this
    *  bot's row). */
@@ -111,7 +94,7 @@
   const load = poll.refresh;
   const life = poll.life;
 
-  /** Focus back on what opened a sheet once it closes (VoiceOver and the keyboard stay where they were). */
+  /** Focus back on what opened a sheet once it closes (the keyboard stays where it was). */
   function refocus(open: () => boolean, el: () => HTMLElement | undefined) {
     let was = false;
     $effect(() => {
@@ -265,8 +248,9 @@
     poll.schedule();
   }
 
-  const intervals = INTERVALS_SEC.map((s) => ({ id: String(s), label: s < 60 ? t('its.interval.s', { n: s }) : t('its.interval.m', { n: s / 60 }) }));
-  const guests = Array.from({ length: GUESTS_MAX - GUESTS_MIN + 1 }, (_, i) => ({ id: String(GUESTS_MIN + i), label: t('its.guestsN', { n: GUESTS_MIN + i }) }));
+  // ($derived: a 言語 change while the page is up words them again)
+  const intervals = $derived(INTERVALS_SEC.map((s) => ({ id: String(s), label: intervalText(s) })));
+  const guests = $derived(Array.from({ length: GUESTS_MAX - GUESTS_MIN + 1 }, (_, i) => ({ id: String(GUESTS_MIN + i), label: t('its.guestsN', { n: GUESTS_MIN + i }) })));
 </script>
 
 {#snippet hotel(r: ListRow)}
@@ -279,8 +263,8 @@
   </li>
 {/snippet}
 
-<!-- a folded part: its heading outside the <summary> (VoiceOver's headings reach it; the summary, a button, is named
-     by it), drawn over the summary's row -->
+<!-- a folded part: its heading outside the <summary> (the summary, a button, is named by it), drawn over the summary's
+     row -->
 {#snippet part(id: string, rows: ListRow[], label: string)}
   <section class="part folded" aria-labelledby="its-p-{id}" data-its-part={id}>
     <h4 id="its-p-{id}">{label}<small>{t('its.part.count', { n: rows.length })}</small></h4>
@@ -290,7 +274,6 @@
     </details>
   </section>
 {/snippet}
-
 
 <!-- under the head: 開始 needs a stay; 開始 / 停止 failed -->
 {#snippet headNote()}
@@ -353,14 +336,14 @@
                 {#if d.note === 'booked'}
                   <span class="txt dtxt"><b>{d.label}</b><small class="booked">{d.text}</small></span>
                 {:else}
-                  <button type="button" class="night" aria-expanded={open} aria-label={d.aria} data-its-night data-sfx="tick" onclick={() => (openDate = open ? null : d.date)}>
+                  <button type="button" class="night" aria-expanded={open} data-its-night data-sfx="tick" onclick={() => (openDate = open ? null : d.date)}>
                     <span class="txt"><b>{d.label}</b><small class:late={d.note === 'late'}>{d.text}</small></span>
-                    <span class="nn" aria-hidden="true">{t('its.night.count', { n: d.able.length, total: searched })}</span>
+                    <span class="nn">{t('its.night.count', { n: d.able.length, total: searched })}</span>
                     <span class="chev" aria-hidden="true"></span>
                   </button>
                 {/if}
                 <!-- any stay, a calendar month or not (up to 400 days ahead): out of the draft -->
-                <button type="button" class="x" data-its-date-remove data-sfx="tick" aria-disabled={viewOnly} aria-label={t('its.date.removeLabel', { date: d.label })}
+                <button type="button" class="icon-btn x" data-its-date-remove data-sfx="tick" aria-disabled={viewOnly} aria-label={t('its.date.removeLabel', { date: d.label })}
                   onclick={() => edit((x) => removeDate(x, d.date))}><Icon name="close" size={18} stroke={2.6} /></button>
               </div>
               {#if d.note !== 'booked'}
@@ -444,10 +427,10 @@
         <summary class="row"><span class="prl">{t('its.sec.detail')}<small data-its-sum-detail>{sums?.detail}</small></span>{#if changed.detail}<span class="tag unsaved" data-its-unsaved>{t('its.set.unsaved')}</span>{/if}<span class="chev" aria-hidden="true"></span></summary>
         <div class="fbody">
         <div class="card pad opts" role={viewOnly ? 'group' : undefined} aria-disabled={viewOnly ? 'true' : undefined}>
-          <span class="lbl">{t('its.interval')}</span>
+          <span class="sec-label">{t('its.interval')}</span>
           <Segmented items={intervals} value={String(shown.intervalSec)} label={t('its.interval')} attr="its-interval"
             onpick={(id) => edit((d) => ({ ...d, intervalSec: Number(id) as IntervalSec }))} />
-            <span class="lbl">{t('its.guests')}</span>
+            <span class="sec-label">{t('its.guests')}</span>
           <Segmented items={guests} value={String(shown.guests)} label={t('its.guests')} attr="its-guests" onpick={(id) => edit((d) => ({ ...d, guests: Number(id) }))} />
         </div>
         </div>
@@ -488,28 +471,29 @@
   {/if}
 {/snippet}
 
-<ActionSheet name="its.auto" bind:open={askAuto} title={t('its.auto.title')} note={t('its.auto.note')}
-  groups={[[{ id: 'on', label: t('its.auto.on') }], [{ id: 'cancel', label: t('common.cancel') }]]}
-  onpick={(id) => id === 'on' && setAuto(true)} />
+<!-- the asks: ConfirmSheets (no ✕, キャンセル + the verb; docs/design.md "Forms and confirms") -->
+<ConfirmSheet name="its.auto" bind:open={askAuto} title={t('its.auto.title')} verb={t('its.auto.on')} focusNo onyes={() => ((askAuto = false), setAuto(true))}>
+  <p class="ask"><Phrases text={t('its.auto.note')} /></p>
+</ConfirmSheet>
 
 <!-- ⋯: 開始 (at once; off without a stay) or 停止 (asks first) -->
 <ActionSheet name="its.menu" bind:open={menuOpen} title={t('its.menu.label')} note={viewOnly ? t('bots.viewOnly') : undefined}
   groups={[[paused ? { id: 'start', label: t('its.ctl.start'), off: running || noDates || viewOnly } : { id: 'stop', label: t('its.ctl.stop'), off: running || viewOnly }]]}
   onpick={(id) => (id === 'start' ? void run('start') : void tick().then(() => (askStop = true)))} />
 
-<ActionSheet name="its.stop" bind:open={askStop} title={t('its.stop.ask')} note={t('its.stop.note')}
-  groups={[[{ id: 'stop', label: t('its.stop.yes'), danger: true }], [{ id: 'cancel', label: t('common.cancel') }]]}
-  onpick={(id) => id === 'stop' && void run('stop')} />
+<ConfirmSheet name="its.stop" bind:open={askStop} title={t('its.stop.ask')} verb={t('its.stop.yes')} danger onyes={() => ((askStop = false), void run('stop'))}>
+  <p class="ask"><Phrases text={t('its.stop.note')} /></p>
+</ConfirmSheet>
 
-<ActionSheet name="its.overwrite" bind:open={askOverwrite} title={t('its.overwrite.title')} note={t('its.overwrite.note')}
-  groups={[[{ id: 'yes', label: t('its.overwrite.yes'), danger: true }], [{ id: 'cancel', label: t('common.cancel') }]]}
-  onpick={(id) => id === 'yes' && overwrite()} />
-
+<ConfirmSheet name="its.overwrite" bind:open={askOverwrite} title={t('its.overwrite.title')} verb={t('its.overwrite.yes')} danger onyes={() => ((askOverwrite = false), overwrite())}>
+  <p class="ask"><Phrases text={t('its.overwrite.note')} /></p>
+</ConfirmSheet>
 
 <style>
+  /* a confirm's note under its question */
+  .ask { margin: 0; text-align: center; font-size: var(--fs-s); line-height: var(--lh); color: var(--text-soft); }
   .hint { margin: 0 4px; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); color: var(--text-soft); }
   :global(.bpage) .hint.bad, :global(.bpage) .late, :global(.bpage) b.bad { color: var(--coral-text); }
-  .lbl { font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); margin: 0 4px; }
   /* a notice: yuzu-tinted */
 
   .holds { padding: 0; }
@@ -555,7 +539,6 @@
   }
   .night:focus-visible, .more:focus-visible, .psum:focus-visible, .hsw:focus-visible { border-radius: 8px; }
   .nn { flex: none; font: 700 var(--fs-s)/1 var(--font-num); color: var(--text-soft); font-variant-numeric: tabular-nums; }
-  .night[aria-expanded='true'] .chev { rotate: 225deg; margin-top: 4px; }
   /* a part's swatch in the night's list */
   .seg { display: inline-block; background: var(--ctl-off); box-shadow: inset 0 0 0 1px var(--edge); }
   .seg.check { background: var(--c-leaf); box-shadow: none; }
@@ -568,7 +551,6 @@
   .np-note { margin: 0; color: var(--text-soft); }
   .more { padding: 0; }
 
-
   .presets { display: flex; flex-wrap: wrap; gap: 4px 6px; }
   /* 設定's rows: くわしく's card (an information row: theme.css summary.row), the body inside it */
   .psum { list-style: none; }
@@ -580,9 +562,8 @@
   .op { display: block; }
   .drow { display: flex; align-items: center; gap: 4px; }
   .drow > .night, .drow > .dtxt { flex: 1; min-width: 0; }
-  .x { appearance: none; border: 0; background: none; cursor: pointer; flex: none; width: var(--hit); height: var(--hit); display: grid; place-items: center; color: var(--text-soft); margin-right: -10px; }
-  .x:focus-visible { border-radius: 8px; }
-  /* (the chevrons: theme.css, the bots' sheet) */
+  .x { margin-right: -10px; }
+  /* (the chevrons: theme.css .chev) */
   .hbody { display: grid; gap: 14px; }
   .fresh-banner { display: flex; align-items: center; gap: 8px; background: var(--ok-bg); }
   .fresh-banner .btn { flex: none; margin: 0; }
@@ -606,7 +587,7 @@
   :global(.bpage) .hsw small.fresh { color: var(--leaf-text); }
 
   .opts { display: grid; gap: 8px; }
-  .opts .lbl { margin: 0; }
+  .opts .sec-label { margin: 0; }
 
   /* (the switches: theme.css .sw, .sw.s the rows' smaller one) */
 

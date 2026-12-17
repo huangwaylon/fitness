@@ -6,18 +6,20 @@
 //   world.attach(relay, me)      the relay in use (the phone's one socket, or the demo's tabs), and who I am
 //   world.share(intent)          a change of mine: folded, kept, sent; returns what folding it did
 //   world.on(fn)                 the partner's changes (`live`: it just happened: play it)
-//   world.tell(i) / world.hear(fn)   presence only (a line's step, `fish`): sent now, kept nowhere; the others', live;
+//   world.tell(i) / world.hear(fn)   presence only (a line's step, `fish`; a snowball, `snow`): sent now, kept nowhere; the others', live;
 //                                and the music stages (`music`: the room's records, mine too; sound/stage.svelte.ts)
 //   world.onAck(fn)              each numbered intent of mine the room answered (a music stage's clamp)
 //   world.onHere(fn)             who else is here now, and each change
 //   world.onRejoin(fn)           someone here said hello again (their page has nothing of mine: tell it again)
 //   world.day                    today's WorldDay (reactive through `world.rev`)
 import { emptyDay, apply, applyRow, rowOf, type Applied, type Claim, type DayEvent, type DayRow, type WorldDay } from '#lib/sync/world-day.ts';
-import { claimOf, tokyoDayNum, type Intent, type Relayed, type Who } from '#lib/contract/live-protocol.ts';
+import { partnerOf, type Who } from '#lib/types.ts';
+import { claimOf, tokyoDayNum, type Intent, type Relayed } from '#lib/contract/live-protocol.ts';
 import type { Live } from '#lib/sync/live.ts';
 import { DEMO, LIVE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { dayKey, now } from '#lib/time/clock.ts';
 import { caught } from '#lib/quiet.ts';
+import { where } from './where.svelte.ts';
 
 /** A partner's change this recent is played as it happens (their villager walks over and does it); older (a
  *  replay when this phone opens) it only changes the island. */
@@ -34,7 +36,7 @@ interface WorldNews {
 }
 
 type Shared = Extract<Intent, { kind: DayEvent['kind'] }>;
-const KINDS = new Set<string>(['catch', 'pick', 'put', 'shake', 'world', 'walk', 'act']);
+const KINDS = new Set<string>(['catch', 'pick', 'put', 'shake', 'world', 'walk', 'act', 'roll']);
 const isDayEvent = (m: Relayed): m is Relayed & DayEvent => KINDS.has(m.kind);
 
 /** A sheet's island row (model/state.ts islandDays). */
@@ -134,7 +136,7 @@ class SharedWorld {
     this.#demo = demo;
     if (relay) {
       const off = [
-        relay.on((m) => this.#heard(m)), relay.onStatus((st) => this.#here(st.connected ? (st.here ?? []) : [])), relay.onAck?.((i, ok, t) => this.#acked(i, ok, t)) ?? (() => {}),
+        relay.on((m) => this.#heard(m)), relay.onStatus((st) => this.#here(st.connected ? (st.here ?? []) : [])), relay.onAck?.(([i, ok, t]) => this.#acked(i, ok, t)) ?? (() => {}),
         relay.onRejoin?.((w) => this.#rejoinSubs.forEach((f) => f(w))) ?? (() => {})
       ];
       this.#off = () => off.forEach((f) => f());
@@ -156,7 +158,7 @@ class SharedWorld {
   }
   /** A presence-only intent of mine (a line's step): to whoever is here now, kept nowhere; a music stage's record (the
    *  room keeps it). */
-  tell(i: Extract<Intent, { kind: 'fish' | 'music' }>): boolean {
+  tell(i: Extract<Intent, { kind: 'fish' | 'music' | 'snow' }>): boolean {
     return this.#relay?.send(i) ?? false;
   }
   /** The others' presence-only intents (a line's step), live, and each line already out at once; the music stages'
@@ -323,7 +325,10 @@ class SharedWorld {
   /** My own wishes heard back from the relay this session, by morning (see #heard). */
   #ownWishes: Record<string, number> = {};
   #heard(m: Relayed): void {
-    if (m.kind === 'fish' || m.kind === 'music') {
+    // where the others are inside: heard here, from the boot (the room says it right after the welcome, before the
+    // island's screen listens: sync probe 5.9)
+    if (m.kind === 'tent') return void (m.who !== this.#me && where.heard(m));
+    if (m.kind === 'fish' || m.kind === 'music' || m.kind === 'snow') {
       if (m.kind === 'fish' && m.who !== this.#me) {
         if (m.ph === 'off' || m.ph === 'reel') this.#lines.delete(m.who);
         else this.#lines.set(m.who, m);
@@ -397,7 +402,7 @@ class SharedWorld {
     if (!me || !k) return;
     const d = this.#today(), mine = d.claims[k];
     if (!mine || mine.who !== me) return; // its winner heard already (the race's `beat`)
-    const who: Who = me === 'A' ? 'B' : 'A';
+    const who = partnerOf(me);
     const { v: _v, c: _c, ...rest } = i as Intent & { v?: number; c?: number };
     const e = { ...rest, who, t: mine.t } as DayEvent;
     apply(d, e, me);
@@ -500,7 +505,8 @@ function rowLacks(rec: DayRow | undefined, mine: DayRow): boolean {
     mine.puts.some((p) => !puts.has(p[0])) ||
     mine.shakes.some((s) => !shakes.has(`${s[0]}|${s[2]}`)) ||
     mine.watered.some((x) => !watered.has(x)) ||
-    Object.entries(mine.wishes).some(([day, n]) => (rec?.wishes[day] ?? 0) < n)
+    Object.entries(mine.wishes).some(([day, n]) => (rec?.wishes[day] ?? 0) < n) ||
+    (mine.snow ?? []).some((b) => !rec?.snow?.some((r) => r[0] === b[0] && r[4] >= b[4]))
   );
 }
 

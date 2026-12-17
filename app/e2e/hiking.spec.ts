@@ -11,8 +11,8 @@
 // the track: 2026-11-07); the cone and the N disc (the compass never turns the map); the reference layer and its credit.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Browser, type Locator, type Page, type Route } from './fixtures.ts';
-import { BASE, islandUp } from './island.ts';
+import { PINNED_DATE, expect, howOf, test, type Browser, type How, type Locator, type Page, type Route } from './fixtures.ts';
+import { BASE, islandUp, loaded3d } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { drawn } from './trips.ts';
 import { newIsland } from './liveRoom.ts';
@@ -25,8 +25,11 @@ test.use({ viewport: { width: 393, height: 852 } });
 const TRACK = toTrack(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking', 'tiny.gpx'), 'utf8'));
 const sheet = (p: Page) => p.locator('dialog[open] [data-hiking]');
 const cards = (p: Page) => sheet(p).locator('[data-trail]');
+/** A region chip's own count (すべて · 日本 · ワシントン州): the list is held to it, never to a number of trails (the guide
+ *  grows: docs/ops/testing.md "Writing a stable spec"). */
+const regionN = async (p: Page, r: 'all' | 'jp' | 'us') => Number(await sheet(p).locator(`[data-trail-list] [data-region="${r}"] .n`).textContent());
 
-async function openTrails(page: Page, draw = false, net: unknown = null, date = '2026-11-04T12:00') {
+async function openTrails(page: Page, draw = false, net: unknown = null, date = PINNED_DATE) {
   if (!draw) await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await page.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: TRACK }));
   // a Japan trail's reference trails (lib/hiking/net.ts): none unless a test gives the fixture
@@ -35,12 +38,18 @@ async function openTrails(page: Page, draw = false, net: unknown = null, date = 
   // (the island up first, as after any goto: drawn, the menu unfolded while the island was still mounting never had
   // its pills in place)
   await islandUp(page);
+  // (drawn, its models and its flourishes' warm-up too: island.ts loaded3d; inside that stall on a loaded machine the
+  // sheet's tap came to nothing within the wait, the render tier at mbp3's load 30, 12-10)
+  if (draw) await loaded3d(page);
   await fromMenu(page, 'hiking');
-  await expect(cards(page)).toHaveCount(14);
+  const all = await regionN(page, 'all');
+  expect(all).toBeGreaterThan(1);
+  await expect(cards(page)).toHaveCount(all);
+  return all;
 }
 
 test('the list: 予定 (a photo card), 行きたい and 歩いた (rows); the region and level chips, the sort sheet; a row opens its trail, ‹ back, ✕ closes', async ({ page }) => {
-  await openTrails(page);
+  const all = await openTrails(page);
   const list = sheet(page).locator('[data-trail-list]');
   const order = () => cards(page).evaluateAll((xs) => xs.map((x) => x.getAttribute('data-trail')));
   await expect(list.locator('.ttl')).toHaveText('梅ちゃんのトレイル');
@@ -55,21 +64,27 @@ test('the list: 予定 (a photo card), 行きたい and 歩いた (rows); the re
   await expect(sheet(page).locator('[data-trail="akagi-kurobi"] .sub')).toHaveText('2026年11月7日（土）');
 
   await list.locator('[data-region="jp"]').click();
-  await expect(cards(page)).toHaveCount(6);
+  const jp = await regionN(page, 'jp');
+  expect(jp).toBeLessThan(all);
+  await expect(cards(page)).toHaveCount(jp);
   await list.locator('[data-filter="hard"]').click();
   await expect(list.locator('[data-filter="hard"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(cards(page)).toHaveCount(1); // 富士山
-  await list.locator('[data-filter="moderate"]').click(); // any of the levels
-  await expect(cards(page)).toHaveCount(6);
+  await list.locator('[data-filter="moderate"]').click(); // any of the levels: more than 上級's one, still 日本's
+  await expect.poll(() => cards(page).count()).toBeGreaterThan(1);
+  expect(await cards(page).count()).toBeLessThanOrEqual(jp);
   await list.locator('[data-region="us"]').click();
   await list.locator('[data-filter="moderate"]').click();
   await list.locator('[data-filter="veryhard"]').click();
-  await expect(cards(page)).toHaveCount(4);
+  // ワシントン州's 上級 and 最上級: some of its trails, not all
+  const us = await regionN(page, 'us');
+  await expect.poll(() => cards(page).count()).toBeLessThan(us);
+  expect(await cards(page).count()).toBeGreaterThan(0);
   // すべて clears the region and the levels
   await expect(list.locator('[data-region="all"]')).toHaveAttribute('aria-pressed', 'false');
   await list.locator('[data-region="all"]').click();
   await expect(list.locator('[data-region="all"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(cards(page)).toHaveCount(14);
+  await expect(cards(page)).toHaveCount(all);
 
   await list.locator('[data-sort]').click();
   await page.locator('dialog[open] [data-sort-dist]').click();
@@ -142,7 +157,7 @@ test('a trail: the peek shows the whole chart; the scrub moves the map\'s dot an
   await expect(map).toHaveAttribute('data-scrub', '');
   await expect(view.locator('[data-scrub-dot]')).toHaveCount(0);
 
-  // the grip: up to 90 %, the sections in reach; Esc folds it; Esc again closes the sheet
+  // the grip: up to 90 %, the sections in reach; Esc folds it; Esc again is ‹ (the list), then closes the sheet
   await view.locator('[data-sheet-grip]').click();
   await expect(view).toHaveAttribute('data-sheet', 'full');
   await expect(view.locator('[data-hike-start]')).toBeInViewport();
@@ -151,10 +166,74 @@ test('a trail: the peek shows the whole chart; the scrub moves the map\'s dot an
   await page.keyboard.press('Escape');
   await expect(view).toHaveAttribute('data-sheet', 'peek');
   await page.keyboard.press('Escape');
+  await expect(sheet(page).locator('[data-trail="lake-22"]')).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
 
-test('the chart from the keyboard and VoiceOver: a slider; ← → step along, its value the readout’s words; End, Home; Esc lets go', async ({ page }) => {
+// The sheet's two tabs (docs/hiking.md "Screens"): リスト and 地図, the overview map (its stub here: a button a pin).
+// How each trail is reached from Tokyo (lib/hiking/access.ts) on its row and its pin's card, softer with a ? till checked.
+test('the tabs: リスト · 地図; every trail a pin, its card (the access from Tokyo) opens the trail (東京から in its sheet); ‹ back on 地図; Esc, ✕ and empty map close the card', async ({ page }, info) => {
+  const how = howOf(info.project.name);
+  const all = await openTrails(page);
+  const lake = sheet(page).locator('[data-trail="lake-22"]');
+  await expect(lake.locator('[data-access]')).toHaveAttribute('data-access', 'flight car');
+  await expect(lake.locator('[data-access]')).toHaveAttribute('data-confirmed', '0');
+  await expect(lake.locator('[data-access]')).toHaveAttribute('aria-label', '東京から: 飛行機・車（未確認）');
+  await expect(sheet(page).locator('[data-trail="ono-yama"] .atag [data-access]')).toHaveAttribute('data-access', 'train');
+  await expect(sheet(page).locator('[data-hike-tab="list"]')).toHaveAttribute('aria-current', 'page');
+  await shot(page, 'shot-trails-list');
+
+  await sheet(page).locator('[data-hike-tab="map"]')[how]();
+  const map = sheet(page).locator('[data-trails-map]');
+  await expect(map).toBeVisible();
+  await expect(sheet(page).locator('[data-trail-list]')).toBeHidden();
+  await expect(map.locator('[data-mode]')).toHaveAttribute('data-mode', 'stub');
+  await expect(map.locator('[data-trail-pin]')).toHaveCount(all);
+  await expect(map.locator('[data-at="jp"]')).toHaveCount(1);
+  await expect(map.locator('[data-frame="jp"][aria-pressed="true"]')).toBeVisible();
+
+  await map.locator('[data-trail-pin="kinpu-odarumi"]')[how]();
+  const card = map.locator('[data-trail-float="kinpu-odarumi"]');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.nm')).toHaveText('金峰山（大弛峠）');
+  await expect(card.locator('[data-access]')).toHaveAttribute('data-access', 'train bus');
+  await expect(card.locator('[data-access] .t')).toHaveText('約3時間30分');
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('dialog[open] [data-hiking]')).toBeVisible();
+  await map.locator('[data-trail-pin="kinpu-odarumi"]')[how]();
+  await card.locator('.nav.close')[how]();
+  await expect(card).toHaveCount(0);
+  await map.locator('[data-trail-pin="kinpu-odarumi"]')[how]();
+  await map.locator('[data-map-stub]')[how]({ position: { x: 20, y: 240 } });
+  await expect(card).toHaveCount(0);
+  // (the switch: アメリカ pressed on its tap, a card closed by it)
+  await map.locator('[data-trail-pin="kinpu-odarumi"]')[how]();
+  await map.locator('[data-frame="us"]')[how]();
+  await expect(map.locator('[data-at="us"]')).toHaveCount(1);
+  await expect(card).toHaveCount(0);
+
+  await map.locator('[data-trail-pin="snow-lake"]')[how]();
+  await map.locator('[data-trail-float="snow-lake"] [data-trail-open]')[how]();
+  const view = sheet(page).locator('[data-trail-view="snow-lake"]');
+  await expect(view).toBeVisible();
+  await expect(sheet(page).locator('[data-hike-tab]')).toHaveCount(2);
+  // 東京から in the trail's sheet: the same badges (unchecked: the ?), the route, the catches
+  const acc = view.locator('[data-access-card="snow-lake"]');
+  await expect(acc.locator('[data-access]')).toHaveAttribute('data-confirmed', '0');
+  await expect(acc.locator('[data-access] .q')).toHaveText('未確認');
+  await expect(acc.locator('p')).toHaveText(['東京→シアトル（SEA）へ飛行機、そこから車で約1時間（I-90でアルペンタルへ）', 'ノースウエスト・フォレストパスが必要。週末は駐車場が早く埋まります。']);
+  await expect(sheet(page).locator('.tabs')).toBeHidden();
+  await view.locator('.nav.back')[how]();
+  await expect(map).toBeVisible();
+  await expect(sheet(page).locator('[data-hike-tab="map"]')).toHaveAttribute('aria-current', 'page');
+  await sheet(page).locator('[data-hike-tab="list"]')[how]();
+  await expect(sheet(page).locator('[data-trail-list]')).toBeVisible();
+  await expect(map).toBeHidden();
+});
+
+test('the chart from the keyboard: a slider; ← → step along, its value the readout’s words; End, Home; Esc lets go', async ({ page }) => {
   await openTrails(page);
   await sheet(page).locator('[data-trail="lake-22"]').click();
   const view = sheet(page).locator('[data-trail-view="lake-22"]');
@@ -190,7 +269,7 @@ test("Kinpu's plan: the date, the timeline (a stay's badge, a leg's minutes), it
   await expect(view).toBeVisible();
   const plan = view.locator('[data-plan]');
   await expect(plan.locator('.date')).toHaveText('2026年6月27日（土）');
-  await expect(plan.locator('.head .lbl')).toHaveText('山行日'); // gone by on Nov 4: not 山行予定
+  await expect(plan.locator('.head .sec-label')).toHaveText('山行日'); // gone by on Nov 4: not 山行予定
   await expect(plan.locator('[data-plan-actual]')).toHaveCount(0); // (gone by, but no record of its hike: Trail.walked)
   await expect(plan.locator('[data-stop]')).toHaveCount(11);
   await expect(plan.locator('[data-stop]').nth(5)).toContainText('金峰山（甲州御岳山）');
@@ -222,7 +301,7 @@ test("a trail walked on YAMAP: its Commons photo on the card, the record's rows 
 });
 
 test("Akigawa's YAMAP plan, tapped from the list: its Commons photo, the plan's figures, a coming hike's timeline (the hour's rest), its private values locked, the plan's credits", async ({ page }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await openTrails(page);
   const card = sheet(page).locator('[data-trail="akigawa-shiroyama"]');
   await expect(card.locator('img')).toHaveAttribute('src', /hiking\/bands\/akigawa-shiroyama\.webp$/);
@@ -235,7 +314,7 @@ test("Akigawa's YAMAP plan, tapped from the list: its Commons photo, the plan's 
   await expect(view.locator('.pk-title')).toHaveText('秋川渓谷（戸倉城山・瀬音の湯）');
   const plan = view.locator('[data-plan]');
   await expect(plan.locator('.date')).toHaveText('2026年11月21日（土）');
-  await expect(plan.locator('.head .lbl')).toHaveText('山行予定'); // to come on Nov 4
+  await expect(plan.locator('.head .sec-label')).toHaveText('山行予定'); // to come on Nov 4
   await expect(plan.locator('[data-plan-actual]')).toHaveCount(0);
   await expect(plan.locator('[data-stop]')).toHaveCount(11);
   await expect(plan.locator('[data-stop]').nth(1)).toContainText('城山（戸倉城山）');
@@ -254,7 +333,7 @@ test("Akigawa's YAMAP plan, tapped from the list: its Commons photo, the plan's 
 });
 
 test("Ōno's YAMAP plan, tapped from the list: its Commons photo, the plan's figures, the timeline (the summit's hour), its private values locked, the plan's credits", async ({ page }, info) => {
-  const how = info.project.name.startsWith('webkit') ? 'tap' : 'click';
+  const how = howOf(info.project.name);
   await openTrails(page);
   const card = sheet(page).locator('[data-trail="ono-yama"]');
   await expect(card.locator('img')).toHaveAttribute('src', /hiking\/bands\/ono-yama\.webp$/);
@@ -267,7 +346,7 @@ test("Ōno's YAMAP plan, tapped from the list: its Commons photo, the plan's fig
   await expect(view.locator('.pk-title')).toHaveText('大野山（谷峨駅〜山北駅）');
   const plan = view.locator('[data-plan]');
   await expect(plan.locator('.date')).toHaveText('2026年11月23日（月）');
-  await expect(plan.locator('.head .lbl')).toHaveText('山行予定');
+  await expect(plan.locator('.head .sec-label')).toHaveText('山行予定');
   await expect(plan.locator('[data-plan-actual]')).toHaveCount(0);
   await expect(plan.locator('[data-stop]')).toHaveCount(8);
   await expect(plan.locator('[data-stop]').first()).toContainText('谷峨駅バス停');
@@ -293,7 +372,7 @@ test('a plan gone by with no record of its hike (Ōno the day after): 山行日,
   await sheet(page).locator('.nav.close:visible').click();
   await page.evaluate(() => (window as unknown as { __hiking: { openTrail(s: string): void } }).__hiking.openTrail('ono-yama'));
   const plan = sheet(page).locator('[data-trail-view="ono-yama"] [data-plan]');
-  await expect(plan.locator('.head .lbl')).toHaveText('山行日');
+  await expect(plan.locator('.head .sec-label')).toHaveText('山行日');
   await expect(plan.locator('[data-plan-actual]')).toHaveCount(0);
 });
 
@@ -536,15 +615,58 @@ test('drawn, offline before the map ever drew: a note, no failed panel; back onl
   await expect(credit).toBeVisible();
 });
 
+type TrailsMapHook = { __trailsMap?: { state(): { mode: string; at: string | null; sel: string | null; pins?: number; ring?: number; xy?: Record<string, [number, number]>; settled?: boolean; attrib?: string; labels?: string } } };
+const trailsMap = (page: Page) => page.evaluate(() => (window as unknown as TrailsMapHook).__trailsMap?.state() ?? null);
+/** (shots.ts shot waits on every image in the sheet: the hidden list's lazy ones, never loaded, never decode) */
+const mapShot = async (page: Page, name: string) => void (process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })));
+
+// The overview map drawn (OpenFreeMap from the fixtures: e2e/mapTiles.ts): opened on Japan's six, アメリカ's tap frames
+// Washington's eight; a pin's tap its card (the pin ringed), the card's tap the trail.
+test('drawn: the trails map opens on Japan, its labels follow 設定’s English, アメリカ frames Washington, a pin tapped shows its card and opens the trail', { tag: '@render' }, async ({ page }, info) => {
+  const how = howOf(info.project.name);
+  await page.addInitScript(() => localStorage.setItem('e2e.render', 'map'));
+  await openTrails(page, true);
+  await sheet(page).locator('[data-hike-tab="map"]')[how]();
+  const map = sheet(page).locator('[data-trails-map]');
+  await expect(map.locator('[data-mode]')).toHaveAttribute('data-mode', 'ready', { timeout: 30_000 });
+  await expect.poll(async () => (await trailsMap(page))?.pins, { timeout: 15_000 }).toBe(6);
+  await expect.poll(async () => (await trailsMap(page))?.settled, { timeout: 15_000 }).toBe(true);
+  expect((await trailsMap(page))?.attrib).toContain('OpenStreetMap');
+  await mapShot(page, 'shot-trails-map');
+  // 設定's English while the map stays mounted (the sheet's keep): the basemap's labels follow, no reload
+  await page.keyboard.press('Escape');
+  await fromMenu(page, 'settings');
+  await page.locator('dialog[open] select[data-pick="lang"]').selectOption('en');
+  await page.locator('dialog[open] .titlebar .close').click();
+  await fromMenu(page, 'hiking');
+  await expect(map).toBeVisible();
+  await expect.poll(async () => (await trailsMap(page))?.labels).toBe('en');
+
+  await map.locator('[data-frame="us"]')[how]();
+  await expect.poll(async () => ((s) => s && [s.at, s.pins])(await trailsMap(page)), { timeout: 15_000 }).toEqual(['us', 8]);
+  await expect(map.locator('[data-frame="us"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await trailsMap(page))?.settled, { timeout: 15_000 }).toBe(true);
+
+  const box = (await map.locator('.gl').boundingBox())!;
+  const [x, y] = (await trailsMap(page))!.xy!['enchantments'];
+  if (how === 'tap') await page.touchscreen.tap(box.x + x, box.y + y);
+  else await page.mouse.click(box.x + x, box.y + y);
+  const card = map.locator('[data-trail-float="enchantments"]');
+  await expect(card).toBeVisible();
+  await expect.poll(async () => (await trailsMap(page))?.ring).toBe(1);
+  await mapShot(page, 'shot-trails-map-card');
+  await card.locator('[data-trail-open]')[how]();
+  await expect(sheet(page).locator('[data-trail-view="enchantments"]')).toBeVisible();
+});
+
 // ── the in-hike map (docs/hiking.md "In-hike map") ──
 
 const NET = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking', 'tiny-net.json'), 'utf8')) as { trk: string };
-type Tap = 'tap' | 'click';
-const howOf = (name: string): Tap => (name.startsWith('webkit') ? 'tap' : 'click');
 
 /** The phone's compass, faked: requestPermission answers granted (counted), `__heading(h, acc)` sends a reading as iOS
  *  does (webkitCompassHeading, magnetic); the wake lock a stand-in whose `__wl` the test can let go; watchPosition's
- *  options kept (`__geoOpts`); `__skew(ms)` moves the page's clock on (the hike's timing, never waited for). */
+ *  options kept (`__geoOpts`), the last fix it gave (`__fix`: [lat, lon], once the page has taken it); `__skew(ms)`
+ *  moves the page's clock on (the hike's timing, never waited for). */
 async function fakePhone(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>;
@@ -565,7 +687,7 @@ async function fakePhone(page: Page) {
     });
     const geo = navigator.geolocation, watch = geo.watchPosition.bind(geo);
     w.__geoOpts = [];
-    geo.watchPosition = (ok, err, o) => ((w.__geoOpts as unknown[]).push(o), watch(ok, err, o));
+    geo.watchPosition = (ok, err, o) => ((w.__geoOpts as unknown[]).push(o), watch((p) => (ok(p), (w.__fix = [p.coords.latitude, p.coords.longitude])), err, o));
     let skew = 0;
     const now = Date.now.bind(Date);
     Date.now = () => now() + skew;
@@ -583,10 +705,16 @@ async function openKinpu(page: Page, net: unknown = NET, draw = false) {
 }
 const at = (page: Page, lat: number, lon: number, accuracy = 8) => page.context().setGeolocation({ latitude: lat, longitude: lon, accuracy });
 const skew = (page: Page, ms: number) => page.evaluate((m) => (window as unknown as { __skew(n: number): void }).__skew(m), ms);
+/** at(), and the page has taken that fix (fakePhone's `__fix`): the browser tells the page a moment after
+ *  setGeolocation, so a skew right after it can come first and the fix take the later clock. */
+const fixAt = async (page: Page, lat: number, lon: number) => {
+  await at(page, lat, lon);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fix?: number[] }).__fix)).toEqual([lat, lon]);
+};
 
 /** 歩きはじめる: a row under the chart, below the peek's fold (tracking is occasional): the sheet opened to it, then
  *  tapped (the sheet folds back to the peek, the strip). */
-async function startHike(view: ReturnType<typeof sheet>, how: Tap) {
+async function startHike(view: ReturnType<typeof sheet>, how: How) {
   const start = view.locator('[data-hike-start]');
   await expect(view).toHaveAttribute('data-sheet', 'peek');
   await expect(start).not.toBeInViewport();
@@ -735,10 +863,11 @@ test('hike mode: 歩きはじめる (a row under the chart, the sheet opened to 
   await expect.poll(async () => Number(await map.getAttribute('data-walked'))).toBeGreaterThan(400);
   await expect(strip.locator('dd').first()).toHaveText(/^0\.[45]km$/);
 
-  // 100 m west: 3 fixes over 20 s (the clock moved on), then the banner and the line
+  // 100 m west: 3 fixes over 20 s (the clock moved on, each fix in first: one in after the skew is 10 s nearer the next,
+  // three over 10 s, no banner: the gate's 12-15), then the banner and the line
   for (const [i, lat] of [35.002, 35.0021, 35.0022].entries()) {
     if (i) await skew(page, 10_000);
-    await at(page, lat, 138.9989);
+    await fixAt(page, lat, 138.9989);
     if (i < 2) await expect(view.locator('[data-off-route]')).toHaveCount(0);
   }
   await expect(view.locator('[data-off-route]')).toHaveText(/^ルートから(90|100|110)m外れています$/);
@@ -808,7 +937,7 @@ test('a screen lock mid-hike: the dot greyed till a fresh fix; the app killed an
   // killed (a reload), the trail opened again: in hike mode at once, from where it was; the record holds no position
   await shown(page, false);
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('island.hikeNow') ?? 'null'));
-  expect(Object.keys(kept).sort()).toEqual(['d', 'dir', 's', 'slug', 't']);
+  expect(Object.keys(kept).sort()).toEqual(['d', 'dir', 'r', 's', 'slug', 't']);
   await page.reload();
   await islandUp(page);
   await fromMenu(page, 'hiking');
@@ -877,7 +1006,7 @@ test('the hike’s notification (Home Screen app): asked by 歩きはじめる�
   await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { k: 'open', to: 'hike', trail: 'kinpu-odarumi' } })));
   await expect(sheet(page).locator('[data-trail-view="kinpu-odarumi"] [data-hike-strip]')).toBeVisible();
   // the tap that opens the app (swiped away): ?open=hike&trail=…, read once; the notification kept, never a second
-  await page.goto(`${BASE}/?demo&date=2026-11-04T12:00&open=hike&trail=kinpu-odarumi`);
+  await page.goto(`${BASE}/?demo&date=${PINNED_DATE}&open=hike&trail=kinpu-odarumi`);
   await expect(sheet(page).locator('[data-trail-view="kinpu-odarumi"] [data-hike-strip]')).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.search)).not.toContain('open=');
   expect((await notes(page)).length).toBe(1);
@@ -931,11 +1060,8 @@ test("OSM's other trails: drawn with the line key, toggled in the layers panel; 
   await startHike(view, how);
   const card = view.locator('[data-top-slot="fork"]');
   await expect(card.locator('[data-junction]')).toHaveText(/^分岐まで\d0m · ルートは地図の太線$/);
-  await expect(card.locator('[data-junction-names]')).toHaveText('このルート：東峰 / 左：沢コース / 東山荘');
-  await expect(card.locator('[data-junction-names] .take')).toHaveText('このルート：東峰');
-  // (read aloud at 50 m steps: the screen's 10 m figure hidden from it)
-  await expect(card.locator('[data-junction]')).toHaveAttribute('aria-hidden', 'true');
-  await expect(card.locator('.sr-only').first()).toHaveText(/^分岐まで(50|100|150)m · ルートは地図の太線$/);
+  await expect(card.locator('[data-junction-names]')).toHaveText('東峰 / 左：沢コース / 東山荘');
+  await expect(card.locator('[data-junction-names] .take')).toHaveText('東峰');
   await expect(map).toHaveAttribute('data-hl', '1');
   // the reference layer off: no card (the panel shut as the sheet rose to 歩きはじめる)
   await view.locator('[data-map-layers]')[how]();
@@ -1008,8 +1134,8 @@ test('drawn: the N disc only after a two-finger turn, back to north on a tap; th
 
 /** A paired phone on `island` (the live app over the test's own relay: e2e/liveRoom.ts) at Ōno's trail, every track the
  *  fixture's, the location granted (none set yet). */
-async function startPhone(browser: Browser, island: ReturnType<typeof newIsland>, who: 'A' | 'B' | 'G', how: Tap) {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: how === 'tap' });
+async function startPhone(browser: Browser, island: ReturnType<typeof newIsland>, who: 'A' | 'B' | 'G', how: How) {
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: how === 'tap' });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.pair(context, who);
   await context.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: TRACK }));

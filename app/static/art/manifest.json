@@ -1,5 +1,5 @@
 {
-  "version": 64,
+  "version": 65,
   "files": {
     "bridges/stone-front": {
       "path": "bridges/stone-front.webp",
@@ -1969,6 +1969,12 @@
       "h": 96,
       "source": "nh:Layout_FtrIcon_FtrFossilFirstMammal"
     },
+    "finds/large-snowflake": {
+      "path": "finds/large-snowflake.webp",
+      "w": 96,
+      "h": 96,
+      "source": "nh:Layout_MenuIcon_SnowCrystalLarge"
+    },
     "finds/large-star-fragment": {
       "path": "finds/large-star-fragment.webp",
       "w": 96,
@@ -2676,12 +2682,6 @@
       "w": 128,
       "h": 128,
       "source": "https://nookipedia.com/wiki/File:99k_Bells_NH_Inv_Icon.png"
-    },
-    "money/leaf": {
-      "path": "money/leaf.webp",
-      "w": 128,
-      "h": 128,
-      "source": "https://nookipedia.com/wiki/File:Leaf_NH_Icon.png"
     },
     "presents/diy-recipe": {
       "path": "presents/diy-recipe.webp",

@@ -85,7 +85,9 @@ export const FLOW_NAMES = Object.keys(FLOWS) as FlowName[];
 /** A flow's length (ms), its steps' holds and moves. */
 export const flowMs = (f: FlowName): number => FLOWS[f].reduce((a, st) => a + st.hold + st.move, 0);
 /** All four, one after another (each starts and ends standing at the mat's middle, facing its front). */
-export const YOGA_MS = FLOW_NAMES.reduce((a, f) => a + flowMs(f), 0);
+/** Each flow's length, made once (flowAt asks per yogi per frame). */
+const FLOW_MS = Object.fromEntries(FLOW_NAMES.map((f) => [f, flowMs(f)])) as Record<FlowName, number>;
+export const YOGA_MS = FLOW_NAMES.reduce((a, f) => a + FLOW_MS[f], 0);
 
 /** Which flow is on at `t` (the loop's clock, ms) for a yogi of `seed`, and how far into it (ms): the four in turn, each
  *  round of them starting one further on, and each yogi starting from its own (two on two mats rarely do the same). */
@@ -94,7 +96,7 @@ export function flowAt(t: number, seed = 0): { flow: FlowName; u: number; round:
   let u = t - round * YOGA_MS;
   const first = (((Math.floor(Math.abs(seed) * 10) + round) % 4) + 4) % 4;
   for (let i = 0; i < 4; i++) {
-    const flow = FLOW_NAMES[(first + i) % 4], ms = flowMs(flow);
+    const flow = FLOW_NAMES[(first + i) % 4], ms = FLOW_MS[flow];
     if (u < ms || i === 3) return { flow, u: Math.min(u, ms), round };
     u -= ms;
   }

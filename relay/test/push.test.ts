@@ -12,11 +12,8 @@ import { fireAt } from '../../app/src/lib/contract/todoDue.ts';
 import { memSql } from './sqlite.ts';
 import { fakePushService, phoneKeys, vapidPair, type Phone } from '../../its/worker/test/pushKit.ts';
 import type { Vapid } from '../../its/worker/src/webpush.ts';
+import { KEY_A, KEY_C, keyOf, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
-const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
 type W = 'A' | 'B' | 'G';
 const tokyo = (s: string) => Date.parse(`${s}+09:00`);
 const T0 = tokyo('2026-11-24T08:00');
@@ -57,14 +54,14 @@ describe('the pusher', () => {
 
   const make = (v: Vapid | null = vapid) => new Pusher({
     sql: db.sql, now: () => now, vapid: v, deps: () => ({ hosts: ['web.push.apple.com'], fetch: svc.fetch }),
-    todos: () => store.todoItems(), log: (l, d) => lines.push([l, d])
+    todos: () => store.books.todoItems(), log: (l, d) => lines.push([l, d])
   });
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     now = T0;
     vi.setSystemTime(now);
     db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+    store = storeOf(db, () => now);
     vapid = await vapidPair();
     lines = [];
     phones = [];
@@ -236,6 +233,27 @@ describe('the pusher', () => {
     await tick(fireAt('2026-11-24T12:00', 'at')!);
     expect(lines.at(-1)).toEqual([3, expect.objectContaining({ op: 'send', code: 'config', status: 403, reason: 'BadJwtToken' })]);
     expect(pusher.next()).toBeNull();
+  });
+
+  it('a push service that never answers: the send has a deadline; timed out, it is a `retry` 30 s later, the alarm never held', async () => {
+    await phone('B');
+    item({ due: '2026-11-24T10:00', rem: 'at', to: ['B'] });
+    const f = fireAt('2026-11-24T10:00', 'at')!;
+    const signals: (AbortSignal | null)[] = [];
+    const deadline = vi.spyOn(AbortSignal, 'timeout');
+    const real = svc.fetch;
+    svc.fetch = async (req: Request) => {
+      signals.push(req.signal);
+      throw new DOMException('The operation timed out.', 'TimeoutError');
+    };
+    expect(await tick(f)).toEqual({ sent: 0, failed: 1 });
+    expect(signals).toHaveLength(1);
+    expect(deadline).toHaveBeenCalledWith(10_000); // (a deadline of its own on the send)
+    deadline.mockRestore();
+    expect(lines.at(-1)?.[1]).toMatchObject({ op: 'retry', reason: 'TimeoutError' });
+    expect(pusher.next()).toBe(f + 30_000);
+    svc.fetch = real;
+    expect(await tick(f + 30_000)).toEqual({ sent: 1, failed: 0 });
   });
 
   it('push off: nothing scheduled', async () => {

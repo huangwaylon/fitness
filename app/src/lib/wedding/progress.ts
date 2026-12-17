@@ -1,11 +1,6 @@
-// Progress on the wedding board, ported from the old board's `src/lib/progress.js` (~/Documents/other/wedding), its
-// rules unchanged: the only file that decides what a percentage means.
-//   - A task's percent: done → 100 %, else its live subtasks' share ticked, else 0 (an unfinished task is 0 % whatever
-//     the date says; nothing advances a percentage but a tick).
-//   - The board's percent: the mean over the live top-level tasks, each counting equally (decomposing one task more
-//     finely never changes what the rest are worth). No pace verdict: what the calendar asked for is the overdue count.
-//   - Subtasks: one level, enforced on the read; a row that can't be placed under a live top-level task is promoted,
-//     never hidden.
+// Progress on the wedding board (docs/wedding.md "The sheet"), the only file that decides what a percentage means: a
+// task is 100 % done, else its live subtasks' share ticked, else 0 (only a tick advances one, never the date); the
+// board's is the mean over the live top-level tasks, each counting equally. Subtasks: one level, enforced on the read.
 import type { WedTask } from '#lib/contract/wedding.ts';
 import { daysBetween } from '#lib/time/dates.ts';
 import { clamp01 } from '#lib/math.ts';
@@ -120,7 +115,8 @@ function compareForDisplay(a: WithProgress<TaskRow>, b: WithProgress<TaskRow>): 
 
 export interface Overall { total: number; percent: number; done: number; overdue: number; soon: number; later: number; nodate: number }
 
-/** The headline: the mean of the tasks' percents (withProgress's: top-level only), and a count per state. */
+/** The headline: the mean of the tasks' percents (withProgress's: top-level only, so splitting one task more finely
+ *  never changes what the rest are worth), and a count per state (no pace verdict: lateness is the overdue count). */
 export function overallProgress(tasks: readonly { progress: TaskProgress }[]): Overall {
   const counts = { done: 0, overdue: 0, soon: 0, later: 0, nodate: 0 };
   let percentSum = 0;

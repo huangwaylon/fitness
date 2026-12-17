@@ -3,13 +3,13 @@
 // (from the eyes' own camera), the button again puts the room's camera back; the choice is kept on this phone, so
 // leaving and coming back in finds it as it was. A drag mid-walk turns the camera alone: the walk goes on to its spot,
 // the head stays where the finger left it. A pinch at the eyes widens or narrows the lens (kept on this phone too).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 import { islandURL } from './island.ts';
 import { fingers, liftFingers, spreading } from './balloon.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type Fpv = { on: boolean; inside: boolean; busy: boolean; yaw: number; pitch: number; fov: number; camFov: number; eye: [number, number, number] };
 type R = { stats(): { frames: number }; fpv(): Fpv | null; mine(): [number, number]; walking(w: string): boolean; px(x: number, z: number, y?: number): [number, number] };
@@ -87,7 +87,7 @@ for (const room of ROOMS) {
     expect((await r(page, (h) => h.fpv()))!.inside).toBe(false);
     // kept on this phone: on, out and back in, it's at the eyes from the first frame; off, it's off
     await eyeBtn.click();
-    await page.getByRole('button', { name: 'しまへ' }).click();
+    await page.getByRole('button', { name: 'しまに戻る' }).click();
     await expect(page).toHaveURL(islandURL());
     await open(page);
     await expect(page.locator('[data-fpv]')).toHaveAttribute('data-fpv', 'on');
@@ -158,7 +158,7 @@ for (const room of ROOMS) {
     const f4 = (await r(page, (h) => h.fpv()))!, want = f3.yaw + (150 * (130 * Math.PI)) / 180 / box.width;
     expect(Math.abs(Math.atan2(Math.sin(f4.yaw - want), Math.cos(f4.yaw - want)))).toBeLessThan(0.01);
     // kept on this phone: out to the island and back in, the same lens from the first frame
-    await page.getByRole('button', { name: 'しまへ' }).click();
+    await page.getByRole('button', { name: 'しまに戻る' }).click();
     await expect(page).toHaveURL(islandURL());
     await page.goto(room.path + Q + '&fpv=1');
     await page.waitForFunction((h) => ((window as unknown as Record<string, R | undefined>)[h]?.stats()?.frames ?? 0) > 0, room.hook);

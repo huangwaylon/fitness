@@ -2,15 +2,16 @@
 // come from the service worker's caches, a trail's track (precached) draws its chart and its map's route, and a photo
 // never seen shows the paper placeholder, not WebKit's "?"; the sync pill counts the taps waiting. The logic tier (maps are
 // stubs), but the drawn map offline (@render).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
+import { close } from './nav.ts';
 import { fromMenu } from './hud.ts';
 import { BASE } from './island.ts';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { drawn, mapReady, mapSettled, mapsDrawn, mapState, pickTrip, tripsSheet } from './trips.ts';
 import { newRecord } from './record.ts';
-import { RELAY } from './relay.ts';
-import { storeKeys } from './swFiles.ts';
+import { RELAY_ORIGIN } from './relay.ts';
+import { savedArea, storeKeys } from './swFiles.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 
@@ -19,8 +20,15 @@ const loaded = (img: import('@playwright/test').Locator) => expect.poll(() => im
 const dayHead = (p: Page, d: number) => tripsSheet(p).locator(`[data-day-head="${d}"]`);
 const dayPhoto = (p: Page, d: number) => tripsSheet(p).locator(`[data-day-tip="${d}"] img`);
 const hiking = (p: Page) => p.locator('dialog[open] [data-hiking]');
-const URL_ = `${BASE}/?demo&date=2026-11-04T12:00`;
-const up = (page: Page) => page.waitForFunction(() => !!(window as unknown as { __world?: unknown }).__world, null, { timeout: 30_000 });
+const URL_ = `${BASE}/?demo&date=${PINNED_DATE}`;
+/** The island up, its first models in when it's 3D (trips.ts openTrips' wait): drawn, their load held the main thread
+ *  for seconds, and the menu's check after a tap on it timed out with the menu long open (the render tier at mbp3's
+ *  load 40, 12-10). A boolean, never a handle to the island's hooks (leaks.spec counts what holds an island). */
+const up = (page: Page) => page.waitForFunction(() => {
+  const w = window as unknown as { __world?: unknown; __world3d?: { loaded(): boolean; fxWarmed(): boolean; stats(): { drawn: boolean } } };
+  // (drawn, the flourishes' warm-up over too: island.ts loaded3d)
+  return !!w.__world && (!document.querySelector('.if-scene[data-3d]') || (!!w.__world3d?.loaded() && (!w.__world3d.stats().drawn || w.__world3d.fxWarmed())));
+}, null, { timeout: 30_000 });
 
 test.describe('offline after a visit', () => {
   test.use({ serviceWorkers: 'allow' });
@@ -51,7 +59,7 @@ test.describe('offline after a visit', () => {
     await pickTrip(page, 'seattle');
     await dayHead(page, 2).click();
     await loaded(dayPhoto(page, 2));
-    await page.keyboard.press('Escape');
+    await close(page, 'x'); // (✕: Esc on a trip is ‹)
     await expect(page.locator('dialog[open]')).toHaveCount(0);
 
     // トレイル: the list's photos never seen (the placeholder), a trail never opened: its track (precached), its chart
@@ -136,13 +144,18 @@ for (const sw of ['allow', 'block'] as const) {
       });
       // (night: the most art asked; offline before most of it is in)
       await page.goto(`${BASE}/?demo&date=2026-11-04T22:00`);
-      await up(page);
       if (sw === 'allow') {
+        await up(page);
         await page.waitForFunction(() => !!navigator.serviceWorker.controller);
         await context.setOffline(true);
         await page.reload();
         await up(page);
-      } else await context.setOffline(true);
+      } else {
+        // offline once the world runs, before its models and art are in (after `up` they all were on a fast run, and
+        // nothing was left to fail: red at random, review T3-10)
+        await page.waitForFunction(() => !!(window as unknown as { __world?: unknown }).__world);
+        await context.setOffline(true);
+      }
       await expect.poll(() => failed).toBeGreaterThan(0);
       // (the island goes on: its first models in or given up, the step after them idle)
       await page.waitForFunction(() => {
@@ -160,7 +173,7 @@ for (const sw of ['allow', 'block'] as const) {
 test.describe('a map area saved ahead', () => {
   test.use({ serviceWorkers: 'allow' });
   const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
-  const AREA = 'island-offline-trail-talapus-lake';
+  const AREA = 'trail-talapus-lake';
   const trail = (p: Page) => hiking(p).locator('[data-trail-view="talapus-lake"]');
   /** USGS from the fixture; offline, every tile asked is noted and refused. */
   async function usgs(context: import('@playwright/test').BrowserContext) {
@@ -173,7 +186,11 @@ test.describe('a map area saved ahead', () => {
     });
     return s;
   }
-  const count = (page: Page, name: string) => page.evaluate(async (n) => ((await caches.has(n)) ? (await (await caches.open(n)).keys()).length : -1), name);
+  /** The area's files in the store (lib/offline/store.ts), -1 with no record. */
+  const count = async (page: Page, id: string) => {
+    const a = await savedArea(page, id);
+    return a.rec ? a.keys.length : -1;
+  };
   async function saveTalapus(page: Page) {
     await page.goto(URL_);
     await up(page);
@@ -188,28 +205,31 @@ test.describe('a map area saved ahead', () => {
     await expect(save).toContainText(/保存済み · \d+\.\d MB/);
   }
 
-  test('saved in its own cache, never the seen tiles; its trash pill frees it', { tag: '@chromium' }, async ({ page, context }) => {
+  test('saved in the saved areas\' store, never the seen tiles; its trash pill frees it', { tag: '@chromium' }, async ({ page, context }) => {
     test.setTimeout(120_000);
     await page.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
     const net = await usgs(context);
     await saveTalapus(page);
-    // the plan's 91 tiles and the manifest; none of them among the seen tiles; no header of ours on the wire
-    expect(await count(page, AREA)).toBe(92);
+    // the plan's 91 tiles; none of them among the seen tiles; no header of ours on the wire (the record read first: on
+    // a miscount it says which, a tile answered empty or one not written)
+    const manifest = (await savedArea(page, AREA)).rec;
+    expect(await count(page, AREA), `the area: ${JSON.stringify({ ...manifest, have: undefined })}; tiles asked of USGS ${net.asked}`).toBe(91);
     expect((await storeKeys(page, 'tiles')).filter((u) => !u.endsWith('-index'))).toEqual([]);
     expect(net.headers).toEqual([]);
-    const manifest = await page.evaluate(async (n) => (await (await caches.open(n)).match('https://island-fund.invalid/__manifest'))!.json(), AREA);
     expect(manifest).toMatchObject({ id: 'trail-talapus-lake', source: 'usgs', tileVersion: null, tiles: 91, stored: 91, done: true });
-    // 削除 beside it: gone, the pill back to its save
+    // 削除 beside it: gone at once (取り消す on the banner), the pill back to its save
     const del = trail(page).locator('[data-offline-delete="trail-talapus-lake"]');
     await expect(del).toHaveAttribute('aria-label', /タラパス.*を削除/);
     await del.click();
     await expect(del).toHaveCount(0);
     await expect(trail(page).locator('[data-offline-save]')).toHaveAttribute('data-offline-save', 'none');
-    expect(await count(page, AREA)).toBe(-1);
-    expect(await page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
+    // (its tiles kept while 取り消す shows: freed as the banner ends)
+    expect(await count(page, AREA)).toBe(91);
+    await expect.poll(() => count(page, AREA), { timeout: 10_000 }).toBe(-1);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('island.offlineAreas'))).toBe('{}');
   });
 
-  test('drawn: offline, the saved area draws from its cache alone, with 「保存した範囲のみ」', { tag: ['@chromium', '@render'] }, async ({ page, context }) => {
+  test('drawn: offline, the saved area draws from the store alone, with 「保存した範囲のみ」', { tag: ['@chromium', '@render'] }, async ({ page, context }) => {
     test.setTimeout(150_000);
     const net = await usgs(context);
     await drawn(page);
@@ -261,9 +281,9 @@ test.describe('a map area saved ahead', () => {
     // saved: capped at once, online
     await expect.poll(async () => (await state()).topoMax).toBe(16);
     const url = new URL('hiking/net/akagi-kurobi.json', page.url().replace(/[?#].*$/, '').replace(/[^/]*$/, '')).href;
-    expect(await page.evaluate(async ([n, u]) => !!(await (await caches.open(n)).match(u)), ['island-offline-trail-akagi-kurobi', url])).toBe(true);
-    const manifest = await page.evaluate(async () => (await (await caches.open('island-offline-trail-akagi-kurobi')).match('https://island-fund.invalid/__manifest'))!.json());
-    expect(manifest).toMatchObject({ done: true, stored: manifest.tiles });
+    const akagi = await savedArea(page, 'trail-akagi-kurobi');
+    expect(akagi.keys).toContain(url);
+    expect(akagi.rec).toMatchObject({ done: true, stored: akagi.rec!.tiles });
     // the tiles seen and the net file's copy on the way forgotten: offline, what draws is the area's
     await storeKeys(page, 'tiles', true);
     await storeKeys(page, 'photos', true);
@@ -331,7 +351,7 @@ test('offline, the sync pill counts the taps waiting to go', async ({ page, cont
   }));
   await expect.poll(kept, { timeout: 15_000 }).toBe(true);
   // the relay gone; two taps waiting
-  await context.route(`${RELAY}/**`, (r) => r.abort('internetdisconnected'));
+  await context.route(`${RELAY_ORIGIN}/**`, (r) => r.abort('internetdisconnected'));
   await page.evaluate(() => {
     const ev = (id: string) => ({ id, type: 'pref', data: { key: 'locale', value: 'ja' }, queuedAt: Date.now(), tries: 0, nextAt: Date.now() });
     localStorage.setItem('island.queue', JSON.stringify([ev('e2e-q-1'), ev('e2e-q-2')]));

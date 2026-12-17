@@ -17,7 +17,6 @@ export { seatsCode, type Move } from './wire.ts';
 const LENGTH: Record<'s' | 'n' | 'l', Length> = { s: 'short', n: 'normal', l: 'long' };
 export const lengthCode = (l: Length): 's' | 'n' | 'l' => (l === 'short' ? 's' : l === 'long' ? 'l' : 'n');
 
-
 /** The line a ぶん stone gives this seat (the same pick on every phone: its phase's `r`). */
 function lineFor(g: Game, lines: readonly Line[]) {
   if (g.phase.k !== 'sentence') return null;

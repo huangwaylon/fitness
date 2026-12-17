@@ -38,13 +38,34 @@ describe('the junction card (R1, R12)', () => {
     ]);
   });
 
-  it('only within 150 m ahead (kept 15 m past it); a fork with roads alone is no junction to ask about', () => {
+  it('only within 150 m ahead (kept 15 m past it); every fork the file has is one to ask about (the build\'s R12 chose them)', () => {
     const net = fork(80, [{ deg: 280 }]);
     expect(nextJunction(net, 340)).toBeNull();
     expect(nextJunction(net, 350)!.to).toBe(150);
     expect(nextJunction(net, 514)!.to).toBe(-14);
     expect(nextJunction(net, 516)).toBeNull();
-    expect(nextJunction(fork(80, [{ deg: 280, h: 'unclassified' }]), 400)).toBeNull();
+  });
+
+  it('a summit spur, the route\'s own three ways and no OSM branch (R9c M18: dropped till 12-10): 赤城\'s 黒檜山 左 / 駒ヶ岳 右', () => {
+    const AKAGI = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../static/hiking/net/akagi-kurobi.json'), 'utf8')) as NetFile;
+    for (const d of [2400, 2480]) {
+      const j = nextJunction(AKAGI, d)!;
+      expect(j.br.every((b) => b.line === -1)).toBe(true);
+      expect([j.dir, j.br.map((b) => [b.name, b.dir, b.take])]).toEqual(['left', [['黒檜山', 'left', true], ['駒ヶ岳', 'right', false]]]);
+    }
+  });
+
+  it('two forks 9 m apart: the next one ahead, never the one just passed (R9c M19); a lone fork kept 15 m past it', () => {
+    const two: NetFile = { ...fork(80, [{ deg: 280, n: '小屋' }]) };
+    two.forks = [two.forks[0], { ...two.forks[0], pass: [{ at: 509, inDeg: 0, take: 1 }], br: [{ deg: 180, line: -1 }, { deg: 0, n: '奥', line: -1 }, { deg: 270, line: 0 }] }];
+    // between them, 4 m past the first: the second (5 m ahead), its way まっすぐ
+    const j = nextJunction(two, 504)!;
+    expect([j.fork, j.to, j.dir]).toEqual([1, 5, 'straight']);
+    // 4 m past the second, nothing ahead: still it (the jitter guard), not the first
+    expect(nextJunction(two, 513)!.fork).toBe(1);
+    // the real case, 美ヶ原 forks 9 and 10 (9 m apart): fork 10 from 6 m before it
+    const UTSU = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../static/hiking/net/utsukushigahara.json'), 'utf8')) as NetFile;
+    expect(nextJunction(UTSU, 7060)!.fork).toBe(10);
   });
 
   it("the e2e fixture: fork 1 on the way up (東山荘 44° from the route: names only, 沢コース 左), fork 2 names only, fork 1 again on the way down", () => {

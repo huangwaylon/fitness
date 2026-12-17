@@ -1,4 +1,4 @@
-// Shared test helpers: a fake Bot (a real Store, everything else mocked; conftest.py's `bot` fixture), the days
+// Shared test helpers: a fake Bot (a real Store, everything else mocked), the days
 // around the fixed test clock, and a Durable Object's state for a real GymBot (bot.test, worker.test).
 import { vi } from 'vitest';
 import type { Bot, StoredChange } from '../src/actions.ts';

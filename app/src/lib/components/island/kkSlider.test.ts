@@ -14,8 +14,12 @@ import { KK_MODES, KK_SEAT, KK_STOOL_H, kkAct, kkBye, kkEmote, kkGreeting, kkMod
 import { visitorAt } from '#lib/world/visitors.ts';
 import { placeObjects } from '../world3d/objects.ts';
 import { modelBounds } from '../world3d/models3d.ts';
-import jaMain from '#lib/i18n/ja.json';
-import enMain from '#lib/i18n/en.json';
+import jaMainCore from '#lib/i18n/ja.json';
+import jaMainIsland from '#lib/i18n/island.ja.json';
+const jaMain = { ...jaMainCore, ...jaMainIsland };
+import enMainCore from '#lib/i18n/en.json';
+import enMainIsland from '#lib/i18n/island.en.json';
+const enMain = { ...enMainCore, ...enMainIsland };
 import jaVisitors from '#lib/i18n/visitors.ja.json';
 import enVisitors from '#lib/i18n/visitors.en.json';
 

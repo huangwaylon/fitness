@@ -1,10 +1,10 @@
 // The HUD menu (docs/design.md "Island" Menu): NH's leaf at the cluster's right end ([the dumbbell] [the menu], top
 // right) drops a cream card with a fixed grid, the same for everyone: 毎日 (やること, 英語, ベル), お出かけ (旅行, 地図,
-// 登山), ほか (結婚式, ボット, a member's お金), then 設定 a tile alone on a row with no label; folded by default (the card hidden, inert), it
+// 登山), ほか (結婚式, ボット, a member's お金), then 共有 and 設定 tiles on a row with no label; folded by default (the card hidden, inert), it
 // folds again on a second tap, a tap elsewhere, Esc, or a pick; ベル opens the panel (ごほうび), each other tile (and ⚙)
 // its own sheet. ボット's 「!」 is bots.spec's
 // (a member's phone with its Workers mocked; demo mode has no ボット); WebKit taps, Chromium clicks.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu, hudBells, hudMenu, unfoldMenu } from './hud.ts';
 import { lowContrast } from './contrast.ts';
@@ -14,10 +14,11 @@ test.use({ viewport: { width: 393, height: 852 } });
 const card = (page: Page) => page.locator('#hud-menu-items');
 const tiles = (page: Page) => page.locator('[data-menu-tile]');
 const settings = (page: Page) => page.locator('[data-hud-settings]');
-const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
+const shares = (page: Page) => page.locator('[data-hud-shares]');
+const calendar = (page: Page) => page.locator('[data-hud-calendar]');
 
 async function open(page: Page, q = '') {
-  await page.goto(`?demo&date=2026-11-04T12:00${q}`);
+  await page.goto(`?demo&date=${PINNED_DATE}${q}`);
   await islandUp(page);
 }
 const folded = async (page: Page) => {
@@ -26,8 +27,8 @@ const folded = async (page: Page) => {
   for (const p of await tiles(page).all()) await expect(p).toBeHidden();
 };
 /** The demo member's grid (demo mode has no bot: no ボット), row by row; 設定 the last row's one tile. */
-const NAMES = ['やること', '英語', 'ベル', '旅行', '地図', '登山', '結婚式', 'お金', '設定'];
-const IDS = ['todo', 'english', 'bells', 'travel', 'places', 'hiking', 'wedding', 'money', 'settings'];
+const NAMES = ['やること', '英語', 'ベル', '旅行', '地図', '登山', '結婚式', 'お金', 'カレンダー', '共有', '設定'];
+const IDS = ['todo', 'english', 'bells', 'travel', 'places', 'hiking', 'wedding', 'money', 'calendar', 'shares', 'settings'];
 /** The sea in front of the beach on this screen (client px), read from the page's island (world z < 0 is the sea),
  *  with nothing one taps over it: not a fixed screen point, which the layout's beach or a find may come to cover. */
 const sea = (page: Page) =>
@@ -42,7 +43,7 @@ const sea = (page: Page) =>
     throw new Error('no sea on screen');
   });
 
-test('folded by default; the leaf drops the grid (3 labelled rows and 設定’s, 44px+ tiles on screen) and folds it again; a tap elsewhere and Esc fold it too', async ({ page }) => {
+test('folded by default; the leaf drops the grid (3 labelled rows and カレンダー · 共有 · 設定’s, 44px+ tiles on screen) and folds it again; a tap elsewhere and Esc fold it too', async ({ page }) => {
   await open(page);
   await folded(page);
   // the HUD's order: the dumbbell, the leaf (a 44px target, at the screen's side, in their row)
@@ -57,21 +58,26 @@ test('folded by default; the leaf drops the grid (3 labelled rows and 設定’s
   await unfoldMenu(page);
   // the rows' labels, then the tiles in one fixed order, each named in kanji (no ずかん: 設定's; no かいがら: the shop)
   await expect(card(page).locator('.grp')).toHaveText(['毎日', 'お出かけ', 'ほか']);
-  // (the three labelled rows and 設定's own)
-  await expect(card(page).getByRole('group')).toHaveCount(4);
+  // (the three labelled rows; カレンダー, 共有 and 設定's row is no group: no one name holds them)
+  await expect(card(page).getByRole('group')).toHaveCount(3);
   await expect(card(page).getByRole('group', { name: 'お出かけ' }).getByRole('button')).toHaveCount(3);
   expect(await tiles(page).evaluateAll((ts) => ts.map((t) => t.getAttribute('data-menu-tile')))).toEqual(IDS);
   await expect(tiles(page).locator('.lbl')).toHaveText(NAMES);
   await expect(page.locator('[data-hud-zukan], [data-hud-shells], [data-hud-bots]')).toHaveCount(0);
-  // ベル: its number under its name (the label says the balance); every tile a drawn icon, no sprite
+  // ベル: its number on its icon's corner (the label says the balance); every tile a drawn icon, no sprite
   const bells = Number(await hudBells(page).getAttribute('data-bells'));
   await expect(hudBells(page).locator('.num')).toHaveText(bells.toLocaleString('en-US'));
   await expect(tiles(page).locator('.ic svg')).toHaveCount(IDS.length);
-  // 設定: a tile of its own row, the last, under ほか; a 44px target named 設定, no dot
-  const g = (await settings(page).boundingBox())!;
+  // カレンダー, 共有 and 設定: tiles of their own row, the last, under ほか, in that order; 44px targets named so, no dot
+  const g = (await settings(page).boundingBox())!, sh = (await shares(page).boundingBox())!, ca = (await calendar(page).boundingBox())!;
   await expect(settings(page)).toHaveAccessibleName('設定');
-  expect(g.width).toBeGreaterThanOrEqual(44);
-  expect(g.height).toBeGreaterThanOrEqual(44);
+  await expect(shares(page)).toHaveAccessibleName('共有');
+  await expect(calendar(page)).toHaveAccessibleName('カレンダー');
+  for (const b of [g, sh, ca]) expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(sh.y - g.y)).toBeLessThan(1);
+  expect(Math.abs(ca.y - g.y)).toBeLessThan(1);
+  expect(ca.x).toBeLessThan(sh.x);
+  expect(sh.x).toBeLessThan(g.x);
   await expect(tiles(page).locator('img')).toHaveCount(0);
   // the card: under the leaf, 12px in from both sides; the tiles 3 a row, each ≥ 44px, inside it
   const c = (await card(page).boundingBox())!;
@@ -87,7 +93,10 @@ test('folded by default; the leaf drops the grid (3 labelled rows and 設定’s
     expect(b.y + b.height).toBeLessThanOrEqual(c.y + c.height + 0.5);
   }
   expect(g.y).toBeGreaterThanOrEqual(boxes[IDS.indexOf('money')].y + boxes[IDS.indexOf('money')].height - 0.5);
-  expect(Math.abs(g.x - boxes[0].x)).toBeLessThan(1.5);
+  // (カレンダー in the grid's first column, 共有 its second, 設定 its third)
+  expect(Math.abs(ca.x - boxes[0].x)).toBeLessThan(1.5);
+  expect(Math.abs(sh.x - boxes[1].x)).toBeLessThan(1.5);
+  expect(Math.abs(g.x - boxes[2].x)).toBeLessThan(1.5);
   for (const r of [[0, 1, 2], [3, 4, 5]]) {
     expect(Math.abs(boxes[r[0]].y - boxes[r[2]].y)).toBeLessThan(1);
     expect(boxes[r[1]].x).toBeGreaterThan(boxes[r[0]].x + boxes[r[0]].width - 1);
@@ -115,7 +124,7 @@ test('folded by default; the leaf drops the grid (3 labelled rows and 設定’s
   await expect(hudBells(page)).toHaveAttribute('aria-expanded', 'false');
   await hudBells(page).click();
   await expect(page.locator('dialog[open] [data-wallet]')).toBeVisible();
-  await expect(page.locator('dialog[open] .navbar h2')).toHaveText('ごほうび');
+  await expect(page.locator('dialog[open] .navbar h2')).toHaveText('ベル');
   await expect(page.locator('dialog[open] [data-tab]')).toHaveCount(0);
   await expect(hudBells(page)).toHaveAttribute('aria-expanded', 'true');
   await folded(page);
@@ -126,7 +135,7 @@ test('one tap on each tile (and the ⚙) opens its sheet and folds the menu', as
   await open(page);
   await unfoldMenu(page, how);
   await shot(page, `menu-open-${info.project.name}`);
-  for (const id of [...IDS, 'settings'] as ('todo' | 'english' | 'bells' | 'travel' | 'places' | 'hiking' | 'wedding' | 'money' | 'settings')[]) {
+  for (const id of [...IDS, 'settings'] as ('todo' | 'english' | 'bells' | 'travel' | 'places' | 'hiking' | 'wedding' | 'money' | 'calendar' | 'shares' | 'settings')[]) {
     await fromMenu(page, id, how);
     await folded(page);
     await page.keyboard.press('Escape');
@@ -136,7 +145,7 @@ test('one tap on each tile (and the ⚙) opens its sheet and folds the menu', as
 
 test('by keyboard: the leaf, a pill, Enter opens its sheet, Esc closes it and the focus is back on the leaf', async ({ page }) => {
   await open(page);
-  for (const [pill, sheet] of [[hudBells(page), '[data-wallet]'], [page.locator('[data-hud-wedding]'), '[data-wedding]'], [page.locator('[data-hud-hiking]'), '[data-trail-list]'], [settings(page), '[data-settings]']] as const) {
+  for (const [pill, sheet] of [[hudBells(page), '[data-wallet]'], [page.locator('[data-hud-wedding]'), '[data-wedding]'], [page.locator('[data-hud-hiking]'), '[data-trail-list]'], [shares(page), '[data-shares]'], [settings(page), '[data-settings]']] as const) {
     await hudMenu(page).focus();
     await page.keyboard.press('Enter');
     await expect(hudMenu(page)).toHaveAttribute('aria-expanded', 'true');
@@ -168,6 +177,39 @@ test('the guest sees the same grid but お金 (and ボット: none in the demo),
   for (const item of await dlg.locator('[data-item]').all()) await expect(item).toHaveAttribute('aria-disabled', 'true');
 });
 
+test('the card’s foot: this build’s time · 最新; a dot and 更新待ち once a newer build is deployed (Kit’s check as the app comes to the front), the card as tall, nothing reloaded; the /money app’s 設定 the same', async ({ page }, info) => {
+  const how = howOf(info.project.name);
+  let next = false;
+  await page.route('**/_app/version.json', (r) => (next ? r.fulfill({ contentType: 'application/json', body: '{"version":"next"}' }) : r.fallback()));
+  await open(page);
+  await page.evaluate(() => ((window as unknown as { __before?: boolean }).__before = true));
+  await unfoldMenu(page, how);
+  const line = card(page).locator('[data-app-version]');
+  await expect(line).toHaveAttribute('data-app-version', 'latest');
+  await expect(line).toHaveText(/^\d{1,2}\/\d{1,2} \d\d:\d\d · 最新$/);
+  const tall = (await card(page).boundingBox())!.height;
+  // a deploy: version.json names another build, and the app comes back to the front
+  next = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(line).toHaveAttribute('data-app-version', 'newer');
+  await expect(line).toHaveText(/ · 更新待ち$/);
+  await expect(line.locator('.dot')).toBeVisible();
+  expect((await card(page).boundingBox())!.height).toBe(tall);
+  expect(await page.evaluate(() => [!!(window as unknown as { __before?: boolean }).__before, sessionStorage.getItem('island.reloadAt')])).toEqual([true, null]);
+  await shot(page, `menu-version-${info.project.name}`);
+  // the /money app's 設定, at its foot
+  next = false;
+  await page.goto(`money/?demo&date=${PINNED_DATE}`);
+  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
+  await page.locator('[data-fin-settings]')[how]();
+  const fin = page.locator('[data-fin-settings-sheet] [data-app-version]');
+  await expect(fin).toHaveAttribute('data-app-version', 'latest');
+  next = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(fin).toHaveAttribute('data-app-version', 'newer');
+  await expect(fin).toHaveText(/ · 更新待ち$/);
+});
+
 test('at night the card stays the day’s cream and every label reads (3:1+); 英語’s dot while today’s study isn’t done', async ({ page }, info) => {
   // today's goals already shown on this phone (HudCoins' bells-seen): no coins land, so no +N flash fading over ベル's
   // tile as the labels are read (one mid-fade read 1.6:1)
@@ -197,6 +239,9 @@ test('ずかん opens the ずかん (its kinds, a kind\'s page with ‹), せっ
   await expect(dlg.locator('[data-zukan-head]')).toContainText('魚');
   await dlg.locator('.titlebar .back').click();
   await expect(dlg.locator('[data-zukan="fish"]')).toBeVisible();
+  // (Esc is ‹ where one shows: ずかん opened from 設定 goes back to 設定, then closes it)
+  await page.keyboard.press('Escape');
+  await expect(dlg.locator('[data-settings]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dlg).toHaveCount(0);
   // the next opening starts on the kinds

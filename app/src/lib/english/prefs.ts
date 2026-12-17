@@ -1,7 +1,6 @@
-// English Study's choices on this phone (docs/english.md "The page"): むずかしめの質問を増やす (⚙; off by default: it
-// only lets the native tier into a first play, draw.ts), 場面のあらすじ's line and 字幕の大きさ (字幕's sheet;
-// shown, and 大, by default), and the clips 別の動画にする passed over, each for SKIP_DAYS
-// (today's clip skips them; never a lock: the library still opens them).
+// English Study's choices on this phone (docs/english.md "The page"): むずかしめの質問を増やす (off by default: draw.ts),
+// 場面のあらすじ's line and 字幕の大きさ (shown, and 大, by default), and the clips 別の動画にする passed over, each for
+// SKIP_DAYS (today's clip skips them; never a lock: the library still opens them).
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { perPlayer } from './per-player.ts';
 import { daysBetween } from '#lib/time/dates.ts';

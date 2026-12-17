@@ -1,23 +1,18 @@
 // Date and time formatting, one place for each shape. Dates are `YYYY-MM-DD` strings (calendar days, read
 // in UTC so they never shift); stamps (sync, buys) are shown in Tokyo time.
 import { i18n, t, type Locale } from './index.ts';
-import { addDays, dateMs } from '#lib/time/dates.ts';
+import { addDays, dateMs, isoWeekday, localDateAt } from '#lib/time/dates.ts';
 
-/** ISO weekday of a `YYYY-MM-DD`: 1 = Monday … 7 = Sunday. */
-export const isoWeekday = (d: string): number => new Date(dateMs(d)).getUTCDay() || 7;
-/** `水` / `Wed`. */
-export const weekdayOf = (d: string, locale: Locale = i18n.locale): string => t(`weekday.${isoWeekday(d)}`, undefined, locale);
+/** `水` / `Wed` (`locale` unset: the pinned one, else the app's: t's). */
+export const weekdayOf = (d: string, locale?: Locale): string => t(`weekday.${isoWeekday(d)}`, undefined, locale);
 /** `10/28` (both locales). */
 export const md = (d: string): string => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+/** A day, short: `1/16（土）` / `1/16 (Sat)`, the app's one short day (`fmt.day`: one order in English, the date first;
+ *  the bots' too, when.ts; R9c UI-L7). `locale` unset: the pinned one, else the app's. */
+export const shortDay = (d: string, locale?: Locale): string => t('fmt.day', { md: md(d), wd: weekdayOf(d, locale) }, locale);
+/** A stamp's `10/28` on the phone's own clock, not Tokyo's (a saved offline map's date: read abroad). */
+export const localMd = (ms: number): string => `${new Date(ms).getMonth() + 1}/${new Date(ms).getDate()}`;
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-/** A month of a `YYYY-MM(-DD)`: `2027年3月` / `Mar 2027`; `year: false` `3月` / `Mar`; `long` its English name in full with
- *  the year (a heading: `March 2027`). */
-export function monthLabel(d: string, { year = true, long = false }: { year?: boolean; long?: boolean } = {}): string {
-  const y = d.slice(0, 4), m = Number(d.slice(5, 7));
-  if (i18n.locale === 'ja') return year ? `${y}年${m}月` : `${m}月`;
-  return year ? `${long ? MONTHS[m - 1] : MONTHS[m - 1].slice(0, 3)} ${y}` : MONTHS[m - 1].slice(0, 3);
-}
 /** A week from its Monday: `10/26–11/1`. */
 export const weekRange = (wk: string): string => t('kiroku.range', { a: md(wk), b: md(addDays(wk, 6)) });
 
@@ -30,6 +25,15 @@ export function formatDate(d: string, { year = false }: { year?: boolean } = {})
     : (enDate ??= new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }));
   return f.format(new Date(dateMs(d)));
 }
+
+/** A link's expiry (an ISO instant) as Tokyo's day: `2027/11/20` / `Nov 20, 2027`; '' for none. */
+export function untilDate(exp: string, locale: Locale): string {
+  const ms = Date.parse(exp);
+  if (Number.isNaN(ms)) return '';
+  const d = localDateAt(ms);
+  return locale === 'ja' ? `${d.slice(0, 4)}/${md(d)}` : (enUntil ??= new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })).format(new Date(dateMs(d)));
+}
+let enUntil: Intl.DateTimeFormat | undefined;
 
 
 const ZONE = 'Asia/Tokyo';
@@ -52,15 +56,14 @@ export function formatSyncTime(iso: string | Date | null, today?: string): strin
 export const SYNC_LATE_MS = 6 * 3600_000;
 
 /** When a person's data last arrived, for the tree popup's nameplate: `short` 「15:24」 today, 「きのう 21:10」, else
- *  「10/29」 (「—」 never); `text` the same in words for VoiceOver (「15:24 に とどいた」); `late` once older than
+ *  「10/29」 (「—」 never); `late` once older than
  *  SYNC_LATE_MS. */
-export function lastSyncLine(iso: string | null, now: Date): { text: string; short: string; late: boolean } {
+export function lastSyncLine(iso: string | null, now: Date): { short: string; late: boolean } {
   const at = iso ? new Date(iso) : null;
-  if (!at || Number.isNaN(at.getTime())) return { text: t('tree.neverSynced'), short: '—', late: true };
+  if (!at || Number.isNaN(at.getTime())) return { short: '—', late: true };
   const day = ymd.format(at), today = ymd.format(now);
   const late = now.getTime() - at.getTime() > SYNC_LATE_MS;
-  if (day === today) return { text: t('tree.synced', { time: timeOf(at) }), short: timeOf(at), late };
-  const y = t('tree.syncedYesterday', { time: timeOf(at) });
-  if (day === addDays(today, -1)) return { text: t('tree.syncedOn', { when: y }), short: y, late };
-  return { text: t('tree.syncedOn', { when: md(day) }), short: md(day), late };
+  if (day === today) return { short: timeOf(at), late };
+  if (day === addDays(today, -1)) return { short: t('tree.syncedYesterday', { time: timeOf(at) }), late };
+  return { short: md(day), late };
 }

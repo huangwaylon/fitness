@@ -66,6 +66,19 @@ function keysOf<T extends readonly unknown[]>(rows: T[], key: (r: T) => string):
 /** The event ids of a row set (`has` only), kept with its events list. */
 export const eventIds = (rows: SnapshotRows): { has(id: string): boolean } => keysOf(rows.events, KEYS.events);
 
+const newestMemo = new WeakMap<readonly unknown[], number>();
+/** The newest event `at` (ms) of a row set (0: none), kept with its events list: my own rows the record just stored
+ *  (sync/cache.ts addOwnRows) can be past `since`. */
+export function newestEventAt(rows: SnapshotRows): number {
+  let t = newestMemo.get(rows.events);
+  if (t === undefined) {
+    t = 0;
+    for (const r of rows.events) t = Math.max(t, Date.parse(r[0]) || 0);
+    newestMemo.set(rows.events, t);
+  }
+  return t;
+}
+
 function mergeTab<T extends readonly unknown[]>(base: T[], add: T[] | undefined, key: (r: T) => string): T[] {
   if (!add?.length) return base;
   const seen = keysOf(base, key);

@@ -1,16 +1,15 @@
 // The fixed decor (docs/design.md "Decor"): one scale for the furniture, the plan's placement rules for every spot in
-// every season, the seasons' pieces in their windows taking their own spots (never a new one) and the snowboy melting
-// over three days.
+// every season, the seasons' pieces in their windows taking their own spots (never a new one), the snowboy's spot
+// always empty (we build snowboys).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { defaultLayout, objMid } from '#lib/layout/model.ts';
 import { navOf, walkable as walkableOn } from '#lib/layout/nav.ts';
 import { worldOf } from './layoutWorld.ts';
-import { CASTLE_HOURS, decorHeight, emptySpots, piecesOn, snowboyStage, swapsOn, WINDOWS } from './fixedDecor.ts';
+import { CASTLE_HOURS, decorHeight, emptySpots, piecesOn, swapsOn, WINDOWS } from './fixedDecor.ts';
 import {
   ARCH, CAKE, CENTRE_STAGE, DECOR_SLOTS, HOMES, setWorld, DECOR_U, DIG_SPOTS, FLOWERS, GOAL_TREES, LAWN_SPOTS, PATHS, POND, PULLUP_AT, SCENERY, SEATS, SPRING, inOval, riverNear, seatAt, type Pt
 } from './world.ts';
 import { route, walkGeo, walkable } from './walkGraph.ts';
-import { dayWeather } from './weather.ts';
 import { addDays } from '#lib/time/dates.ts';
 import PLACES from './models.json';
 
@@ -61,7 +60,7 @@ describe('the fixed decor', () => {
     for (const d of DAYS) for (const p of piecesOn(d, 12)) if (p.z < 300) expect(p.h, p.key).toBeLessThanOrEqual(40);
   });
   it('brings the seasons’ pieces in their windows, each in its own spot or in place of what stands there', () => {
-    const keys = (d: string, h = 12) => new Set([...piecesOn(d, h, undefined, ARCH).map((p) => p.key), ...Object.values(swapsOn(d)).map((s) => s.key)]);
+    const keys = (d: string, h = 12) => new Set([...piecesOn(d, h, ARCH).map((p) => p.key), ...Object.values(swapsOn(d)).map((s) => s.key)]);
     expect(keys('2026-04-05').has('deco/picnic-set') && keys('2026-04-05').has('deco/pond-stone-sakura') && !keys('2026-04-05').has('deco/log-bench')).toBe(true);
     expect(keys('2026-04-12').has('deco/log-bench')).toBe(true);
     expect(keys('2026-03-10').has('deco/bamboo-shoot-lamp')).toBe(true);
@@ -79,16 +78,11 @@ describe('the fixed decor', () => {
     // a swap only ever replaces a scenery piece that's there; a piece only ever stands in a spot
     for (const d of DAYS) {
       for (const id of Object.keys(swapsOn(d))) expect(SCENERY.some((s) => s.id === id)).toBe(true);
-      for (const p of piecesOn(d, 12, undefined, ARCH)) expect(p.id === 'arch' || DECOR_SLOTS.some((s) => s.id === p.id && s.x === p.x && s.z === p.z)).toBe(true);
+      for (const p of piecesOn(d, 12, ARCH)) expect(p.id === 'arch' || DECOR_SLOTS.some((s) => s.id === p.id && s.x === p.x && s.z === p.z)).toBe(true);
     }
   });
-  it('builds the snowboy on a snow day and melts it over the next three', () => {
-    let snow = '';
-    for (let d = '2026-12-11'; d < '2027-02-24' && !snow; d = addDays(d, 1)) if (/snow/.test(dayWeather(d).pattern) && !/snow/.test(dayWeather(addDays(d, 1)).pattern) && !/snow/.test(dayWeather(addDays(d, 2)).pattern) && !/snow/.test(dayWeather(addDays(d, 3)).pattern)) snow = d;
-    expect(snow).not.toBe('');
-    expect([0, 1, 2, 3].map((n) => snowboyStage(addDays(snow, n)))).toEqual([0, 1, 2, 3]);
-    expect(snowboyStage('2026-07-20')).toBeNull();
-    expect(piecesOn(addDays(snow, 1), 12).find((p) => p.id === 'snowboy')?.key).toBe('deco/snowboy-1');
+  it('never stands a snowboy in his spot: we build them (island/snowboys.svelte.ts)', () => {
+    for (const d of ['2026-12-20', '2027-01-10', '2027-02-01']) expect(piecesOn(d, 12).find((p) => p.id === 'snowboy')).toBeUndefined();
   });
   it('stands the park bench at its height', () => {
     expect(decorHeight('deco/park-bench')).toBeCloseTo(40, 0);
@@ -108,11 +102,11 @@ describe('the seasonal spots on the layout', () => {
   it('an empty one blocks no walk; a filled one does, as the day turns (the user, 2026-11-25)', () => {
     const at = (id: string) => objMid(l, l.objects.get(id)!);
     // a summer noon: the chair and the castle out; after the tide, the castle's spot empty; a winter's day without snow
-    // the chair's and the castle's too (and the snowboy's, unbuilt)
-    const noon = piecesOn('2026-08-01', 12), evening = piecesOn('2026-08-01', 19), winter = piecesOn('2026-01-20', 12, 'no-snow');
+    // the chair's and the castle's too (the snowboy's always: we build them)
+    const noon = piecesOn('2026-08-01', 12), evening = piecesOn('2026-08-01', 19), winter = piecesOn('2026-01-20', 12);
     expect(emptySpots(noon)).toEqual(['snowboy']);
     expect(emptySpots(evening).sort()).toEqual(['sandcastle', 'snowboy']);
-    expect(emptySpots(winter)).toEqual(expect.arrayContaining(['beach-chair', 'sandcastle']));
+    expect(emptySpots(winter).sort()).toEqual(['beach-chair', 'sandcastle', 'snowboy']);
     for (const [pieces, open] of [[noon, ['snowboy']], [evening, ['sandcastle', 'snowboy']]] as const) {
       const g = navOf(l, emptySpots(pieces));
       for (const id of ['beach-chair', 'sandcastle', 'snowboy']) expect(walkableOn(g, ...at(id)), `${id}`).toBe((open as readonly string[]).includes(id));

@@ -1,4 +1,4 @@
-// Portions and nutrient math (ported from the calorie PoC's core/nutrition.js), and the snapshot an entry keeps.
+// Portions and nutrient math, and the snapshot an entry keeps.
 // Nutrients are per 100 g; 100 ml of a drink counts as 100 g.
 import { cleanLine } from '#lib/contract/text.ts';
 import { FOOD_NAME_CHARS, FOOD_PORTION_CHARS, round1, type FoodSnap } from '#lib/contract/food.ts';
@@ -8,7 +8,7 @@ import type { Item, Portion } from './types.ts';
 /** A portion label's measure: ml for a drink's (「中ジョッキ（350ml）」, 「200ml」), else g. */
 export const unitOf = (label: string | null | undefined): 'g' | 'ml' => (label && /\d\s*ml|ミリリットル/i.test(label.normalize('NFKC')) ? 'ml' : 'g');
 /** 'ml' when the item's portions are measured in ml (a drink). */
-const itemUnit = (item: Pick<Item, 'portions'>): 'g' | 'ml' => ((item.portions ?? []).some((p) => unitOf(p.label) === 'ml') ? 'ml' : 'g');
+export const itemUnit = (item: Pick<Item, 'portions'>): 'g' | 'ml' => ((item.portions ?? []).some((p) => unitOf(p.label) === 'ml') ? 'ml' : 'g');
 
 /** The item's portions (the first the default), and a 100 g (100 ml) one after them unless it has one; a serving with
  *  no weight (`sv`): its own (one serving, a nominal 100 g, by default), no 100 g. */

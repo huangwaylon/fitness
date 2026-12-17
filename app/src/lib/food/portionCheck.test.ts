@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { amountCheck, portionCheck } from './portionCheck.ts';
 import type { Item } from './types.ts';
 
-// the 2026-11-19 cone as Open Food Facts had it (jan/05.json before the fix): P 36 (3.6 typed 36) a 100 g, one cone 140 g
+// the cone as Open Food Facts had it (jan/05.json before the fix): P 36 (3.6 typed 36) a 100 g, one cone 140 g
 const CONE: Item = { id: 'off:4901005312005', name: 'Giant - Cookies And Chocolate', brand: 'Glico', cat: '菓子・デザート', kcal: 176, p: 36, f: 9.3, c: 19.7, salt: 0.1, portions: [{ label: '1袋', g: 140 }] };
 const FIXED: Item = { ...CONE, p: 2.6 };
 const of = (x: Partial<Item>): Item => ({ id: 'off:4900000000001', name: '商品', kcal: 100, p: 5, f: 3, c: 13, salt: 0.5, ...x });

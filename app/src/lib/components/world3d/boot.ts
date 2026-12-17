@@ -6,11 +6,12 @@
 import { launchSw } from '#lib/ui-state/launchSw.ts';
 import { log, pageHid } from '#lib/sync/log.ts';
 import { bootFields } from '#lib/contract/log.ts';
-import { DEVICE, localKV, readJson } from '#lib/sync/storage.ts';
+import { DEVICE, localKV, readJson, type KV } from '#lib/sync/storage.ts';
 
 /** After `shown`, the frames are watched this much longer (the follow-up frames: the shadows, the flourishes' warm-up). */
 const SETTLE_MS = 1000;
-/** A watch not over by then is let go, unreported (it asks for a frame each display frame while it runs). */
+/** A watch not over this long after it began (or the page came to the front) is let go, unreported (it asks for a
+ *  frame each display frame while it runs). */
 const WATCH_MAX_MS = 30_000;
 
 export interface BootReport {
@@ -71,12 +72,16 @@ export interface BootReport {
   /** The page was hidden before the island's mount (sync/log.ts pageHid: a deploy's reload out of sight, its marks
    *  counting time away, not a launch in front of the player: the logs report leaves it out). */
   hid?: boolean;
+  /** The page before this one died while showing the island (its alive stamp never cleared by a hide: aliveWatch). */
+  crashed?: boolean;
   /** The service worker's cache entries in all as storage.use last counted them (a day old at most; persist.ts). */
   ents?: number;
   /** A deploy's new worker beside the launch (`inst`, `wait` at the start, `found` during it, at `swiMs`), and the last
    *  of the app's files begun before the mount arrived (`chunkEnd`, ms) of `chunkN` (ui-state/launchSw.ts). */
   swi?: 'inst' | 'wait' | 'found';
   swiMs?: number;
+  /** The record cache's early read: its open asked → its store read whole (ms; sync/cacheEarly.ts). */
+  idb?: number;
   chunkEnd?: number;
   chunkN?: number;
   /** The KTX2 textures transcoded by the report (ktx2.ts ktx2Stats.made: not read back from the texture cache). */
@@ -96,17 +101,16 @@ export interface BootReport {
   farm?: 'first' | 'late';
   /** What the launch learnt of the deployed build (service-worker/caches.ts ShellFrom: the page always the cache;
    *  `new` the network's page another build's, taken at the next safe moment; `same` the network's this build's; `skip` no
-   *  check; `cache` the network late or offline; `net`, a newer build's page from the network, only from a worker
-   *  before 2026-11-21), and the check's ms from the navigation's fetch event (caches.ts Checked: since 11-23 in the
+   *  check; `cache` the network late or offline), and the check's ms from the navigation's fetch event (launch.ts Checked: since 11-23 in the
    *  background, a worker before then raced it before its answer); none: not the worker's (a first visit, no worker). */
-  shell?: 'new' | 'net' | 'same' | 'skip' | 'cache';
+  shell?: 'new' | 'same' | 'skip' | 'cache';
   raceMs?: number;
   /** ms from the worker's fetch event to the page's clock start (its Server-Timing `t0`; on WebKit the clock starts
    *  once the worker answers, so its race and lookups are before every mark here; negative: inside the page's clock,
    *  as on Chromium); the worker started for this navigation (`swCold`: its own start is before even that). */
   pre?: number;
   swCold?: boolean;
-  /** The worker's steps before its answer (its Server-Timing `sw`: service-worker/caches.ts marked), ms: from its start
+  /** The worker's steps before its answer (its Server-Timing `sw`: service-worker/launch.ts marked), ms: from its start
    *  to the fetch event (`swUp`, a worker started for it only), from the event to the shell's lookup (`swOwn`), to
    *  FRESH_KEY's (`swFresh`), to the answer made (`swAns`); `pre` less `swAns` is iOS's own, from the answer to the page. */
   swUp?: number;
@@ -114,12 +118,12 @@ export interface BootReport {
   swFresh?: number;
   swAns?: number;
   /** The worker's own network fetches from its fetch event to the report, of them room files, and their KB
-   *  (service-worker/caches.ts netLog: the page's transfer sizes read 0 for everything the worker answers, `net` above
+   *  (service-worker/launch.ts netLog: the page's transfer sizes read 0 for everything the worker answers, `net` above
    *  only counts what went past it). */
   swNet?: number;
   swRoom?: number;
   swKB?: number;
-  /** The biggest of those (64 KB or more): its path's last two parts and KB (caches.ts netLog). */
+  /** The biggest of those (64 KB or more): its path's last two parts and KB (launch.ts netLog). */
   swBig?: string;
   swBigKB?: number;
 }
@@ -148,12 +152,12 @@ export function lateCards(ins: readonly (readonly [string, number])[], loaded: n
   return { lastC: url.pathname.replace(/^.*?\/art\//, '').replace(/\.\w+$/, '').slice(0, 40), cardA: Math.round(last[1]), ...(f ? { cardF: Math.round(f) } : {}) };
 }
 
-const SHELLS = ['new', 'net', 'same', 'skip', 'cache'] as const;
+const SHELLS = ['new', 'same', 'skip', 'cache'] as const;
 /** The worker's steps (Server-Timing `sw`'s desc) by their perf.boot field. */
 const SW_STEPS = { up: 'swUp', own: 'swOwn', fresh: 'swFresh', ans: 'swAns' } as const;
 type SwStep = (typeof SW_STEPS)[keyof typeof SW_STEPS];
 /** Where the launch's page came from and the race's ms, and the page's clock start (`origin`: ms since the epoch) less
- *  the worker's fetch event (the worker's Server-Timing `shell` and `t0`: service-worker/caches.ts marked); {} when the
+ *  the worker's fetch event (the worker's Server-Timing `shell` and `t0`: service-worker/launch.ts marked); {} when the
  *  worker didn't say. */
 export function shellFrom(nav: readonly PerformanceEntry[] = globalThis.performance?.getEntriesByType?.('navigation') ?? [], origin = globalThis.performance?.timeOrigin ?? 0): Pick<BootReport, 'shell' | 'raceMs' | 'pre' | 'swCold' | SwStep> {
   const st = (nav[0] as PerformanceNavigationTiming | undefined)?.serverTiming;
@@ -205,13 +209,13 @@ export function modelFetches(entries: readonly { name: string; transferSize?: nu
 
 type Clocked = Omit<BootReport, 'progs' | 'progPre' | 'progHit' | 'prog' | 'fieldsMs' | 'fields' | 'sw' | 'warm' | 'net' | 'late' | 'lastM' | 'data' | 'garden' | 'farm'>;
 
-/** The launch's clock: the engine's frames (`frame`), the page's display frames (`tick`), the marks. `done` once
- *  SETTLE_MS past `shown`; spoiled (never done) by the page hidden or the island paused meanwhile: its frames say
- *  nothing then. */
 /** What held a frame back from the island whole (engine.ts onDrawn), or null: nothing. */
 export type BootWait = 'link' | 'models' | 'cards' | null;
 const WAIT = { link: ['sLink', 'msLink'], models: ['sModels', 'msModels'], cards: ['sCards', 'msCards'] } as const;
 
+/** The launch's clock: the engine's frames (`frame`), the page's display frames (`tick`), the marks. `done` once
+ *  SETTLE_MS past `shown`; spoiled (never done) by the page hidden or the island paused meanwhile: its frames say
+ *  nothing then. */
 export function createBootClock(settleMs = SETTLE_MS) {
   const c: Clocked = { mount: 0, first: 0, loaded: 0, shown: 0, long: 0, draw: 0, appear: 0, steps: 0, sLink: 0, msLink: 0, sModels: 0, msModels: 0, sCards: 0, msCards: 0, stepMs: 0 };
   let lastTick = 0, done = false, spoiled = false;
@@ -262,6 +266,29 @@ function cacheEnts(): Pick<BootReport, 'ents'> {
   return ents ? { ents } : {};
 }
 
+/** The island's alive stamp (DEVICE.alive): set while it is shown and the page in front, cleared at a hide or pagehide,
+ *  so one still set at a launch says the page before died in front (a WebContent crash, a jetsam: review T2-01).
+ *  `crashed` is read once, before anything sets it; `shown()` marks the island up (the launch's first `shown`). */
+export function aliveWatch(kv: KV | null, doc: Pick<Document, 'hidden' | 'addEventListener'>, win: Pick<Window, 'addEventListener'>): { crashed: boolean; shown(): void } {
+  // (storage refused: no stamp, nothing reported)
+  const put = (on: boolean) => {
+    try {
+      if (on) kv?.setItem(DEVICE.alive, '1');
+      else kv?.removeItem(DEVICE.alive);
+    } catch {}
+  };
+  let crashed = false;
+  try {
+    crashed = kv?.getItem(DEVICE.alive) === '1';
+  } catch {}
+  let up = false;
+  put(false);
+  doc.addEventListener('visibilitychange', () => put(up && !doc.hidden));
+  win.addEventListener('pagehide', () => put(false));
+  return { crashed, shown: () => ((up = true), put(!doc.hidden)) };
+}
+const alive = typeof document !== 'undefined' && typeof window !== 'undefined' ? aliveWatch(localKV(), document, window) : null;
+
 /** When the page first stood in front (performance.now(): at this module's load if it was visible then, else at the
  *  first show), or null while it hasn't: a page loaded out of sight (a deploy taken at a hide) counts its resume from
  *  it (perf.resume). */
@@ -304,7 +331,7 @@ export function watchBoot(extra: (m: Clocked) => Pick<BootReport, 'progs' | 'pro
   if (back) returned = true;
   launched = true;
   // (hidden before the mount: a reload out of sight, its marks time away; the watch itself ends at a hide)
-  const clock = createBootClock(), sw = swState(), hid = pageHid() || document.hidden;
+  const clock = createBootClock(), sw = swState(), hid = pageHid() || document.hidden, began = performance.now();
   let raf = 0;
   const stop = () => {
     cancelAnimationFrame(raf);
@@ -319,7 +346,8 @@ export function watchBoot(extra: (m: Clocked) => Pick<BootReport, 'progs' | 'pro
     // (a sheet over the island before it stood whole: no engine frame comes, so no `shown`; the watch ends there, or
     // it would ask for a frame under the sheet each display frame, e2e/sheet-idle)
     clock.tick(t, paused());
-    if (clock.spoiled() || t > WATCH_MAX_MS) return stop();
+    // (the watch's own age, from its start or the page's front if it began out of sight: `t` is the page's)
+    if (clock.spoiled() || t - Math.max(began, frontAt ?? began) > WATCH_MAX_MS) return stop();
     if (!clock.done()) return void (raf = requestAnimationFrame(loop));
     stop();
     if (back) {
@@ -327,8 +355,9 @@ export function watchBoot(extra: (m: Clocked) => Pick<BootReport, 'progs' | 'pro
       log('perf.back', { first: first - mount, loaded: loaded - mount, shown: shown - mount, long, appear, steps, progs: extra(clock.marks()).progs });
       return;
     }
+    alive?.shown();
     const { n, net } = modelFetches(performance.getEntriesByType?.('resource') ?? []);
-    const shell = shellFrom(), base = { ...clock.marks(), ...extra(clock.marks()), sw, warm: n > 0 && net === 0, net, ...shell, ...(hid ? { hid } : {}), ...cacheEnts(),
+    const shell = shellFrom(), base = { ...clock.marks(), ...extra(clock.marks()), sw, warm: n > 0 && net === 0, net, ...shell, ...(hid ? { hid } : {}), ...(alive?.crashed ? { crashed: true } : {}), ...cacheEnts(),
       ...launchSw(clock.marks().mount) };
     // (since the worker's fetch event: on WebKit before the page's clock)
     void swFetches(performance.timeOrigin - Math.max(0, shell.pre ?? 0)).then((swn) => {

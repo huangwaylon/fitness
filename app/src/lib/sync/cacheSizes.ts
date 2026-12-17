@@ -2,7 +2,7 @@
 // its index where it keeps one (`__<name>-index`: each URL's bytes and last use; the room, the art,
 // the photos, the tiles, the food images), else its files counted (their Content-Length, else their bodies: the
 // shells, the fonts, the audio, the food data); and each one's entries (`<field>N`), the shells kept (`shells`) and all
-// the entries (`ents`): a cold worker's first cache read grows with the origin's entries (review c1 r3 W1). The room's,
+// the entries (`ents`): a cold worker's first cache read grows with the origin's entries. The room's,
 // the art's, the tiles', the photos', ごはん's pictures' and 保存した場所's photos are in IndexedDB (service-worker/blobCache.ts
 // STORES): their MB and entries under the store's name (`room`/`roomN` … `placePic`/`placePicN`), not in `ents` (no Cache API
 // entry). Loaded only

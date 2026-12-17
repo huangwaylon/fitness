@@ -8,10 +8,8 @@ import { StoreCore } from '../src/store.ts';
 import { boardOpOf, boardPosts, type BoardEntry } from '../../app/src/lib/contract/board.ts';
 import { packFold, packRowOf, type PackRow } from '../../app/src/lib/contract/pack.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-06T03:00:00.000Z');
 type W = 'A' | 'B' | 'G';
 
@@ -19,7 +17,7 @@ describe('a dump loads back into an empty record as it was', () => {
   let now: number;
   let db: ReturnType<typeof memSql>;
   let store: StoreCore;
-  const open = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+  const open = () => storeOf(db, () => now);
   beforeEach(() => {
     now = T0;
     db = memSql();
@@ -32,7 +30,7 @@ describe('a dump loads back into an empty record as it was', () => {
   const events = () => (store.handle({ key: KEY_A, action: 'snapshot' }, 100) as unknown as { rows: { events: [string, W, string, string, string][] } }).rows.events;
   /** Restore: the dump into a fresh record. */
   const restore = () => {
-    const dumped = store.dump().rows.events;
+    const dumped = store.dumper.dump().rows.events;
     db = memSql();
     store = open();
     return store.load({ rows: { events: dumped } });
@@ -68,5 +66,18 @@ describe('a dump loads back into an empty record as it was', () => {
     expect(rows.find((r) => r.type === 'pack_chk')).toMatchObject({ who: 'B', op: { id: '_pkg00001', v: 1 } });
     // the removal still final after the restore
     expect(item('A', '_pka00001', 'もどれ', 'A')).toMatchObject({ ok: true, duplicate: true });
+  });
+
+  it('a calendar, its marks and its link survive a load (the link before its calendar, as the dump orders them): it still reads and takes marks', async () => {
+    const r = store.handle({ key: KEY_A, action: 'cal_save', title: '旅行', months: ['2026-12'], members: [{ name: 'さくら' }] }, 100) as unknown as { cal: { id: string; members: { id: string }[] }; share: { token: string } };
+    const m = r.cal.members[0].id;
+    store.handle({ key: KEY_B, action: 'cal_mark', id: r.cal.id, m, c: [['2026-12-01', 'o']] }, 100);
+    const { rows } = store.dumper.dump();
+    db = memSql();
+    store = open();
+    expect(store.load({ rows: { share: rows.share, share_visit: rows.share_visit, cal: rows.cal, cal_mark: rows.cal_mark } })).toMatchObject({ ok: true, share: 1, cal: 1, cal_mark: 1, skipped: 0 });
+    const read = await store.share.read({ t: r.share.token, self: true, ip: '203.0.113.1', ua: 'x', cc: '' });
+    expect(read.reply).toMatchObject({ ok: true, kind: 'calendar', ref: r.cal.id, data: { cal: { marks: { [m]: { '2026-12': 'o'.padEnd(31, '-') } } } } });
+    expect((await store.share.mark({ t: r.share.token, m, c: [['2026-12-02', 'x']], ip: '203.0.113.1' }, false)).reply.ok).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 // The tent (docs/design.md "The tent"): the campsite's door opens its inside, NH's largest room in 3D, as a screen of
 // its own: the room's code and three.js come only then (the island never loads them); my villager walks where the
-// floor is tapped; the doormat and ‹ しまへ go back out, to the island as it was.
-import { expect, test, type Page } from './fixtures.ts';
+// floor is tapped; the doormat and ‹ しま go back out, to the island as it was.
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp, tapTent, tentStill } from './rooms.ts';
 import { campDoor, camTo, geo, is3d, islandURL } from './island.ts';
 
@@ -23,7 +23,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 type T = { stats(): { frames: number; calls: number; tris: number; dpr: number; queued: boolean }; still(): boolean; mine(): [number, number]; walking(w: string): boolean; px(x: number, z: number, y?: number): [number, number]; loading(): number };
 const tent = <R,>(page: Page, fn: (t: T) => R) => page.evaluate(`(${fn.toString()})(window.__tent)`) as Promise<R>;
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 /** Drawn (the advisory render tier, CI's software GL): a frame takes ~0.5–2 s, so a test that loads the island, the
  *  room and the island again drawn needs more than 30 s, and its waits on the scenes more than their 5 s. */
 const drawn = process.env.E2E_RENDER !== 'none';
@@ -88,7 +88,7 @@ test('the tent opens through the door and goes back out to the island as it was'
   await expect(page.locator('[data-tent]')).toHaveCount(0);
 });
 
-test('a tap on the floor walks my villager there; ‹ しまへ goes back out; nothing is drawn while nothing moves', { tag: '@smoke' }, async ({ page }) => {
+test('a tap on the floor walks my villager there; ‹ しま goes back out; nothing is drawn while nothing moves', { tag: '@smoke' }, async ({ page }) => {
   test.slow(drawn, 'the island and the room loaded drawn under software GL');
   await enter(page);
   await page.waitForFunction(() => !(window as unknown as { __tent: { walking(w: string): boolean } }).__tent.walking('A'));
@@ -120,7 +120,7 @@ test('a tap on the floor walks my villager there; ‹ しまへ goes back out; n
   await page.locator('[data-tent-reset]').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __tent: { isDefault(): boolean } }).__tent.isDefault()), { timeout: SLOW }).toBe(true);
   await expect(page.locator('[data-tent-reset]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'しまへ' }).click();
+  await page.getByRole('button', { name: 'しまに戻る' }).click();
   await expect(page).toHaveURL(islandURL());
 });
 
@@ -236,7 +236,7 @@ test('みつけた: what either of us found in a balloon that NH has a model of,
   await page.locator('[data-tent-sort]').click();
   await page.locator('[data-filter="src:find"]').click();
   await page.locator('dialog[open] .navbar button.nav.close').click();
-  await expect(page.locator('[data-tent-item]')).toHaveCount(2);
+  await expect(page.locator('[data-tent-item]')).toHaveCount(2); // pinned: the spec's two finds
   expect(await page.locator('[data-tent-item]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tent-item')))).toEqual(['f290', 'f287']);
   await expect(page.locator('[data-tent-item="f287"]')).toHaveAccessibleName('エクササイズバイク');
   await page.locator('[data-tent-item="f287"]').click();
@@ -452,7 +452,7 @@ test('the HHA: the first time in after a day’s decorating, ハニワくん’s
   type H = { total: number; badge: string | null; note: { k: string; v?: string } };
   const hha = () => page.evaluate(() => (window as unknown as { __tent: { hha(): Promise<H> } }).__tent.hha());
   const out = async () => {
-    await page.getByRole('button', { name: 'しまへ' }).click();
+    await page.getByRole('button', { name: 'しまに戻る' }).click();
     await expect(page).toHaveURL(islandURL());
   };
   const letter = page.locator('[data-tent-letter]');

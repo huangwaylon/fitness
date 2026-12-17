@@ -40,7 +40,6 @@
   "todo.offFor": "{name}: notifications off",
   "todo.enableHere": "Get reminders on this phone",
   "todo.dueChip": "Due: {when}",
-  "todo.bell": "Reminder set",
   "todo.peek": "To-dos due soon",
   "todo.pastDays": "Earlier",
   "todo.openAll": "Open To-do",

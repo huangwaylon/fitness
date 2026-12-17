@@ -20,21 +20,23 @@
 //   ?find=bottle | washed | fragment | mushroom | rare-mushroom (dev or test mode): a bottle, a bottle washing in 1.5 s
 //   after the island opens, this morning's fragments, a mushroom now, or the next dig spot's rare mushroom (the e2e's
 //   hooks); ?seed= varies the island's seed.
-import { fx3d } from '#lib/world/fx3d.ts';
+import { mount } from './mount.svelte.ts';
+import { fx3d } from './to3d.svelte.ts';
 import { showCatch } from './catchCard.ts';
 import { timers } from './timers.ts';
 import { hook, islandSeed } from '#lib/world/devHooks.ts';
 import type { World } from './camera.svelte.ts';
-import { thing, things3 } from '../world3d/things3.ts';
+import { probe, thing } from '../world3d/things3.ts';
 import { untrack } from 'svelte';
 import { i18n, t } from '#lib/i18n/index.ts';
 import { jst, minuteNow } from '#lib/time/clock.ts';
 import { islandDay } from './ambientClock.ts';
 import { addDays } from '#lib/time/dates.ts';
+import { partnerOf } from '#lib/types.ts';
 import { recordFind, recordGoods } from '#lib/store/actions.ts';
 import { hitWorld, sceneSfx } from './sceneTaps.ts';
 import { loadNames } from './catchLine.ts';
-import { SHOWN, bareRect, drawn3, hitRect, hitSources, pick, type Seen } from './hitbox.ts';
+import { SHOWN, bareRect, hitRect, hitSources, pick, propBox, type Seen } from './hitbox.ts';
 import { bottleAt, bottleNow, digSpots, findArt, fragmentsOn, shellsAt, type Bottle, type DigSpot, type Fragment, type Shell } from '#lib/world/beach.ts';
 import { take, takenOn, wish as addWish, wishes } from '#lib/world/sceneDay.ts';
 import { fragmentsDue, wishDays } from '#lib/world/stars.ts';
@@ -44,7 +46,8 @@ import { eggInDig } from '#lib/world/eggs.ts';
 import { mushroomSpots, mushroomsOn, rareMushroom, type Mushroom } from '#lib/world/mushrooms.ts';
 import { partnerTurnTo, turnTo } from './avatar.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
-import { lying, taken as takenBy, takenIds } from '#lib/sync/world-day.ts';
+import { lying, takenIds } from '#lib/sync/world-day.ts';
+import { claimPick, pickedByMe } from './critterShare.ts';
 import { tellPartner, type PartnerNews } from './partnerNews.ts';
 import { loadCatalogNames } from '#lib/i18n/catalog.ts';
 import { ART_IDS } from '../museum/artIds.ts';
@@ -85,9 +88,6 @@ export function useFinds(w: World, o: {
   enabled: () => boolean;
 }): Finds & { stop: () => void } {
   const { enabled } = o;
-  const mount = (fn: () => void | (() => void)) => {
-    $effect(() => untrack(fn));
-  };
   let api!: Finds;
   const stop = $effect.root(() => {
     const seed = islandSeed();
@@ -101,14 +101,11 @@ export function useFinds(w: World, o: {
     const date = $derived(islandDay());
     /** What's gone today: what this phone took, and every claim in the shared day (mine too: a phone that lost its own
      *  record gets them back in the relay's replay; world-day.ts takenIds). */
-    const goneOn = (d: string): Set<string> => {
-      const mine = takenOn(d);
-      return d === islandDay() ? mine.union(takenIds(shared.day)) : mine;
-    };
+    const goneOn = (d: string): Set<string> => takenOn(d).union(takenIds(shared.day));
     /** Both people's wishes for a morning (stars.ts: one fragment each): mine and the partner's. */
     const allWishes = () => {
       const all = { ...wishes() };
-      const them = shared.me === 'A' ? 'B' : 'A';
+      const them = partnerOf(shared.me);
       for (const d of [date, addDays(date, 1)]) {
         const n = shared.wishesOf(them, d);
         if (n) all[d] = (all[d] ?? 0) + n;
@@ -228,11 +225,6 @@ export function useFinds(w: World, o: {
       lifted(x, y, up, art, yaw);
     }
 
-    /** Claim a thing on the ground for me (first wins): false when the partner has it already. */
-    const claim = (uid: string, what: string, x: number, y: number): boolean =>
-      shared.share({ kind: 'pick', id: uid, what, at: [Math.round(x), Math.round(y)] }).fresh;
-    /** Still mine when my villager gets there: the partner's claim may have reached the relay first. */
-    const stillMine = (uid: string) => (takenBy(shared.day, uid)?.who ?? shared.me) === shared.me;
     /** My villager turns to the find (avatar.ts) where it stands, and it's picked up there: lifted while the plate
      *  reads. The find is decided (and the ずかん written) at the tap. */
     function pickHere(x: number, fn: () => void) {
@@ -241,9 +233,9 @@ export function useFinds(w: World, o: {
     }
     const shellYaw = (s: Shell) => (s.tilt * Math.PI) / 180;
     function pickShell(s: Shell) {
-      if (!claim(s.uid, `shell:${s.id}`, s.x, s.y)) return;
+      if (!claimPick(s.uid, `shell:${s.id}`, s.x, s.y)) return;
       pickHere(s.x, () => {
-        if (!stillMine(s.uid)) return;
+        if (!pickedByMe(s.uid)) return;
         const added = recordFind('shell', s.id, `pick:${s.uid}`);
         pickUp(s.uid, s.x, s.y, findArt(s.id), shellYaw(s));
         sceneSfx('shell');
@@ -251,9 +243,9 @@ export function useFinds(w: World, o: {
       });
     }
     function pickFragment(f: Fragment) {
-      if (!claim(f.uid, `fragment:${f.id}`, f.x, f.y)) return;
+      if (!claimPick(f.uid, `fragment:${f.id}`, f.x, f.y)) return;
       pickHere(f.x, () => {
-        if (!stillMine(f.uid)) return;
+        if (!pickedByMe(f.uid)) return;
         recordFind('fragment', f.id, `pick:${f.uid}`);
         pickUp(f.uid, f.x, f.y, findArt(f.id), 0);
         sceneSfx('fragment');
@@ -261,9 +253,9 @@ export function useFinds(w: World, o: {
       });
     }
     function pickBottle(b: Bottle) {
-      if (!claim(b.uid, 'bottle', b.x, b.y)) return;
+      if (!claimPick(b.uid, 'bottle', b.x, b.y)) return;
       pickHere(b.x, () => {
-        if (!stillMine(b.uid)) return;
+        if (!pickedByMe(b.uid)) return;
         pickUp(b.uid, b.x, b.y, findArt('message-bottle'), 0.6);
         sceneSfx('bottle');
         plate(b.x, b.y, 4, findArt('message-bottle'), () => t('beach.bottle', { note: t(`beach.note.${b.note}`) }), 180);
@@ -334,14 +326,14 @@ export function useFinds(w: World, o: {
      *  first one with the plate's second page). On Bunny Day the sky egg is just picked up. */
     function openPresent(p: (typeof presents)[number]) {
       if (p.art.endsWith('sky-egg')) {
-        if (!claim(p.uid, 'sky-egg', p.x, p.y)) return;
+        if (!claimPick(p.uid, 'sky-egg', p.x, p.y)) return;
         return void pickHere(p.x, () => opened(p, null));
       }
       // what's inside is decided at the tap (and claimed with it: the partner's phone shows what I got)
       void catalog().then((C) => {
         // a tree's holds its furniture of the day (the same on every phone); a balloon's is a draw
         const inside = p.tree ? C.treeItem(date, p.tree, seed) : C.pickPresent(date, rand, eggTime(eventNow()), artWanted());
-        if (!claim(p.uid, `present:${inside.kind}:${inside.id}`, p.x, p.y)) return;
+        if (!claimPick(p.uid, `present:${inside.kind}:${inside.id}`, p.x, p.y)) return;
         pickHere(p.x, () => opened(p, inside));
       }, () => {});
     }
@@ -354,7 +346,7 @@ export function useFinds(w: World, o: {
       return ART_IDS.filter((id) => !have.has(findKey('item', id)));
     }
     function opened(p: (typeof presents)[number], inside: Inside | null) {
-      if (!stillMine(p.uid)) return;
+      if (!pickedByMe(p.uid)) return;
       take(date, p.uid);
       taken++;
       if (!inside) {
@@ -375,9 +367,9 @@ export function useFinds(w: World, o: {
       }, () => {});
     }
     function pickMushroom(m: Mushroom) {
-      if (!claim(m.uid, `mushroom:${m.id}`, m.x, m.y)) return;
+      if (!claimPick(m.uid, `mushroom:${m.id}`, m.x, m.y)) return;
       pickHere(m.x, () => {
-        if (!stillMine(m.uid)) return;
+        if (!pickedByMe(m.uid)) return;
         recordGoods(m.id, `pick:${m.uid}`);
         pickUp(m.uid, m.x, m.y, findArt(m.id), m.flip ? Math.PI : 0, 0);
         sceneSfx('mushroom');
@@ -396,9 +388,9 @@ export function useFinds(w: World, o: {
     }
     function digUp(s: DigSpot) {
       const special = rare(s) ? 'rare-mushroom' : egg(s) ? 'earth-egg' : null;
-      if (!claim(s.uid, special ? `dug:${special}` : `fossil:${s.fossil}`, s.x, s.y)) return;
+      if (!claimPick(s.uid, special ? `dug:${special}` : `fossil:${s.fossil}`, s.x, s.y)) return;
       pickHere(s.x, () => {
-        if (!stillMine(s.uid)) return;
+        if (!pickedByMe(s.uid)) return;
         const added = special ? (recordGoods(special, `pick:${s.uid}`), false) : recordFind('fossil', s.fossil, `pick:${s.uid}`);
         take(date, s.uid);
         taken++;
@@ -451,14 +443,10 @@ export function useFinds(w: World, o: {
     const SIZE: Record<string, readonly [number, number, 'stand' | 'mid']> = {
       shell: [32, 32, 'mid'], fragment: [24, 24, 'mid'], bottle: [28, 28, 'mid'], dig: [26, 18, 'mid'], mushroom: [26, 26, 'stand']
     };
-    /** Where a thing's model is drawn on screen (client px): its silhouette (by its thing's id), or till its model is
-     *  in, a box its size round its foot. */
-    function drawnBox(kind: string, x: number, z: number, id3: string, size?: number): { left: number; top: number; width: number; height: number } {
-      const r = drawn3(w, id3);
-      if (r) return { left: r.left, top: r.top, width: r.width, height: r.height };
-      const [cx, cy] = w.clientAt(x, z), k = w.scaleAt(x, z) * w.view.s;
+    /** Where a find's model is drawn on screen (client px): its silhouette, or till its model is in, a box its size. */
+    function drawnBox(kind: string, x: number, z: number, id3: string, size?: number) {
       const [sw, sh, how] = size ? [size, size, 'stand' as const] : SIZE[kind];
-      return { left: cx - (sw * k) / 2, top: how === 'stand' ? cy - sh * k : cy - (sh * k) / 2, width: sw * k, height: sh * k };
+      return propBox(w, id3, x, z, sw, sh, how);
     }
     interface Lying { kind: string; id: string | null; uid: string; x: number; z: number; id3: string; size?: number; tree?: string | null; go: () => void }
     /** Every find lying out now, where it is (one riding a wave in, where the wave has it). */
@@ -575,21 +563,12 @@ export function useFinds(w: World, o: {
     // The e2e's lists and boxes (things3 probes 'finds', 'digs'; boxes 'find': by kind or uid, its foot the point it lies
     // on), all from the finds' state and the 3D island.
     $effect(() => {
-      const r = things3(w);
       const rows = (): FindRow[] => lyingNow().map((l) => ({
         kind: l.kind, id: l.id, uid: l.uid, tree: l.tree ?? null, fall: l.kind === 'present' && falling.has(l.uid), id3: l.id3,
         foot: [...w.clientAt(l.x, l.z)], box: boxOf(l)
       }));
-      const digs = () => spots.map((s) => [s.x, s.y] as [number, number]);
       const box = (id: string) => ((f) => (f ? { ...f.box, foot: f.foot } : null))(rows().find((f) => f.kind === id || f.uid === id));
-      r.probes.set('finds', rows);
-      r.probes.set('digs', digs);
-      r.boxes.set('find', box);
-      return () => {
-        if (r.probes.get('finds') === rows) r.probes.delete('finds');
-        if (r.probes.get('digs') === digs) r.probes.delete('digs');
-        if (r.boxes.get('find') === box) r.boxes.delete('find');
-      };
+      return probe(w, { probes: { finds: rows, digs: () => spots.map((s) => [s.x, s.y] as [number, number]) }, boxes: { find: box } });
     });
 
     api = { tap, claims, present, wish };

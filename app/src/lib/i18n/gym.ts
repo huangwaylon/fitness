@@ -4,4 +4,5 @@
 import ja from './gym.ja.json';
 import { addStrings } from './index.ts';
 
-addStrings(ja, () => import('./gym.en.json'));
+/** ジム's English alone (the Jobs page reads its rows in English on any phone: i18n/jobs.ts). */
+export const gymEnglish = addStrings(ja, () => import('./gym.en.json'));

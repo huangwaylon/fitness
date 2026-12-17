@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CLIMB, GYM_USES, JOINTS, PRESS, REP_MS, ROCK, base, bounceThigh, climbAt, pullAt, reachTo, rockAt, swingAt, type Body } from './poses.ts';
+import { GYM_USES, JOINTS, REP_MS, ROCK, base, rockAt, type Body } from './poses.ts';
+import { CLIMB, PRESS, bounceThigh, climbAt, pullAt, reachTo, swingAt } from './poses-gym.ts';
 import { STRADDLE } from './poses-kit.ts';
 
 const BODY: Body = { thigh: 1.6, shin: 1.4, hip: 3.4 };

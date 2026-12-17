@@ -4,7 +4,7 @@
 // group, any player in any room).
 import { expect, test, type Browser, type Page } from './fixtures.ts';
 import { openRoom, roomUp, tentStill } from './rooms.ts';
-import { newRecord } from './record.ts';
+import { newRecord, phone as pairedPhone } from './record.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -86,6 +86,10 @@ test('a saved arrangement: 保存 in the tent, the room rearranged, 呼び出す
   await editing(a);
   // 呼び出す, confirmed: the saved room on both phones, the wallpaper too
   await a.locator('[data-tent-saves]').click();
+  // a slot's step in the same paper: ‹ back to the slots (no キャンセル), then again
+  await a.locator('[data-tent-slot="1"] [data-slot-act="load"]').click();
+  await a.locator('dialog[open] [data-nav-back]').click();
+  await expect(a.locator('[data-tent-slot]')).toHaveCount(3);
   await a.locator('[data-tent-slot="1"] [data-slot-act="load"]').click();
   await expect(a.locator('[data-tent-ask="load"]')).toContainText('今の部屋を「いつもの」に置き換えますか？');
   await a.locator('[data-tent-ask-ok]').click();
@@ -105,15 +109,8 @@ test('a saved arrangement: 保存 in the tent, the room rearranged, 呼び出す
 
 // ---- on a record: the clear and its undo each one group the record keeps whole, from the guest in ウェイ's room ----
 
-async function phone(browser: Browser, rec: ReturnType<typeof newRecord>, who: 'A' | 'B' | 'G', home: 'A' | 'B' | 'G') {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
-  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await rec.pair(context, who);
-  const page = await context.newPage();
-  await page.goto(`tent/${home !== 'A' ? `?home=${home}` : ''}`);
-  await ready(page);
-  return page;
-}
+const phone = (browser: Browser, rec: ReturnType<typeof newRecord>, who: 'A' | 'B' | 'G', home: 'A' | 'B' | 'G') =>
+  pairedPhone(browser, rec, who, { viewport: { width: 390, height: 844 }, url: `tent/${home !== 'A' ? `?home=${home}` : ''}`, ready });
 
 test('on the record: the guest clears ウェイ’s room and takes it back, each one batch kept whole; his phone opening later has it all', async ({ browser }) => {
   const rec = newRecord();

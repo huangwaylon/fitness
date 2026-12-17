@@ -8,7 +8,7 @@ import { fitTrack, HIKE_TRK_CHARS, parseGpx, simplify, smooth, toTrack, trackOf,
 
 const TINY = readFileSync(join(import.meta.dirname, '../../../e2e/fixtures/hiking/tiny.gpx'), 'utf8');
 
-/** scripts/hiking-tracks.ts's track for tiny.gpx (lib/hiking/track.ts toTrack, run 2026-11-20). */
+/** scripts/hiking-tracks.ts's track for tiny.gpx (lib/hiking/track.ts toTrack). */
 const TINY_TRACK = {
   v: 1, len: 2288,
   pts: [[139, 35, 135], [139.0002, 35.0005, 139.8], [139, 35.001, 145], [139.0002, 35.0015, 149.9], [139, 35.002, 155], [139.0002, 35.0025, 159.9], [139, 35.003, 165], [139.0002, 35.0035, 169.9], [139, 35.004, 180.1], [139.0002, 35.0045, 189.9], [139, 35.005, 200.1], [139.0002, 35.0055, 209.9], [139, 35.006, 220.1], [139.0002, 35.0065, 229.9], [139, 35.007, 238.8], [139.0002, 35.0075, 245.9], [139, 35.008, 252.1], [139.0002, 35.0085, 256.6], [139, 35.009, 260.1], [139.0002, 35.0095, 261.9], [139, 35.01, 262.8], [139.0003, 35.0095, 261.9], [139.0003, 35, 135]],
@@ -62,13 +62,16 @@ describe('the track', () => {
     expect(fitTrack(spikes, [])).toBeNull();
   });
 
-  it('runs a 10,000-point track in a few ms (the relay’s budget)', () => {
+  it('fits a 10,000-point track in a few distances a point at each tolerance it tries (the relay’s budget)', () => {
+    // (the work counted, not timed: a bound in ms fails on a loaded machine. A fit is at most five trackOf's, each
+    // linear but for Douglas–Peucker's distances, counted here: a dozen a point on this track; a split that peels one
+    // point a pass, or a rescan of the whole line per point kept, is thousands)
     const pts = longTrack(10_000);
-    trackOf(pts, []);
-    const t0 = performance.now();
-    for (let i = 0; i < 5; i++) fitTrack(pts, []);
-    const ms = (performance.now() - t0) / 5;
-    console.log(`fitTrack on 10k points: ${ms.toFixed(1)} ms`);
-    expect(ms).toBeLessThan(200);
+    expect(fitTrack(pts, [])).not.toBeNull();
+    for (const tol of [5, 10, 20, 40, 80]) {
+      const work = { n: 0 };
+      simplify(pts, tol, work);
+      expect(work.n / pts.length, `tol ${tol}`).toBeLessThan(30); // (11 to 13 counted)
+    }
   });
 });

@@ -4,15 +4,16 @@
 // (Chromium's CDP, hence @chromium). Before the fixes: one more context a home picker opened (three's dispose listeners
 // on the cached home models held the picker's renderer), one more an /editor visit (and a document keydown listener),
 // one more and ~700 DOM nodes a すがた visit (the page-wide white stand-in texture's listeners: world3d/stage.ts).
-import { expect, test } from './fixtures.ts';
-import { BASE, loaded3d, nav } from './island.ts';
-import { measure, watch, watched, type Probe } from './memory.ts';
+import { PINNED_DATE, expect, test } from './fixtures.ts';
+import { close } from './nav.ts';
+import { BASE, loaded3d, nav, villager } from './island.ts';
+import { hideAndShow, measure, watch, watched, type Probe } from './memory.ts';
 import { roomUp } from './rooms.ts';
 import { fixtureTiles, mapReady, mapsDrawn, openTrip, tripsSheet } from './trips.ts';
 import { fromMenu } from './hud.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00&as=B';
+const Q = `?demo&date=${PINNED_DATE}&as=B`;
 /** A blank topo tile (トレイル's map: hiking.spec's). */
 const TILE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==', 'base64');
 
@@ -33,7 +34,7 @@ test('the rooms and the home picker, in and out: no WebGL context or window list
     await page.waitForFunction(() => !!(window as unknown as { __shop?: object }).__shop);
     await page.evaluate(() => (window as unknown as { __shop: { talk(): void } }).__shop.talk());
     await page.locator('[data-shop-tab="buy"]').click();
-    await page.locator('[data-shop-close]').click();
+    await page.locator('[data-shop-panel] [data-nav-close]').click();
     await back();
     await nav(page, `${BASE}/museum${Q}`);
     await roomUp(page, 'museum', { frames: 1 });
@@ -73,13 +74,76 @@ test('the rooms and the home picker, in and out: no WebGL context or window list
   expect(after.heap - first.heap, 'JS heap (MB)').toBeLessThan(6);
 });
 
+// The villagers' worn props (world3d/villagers.ts wearOf: a birthday's hats, NH's rod, loaded on every island): each
+// Villagers3 its own cache, its clones sharing their source's geometry and materials, never disposed by hand (R9a-M9,
+// regraded): going into a room takes the island's renderer and them with it. Proven here, not assumed.
+test('the villagers\' hats and rod: a room and back three times leaves no island renderer behind', { tag: '@chromium' }, async ({ page }) => {
+  await watch(page);
+  const BDAY = '?demo&date=2027-03-04T12:00&as=B';
+  await page.goto(BDAY);
+  await loaded3d(page);
+  const hats = async () => (await Promise.all(['mine', 'partner'].map((s) => villager(page, s)))).filter((a) => a?.hat).length;
+  await expect.poll(hats, { message: 'both wear their birthday hats' }).toBe(2);
+  const inTent: number[] = [];
+  const trip = async () => {
+    await nav(page, `${BASE}/tent${BDAY}`);
+    await roomUp(page, 'tent', { frames: 1 });
+    inTent.push((await measure(page)).gl);
+    await nav(page, `${BASE}/${BDAY}`);
+    await loaded3d(page);
+    await expect.poll(hats).toBe(2);
+  };
+  await trip();
+  const first = await measure(page);
+  for (let i = 0; i < 2; i++) await trip();
+  const after = await measure(page);
+  expect(inTent, 'WebGL contexts alive in the tent (its own only: the island with its hats and rod gone)').toEqual([1, 1, 1]);
+  expect(after.gl, 'WebGL contexts alive after three').toBeLessThanOrEqual(first.gl);
+  test.info().annotations.push({ type: 'memory', description: `worn props: ArrayBuffers ${first.ab} → ${after.ab} MB, JS heap ${first.heap} → ${after.heap} MB` });
+  expect(after.ab - first.ab, 'ArrayBuffers (MB)').toBeLessThan(1.5);
+});
+
+// The rooms' decoded models (components/rooms/roomCaches.ts): the museum's let go of as it's left (a few visits a month,
+// ~200 MB kept for nothing), every room's unused ones as the app goes to the background (iOS ends large backgrounded
+// apps first); a room come back to loads them again.
+test('the rooms\' models: the museum\'s freed as it\'s left, the shop\'s as the app hides; back in, loaded again', async ({ page }) => {
+  type Stats = { loaded: number; used: number; idle: number };
+  const caches = () => page.evaluate(() => (window as unknown as { __roomCaches: () => Record<string, Stats> }).__roomCaches());
+  const loadedIn = (name: string) => page.waitForFunction((n) => ((window as unknown as { __roomCaches?: () => Record<string, Stats> }).__roomCaches?.()[n]?.loaded ?? 0) > 0, name, { timeout: 30_000 });
+  const back = async () => (await nav(page, `${BASE}/${Q}`), await loaded3d(page));
+  await page.goto(Q);
+  await loaded3d(page);
+  for (let i = 0; i < 2; i++) {
+    await nav(page, `${BASE}/museum${Q}`);
+    await roomUp(page, 'museum', { frames: 1 });
+    await loadedIn('museum');
+    await back();
+    expect((await caches()).museum, `the museum left (${i + 1})`).toEqual({ loaded: 0, used: 0, idle: 0 });
+  }
+  // the shop: its furniture and shell kept on the island (back at once) till the app hides
+  await nav(page, `${BASE}/shop${Q}`);
+  await roomUp(page, 'shop', { frames: 1 });
+  await loadedIn('furniture');
+  await back();
+  const kept = await caches();
+  expect(kept.furniture.idle, 'the shop\'s furniture kept on the island').toBeGreaterThan(0);
+  expect(kept.shells.idle).toBe(1);
+  await hideAndShow(page);
+  const hidden = await caches();
+  expect([hidden.furniture, hidden.shells], 'the app hidden').toEqual([{ loaded: 0, used: 0, idle: 0 }, { loaded: 0, used: 0, idle: 0 }]);
+  await nav(page, `${BASE}/shop${Q}`);
+  await roomUp(page, 'shop', { frames: 1 });
+  await loadedIn('furniture');
+  await loadedIn('shells');
+});
+
 // すがた (docs/design.md "すがた"): せってい → すがた, its 3D stage up, two tops worn and いつもの, back
 // and closed, twice, as ウェイ. Its renderer goes with it (before world3d/stage.ts endRenderer: one context and ~700 DOM
 // nodes more a visit, held by the page-wide white stand-in texture's dispose listeners).
 test('すがた in and out, dressed: no WebGL context, listener or DOM node left behind', { tag: '@chromium' }, async ({ page }) => {
   await watch(page);
   // (as ウェイ: his island's player is NH's human player, so the island and the stage share player3d's textures)
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await loaded3d(page);
   const sheet = page.locator('dialog[open]').first();
   const live: number[] = [];
@@ -190,7 +254,7 @@ test('the trip map in and out: no WebGL context or window listener left behind',
     await mapReady(page);
     made.push((await watched(page)).map);
     await page.locator('dialog[open] [data-map-day="2"]').click();
-    await page.keyboard.press('Escape');
+    await close(page, 'x'); // (✕: Esc on a trip is ‹)
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     await nav(page, `${BASE}/shop${Q}`);
     await expect(page.locator('[data-shop]')).toBeVisible();
@@ -219,7 +283,7 @@ test('the trip map made, 日程, the sheet closed: no map kept in the closed she
   await mapReady(page);
   await tripsSheet(page).locator('[data-trip-tab="days"]').click();
   await expect(tripsSheet(page).locator('[data-pane="days"]')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await close(page, 'x'); // (✕: Esc on the trip's page is ‹)
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('[data-travel-map], .maplibregl-canvas')).toHaveCount(0);
   if (browserName === 'chromium') expect((await measure(page)).map, 'map contexts alive after the close').toBe(0);
@@ -305,7 +369,7 @@ test.describe('the editor', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   test('with its 3D preview, four strokes painted: no layout’s fields kept by the history', { tag: '@chromium' }, async ({ page }) => {
     await watch(page);
-    await page.goto('editor/?demo&date=2026-11-04T12:00');
+    await page.goto(`editor/?demo&date=${PINNED_DATE}`);
     type H = { __editor?: { tileScreen(c: number, r: number): [number, number]; layout(): { kind(c: number, r: number): string } }; __preview3d?: { frames(): number } };
     await page.waitForFunction(() => !!(window as unknown as H).__editor && ((window as unknown as H).__preview3d?.frames() ?? 0) > 0, null, { timeout: 60_000 });
     await page.getByRole('button', { name: '塗る' }).click();
@@ -345,7 +409,7 @@ test.describe('the editor on a phone', () => {
     // every e2e-render run 11-28..11-29 on the test timeout, not a leak); 2.5 s with a GPU
     test.setTimeout(120_000);
     await watch(page);
-    await page.goto('editor/?demo&date=2026-11-04T12:00');
+    await page.goto(`editor/?demo&date=${PINNED_DATE}`);
     type H = { __editor?: object; __preview3d?: { frames(): number } };
     await page.waitForFunction(() => !!(window as unknown as H).__editor);
     await expect(page.locator('[data-editor]')).toHaveAttribute('data-layout', 'phone');

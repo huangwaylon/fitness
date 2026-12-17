@@ -4,8 +4,12 @@ import { PEOPLE } from '#lib/config/rules.ts';
 import { HATS, birthdaysOn, blowOut, candlesOut, firstConfetti, isBirthday } from './birthday.ts';
 import { BIRTHDAYS } from '#lib/villagers/birthdays.ts';
 import { ROSTER_IDS } from '#lib/villagers/roster.ts';
-import ja from '#lib/i18n/ja.json';
-import en from '#lib/i18n/en.json';
+import jaCore from '#lib/i18n/ja.json';
+import jaIsland from '#lib/i18n/island.ja.json';
+const ja = { ...jaCore, ...jaIsland };
+import enCore from '#lib/i18n/en.json';
+import enIsland from '#lib/i18n/island.en.json';
+const en = { ...enCore, ...enIsland };
 
 function memKV(): KV {
   const m = new Map<string, string>();

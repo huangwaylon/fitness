@@ -4,7 +4,7 @@
   // then the board opens (BoardView): on the 3D island the camera dollies to its face, else a sheet. Its face shows the
   // posts (face.ts, drawn on a canvas: on the 3D board its texture, through world.three.attach when the 3D island has
   // it). A 「！」 over it: someone else wrote since I last looked (NH's, the bite's model hopping: things3 emit 'bang'
-  // held while there are). The bird perches on top, by day and by night. No DOM on the island (R4 step 7): its model,
+  // held while there are). The bird perches on top, by day and by night. No DOM on the island: its model,
   // the 「！」 and the bird are things3 things, its tap areas Tap3 (the canvas router's); BoardView is the overlay.
   import { onMount, untrack } from 'svelte';
   import { useWorld } from '../island/camera.svelte.ts';
@@ -16,9 +16,8 @@
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
   import { board } from './posts.svelte.ts';
   import { BOARD_H, BOARD_S, READ_AT, boardAt, inFront, type BoardProj } from './spot.ts';
-  import { DRAFT_ID, PER_PAGE, drawFace, fontReady } from './face.ts';
+  import { DRAFT_ID, PER_PAGE, drawFace, fontReady, postDate } from './face.ts';
   import type { Post } from '#lib/contract/board.ts';
-  import { postDate } from './date.ts';
   import type { Face3 } from './face3d.ts';
   import type { Season } from '#lib/ui-state/season.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
@@ -83,8 +82,9 @@
     void face.draft?.text;
     void t('board.empty');
     untrack(() => {
-      void fontReady(board.posts.map((p) => p.t).join('') + (face.draft?.text ?? '')).then(draw);
+      const loading = fontReady(board.posts.map((p) => p.t).join('') + (face.draft?.text ?? ''));
       draw();
+      void loading?.then(draw);
     });
   });
 

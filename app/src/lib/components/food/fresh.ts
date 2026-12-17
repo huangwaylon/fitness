@@ -13,6 +13,7 @@ import {
 import { itemById, itemsKcal, janItem, portionsOf, toSnap, type FoodDb, type Portion } from '#lib/food/index.ts';
 import { formatNum, t } from '#lib/i18n/index.ts';
 import { weighItem } from './portions.ts';
+import { fnv1a } from '#lib/random.ts';
 
 /** Differences within these are rounding (kcal: the data's whole kcal, a recipe's or custom food's tenth; grams: a
  *  tenth), not a fix. */
@@ -131,12 +132,12 @@ export function resolveItems(it: readonly RepeatItem[], src: FoodSources): Resol
   return { it: auto ? out : [...it], auto, big };
 }
 
-// ---- いつもの's own update (the user and the team, 2026-11-20): a repeat's items whose foods changed are taken from today
-// on by its owner's phone, unasked (Food.svelte), when the change is known to be the newer one: each food's values carry
+// ---- いつもの's own update: a repeat's items whose foods changed are taken from today
+// on by its owner's phone, unasked (repeatFlow), when the change is known to be the newer one: each food's values carry
 // a time (`Stamp`: the catalogue's shipping, index.json `at`; a custom food's or recipe's last edit), and a repeat's
 // snapshot its own (repeatStamp: the time in its id). Only a food whose values are newer than the snapshot is taken,
 // so a phone on an older catalogue never takes a newer snapshot back (no loop between phones); one too big to take
-// unasked (bigChange), or of unknown time, stays for the link (Food.svelte's いつものを更新).
+// unasked (bigChange), or of unknown time, stays for the link (repeatFlow repFresh's いつものを更新).
 
 /** When a repeat's snapshot was taken (ms): the time in its id (contract/ops.ts newOpId's; repeatAutoId's the values'
  *  own), 0 for one that holds none. */
@@ -148,9 +149,7 @@ export function repeatStamp(id: string): number {
 /** The repeat that takes over repeat `old` with values of time `at`: the same id on every phone that takes the same
  *  (two of the owner's phones at once make one repeat, not two), `at` its stamp (repeatStamp). */
 export function repeatAutoId(old: string, at: number): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < old.length; i++) h = Math.imul(h ^ old.charCodeAt(i), 0x01000193) >>> 0;
-  return `r${Math.round(at).toString(36)}${(h % 36 ** 4).toString(36).padStart(4, '0')}`;
+  return `r${Math.round(at).toString(36)}${(fnv1a(old) % 36 ** 4).toString(36).padStart(4, '0')}`;
 }
 
 /** When the food of an id took the values it has now (ms), or null: not in (the catalogue not loaded, the food gone)
@@ -189,8 +188,8 @@ export function pastFresh(es: readonly FoodEntry[], id: string, src: FoodSources
   return out;
 }
 
-/** The barcode shards' items of `ids` that our products haven't (a scan's barcode-only product, the 2026-11-19 cone's
- *  kind), fetched into `db.shard` once the products are in (theirs come first, as a scan's); true when any came. A
+/** The barcode shards' items of `ids` that our products haven't (a scan's barcode-only product),
+ *  fetched into `db.shard` once the products are in (theirs come first, as a scan's); true when any came. A
  *  shard that won't load (offline): none, asked again next time. A product Open Food Facts gave online is in neither:
  *  no fresher values to offer. */
 export async function shardsFor(db: FoodDb, ids: Iterable<string>): Promise<boolean> {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TextureLoader } from 'three';
 import { quietSink } from '#lib/quiet.ts';
 import { loadTexture } from './textures.ts';
-import { soft } from './camera.ts';
+import { soft } from '../rooms/orbitCam.ts';
 import { standsAt } from './pieces.ts';
 import { screenSide } from './walkers.ts';
 

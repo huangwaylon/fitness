@@ -1,12 +1,7 @@
 <script lang="ts">
-  // 英語すごろく's speaking step (docs/sugoroku.md "Speaking"), after a 絵 turn's answer, before 次へ, always skippable:
-  // 「この絵で一文言ってみよう」 (+2): 話す (tap to record, tap to stop, 10 s at most: lib/speech/stt.ts) or 書く →
-  // 聞こえた文, editable (これでOK; もう一回 twice, then the keyboard) → the feedback: their sentence, 「こう言うともっと
-  // 自然」 with the recast, the tip folded, praise. /grade is asked as soon as the words arrive (again only if edited), and
-  // never waited on with a label: the stars come at これでOK, the recast slides in, nothing after GRADE_WAIT_MS (praise
-  // only). Its own chunk (PictureTurn imports it only with the switch on). Never red, ×, % or 間違い. Online, its state
-  // and words go to the others at the table (`onview`: never kept), and a phone watching shows the player's (`mirror`:
-  // read-only, 録音中… for the take).
+  // 英語すごろく's speaking step (docs/sugoroku.md "Speaking"), after a 絵 turn's answer, always skippable: 話す or 書く →
+  // これでOK → the feedback; /grade asked as soon as the words arrive, never waited on (past GRADE_WAIT_MS: praise only).
+  // Its own chunk. Never red, ×, % or 間違い. Online, `onview` sends its state, `mirror` shows the player's (read-only).
   import Icon from '#lib/components/ui/Icon.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
   import { log } from '#lib/sync/log.ts';
@@ -17,7 +12,7 @@
   import { s } from '../i18n.ts';
   import type { Level } from '../game.ts';
   import type { SpeakView } from '../view.ts';
-  import { check, cheerOf, diffWords, nextCheer, FRAMES, GRADE_WAIT_MS, HARD_WORDS, longEnough, noteTip, onlySmall, recastOf, RESAYS, saidStars, say, tipOpens, tipsOf } from '../speak.ts';
+  import { check, cheerOf, diffWords, nextCheer, FRAMES, GRADE_WAIT_MS, HARD_WORDS, longEnough, noteTip, onlySmall, recastOf, RESAYS, saidStars, tipOpens, tipsOf } from '../speak.ts';
 
   interface Props {
     /** The picture's English (the word the sentence should use). */
@@ -90,7 +85,8 @@
     if (v.phase !== 'rec') return;
     v.phase = 'stt';
     const p = await rec.stop();
-    if (!p) return;
+    // (nothing recorded: the mic taken meanwhile, a call: back to typing, never stuck on 聞き取り中…)
+    if (!p) return void (micFocus(false), (v.note = 'missed'), toType());
     tStop = p.t0;
     micFocus(false);
     const r = await transcribe(p.pcm.pcm, tStop, rec.signal);
@@ -198,30 +194,30 @@
 <div class="speak" data-sg-speak={v.phase} bind:offsetHeight={h} style:min-height={floor ? `${floor}px` : undefined}>
   {#if v.phase === 'ask'}
     <div class="ask card">
-      <p class="q"><Icon name="mic" size={18} />{say('ask')}<span class="tag plus">{say('stars', { n: 2 })}</span></p>
-      {#if level === 1}<p class="hint" lang="en"><span class="lab">{say('frames')}</span>{FRAMES.join(' / ')}</p>
-      {:else if level === 3}<p class="hint"><Phrases text={say('hard', { n: HARD_WORDS })} /></p>{/if}
+      <p class="q"><Icon name="mic" size={18} />{s('speak.ask')}<span class="tag plus">{s('speak.stars', { n: 2 })}</span></p>
+      {#if level === 1}<p class="hint" lang="en"><span class="lab">{s('speak.frames')}</span>{FRAMES.join(' / ')}</p>
+      {:else if level === 3}<p class="hint"><Phrases text={s('speak.hard', { n: HARD_WORDS })} /></p>{/if}
       <div class="row2">
-        <button type="button" class="btn small" data-sfx="none" data-sg-say onclick={mic}><Icon name="mic" size={20} />{say('say')}</button>
-        <button type="button" class="btn small paper" data-sfx="tick" data-sg-type onclick={toType}><Icon name="keyboard" size={20} />{say('type')}</button>
+        <button type="button" class="btn small" data-sfx="none" data-sg-say onclick={mic}><Icon name="mic" size={20} />{s('speak.say')}</button>
+        <button type="button" class="btn small paper" data-sfx="tick" data-sg-type onclick={toType}><Icon name="keyboard" size={20} />{s('speak.type')}</button>
       </div>
     </div>
   {:else if v.phase === 'rec' || v.phase === 'stt'}
     <button type="button" class="btn" class:rec={v.phase === 'rec'} aria-disabled={v.phase === 'stt'} data-sfx="none" data-sg-stop onclick={mic}>
-      {#if v.phase === 'stt'}<Icon name="mic" size={20} />{/if}{v.phase === 'rec' ? (mirror ? say('recording') : say('stop', { s: rec.secs.toFixed(1) })) : say('listening')}
+      {#if v.phase === 'stt'}<Icon name="mic" size={20} />{/if}{v.phase === 'rec' ? (mirror ? s('speak.recording') : s('speak.stop', { s: rec.secs.toFixed(1) })) : s('speak.listening')}
     </button>
   {:else if v.phase === 'confirm'}
     <form class="confirm card" data-kb-scroll onsubmit={(e) => (e.preventDefault(), confirm())}>
-      <label class="lab" for="sg-said">{v.typed && !v.heard ? say('typeHere') : say('heard')}</label>
+      <label class="lab" for="sg-said">{v.typed && !v.heard ? s('speak.typeHere') : s('speak.heard')}</label>
       <input id="sg-said" class="input said" readonly={!!mirror} lang="en" type="text" bind:this={field} bind:value={v.text} maxlength="200" autocomplete="off" autocapitalize="sentences"
         spellcheck="false" enterkeyhint="done" data-sg-said />
-      {#if v.note}<p class="note" aria-live="polite" data-sg-note={v.note}><Phrases text={v.note === 'again' ? say('silence') : v.note === 'target' ? say('useWord', { w: target })
-        : v.note === 'verb' ? say('addVerb') : v.note === 'denied' ? say('denied') : v.note === 'missed' ? say('missed') : ''} /></p>
-      {:else if !v.typed}<p class="soft"><Phrases text={say('editNote')} /></p>{/if}
+      {#if v.note}<p class="note" data-sg-note={v.note}><Phrases text={v.note === 'again' ? s('speak.silence') : v.note === 'target' ? s('speak.useWord', { w: target })
+        : v.note === 'verb' ? s('speak.addVerb') : v.note === 'denied' ? s('speak.denied') : v.note === 'missed' ? s('speak.missed') : ''} /></p>
+      {:else if !v.typed}<p class="soft"><Phrases text={s('speak.editNote')} /></p>{/if}
       <div class="row2">
-        <button type="submit" class="btn small" data-sfx="confirm" data-sg-ok>{say('ok')}</button>
+        <button type="submit" class="btn small" data-sfx="confirm" data-sg-ok>{s('speak.ok')}</button>
         {#if !v.typed && v.resays < RESAYS && v.note !== 'denied'}
-          <button type="button" class="btn small paper" data-sfx="none" data-sg-again onclick={again}><Icon name="mic" size={20} />{say('again')}</button>
+          <button type="button" class="btn small paper" data-sfx="none" data-sg-again onclick={again}><Icon name="mic" size={20} />{s('speak.again')}</button>
         {/if}
       </div>
     </form>
@@ -232,24 +228,24 @@
       </p>
       {#if v.settled}
         {#if v.recast && diff}
-          <p class="lab">{say('better')}</p>
+          <p class="lab">{s('speak.better')}</p>
           <p class="better" lang="en" data-sg-recast>{#each diff.better as w, i (i)}{#if w.changed}<b>{w.w}</b>{:else}{w.w}{/if}{' '}{/each}</p>
         {:else}
-          <p class="praise" data-sg-praise>{cheerOf(v.cheer) || say('praise')}</p>
+          <p class="praise" data-sg-praise>{cheerOf(v.cheer) || s('speak.praise')}</p>
         {/if}
-        {#if v.also}<p class="lab">{say('also')}</p><p class="better" lang="en" data-sg-also>{v.also}</p>{/if}
+        {#if v.also}<p class="lab">{s('speak.also')}</p><p class="better" lang="en" data-sg-also>{v.also}</p>{/if}
         {#if v.tip}
           <button type="button" class="btn small paper tipbtn" aria-expanded={v.tipOpen} data-sfx="tick" data-sg-tip onclick={() => (v.tipOpen = !v.tipOpen)}>
-            <Icon name="bulb" size={18} />{say('tip')}<Icon name={v.tipOpen ? 'chevron-up' : 'chevron-down'} size={16} />
+            <Icon name="bulb" size={18} />{s('speak.tip')}<Icon name={v.tipOpen ? 'chevron-up' : 'chevron-down'} size={16} />
           </button>
           {#if v.tipOpen}<p class="tip" data-sg-tip-text><Phrases text={v.tip} /></p>{/if}
         {/if}
-        {#if !longEnough(v.text, level)}<p class="soft"><Phrases text={say('longer', { n: HARD_WORDS })} /></p>{/if}
+        {#if !longEnough(v.text, level)}<p class="soft"><Phrases text={s('speak.longer', { n: HARD_WORDS })} /></p>{/if}
       {/if}
       <div class="foot">
-        <span class="pts" data-sg-said-stars={v.stars}><Icon name="star" size={18} soft /><b>+{v.stars}</b>{#if v.resaid}<span class="resaid" data-sg-resaid>{say('resaid')}</span>{/if}</span>
+        <span class="pts" data-sg-said-stars={v.stars}><Icon name="star" size={18} soft /><b>+{v.stars}</b>{#if v.resaid}<span class="resaid" data-sg-resaid>{s('speak.resaid')}</span>{/if}</span>
         {#if v.settled && v.recast && !v.resaid}
-          <button type="button" class="btn small paper" data-sfx="tick" data-sg-resay onclick={resay}><Icon name={v.typed ? 'keyboard' : 'mic'} size={20} />{say('resay')}</button>
+          <button type="button" class="btn small paper" data-sfx="tick" data-sg-resay onclick={resay}><Icon name={v.typed ? 'keyboard' : 'mic'} size={20} />{s('speak.resay')}</button>
         {/if}
       </div>
     </div>

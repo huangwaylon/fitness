@@ -1,19 +1,16 @@
 <script lang="ts">
-  // せってい → すがた (docs/players.md "The dresser"; docs/design.md "すがた"): one dresser. The stage on top (LookStage:
-  // the final form, its status in words, もどす, the nameplate, the tapped item's colours), six tabs (コーデ · かお · かみ
-  // · ふく · こもの · むらびと), a sub-row where a tab has one, then the panel (a grid, the コーデ, the villagers), which
-  // scrolls to the screen's foot. What's tapped is worn on the stage (the draft: a villager too); leaving the level (‹,
-  // ✕, Esc, the backdrop, the app hidden) keeps it, sent once: `look`, and `villager` first when a villager was picked
-  // (the guest's villager is its いつもの: `villager`, then `look: null`). Leaving with a change shows 「すがたを
-  // かえたよ」 with とりけす (it re-sends what was worn when the level opened). コーデ edits (ほぞん, うわがき, なまえ, けす)
-  // go out as they're made (store/look.ts). The guest has the same level, its own look and コーデ.
+  // せってい → すがた, the dresser (docs/players.md "The dresser", docs/design.md "すがた"): the stage, six tabs, a
+  // panel; what's tapped is the draft, sent once on leaving (store/look.ts); コーデ edits go out as they're made.
   import { tick, untrack } from 'svelte';
   import type { WeekView } from '#lib/types.ts';
   import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import LookStage from './LookStage.svelte';
   import LookPortrait from './LookPortrait.svelte';
   import ClosetGrid from './ClosetGrid.svelte';
+  import LookShot from './LookShot.svelte';
+  import { pickLook, warmShots } from './shots.svelte.ts';
   import VillagerGrid from './VillagerGrid.svelte';
   import { roving } from '../ui/roving.ts';
   import { HUES, closet, itemKey, wear, wornIn, type ClosetItem, type ClosetKind, type Hue } from './closet.ts';
@@ -24,11 +21,11 @@
   import {
     deleteLook, myLook, mySavedLooks, overwriteLook, renameLook, restoreLook, saveLook, wearLook, wearUsual, wearVillager
   } from '#lib/store/look.ts';
-  import { setVillager, setVillagerName, undoBanner } from '#lib/store/actions.ts';
+  import { setVillager, setVillagerName } from '#lib/store/actions.ts';
   import { ROSTER, type RosterId } from '#lib/villagers/roster.ts';
   import { resolveLook as resolveVillager } from '#lib/villagers/look.ts';
   import { PERSONALITIES, SPECIAL, SPECIES } from '#lib/villagers/species.ts';
-  import { toasts } from '#lib/ui-state/toast.svelte.ts';
+  import { toasts, undoBanner } from '#lib/ui-state/toast.svelte.ts';
   import { mine } from '#lib/ui-state/viewer.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
   import '#lib/i18n/rooms.ts'; // its strings, loaded with it
@@ -157,7 +154,7 @@
       document.removeEventListener('visibilitychange', hide);
       untrack(() => {
         commit();
-        // left with a change since the level opened: say so, with とりけす (what was worn then, sent again)
+        // left with a change since the level opened: say so, with 取り消す (what was worn then, sent again)
         if (!same(draft, opened.look)) {
           undoBanner(t('look.changed'), { ok: true, undo: () => restoreLook(opened.look, opened.villager).ok });
         }
@@ -165,13 +162,17 @@
     };
   });
 
-  // ---- コーデ: ＋ ほぞん, the action card's なまえ / けす, and the name sheet (a small sheet over the level)
+  // ---- コーデ: ＋ 保存, the action card's 名前 / 削除, and the name sheet (a small sheet over the level)
   let card = $state<'save' | 'rename' | 'confirm' | 'nick' | null>(null);
   let cardOpen = $state(false);
   let cardName = $state('');
   const nameOk = $derived(card === 'nick' ? cardName.trim().length > 0 : lookName(cardName) !== null);
+  /** The name the card opened with: a changed one makes ✕, Esc and the backdrop ask first (Sheet `dirty`). */
+  let cardWas = '';
+  const cardDirty = () => cardOpen && card !== 'confirm' && cardName !== cardWas;
   function openCard(mode: 'save' | 'rename' | 'confirm' | 'nick') {
     card = mode;
+    cardWas = cardName;
     cardOpen = true;
   }
   function closeCard() {
@@ -316,11 +317,16 @@
 {/snippet}
 
 {#snippet shapes(k: 'cheek' | 'nose')}
-  <div class="chips shapes" role="radiogroup" aria-label={t(`look.${k}`)} data-shape={k} {@attach roving}>
+  <!-- the three shapes as the face close up wearing each (LookShot; its name where nothing is drawn) -->
+  <div class="shapes" role="radiogroup" aria-label={t(`look.${k}`)} data-shape={k} {@attach roving}>
     {#each [0, 1, 2] as const as s (s)}
       {@const on = human[k] === s}
-      <button type="button" class="chip big" role="radio" aria-checked={on} tabindex={on ? 0 : -1} data-sfx={on ? 'none' : 'tick'}
-        onclick={() => set(k, s)}>{t(`look.${k}.${s}`)}</button>
+      <button type="button" class="shape" role="radio" aria-checked={on} aria-label={t(`look.${k}.${s}`)} tabindex={on ? 0 : -1} data-shape-n={s}
+        data-sfx={on ? 'none' : 'tick'} onclick={() => set(k, s)}>
+        <LookShot look={pickLook(human, k, s)} frame="face" px={240} order={s}>
+          {#snippet fallback()}<span class="sn">{t(`look.${k}.${s}`)}</span>{/snippet}
+        </LookShot>
+      </button>
     {/each}
   </div>
 {/snippet}
@@ -415,7 +421,8 @@
     {#each TABS as id (id)}
       {@const on = tab === id}
       <button type="button" class="tab" role="tab" id="look-tab-{id}" aria-selected={on} aria-controls="look-panel-{id}" tabindex={on ? 0 : -1}
-        data-look-tab={id} data-cat={TAB_CAT[id]} data-sfx={on ? 'none' : 'tick'} onclick={() => goTab(id)}>
+        data-look-tab={id} data-cat={TAB_CAT[id]} data-sfx={on ? 'none' : 'tick'} onclick={() => goTab(id)}
+        onpointerdown={id === 'hair' || id === 'face' ? () => warmShots(human) : undefined}>
         {@render tabIcon(id)}<span>{t(`look.tab.${id}`)}</span>
       </button>
     {/each}
@@ -444,14 +451,19 @@
   </div>
 </div>
 
-<Sheet bind:open={cardOpen} title={cardTitle} onclose={() => (card = null)} name="look.card"
-  confirm={card === 'confirm' && { verb: t('look.delete'), danger: true, yes: 'look-confirm', onyes: doDelete }}>
-  {#if card === 'confirm' && pickedSaved}
+<!-- a card: 削除's question, or a name's form (保存, 名前を変更, ニックネーム) -->
+<ConfirmSheet bind:open={() => cardOpen && card === 'confirm', (v) => (cardOpen = v)} title={cardTitle} onclose={() => (card = null)} name="look.card"
+  verb={t('look.delete')} danger yes="look-confirm" onyes={doDelete}>
+  {#if pickedSaved}
     <div class="ask" data-look-card="confirm">
       <LookPortrait {who} look={{ kind: 'player', ...pickedSaved.look }} size={72} />
       <p>{t('look.deleteAsk')}</p>
     </div>
-  {:else if card === 'save' || card === 'rename' || card === 'nick'}
+  {/if}
+</ConfirmSheet>
+<Sheet bind:open={() => cardOpen && card !== 'confirm', (v) => (cardOpen = v)} title={cardTitle} onclose={() => (card = null)} name="look.card" dirty={cardDirty}
+  verb={card && card !== 'confirm' ? { label: t('common.save'), onclick: submitCard, disabled: !nameOk, hook: 'look-ok' } : undefined}>
+  {#if card === 'save' || card === 'rename' || card === 'nick'}
     <form class="nameform" data-look-card={card} onsubmit={(e) => (e.preventDefault(), submitCard())}>
       <LookPortrait {who} look={card === 'save' || card === 'nick' ? draft : { kind: 'player', ...(pickedSaved?.look ?? human) }} size={72} />
       <label class="namefield">
@@ -461,11 +473,6 @@
       </label>
     </form>
   {/if}
-  {#snippet footer()}
-    {#if card && card !== 'confirm'}
-      <button type="button" class="btn" data-look-ok aria-disabled={!nameOk} data-sfx={nameOk ? 'confirm' : 'none'} onclick={submitCard}>{t('common.save')}</button>
-    {/if}
-  {/snippet}
 </Sheet>
 
 <style>
@@ -493,11 +500,13 @@
   .tab:focus-visible { outline-offset: 1px; }
 
   .panel {
-    margin: 0 -8px; padding: 4px 8px var(--body-pad);
+    position: relative; margin: 0 -8px; padding: 4px 8px var(--body-pad);
   }
   .tp { display: flex; flex-direction: column; gap: 12px; }
   .tp > * { flex: none; }
-  .tp[hidden] { display: none; }
+  /* a tab left: kept rendered but skipped (no size, not shown, not focusable, out of the a11y tree), so coming back
+     to 髪 or 顔 doesn't paint its pictures from scratch (display: none did: a 64 ms frame on the Simulator, now 43) */
+  .tp[hidden] { display: flex; content-visibility: hidden; position: absolute; inset: 4px 8px auto; pointer-events: none; }
 
   /* a villager worn: the human tabs say what a pick does */
   .vnote {
@@ -537,7 +546,15 @@
   .big .dot { width: 52px; height: 52px; }
   .dot[aria-checked='true']::before { box-shadow: inset 0 0 0 2px rgb(0 0 0 / .16), 0 0 0 3px var(--ctl-sel), 0 0 0 5px var(--c-edge); }
   .dot:focus-visible { outline-offset: -2px; }
-  .shapes { justify-content: center; padding: 8px 0; }
+  /* はな, ほお: three of the closet's tiles, bigger (a nose is small) */
+  .shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 4px 0; }
+  .shape {
+    appearance: none; cursor: pointer; border: 0; padding: 0; aspect-ratio: 1; min-height: 44px; display: grid; place-items: center;
+    border-radius: 22px; background: var(--ctl); color: var(--text); box-shadow: var(--sh-ctl); transition: transform var(--dur-base) var(--ease-bounce);
+  }
+  .shape:active { transform: scale(1.06, .92); transition-duration: var(--dur-tap); }
+  .shape[aria-checked='true'] { background: var(--ctl-sel); color: var(--c-ink); box-shadow: inset 0 0 0 3px var(--c-edge), 0 var(--lip-h) 0 var(--c-edge); }
+  .sn { font: 700 var(--fs-body)/1.2 var(--font-ui); }
 
   /* the コーデ: a 4-column grid of 64px portraits, names under them */
   .coords { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; }
@@ -551,7 +568,7 @@
   .pick:active { transform: scale(1.04, .96); }
   .cn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .star { color: var(--c-yuzu-lip); margin-right: 1px; }
-  .ed { position: absolute; top: 2px; right: calc(50% - 36px); width: 14px; height: 14px; border-radius: 50%; background: #ff8f7a; box-shadow: 0 0 0 2px var(--surface); }
+  .ed { position: absolute; top: 2px; right: calc(50% - 36px); width: 14px; height: 14px; border-radius: 50%; background: var(--c-coral); box-shadow: 0 0 0 2px var(--surface); }
   .add .plus {
     width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; font-size: 26px;
     background: var(--ctl); box-shadow: var(--sh-ctl);

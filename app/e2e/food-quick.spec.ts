@@ -6,10 +6,9 @@
 // コップ1杯 …), its banner's 取り消す taking it out. Anyone else's day has none. On `?demo` (store/demo/rows.ts: no drinks
 // in it), the clock pinned (hud.ts openFood). New sheet UI: taps, WebKit too.
 import { expect, test, type Page } from './fixtures.ts';
-import { openFood } from './hud.ts';
+import { dlg, foodSheet as sheet, openFood } from './hud.ts';
+import { popped } from './nav.ts';
 
-const dlg = (page: Page) => page.locator('dialog[open]');
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
 /** The open sheet's animations finished and its scroll still (a tap lands where it was aimed). */
 async function settled(page: Page) {
   await dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
@@ -64,6 +63,9 @@ test('one tap: the generic when I have none (ビール 350ml缶), 取り消す; 
   await s.locator('[data-food-open-add]').tap();
   await s.locator('[data-food-finish]').tap();
   await expect(s.locator('.navbar h2')).toHaveText('ごはん');
+  // (the search level gone: sliding out it still stretches the scroller, and its going clamps a scroll down to おやつ by
+  // ~110 px under a tap aimed there)
+  await popped(page);
   await expect(chips('b')).toHaveText(['＋油']); // (a drink in it now: no ＋飲み物)
   const drink = s.locator('section[data-meal=s] [data-quick-add=drink]');
   await expect(drink).toHaveAttribute('aria-label', '飲み物を追加（牛乳）');

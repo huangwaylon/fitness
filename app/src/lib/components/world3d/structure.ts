@@ -9,7 +9,9 @@ import { TIER_H } from '#lib/layout/grid.ts';
 import { footOf, objMid, type Layout, type Obj } from '#lib/layout/model.ts';
 import { lambertAll } from './home.ts';
 import { lean } from './release.ts';
-import { glbLoader } from './gltf.ts';
+import { glbLoader, modelFailed } from './gltf.ts';
+import { familyUrl, siteDir } from './models3d.ts';
+import { memo } from '#lib/once.ts';
 
 const FAMILIES = (STRUCTURES as unknown as { families: Record<string, { min: number[]; max: number[]; v: string }> }).families;
 /** A bridge's or a stairs' variant → NH's model. */
@@ -54,10 +56,8 @@ const glbs = new Map<string, Promise<GLTF | null>>();
 /** A structure's model fitted to its place (a new group: geometry shared), its origin the footprint's middle on the
  *  lower ground; null when it can't load. */
 export async function buildStructure(p: StructurePlace, base?: string): Promise<Group | null> {
-  const b = base ?? new URL('room/structures/', new URL(document.baseURI)).href;
-  let g = glbs.get(p.family);
-  if (!g) glbs.set(p.family, (g = loader.loadAsync(`${b}${p.family}.glb?v=${FAMILIES[p.family]?.v ?? 0}`).then(lean, () => null)));
-  const gl = await g;
+  const b = base ?? siteDir('room/structures/');
+  const gl = await memo(glbs, p.family, () => loader.loadAsync(familyUrl(b, p.family, FAMILIES[p.family]?.v)).then(lean, (e: unknown) => modelFailed('structure: model', p.family, e)));
   if (!gl) return null;
   const root = gl.scene.clone(true);
   lambertAll(root, () => null, true);

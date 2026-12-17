@@ -40,3 +40,6 @@ export function dealHands(n: number, seats: readonly Hand[], r: () => number, o:
 export const isStage = (p: Play, stage: number): boolean => p.op === 'next' && p.k === stage % 64;
 /** The control move a phone sends for `stage` (its timer up). */
 export const stagePlay = (stage: number): Play => ({ op: 'next', k: stage % 64 });
+
+/** The seat the lander is at (0 if not seated): where a game passed round starts, the lander first. */
+export const landerAt = (seats: readonly { who: Who }[], lander: Who): number => Math.max(0, seats.findIndex((s) => s.who === lander));

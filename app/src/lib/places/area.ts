@@ -5,7 +5,7 @@
 // state's or prefecture's postcode (Seattle, WA 98101; Shibuya City, Tokyo 150-0041), else the last part's name
 // (75001 Paris; Bangkok 10110; Hà Nội). A place with no address (Google gave none: ~110 of the list) takes its nearest
 // addressed neighbour's within FILL_M (areasOf). Pure.
-import { distM } from './geo.ts';
+import { distM } from '#lib/contract/geo.ts';
 
 export interface Area {
   /** What a row shows ('' none). */

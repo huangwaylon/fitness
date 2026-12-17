@@ -18,7 +18,7 @@
 // are the larger of the two (Health's merge counts one device at a time, so the max is close to Health's total).
 //
 // Only these fields are read (`key` and `action` are store.ts's); every daily one is optional. Any other is ignored,
-// e.g. an old Shortcut's `workout_types` / `workout_dates` (HIIT and Core are ticked by hand: the user, 2026-11-20). A list whose length
+// e.g. an old Shortcut's `workout_types` / `workout_dates` (HIIT and Core are ticked by hand). A list whose length
 // differs from `dates` is dropped with a warning and the rest is kept; a value above METRIC_BOUNDS (e.g. kcal > 10,000,
 // stand > 1,440) is skipped, and so is a weight or body value outside WEIGHT_KG / BODY_BOUNDS.
 //

@@ -58,7 +58,7 @@ function apply(at: Date, seed: string, shown: Forced | null, mode: WeatherMode, 
   const yields = dev ? weatherAt(date, hour, seed, dev).sky : day.sky;
   if (yieldSky.sky !== yields) yieldSky.sky = yields;
   if (weatherSource.mode !== mode || weatherSource.real !== !!real || weatherSource.at !== (wx?.at ?? null)) Object.assign(weatherSource, { mode, real: !!real, at: wx?.at ?? null });
-  const music = musicWeather(w.sky), heavy = w.sky === 'heavy';
+  const music = musicWeather(w.sky), heavy = w.sky === 'heavy' || w.sky === 'heavy-snow';
   if (sound.weather !== music) sound.weather = music;
   if (sound.heavy !== heavy) sound.heavy = heavy;
   if (sound.shift !== shift) sound.shift = shift;

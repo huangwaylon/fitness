@@ -81,11 +81,6 @@ function beachSpot(r: () => number, near: readonly Pt[], { first, edge = false }
   const [x, y] = offBuildingsAt(best.x, best.y);
   return { x, y };
 }
-/** Open lawn for a weed (world.ts LAWN_SPOTS: the health lawn and the campsite's ground, off the paths, flowers and trunks;
- *  a dig spot takes its own spots, world.ts DIG_SPOTS). Centre stage (a visitor's spot) stays clear. */
-export const LAWN: readonly (readonly [number, number])[] = LAWN_SPOTS;
-export const DIG_SPOTS: readonly (readonly [number, number])[] = DIGS;
-
 /** Where a day's weeds and fossils may go: world.ts's fixed spots (the 2D island's), or the layout's open grass,
  *  seeded by the date (layout/spots.ts daySpots: the 3D island on the layout calls useSpots(layoutSpots(…))). The
  *  same on every phone either way. */

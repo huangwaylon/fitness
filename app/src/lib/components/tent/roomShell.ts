@@ -126,8 +126,12 @@ export function createRoom(c: Ctx, d: { keyOver: (r: readonly [number, number, n
     for (let i = b.z0; i <= b.z1; i++) v.push(x0, 0.4, -HALF + i * TILE, x1, 0.4, -HALF + i * TILE);
     gridLines.geometry.dispose();
     gridLines.geometry = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(v, 3));
-    // a floor is four tiles to a texture's repeat
-    floorMat.map?.repeat.set(Lx / (4 * TILE), Lz / (4 * TILE));
+    tileFloor();
+  }
+  /** A floor is four tiles to a texture's repeat, its picture's and its glow's both, at the room's size now (a 広さ
+   *  re-tiled the picture only; a load landing after one took the size it was asked at). */
+  function tileFloor() {
+    for (const t of [floorMat.map, floorMat.emissiveMap]) t?.repeat.set(c.Lx / (4 * TILE), c.Lz / (4 * TILE));
   }
   /**
    * A building's inside (`sh`) in the room's place, once: its model's triangles split by side into the walls' groups
@@ -214,7 +218,7 @@ export function createRoom(c: Ctx, d: { keyOver: (r: readonly [number, number, n
 
   const cur = { wall: '', floor: '' };
   function surfaces(wallCode: string, fl: string) {
-    const load = async (code: string, kind: 'wall' | 'floor', m: MeshLambertMaterial, rx: number, ry: number) => {
+    const load = async (code: string, kind: 'wall' | 'floor', m: MeshLambertMaterial) => {
       // its picture, and its glow where NH's has one (lit in the dark: night, or the room's light off); a picture that
       // fails leaves the one before (or the swatch)
       const [url, glow] = await quiet(Promise.all([texUrl(kind, code), glowUrl(code)]), 'tex.tent', [null, null] as const);
@@ -226,7 +230,6 @@ export function createRoom(c: Ctx, d: { keyOver: (r: readonly [number, number, n
       for (const x of [t, e]) if (x) {
         x.colorSpace = SRGBColorSpace;
         x.wrapS = x.wrapT = RepeatWrapping;
-        x.repeat.set(rx, ry);
         x.anisotropy = 4;
       }
       if (t) {
@@ -236,13 +239,14 @@ export function createRoom(c: Ctx, d: { keyOver: (r: readonly [number, number, n
       m.emissiveMap?.dispose();
       m.emissiveMap = e;
       m.emissive.set(e ? 0xffffff : 0x000000);
+      if (kind === 'floor') tileFloor();
       m.needsUpdate = true;
       glows();
       c.invalidate();
     };
-    // a wallpaper's tiling is in the walls' UVs; a floor is four tiles each way
-    if (wallCode !== cur.wall) void load((cur.wall = wallCode), 'wall', wallMat, 1, 1);
-    if (fl !== cur.floor) void load((cur.floor = fl), 'floor', floorMat, c.Lx / (4 * TILE), c.Lz / (4 * TILE));
+    // a wallpaper's tiling is in the walls' UVs (its repeat 1); a floor is four tiles each way (tileFloor)
+    if (wallCode !== cur.wall) void load((cur.wall = wallCode), 'wall', wallMat);
+    if (fl !== cur.floor) void load((cur.floor = fl), 'floor', floorMat);
   }
   /** A wallpaper's or a floor's glow: on in the dark, as NH's glowing ones (the static look of the moving ones:
    *  docs/world3d-assets.md "Wallpapers and floors"). */

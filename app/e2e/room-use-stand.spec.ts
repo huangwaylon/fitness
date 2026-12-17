@@ -5,11 +5,11 @@
 // phone, the dartboard, the billiard table, the hoop, the goal, a ball) plays it here (a drink, a photo, a call, a dart
 // that flies and sticks, a cue, a shot, a kick). WebKit taps, Chromium clicks. `SHOTS=<dir>` writes shot-<kind>-<who>.png
 // and a crop round the body of every kind, my human player's and a villager's (the guest's).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type V = { state: string; box: [number[], number[]]; at: number[]; head: number[] | null } | null;
 type S = { prop: string | null; held: boolean; fx: string[] } | null;
@@ -136,10 +136,10 @@ const SHOTS: [string, string, number][] = [
   ...ONES.map(([c, a, y]): [string, string, number] => [c, a, y]),
   ['f1149', 'kick-goal', 5], ['f1802', 'sip-machine', 8], ['f1412', 'photo-tv', 8]
 ];
-/** About `ms` on, by the room's own frames (a use's loop draws 12 a second at rest). */
+/** About `ms` on, by the room's own frames (a use's loop draws the frame rate, 30 a second, at rest too). */
 const after = async (page: Page, ms: number) => {
   const f0 = await tent(page, (t) => t.stats().frames);
-  await expect.poll(() => tent(page, (t) => t.stats().frames), { timeout: ms + 5000, intervals: [100] }).toBeGreaterThan(f0 + (ms * 12) / 1000);
+  await expect.poll(() => tent(page, (t) => t.stats().frames), { timeout: ms + 5000, intervals: [100] }).toBeGreaterThan(f0 + (ms * 30) / 1000);
 };
 if (process.env.SHOTS) for (const who of ['A', 'G'] as const) for (const [code, name, y] of SHOTS) test(`shots: ${name}, ${who === 'A' ? 'a player' : 'a villager'}`, async ({ page, browserName }) => {
   const tag = `${name}-${who === 'A' ? 'player' : 'villager'}`;

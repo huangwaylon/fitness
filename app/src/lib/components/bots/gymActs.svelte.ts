@@ -8,8 +8,9 @@ import { t } from '#lib/i18n/index.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { parseConfig, postAct, type ActReply, type GymConfig } from '#lib/gym/config.ts';
 import { predictAll, withBase } from '#lib/gym/calendar.ts';
-import type { ActInput } from '#lib/gym/contract.ts';
+import { HOME_GYM, type ActInput, type DayRow, type OpenSlot } from '#lib/gym/contract.ts';
 import { refresh } from './summary.svelte.ts';
+import { LIVE, localKV, readJson, remove, writeJson } from '#lib/sync/storage.ts';
 
 interface Act { input: ActInput; undoable: boolean }
 /** What the page does with an answer (it took the config already: `acts.confirmed`). */
@@ -17,21 +18,11 @@ export type OnAnswer = (q: Act, r: ActReply, was: GymConfig) => void;
 
 /** localStorage: the settings last answered, shown at once on ジム's next open (offline, a hung network: the calendar
  *  without waiting; the bot's `stale` answer guards an act made on an old copy); dropped with them (`hide`). */
-const KEPT = 'island.gymConfig';
-function kept(): GymConfig | null {
-  try {
-    return parseConfig(JSON.parse(localStorage.getItem(KEPT) ?? 'null'));
-  } catch {
-    return null;
-  }
-}
+const kept = (): GymConfig | null => parseConfig(readJson(localKV(), LIVE.gymConfig));
+/** (no store: shown from the network only) */
 function keep(c: GymConfig | null): void {
-  try {
-    if (c) localStorage.setItem(KEPT, JSON.stringify(c));
-    else localStorage.removeItem(KEPT);
-  } catch {
-    /* (shown from the network only) */
-  }
+  if (c) writeJson(localKV(), LIVE.gymConfig, c);
+  else remove(localKV(), LIVE.gymConfig);
 }
 
 /** (raw: a config is replaced whole, never deep-proxied) */
@@ -58,10 +49,20 @@ export function attach(f: OnAnswer): () => void {
 }
 
 /** A config with an act predicted on it (the page shows it at once; the answer replaces it). */
-const predicted = (c: GymConfig, input: ActInput): GymConfig => ({
-  ...c, rows: predictAll(c.rows, input, c.defaultDays),
-  ...(input.a === 'pause' || input.a === 'resume' ? { paused: input.a === 'pause' } : input.a === 'interval' ? { intervalMin: input.m } : {})
-});
+const predicted = (c: GymConfig, input: ActInput): GymConfig => {
+  const rows = predictAll(c.rows, input, c.defaultDays);
+  return {
+    ...c, rows,
+    // a day sent to another gym drops its open slots at once (戸越銀座 → 名古屋 and back: the answer brings the new gym's)
+    ...(input.a === 'gym' && c.open ? { open: c.open.filter((o) => atGym(rows, o)) } : {}),
+    ...(input.a === 'pause' || input.a === 'resume' ? { paused: input.a === 'pause' } : input.a === 'interval' ? { intervalMin: input.m } : {})
+  };
+};
+/** An open slot still at its day's gym (a day not shown: kept). */
+const atGym = (rows: readonly DayRow[], o: OpenSlot): boolean => {
+  const r = rows.find((x) => x.day === o.day);
+  return !r || (r.gym ?? HOME_GYM) === (o.gym ?? HOME_GYM);
+};
 
 /** The settings to show: the last answer with the acts still queued predicted on it. */
 export const shownConfig = (): GymConfig | null => acts.confirmed && acts.queue.reduce((c, q) => predicted(c, q.input), acts.confirmed);

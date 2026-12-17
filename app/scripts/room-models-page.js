@@ -12,46 +12,12 @@ import * as THREE from 'three';
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { bitmap, canvasOf, grdFor, linToSrgb, pixels, srgbToLin } from '/kit.js';
 
 /** Never drawn: collision, placeholders, NH's shadow cards, the snow of a winter look. */
 const HIDE = new Set(['mSoftMesh', 'mDummy', 'mShadow', 'mShadowShake', 'mChimneyhole', 'mWinterSnow']);
 /** The occlusion's weight in the baked albedo (three applies an AO map to the ambient only: baked, it darkens all light). */
 const AO = 0.35;
-
-const srgbToLin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-const linToSrgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
-
-async function bitmap(url) {
-  if (!url) return null;
-  const r = await fetch(url);
-  if (!r.ok) return null;
-  return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-}
-/** An image's pixels at w × h (scaled by the canvas: a smooth downscale). */
-function pixels(bm, w, h) {
-  const c = new OffscreenCanvas(w, h);
-  const g = c.getContext('2d', { willReadFrequently: true });
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(bm, 0, 0, w, h);
-  return g.getImageData(0, 0, w, h);
-}
-function canvasOf(img) {
-  const c = document.createElement('canvas');
-  c.width = img.width;
-  c.height = img.height;
-  c.getContext('2d').putImageData(img, 0, 0);
-  return c;
-}
-
-/** The gradient for a gray material: <name>Color_Grd, else the one of its part (scripts/models-page.js grdFor). */
-function grdFor(name, all) {
-  const base = name.replace(/^m/, '');
-  const exact = all.find((x) => x.split('/').pop().replace(/^m/, '').startsWith(`${base}Color_Grd`));
-  if (exact) return exact;
-  if (/Trunk/.test(name)) return all.find((x) => /TrunkColor_Grd/.test(x));
-  if (/Flow|Petal/.test(name)) return all.find((x) => /(Flow|Petal)Color_Grd/.test(x));
-  return all.find((x) => !/TrunkColor|FlowColor|PetalColor/.test(x)) ?? null;
-}
 
 /** The textures each material's Collada effect samples, by the material's name → their files' stem (`mBody` for
  *  `mBody_Alb.png`): a material may sample another's (a tank's mLight samples mBody's, the frozen series' mReBody
@@ -95,6 +61,7 @@ async function bake(name, files, o, own) {
   };
   const std = { name, roughness: 1, metalness: 0, side: THREE.DoubleSide };
   if (name === 'mMyDesign') return { mat: new THREE.MeshStandardMaterial({ ...std, color: 0xede3cf }), tex: 0 };
+  if (!alb && o.ice && grdPx && mix) return iceOf(std, mix, grdAt, o.maxTex);
   if (!alb) {
     // a gradient's colour (a painted part), or a glass pane (no texture at all)
     if (grdPx) {
@@ -158,6 +125,37 @@ async function bake(name, files, o, own) {
   }
   return { mat, tex: w, lit };
 }
+
+/** NH's ice (the Frozen series' `FtrIce…` pieces, `o.ice`): no albedo, its shade the gradient's row looked up by the
+ *  _Mix map, its green the blocks' shade and its red the ice's crackle, its blue the occlusion as elsewhere. The row is
+ *  a grey-teal NH's shader turns into lit, see-through ice; a Lambert room only has its lightness, so that picks a
+ *  colour on ICE_RAMP (deep blue in the cracks to blue-white on the faces), with a faint cool glow of its own (ICE_GLOW:
+ *  ice under the room's warm light still reads cold). Baked into a texture of the _Mix map's size. */
+function iceOf(std, mix, grdAt, maxTex) {
+  const s = Math.min(1, maxTex / Math.max(mix.width, mix.height));
+  const w = Math.max(4, Math.round(mix.width * s)), h = Math.max(4, Math.round(mix.height * s));
+  const a = pixels(mix, w, h), d = a.data;
+  const [lo, hi] = [grdAt(ICE_LOW), grdAt(0.99)].map(([r, g, b]) => 0.3 * r + 0.55 * g + 0.15 * b);
+  for (let i = 0; i < d.length; i += 4) {
+    const [r, g, b] = grdAt(Math.min(0.99, ICE_LOW + (1 - ICE_LOW) * (ICE_SHADE * (d[i + 1] / 255) + (1 - ICE_SHADE) * (d[i] / 255))));
+    const t = Math.min(1, Math.max(0, (0.3 * r + 0.55 * g + 0.15 * b - lo) / (hi - lo)));
+    const ao = 1 - AO * (1 - d[i + 2] / 255);
+    for (let k = 0; k < 3; k++) d[i + k] = Math.round(linToSrgb(srgbToLin(ICE_RAMP[0][k] + (ICE_RAMP[1][k] - ICE_RAMP[0][k]) * t) * ao) * 255);
+    d[i + 3] = 255;
+  }
+  const map = new THREE.CanvasTexture(canvasOf(a));
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.flipY = true;
+  return { mat: new THREE.MeshStandardMaterial({ ...std, map, emissive: ICE_GLOW }), tex: w, lit: false };
+}
+/** The blocks' shade's share of the ice's colour (the rest its crackle), and the gradient's least used: its dark end
+ *  is NH's shading of the ice's depth, which a lit room adds anyway (without it the ice read as grey marble). */
+const ICE_SHADE = 0.6, ICE_LOW = 0.4;
+/** The ice's colours (sRGB 0..1) from the row's darkest used to its lightest (nookipedia's Frozen icons: a pale
+ *  cyan-white with blue cracks), and its glow (an emissive colour, no map: the room's Lambert keeps it). */
+const ICE_RAMP = [[0.3, 0.6, 0.86], [0.88, 0.98, 1]];
+const ICE_GLOW = new THREE.Color().setRGB(0.1, 0.2, 0.27, THREE.SRGBColorSpace);
 
 const dae = new ColladaLoader();
 const exporter = new GLTFExporter();

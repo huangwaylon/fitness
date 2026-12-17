@@ -27,7 +27,7 @@ test.afterEach(async ({ browser }) => {
 
 /** A demo phone's context on `island`'s room, as `who`. */
 async function phone(browser: Browser, island: Island, who: 'A' | 'B') {
-  const context = await browser.newContext({ ...DEMO_CTX, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: true });
+  const context = await browser.newContext({ ...DEMO_CTX, hasTouch: true });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await island.demo(context, who);
   return context;

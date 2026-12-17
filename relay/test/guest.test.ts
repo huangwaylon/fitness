@@ -10,10 +10,8 @@ import { keyOwner } from '../src/auth.ts';
 import { adminSecret } from '../src/sign.ts';
 import type { Notice, ServerMsg } from '../../app/src/lib/contract/live-protocol.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-02T03:00:00.000Z'); // 12:00 Tokyo
 
 describe('the guest key', () => {
@@ -35,7 +33,7 @@ describe('the record and the guest', () => {
     notices = [];
     forG = [];
     const db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: (n, guest) => (notices.push(n), forG.push(guest)) });
+    store = storeOf(db, () => now, { notify: (n, guest) => (notices.push(n), forG.push(guest)) });
   });
   const call = (key: string, action: string, extra: object = {}) => store.handle({ key, action, ...extra }, 100) as Record<string, any>;
   const a = (action: string, extra: object = {}) => call(KEY_A, action, extra);
@@ -181,7 +179,6 @@ describe('the record and the guest', () => {
       ev('y3', 'pref', { key: 'exerciseGoal', value: 30 }),
       ev('y4', 'trip_note', { trip: 'okinawa', at: T0, v: { ref: 'ABC123' } }),
       ev('y5', 'wtask', { id: 't1', at: T0, c: T0, title: 'venue', cat: 'party' }),
-      ev('y6', 'pref', { key: 'menuOrder', value: ['english'] }),
       ev('y7', 'spend', { spendId: 'gs1', item: 'snack', bells: 40 }),
       ev('y8', 'spend_void', { spendId: 'gs1' }),
       ev('y9', 'harvest', { week: '2026-10-26' })
@@ -200,13 +197,11 @@ describe('the record and the guest', () => {
       ev('g4', 'island', island),
       ev('g5', 'pref', { key: 'weatherMode', value: 'game' }),
       ev('g6', 'decor', { sc: 'h', id: 'hG', at: T0, m: 'log' }),
-      ev('g6l', 'pref', { key: 'seasonLook', value: { event: 'halloween', tod: null } }),
-      ev('g6m', 'pref', { key: 'menuOrder', value: ['english', 'travel'] }),
-      ev('g6h', 'pref', { key: 'menuHidden', value: ['hiking'] })
+      ev('g6l', 'pref', { key: 'seasonLook', value: { event: 'halloween', tod: null } })
     ] });
-    expect(r.results.map((x: { ok: boolean; error?: string }) => x.error ?? x.ok)).toEqual([true, true, true, true, true, true, true, true, true]);
+    expect(r.results.map((x: { ok: boolean; error?: string }) => x.error ?? x.ok)).toEqual([true, true, true, true, true, true, true]);
     const rows = (a('snapshot').rows.events as unknown[][]).map((x) => [x[1], x[2], x[3]]);
-    expect(rows).toEqual([['G', 'g1', 'decor'], ['G', 'g2', 'decor'], ['G', 'g3', 'decor'], ['G', 'g4', 'island'], ['G', 'g5', 'pref'], ['G', 'g6', 'decor'], ['G', 'g6l', 'pref'], ['G', 'g6m', 'pref'], ['G', 'g6h', 'pref']]);
+    expect(rows).toEqual([['G', 'g1', 'decor'], ['G', 'g2', 'decor'], ['G', 'g3', 'decor'], ['G', 'g4', 'island'], ['G', 'g5', 'pref'], ['G', 'g6', 'decor'], ['G', 'g6l', 'pref']]);
     // a reset of the outdoors too, as a member's
     tick();
     expect(g('event', ev('g7', 'decor', { sc: 'r', id: 'reset', at: now }))).toMatchObject({ ok: true });
@@ -222,7 +217,7 @@ describe('the record and the guest', () => {
 
   it('the dump (every row) carries the guest’s rows with person G', () => {
     g('event', ev('g1', 'find', { kind: 'fish', id: 'koi' }));
-    expect(store.dump().rows.events.map((r) => [r[1], r[3]])).toEqual([['G', 'find']]);
+    expect(store.dumper.dump().rows.events.map((r) => [r[1], r[3]])).toEqual([['G', 'find']]);
   });
 });
 
@@ -386,7 +381,7 @@ describe('the layout’s permissions', () => {
   beforeEach(() => {
     now = T0;
     const db = memSql();
-    store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+    store = storeOf(db, () => now);
   });
   const call = (key: string, e: object) => store.handle({ key, action: 'event', ...e }, 100) as Record<string, any>;
   let n = 0;

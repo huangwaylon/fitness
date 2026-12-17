@@ -11,35 +11,6 @@ import { F1, F2, F3, type Rect, type RoomId } from './plan.ts';
 export type SetId = keyof typeof FOSSIL_SETS;
 type Standalone = (typeof STANDALONE)[number];
 
-/** Each fossil's NH model folder (the converter's; the pack member is the fossil's id). */
-export const FOSSIL_MODEL: Readonly<Record<string, string>> = {
-  amber: 'FtrFossilAmber', ammonite: 'FtrFossilAmmonoidea', trilobite: 'FtrFossilTrilobite', 'dinosaur-track': 'FtrFossilIchnology',
-  'shark-tooth-pattern': 'FtrFossilShark', coprolite: 'FtrFossilCoprolite', myllokunmingia: 'FtrFossilFirstFish', juramaia: 'FtrFossilFirstMammal',
-  anomalocaris: 'FtrFossilAnomalocaris', archaeopteryx: 'FtrFossilArchaeopteryx', dunkleosteus: 'FtrFossilDunkleosteus',
-  eusthenopteron: 'FtrFossilFirstAmphibian', acanthostega: 'FtrFossilFirstFourLegs', australopith: 'FtrFossilAustralopithecus',
-  't-rex-skull': 'FtrFossilTRexA', 't-rex-torso': 'FtrFossilTRexB', 't-rex-tail': 'FtrFossilTRexC',
-  'tricera-skull': 'FtrFossilTriceratopsA', 'tricera-torso': 'FtrFossilTriceratopsB', 'tricera-tail': 'FtrFossilTriceratopsC',
-  'stego-skull': 'FtrFossilStegosaurusA', 'stego-torso': 'FtrFossilStegosaurusB', 'stego-tail': 'FtrFossilStegosaurusC',
-  'brachio-skull': 'FtrFossilBrachiosaurusA', 'brachio-chest': 'FtrFossilBrachiosaurusB', 'brachio-pelvis': 'FtrFossilBrachiosaurusC', 'brachio-tail': 'FtrFossilBrachiosaurusD',
-  'mammoth-skull': 'FtrFossilMammothA', 'mammoth-torso': 'FtrFossilMammothB',
-  'sabertooth-skull': 'FtrFossilSmilodonA', 'sabertooth-tail': 'FtrFossilSmilodonB',
-  'dimetrodon-skull': 'FtrFossilDimetrodonA', 'dimetrodon-torso': 'FtrFossilDimetrodonB',
-  'ankylo-skull': 'FtrFossilAnkylosaurusA', 'ankylo-torso': 'FtrFossilAnkylosaurusB', 'ankylo-tail': 'FtrFossilAnkylosaurusC',
-  'plesio-skull': 'FtrFossilElasmosaurusA', 'plesio-torso': 'FtrFossilElasmosaurusB', 'plesio-tail': 'FtrFossilElasmosaurusC',
-  'spino-skull': 'FtrFossilSpinosaurusA', 'spino-torso': 'FtrFossilSpinosaurusB', 'spino-tail': 'FtrFossilSpinosaurusC',
-  'iguanodon-skull': 'FtrFossilIguanodonA', 'iguanodon-torso': 'FtrFossilIguanodonB', 'iguanodon-tail': 'FtrFossilIguanodonC',
-  'pachy-skull': 'FtrFossilPachycephalosaurusA', 'pachy-tail': 'FtrFossilPachycephalosaurusB',
-  'diplo-skull': 'FtrFossilDiplodocusA', 'diplo-neck': 'FtrFossilDiplodocusB', 'diplo-chest': 'FtrFossilDiplodocusC',
-  'diplo-pelvis': 'FtrFossilDiplodocusD', 'diplo-tail': 'FtrFossilDiplodocusE', 'diplo-tail-tip': 'FtrFossilDiplodocusF',
-  'ptera-body': 'FtrFossilPteranodonA', 'right-ptera-wing': 'FtrFossilPteranodonB', 'left-ptera-wing': 'FtrFossilPteranodonC',
-  'megacero-skull': 'FtrFossilBrontotheriumA', 'megacero-torso': 'FtrFossilBrontotheriumB', 'megacero-tail': 'FtrFossilBrontotheriumC',
-  'parasaur-skull': 'FtrFossilParasaurolophusA', 'parasaur-torso': 'FtrFossilParasaurolophusB', 'parasaur-tail': 'FtrFossilParasaurolophusC',
-  'ophthalmo-skull': 'FtrFossilOphthalmosaurusA', 'ophthalmo-torso': 'FtrFossilOphthalmosaurusB',
-  'archelon-skull': 'FtrFossilArchelonA', 'archelon-tail': 'FtrFossilArchelonB',
-  'deinony-torso': 'FtrFossilDeinonychusA', 'deinony-tail': 'FtrFossilDeinonychusB',
-  'right-megalo-side': 'FtrFossilMegalocerosA', 'left-megalo-side': 'FtrFossilMegalocerosB',
-  'quetzal-torso': 'FtrFossilQuetzalcoatlusA', 'right-quetzal-wing': 'FtrFossilQuetzalcoatlusB', 'left-quetzal-wing': 'FtrFossilQuetzalcoatlusC'
-};
 
 /** A skeleton's pieces as they stand in a row along +x (NH's models join in this order): the game's order, but for the
  *  pterosaurs (left wing, body, right wing) and the megaloceros (its right side at −x). */
@@ -151,8 +122,6 @@ export const fossilsIn = (room: RoomId): string[] => [...SPOTS].filter(([, s]) =
 
 /** One fossil on show: its id, its skeleton (null: a standalone one), its first find. */
 export interface FossilOnShow { id: string; set: SetId | null; found: FirstFind }
-/** A skeleton on show: its pieces found (in its row's order), whether it's complete. */
-export interface Skeleton { set: SetId; pieces: string[]; complete: boolean }
 
 /** Every fossil in the first finds (anyone's), in the game's order. */
 export function fossilsOnShow(finds: ReadonlyMap<string, FirstFind>): FossilOnShow[] {
@@ -166,16 +135,6 @@ export function fossilsOnShow(finds: ReadonlyMap<string, FirstFind>): FossilOnSh
       const f = finds.get(findKey('fossil', id));
       if (f) out.push({ id, set, found: f });
     }
-  return out;
-}
-/** The skeletons with any piece on show: their pieces in row order, complete when every piece is in. */
-export function skeletons(shown: readonly FossilOnShow[]): Skeleton[] {
-  const have = new Set(shown.map((f) => f.id));
-  const out: Skeleton[] = [];
-  for (const set of Object.keys(ROW) as SetId[]) {
-    const pieces = ROW[set].filter((id) => have.has(id));
-    if (pieces.length) out.push({ set, pieces, complete: pieces.length === ROW[set].length });
-  }
   return out;
 }
 /** The skeleton a piece belongs to (null: a standalone fossil). */

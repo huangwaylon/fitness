@@ -13,19 +13,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GARDEN_ICONS, ICON_COLS, ICON_PX } from '../src/lib/layout/garden.ts';
 import { nhFolders } from './nh-folders.ts';
+import { F, nhRoot } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const OUT = join(APP, 'static', 'room', 'editor', 'garden-icons.webp');
-const ROOT = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!ROOT) {
-  console.error('Set NH_MODELS to the folder of NH model folders (<Model>.Nin_NX_NVN)');
-  process.exit(1);
-}
+const ROOT = nhRoot('node scripts/garden-icons.ts');
 const folders = nhFolders(ROOT);
 const pngs = GARDEN_ICONS.map((name) => {
   const folder = `Layout_${name}`;
   if (!/^[A-Za-z0-9_]+$/.test(folder) || !folders.has(folder)) throw new Error(`no icon ${folder}`);
-  const dir = join(ROOT, `${folder}.Nin_NX_NVN`), png = readdirSync(dir).find((f) => /^[A-Za-z0-9_]+\.png$/.test(f) && statSync(join(dir, f)).isFile());
+  const dir = join(ROOT, F(folder)), png = readdirSync(dir).find((f) => /^[A-Za-z0-9_]+\.png$/.test(f) && statSync(join(dir, f)).isFile());
   if (!png) throw new Error(`no PNG in ${folder}`);
   return `data:image/png;base64,${readFileSync(join(dir, png)).toString('base64')}`;
 });

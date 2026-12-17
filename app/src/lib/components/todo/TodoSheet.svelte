@@ -29,20 +29,18 @@
   import { dayLabel, dueLabel } from './dueLabel.ts';
   import { TODO_NOTE, TODO_TEXT, type TodoItemView } from '#lib/contract/todo.ts';
   import { dayOf, type Rem } from '#lib/contract/todoDue.ts';
-  import { addDays } from '#lib/contract/tokyo.ts';
+  import { addDays } from '#lib/time/dates.ts';
   import type { Who } from '#lib/types.ts';
   import { tick, untrack } from 'svelte';
   import { week } from '#lib/store/week.svelte.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import { undoBanner, UNDO_MS } from '#lib/store/actions.ts';
-  import { toasts } from '#lib/ui-state/toast.svelte.ts';
+  import { toasts, clipName, undoBanner, UNDO_MS } from '#lib/ui-state/toast.svelte.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
   /** A name on the one-line snackbar at most (characters). */
   const BANNER_NAME = 12;
-  const clip = (s: string): string => ((cs) => (cs.length > BANNER_NAME ? `${cs.slice(0, BANNER_NAME - 1).join('')}…` : s))([...s]);
 
   const items = $derived(todo.items);
   const doneN = $derived(items.filter((i) => i.done).length);
@@ -140,19 +138,24 @@
   type Form = { id: string | null; text: string; note: string; open: boolean; due: string | null; rem: Rem | null; to: Who[]; atDue?: boolean };
   let form = $state<Form>({ id: null, text: '', note: '', open: false, due: null, rem: null, to: [] });
   const can = $derived(!!form.text.trim());
+  /** What 編集 opened with: a change to any field makes ✕, Esc and the backdrop ask first (Sheet `dirty`). */
+  let was = '';
+  const snap = (f: Form) => JSON.stringify([f.text, f.note, f.due, f.rem, f.to]);
+  const formDirty = () => form.open && snap(form) !== was;
   /** 編集 for an item; `atDue`: opened from its date chip, 期限 in view and no keyboard. */
   function openItem(it: TodoItemView, atDue = false) {
     form = { id: it.id, text: it.text, note: it.note ?? '', open: true, due: it.due ?? null, rem: it.rem ?? null, to: [...(it.to ?? [])], atDue };
+    was = snap(form);
     if (atDue) void tick().then(() => document.getElementById('todo-due-h')?.scrollIntoView({ block: 'start' }));
   }
-  function submit(e: SubmitEvent) {
-    e.preventDefault();
+  /** 保存 (the slim bar's verb, the return key in its text field). */
+  function save() {
     if (!can || !form.id) return;
     const { id, text, note } = form, due = { due: form.due, rem: form.rem, to: [...form.to] };
     form.open = false;
     // the other phone removed it meanwhile: said on the one snackbar, its action keeps the edit as a new item
     if (!items.some((i) => i.id === id)) {
-      toasts.show(t('todo.goneWhileEditing', { name: clip(text.trim()) }), UNDO_MS, { action: { label: t('todo.keepAsNew'), run: () => void todo.add(text, due, note) } });
+      toasts.show(t('todo.goneWhileEditing', { name: clipName(text.trim(), BANNER_NAME) }), UNDO_MS, { action: { label: t('todo.keepAsNew'), run: () => void todo.add(text, due, note) } });
       return;
     }
     todo.edit(id, text, note, due);
@@ -178,7 +181,7 @@
     if (a === 'edit') openItem(x.item);
     else if (a === 'up' && i > 0) todo.move(x.item.id, i - 1);
     else if (a === 'down' && i >= 0) todo.move(x.item.id, i + 1);
-    else if (a === 'del') undoBanner(t('todo.removed', { name: clip(x.item.text) }), todo.removeHeld(x.item.id, UNDO_MS));
+    else if (a === 'del') undoBanner(t('todo.removed', { name: clipName(x.item.text, BANNER_NAME) }), todo.removeHeld(x.item.id, UNDO_MS));
   }
   function clearDone() {
     undoBanner(t('todo.cleared', { n: doneN }), todo.clearDoneHeld(UNDO_MS));
@@ -187,7 +190,7 @@
 
 <Sheet bind:open tunes label={t('todo.title')} variant="full" onclose={closed} timed="todo" keep>
   <div class="td">
-    <NavBar title={t('todo.title')} onclose={() => (open = false)} />
+    <NavBar title={t('todo.title')} closes={t('todo.title')} onclose={() => (open = false)} />
     <div class="td-body sheet-scroll" bind:this={body} data-todo>
       {#if !items.length}<p class="empty" data-todo-empty><Phrases text={t('todo.empty')} /></p>{/if}
       <div class="card dense">
@@ -203,7 +206,7 @@
               {@const day = dayOf(it.due, today)}
               {@const when = dueLabel(it.due, today)}
               <button type="button" class="due" data-todo-due={it.id} data-day={day} data-sfx="open" aria-label={t('todo.dueChip', { when })} onclick={() => openItem(it, true)}>
-                <span class="tag" class:now={day === 'today' && !it.done} class:over={day === 'past' && !it.done} class:soft={it.done}>{#if it.rem && it.to?.includes(me)}<Icon name="bell" size={14} /><span class="sr-only">{t('todo.bell')}</span>{/if}{when}</span>
+                <span class="tag" class:now={day === 'today' && !it.done} class:over={day === 'past' && !it.done} class:soft={it.done}>{#if it.rem && it.to?.includes(me)}<Icon name="bell" size={14} />{/if}{when}</span>
               </button>
             {/if}
           </div>
@@ -238,16 +241,15 @@
   </div>
 
   <ActionSheet name="todo.acts" bind:open={acting} title={target?.item.text ?? ''} groups={itemActs} onpick={pickItem} />
-  <Sheet name="todo.form" bind:open={form.open} title={t('todo.editItem')} focusField={!form.atDue}>
-    <form id="todo-form" onsubmit={submit}>
+  <Sheet name="todo.form" bind:open={form.open} title={t('todo.editItem')} focusField={!form.atDue} dirty={formDirty}
+    verb={{ label: t('common.save'), disabled: !can, hook: 'todo-save', onclick: save }}>
+    <form id="todo-form" onsubmit={(e) => (e.preventDefault(), save())}>
+      <!-- (the return key saves: no submit button in the form for it, the verb is the sheet's bar) -->
       <input class="input" type="text" bind:value={form.text} maxlength={TODO_TEXT} enterkeyhint="done" autocomplete="off" data-sfx="none" data-todo-form-field
-        aria-label={t('todo.editItem')} placeholder={t('todo.addItem')} />
+        aria-label={t('todo.editItem')} placeholder={t('todo.addItem')} onkeydown={(e) => e.key === 'Enter' && !e.isComposing && (e.preventDefault(), save())} />
       <textarea class="input note-f" rows="3" bind:value={form.note} maxlength={TODO_NOTE} aria-label={t('todo.note')} placeholder={t('todo.notePh')} data-sfx="none" data-todo-form-note></textarea>
       <DueFields bind:due={form.due} bind:rem={form.rem} bind:to={form.to} {me} />
     </form>
-    {#snippet footer()}
-      <button type="submit" form="todo-form" class="btn" aria-disabled={can ? undefined : 'true'} data-todo-save data-sfx="confirm">{t('common.save')}</button>
-    {/snippet}
   </Sheet>
 </Sheet>
 
@@ -255,7 +257,7 @@
   /* the sheet's column (Sheet's full: edge to edge), the title bar under the safe area */
   .td { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: var(--ui-top) var(--safe-right) 0 var(--safe-left); }
   .td > :global(.navbar) { margin-inline: 6px; }
-  .td-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 4px 16px calc(24px + var(--safe-bottom)); }
+  .td-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 4px var(--side) calc(24px + var(--safe-bottom)); }
   .row :global(svg) { flex: none; }
   .empty { margin: 0; padding: 16px 12px 0; text-align: center; color: var(--text-soft); }
   .item { padding-block: 0; padding-right: 0; }
@@ -280,7 +282,7 @@
   .date { position: relative; }
   .date.on { background: var(--ctl-sel); color: var(--c-ink); }
   /* the native picker's input over the chip's whole 44px hit, unseen (a direct tap opens WebKit's picker) */
-  .date input { position: absolute; inset: -6px -3px; width: calc(100% + 6px); height: calc(100% + 12px); margin: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+  .date input { position: absolute; inset: -6px -3px; width: calc(100% + 6px); height: calc(100% + 12px); margin: 0; padding: 0; border: 0; opacity: 0; font-size: var(--fs-input); cursor: pointer; }
   /* a row's date: the tag in a 44px-tall hit at the row's end; today in leaf text, overdue in coral text, done soft */
   .due { appearance: none; border: 0; background: none; margin: 0; padding: 0 10px 0 4px; min-height: var(--hit); flex: none; display: flex; align-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .due .tag { color: var(--text); font-family: var(--font-num); font-weight: 600; }

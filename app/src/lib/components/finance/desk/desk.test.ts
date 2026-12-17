@@ -3,7 +3,7 @@ import type { FinEntry, FinTemplate } from '#lib/contract/finance.ts';
 import { csvCell, exportName, exportTable, toCsv, toTsv } from './exportRows.ts';
 import { colName, crc32, toXlsx } from './xlsx.ts';
 import { debounced, monthsEnding, recurGrid } from './deskParts.ts';
-import { abText, balanceLine, fieldValue, psFromA } from './labels.ts';
+import { balanceLine, fieldValue, splitText } from './labels.ts';
 import { diffFields } from '../history.ts';
 
 const names = { A: 'ウェイ', B: 'うめ' };
@@ -37,16 +37,16 @@ describe('CSV', () => {
       { id: 'e1', k: 'x', d: '2026-11-01', amt: 1000, payer: 'B', ps: 7000, desc: 'カフェ, 2人', cat: 'Dining' },
       { id: 'e2', k: 's', d: '2026-11-02', amt: 300, payer: 'A', ps: 0, desc: '', cat: '', del: 5 }
     ];
-    const t = exportTable(rows, names, new Map([['e1', -300]]));
-    expect(t[0]).toEqual(['日付', 'メモ', 'カテゴリー', '支払った人', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高(A側)', 'ID']);
-    expect(t[1]).toEqual(['2026-11-01', 'カフェ, 2人', 'Dining', 'うめ', 30, 70, 1000, '支出', '', -300, 'e1']);
-    expect(t[2]).toEqual(['2026-11-02', '', '', 'ウェイ', 0, 100, 300, '精算', '削除', '', 'e2']);
-    expect(toCsv(t).split('\r\n')[1]).toBe('2026-11-01,"カフェ, 2人",Dining,うめ,30,70,1000,支出,,-300,e1');
+    const t = exportTable(rows, names, new Map([['e1', -300]]), new Map([['e1', 'A:k1']]));
+    expect(t[0]).toEqual(['Date', 'Memo', 'Category', 'Paid by', 'Share A (%)', 'Share B (%)', 'Amount', 'Type', 'Status', 'Balance (A side)', 'ID', 'Bank line']);
+    expect(t[1]).toEqual(['2026-11-01', 'カフェ, 2人', 'Dining', 'うめ', 30, 70, 1000, 'Expense', '', -300, 'e1', 'A:k1']);
+    expect(t[2]).toEqual(['2026-11-02', '', '', 'ウェイ', 0, 100, 300, 'Settlement', 'Deleted', '', 'e2', '']);
+    expect(toCsv(t).split('\r\n')[1]).toBe('2026-11-01,"カフェ, 2人",Dining,うめ,30,70,1000,Expense,,-300,e1,A:k1');
   });
   it('names the file by the view’s months', () => {
     expect(exportName(null, null, '2026-11-28', 'csv')).toBe('okane-2026-11-28.csv');
     expect(exportName('2026-01', null, '2026-11-28', 'xlsx')).toBe('okane-2026-01_2026-11.xlsx');
-    expect(exportName(null, '2026-03', '2026-11-28', 'csv')).toBe('okane-始め_2026-03.csv');
+    expect(exportName(null, '2026-03', '2026-11-28', 'csv')).toBe('okane-start_2026-03.csv');
     expect(exportName('2026-01', '2026-03', '2026-11-28', 'csv')).toBe('okane-2026-01_2026-03.csv');
   });
   it('the edge cases: a lone CR, a tab or a full-width sign first, a trailing space; numbers never touched', () => {
@@ -62,8 +62,8 @@ describe('CSV', () => {
   });
   it('a row B paid: B’s share and A’s from the payer’s, a deleted row marked, no balance', () => {
     const t = exportTable([{ id: 'e3', k: 'x', d: '2026-11-03', amt: 999, payer: 'B', ps: 2500, desc: '=1+1', cat: '', del: 9 }], names, new Map());
-    expect(t[1]).toEqual(['2026-11-03', '=1+1', '', 'うめ', 75, 25, 999, '支出', '削除', '', 'e3']);
-    expect(toCsv(t).split('\r\n')[1]).toBe("2026-11-03,'=1+1,,うめ,75,25,999,支出,削除,,e3");
+    expect(t[1]).toEqual(['2026-11-03', '=1+1', '', 'うめ', 75, 25, 999, 'Expense', 'Deleted', '', 'e3', '']);
+    expect(toCsv(t).split('\r\n')[1]).toBe("2026-11-03,'=1+1,,うめ,75,25,999,Expense,Deleted,,e3,");
   });
 });
 
@@ -96,7 +96,7 @@ describe('XLSX', () => {
     expect(sheet).toContain('<t xml:space="preserve">A&amp;B &lt;x&gt;</t>');
     expect(sheet).toContain('<c r="B2"><v>1200</v></c>');
     expect(sheet).toContain('<row r="3"><c r="B3"><v>-3</v></c></row>');
-    expect(files.get('xl/workbook.xml')).toContain('name="お金"');
+    expect(files.get('xl/workbook.xml')).toContain('name="Money"');
   });
   it('the same table, the same bytes; column letters past Z', () => {
     expect(toXlsx([['a']])).toEqual(toXlsx([['a']]));
@@ -142,7 +142,7 @@ describe('XLSX', () => {
 describe('the 定期 grid', () => {
   const t: FinTemplate = { id: 'rent', desc: '家賃', cat: 'Rent', payer: 'A', amt: 90000, ps: null, months: [], day: 31, from: '2026-09', to: null };
   const q: FinTemplate = { ...t, id: 'tax', desc: '税', months: [10], amt: null };
-  it('recorded (deleted still counts), due, not scheduled', () => {
+  it('recorded, due (a deleted instance: due again, an import undone), not scheduled', () => {
     const all = new Map<string, FinEntry>([
       ['rent#2026-09', { id: 'rent#2026-09', k: 'x', d: '2026-09-30', amt: 90000, payer: 'A', ps: 5000, desc: '家賃', cat: 'Rent' }],
       ['rent#2026-10', { id: 'rent#2026-10', k: 'x', d: '2026-10-31', amt: 91000, payer: 'A', ps: 5000, desc: '家賃', cat: 'Rent', del: 3 }]
@@ -150,8 +150,8 @@ describe('the 定期 grid', () => {
     const months = monthsEnding('2026-11', 4);
     expect(months).toEqual(['2026-08', '2026-09', '2026-10', '2026-11']);
     const g = recurGrid([t, q], all, months);
-    expect(g[0].cells.map((c) => c.state)).toEqual(['off', 'rec', 'rec', 'due']);
-    expect(g[0].cells[2]).toEqual({ month: '2026-10', state: 'rec', amt: 91000, del: true });
+    expect(g[0].cells.map((c) => c.state)).toEqual(['off', 'rec', 'due', 'due']);
+    expect([g[0].cells[1], g[0].cells[2], g[0].cells[3]]).toEqual([{ month: '2026-09', state: 'rec', amt: 90000 }, { month: '2026-10', state: 'due', again: true }, { month: '2026-11', state: 'due', again: false }]);
     expect(g[1].cells.map((c) => c.state)).toEqual(['off', 'off', 'due', 'off']);
   });
   it('ended (終了) and not yet started are not scheduled; an instance recorded off schedule still shows; a variable amount is due', () => {
@@ -170,16 +170,14 @@ describe('履歴 and words', () => {
     expect(diffFields({ id: 'a', amt: 1, cat: 'x' }, { id: 'a', amt: 2, cat: 'x', del: 9 })).toEqual([['amt', 1, 2], ['del', null, 9]]);
     expect(diffFields(null, { id: 'a', amt: 2 })).toEqual([['amt', null, 2]]);
   });
-  it('A\'s share in the table\'s words, and back to the payer\'s', () => {
-    expect(abText({ payer: 'A', ps: 6000 })).toBe('60 : 40');
-    expect(abText({ payer: 'B', ps: 6000 })).toBe('40 : 60');
-    expect(psFromA('A', 3000)).toBe(3000);
-    expect(psFromA('B', 3000)).toBe(7000);
+  it('a split as payer : other', () => {
+    expect(splitText(6000)).toBe('60 : 40');
+    expect(splitText(3333)).toBe('33.33 : 66.67');
   });
   it('the balance as a sentence; a field’s value', () => {
-    expect(balanceLine(1200, names)).toBe('うめがウェイに ¥1,200');
-    expect(balanceLine(-5, names)).toBe('ウェイがうめに ¥5');
-    expect(balanceLine(0, names)).toBe('精算ずみ');
+    expect(balanceLine(1200, names)).toBe('うめ owes ウェイ ¥1,200');
+    expect(balanceLine(-5, names)).toBe('ウェイ owes うめ ¥5');
+    expect(balanceLine(0, names)).toBe('All settled up');
     expect(fieldValue('payer', 'B', names)).toBe('うめ');
     expect(fieldValue('del', null, names)).toBe('有効');
     expect(fieldValue('rules', [{ p: 'x', m: 'own' }, { p: 'y', m: 'skip' }], names)).toBe('2件');

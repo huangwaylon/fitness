@@ -1,10 +1,10 @@
 <script lang="ts">
   // The first-person view's switch (docs/design.md "First person"): a small round button at the bottom left of the
   // tent, the homes and the museum, the say button's mirror (its look: the app's cream disc, an eye in soft ink; yuzu
-  // while on). Kept on this phone (store/firstPerson.svelte.ts); the room's engine glides to my villager's eyes and back.
+  // while on). Kept on this phone (ui-state/firstPerson.svelte.ts); the room's engine glides to my villager's eyes and back.
   import { t } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';
-  import { firstPerson, setFirstPerson } from '#lib/store/firstPerson.svelte.ts';
+  import { firstPerson, setFirstPerson } from '#lib/ui-state/firstPerson.svelte.ts';
 
   function toggle() {
     setFirstPerson(!firstPerson.on);

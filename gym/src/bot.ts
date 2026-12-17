@@ -2,15 +2,15 @@
 // sets the next), pushing alerts and notices to the group, and answering the taps (ui.ts). The Worker calls it by RPC
 // (index.ts).
 import { DurableObject } from 'cloudflare:workers';
-import type { ActAnswer, GymConfig, Member } from '../../app/src/lib/gym/contract.ts';
+import { ASK_GAP_MS, AWAY_GYMS, HOME_GYM, LESSON_DAYS, type ActAnswer, type AwayGym, type CheckPart, type GymConfig, type GymId, type LessonKind, type Member, type Outcome } from '../../app/src/lib/gym/contract.ts';
 import { config, webAct, type Bot, type StoredChange } from './actions.ts';
 import type { Env } from './env.ts';
-import { CheckFailed, fetchOpenSlots, matches, PROGRAMS, RateLimited, type Program, type Slot } from './hacomono.ts';
+import { CheckFailed, fetchOpenLessons, fetchOpenSlots, matches, PROGRAMS, RateLimited, type Program, type Slot } from './hacomono.ts';
 import { Line } from './line.ts';
 import * as messages from './messages.ts';
 import { CHECKS_KEPT, CHECKS_MS, FAILURES_BEFORE_WARNING, outcomeOf, statusOf, type Check, type GymStatus } from './status.ts';
 import { Store, type StateJson } from './store.ts';
-import { localDateAt } from './time.ts';
+import { addDays, localDateAt, type Day } from './time.ts';
 import { handle } from './ui.ts';
 
 export const MAX_BACKOFF_MINUTES = 120;
@@ -45,9 +45,25 @@ interface Runtime {
 
 /** Checks run (an idle one isn't), those with a program failed (fail) or all (down), pushes sent and failed, the
  *  app's changes. */
-type DayKey = 'checks' | 'fail' | 'down' | 'push' | 'pushFail' | 'acts';
-type OpenKept = [start: number, program: Program['key']][];
+/** (`views`: /gym/config read by the app's sheet; `pageViews` by /gym, the LINE menu's link: which one the members use) */
+type DayKey = 'checks' | 'fail' | 'down' | 'push' | 'pushFail' | 'acts' | 'views' | 'pageViews';
+/** A home slot (its program), or an away gym's lesson (`L`: its gym, kind and end). */
+type OpenKept = ([start: number, program: Program['key']] | [start: number, lesson: 'L', gym: AwayGym, kind: LessonKind, end: number])[];
 type Days = { cur: { d: string } & Partial<Record<DayKey, number>>; prev: ({ d: string } & Partial<Record<DayKey, number>>) | null };
+
+/** An away gym's days (in date order) as its lessons calls: each from its first day to the last within LESSON_DAYS of
+ *  it (the site answers no more a call), a gym at a time. */
+export function chunksOf(days: readonly Day[], gymOn: (d: Day) => GymId): [AwayGym, Day, Day][] {
+  const chunks: [AwayGym, Day, Day][] = [];
+  for (const gym of AWAY_GYMS) {
+    for (const d of days.filter((x) => gymOn(x) === gym)) {
+      const last = chunks.at(-1);
+      if (last && last[0] === gym && d <= addDays(last[1], LESSON_DAYS - 1)) last[2] = d;
+      else chunks.push([gym, d, d]);
+    }
+  }
+  return chunks;
+}
 
 export class GymBot extends DurableObject<Env> implements Bot {
   store = new Store();
@@ -71,6 +87,8 @@ export class GymBot extends DurableObject<Env> implements Bot {
   /** The last check's open slots that the days ask for (a check that failed whole keeps the ones before), and when. */
   open: Slot[] = [];
   openAt: number | null = null;
+  /** The away gym's program ids not in its kinds, each logged once an instance (hacomono.ts AWAY_SITES). */
+  private unknownSeen = new Set<number>();
   /** A push went out since LINE's facts were read (the quota changed). */
   private pushed = false;
   checking = false;
@@ -101,7 +119,8 @@ export class GymBot extends DurableObject<Env> implements Bot {
     if (rt) ({ failures: this.failures, siteDownSent: this.siteDownSent, retry: this.retry, lastCheck: this.lastCheck,
       lastManualCheck: this.lastManualCheck, checks: this.checks = [], lastOk: this.lastOk = null,
       lastError: this.lastError = null, line: this.lineFacts = NO_LINE_FACTS, changes: this.changes = [], days: this.days = { cur: { d: '' }, prev: null }, openAt: this.openAt = null } = rt); // the defaults: saved before /status, /gym/act, the counts, the open slots
-    this.open = (rt?.open ?? []).flatMap(([start, key]) => PROGRAMS.filter((p) => p.key === key).map((program) => ({ program, start })));
+    this.open = (rt?.open ?? []).flatMap((x): Slot[] => x[1] === 'L' ? [{ gym: x[2], kind: x[3], start: x[0], end: x[4] }]
+      : PROGRAMS.filter((p) => p.key === x[1]).map((program) => ({ program, start: x[0] })));
     this.store.purge(Date.now()); // e.g. a 🔔 ⏳ at 21:30 or later, saved before the rule
     this.savedRuntime = JSON.stringify(this.runtime());
     if (!this.groupId) console.warn("LINE_GROUP_ID isn't set: alerts can't be sent until it is");
@@ -109,7 +128,7 @@ export class GymBot extends DurableObject<Env> implements Bot {
 
   private runtime(): Runtime {
     const { failures, siteDownSent, retry, lastCheck, lastManualCheck, checks, lastOk, lastError, changes, days, openAt } = this;
-    const open: OpenKept = this.open.map((s) => [s.start, s.program.key]);
+    const open: OpenKept = this.open.map((s) => (s.gym ? [s.start, 'L', s.gym, s.kind, s.end] : [s.start, s.program.key]));
     return { failures, siteDownSent, retry, lastCheck, lastManualCheck, checks, lastOk, lastError, line: this.lineFacts, changes, days, open, openAt };
   }
 
@@ -131,12 +150,18 @@ export class GymBot extends DurableObject<Env> implements Bot {
   async save(): Promise<void> {
     if (this.store.dirty) {
       this.store.dirty = false; // before the await: a change meanwhile marks it again
-      await this.ctx.storage.put(STATE, this.store.toJSON());
+      try {
+        await this.ctx.storage.put(STATE, this.store.toJSON());
+      } catch (e) {
+        // (a put that threw: still to write, so the next save tries again rather than the change living in memory alone)
+        this.store.dirty = true;
+        throw e;
+      }
     }
     const rt = JSON.stringify(this.runtime());
     if (rt !== this.savedRuntime) {
-      this.savedRuntime = rt;
       await this.ctx.storage.put(RUNTIME, JSON.parse(rt));
+      this.savedRuntime = rt;
     }
   }
 
@@ -170,9 +195,14 @@ export class GymBot extends DurableObject<Env> implements Bot {
     };
   }
 
-  /** GET /gym/config: 📋 設定を見る's answer, for the app (actions.ts GymConfig); like getStatus, reads only. */
-  async getConfig(): Promise<GymConfig> {
-    return config(this);
+  /** GET /gym/config: 📋 設定を見る's answer, for the app (actions.ts GymConfig); counted as a view (`link`: /gym's,
+   *  the LINE menu's link key), the day's counts saved: one RUNTIME row written each read (an open page's 60 s poll,
+   *  about 60 an hour), and the state when config purged something. */
+  async getConfig(link = false): Promise<GymConfig> {
+    this.count(link ? 'pageViews' : 'views');
+    const c = await config(this); // (before the save: what it purges is saved too)
+    await this.save();
+    return c;
   }
 
   /** POST /gym/act (index.ts: a member's, its body read): the app's change or 🔎, on the taps' path (actions.ts
@@ -196,7 +226,7 @@ export class GymBot extends DurableObject<Env> implements Bot {
     return (who === 'A' ? this.env.NAME_A : this.env.NAME_B)?.trim() || `メンバー${who}`;
   }
 
-  /** Replace the state (a restore, or an edit by hand). Refused if it isn't a valid v3 state. */
+  /** Replace the state (a restore, or an edit by hand). Refused if Store can't read it (versions 3 to 5). */
   async putState(json: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
     try {
       this.store = new Store(json);
@@ -266,43 +296,57 @@ export class GymBot extends DurableObject<Env> implements Bot {
     const today = localDateAt(now);
     this.store.purge(now);
     let windows = this.store.windows(now);
-    const lastDay = [...windows.keys()].at(-1) ?? today; // windows are in date order
+    // each day at its gym (store.gymOn): the home gym's programs for its days, an away gym's lessons for its days
+    const homeDays = [...windows.keys()].filter((d) => this.store.gymOn(d) === HOME_GYM);
+    const lastDay = homeDays.at(-1) ?? today; // windows are in date order
     const idle = !windows.size;
 
     const found: Slot[] = [];
     const errors: Error[] = [];
-    const r = {} as NonNullable<Check['r']>;
-    for (const [i, program] of (idle ? [] : PROGRAMS).entries()) {
-      if (i) await this.sleep(2000 + Math.random() * 3000); // space out requests
+    const r: Partial<Record<CheckPart, Outcome>> = {};
+    let asked = 0;
+    // (requests spaced out: a 🔎 (the app's or LINE's) less, someone waits on it)
+    const [least, most] = ASK_GAP_MS[alert ? 'alarm' : 'app'];
+    const ask = async (part: CheckPart, get: () => Promise<Slot[]>) => {
+      if (asked++) await this.sleep(least + Math.random() * (most - least));
       try {
-        // Always from today, so the response is never legitimately empty.
-        found.push(...(await fetchOpenSlots(program, today, lastDay)));
-        r[program.key] = 'ok';
+        found.push(...(await get()));
+        r[part] ??= 'ok';
       } catch (e) {
-        console.warn(`fetch failed for ${program.key}: ${e}`);
+        console.warn(`fetch failed for ${part}: ${e}`);
         errors.push(e instanceof Error ? e : new Error(String(e)));
-        r[program.key] = outcomeOf(e);
+        r[part] = outcomeOf(e); // (a part of several calls: failed when one did)
       }
-    }
+    };
+    // Always from today, so the response is never legitimately empty.
+    for (const program of homeDays.length ? PROGRAMS : []) await ask(program.key, () => fetchOpenSlots(program, today, lastDay));
+    // the away days by lessons calls (chunksOf), spaced as the others
+    const chunks = chunksOf([...windows.keys()], (d) => this.store.gymOn(d));
+    const unknown = new Set<number>();
+    for (const [gym, from, to] of chunks) await ask('lessons', () => fetchOpenLessons(gym, from, to, unknown));
+    for (const id of unknown) if (!this.unknownSeen.has(id) && this.unknownSeen.add(id)) console.warn(`unknown_program id=${id}`);
     const failed = Object.values(r).find((o) => o !== 'ok');
     if (!idle) this.count('checks');
-    if (errors.length) this.count(errors.length === PROGRAMS.length ? 'down' : 'fail');
+    if (errors.length) this.count(errors.length === asked ? 'down' : 'fail');
     if (failed) this.lastError = { t: now, code: failed };
     else if (!idle) this.lastOk = now;
 
     windows = this.store.windows(now); // again: a tap may have changed a setting while fetching
     const open = found.filter((s) => {
       const day = localDateAt(s.start);
-      return s.start > now && windows.has(day) && matches(s, windows.get(day)!);
+      if (!(s.start > now && windows.has(day) && matches(s, windows.get(day)!))) return false;
+      // (the day's gym as it is now: any open lesson there)
+      return (s.gym ?? HOME_GYM) === this.store.gymOn(day);
     });
 
-    // Once per slot time: every program open at a new time is listed, later ones at that time aren't.
-    const fresh = peek ? [] : open.filter((s) => !this.store.isNotified(s.start));
+    // Once per slot time (and gym): every program open at a new time is listed, later ones at that time aren't.
+    const fresh = peek ? [] : open.filter((s) => !this.store.isNotified(s.start, s.gym));
     let push: Check['push'] = 'none';
     if (fresh.length) {
       try {
         if (alert) await this.push(messages.newSlots(fresh));
-        this.store.markNotified(fresh.map((s) => s.start));
+        this.store.markNotified(fresh.filter((s) => !s.gym).map((s) => s.start));
+        for (const gym of new Set(fresh.flatMap((s) => (s.gym ? [s.gym] : [])))) this.store.markNotified(fresh.filter((s) => s.gym === gym).map((s) => s.start), gym);
         push = alert ? 'ok' : 'held';
       } catch (e) { // still new next check
         console.warn(`could not send the alert to LINE: ${e}`);
@@ -310,11 +354,11 @@ export class GymBot extends DurableObject<Env> implements Bot {
       }
     }
     this.lastCheck = now;
-    if (errors.length < PROGRAMS.length) [this.open, this.openAt] = [open, now];
+    if (!asked || errors.length < asked) [this.open, this.openAt] = [open, now];
     this.record({ t: now, by: alert ? 'alarm' : 'tap', ...(peek ? { web: true as const } : {}), ms: Date.now() - now, ...(idle ? { idle: true } : { r }),
       open: open.length, fresh: fresh.length, push });
-    console.log(`check: ${open.length} open, ${fresh.length} new, ${errors.length} errors (through ${lastDay})`);
-    if (errors.length) throw new CheckFailed(errors, open, errors.length === PROGRAMS.length);
+    console.log(`check: ${open.length} open, ${fresh.length} new, ${errors.length} errors (through ${lastDay})${chunks.length ? ` lessons ${chunks.map(([g, f, t]) => `${g} ${f}..${t}`).join(',')}` : ''}`);
+    if (errors.length) throw new CheckFailed(errors, open, errors.length === asked);
     return open;
   }
 

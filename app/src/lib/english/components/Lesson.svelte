@@ -1,10 +1,10 @@
 <script lang="ts">
   // A clip's lesson (docs/english.md "Lesson"): the player pinned on top, the watch card, the questions in order and
-  // まとめ (its ふりかえり over the scenes to hear again, nothing recorded), never locked; ツール (StudySheet) and the
-  // levels it opens (この動画のセリフと解説, セリフ) under the same player.
-  // The place is kept on this phone (session.ts); `listen` rows carry the study time; failures go to english.fail.
+  // まとめ, never locked; ツール (StudySheet) and its levels under the same player. The place is kept on this phone
+  // (session.ts); `listen` rows carry the study time; failures go to english.fail.
   import { onDestroy, untrack } from 'svelte';
   import LoadError from '#lib/components/ui/LoadError.svelte';
+  import { randomHex } from '#lib/contract/hex.ts';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import { count } from '#lib/sync/log.ts';
@@ -25,7 +25,8 @@
   import { TV_GM } from '#lib/contract/listen.ts';
   import type { CcMode, YtPlayer } from '../player.svelte.ts';
   import { againOf, answersOf, blank, dictate, heard, pick, reveal, review, settled, stepped, unansweredOf, type QState, type Review } from '../lesson.ts';
-  import { choiceOrder, draw, historyOf, seedOf } from '../draw.ts';
+  import { GROUP_OF, choiceOrder, draw, historyOf, seedOf } from '../draw.ts';
+  import { splitUse } from '../phrases.ts';
   import { newActive, sent, tick, touched, type Active } from '../active.ts';
   import { loadSaved, partWay, save } from '../session.ts';
   import { bankNow, loadBank } from '../data.ts';
@@ -41,7 +42,20 @@
   import type { Bank, Question } from '../types.ts';
   import type { LocalDate, Who } from '#lib/types.ts';
 
-  let { clip, onback, onclose, onphrases, onshelf }: { clip: ClipMeta; onback: () => void; onclose: () => void; onphrases?: () => void; onshelf?: () => void } = $props();
+  interface Props {
+    clip: ClipMeta;
+    onback: () => void;
+    onclose: () => void;
+    /** まとめ's 聞けたセリフを見る / offline's フレーズを練習する: a level pushed over this one (its ‹ back here). */
+    onphrases?: () => void;
+    onshelf?: () => void;
+    /** A level pushed over it: kept mounted unseen, the clip paused and the place kept (as leaving does). */
+    covered?: boolean;
+    /** The level below's title (‹'s name) and what ✕ closes (✕'s). */
+    backTo?: string;
+    closes?: string;
+  }
+  let { clip, onback, onclose, onphrases, onshelf, covered = false, backTo, closes }: Props = $props();
 
   const who: Who = untrack(() => week.model?.me ?? 'A');
   /** This lesson's clip, as mounted ({#key id}: one clip per instance): what the leaving save and row are of, the
@@ -95,8 +109,8 @@
   let act: Active = newActive(saved?.unsent ?? 0, resume ? saved!.perQ : {});
   let player = $state<YtPlayer>();
   let watched = $state(false);
-  /** The clip played (▶ 全部見る, or to its end): its button says もう一度見る. 質問へ is the primary either way (the
-   *  review 11-24: lessons were left on this card, before any question, a minute or two into a 3–5 min clip). */
+  /** The clip played (▶ 全部見る, or to its end): its button says もう一度見る. 質問へ is the primary either way (lessons
+   *  were left on this card, before any question, a minute or two into a 3–5 min clip). */
   const played = $derived(watched || player?.state === 'ended');
   /** Nothing to play (the player's offline note or its unavailable one in the video's place): ▶ 全部見る sunk. */
   const noPlay = $derived(player ? player.state === 'error' : !online.current);
@@ -143,7 +157,7 @@
   }
   $effect(() => {
     void at;
-    void JSON.stringify(st);
+    void $state.snapshot(st);
     void sentDay;
     void bank;
     untrack(keep);
@@ -160,7 +174,7 @@
   function writeRow(finished: boolean): void {
     act = tick(act, performance.now(), now());
     const ms = Math.round(Math.min(act.unsent, 3_600_000));
-    const g = `tv${Date.now().toString(36).slice(-6)}${Math.floor(Math.random() * 1296).toString(36).padStart(2, '0')}`;
+    const g = `tv${randomHex(4)}`;
     // (the answers in a finished play's rows only up to its まとめ: a later one would read as the next play's, draw.ts historyOf)
     week.send('listen', { d: dayNow(), g, gm: TV_GM, u: id, ms, ...(finished && { f: 1 }), r: finished || !sentDay ? answersOf(qs, st) : [] });
     act = sent(act);
@@ -179,6 +193,10 @@
   const onHidden = () => document.visibilityState === 'hidden' && away();
   document.addEventListener('visibilitychange', onHidden);
   addEventListener('pagehide', away);
+  // covered by a level (聞けたセリフ, フレーズ): the clip paused, the place and the time so far kept, as leaving does
+  $effect(() => {
+    if (covered) untrack(() => (player?.pause(), leaving()));
+  });
   onDestroy(() => {
     videoFocus(false);
     clearInterval(timer);
@@ -291,30 +309,27 @@
       const t = setTimeout(() => (armed = true), doneGuard.ms);
       return () => clearTimeout(t);
     });
-  /** 訳を見る: the question's Japanese, hidden till tapped, then shown on every card for the rest of this lesson (the
-   *  review 11-24: a tap a card was friction for an A2 reader), always at the reveal; a listening item's choices' too (a
+  /** 訳を見る: the question's Japanese, hidden till tapped, then shown on every card for the rest of this lesson (a tap
+   *  a card was friction for an A2 reader), always at the reveal; a listening item's choices' too (a
    *  form item's never before answering: it would answer it). Nothing recorded. */
   let jaAll = $state(false);
-  const FORM = new Set<Question['skill']>(['marker', 'phrase', 'sound', 'dict']);
-  /** A meaning item's choices in Japanese first, their English under them once answered (the owner 11-28: "the
-   *  questions were vague and hard to answer correctly"; first-try gist ~50 %, pragma ~33 % with English choices: what
-   *  was missed was reading three English readings of a scene, not hearing it). */
+  /** A meaning item's choices in Japanese first, their English under them once answered (first-try gist ~50 %,
+   *  pragma ~33 % with English choices: what was missed was reading three English readings of a scene, not hearing it). */
   const MEANING = new Set<Question['skill']>(['gist', 'infer', 'pragma', 'attitude', 'who', 'humor']);
   const jaOn = $derived(!!cur?.r || jaAll);
   const jaFirst = $derived(!!q?.choicesJa && MEANING.has(q.skill));
   /** The choices' Japanese 訳を見る shows (a listening item's: not a form one's, nor a meaning one's, already in it). */
-  const choiceJa = $derived(!!q?.choicesJa && !FORM.has(q.skill) && !jaFirst);
+  const choiceJa = $derived(!!q?.choicesJa && GROUP_OF[q.skill] !== 'F' && !jaFirst);
   /** まとめ's 今日のフレーズ: the `use` of the first scene to hear again, else of the first phrase item (else the first
    *  item's), as its English and its Japanese (the note's「English（日本語）」). */
   const today = $derived.by(() => {
     if (!end) return null;
     const x = qs[again[0] ?? qs.findIndex((y) => y.skill === 'phrase')] ?? qs[0];
     if (!x?.use) return null;
-    const [en, ja] = x.use.split('（');
-    return { en: en.trim(), ja: ja?.replace(/）\s*$/, '') ?? '' };
+    return splitUse(x.use);
   });
   /** An again row's words: the line heard there (the key words' stars dropped), else the phrase to use. */
-  const phrase = (x: Question) => x.line?.replaceAll('*', '') ?? x.use.split('（')[0];
+  const phrase = (x: Question) => x.line?.replaceAll('*', '') ?? splitUse(x.use).en;
   /** A segment as the sheet says it, m:ss in whole seconds (57.3–63.45 → 0:57〜1:04), as the player's clock. */
   const span = (x: Question) => ({ from: clock(Math.floor(x.seg[0])), to: clock(Math.ceil(x.seg[1])) });
   const flag = (i: number | null) => ((flagQ = i), (flagOpen = true));
@@ -332,8 +347,8 @@
 
 <section class="screen" role="presentation" data-en-lesson={clip.id} data-en-at={at} onpointerdown={input} onkeydown={input}>
   <div class="top">
-    {#if study}<NavBar pad title={study === 'lines' ? s('transcript') : s('phrases')} onback={studyBack} {onclose} />
-    {:else}<NavBar pad title={clip.title} {onback} {onclose} {trailing} />{/if}
+    {#if study}<NavBar pad title={study === 'lines' ? s('transcript') : s('phrases')} onback={studyBack} backTo={viaTools ? s('tools') : clip.title} {onclose} {closes} />
+    {:else}<NavBar pad title={clip.title} {onback} {backTo} {onclose} {closes} {trailing} />{/if}
   </div>
   {#snippet trailing()}
     <NavButton kind="tool" icon="list" label={s('tools')} sfx="open" popup data-en-tools onclick={() => (tools = true)} />
@@ -355,12 +370,12 @@
           <Icon name="play" />{played ? s('watchAgain') : s('watchAll', { dur: durText(clip.dur) })}
         </button>
         {#if noPlay && onphrases}<p class="meta" data-en-offline-lesson><Phrases text={s('offlineLesson')} /></p>
-          <button type="button" class="prow" data-sfx="page" data-en-offline-phrases onclick={onphrases}><span class="prl">{s('offlinePhrases')}</span><Icon name="chevron-right" size={18} /></button>{/if}
+          <button type="button" class="prow" data-sfx="page" data-en-offline-phrases onclick={onphrases}><span class="prl">{s('offlinePhrases')}</span><span class="chev" aria-hidden="true"></span></button>{/if}
       </article>
     {:else if bank === 'failed'}
-      <LoadError text={navigator.onLine ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
+      <LoadError text={online.current ? s('bankFailed') : s('bankOffline')} onretry={fetchBank} data-en-bank="failed" />
     {:else if bank === 'loading'}
-      <article class="card pad" data-en-bank="loading" aria-live="polite"><p class="meta">{s('loading')}</p></article>
+      <article class="card pad" data-en-bank="loading"><p class="meta">{s('loading')}</p></article>
     {:else if q && cur}
       {#key place}
         <article class="card pad q" data-en-q={rv ? undefined : at} data-en-rv={rv?.at} data-en-qid={q.id} data-result={cur.r?.k ?? 'open'}>
@@ -403,9 +418,9 @@
               <dl class="why"><dt>{s('mean')}</dt><dd>{q.mean}</dd></dl>
               <p class="phrase"><b>{s('use')}</b> <span lang="en">{q.use}</span></p>
               <!-- the deeper notes (言っていること, 迷いやすい点) one tap away, a miss too: 意味 and the phrase are what a card
-                   says (the owner 11-28 read too much and kept too little); the same card whatever the pick -->
+                   says (the learner read too much and kept too little); the same card whatever the pick -->
               <details class="more" data-en-more>
-                <summary data-sfx="tick">{s('details')}<Icon name="chevron-down" size={16} /></summary>
+                <summary data-sfx="tick">{s('details')}<span class="chev" aria-hidden="true"></span></summary>
                 <dl class="why">
                   <dt>{s('said')}</dt><dd data-en-said>{q.said}</dd>
                   <dt>{s('trap')}</dt><dd>{q.trap}</dd>
@@ -436,7 +451,7 @@
         {#if unanswered}<p class="meta" data-en-unanswered={unanswered}><Phrases text={s('endUnanswered', { n: unanswered })} /></p>{/if}
         <button type="button" class="btn small paper" data-sfx="tick" data-en-rewatch onclick={() => player?.play(0, null)}><Icon name="play" size={18} />{s('endWatch')}</button>
         <button type="button" class="prow" data-sfx="open" data-en-end-phrases onclick={() => toStudy('phrases')}>
-          <span class="prl">{s('phrases')}</span><Icon name="chevron-right" size={18} />
+          <span class="prl">{s('phrases')}</span><span class="chev" aria-hidden="true"></span>
         </button>
         <!-- while the foot is ふりかえる: leaving on purpose, below everything (then the foot's おわる) -->
         {#if toLook}<button type="button" class="btn paper leave" data-sfx="back" data-en-done onclick={leave}>{s('endLeave')}</button>{/if}
@@ -521,7 +536,6 @@
   .more summary { display: flex; align-items: center; gap: 4px; min-height: var(--hit); margin: -6px 0; list-style: none; cursor: pointer;
     font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft); -webkit-tap-highlight-color: transparent; }
   .more summary::-webkit-details-marker { display: none; }
-  .more[open] summary :global(svg) { rotate: 180deg; }
   .more[open] .why { margin-top: 6px; }
   .again { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .seg { flex-wrap: wrap; gap: 2px 10px; min-height: 44px; padding: 8px 14px; font-weight: 700; }

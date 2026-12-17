@@ -4,7 +4,7 @@
     "birthday.spec.ts": 3,
     "bite-mark.spec.ts": 1,
     "bubbles.spec.ts": 8,
-    "bug-taps.spec.ts": 3,
+    "bug-taps.spec.ts": 2,
     "bugs.spec.ts": 5,
     "care.spec.ts": 2,
     "celeste.spec.ts": 1,
@@ -29,10 +29,11 @@
     "halloween.spec.ts": 7,
     "health.spec.ts": 1,
     "highfive-star.spec.ts": 1,
-    "hits.spec.ts": 6,
+    "hits.spec.ts": 4,
     "holidays.spec.ts": 1,
     "island.ts": 2,
     "kk-sync.spec.ts": 3,
+    "launch.ts": 1,
     "layout-island.spec.ts": 2,
     "live-sync.spec.ts": 9,
     "look.spec.ts": 4,
@@ -73,6 +74,7 @@
     "world-perf.spec.ts": 4,
     "world3d.spec.ts": 6,
     "zukan.spec.ts": 2,
+    "zz-scale-probe.spec.ts": 1,
     "zz-sync-probe.spec.ts": 22
   },
   "wallClock": {
@@ -95,6 +97,7 @@
     "tent-shelf-perf.spec.ts": 4,
     "world-perf.spec.ts": 2,
     "zukan.spec.ts": 2,
+    "zz-scale-probe.spec.ts": 3,
     "zz-sync-probe.spec.ts": 2
   },
   "longTests": {
@@ -151,6 +154,7 @@
     "tree-gifts.spec.ts": 2,
     "weather.spec.ts": 2,
     "world3d.spec.ts": 9,
+    "zz-scale-probe.spec.ts": 1,
     "zz-sync-probe.spec.ts": 10
   },
   "textSelectors": {
@@ -173,5 +177,14 @@
     "visitors.spec.ts": 4,
     "wedding-board.spec.ts": 2,
     "world3d.spec.ts": 1
+  },
+  "liveCounts": {
+    "english-lesson.spec.ts": 1,
+    "english-phrases.spec.ts": 1,
+    "its.spec.ts": 3,
+    "picker.spec.ts": 1,
+    "pond.spec.ts": 1,
+    "tent-shelf.spec.ts": 2,
+    "zukan.spec.ts": 6
   }
 }

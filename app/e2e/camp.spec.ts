@@ -2,11 +2,11 @@
 // a 食べ物 tab and more of the ジム (NH's models, a pack a tab: scripts/world3d-assets.ts PACKS); a campfire put down is
 // NH's model and a light at night, a hammock put down is lain on, a folding chair sat on, and the gym's new pieces are
 // used as the old ones are (the speed bag punched; the guest on a yoga mat).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { camTo, islandUp, openEditor, tapOn } from './island.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const DAY = '2026-11-04T12:00', NIGHT = '2026-11-04T21:00';
+const DAY = PINNED_DATE, NIGHT = '2026-11-04T21:00';
 const CAMP = ['campfire', 'small-campfire', 'fire-pit', 'lantern', 'hammock', 'camping-cot', 'sleeping-bag', 'kids-tent', 'cooler-box', 'barbecue', 'camp-stove', 'folding-chair', 'folding-table', 'outdoor-bench', 'log-bench', 'directors-chair', 'destinations-signpost',
   // (the second camp file's: NH's camp kitchen, the table with its burner, and the rest)
   'outdoor-kitchen', 'outdoor-generator', 'plastic-canister', 'clothesline', 'clothesline-pole', 'leaf-campfire', 'oil-barrel-bathtub', 'smoker', 'lawn-chair', 'kettle', 'espresso-maker', 'wooden-bucket', 'tin-bucket'];

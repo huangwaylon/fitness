@@ -5,7 +5,8 @@
   //   <Txt l={row.text} {note} />
   import type { L } from '#lib/travel/types.ts';
   import { i18n, t } from '#lib/i18n/index.ts';
-  import { otherLang, pick, pieces, render } from './text.ts';
+  import { otherLang, pick } from '#lib/i18n/pair.ts';
+  import { pieces, render } from './text.ts';
 
   let { l, note }: { l: L | undefined; note: Record<string, string> | null } = $props();
   const parts = $derived(render(pick(l, i18n.locale), note));

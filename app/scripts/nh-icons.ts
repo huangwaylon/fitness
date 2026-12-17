@@ -23,38 +23,19 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { slug } from './catalog.ts';
+import { field, sheet, slug, type Raw } from './catalog.ts';
 import { dedupeArt } from './art-dedupe.ts';
 import { packArt } from './art-packs.ts';
+import { F, nhRoot, SAFE } from './nh.ts';
 
 const APP = join(import.meta.dirname, '..');
 const ART = join(APP, 'static', 'art');
 const MANIFEST = join(ART, 'manifest.json');
 const CATALOG = join(APP, 'src', 'lib', 'components', 'island', 'catalog.json');
-const SHEET = 'https://raw.githubusercontent.com/Norviah/animal-crossing/master/json/data/';
-const CACHE = join(tmpdir(), 'island-catalog-src');
 const only = (process.argv.find((a) => a.startsWith('--only='))?.slice(7) ?? '').split(',').filter(Boolean);
 
-const MODELS = process.env.NH_MODELS?.replace(/^~(?=\/)/, process.env.HOME ?? '~');
-if (!MODELS || !existsSync(MODELS)) {
-  console.error('Set NH_MODELS to the folder of NH model folders, e.g. NH_MODELS=~/Downloads/acnh-2.0.0-models/Model npm run icons:nh');
-  process.exit(1);
-}
-const ROOT: string = MODELS;
-const SAFE = /^[A-Za-z0-9_]+$/;
+const ROOT = nhRoot('npm run icons:nh');
 
-type Raw = Record<string, unknown> & { name: string; variations?: Record<string, unknown>[] };
-async function sheet(name: string): Promise<Raw[]> {
-  mkdirSync(CACHE, { recursive: true });
-  const file = join(CACHE, `${name}.json`);
-  if (!existsSync(file)) {
-    const res = await fetch(SHEET + encodeURIComponent(name) + '.json', { signal: AbortSignal.timeout(120_000) });
-    if (!res.ok) throw new Error(`${res.status} ${name}`);
-    writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-  }
-  return JSON.parse(readFileSync(file, 'utf8')) as Raw[];
-}
-const field = (i: Raw, k: string): unknown => i[k] ?? i.variations?.[0]?.[k];
 
 /** An acnhcdn icon URL → the export's folder of that picture, if it has it. */
 function layoutOf(url: unknown): string | null {
@@ -64,7 +45,7 @@ function layoutOf(url: unknown): string | null {
 /** The folder's PNG (the folder named exactly, its name safe), or null. */
 function pngOf(folder: string | null): string | null {
   if (!folder || !SAFE.test(folder)) return null;
-  const dir = join(ROOT, `${folder}.Nin_NX_NVN`);
+  const dir = join(ROOT, F(folder));
   if (!existsSync(dir)) return null;
   const png = readdirSync(dir).find((n) => /^[A-Za-z0-9_]+\.png$/.test(n) && statSync(join(dir, n)).isFile());
   return png ? join(dir, png) : null;

@@ -5,6 +5,7 @@
 // (FLOOR_MS) and one read at a time per bot; none while hidden; offline marks the dot stale, keeping its tone. A
 // failed read keeps the last tone (stale, `err`); ITS without a key: unknown. Another member's dots are never shown.
 // Each minute the verdicts read are weighed again on the clock (定期処理's 遅れ: verdictOf), no read.
+import { online } from '#lib/ui-state/online.svelte.ts';
 import { untrack } from 'svelte';
 import { minuteNow } from '#lib/time/clock.ts';
 import { staleAt, worst, type BotDriver, type BotMark, type BotTone, type BotWord } from '#lib/bots/types.ts';
@@ -129,7 +130,7 @@ export function pageRead(id: BotId, on: boolean, d?: BotDriver<unknown>): void {
 export async function refresh(id: BotId, kind: 'focus' | 'bg'): Promise<void> {
   sameMember();
   if (typeof document !== 'undefined' && document.hidden) return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return void (summaries[id].updatedAt !== null && (summaries[id] = { ...summaries[id], stale: true }));
+  if (online.current === false) return void (summaries[id].updatedAt !== null && (summaries[id] = { ...summaries[id], stale: true }));
   if (inflight[id] || paging[id]) return;
   const now = Date.now();
   if (kind === 'bg' && now - readAt[id] < Math.min(FLOOR_MS, bgMs())) return;
@@ -164,7 +165,7 @@ export function watch(others: readonly BotId[]): () => void {
 }
 
 /** A dot is drawn (a tab's, the menu's ボット) only while a person must act: a bot degraded on its own (ジム 一部不調
- *  while it retries) says so inside its page only (the user, 2026-11-15). */
+ *  while it retries) says so inside its page only. */
 export const dotShown = (m: BotMark): boolean => m.needsLook;
 
 /** The worst of these bots needing a person (the menu's ボット), or null for none. */

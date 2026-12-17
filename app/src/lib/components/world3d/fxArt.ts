@@ -26,7 +26,7 @@ const DRAWN: Record<string, FxImg> = {
 };
 
 /** The picture for art key (or drawn name) `key`, or null (no such art). */
-export function fxImg(key: string | undefined): FxImg | null {
+function fxImg(key: string | undefined): FxImg | null {
   if (!key) return null;
   if (DRAWN[key]) return DRAWN[key];
   const a = art(key), url = artUrl(key);
@@ -34,3 +34,6 @@ export function fxImg(key: string | undefined): FxImg | null {
   const b = a.box;
   return { url, aspect: b ? b[2] / b[3] : a.w / a.h, crop: b ? [b[0] / a.w, b[1] / a.h, b[2] / a.w, b[3] / a.h] : undefined };
 }
+
+/** An `art` flourish's options with its picture from its art key. */
+export const withImg = <O extends { art?: string }>(o: O): O & { img?: FxImg } => (o.art ? { ...o, img: fxImg(o.art) ?? undefined } : o);

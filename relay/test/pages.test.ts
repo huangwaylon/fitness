@@ -4,16 +4,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { SNAPSHOT_PAGE_MAX, type EventRow, type MetricRow } from '../../app/src/lib/contract/api.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const DAY = 86_400_000;
 
 let now: number;
 let db: ReturnType<typeof memSql>;
 let store: StoreCore;
-const make = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+const make = () => storeOf(db, () => now);
 const call = (key: string, action: string, extra: object = {}) => store.handle({ key, action, ...extra }, 100) as Record<string, any>;
 const a = (action: string, extra: object = {}) => call(KEY_A, action, extra);
 
@@ -84,11 +82,11 @@ beforeEach(() => {
 describe('the paged snapshot', () => {
   const load = () => {
     const y = year('2026-08-01', 40);
-    store.import(y);
+    store.dumper.import(y);
     return y;
   };
 
-  it('pages together are the whole snapshot, in order, each at most `page` rows; without `page` it is one reply as before', () => {
+  it('pages together are the whole snapshot, in order, each at most `page` rows; without `page`, a record under SNAPSHOT_PAGE_MAX is one reply', () => {
     load();
     const whole = a('snapshot');
     expect(whole.next).toBeUndefined();
@@ -98,6 +96,31 @@ describe('the paged snapshot', () => {
       expect(p.events).toEqual(whole.rows.events);
       expect(p.pages).toBe(Math.ceil((whole.rows.metrics.length + whole.rows.events.length) / page) || 1);
     }
+  });
+
+  it('without `page`, never the whole record in one call (A-01): one page of SNAPSHOT_PAGE_MAX and its `next`', () => {
+    const y = year('2026-04-01', 130);
+    store.dumper.import(y);
+    expect(y.metrics.length + y.events.length).toBeGreaterThan(SNAPSHOT_PAGE_MAX);
+    const first = a('snapshot');
+    expect(first.rows.metrics.length + first.rows.events.length).toBe(SNAPSHOT_PAGE_MAX);
+    expect(typeof first.next).toBe('string');
+    expect(first.ledgers).toBeUndefined(); // (the ledgers come with the last page)
+    const p = fetchAll(KEY_A, SNAPSHOT_PAGE_MAX);
+    expect(p.metrics.slice(0, first.rows.metrics.length)).toEqual(first.rows.metrics);
+  });
+
+  it('a whole fetch reads about the rows it sends (one merged read a page: R9c snapshot trim; two tables\' pages read twice that)', () => {
+    load();
+    const r0 = db.reads();
+    const p = fetchAll(KEY_A, 1000);
+    const sent = p.metrics.length + p.events.length, read = db.reads() - r0;
+    // (each page's own reads besides its rows: the head, a row or two; the wallets' fold of the rows for a person not
+    // seeded yet, ~80 a page, went 2026-12-11)
+    expect(read).toBeLessThan(sent + p.pages * 5);
+    // the guest's: its hidden rows read as it pages past them, never a page's worth more
+    const g0 = db.reads(), g = fetchAll(KEY_C, 1000);
+    expect(db.reads() - g0).toBeLessThan(sent + g.pages * 5);
   });
 
   it('a page cut inside one ingest (rows sharing an `at`) and between the tables loses and repeats nothing', () => {
@@ -143,23 +166,23 @@ describe('the paged snapshot', () => {
   it('the paged dump is the dump, the audit on its first page', () => {
     load();
     a('ingest', { dates: 'Oct 1, 2026', steps: '5' });
-    const whole = store.dump().rows;
-    const rows = { metrics: [] as unknown[][], events: [] as unknown[][], uploads: [] as unknown[][], share: [] as unknown[][], share_visit: [] as unknown[][], places: [] as unknown[][], ledger: [] as unknown[][], ledger_log: [] as unknown[][], fin_log: [] as unknown[][] };
+    const whole = store.dumper.dump().rows;
+    const rows = { metrics: [] as unknown[][], events: [] as unknown[][], uploads: [] as unknown[][], share: [] as unknown[][], share_visit: [] as unknown[][], places: [] as unknown[][], ledger: [] as unknown[][], ledger_log: [] as unknown[][], ledger_only: [] as unknown[][], fin_log: [] as unknown[][], cal: [] as unknown[][], cal_mark: [] as unknown[][] };
     let after: string | undefined, pages = 0;
     do {
-      const r = store.dumpPage({ limit: 1500, ...(after ? { after } : {}) });
+      const r = store.dumper.dumpPage({ limit: 1500, ...(after ? { after } : {}) });
       if (!r.ok) throw new Error('refused');
-      for (const k of ['metrics', 'events', 'uploads', 'share', 'share_visit', 'places', 'ledger', 'ledger_log', 'fin_log'] as const) rows[k].push(...r.rows[k]);
+      for (const k of ['metrics', 'events', 'uploads', 'share', 'share_visit', 'places', 'ledger', 'ledger_log', 'ledger_only', 'fin_log', 'cal', 'cal_mark'] as const) rows[k].push(...r.rows[k]);
       after = r.next;
       pages++;
     } while (after);
     expect(rows).toEqual(whole);
     expect(pages).toBeGreaterThan(2);
-    expect(store.dumpPage({ limit: 0 })).toEqual({ ok: false, error: 'bad_request' });
+    expect(store.dumper.dumpPage({ limit: 0 })).toEqual({ ok: false, error: 'bad_request' });
     // paged by default (O7): at most SNAPSHOT_PAGE_MAX rows a reply, `all` the whole at once
-    const first = store.dumpPage({}) as { rows: { metrics: unknown[]; events: unknown[] }; next?: string };
-    expect(first.rows.metrics.length + first.rows.events.length).toBe(Math.min(SNAPSHOT_PAGE_MAX, store.counts().metrics + store.counts().events));
-    expect(store.dumpPage({ all: true })).toEqual({ ok: true, ...store.dump() });
-    expect(store.dumpPage({ after: 'x', limit: 5 })).toEqual({ ok: false, error: 'bad_request' });
+    const first = store.dumper.dumpPage({}) as { rows: { metrics: unknown[]; events: unknown[] }; next?: string };
+    expect(first.rows.metrics.length + first.rows.events.length).toBe(Math.min(SNAPSHOT_PAGE_MAX, store.dumper.counts().metrics + store.dumper.counts().events));
+    expect(store.dumper.dumpPage({ all: true })).toEqual({ ok: true, ...store.dumper.dump() });
+    expect(store.dumper.dumpPage({ after: 'x', limit: 5 })).toEqual({ ok: false, error: 'bad_request' });
   });
 });

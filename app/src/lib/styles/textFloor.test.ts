@@ -18,13 +18,12 @@ const MICRO: Record<string, number> = {
   'lib/components/editor/IslandSize.svelte': 1,
   'lib/components/editor/IssueList.svelte': 2,
   'lib/components/editor/Palette.svelte': 2,
-  'lib/components/health/BarChart.svelte': 1,
+  'lib/components/chart/BarChart.svelte': 1,
   'lib/components/hiking/ElevCard.svelte': 1,
-  'lib/components/hiking/PlanCard.svelte': 1,
   'lib/components/kiroku/DayDetail.svelte': 1,
   // (the basemap's attribution, the trip map's)
-  'lib/components/kiroku/Zukan.svelte': 1,
-  'lib/components/layoutEdit/IslandEdit.svelte': 1,
+  'lib/components/kiroku/Zukan.svelte': 2,
+  'lib/components/editor/IslandEdit.svelte': 1,
   'lib/components/look/ClosetGrid.svelte': 1,
   // (the maps' one attribution pill, for map-attrib roots: step 2's maps move theirs here)
   'lib/components/map/MapStatus.svelte': 1,

@@ -6,6 +6,7 @@ import type { Intent, Relayed } from '#lib/contract/live-protocol.ts';
 import type { Live, LiveStatus } from '#lib/sync/live.ts';
 import { caught, lying, takenIds } from '#lib/sync/world-day.ts';
 import { world } from './world.svelte.ts';
+import { where } from './where.svelte.ts';
 import { hybridFor } from '#lib/world/care.ts';
 
 class Mem implements KV {
@@ -248,7 +249,7 @@ describe('a claim the room refused (its winner never heard here)', () => {
   it('is a race lost: the catch is taken back, the claim the partner’s, kept across a reload; one settled already is left', async () => {
     const r = fakeRelay();
     let refuse: ((i: Intent) => void) | null = null;
-    const live: Live = { ...r.live, onAck: (fn) => ((refuse = (i) => fn(i, false, 0)), () => (refuse = null)) };
+    const live: Live = { ...r.live, onAck: (fn) => ((refuse = (i) => fn([i, false, 0])), () => (refuse = null)) };
     world.attach(live, 'A');
     const lost: unknown[] = [];
     world.lost = (claim, who, isLive, kind) => void lost.push([claim, who, isLive, kind]);
@@ -271,7 +272,7 @@ describe('a claim the room refused (its winner never heard here)', () => {
   it('a shake the room refused (a nest too soon after the last) is taken back: off the day, off my row, gone after a reload', async () => {
     const r = fakeRelay();
     let refuse: ((i: Intent) => void) | null = null;
-    const live: Live = { ...r.live, onAck: (fn) => ((refuse = (i) => fn(i, false, 0)), () => (refuse = null)) };
+    const live: Live = { ...r.live, onAck: (fn) => ((refuse = (i) => fn([i, false, 0])), () => (refuse = null)) };
     world.attach(live, 'A');
     const rows: { shakes: unknown[] }[] = [];
     world.sink = (_date, row) => rows.push(row);
@@ -291,5 +292,18 @@ describe('a claim the room refused (its winner never heard here)', () => {
     world.reset();
     world.attach(fakeRelay().live, 'A');
     expect(world.day.shakes).toEqual([]);
+  });
+});
+
+describe('where the others are, heard from the boot', () => {
+  it('a tent the room says right after the welcome, before the island listens: inside (sync 5.9)', () => {
+    where.reset();
+    const r = fakeRelay();
+    world.attach(r.live, 'A');
+    r.hear({ kind: 'tent', in: true, who: 'B', t: T0 } as Intent & { who: 'B'; t: number });
+    expect([where.inTent.B, where.home.B]).toEqual([true, 'A']);
+    // mine is this screen's own
+    r.hear({ kind: 'tent', in: true, who: 'A', t: T0 } as Intent & { who: 'A'; t: number });
+    expect(where.inTent.A).toBe(false);
   });
 });

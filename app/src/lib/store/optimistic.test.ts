@@ -1,7 +1,7 @@
 // An action must show at once, in live mode (queued events through the model)
 // (the demo runs the same model on generated rows: store/demo/rows.test.ts), and must not snap back between the server's ack and the next fetch.
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { SnapshotRows } from '#lib/contract/api.ts';
+import type { EventRow, SnapshotRows } from '#lib/contract/api.ts';
 import { configureStorage, type KV } from '#lib/sync/storage.ts';
 import { configureTransport } from '#lib/sync/transport.ts';
 import { enqueue, flush, queued, unqueue, type QueuedEvent } from '#lib/sync/queue.ts';
@@ -9,7 +9,7 @@ import { applySnapshot, type SnapshotCache } from '#lib/sync/cache.ts';
 import { setKey } from '#lib/sync/pairing.ts';
 import { buildWeekView } from '#lib/model/week.ts';
 import { composeModel, notInCache } from './view.ts';
-import { asRecord } from '#lib/sync/fake-record.ts';
+import { asRecord } from '#lib/sync/fake-record.fixture.ts';
 import { mergeRows } from '#lib/model/snapshot.ts';
 import { reduce } from '#lib/model/state.ts';
 
@@ -94,32 +94,69 @@ describe('live optimistic view', () => {
     expect(JSON.stringify(plain.state, (_k, v) => (v instanceof Map ? [...v] : v))).toBe(snap);
     expect(folded.state.metrics).toBe(plain.state.metrics);
     // …and the fold is exactly what reducing everything at once gives
-    const whole = { state: reduce({ ...base.rows, events: [...base.rows.events, ...JSON.parse(folded.from!.extra)] }, folded.from!.rev) };
+    // (the queued rows as the fold stamped them: `from.extra` keys each by its id and stamp)
+    const extra = folded.from!.extra.split(',').map((k): EventRow => {
+      const [id, at] = k.split('|'), e = q.find((x) => x.id === id)!;
+      return [new Date(Number(at)).toISOString(), 'A', id, e.type, JSON.stringify(e.data)];
+    });
+    const whole = { state: reduce({ ...base.rows, events: [...base.rows.events, ...extra] }, folded.from!.rev) };
     const norm = (s: unknown) => JSON.stringify(s, (_k, v) => (v instanceof Map ? [...v] : v));
     expect(norm(folded.state)).toBe(norm(whole.state));
     expect(folded.state.prefs.A.villagerName).toBe('うめ');
     expect(folded.state.spendVoids.map((x) => x.spendId)).toEqual(['sp0']);
     expect(plain.state.spendVoids).toEqual([]);
   });
+
+  it('the recompute’s key is the queued rows’ identity: the same queue reuses the State, a held one’s data replaced (same id and stamp) folds again', () => {
+    const base = applySnapshot(null, { me: 'A', rev: 'r1', now: '2026-11-17T12:00:00.000Z', rows: { metrics: [], events: [] } }, NOW);
+    const g = ev('n1', 'pref', { key: 'villagerName', value: 'うめ' });
+    const a = composeModel(base, [g], NOW);
+    expect(a.from!.extra).not.toContain('villagerName');
+    expect(composeModel(base, [g], NOW + 60_000, a).state).toBe(a.state);
+    const b = composeModel(base, [{ ...g, data: { key: 'villagerName', value: 'もも' } }], NOW, a);
+    expect(b.state).not.toBe(a.state);
+    expect(b.state.prefs.A.villagerName).toBe('もも');
+  });
 });
 
-// The かいがら wallets (docs/backend.md#the-wallet): the cache's beside the rows; a queued shop row `unsent` until acked.
-describe('the wallet in the composed model', () => {
-  it('the cache’s wallets ride the state; only the unacked events’ shop rows are unsent; the same state while nothing changes', () => {
+// The stored ledgers (docs/backend.md#the-ledger, `hp` the かいがら): the cache's beside the rows; a queued shop row `unsent` until acked.
+describe('the stored ledgers in the composed model', () => {
+  it('the cache’s ledgers ride the state; only the unacked events’ shop rows are unsent; the same state while nothing changes', () => {
+    const hp = (h: number, seq: number) => ({ seq, at: '2026-11-18T03:00:00.000Z', v: { h, p: [['fish:koi', 3]] } });
     const base = applySnapshot(null, { me: 'A', rev: 'r1', now: '2026-11-18T12:00:00.000Z', rows: {
       metrics: [], events: [['2026-11-18T03:00:00.000Z', 'A', 't0', 'tally', '{"date":"2026-11-18","counts":{"fish:koi":3}}']]
-    }, wallets: { A: { h: 100, seq: 2 } } }, NOW);
+    }, ledgers: { A: { hp: hp(100, 2) } } }, NOW);
     const sell = (id: string) => ev(id, 'sell', { species: 'fish:koi', n: 1, v: 2000 });
     const q = [{ ...sell('s1'), ackedAt: NOW }, sell('s2')];
     const m = composeModel(base, q, NOW);
-    expect(m.state.wallets).toEqual({ A: { h: 100, seq: 2 } });
+    expect(m.state.ledgers).toEqual({ A: { hp: hp(100, 2) } });
     expect(m.state.shop.map((r) => [r.queued, r.unsent])).toEqual([[true, undefined], [true, true]]);
     expect(composeModel(base, q, NOW, m).state).toBe(m.state);
-    // a new wallet (an ack's): a new state
-    const next = composeModel({ ...base, wallets: { A: { h: 2100, seq: 3 } } }, q, NOW, m);
+    // a new part (an ack's): a new state
+    const next = composeModel({ ...base, ledgers: { A: { hp: hp(2100, 3) } } }, q, NOW, m);
     expect(next.state).not.toBe(m.state);
-    expect(next.state.wallets?.A).toEqual({ h: 2100, seq: 3 });
-    // none (an older relay): no wallets on the state
-    expect(composeModel({ ...base, wallets: undefined }, q, NOW).state.wallets).toBeUndefined();
+    expect(next.state.ledgers?.A?.hp).toEqual(hp(2100, 3));
+    // none (the demo, an older relay): no ledgers on the state
+    expect(composeModel({ ...base, ledgers: undefined }, q, NOW).state.ledgers).toBeUndefined();
+  });
+});
+
+// The Sunday harvest froze on its end card: the ack put my 受け取る into the cache at the
+// record's `at`, a few ms past the phone's server-clock `now` (the skew trails the server by the reply's latency) and
+// past `since` (unmoved by own rows), so the model dropped it as a future row: 島へ戻る found the week still waiting on
+// me and kept the overlay up until the minute tick.
+describe('my own stored rows are never in the future', () => {
+  const SUN = Date.parse('2026-12-06T11:00:00.000Z'); // Sun 20:00 JST: the week's harvest open
+  const week = (): SnapshotRows => ({
+    metrics: (['A', 'B'] as const).map((p): SnapshotRows['metrics'][number] => ['2026-12-01T12:00:00.000Z', p, '2026-12-01', 'steps', 12000]),
+    events: []
+  });
+  const cache = applySnapshot(null, { me: 'A', rev: 'r1', now: new Date(SUN).toISOString(), rows: week() }, SUN);
+
+  it('the harvest the record just stored counts for me at once, though its `at` is past the phone’s now', () => {
+    expect(composeView(cache, [], SUN).harvest?.confirmedBy).toEqual([]);
+    const stored = { ...cache, rows: mergeRows(cache.rows, { events: [[new Date(SUN + 40).toISOString(), 'A', 'h1', 'harvest', JSON.stringify({ week: '2026-11-30' })]] }) };
+    expect(composeView(stored, [], SUN).harvest?.confirmedBy).toEqual(['A']);
+    expect(composeModel(stored, [], SUN).now).toBe(SUN + 40);
   });
 });

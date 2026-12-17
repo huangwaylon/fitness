@@ -1,7 +1,7 @@
 // A route's crash (+error.svelte's 「開けませんでした」) into the phone's log: Kit catches it, so the window's error
 // listeners never see it (sync/log.ts routeError; docs/ops/observability.md). Kit's own errors (a 404) only count.
 import type { HandleClientError } from '@sveltejs/kit/hooks';
-import { routeError } from '#lib/sync/log.ts';
+import { routeError } from '#lib/sync/logLite.ts';
 import { isBare, routeOf } from '#lib/ui-state/paths.ts';
 import { getKey } from '#lib/sync/storage.ts';
 

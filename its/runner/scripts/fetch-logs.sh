@@ -16,7 +16,7 @@ run=${BASH_REMATCH[1]}
 attempt=${BASH_REMATCH[3]:-}
 out=${2:-/tmp/its-logs-$arg}
 key=${ITS_AGE_KEY:-$HOME/.config/island-fund/archive-age.key}
-repo=${ITS_REPO:-huangwaylon/fitness}
+repo=${ITS_REPO:-waymu/fitness}
 [[ -r $key ]] || { echo "fetch-logs: no age identity at $key" >&2; exit 2; }
 
 tmp=$(mktemp -d)

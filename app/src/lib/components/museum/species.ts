@@ -23,7 +23,7 @@ import { SEA } from '#lib/world/sea.ts';
 import { SEA_SPOTS, type SeaTankId } from './seaTanks.ts';
 import { PREDATORS } from './feeding.ts';
 import { findKey, type FirstFind } from '#lib/model/finds.ts';
-import { ZONE_OFFSET_MS, localDateAt } from '#lib/time/dates.ts';
+import { dateOfDayNum, tokyoHourNum } from '#lib/time/dates.ts';
 import { seeded, shuffle } from '#lib/random.ts';
 
 export type TankId = 'sea' | 'deep' | 'river';
@@ -110,12 +110,11 @@ export const PER_TANK = 7;
 /** The largest tank: its pick always leads with a caught predator (none caught: none). */
 export const HUNTED: TankId = 'sea';
 const TANK_IDS: readonly TankId[] = ['sea', 'deep', 'river'];
-const HOUR_MS = 3_600_000;
 
 /** The Tokyo hour of an instant (hours since the epoch, Tokyo's): the pick changes as it does. */
-export const hourOf = (ms: number): number => Math.floor((ms + ZONE_OFFSET_MS) / HOUR_MS);
+export const hourOf = tokyoHourNum;
 /** That hour as Tokyo's date and hour, `YYYY-MM-DDTHH` (the pick's seed). */
-const hourKey = (hour: number): string => `${localDateAt(hour * HOUR_MS - ZONE_OFFSET_MS)}T${String(hour % 24).padStart(2, '0')}`;
+const hourKey = (hour: number): string => `${dateOfDayNum(Math.floor(hour / 24))}T${String(hour % 24).padStart(2, '0')}`;
 
 /** Which fish swim in each tank this hour: at most PER_TANK of its own from what's on show (the ずかん's finds), by a
  *  shuffle seeded by (the Tokyo date and hour, the tank): the same on every phone, a new pick each hour, none twice. The

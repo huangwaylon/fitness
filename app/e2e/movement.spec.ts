@@ -2,12 +2,12 @@
 // place (my villager turns to it, the tool shows at the target) and a catch is its plate, my villager where it stood; the partner's
 // wanders between points of interest with footsteps under it. Neither ends up over a control, mine stays a
 // thumb-sized button while it walks, and a sheet stops them where they are.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { BUTTONS, camTo, careOut, feetOf, fxSince, islandUp, isOut, openNear, pageNow, plateOnly, quiet, sawIt, tapAt, tapBox, tapWorld, visitorOut, w3, walking, watchFor, type ActorIs, type W3 } from './island.ts';
 import { openRewards } from './hud.ts';
 
 async function open(page: Page, q = '') {
-  await page.goto(`?demo&date=2026-11-04T12:00${q}`);
+  await page.goto(`?demo&date=${PINNED_DATE}${q}`);
   await islandUp(page);
   await quiet(page); // the opening beats are over
 }
@@ -17,12 +17,16 @@ const at = (page: Page, x: number, z: number) =>
 /** My villager's feet (client px: its box's foot). */
 const feet = async (page: Page, id = 'mine') => ((f) => ({ x: f[0], y: f[1] }))((await feetOf(page, id))!);
 /** Controls the standing figure (≈ 0.45 × 0.92 of its height above the feet: its tap area's height) overlaps: none,
- *  ever (`__world3d.controls`: stacked under it or not). */
+ *  ever (`__world3d.controls`: stacked under it or not), but a goal tree's fruit row when it stands behind that tree, as
+ *  the island places it (IslandScene.svelte standsClear: the row stays on top there, a tap on it is the row's): an
+ *  outing's stop behind goal tree A, now and then, read `row:A` (the gate, 12-16 08:47). */
 const overlaps = (page: Page, id = 'mine') =>
   page.evaluate((id) => {
     const w = (window as unknown as { __world3d: W3 }).__world3d, b = w.box('villager', id)!, [x, y] = b.foot!, h = b.height;
     const me = { x0: x - h * 0.225, x1: x + h * 0.225, y0: y - h * 0.92, y1: y };
-    return w.controls().filter((c) => !(c.kind === 'villager' && c.id === id))
+    // (behind a tree: its foot farther up the screen than the tree's)
+    const behind = (tree: string) => ((t) => !!t?.foot && y < t.foot[1] - 0.5)(w.box('goal', tree));
+    return w.controls().filter((c) => !(c.kind === 'villager' && c.id === id) && !(c.kind === 'row' && behind(c.id)))
       .filter(({ box: r }) => me.x0 < r.left + r.width && r.left < me.x1 && me.y0 < r.top + r.height && r.top < me.y1).map((c) => `${c.kind}:${c.id}`);
   }, id);
 
@@ -137,7 +141,7 @@ const footsteps = (page: Page) =>
 test('the partner wanders off to a point of interest and back, footsteps under it, never over a control', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-    await page.goto('?demo&date=2026-11-04T12:00&awake'); // (the partner's app counted open: awake, free to go)
+    await page.goto(`?demo&date=${PINNED_DATE}&awake`); // (the partner's app counted open: awake, free to go)
     // the island up and its opening beats over (10-odd s in software GL), where the partner stands read, then its outing
     // (`?wander`'s timer set it off 3.2 s in, now and then before the spec had read where it stood: WebKit 3 in 8)
     await islandUp(page, { timeout: 15_000 });
@@ -166,7 +170,7 @@ test('the partner wanders off to a point of interest and back, footsteps under i
 
 test('under a sheet the walkers stop and no footstep sounds', async ({ page }) => {
   await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-  await page.goto('?demo&date=2026-11-04T12:00&awake');
+  await page.goto(`?demo&date=${PINNED_DATE}&awake`);
   // (the island up and its opening beats over first, as above, then the partner's outing)
   await islandUp(page, { timeout: 15_000 });
   await quiet(page);
@@ -183,7 +187,7 @@ test('under a sheet the walkers stop and no footstep sounds', async ({ page }) =
 
 test('a visitor: a tap and they speak, my villager turning to them where it stands', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('?demo&date=2026-11-04T12:00&visitor=jingle');
+    await page.goto(`?demo&date=${PINNED_DATE}&visitor=jingle`);
     await islandUp(page);
     await quiet(page);
     // a host stands on centre stage, the campsite's clearing (おく)

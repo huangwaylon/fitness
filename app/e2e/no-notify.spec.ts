@@ -39,8 +39,6 @@ const probe = (page: Page) => page.evaluate(() => (window as unknown as { __push
 test('nothing asks, subscribes or calls /push/ but 保養所’s 通知 switch, and only on its tap', async ({ page, context }) => {
   const rec = newRecord();
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  // ボット opens on ジム in a new session; this phone was on 保養所 earlier in it (as its.spec seeds)
-  await context.addInitScript(() => sessionStorage.setItem('island.botsTab', 'its'));
   await rec.pair(context, 'A');
   const pushCalls: string[] = [];
   page.on('request', (r) => r.url().includes('/push/') && pushCalls.push(new URL(r.url()).origin + new URL(r.url()).pathname));
@@ -65,6 +63,7 @@ test('nothing asks, subscribes or calls /push/ but 保養所’s 通知 switch, 
   await islandUp(page);
   await unfoldMenu(page);
   await fromMenu(page, 'bots');
+  await page.locator('dialog[open] [data-bots-tab="its"]').click(); // (ジム is the session's first opening's)
   const notify = page.locator('dialog[open] [data-its-notify]');
   await expect(notify.locator('[role="switch"]')).toHaveAttribute('aria-checked', 'false');
   // the Worker's key read and the switch usable: the opening's refresh (refreshPush) has run, and did nothing

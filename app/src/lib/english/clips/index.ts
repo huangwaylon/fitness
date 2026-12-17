@@ -1,7 +1,6 @@
-// English Study's clips: every file in this folder is one (its lesson in docs/english.md's shape, lib/english/types.ts
-// Clip; clips.test checks every one), read from the folder, so a clip joins by its file alone. CLIPS is by id; the order
-// offered is the shared plan's (plan.ts, plan-order.ts: the build orders the index by it, whatever this order). Node-only
-// (the build's module runner, the tests, scripts/english-*): the app reads the built index (`?english-index`).
+// English Study's clips (docs/english.md "Content"): every file in this folder is one (types.ts Clip; clips.test checks
+// each), read from the folder, so a clip joins by its file alone; the order offered is the plan's (plan.ts). Node-only
+// (the build, the tests, scripts/english-*): the app reads the built index (`?english-index`).
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Band, Clip } from '../types.ts';

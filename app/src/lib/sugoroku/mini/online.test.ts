@@ -164,7 +164,7 @@ describe('online: the rules', () => {
   });
   // (what a fold makes of the moves, over five games playing all eight mini-games, `v`, the game's `rules` label and
   // the results' `lastMini` aside; a deal copies its exchange's text into the state, so an edit to data/*.json that a pinned game deals
-  // re-pins without a RULES bump. Re-pinned 2026-11-20 without a RULES bump, twice: the save's CONTENT lost the classic
+  // re-pins without a RULES bump. Re-pinned without a RULES bump, twice: the save's CONTENT lost the classic
   // board, then the cards' unread stars / gift; the fold otherwise the same: '10radj7' with the old CONTENT put back)
   const PIN: Record<string, readonly [string, string]> = { '6': ['436jlh', 'minigame00 minigame08 minigame21 minigame28 minigame35'] };
   const hashOf = (ids: string) => {
@@ -184,7 +184,7 @@ describe('online: the rules', () => {
 });
 
 describe('every mini-game plays to its end', () => {
-  // (2026-11-19: なかま分け online, a game's second mini-game, closed as it opened with nothing played: the sheet's
+  // (なかま分け online, a game's second mini-game, closed as it opened with nothing played: the sheet's
   // clock, mini/clock.ts openedAt. Here every game, first and second in a game, passed round and online, 2 and 3 seats:
   // dealt, each seat's plays counted, closed with stars)
   /** A game to its `nth` mini-game (each landing offers `id`), picked; `local` passed round (no seats sent). */

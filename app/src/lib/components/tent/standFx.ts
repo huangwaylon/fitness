@@ -10,6 +10,7 @@ import {
   PointsMaterial, Quaternion, SRGBColorSpace, Vector3, AdditiveBlending, type Camera, type Object3D
 } from 'three';
 import { clamp01, smooth01 } from '#lib/math.ts';
+import { releaseAll } from '../world3d/release.ts';
 import { heldAt, type Held } from '../world3d/benchBar.ts';
 import { ACT_PIECES, PROPS, STAND_PIECES, type PropName } from '../world3d/heldProps.ts';
 import { ACTS, heldIn, hitAt, isStandUse, tossAt, type Act, type Once } from '../villager3d/poses-stand.ts';
@@ -37,7 +38,7 @@ interface Drawn {
   body: Object3D | null;
 }
 
-export interface StandFx {
+interface StandFx {
   /** One frame (`t` now's clock, `wall` the loops' clock: villager3d/loopClock.ts). True while a one-off's own motion
    *  wants the full rate (a dart or a ball in the air, a ball rolling). */
   step(on: readonly StandOn[], acts: readonly ActOn[], piece: (id: string) => Drawn | null, t: number, wall: number): boolean;
@@ -113,7 +114,9 @@ export function createStandFx(scene: Object3D, camera: Camera, load: (code: stri
   /** A one-off's own motion after its moment (a dart's, a ball's: its own object; a ball piece's roll), by user. */
   const shots = new Map<string, { id: string; act: Act; t0: number; from: Vector3 | null; obj: Object3D | null; dir: Vector3 | null }>();
   let flash: Mesh | null = null;
-  const boxes = new Map<string, Box3>();
+  /** Each piece's box at rest, by id, with its root's world matrix then (a move or a turn keeps the id, and a wall
+   *  thing goes with its wall: taken again; a ball piece's roll moves only its body: kept). */
+  const boxes = new Map<string, { at: Matrix4; box: Box3 }>();
   const l = new Vector3(), r = new Vector3(), head = new Vector3(), fwd = new Vector3(), m4 = new Matrix4(), v = new Vector3(), w = new Vector3();
   const q = new Quaternion(), side = new Vector3(), up = new Vector3(0, 1, 0), arm = new Vector3(), ax = new Vector3(), ay = new Vector3(), az = new Vector3();
 
@@ -180,13 +183,13 @@ export function createStandFx(scene: Object3D, camera: Camera, load: (code: stri
     p.obj.matrixWorldNeedsUpdate = true;
   };
   const boxOf = (id: string, d: Drawn): Box3 => {
-    let b = boxes.get(id);
-    if (!b) {
-      d.root.updateMatrixWorld(true);
-      b = new Box3().setFromObject(d.body ?? d.root);
-      if (d.body) boxes.set(id, b);
-    }
-    return b;
+    d.root.updateWorldMatrix(true, false);
+    const c = boxes.get(id);
+    if (c?.at.equals(d.root.matrixWorld)) return c.box;
+    d.root.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(d.body ?? d.root);
+    if (d.body) boxes.set(id, { at: d.root.matrixWorld.clone(), box });
+    return box;
   };
   /** A piece's front (its root's +z) in the room. */
   const frontOf = (d: Drawn, out: Vector3) => out.set(Math.sin(d.root.rotation.y), 0, Math.cos(d.root.rotation.y));
@@ -371,6 +374,8 @@ export function createStandFx(scene: Object3D, camera: Camera, load: (code: stri
         (c.material as PointsMaterial).dispose();
       }
       flash?.removeFromParent();
+      // (the props built in code and the photo's flash: this room's own; a loaded prop is the model cache's)
+      releaseAll([...[...models].filter(([n, m]) => m && 'b' in PROPS[n]).map(([, m]) => m!), ...(flash ? [flash] : [])]);
       props.clear();
       clouds.clear();
       shots.clear();

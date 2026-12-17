@@ -105,6 +105,37 @@ describe('the live map', () => {
     expect(p.live.fix?.stale).toBeUndefined();
   });
 
+  it('hike mode, no fix for a minute (R9c M17): the dot stale, the slot says so with the minutes, the ETA counts on; a fix clears it; hidden, never; back on screen, a minute\'s grace', () => {
+    const p = phone();
+    p.live.startHike();
+    p.at(north(0));
+    p.at(north(50));
+    expect([p.live.lost, p.live.fix?.stale, p.live.slot]).toEqual([null, undefined, null]);
+    const eta = p.live.strip?.eta;
+    vi.advanceTimersByTime(60_000); // (the ticks at 15, 30, 45, 60 s: not past the minute yet)
+    expect(p.live.lost).toBeNull();
+    vi.advanceTimersByTime(15_000);
+    expect([p.live.lost, p.live.fix?.stale, p.live.slot]).toEqual([1, true, 'lost']);
+    expect(p.live.strip?.eta).not.toBe(eta);
+    vi.advanceTimersByTime(120_000);
+    expect(p.live.lost).toBe(3);
+    p.at(north(60), 8, 0);
+    expect([p.live.lost, p.live.fix?.stale, p.live.slot]).toEqual([null, undefined, null]);
+    // hidden: the check stops (the dot is stale from the hide anyway)
+    p.live.visible(false);
+    vi.advanceTimersByTime(300_000);
+    expect(p.live.lost).toBeNull();
+    // back on screen: the watch gets its minute before it is said
+    p.live.visible(true);
+    vi.advanceTimersByTime(45_000);
+    expect(p.live.lost).toBeNull();
+    vi.advanceTimersByTime(30_000);
+    expect(p.live.lost).toBe(6);
+    // 終了: none
+    p.live.endHike();
+    expect([p.live.lost, p.live.slot]).toEqual([null, null]);
+  });
+
   it('the compass is asked on the tap into 追従 and runs while the location does: off with it, never turning the camera', async () => {
     const p = phone();
     p.live.tap(); // off → follow: asked in the tap
@@ -215,6 +246,9 @@ describe('the live map', () => {
     expect(p.watching()).toBe(0);
     undo();
     expect([p.live.hiking, p.live.wake, p.watching()]).toEqual([false, false, 0]);
+    // (a late 歩きはじめる or resume after the view left: no watch armed with no one to stop it)
+    p.live.startHike();
+    expect([p.live.hiking, p.watching()]).toEqual([false, 0]);
     expect(held.filter((l) => !l.released).length).toBe(0);
   });
 
@@ -227,7 +261,7 @@ describe('the live map', () => {
     expect(p.live.at!.d).toBeCloseTo(1400, -1);
     p.live.visible(false);
     const kept = JSON.parse(kv.m.get(DEVICE.hikeNow)!);
-    expect(Object.keys(kept).sort()).toEqual(['d', 'dir', 's', 'slug', 't']);
+    expect(Object.keys(kept).sort()).toEqual(['d', 'dir', 'r', 's', 'slug', 't']);
     expect(kept).toMatchObject({ slug: 'oab', dir: 1, s: Date.UTC(2026, 10, 22, 0, 0) });
     // a new page (the app relaunched two minutes on), the same trail
     vi.advanceTimersByTime(120_000);
@@ -279,6 +313,187 @@ describe('the live map', () => {
     expect(p.live.at!.d).toBeCloseTo(0, -1);
     for (let i = 0; i < 4; i++) p.at(north(100, 1500));
     expect(p.live.off).toMatchObject({ approach: false, n: 1500 });
+  });
+
+  it('a start 300 m off (a bus stop short of the trailhead, H-05): the neutral approach, never the alert, till the route is reached; reached 40 m from it, nothing; off it after that, the alert', () => {
+    const p = phone();
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(0, 300 - i * 10));
+    expect(p.live.off).toMatchObject({ approach: true, n: 260 });
+    expect(p.live.slot).toBe('toRoute');
+    p.at(north(0, 40));
+    expect([p.live.off, p.live.slot]).toEqual([null, null]);
+    for (let i = 0; i < 4; i++) p.at(north(100 + i * 10, 300));
+    expect(p.live.off).toMatchObject({ approach: false, n: 300 });
+    expect(p.live.slot).toBe('off');
+  });
+
+  it('back from a 30 min lock (H-03): the fork card, the off banner and the arrival from before it are not shown till a fresh fix', () => {
+    const track = toTrack(readFileSync(join(import.meta.dirname, '../../../../../e2e/fixtures/hiking/tiny.gpx'), 'utf8'));
+    const net = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../e2e/fixtures/hiking/tiny-net.json'), 'utf8')) as NetFile;
+    const p = phone({ prep: prepare(track) });
+    p.live.setNet(net);
+    p.live.startHike();
+    p.at({ lat: 35.0045, lon: 139.0001 });
+    expect(p.live.slot).toBe('fork');
+    expect(p.live.strip!.eta).not.toBeNull();
+    p.live.visible(false);
+    vi.advanceTimersByTime(30 * 60_000);
+    p.live.visible(true);
+    expect([p.live.slot, p.live.junction, p.live.hl, p.live.strip!.eta]).toEqual([null, null, null, null]);
+    // the minute's grace for the watch, then the minutes since the fix
+    vi.advanceTimersByTime(75_000);
+    expect(p.live.slot).toBe('lost');
+    // a fresh fix (30 min on, the whole route searched: the way down): worked out again from it
+    p.at({ lat: 35.0046, lon: 139.0001 }, 8, 0);
+    expect([p.live.held, p.live.lost]).toEqual([false, null]);
+    expect(p.live.strip!.eta).not.toBeNull();
+    // off the route, a lock of 2 min: the banner gone till a fresh fix, which is still off: the alert at once
+    const q = phone();
+    q.live.startHike();
+    q.at(north(100));
+    for (let i = 0; i < 4; i++) q.at(north(200, 200));
+    expect(q.live.slot).toBe('off');
+    q.live.visible(false);
+    vi.advanceTimersByTime(120_000);
+    q.live.visible(true);
+    expect([q.live.slot, q.live.off]).toEqual([null, null]);
+    q.at(north(200, 200), 8, 0);
+    expect(q.live.slot).toBe('off');
+    // a glance away shorter than the minute: all as it was
+    q.live.visible(false);
+    vi.advanceTimersByTime(20_000);
+    q.live.visible(true);
+    expect(q.live.slot).toBe('off');
+  });
+
+  it('back from a lock, a fix the matcher refuses (150 m accurate, or good but off the route) keeps the pre-lock card and arrival hidden (H2-02); a placed one shows them', () => {
+    const track = toTrack(readFileSync(join(import.meta.dirname, '../../../../../e2e/fixtures/hiking/tiny.gpx'), 'utf8'));
+    const net = JSON.parse(readFileSync(join(import.meta.dirname, '../../../../../e2e/fixtures/hiking/tiny-net.json'), 'utf8')) as NetFile;
+    const p = phone({ prep: prepare(track) });
+    p.live.setNet(net);
+    p.live.startHike();
+    p.at({ lat: 35.0045, lon: 139.0001 });
+    expect(p.live.slot).toBe('fork');
+    p.live.visible(false);
+    vi.advanceTimersByTime(30 * 60_000);
+    p.live.visible(true);
+    p.at({ lat: 35.001, lon: 139.0001 }, 150, 2_000);
+    expect([p.live.held, p.live.slot, p.live.junction, p.live.strip!.eta]).toEqual([true, null, null, null]);
+    p.at({ lat: 35.0045, lon: 139.003 }, 20, 2_000);
+    expect([p.live.held, p.live.slot, p.live.strip!.eta]).toEqual([true, null, null]);
+    p.at({ lat: 35.0046, lon: 139.0001 }, 8, 2_000);
+    expect(p.live.held).toBe(false);
+    expect(p.live.strip!.eta).not.toBeNull();
+  });
+
+  it('resumed after the kept place expired, the route reached earlier in the hike (H2-03): off it, the alert, not the walk-to-the-route note', () => {
+    const kv = mem();
+    kv.setItem(DEVICE.hikeNow, JSON.stringify({ slug: 'oab', d: 1400, dir: 1, t: Date.now() - 11 * 3_600_000, r: true }));
+    const p = phone({ kv });
+    p.live.resumeHike();
+    for (let i = 0; i < 5; i++) p.at(north(500, 200 + i * 5));
+    expect(p.live.off).toMatchObject({ approach: false });
+    expect(p.live.slot).toBe('off');
+  });
+
+  it('walking 250 m to the trailhead (H2-05): one coarse fix (95 m accurate, 180 m off) is no arrival on the route: still the note, never the alert', () => {
+    const p = phone();
+    p.live.startHike();
+    for (let i = 0; i < 4; i++) p.at(north(0, 260 - i * 5));
+    expect(p.live.slot).toBe('toRoute');
+    p.at(north(0, 180), 95);
+    for (let i = 0; i < 4; i++) p.at(north(0, 235 - i * 5));
+    expect(p.live.slot).toBe('toRoute');
+  });
+
+  it('a gorge where no fix is better than 55 m (H3-03): on the route 10 min, then 320 m down a wrong path: the alert, not the walk-to-the-route note', () => {
+    const p = phone({ prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 60; i++) p.at(north(i * 10, 10), 55 + (i % 4) * 10);
+    for (let i = 0; i < 12; i++) p.at(north(600, 100 + i * 20), 55 + (i % 4) * 10);
+    expect(p.live.off).toMatchObject({ approach: false });
+    expect(p.live.slot).toBe('off');
+  });
+
+  it('off 150 m, then into the forest (100 m accuracy) still 150 m off (H3-01): the alert stays', () => {
+    const p = phone({ prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(i * 10), 8);
+    for (let i = 0; i < 4; i++) p.at(north(100, 150), 10);
+    expect(p.live.slot).toBe('off');
+    const seen = new Set<string | null>();
+    for (let i = 0; i < 30; i++) (p.at(north(100 + i * 3, 150), 100, 5_000), seen.add(p.live.slot));
+    expect([...seen]).toEqual(['off']);
+  });
+
+  it('back from a lock, only fixes worse than 100 m (H3-04): after the minute the slot says the place is old; no banner from such a fix', () => {
+    const p = phone({ prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(i * 10), 8);
+    for (let i = 0; i < 4; i++) p.at(north(100, 150), 10);
+    expect(p.live.slot).toBe('off');
+    p.live.visible(false);
+    vi.advanceTimersByTime(30 * 60_000);
+    p.live.visible(true);
+    // a 1 km cell fix: no banner worked out from it, the place still held
+    p.at(north(2000, 900), 1000, 2_000);
+    expect([p.live.held, p.live.off, p.live.slot]).toEqual([true, null, null]);
+    // (300 m-accurate fixes 300 m off: the route within their circle, so they tell nothing)
+    for (let i = 0; i < 6; i++) p.at(north(2000, 300), 300, 15_000);
+    expect(p.live.slot).toBe('lost');
+    expect(p.live.lost).toBeGreaterThanOrEqual(31);
+    // a good fix, still off: the alert again, worked out from it
+    p.at(north(300, 200), 10, 2_000);
+    expect([p.live.held, p.live.lost, p.live.slot]).toEqual([false, null, 'off']);
+    expect(p.live.off!.n).toBe(200);
+  });
+
+  it('back from a lock, 150 m-accurate fixes 600 m off (H4-02: the whole circle over 50 m off): the alert, its distance the circle\'s near edge', () => {
+    const p = phone({ prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(i * 10), 8);
+    p.live.visible(false);
+    vi.advanceTimersByTime(20 * 60_000);
+    p.live.visible(true);
+    const seen = new Set<string | null>();
+    for (let s = 0; s < 40; s++) (p.at(north(1500, 600), 150, 1000), seen.add(p.live.slot));
+    expect([p.live.held, p.live.slot, p.live.off!.n]).toEqual([false, 'off', 450]);
+    expect(seen.has('lost')).toBe(false);
+    // not held: the same fixes, the same distance (never a coarse fix's own 600 m)
+    const q = phone({ prep: path([[0, 0], [0, 5000]]) });
+    q.live.startHike();
+    for (let i = 0; i < 5; i++) q.at(north(i * 10), 8);
+    for (let s = 0; s < 40; s++) q.at(north(1500, 600), 150, 1000);
+    expect([q.live.slot, q.live.off!.n]).toEqual(['off', 450]);
+  });
+
+  it('a second hike in the same view, locked before a fix told where the hiker is: the minutes since its own last fix, not the first hike\'s', () => {
+    const p = phone({ prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(i * 10), 8);
+    p.live.endHike();
+    // (half an hour on, a 150 m fix on the route: neither placed nor plainly off, so it tells nothing)
+    p.at(north(50), 150, 30 * 60_000);
+    p.live.startHike();
+    p.live.visible(false);
+    vi.advanceTimersByTime(2 * 60_000);
+    p.live.visible(true);
+    expect(p.live.held).toBe(true);
+    vi.advanceTimersByTime(75_000);
+    expect([p.live.slot, p.live.lost]).toEqual(['lost', 3]);
+  });
+
+  it('hidden after 40 min with no fix: the kept place stamped with the fix that placed it, not the clock moved on since', () => {
+    const kv = mem();
+    const p = phone({ kv, prep: path([[0, 0], [0, 5000]]) });
+    p.live.startHike();
+    for (let i = 0; i < 5; i++) p.at(north(i * 10), 8);
+    const placedAt = Date.now();
+    vi.advanceTimersByTime(40 * 60_000);
+    expect(p.live.lost).toBeGreaterThanOrEqual(39);
+    p.live.visible(false);
+    expect(JSON.parse(kv.m.get(DEVICE.hikeNow)!).t).toBe(placedAt);
   });
 
   it("a poor fix after the summit moves nothing: a cell fix there, then on the way up again", () => {

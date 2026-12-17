@@ -105,7 +105,17 @@ export function activeKcal(s: State, p: PersonId, t: number): number | null {
  *  null without a sex, a weigh-in or a resting energy (with a recent 除脂肪体重, no age or height needed). */
 interface Energy { kg: number; sex: Sex; bmr: number; tdee: number; active: number | null }
 
+/** energyOf's answers per state, by person and time (its readers, ごはん's goals and the health page's, ask again at each
+ *  model change: each a few sorts of every weigh-in and 28 days of activity). */
+const energies = new WeakMap<State, Map<string, Energy | null>>();
 export function energyOf(s: State, who: Who, t: number): Energy | null {
+  let m = energies.get(s);
+  if (!m) energies.set(s, (m = new Map()));
+  const k = `${who}|${t}`;
+  if (!m.has(k)) m.set(k, energyNow(s, who, t));
+  return m.get(k)!;
+}
+function energyNow(s: State, who: Who, t: number): Energy | null {
   if (!isPersonId(who)) return null;
   const { sex } = profileOf(s, who), last = weighIns(s, who, t).at(-1), bmr = bmrOn(s, who, t);
   if (!sex || !last || bmr === null) return null;

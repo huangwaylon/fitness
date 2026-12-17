@@ -3,7 +3,7 @@
 // the relay (sync/live-local.ts plays the room: first claim wins, the day's world kept for a tab opening later).
 // Every tree shakes (NH's three quick taps): an oak's branch, a palm's coconuts; the partner's tab sees the shake,
 // their villager turns to it where it stands, and what's picked up on one tab is gone on the other.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { critter, dropsOut, findCount, findsOut, geo, islandUp, isOut, mid, openNear, pauseNow, piece, plateOnly, pointOn, quiet, slotOf, tapAt, tapOn, villager, visitorOut, w3, walking, watered, type W3 } from './island.ts';
 import { SPEED } from '../src/lib/world/speed.ts';
 
@@ -14,7 +14,7 @@ const go = (page: Page, z: number) => page.evaluate((z) => (window as unknown as
 /** The island's camera at rest on these tabs (a tap's px only holds once it is). */
 const atRest = (...ps: Page[]) =>
   Promise.all(ps.map((p) => expect.poll(() => p.evaluate(() => (window as unknown as { __world: { idle(): boolean } }).__world.idle()), { timeout: 5000 }).toBe(true)));
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 /** How many drops of `what` lie out to pick up (`__world3d.shakes`; a branch's id its tree's), only `id`'s if given. */
 const drops = async (page: Page, what: string, id?: string) => (await dropsOut(page, what)).filter((d) => !id || d.id === id).length;
 
@@ -193,7 +193,7 @@ test('two players: Gulliver woken on one tab is up on the other too', async ({ b
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const a = await ctx.newPage(), b = await ctx.newPage();
   for (const [p, as] of [[a, ''], [b, '&as=B']] as const) {
-    await p.goto(`?demo&date=2026-11-04T12:00&visitor=gulliver${as}`);
+    await p.goto(`?demo&date=${PINNED_DATE}&visitor=gulliver${as}`);
     await islandUp(p);
   }
   const asleep = async (p: Page) => (await visitorOut(p, 'gulliver'))?.asleep;

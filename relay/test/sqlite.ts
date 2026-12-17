@@ -2,7 +2,7 @@
 // does, and returns the rows of a query; a write's cursor says the rows it changed (`rowsWritten`, as Durable Objects'
 // do for tables without an index), a query's the rows it returned (`rowsRead`).
 import { DatabaseSync } from 'node:sqlite';
-import type { Sql } from '../src/store.ts';
+import type { Sql } from '../src/sql.ts';
 
 export function memSql(): { sql: Sql; tx: <R>(fn: () => R) => R; db: DatabaseSync; reads: () => number } {
   const db = new DatabaseSync(':memory:');
@@ -43,8 +43,8 @@ export function memSql(): { sql: Sql; tx: <R>(fn: () => R) => R; db: DatabaseSyn
   return { sql, tx, db, reads: () => read };
 }
 
-/** A reply without its `wallets`, `ledgers` and `field` (an op's ack carries the wallets and the stored ledgers' parts it may
- *  have moved: store.ts walletsFor, ledgersMoved; wallet.test.ts and ledger.test.ts judge those), for the tests that
+/** A reply without its `wallets` (none since 2026-12-11), `ledgers` and `field` (an op's ack carries the stored ledgers' parts
+ *  it may have moved: storeShop.ts ledgersMoved; ledger.test.ts judges those), for the tests that
  *  judge the rest of it. */
 export const noWallets = (r: unknown): Record<string, any> => {
   const { wallets: _w, ledgers: _l, field: _f, ...rest } = r as Record<string, any>;

@@ -1,43 +1,37 @@
 <script lang="ts">
-  // けんこう and ごはん in one sheet (docs/design.md "Kenkou", "Gohan"; the user, 2026-11-08): the HUD's dumbbell opens
-  // it, full height, at once. Its title bar over the shown tab's scroller: whose (one pick for both tabs, the avatar
-  // alone: whose.svelte.ts), the page switch 健康 | ごはん in the title's place (KenkouSwitch; the last one shown kept
-  // for the session: healthLast's `tab`), ✕; on ごはん's levels ‹, the level's title and ✕ (no switch). 健康 is Health.svelte and ごはん Food.svelte, both in this chunk; ごはん is mounted the
-  // first time its tab shows and kept (hidden) after, so the food's pictures and catalogue never load for 健康 alone; 健康
-  // likewise (an opening on ごはん builds ごはん alone in its frame).
-  // ✕, the backdrop and Esc close it (ごはん's editor changed: they ask first; the switch is never shown over an editor); kept mounted between openings (Sheet's `keep`: a reopening shows it at once).
-  // Each opening starts 健康 at 1週 on かつどう at its top (whose data kept for the session); each time ごはん shows (an
-  // opening on it, or its tab) it starts on 記録, today, the day at its top (Food's `open`: its reset, and its
-  // catalogue's idle load while it shows). A tree popup's ごはん button (open.svelte.ts askFood) opens it on ごはん, today, on the
-  // tree's owner's day (the one whose); a goal's cell there (askActivity) on 健康's 活動, that person's, at the goal's card.
-  // The log names it by its tab (Sheet's `timed`: perf.sheet and `sheet:` say food when it opens on ごはん, an error the tab shown).
+  // けんこう and ごはん in one sheet (docs/design.md "Kenkou", "Gohan"), opened by the HUD's dumbbell. Each tab is mounted
+  // the first time it shows and kept (hidden) after, so ごはん's pictures and catalogue never load for 健康 alone; the
+  // sheet is kept mounted between openings (Sheet's `keep`).
   import { untrack, type Snippet } from 'svelte';
   import Sheet from '../ui/Sheet.svelte';
   import NavBar from '../ui/NavBar.svelte';
-  import KenkouSwitch from './KenkouSwitch.svelte';
+  import Segmented from '../ui/Segmented.svelte';
   import Health from './Health.svelte';
   import Food from '../food/Food.svelte';
   import { t } from '#lib/i18n/index.ts';
-  import { last, resetHealth, type KenkouTab } from './healthLast.ts';
+  import { last, pickWhose, resetHealth, type KenkouTab } from './session.svelte.ts';
+  import { rememberTab } from '#lib/ui-state/tabs.svelte.ts';
   import type { Metric } from '#lib/model/health.ts';
   import { closeGoalEdit } from './GoalEdit.svelte';
   import { week } from '#lib/store/week.svelte.ts';
-  import { pickWhose } from './whose.svelte.ts';
   import { kenkou } from './open.svelte.ts';
 
   let { open = $bindable() }: { open: boolean } = $props();
-  let tab = $state<KenkouTab>(last.tab);
+  /** The tab shown (the last one, this session). */
+  const shown = rememberTab<KenkouTab>('kenkou', 'health', ['health', 'food']);
+  const tab = $derived(shown.current);
   /** ごはん has shown once (mounted from then on). */
-  let foodSeen = $state(last.tab === 'food');
+  let foodSeen = $state(shown.current === 'food');
   /** 健康 has shown once (mounted from then on): an opening on ごはん builds ごはん alone. */
-  let healthSeen = $state(last.tab === 'health');
+  let healthSeen = $state(shown.current === 'health');
   const food = $derived(open && tab === 'food');
 
   /** Whose data's pill (Health's), whose day's (Food's), left of the title. */
   let healthLead = $state<Snippet | null>(null);
   let foodLead = $state<Snippet | null>(null);
-  /** ごはん's open level's title and ‹ (set by Food: search, an amount, the goal). */
+  /** ごはん's open level's title, the one below's (‹'s name) and ‹ (set by Food: search, an amount, an editor). */
   let foodTitle = $state('');
+  let foodUnder = $state<string | undefined>();
   let back = $state<(() => void) | null>(null);
 
   const TABS = $derived([
@@ -45,16 +39,16 @@
     { id: 'food' as const, label: t('island.food'), emoji: '🍙' }
   ]);
 
-  /** The sheet (its `guard`: ごはん's editor changed, ✕ asks first). */
+  /** The sheet (its `close`: ごはん's editor changed, ✕ asks first). */
   let sheet: ReturnType<typeof Sheet> | undefined = $state();
   function pick(id: KenkouTab) {
     if (id === tab) return;
     closeGoalEdit();
-    tab = last.tab = id;
+    shown.current = id;
     if (id === 'food') foodSeen = true;
     else healthSeen = true;
   }
-  const close = () => (sheet ? sheet.guard(() => (open = false)) : (open = false));
+  const close = () => sheet?.close();
 
   /** The card a tree's goal asked for (Health scrolls to it and marks it), a new object each ask. */
   let focus = $state<{ metric: Metric } | null>(null);
@@ -100,14 +94,14 @@
   });
 </script>
 
-{#snippet pages()}<KenkouSwitch items={TABS} value={tab} label={t('health.tabs')} onpick={pick} />{/snippet}
+{#snippet pages()}<Segmented variant="page" items={TABS} value={tab} label={t('health.tabs')} attr="kenkou-tab" onpick={pick} />{/snippet}
 
 <Sheet bind:this={sheet} bind:open tunes label={t('title.health')} variant="pop" onclose={closed} timed={tab === 'food' ? 'food' : 'health'} keep>
   <div class="titlebar">
     {#if tab === 'food' && back}
-      <NavBar title={foodTitle} onback={back} onclose={close} sfx="self" />
+      <NavBar title={foodTitle} onback={back} backTo={foodUnder} closes={t('title.health')} onclose={close} sfx="self" />
     {:else}
-      <NavBar title={tab === 'food' ? t('island.food') : t('title.health')} lead={tab === 'food' ? foodLead : healthLead} middle={pages} onclose={close} sfx="self" />
+      <NavBar title={tab === 'food' ? t('island.food') : t('title.health')} lead={tab === 'food' ? foodLead : healthLead} middle={pages} closes={t('title.health')} onclose={close} sfx="self" />
     {/if}
   </div>
   <div class="body sheet-scroll" data-health-sheet bind:this={healthBody} hidden={tab !== 'health'}>
@@ -118,7 +112,7 @@
   {#if foodSeen}
     <div class="body sheet-scroll" data-food-sheet bind:this={foodBody} hidden={tab !== 'food'}>
       {#if week.view}
-        <Food bind:title={foodTitle} bind:back bind:lead={foodLead} open={food} />
+        <Food bind:title={foodTitle} bind:under={foodUnder} bind:back bind:lead={foodLead} open={food} />
       {/if}
     </div>
   {/if}

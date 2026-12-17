@@ -4,7 +4,6 @@
 import type { Box } from './geom.ts';
 import type { Pt } from './world.ts';
 import * as onGrid from '#lib/layout/nav.ts';
-import { dist } from '#lib/layout/nav.ts';
 import { walkNav } from './nav.ts';
 
 export type { Pt };
@@ -35,31 +34,11 @@ export function walkGeo(extra: WalkExtra = {}): WalkGeo {
 /** On walkable ground and clear of every obstacle (grown by the footprint). */
 export const walkable = (g: WalkGeo, x: number, z: number): boolean => onGrid.walkable(g.lnav, x, z, g.extra);
 
-/** A straight walk from a to b stays walkable. `loose`: the first stretch near `a` may be off the grid (a walker caught
- *  mid-step a little outside it), sampled every 3u. */
-export function segmentClear(g: WalkGeo, a: Pt, b: Pt, loose = 0): boolean {
-  if (!loose) return onGrid.clear(g.lnav, a, b, g.extra);
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const n = Math.max(1, Math.ceil(len / 3));
-  for (let i = 0; i <= n; i++) {
-    if (i * (len / n) < loose) continue;
-    if (!walkable(g, a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false;
-  }
-  return true;
-}
+/** A straight walk from a to b stays walkable. */
+export const segmentClear = (g: WalkGeo, a: Pt, b: Pt): boolean => onGrid.clear(g.lnav, a, b, g.extra);
 
 /** The way from `from` to `to`: the waypoints after `from` (ending at `to`), or null when there's none. */
 export const route = (g: WalkGeo, from: Pt, to: Pt): Pt[] | null => onGrid.findPath(g.lnav, from, to, g.extra);
-
-/** A route's length from `from`. */
-export function routeLength(from: Pt, pts: readonly Pt[]): number {
-  let len = 0, at = from;
-  for (const p of pts) {
-    len += dist(at, p);
-    at = p;
-  }
-  return len;
-}
 
 /** How far from a target its action spots are (u): close, then a little further out. */
 export const REACH = [26, 40] as const;

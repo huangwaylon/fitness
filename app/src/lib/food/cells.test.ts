@@ -1,6 +1,6 @@
 // food/cells.ts: a cell drawn at the box's pixels (never more than the cell's own), one decode per sheet shared by its
 // cells, the decoded sheet closed a moment after its last draw, a sheet that fails rejected; an older draw never lands
-// over a newer one; a plate's missing picture its tile.
+// over a newer one; a plate's missing picture its tile; a plate let go (evicted, not whole) shrunk.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drawCell, drawPlate, held, plateRects } from './cells.ts';
 
@@ -101,5 +101,38 @@ describe('drawPlate: a recipe’s picture box', () => {
     expect(fills).toEqual(['#EDC3A8']);
     expect(calls.filter((c) => c.length === 9)).toHaveLength(1); // (the good picture)
     expect(held().plates).toBe(before);
+  });
+
+  /** A document whose canvases are kept in `made` (a plate's own: shrunk when let go). */
+  const plateDoc = (made: HTMLCanvasElement[]) => {
+    vi.stubGlobal('Path2D', class { constructor(public d: string) {} });
+    vi.stubGlobal('document', { createElement: () => {
+      const c = canvas() as unknown as { getContext: () => object };
+      const g = c.getContext() as Record<string, unknown>;
+      c.getContext = () => Object.assign(g, { fillRect() {}, save() {}, restore() {}, translate() {}, scale() {}, stroke() {} });
+      made.push(c as never);
+      return c;
+    } });
+  };
+
+  it('a plate not kept (a picture missing): drawn from, then its own canvas shrunk to 0 × 0 (WebKit’s canvas cap)', async () => {
+    const made: HTMLCanvasElement[] = [];
+    plateDoc(made);
+    const cells = [{ tint: '#C4E3A9', glyph: 'M0 0', ink: '#000', img: { url: '/bad-4.webp', x: 0, y: 0, size: 128 } }];
+    const a = canvas(), b = canvas();
+    await Promise.all([drawPlate(a, cells, 40), drawPlate(b, cells, 40)]); // (both waiting on the one paint)
+    expect(calls.filter((c) => c[0] === made[0])).toHaveLength(2); // both drawn from it, whole
+    expect([made.length, made[0].width, made[0].height]).toEqual([1, 0, 0]);
+  });
+
+  it('past PLATES_MAX the oldest plate is let go, its canvas shrunk; the newest kept', async () => {
+    const made: HTMLCanvasElement[] = [];
+    plateDoc(made);
+    const tile = (i: number) => [{ tint: `#${String(i).padStart(6, '0')}`, glyph: 'M0 0', ink: '#000' }];
+    for (let i = 0; i < 49; i++) await drawPlate(canvas(), tile(i), 20);
+    await Promise.resolve();
+    expect(held().plates).toBe(48);
+    expect(made[0].width).toBe(0);
+    expect(made.slice(1).every((c) => c.width === 60)).toBe(true);
   });
 });

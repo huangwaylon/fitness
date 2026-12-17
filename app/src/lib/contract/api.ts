@@ -1,6 +1,6 @@
 // The record's tables and API shapes (docs/backend.md#tables, #api). Shared by the record (relay/src/store.ts), the
-// model and the client: row tuples, reply shapes and the validation regexes both sides apply. Dependency-free (type
-// imports only).
+// model and the client: row tuples, reply shapes and the validation regexes both sides apply. Pure (guards.ts its one
+// value import; types from ledger.ts and types.ts).
 import type { FieldWire, Ledgers } from './ledger.ts';
 import type { PersonId, Who } from '../types.ts';
 import { isRec } from './guards.ts';
@@ -10,7 +10,7 @@ export type { PersonId, Who };
 
 /** The event types the server accepts and the model reads (anything else is refused with `bad_request`). Every
  *  finance type starts with `fin_` (contract/finance.ts FIN_TYPES; members only: contract/guest.ts keys on the prefix). */
-export const EVENT_TYPES = ['spend', 'spend_void', 'harvest', 'pref', 'find', 'tally', 'island', 'decor', 'board', 'food', 'food_repeat', 'food_recipe', 'food_custom', 'sell', 'buy', 'tally_back', 'listen', 'pack', 'pack_chk', 'pack_reset', 'trip_note', 'wtask', 'wdone', 'wconf', 'wnote', 'farm', 'buy_starts', 'wet', 'farm_water', 'room_save', 'eflag', 'eflag_done', 'sg_reward', 'shop_adjust', 'check', 'inbody', 'todo', 'hike', 'hike_trk', 'hike_start', 'fin_e', 'fin_t', 'fin_c'] as const;
+export const EVENT_TYPES = ['spend', 'spend_void', 'harvest', 'pref', 'find', 'tally', 'island', 'decor', 'board', 'food', 'food_repeat', 'food_recipe', 'food_custom', 'sell', 'buy', 'tally_back', 'listen', 'pack', 'pack_chk', 'pack_reset', 'trip_note', 'wtask', 'wdone', 'wconf', 'wnote', 'farm', 'buy_starts', 'wet', 'farm_water', 'room_save', 'eflag', 'eflag_done', 'sg_reward', 'shop_adjust', 'check', 'inbody', 'todo', 'hike', 'hike_trk', 'hike_start', 'hike_pic', 'hike_cover', 'fin_e', 'fin_t', 'fin_c', 'fin_b', 'fin_r', 'snowboy'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /**
@@ -63,15 +63,15 @@ export const GOAL_PREF_KEYS: readonly string[] = [
 
 /**
  * The `pref` keys the model reads (any other key is refused): the sender's `locale`, `villagerName`, `villager`, `look`
- * and `savedLooks` (contract/look.ts: the look worn and the コーデ), `menuOrder` and `menuHidden` (contract/menu.ts: retired, taken but never read), `tentFavs` (contract/tent.ts: もようがえ's favourites), every
+ * and `savedLooks` (contract/look.ts: the look worn and the コーデ), `tentFavs` (contract/tent.ts: もようがえ's favourites), every
  * goal (contract/goals.ts GOALS: the activity, body and meal-log goals, each its own key), the profile (`sex`, `birth`:
- * the rows kept, locked since 2026-11-15, PROFILE_PREF_KEYS), `goalWeightFrom` (the day a member's goal weight was first
+ * the rows kept, locked, PROFILE_PREF_KEYS), `goalWeightFrom` (the day a member's goal weight was first
  * set: GOAL_FROM_KEY), the island's `weatherMode` (WEATHER_MODES) and its `seasonLook` (isSeasonLook): both
  * island-wide, anyone's, the guest's too.
  */
 export const PREF_KEYS: readonly string[] = [
   'locale', 'villagerName', 'villager', 'stepsGoal', 'moveGoal', 'exerciseGoal', 'standGoal', 'goalWeight', 'goalBodyFat', 'goalBmi', 'goalLean', 'goalMuscle', 'goalSmm', 'kcalGoal',
-  'proteinGoal', 'fatGoal', 'carbsGoal', 'saltGoal', 'fibreGoal', 'weatherMode', 'sex', 'birth', 'look', 'savedLooks', 'seasonLook', 'menuOrder', 'menuHidden', 'tentFavs',
+  'proteinGoal', 'fatGoal', 'carbsGoal', 'saltGoal', 'fibreGoal', 'weatherMode', 'sex', 'birth', 'look', 'savedLooks', 'seasonLook', 'tentFavs',
   'goalWeightFrom'
 ];
 
@@ -173,36 +173,48 @@ export type Fail = { ok: false; error: ApiError; detail?: string };
  * `rev` is the data revision (docs/backend.md#revision): when it differs from the one the client cached with, it
  * is another epoch (the record was rebuilt, or another backend answered), so drop the cache and fetch everything (no `since`).
  */
-export type SnapshotReply = { ok: true; me: Who; now: string; rev: string; rows: SnapshotRows; next?: string; wallets?: Wallets; ledgers?: Ledgers; field?: FieldWire } | Fail;
+export type SnapshotReply = { ok: true; me: Who; now: string; rev: string; rows: SnapshotRows; next?: string; ledgers?: Ledgers; field?: FieldWire } | Fail;
 
-/** The かいがら wallets a reply carries (docs/backend.md#the-wallet): per person, the relay's stored balance `h` and its
- *  changes `seq` (a phone keeps each one's highest). A member's reply any of the three, the guest's only its own; a
- *  snapshot's on a first fetch and with rows, an op's ack those it may have moved. @public (relay/src/store.ts) */
-export type Wallets = Partial<Record<Who, { h: number; seq: number }>>;
-/** Whether a phone's event may move a wallet, so its ack carries `wallets`: a tally, a give-back, the field's, the
+/** Whether a phone's event may move a person's かいがら, so its ack carries their ledger part `hp`: a tally, a give-back, the field's, the
  *  shop's and 英語すごろく's reward (contract/shop.ts). @public (relay/src/store.ts) */
 export const movesWallet = (type: string): boolean => (['tally', 'tally_back', 'farm', 'sell', 'buy', 'buy_starts', 'sg_reward'] as readonly string[]).includes(type);
 
-/** A paged `snapshot` (2026-11-05, docs/backend.md#api): `page` rows at most a reply, the next page asked for with the
- *  reply's `next` as `after` (the same `since`) until a reply has none. A request without `page` gets every row at once,
- *  as before. @public (relay/src/store.ts, sync/cache.ts) */
+/** A paged `snapshot` (docs/backend.md#api): `page` rows at most a reply, the next page asked for with the
+ *  reply's `next` as `after` (the same `since`) until a reply has none. A request without `page` gets one page of
+ *  SNAPSHOT_PAGE_MAX. @public (relay/src/store.ts, sync/cache.ts) */
 export const SNAPSHOT_PAGE = 4000;
 /** The most rows a page may ask for. @public (relay/src/store.ts) */
 export const SNAPSHOT_PAGE_MAX = 10_000;
 /** A page's cursor (`next`, `after`): the last row's `at`, its table (`m` metrics, `e` events) and its `seq`.
  *  @public (relay/src/store.ts) */
 export const CURSOR_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\|([me])\|(\d{1,15})$/;
-/** A row's `at` (the record's clock, ISO with ms). @public (relay/src/store.ts) */
-export const ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+/** A row's `at` (the record's clock, ISO with ms). @public (relay/src: the backup's loaders) */
+export const isIsoAt = (v: unknown): v is string => typeof v === 'string' && ISO_AT.test(v);
 /** The record's caps on one `/api` request: its body's characters, and an `events` batch's events. The phones' queue
  *  (sync/queue.ts) sends under them; never lower them below what a build in use sends. @public (relay/src/store.ts) */
 export const MAX_BODY_CHARS = 1_000_000;
 /** @public (relay/src/store.ts) */
 export const EVENTS_MAX = 50;
+/** A money edit's base (an `event`'s, or one of `events`', beside its `data`): the entry's or recurring cost's data the
+ *  edit was made over (`fin_e`, `fin_t`); the record refuses it `stale` when its slot holds other data now (never a
+ *  silent revert of the other phone's change). None: taken as before (an older app). @public (relay/src/store.ts, the money's senders) */
+export const FIN_BASE_KEY = 'base';
+/** The `detail` of a money edit refused for its base (contract/finance.ts finBaseStale; a `bad_request`, never the
+ *  acknowledgement StoreBase.stale gives other books' beaten ops): the phone reads the record again. @public (relay/src/store.ts) */
+export const FIN_STALE = 'stale';
 /** A batch that is one `group` alone may hold this many (a room's whole change at once, all or none: up to TENT_MAX
- *  removals, TENT_MAX placements, the wallpaper, the floor and the size, 243 at TENT_MAX 120; 128 till 2026-11-22).
+ *  removals, TENT_MAX placements, the wallpaper, the floor and the size, 243 at TENT_MAX 120).
  *  @public (relay/src/store.ts) */
 export const GROUP_MAX = 256;
 /** `build`: the deployed relay's commit (relay/scripts/deploy.sh COMMIT; `dev` unstamped), as `/health`'s `sha`. `me`: `G` for the
  *  guest's key. */
 export type WhoamiReply = { ok: true; me: Who; build: string } | Fail;
+
+/** The account's rows written today (UTC) against the Free plan's `cap`; past `shedPct` of it a bulk write (an `events`
+ *  batch of more than EVENTS_MAX: one group) is refused `budget` (relay/src/store.ts). A keyed `health` says it. */
+export interface RowsToday { n: number; cap: number; shedPct: number }
+/** The rows one op of a bulk write costs at most (the event, its indexes, the ledger and fin_log rows): an estimate. */
+const ROWS_PER_OP = 12;
+/** Whether `ops` more would take the day past the bulk guard (null: not known, never a warning). */
+export const bulkOver = (r: RowsToday | null | undefined, ops: number): boolean => !!r && r.n + ops * ROWS_PER_OP >= (r.cap * r.shedPct) / 100;

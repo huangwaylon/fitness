@@ -29,6 +29,10 @@ describe('weather days', () => {
     for (const [, w] of cold) expect(['clear', 'snow', 'heavy-snow']).toContain(w.pattern);
     // every kind of day turns up
     expect(new Set(all.map(([, w]) => w.pattern))).toEqual(new Set(['clear', 'rain', 'heavy', 'am-rain', 'clears', 'snow', 'heavy-snow']));
+    // NH: about half the snowy days heavy
+    const snowy = cold.filter(([, w]) => w.pattern !== 'clear'), deep = snowy.filter(([, w]) => w.pattern === 'heavy-snow').length / snowy.length;
+    expect(deep).toBeGreaterThan(0.35);
+    expect(deep).toBeLessThan(0.7);
   });
 
   it('NH fireworks days and meteor showers are always fine', () => {
@@ -76,17 +80,18 @@ describe('weather days', () => {
   it('the hours of a pattern; before 05:00 belongs to the day before', () => {
     expect(skyOf('am-rain', 9)).toBe('rain');
     expect(skyOf('am-rain', 13)).toBe('clear');
-    expect(skyOf('heavy-snow', 13)).toBe('snow');
+    expect([skyOf('snow', 13), skyOf('heavy-snow', 13)]).toEqual(['snow', 'heavy-snow']);
     const wet = all.find(([, w]) => w.pattern === 'rain')![0];
     expect(weatherAt(addDays(wet, 1), DAY_START - 1).sky).toBe('rain');
   });
 
   it('forced weathers, any hour; the music follows the sky', () => {
     expect(weatherAt('2026-06-10', 3, undefined, 'heavy').sky).toBe('heavy');
+    expect(weatherAt('2026-06-10', 12, undefined, 'heavy-snow')).toEqual({ sky: 'heavy-snow', fog: false, rainbow: 0, aurora: false });
     expect(weatherAt('2026-06-10', 12, undefined, 'aurora')).toEqual({ sky: 'clear', fog: false, rainbow: 0, aurora: true });
     expect(weatherAt('2026-06-10', 12, undefined, 'rainbow').rainbow).toBe(1);
     expect(weatherAt('2026-06-10', 12, undefined, 'fog').fog).toBe(true);
-    expect([musicWeather('clear'), musicWeather('rain'), musicWeather('heavy'), musicWeather('snow')]).toEqual(['sunny', 'rain', 'rain', 'snow']);
+    expect([musicWeather('clear'), musicWeather('rain'), musicWeather('heavy'), musicWeather('snow'), musicWeather('heavy-snow')]).toEqual(['sunny', 'rain', 'rain', 'snow', 'snow']);
     // the hour's rain arrangement when there is one, else the sunny one of that hour
     const files = { sunny: { '14': { file: 's14', start: 0 } }, rain: { '14': { file: 'r14', start: 0 } } };
     expect(trackFor(14, musicWeather('heavy'), files)?.key).toBe('rain/14');

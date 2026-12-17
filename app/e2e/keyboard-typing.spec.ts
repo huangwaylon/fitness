@@ -8,7 +8,7 @@ import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { fakeYoutube } from './youtube.ts';
 import { KEYBOARD_PX, aboveKeyboard, fakeKeyboard, keyboard } from './keyboard.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN, fulfillJson } from './relay.ts';
 import { waitress } from '../src/lib/english/clips/waitress.ts';
 import { CLIPS } from '../src/lib/english/clips/index.ts';
 import { planOf } from '../src/lib/english/plan.ts';
@@ -91,7 +91,7 @@ for (const size of [{ width: 393, height: 659 }, { width: 375, height: 667 }]) {
         localStorage.setItem('island.sugoroku', JSON.stringify(game));
       }, AT_PICTURE);
       await page.routeWebSocket(/\/room/, () => {});
-      await page.route(`${RELAY}/**`, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"ok":true}' }));
+      await page.route(`${RELAY_ORIGIN}/**`, (r) => fulfillJson(r, '{"ok":true}'));
       await page.goto('sugoroku?m=local&demo&speak=1');
       const s = page.locator('[data-sugoroku]');
       await expect(s.locator('[data-sg-phase]')).toHaveAttribute('data-sg-phase', 'picture');

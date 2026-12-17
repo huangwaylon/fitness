@@ -9,6 +9,8 @@ const press = (l: Locator, browserName: string, position?: { x: number; y: numbe
 async function openBody(page: Page, browserName: string) {
   await page.clock.install({ time: new Date('2026-10-31T12:10:00+09:00') });
   await page.clock.resume();
+  // (the estimates' ratios read on each card's last weigh-in: 健康's 平均 · 最新 at 最新)
+  await page.addInitScript(() => localStorage.setItem('island.health.show', 'latest'));
   await page.goto('?demo');
   await press(page.getByRole('button', { name: 'けんこう', exact: true }), browserName);
   await expect(sheet(page).locator('.health .mc')).toHaveCount(4);

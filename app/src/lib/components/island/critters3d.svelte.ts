@@ -12,7 +12,7 @@ import type { Bug, Fish, Line } from './critterTypes.ts';
 import type { critterMotion3d } from './critterMotion3d.ts';
 
 /** What the 3D island reads of the critters (their state: reading one in an effect tracks it). */
-export interface Critters3 {
+interface Critters3 {
   fish(): Fish[];
   bugs(): Bug[];
   bubbles(): { n: number; x: number; z: number } | null;
@@ -32,8 +32,13 @@ export function critters3d(w: World, c: Critters3, mo: ReturnType<typeof critter
   /** Where the 3D float is this frame (one array, rewritten: read every frame). */
   const floatXYZ: [number, number, number] = [0, 0, 0];
   const floatAt = (l: MyLine) => ((floatXYZ[0] = l.x), (floatXYZ[1] = l.z), (floatXYZ[2] = floatLift(performance.now())), floatXYZ);
-  /** Another's float this frame (world x, z, lift: their line's bob, dips and plunge). */
-  const floatOf = (l: Line): [number, number, number] => [l.x, l.z, floatLift(performance.now(), l.slot)];
+  /** Another's float this frame (world x, z, lift: their line's bob, dips and plunge), an array per line, rewritten. */
+  const floats = new WeakMap<Line, [number, number, number]>();
+  const floatOf = (l: Line): [number, number, number] => {
+    let p = floats.get(l);
+    if (!p) floats.set(l, (p = [0, 0, 0]));
+    return ((p[0] = l.x), (p[1] = l.z), (p[2] = floatLift(performance.now(), l.slot)), p);
+  };
   // (what each frame's reader reads of a fish or a bug, mirrored off its state proxy as its fields change)
   $effect(() => {
     for (const f of c.fish()) mirrorFish(f)();

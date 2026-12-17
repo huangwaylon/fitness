@@ -14,6 +14,7 @@
 import type { Who } from '../types.ts';
 import { isWho } from './api.ts';
 import { cleanLine } from './text.ts';
+import { isRec } from './guards.ts';
 import { AHEAD_MS, isMs, newOpId, only } from './ops.ts';
 import { beats, Book, foldOnce, type Queued, type Verdict } from './book.ts';
 
@@ -31,8 +32,8 @@ export interface PackSeed {
   cats: { id: string; name: L; icon: string; items: { id: string; text: L; note?: L }[] }[];
 }
 
-/** The four event types. @public (relay/src/store.ts) */
-export const PACK_TYPES = ['pack', 'pack_chk', 'pack_reset', 'trip_note'] as const;
+/** The four event types. */
+const PACK_TYPES = ['pack', 'pack_chk', 'pack_reset', 'trip_note'] as const;
 type PackType = (typeof PACK_TYPES)[number];
 /** @public (relay/src/store.ts) */
 export const isPackType = (t: unknown): t is PackType => (PACK_TYPES as readonly unknown[]).includes(t);
@@ -42,7 +43,7 @@ export const isPackType = (t: unknown): t is PackType => (PACK_TYPES as readonly
 export const PACK_NAME = 80;
 const PACK_NOTE = 120;
 const PACK_ICON = 32;
-/** At most this many `pack` items standing a trip (a removal's row uncounted, never dropped: 2026-11-08, a phone that
+/** At most this many `pack` items standing a trip (a removal's row uncounted, never dropped: a phone that
  *  cached the item before it would show it for good), and `pack_chk` rows a trip and person: a new one past them is
  *  refused (`full`). */
 const PACK_MAX = 300;
@@ -119,13 +120,13 @@ export function packClean(type: string, d: Rec): Rec {
     if (d.note !== undefined) {
       const note = cleanL(d.note, PACK_NOTE);
       if (note) out.note = note;
-      else if (typeof d.note === 'object' && d.note !== null && !Array.isArray(d.note) && only(d.note as Rec, ['ja', 'en'])) delete out.note;
+      else if (isRec(d.note) && only(d.note, ['ja', 'en'])) delete out.note;
     }
     return out;
   }
-  if (type === 'trip_note' && typeof d.v === 'object' && d.v !== null && !Array.isArray(d.v)) {
+  if (type === 'trip_note' && isRec(d.v)) {
     const v: Rec = {};
-    for (const [k, x] of Object.entries(d.v as Rec)) v[k] = typeof x === 'string' ? cleanLine(x, NOTE_CHARS) : x;
+    for (const [k, x] of Object.entries(d.v)) v[k] = typeof x === 'string' ? cleanLine(x, NOTE_CHARS) : x;
     return { ...d, v };
   }
   return d;

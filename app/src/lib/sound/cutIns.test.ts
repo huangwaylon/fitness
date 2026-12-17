@@ -60,27 +60,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The settings changed from a tap (sound.svelte.ts setSound, the player loaded). */
+async function set(patch: Partial<import('./settings.ts').SoundSettings>) {
+  const [m, s] = await Promise.all([import('./player.svelte.ts'), import('./sound.svelte.ts')]);
+  m.settingsChanged(s.takeSettings(patch));
+}
+
 /** Music on (from a tap): the opening theme first, as NH's title screen. */
 async function musicOn() {
   const m = await import('./player.svelte.ts');
   const { AUDIO } = await import('./manifest.ts');
-  m.setSound({ music: true, volume: 0.8 });
+  await set({ music: true, volume: 0.8 });
   return { m, e: FakeEngine.last, AUDIO };
 }
 
 describe('a song picked, a song heard', () => {
   it('wantMusic turns ミュージック on (a pick wants to hear it); musicHeard: on, not muted, unlocked (KKSlider’s 🔇)', async () => {
     const m = await import('./player.svelte.ts');
+    const { wantMusic } = await import('./sound.svelte.ts');
     expect(m.sound.settings.music).toBe(false);
-    m.wantMusic();
+    wantMusic();
     expect(m.sound.settings.music).toBe(true);
     m.sound.unlocked = false;
     expect(m.musicHeard()).toBe(false);
     m.sound.unlocked = true;
     expect(m.musicHeard()).toBe(true);
-    m.setSound({ volume: 0 });
+    await set({ volume: 0 });
     expect(m.musicHeard()).toBe(false);
-    m.setSound({ volume: 0.5, music: false });
+    await set({ volume: 0.5, music: false });
     expect(m.musicHeard()).toBe(false);
   });
 });
@@ -145,7 +152,7 @@ describe('the shared stages (stage.svelte.ts) in what plays', () => {
     onTestFinished(() => { vi.useRealTimers(); });
     const { m, e } = await musicOn();
     const stop = m.startSound({ muffled: () => false });
-    m.setSound({ music: true, volume: 0.8 }); // (startSound read the settings: off)
+    await set({ music: true, volume: 0.8 }); // (startSound read the settings: off)
     e.onended?.('opening');
     const st = await import('./stage.svelte.ts');
     const song = (await (await import('./kk.ts')).loadKK()).tracks[0];
@@ -158,8 +165,8 @@ describe('the shared stages (stage.svelte.ts) in what plays', () => {
     expect(e.tr?.file).toBe(song.file);
     expect([m.sound.playing, m.playingLabel('kk', 20)]).toEqual(['kk', expect.stringContaining(song.ja)]);
     // 音量 0: nothing heard, the record plays on (back up: from where it is then)
-    m.setSound({ volume: 0 });
-    m.setSound({ volume: 0.8 });
+    await set({ volume: 0 });
+    await set({ volume: 0.8 });
     expect(e.track).toBe(`st/isl/${song.id}/${at}`);
     e.onended?.(`st/isl/${song.id}/${at}`); // its file shorter than its record: the island's till it ends
     expect(e.track).not.toMatch(/^st\//);
@@ -170,7 +177,7 @@ describe('the shared stages (stage.svelte.ts) in what plays', () => {
   it('a room’s stereo is heard only in its room, its piece standing', async () => {
     const { m, e } = await musicOn();
     const stop = m.startSound({ muffled: () => false });
-    m.setSound({ music: true, volume: 0.8 }); // (startSound read the settings: off)
+    await set({ music: true, volume: 0.8 }); // (startSound read the settings: off)
     e.onended?.('opening');
     const st = await import('./stage.svelte.ts');
     const song = (await (await import('./kk.ts')).loadKK()).tracks[0];

@@ -1,13 +1,12 @@
 // The record (src/store.ts) on node:sqlite: auth, ingest's latest-wins, events and their slots, `since` deltas, the
 // import of rows that already have their `at`, and the notices after writes.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LATE_MARGIN_MS, PAGES_PER_MINUTE, RATE_PER_MINUTE, StoreCore } from '../src/store.ts';
+import { LATE_MARGIN_MS, PAGES_PER_MINUTE, RATE_PER_MINUTE, SCHEMA_V, StoreCore } from '../src/store.ts';
 import type { Notice } from '../../app/src/lib/contract/live-protocol.ts';
 import { PRICE_HALVED_MS } from '../../app/src/lib/contract/rules.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, KEY_B } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
 const T0 = Date.parse('2026-11-02T03:00:00.000Z'); // 12:00 Tokyo
 
 let now: number;
@@ -35,11 +34,12 @@ const events = () => (a('snapshot').rows.events as unknown[][]).map((r) => [r[1]
 
 describe('auth and limits', () => {
   it('keyless health answers the build; a wrong, short or missing key is unauthorized', () => {
-    expect(store.handle({ action: 'health' }, 0)).toEqual({ ok: true, build: 'dev' });
+    expect(store.handle({ action: 'health' }, 0)).toEqual({ ok: true, build: 'dev', schema_v: SCHEMA_V, schema_ok: true });
     for (const key of [undefined, '', 42, 'c'.repeat(64), KEY_A.slice(0, 31), `${KEY_A}x`]) {
       expect(store.handle({ key, action: 'whoami' }, 0), String(key)).toEqual({ ok: false, error: 'unauthorized' });
     }
     expect(a('whoami')).toEqual({ ok: true, me: 'A', build: 'dev' });
+    expect(a('health')).toEqual({ ok: true, build: 'dev', schema_v: SCHEMA_V });
     expect(b('whoami')).toEqual({ ok: true, me: 'B', build: 'dev' });
     expect(a('drop')).toEqual({ ok: false, error: 'bad_request' });
     expect(store.handle(null, 0)).toEqual({ ok: false, error: 'bad_request' });
@@ -135,7 +135,7 @@ describe('a restore under way', () => {
     expect(a('event', { id: 'r1', type: 'pref', data: { key: 'locale', value: 'en' } })).toEqual({ ok: false, error: 'unavailable', detail: 'restoring' });
     expect(a('ingest', { dates: 'Sep 29, 2026', steps: '9106' })).toMatchObject({ ok: false, error: 'unavailable' });
     expect(a('snapshot')).toMatchObject({ ok: false, error: 'unavailable' });
-    expect(store.counts()).toMatchObject({ metrics: 0, events: 0, uploads: 0 });
+    expect(store.dumper.counts()).toMatchObject({ metrics: 0, events: 0, uploads: 0 });
     store.thaw(); // (the bookmark refused: on as before)
     expect(a('event', { id: 'r1', type: 'pref', data: { key: 'locale', value: 'en' } })).toMatchObject({ ok: true });
   });
@@ -190,7 +190,7 @@ describe('ingest: a past day never drops to 0', () => {
     expect(store.heldRows()[0].promoted).toBe('2026-11-02T03:00:03.000Z');
     expect(store.promoteHeld({ person: 'A', date: '2026-10-31', metric: 'steps' })).toEqual({ ok: false, error: 'bad_request', detail: 'nothing held' });
     // the dump carries them (a load of it is the record), and a load takes them back
-    const dump = store.dump();
+    const dump = store.dumper.dump();
     expect(dump.rows.held).toEqual([['2026-11-02T03:00:01.000Z', 'A', '2026-10-30', 'steps', 0, '2026-11-02T03:00:02.000Z', 2, '2026-11-02T03:00:03.000Z']]);
     db = memSql();
     store = make();
@@ -206,10 +206,10 @@ describe('the ingest audit', () => {
     a('ingest', body);
     tick(30 * 86_400_000);
     b('ingest', body);
-    expect(store.counts().uploads).toBe(2);
+    expect(store.dumper.counts().uploads).toBe(2);
     tick(30 * 86_400_000 + 1000);
     a('ingest', { ...body, steps: '4100' });
-    expect(store.counts().uploads).toBe(2); // the first one, 60 days and a second old, went
+    expect(store.dumper.counts().uploads).toBe(2); // the first one, 60 days and a second old, went
     expect(a('uploads').rows).toHaveLength(1);
     expect(b('uploads').rows).toHaveLength(1);
   });
@@ -283,6 +283,19 @@ describe('events', () => {
     expect(events().map((r) => [r[0], r[1]])).toEqual([['A', 'a1'], ['B', 'b1'], ['A', 'a3'], ['A', 'i2'], ['B', 'i3']]);
   });
 
+  it('an island day before yesterday (a phone back after days away) is acknowledged, nothing stored; a bad one still refused', () => {
+    const day = (id: string, date: string, o: object = {}) => ev(id, 'island', { date, taken: [id], puts: [], shakes: [], watered: [], wishes: {}, ...o });
+    // (12-02 09:34: the guest's row of 11-20, queued 12 days earlier, was a 400 and the phone's queue.drop error)
+    expect(a('event', day('old1', '2026-10-21'))).toEqual({ ok: true, duplicate: true });
+    expect(a('events', { events: [day('old2', '2026-10-31')] })).toMatchObject({ ok: true, results: [{ id: 'old2', ok: true, duplicate: true }] });
+    expect(a('event', day('old1', '2026-10-21'))).toEqual({ ok: true, duplicate: true });
+    expect(a('event', day('y1', '2026-11-01'))).toEqual({ ok: true }); // yesterday's still kept
+    expect(a('event', day('bad1', '2026-10-21', { extra: 1 }))).toEqual({ ok: false, error: 'bad_request' });
+    expect(a('event', day('bad2', '2026-11-04'))).toEqual({ ok: false, error: 'bad_request' }); // after tomorrow
+    expect(events().map((r) => r[1])).toEqual(['y1']);
+    expect(notices).toEqual([expect.objectContaining({ what: 'event' })]);
+  });
+
   it('an island day replacing one merges only what grows: wishes, watering, the spot; the claims are the new row’s (health A8)', () => {
     const row = (id: string, o: object) => ev(id, 'island', { date: '2026-11-02', taken: [], puts: [], shakes: [], watered: [], wishes: {}, ...o });
     a('event', row('i1', { taken: ['catch:a', 'catch:b'], watered: ['fl:1:2'], wishes: { '2026-11-03': 3 }, at: [10, 20] }));
@@ -292,9 +305,9 @@ describe('events', () => {
     expect(events().filter((r) => r[2] === 'island')).toHaveLength(1);
   });
 
-  it('a cosmetic pref keeps its latest per person; a goal its last per person and Tokyo day, set by its own person only; one the model ignores replaces nothing', () => {
+  it('a cosmetic pref keeps its latest per person; a goal its last per person and Tokyo day, set by its own person only; one the model ignores refused (R9c CT-L1)', () => {
     a('event', ev('n1', 'pref', { key: 'villagerName', value: 'ウェイ' }));
-    a('event', ev('n2', 'pref', { key: 'villagerName', value: '   ' })); // ignored by the model: kept, replaces nothing
+    expect(a('event', ev('n2', 'pref', { key: 'villagerName', value: '   ' }))).toMatchObject({ ok: false, error: 'bad_request' }); // the model would ignore it
     a('event', ev('n3', 'pref', { key: 'villagerName', value: 'うぇい' }));
     b('event', ev('n4', 'pref', { key: 'villagerName', value: 'うめ' }));
     expect(a('event', ev('w1', 'pref', { key: 'goalWeight', value: 60, person: 'B' }))).toMatchObject({ ok: false, error: 'forbidden' }); // another's goal (2026-11-24)
@@ -302,13 +315,13 @@ describe('events', () => {
     b('event', ev('f1', 'pref', { key: 'goalBodyFat', value: 20, person: 'B' })); // its own, named
     b('event', ev('f2', 'pref', { key: 'goalBodyFat', value: 21.5 })); // B's own: replaces f1, latest only like the weight goal
     a('event', ev('f3', 'pref', { key: 'goalBodyFat', value: 25 }));
-    a('event', ev('f4', 'pref', { key: 'goalBodyFat', value: 61 })); // past 60 %: ignored by the model, replaces nothing
+    expect(a('event', ev('f4', 'pref', { key: 'goalBodyFat', value: 61 }))).toMatchObject({ ok: false, error: 'bad_request' }); // past 60 %
     a('event', ev('i1', 'pref', { key: 'goalBmi', value: 22 }));
     expect(b('event', ev('i2', 'pref', { key: 'goalBmi', value: 23.5, person: 'A' }))).toMatchObject({ ok: false, error: 'forbidden' });
-    a('event', ev('l1', 'pref', { key: 'goalLean', value: 9 })); // under 10 kg: replaces nothing
+    expect(a('event', ev('l1', 'pref', { key: 'goalLean', value: 9 }))).toMatchObject({ ok: false, error: 'bad_request' }); // under 10 kg
     a('event', ev('e1', 'pref', { key: 'exerciseGoal', value: 30 }));
     a('event', ev('e2', 'pref', { key: 'exerciseGoal', value: 40 })); // the same day: replaces e1
-    a('event', ev('s1', 'pref', { key: 'standGoal', value: 125 })); // off its grid of 10: replaces nothing
+    expect(a('event', ev('s1', 'pref', { key: 'standGoal', value: 125 }))).toMatchObject({ ok: false, error: 'bad_request' }); // off its grid of 10
     a('event', ev('g1', 'pref', { key: 'moveGoal', value: 400 }));
     a('event', ev('g2', 'pref', { key: 'moveGoal', value: 450 }));
     expect(b('event', ev('g3', 'pref', { key: 'moveGoal', value: 500, person: 'A' }))).toMatchObject({ ok: false, error: 'forbidden' }); // the partner's: never
@@ -316,7 +329,7 @@ describe('events', () => {
     a('event', ev('g4', 'pref', { key: 'moveGoal', value: 550 }));
     a('event', ev('k1', 'pref', { key: 'stepsGoal', value: 9000 }));
     a('event', ev('e3', 'pref', { key: 'exerciseGoal', value: 50 })); // the next day: its own
-    expect(events().map((r) => r[1])).toEqual(['n2', 'n3', 'n4', 'w2', 'f2', 'f3', 'f4', 'i1', 'l1', 'e2', 's1', 'g2', 'g4', 'k1', 'e3']);
+    expect(events().map((r) => r[1])).toEqual(['n3', 'n4', 'w2', 'f2', 'f3', 'i1', 'e2', 'g2', 'g4', 'k1', 'e3']);
   });
 
   it('the pace’s start (`goalWeightFrom`): a day or null, its own slot per subject, the latest; anything else refused', () => {
@@ -327,9 +340,9 @@ describe('events', () => {
     a('event', ev('s4', 'pref', { key: 'goalWeight', value: 65 })); // an edit: the start's slot untouched
     b('event', ev('s5', 'pref', { key: 'goalWeightFrom', value: '2026-10-05' }));
     b('event', ev('s6', 'pref', { key: 'goalWeightFrom', value: null })); // B's goal cleared: replaces s5
-    a('event', ev('s7', 'pref', { key: 'goalWeightFrom', value: '2026-02-30' })); // not a day: kept, replaces nothing
+    expect(a('event', ev('s7', 'pref', { key: 'goalWeightFrom', value: '2026-02-30' }))).toMatchObject({ ok: false, error: 'bad_request' }); // not a day
     expect(a('event', ev('s8', 'pref', { key: 'goalWeightFrom', value: '2026-10-01', day: '2026-11-02' }))).toMatchObject({ ok: false, error: 'bad_request' });
-    expect(events().map((r) => r[1])).toEqual(['s3', 's4', 's6', 's7']);
+    expect(events().map((r) => r[1])).toEqual(['s3', 's4', 's6']);
   });
 
   it("a goal a day keeps is the phone's Tokyo day's (`day`), within a day of the record's", () => {
@@ -349,8 +362,8 @@ describe('events', () => {
   it("the island's weather mode: one row for the island, the last a member set", () => {
     expect(a('event', ev('m1', 'pref', { key: 'weatherMode', value: 'game' }))).toEqual({ ok: true });
     expect(b('event', ev('m2', 'pref', { key: 'weatherMode', value: 'real' }))).toEqual({ ok: true });
-    expect(a('event', ev('m3', 'pref', { key: 'weatherMode', value: 'cloudy' })).ok).toBe(true); // ignored by the model: kept, replaces nothing
-    expect(events().map((r) => r[1])).toEqual(['m2', 'm3']);
+    expect(a('event', ev('m3', 'pref', { key: 'weatherMode', value: 'cloudy' }))).toMatchObject({ ok: false, error: 'bad_request' }); // not a mode
+    expect(events().map((r) => r[1])).toEqual(['m2']);
   });
 
   it("the island's look: one row for the island, the last anyone set (null: 自動); a malformed one refused", () => {
@@ -364,19 +377,10 @@ describe('events', () => {
     expect(events().map((r) => r[1])).toEqual(['l3']);
   });
 
-  it("the menu's order: a row per person, the last one wins (null: the default); a malformed one refused", () => {
-    expect(a('event', ev('o1', 'pref', { key: 'menuOrder', value: ['english', 'travel', 'bots'] }))).toEqual({ ok: true });
-    expect(b('event', ev('o2', 'pref', { key: 'menuOrder', value: ['hiking', 'bells'] }))).toEqual({ ok: true });
-    expect(a('event', ev('o3', 'pref', { key: 'menuOrder', value: null }))).toEqual({ ok: true });
-    expect(events().map((r) => [r[1], (r[3] as { value: unknown }).value])).toEqual([['o2', ['hiking', 'bells']], ['o3', null]]);
-    for (const [i, value] of [[], ['english', 'english'], ['shop'], ['settings'], 'english', [1]].entries())
-      expect(a('event', ev(`bad${i}`, 'pref', { key: 'menuOrder', value })), JSON.stringify(value)).toMatchObject({ ok: false, error: 'bad_request' });
-    expect(events().map((r) => r[1])).toEqual(['o2', 'o3']);
-    // the hidden pills: their own row; 設定 and ベル never
-    expect(a('event', ev('h1', 'pref', { key: 'menuHidden', value: ['bots'] }))).toEqual({ ok: true });
-    for (const [i, value] of [[], ['settings'], ['bells'], ['bots', 'bells'], ['bots', 'bots']].entries())
-      expect(a('event', ev(`badh${i}`, 'pref', { key: 'menuHidden', value })), JSON.stringify(value)).toMatchObject({ ok: false, error: 'bad_request' });
-    expect(events().map((r) => r[1])).toEqual(['o2', 'o3', 'h1']);
+  it("the menu's retired order and hidden pills: refused (one fixed grid since 2026-11-25; R9c CT-L6)", () => {
+    expect(a('event', ev('o1', 'pref', { key: 'menuOrder', value: ['english', 'travel', 'bots'] }))).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(a('event', ev('h1', 'pref', { key: 'menuHidden', value: ['bots'] }))).toMatchObject({ ok: false, error: 'bad_request' });
+    expect(events()).toEqual([]);
   });
 
   it('decor keeps each item’s latest op: a beaten op is a duplicate, a removal final, a new item past the cap refused', () => {
@@ -449,6 +453,36 @@ describe('events', () => {
   });
 });
 
+describe('the clock (an `at` strictly after every one before)', () => {
+  const ev = (id: string, value: number) => ({ id, type: 'pref', data: { key: 'moveGoal', value } });
+  const atOf = (id: string) => db.db.prepare('SELECT at FROM events WHERE id = ?').get(id)?.at;
+
+  it('kept in memory: an event writes no meta row; a restart resumes after the newest stored `at`', () => {
+    // 2026-12-08 cost review: nextAt rewrote meta `last_at` on every event (a row written each)
+    const writes: string[] = [];
+    const inner = db.sql;
+    db.sql = { exec: (q: string, ...b: never[]) => (/meta/.test(q) && /^\s*(INSERT|UPDATE)/i.test(q) && writes.push(q), inner.exec(q, ...b)) } as typeof inner;
+    store = make();
+    for (let i = 0; i < 3; i++) expect(a('event', ev(`p${i}`, 500 + i)).ok).toBe(true); // same ms: +1 each
+    expect(writes).toEqual([]);
+    expect(db.db.prepare("SELECT v FROM meta WHERE k = 'last_at'").get()).toBeUndefined();
+    expect(atOf('p2')).toBe('2026-11-02T03:00:00.002Z');
+    now = T0 - 60_000; // the clock behind the record (a restart on a host whose clock is slow)
+    store = make();
+    expect(a('event', ev('p3', 600)).ok).toBe(true);
+    // (p0..p2 share one slot: the newest kept; the next after it)
+    expect(atOf('p3')).toBe('2026-11-02T03:00:00.003Z');
+  });
+
+  it('the clock starts past the newest `at` stored, the metrics’ too (an old meta `last_at` row no longer read)', () => {
+    db.db.exec("INSERT INTO meta (k, v) VALUES ('last_at', '" + String(T0 + 50_000) + "')");
+    db.db.exec("INSERT INTO metrics (at, person, date, metric, value) VALUES ('2026-11-02T03:00:09.000Z', 'A', '2026-11-02', 'steps', 1)");
+    store = make();
+    expect(a('event', ev('p1', 500)).ok).toBe(true);
+    expect(atOf('p1')).toBe('2026-11-02T03:00:09.001Z');
+  });
+});
+
 describe('events (a batch)', () => {
   it('keeps them in order, each as `event` would, with each stored row’s `at`; one notice for the lot', () => {
     a('event', { id: 's1', type: 'spend', data: { spendId: 'sp1', item: 'snack', bells: 40 } });
@@ -516,7 +550,7 @@ describe('events (a batch)', () => {
 describe('snapshot', () => {
   it('the dump (the backup): every row, as `load` takes them, text as it came', () => {
     a('event', { id: 'n1', type: 'pref', data: { key: 'villagerName', value: 'うめ' } });
-    const d = store.dump();
+    const d = store.dumper.dump();
     expect(d.rows).toMatchObject({ metrics: [], uploads: [] });
     expect(d.rows.events.map((r) => [r[0], r[1], r[2], r[3]])).toEqual([['2026-11-02T03:00:00.000Z', 'A', 'n1', 'pref']]);
     expect(JSON.parse(String(d.rows.events[0][4])).value).toBe('うめ');
@@ -563,13 +597,13 @@ describe('import (rows that already have their `at`)', () => {
   };
 
   it('keeps their `at`, drops high-fives and superseded cosmetic prefs, and is idempotent', () => {
-    expect(store.import(rows)).toEqual({ metrics: 3, events: 4, uploads: 1, skipped: 2 }); // n1, then n2 in its slot
-    expect(store.import(rows)).toEqual({ metrics: 0, events: 0, uploads: 1, skipped: 2 });
+    expect(store.dumper.import(rows)).toEqual({ metrics: 3, events: 4, uploads: 1, skipped: 2 }); // n1, then n2 in its slot
+    expect(store.dumper.import(rows)).toEqual({ metrics: 0, events: 0, uploads: 1, skipped: 2 });
     const snap = a('snapshot');
     expect(snap.rows.metrics).toEqual(rows.metrics);
     expect(snap.rows.events.map((r: unknown[]) => r[2])).toEqual(['n2', 'f1', 'f2']);
     expect(snap.rows.events[0]).toEqual(rows.events[2]);
-    expect(store.counts()).toEqual({ metrics: 3, events: 3, ids: 4, uploads: 1, img: 0, share: 0, share_visit: 0, places: 0, fin_log: 0 });
+    expect(store.dumper.counts()).toEqual({ metrics: 3, events: 3, ids: 4, uploads: 1, img: 0, share: 0, share_visit: 0, places: 0, ledger: 0, ledger_log: 0, fin_log: 0, cal: 0, cal_mark: 0 });
     // the clock continues after the newest imported `at`
     now = Date.parse('2026-11-01T00:00:00.000Z');
     a('event', { id: 'e1', type: 'harvest', data: { week: '2026-10-26' } });
@@ -577,30 +611,54 @@ describe('import (rows that already have their `at`)', () => {
   });
 
   it('a slot keeps its latest by `at`, whatever order the copies arrive in', () => {
-    store.import({ events: [['2026-11-01T01:32:00.000Z', 'A', 'n2', 'pref', '{"key":"villager","value":"bob"}']] });
-    store.import({ events: [['2026-11-01T01:31:00.000Z', 'A', 'n1', 'pref', '{"key":"villager","value":"ankha"}']] });
+    store.dumper.import({ events: [['2026-11-01T01:32:00.000Z', 'A', 'n2', 'pref', '{"key":"villager","value":"bob"}']] });
+    store.dumper.import({ events: [['2026-11-01T01:31:00.000Z', 'A', 'n1', 'pref', '{"key":"villager","value":"ankha"}']] });
     expect(events().map((r) => r[1])).toEqual(['n2']);
   });
 
   it('a row that arrives out of order reaches a phone that polled past it', () => {
     now = Date.parse('2026-11-01T03:00:00.000Z');
-    store.import({ events: [['2026-11-01T02:00:00.000Z', 'B', 'f2', 'find', '{"kind":"fish","id":"dab"}']] });
+    store.dumper.import({ events: [['2026-11-01T02:00:00.000Z', 'B', 'f2', 'find', '{"kind":"fish","id":"dab"}']] });
     const since = '2026-11-01T02:00:00.000Z'; // the phone has f2
     expect(a('snapshot', { since }).rows.events).toEqual([]);
     now += 2000;
-    store.import({ events: [['2026-11-01T01:59:59.000Z', 'A', 'f1', 'find', '{"kind":"bug","id":"moth"}']] }); // its copy came second
+    store.dumper.import({ events: [['2026-11-01T01:59:59.000Z', 'A', 'f1', 'find', '{"kind":"bug","id":"moth"}']] }); // its copy came second
     expect(a('snapshot', { since }).rows.events.map((r: unknown[]) => r[2])).toEqual(['f1']);
     expect(a('snapshot', { since: new Date(now + LATE_MARGIN_MS + 1).toISOString() }).rows.events).toEqual([]);
   });
 
+  it('a row that arrives out of order reaches a phone whose `since` runs ahead of the wall clock (the record\'s clock ahead: a clock stepped back)', () => {
+    now = Date.parse('2026-11-01T03:00:00.000Z');
+    // (the record's clock a minute ahead of the wall's: its last `at`)
+    store.dumper.import({ events: [['2026-11-01T03:01:00.000Z', 'B', 'f2', 'find', '{"kind":"fish","id":"dab"}']] });
+    const since = '2026-11-01T03:01:00.000Z'; // the phone has f2
+    now += 2000;
+    store.dumper.import({ events: [['2026-11-01T02:00:00.000Z', 'A', 'f1', 'find', '{"kind":"bug","id":"moth"}']] });
+    expect(a('snapshot', { since }).rows.events.map((r: unknown[]) => r[2])).toEqual(['f1']);
+  });
+
   it('survives a restart: the clock and the revision are in the record', () => {
-    store.import(rows);
+    store.dumper.import(rows);
     store.bumpRev();
     store = make();
     expect(a('snapshot').rev).toBe('e2');
     now = 0;
     a('event', { id: 'e1', type: 'harvest', data: { week: '2026-10-26' } });
     expect(a('snapshot').rows.events.at(-1)[0]).toBe('2026-11-01T02:00:00.001Z');
+  });
+
+  it('a `since` read from a cache of another epoch (`rev`) is the head alone, its rows never read (R9c snapshot trim)', () => {
+    store.dumper.import(rows);
+    const since = '2026-10-01T00:00:00.000Z', rev = a('snapshot').rev;
+    expect(a('snapshot', { since, rev }).rows.events.length).toBeGreaterThan(0);
+    const r0 = db.reads();
+    const other = a('snapshot', { since, rev: 'e0', page: 4000 });
+    expect(other).toMatchObject({ ok: true, rev, rows: { metrics: [], events: [] } });
+    expect(other.next).toBeUndefined();
+    expect(db.reads() - r0).toBeLessThan(5);
+    // (a first fetch reads everything whatever it says; a bad one refused)
+    expect(a('snapshot', { rev: 'e0' }).rows.events.length).toBeGreaterThan(0);
+    expect(a('snapshot', { since, rev: 5 })).toEqual({ ok: false, error: 'bad_request' });
   });
 });
 

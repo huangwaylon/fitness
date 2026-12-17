@@ -1,12 +1,12 @@
 // The island on its editable layout (docs/island-layout.md "How the 3D island reads it"; island/site.svelte.ts):
 // the gameplay reads the long layout: the doors, the homes, the walk, the waters.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { castIn, float, geo, is3d, isOut, offFrom, openNear, quiet, reelOnBite, settled, tapOn, tapWorld, villager, visitorOut, w3 } from './island';
 
-type Site = { on: boolean; doors: Record<string, [number, number]>; homes: { A: [number, number]; B: [number, number] }; stage: [number, number]; named: Record<string, [number, number]>; grass: [number, number][] };
+type Site = { doors: Record<string, [number, number]>; homes: { A: [number, number]; B: [number, number] }; stage: [number, number]; named: Record<string, [number, number]>; grass: [number, number][] };
 const site = (page: Page) => page.evaluate(() => (window as unknown as { __world: { site(): Site } }).__world.site());
 const world = <R,>(page: Page, fn: string) => page.evaluate(`window.__world.${fn}`) as Promise<R>;
-const ISLAND = './?demo&date=2026-11-04T12:00';
+const ISLAND = `./?demo&date=${PINNED_DATE}`;
 
 test('the long layout: its doors, homes, centre stage and named spots', async ({ page }) => {
   await page.goto(ISLAND);
@@ -62,7 +62,7 @@ for (const water of ['sea', 'pond', 'river', 'mouth', 'clifftop'] as const)
     // (no wait on the 3D island: the shadow is the DOM's and its water the layout's; CI's software GL is slow to load)
     test.slow();
     await page.goto(`${ISLAND.replace('', '')}&critter=${water === 'sea' ? 'fish' : water}`);
-    await page.waitForFunction(() => (window as unknown as { __world?: { site?(): { on: boolean } } }).__world?.site?.().on);
+    await page.waitForFunction(() => !!(window as unknown as { __world?: { site?(): unknown } }).__world?.site?.());
     // (where its shadow is: __fish, the critters' own)
     const shadow = () => page.evaluate((water) => (window as unknown as { __fish?: { fish(): { water: string; x: number; z: number }[] } }).__fish?.fish().find((f) => f.water === water) ?? null, water);
     await expect.poll(shadow, { timeout: 30_000, message: water }).not.toBeNull();
@@ -103,11 +103,11 @@ test('the day’s weeds and fossils lie on the layout’s open grass, all over t
 test('the editor moves うめ’s home: the phone’s door, walk and tap area follow it live', async ({ context }) => {
   // (no wait on the 3D island: the phone's layout and walk are the DOM's; CI's software GL is slow to load)
   test.slow();
-  const DATE = '2026-11-04T12:00';
+  const DATE = PINNED_DATE;
   const phone = await context.newPage(), editor = await context.newPage();
   await editor.setViewportSize({ width: 1440, height: 900 });
   await phone.goto(`${ISLAND}&as=B`);
-  await phone.waitForFunction(() => (window as unknown as { __world?: { site?(): { on: boolean } } }).__world?.site?.().on);
+  await phone.waitForFunction(() => !!(window as unknown as { __world?: { site?(): unknown } }).__world?.site?.());
   const before = (await site(phone)).doors['home-B'];
   // its tap area (the door's node, projected on the layout's ground) before the move
   expect(await is3d(phone)).toBe(true);
@@ -191,13 +191,18 @@ test('the layout’s water flows: the river, the waterfall and the pond move fro
   const fall = g.RIVER.find(([, z]) => Math.abs(z - g.CLIFF.z0) < 20)!;
   for (const [name, x, z] of [['river', cross[0], cross[1]], ['falls', fall[0], fall[1]], ['pond', g.POND.x, g.POND.z]] as const) {
     await page.evaluate(([x, z]) => (window as unknown as { __world3d: { go(z: number, k: number, x: number): void } }).__world3d.go(z - 60, 2.4, x), [x, z]);
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { camStill(): boolean } }).__world3d.camStill())).toBe(true);
+    // (the camera's glide is so many of the engine's frames: drawn on a loaded machine, past the 5 s default; the wait
+    // the island's own rest helpers give it, e2e/island.ts quiet)
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d: { camStill(): boolean } }).__world3d.camStill()), { timeout: 20_000 }).toBe(true);
     await page.waitForTimeout(800);
     const [cx, cy] = await page.evaluate(([x, z]) => (window as unknown as { __world3d: { client(x: number, z: number): [number, number] } }).__world3d.client(x, z), [x, z]);
     const clip = { x: Math.round(cx - 8), y: Math.round(cy - 4), width: 16, height: 8 };
     const a = await page.screenshot({ clip });
-    await page.waitForTimeout(500);
-    expect(a.equals(await page.screenshot({ clip })), `${name} flows`).toBe(false);
+    // shot again till the water's pixels move (stopped water never does: red as before). Not one shot a fixed 500 ms
+    // later: on a loaded machine under software GL no frame was on the screen yet by then, the engine's own frames
+    // either (its GPU process presents them late), the pixels the same, "flows" red (4 of 10 at mbp3's load 30–45, the
+    // tier ×5 side by side, 12-10)
+    await expect.poll(async () => !a.equals(await page.screenshot({ clip })), { timeout: 30_000, intervals: [500], message: `${name} flows` }).toBe(true);
   }
 });
 
@@ -207,7 +212,7 @@ test('a pond put down in the editor: on the phone at once, drawn there, its wate
   await editor.setViewportSize({ width: 1440, height: 900 });
   await phone.goto(`${ISLAND}&as=B`);
   expect(await is3d(phone)).toBe(true);
-  await editor.goto('editor/?demo&preview=0&date=2026-11-04T12:00');
+  await editor.goto(`editor/?demo&preview=0&date=${PINNED_DATE}`);
   await editor.waitForFunction(() => (window as unknown as { __editor?: unknown }).__editor);
   await editor.bringToFront();
   type E = { tileScreen(c: number, r: number): [number, number]; layout(): { objects: Map<string, { k: string }> } };

@@ -163,15 +163,40 @@ describe('matching: walked vs ahead', () => {
     const corners: [number, number][] = [];
     for (let k = 0; k < 20; k++) corners.push(k % 2 ? [100, k * 20] : [0, k * 20], k % 2 ? [0, k * 20] : [100, k * 20]);
     const pr = path(corners), m = new Matcher(pr);
-    let t = 0, flips = 0, dir = m.dir;
+    let t = 0, flips = 0, dir = m.dir, worst = 0;
     for (let leg = 0; leg < 20; leg++)
       for (let x = 0; x <= 100; x += 10) {
         const drift = (leg * 11 + x / 10) % 5 === 0 ? 16 : 0;
-        m.fix({ ...north(leg * 20 + drift, leg % 2 ? 100 - x : x), acc: 8, t: (t += 7_000) });
+        const d = m.fix({ ...north(leg * 20 + drift, leg % 2 ? 100 - x : x), acc: 8, t: (t += 7_000) }).at!.d;
         if (m.dir !== dir) ((flips += 1), (dir = m.dir));
+        // the place along: each leg 100 m and a 20 m turn (a drifting fix may sit on the next leg only within a walker's reach)
+        worst = Math.max(worst, Math.abs(d - (leg * 120 + x)));
       }
     expect(flips).toBe(0);
     expect(m.dir).toBe(1);
+    expect(worst).toBeLessThanOrEqual(45);
+  });
+
+  it('a fast stretch with sparse fixes (a bus on the route road, H2-04: 11 m/s, a fix / 5 s; a ropeway 5 m/s, a fix / 20 s): followed, never held behind', () => {
+    for (const [v, dt] of [[11, 5_000], [5, 20_000], [4.5, 40_000]]) {
+      const pr = path([[0, 0], [0, 5000]]), m = new Matcher(pr);
+      let worst = 0;
+      for (let t = 0, d = 0; d <= 4900; t += dt, d += (v * dt) / 1000) worst = Math.max(worst, Math.abs(m.fix({ ...north(d), acc: 10, t }).at!.d - d));
+      expect(worst).toBeLessThan(60);
+    }
+  });
+
+  it('switchbacks 30 m apart (H-01): one fix drifting 18 m toward the next leg never moves progress 300 m up it; two in a row on that leg do (a short cut)', () => {
+    // leg 0 east 200 m, a turn, leg 1 back west 30 m north of it, then leg 2
+    const pr = path([[0, 0], [200, 0], [200, 30], [0, 30], [0, 60], [200, 60]]), m = new Matcher(pr);
+    let t = 0;
+    const at = (x: number, y: number) => m.fix({ ...north(y, x), acc: 10, t: (t += 4_000) }).at!.d;
+    for (let x = 0; x <= 60; x += 20) at(x, 0);
+    expect(at(65, 18)).toBeLessThan(100);
+    for (let x = 70; x <= 160; x += 10) expect(at(x, 0)).toBeCloseTo(x, -1);
+    // cut across to leg 1 and walk it: placed there from the second fix on it
+    at(160, 30);
+    expect(at(150, 30)).toBeCloseTo(280, -1);
   });
 
   it('a figure 8 after a gap (a runner, 15 min): two passes at the crossing, the match unsure till the window has followed 50 m; one pass near: sure', () => {
@@ -217,6 +242,21 @@ describe('matching: walked vs ahead', () => {
     expect(resumable(pr, r, null, 4 * 3_600_000, e)).toBeNull();
   });
 
+  it('resumed on an out-and-back\'s way down after more than the standard time left (H-02, slow walkers): the way-down pass, never the way up', () => {
+    // 3 km up (900 m climb) and down the same path, 5 h: killed 100 m below the top on the way down (d 3100), reopened
+    // 500 m above the trailhead (the way down's d ≈ 5500) 2 to 5 h on; the standard time left was under 2 h
+    const up = Array.from({ length: 31 }, (_, i) => [139, 35 + (i * 100) / M, 100 + i * 30] as [number, number, number]);
+    const pr = prepare({ v: 1, len: 0, pts: [...up, ...up.slice(0, -1).reverse()], wpts: [] }), e = effort(pr);
+    const kept = { d: 3100, dir: 1 as const, t: 0 };
+    for (const h of [2, 3, 5]) {
+      const place = resumable(pr, kept, 300, h * 3_600_000, e);
+      expect(place).not.toBeNull();
+      expect(new Matcher(pr, place).fix({ ...north(500), acc: 8, t: h * 3_600_000 }).at!.d).toBeGreaterThan(5400);
+    }
+    // past three times the standard time left (a hike left unended): dropped, the next one from the first pass
+    expect(resumable(pr, kept, 300, 7 * 3_600_000, e)).toBeNull();
+  });
+
   it('nearest: the distance off the route and its foot', () => {
     const pr = outAndBack();
     const g = nearest(pr, north(500, 80));
@@ -225,7 +265,7 @@ describe('matching: walked vs ahead', () => {
   });
 });
 
-describe('off the route (R4): > max(50 m, 2 × accuracy) for ≥ 3 fixes and ≥ 20 s; back under 30 m', () => {
+describe('off the route (R4): > max(50 m, 2 × accuracy) for ≥ 3 fixes and ≥ 20 s; back under 30 m, or by 3 fixes within 40 m over 20 s', () => {
   it('three fixes in 10 s are not enough; at 20 s it is off; under 30 m it is back', () => {
     const o = new OffRoute();
     expect([o.update(60, 10, 0), o.update(62, 10, 5_000), o.update(65, 10, 10_000)]).toEqual([null, null, null]);
@@ -260,6 +300,83 @@ describe('off the route (R4): > max(50 m, 2 × accuracy) for ≥ 3 fixes and ≥
   });
 });
 
+describe('off the route, poor accuracy (H-04): a fix plainly off counts whatever its accuracy; only a fix plainly on restarts the count', () => {
+  it('accuracy flipping 60/10 m under trees, 110 m off on a parallel path: off (the 60 m fixes are unsure, never a reset)', () => {
+    const o = new OffRoute();
+    for (let t = 0, i = 0; t <= 120_000 && !o.off; t += 10_000, i++) o.update(110, i % 2 ? 10 : 60, t);
+    expect(o.off).toBe(true);
+  });
+
+  it('150 m accuracy, 600 m off for a minute (even the circle\'s near edge 450 m off): off; never cleared by such a fix', () => {
+    const o = new OffRoute();
+    const ev = [0, 10_000, 20_000].map((t) => o.update(600, 150, t));
+    expect(ev).toEqual([null, null, 'off']);
+    expect(o.update(5, 150, 30_000)).toBeNull();
+    expect(o.off).toBe(true);
+  });
+
+  it('an unsure fix (110 m off at 60 m, 20 m off at 150 m) neither counts nor restarts; one within 50 m at 100 m or better (45 m at 10 m) restarts', () => {
+    const o = new OffRoute();
+    o.update(60, 10, 0);
+    o.update(60, 10, 10_000);
+    expect(o.update(110, 60, 15_000)).toBeNull();
+    expect(o.update(20, 150, 18_000)).toBeNull();
+    expect(o.update(60, 10, 20_000)).toBe('off');
+    const p = new OffRoute();
+    p.update(60, 10, 0);
+    p.update(60, 10, 10_000);
+    p.update(45, 10, 15_000);
+    expect(p.update(60, 10, 20_000)).toBeNull();
+  });
+
+  it('a trail 36–45 m beside the drawn line (H2-01): three lone 54 m fixes minutes apart raise nothing (the count expires); off by a run of them, cleared by 20 s within 40 m', () => {
+    const o = new OffRoute();
+    for (let i = 0; i < 480; i++) o.update(i === 12 || i === 60 || i === 108 ? 54 : 36 + (i % 10), 15, i * 5_000);
+    expect(o.off).toBe(false);
+    // three ambiguous-separated off fixes far apart in time: no banner either
+    const q = new OffRoute();
+    for (let i = 0; i < 60; i++) q.update(i % 20 === 0 ? 120 : 110, i % 20 === 0 ? 10 : 60, i * 5_000);
+    expect(q.off).toBe(false);
+    // really off (54 m, 4 fixes over 20 s), then back on the trail 32–40 m from the line: cleared, not stuck
+    const p = new OffRoute();
+    for (let t = 0; t <= 20_000; t += 5_000) p.update(54, 15, t);
+    expect(p.off).toBe(true);
+    const ev = [25_000, 30_000, 35_000, 40_000, 45_000].map((t, k) => p.update(32 + k * 2, 15, t));
+    expect(ev.filter(Boolean)).toEqual(['back']);
+    expect(p.off).toBe(false);
+  });
+});
+
+describe('off the route, third pass (H3-01, H3-02): a poorer fix still far off never clears the banner; sparse good fixes still raise it', () => {
+  it('off at 300 m, then held 45–150 m off as the accuracy degrades into the trees: never back, for 10 min', () => {
+    // (45 m at 20 m (H4-01): a hiker truly 55–70 m off reports that now and then; only fixes within 40 m count back)
+    for (const [dist, acc] of [[150, 100], [140, 95], [110, 62], [100, 50], [80, 40], [60, 30], [120, 70], [45, 20], [42, 10]]) {
+      const o = new OffRoute();
+      for (let t = 0; t <= 30_000; t += 5_000) o.update(300, 10, t);
+      expect(o.off).toBe(true);
+      const ev: (string | null)[] = [];
+      for (let t = 35_000; t <= 635_000; t += 5_000) ev.push(o.update(dist, acc, t));
+      expect([dist, acc, ev.filter(Boolean)]).toEqual([dist, acc, []]);
+      expect(o.off).toBe(true);
+    }
+  });
+
+  it('150 m off with a good fix only every 21–60 s among 120 m ones, or 200 m off with a fix every 25–30 s: off within two minutes', () => {
+    for (const N of [21, 25, 30, 60]) {
+      const o = new OffRoute();
+      let at: number | null = null;
+      for (let s = 0; s < 600 && at === null; s++) if (o.update(150, s % N === 0 ? 30 : 120, s * 1000) === 'off') at = s;
+      expect([N, at]).toEqual([N, 2 * N]);
+    }
+    for (const N of [25, 30]) {
+      const o = new OffRoute();
+      let at: number | null = null;
+      for (let s = 0; s < 600 && at === null; s += N) if (o.update(200, 20, s * 1000) === 'off') at = s;
+      expect([N, at]).toEqual([N, 2 * N]);
+    }
+  });
+});
+
 describe('the strip: standard time, climb left, the ETA', () => {
   it("standardMin: a walked record's 標準タイム, else the trail's time (a range's longer end)", () => {
     expect(standardMin({ time: '3 h 17 min' })).toBe(197);
@@ -287,5 +404,12 @@ describe('the strip: standard time, climb left, the ETA', () => {
     expect(strip(pr, pr.total, 120, now).eta).toBe(now);
     expect(strip(pr, 0, null, now).eta).toBeNull();
     expect(climbLeft(pr, 500)).toBeCloseTo(100, 0);
+    expect(s0.noEle).toBe(false);
+  });
+
+  it('a GPX without elevations (every point 0 m: H-06): the strip says so (noEle), no summit; its time spread by distance alone', () => {
+    const pr = toTrack('<gpx><trk><trkseg><trkpt lat="35.0" lon="139.0"></trkpt><trkpt lat="35.005" lon="139.0"></trkpt><trkpt lat="35.01" lon="139.0"></trkpt></trkseg></trk></gpx>');
+    const s = strip(prepare(pr), 0, 120, Date.UTC(2026, 10, 21));
+    expect([s.noEle, s.goal, s.up]).toEqual([true, 'goal', 0]);
   });
 });

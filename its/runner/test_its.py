@@ -733,6 +733,20 @@ def test_already_booked_not_repeated(port):
               env.bookings() == {TARGET: [NAGU, RESOL, NIKKO]}, str(env.bookings()))
 
 
+def test_unreadable_holds_apply_for_nothing(port):
+    """holds.json unreadable: the hotels held for the night are unknown, so none is applied for (R9d: the read took
+    it for "nothing held" and would have applied for every one again, the write side already refusing)."""
+    with Env(port) as env:
+        bh.save_booking(TARGET, NAGU)
+        with open(bh.HOLDS_FILE, 'w') as f:
+            f.write('{"truncated')
+        with CapturedLog() as logs:
+            _, booked = bh.book_all_hotels_for_date(TARGET, 'TEST')
+        check('unreadable holds: nothing applied for', booked == [], str(booked))
+        check('unreadable holds: said', logs.saw('could not be read'))
+        check('unreadable holds: the file left as it was', open(bh.HOLDS_FILE).read() == '{"truncated')
+
+
 def test_503_on_calendar_get_is_retried(port):
     """The single biggest source of lost slots in the production log.
 
@@ -800,6 +814,40 @@ def test_session_death_mid_hotel_loop(port):
         check('mid-loop: no hotel applied for twice',
               len(applied) == len(set(applied)), str(applied))
         check('mid-loop: NAGU still went first', applied[0] == NAGU, str(applied))
+
+
+def test_session_death_at_hotel_select_is_retried(port):
+    """302 -> /service_category/index out of apply_service_select (step 3), ITS-01.
+
+    12-11 01:00 JST: a wanted date was found, step 3 answered the dead session's 302 and the chain logged
+    "No services" and gave up; the date was gone a minute later. Steps 3-6 come before the hold (step 7), so a dead
+    session there is retried on a fresh one, the hotel not counted as tried; a real "no services" (200, no ids)
+    still isn't.
+    """
+    with Env(port) as env, CapturedLog() as log:
+        STATE.hotels = [(7, NAGU)]
+        STATE.fail_once['/calendar_apply/apply_service_select'] = [302]
+        _, booked = bh.book_all_hotels_for_date(TARGET, 'TEST')
+        check('step-3 session-death: retried and booked', booked == [NAGU], str(booked))
+        check('step-3 session-death: said as such, not "No services"',
+              log.saw('session expired') and not log.saw('No services'), str(log.lines[-6:]))
+        check('step-3 session-death: booked once',
+              [h for _, h in STATE.completed] == [NAGU], str(STATE.completed))
+
+    with Env(port) as env, CapturedLog() as log:
+        STATE.hotels = [(7, NAGU)]
+        STATE.fail_once['/calendar_apply/check_apply_service_coma'] = [302]
+        _, booked = bh.book_all_hotels_for_date(TARGET, 'TEST')
+        check('step-4 session-death: retried and booked', booked == [NAGU], str(booked))
+
+    with Env(port) as env, CapturedLog() as log:
+        STATE.hotels = [(7, NAGU)]
+        STATE.fail_once['/calendar_apply/apply_service_select'] = [302] * 10
+        _, booked = bh.book_all_hotels_for_date(TARGET, 'TEST')
+        check('step-3 session-death: gives up after BOOK_MAX_ATTEMPTS', booked == [], str(booked))
+        check('step-3 session-death: tried BOOK_MAX_ATTEMPTS times',
+              STATE.count('POST /calendar_apply/apply_service_select') == bh.BOOK_MAX_ATTEMPTS,
+              str(STATE.count('POST /calendar_apply/apply_service_select')))
 
 
 def test_no_rooms_is_not_an_error(port):

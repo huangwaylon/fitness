@@ -22,7 +22,7 @@ import csv, gzip, hashlib, io, json, os, re, subprocess, sys, tarfile, time, url
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lib  # noqa: E402
 
-UA = 'fitness-food-data/1.0 (+https://github.com/huangwaylon/fitness)'
+UA = 'fitness-food-data/1.0 (+https://github.com/waymu/fitness)'
 RAW, SRC = lib.RAW, lib.SRC
 
 
@@ -184,8 +184,8 @@ def jbfd():
 
 # Kalori's data: a release of this repo (.github/workflows/kalori-scrape.yml), pinned so each shipped kalori.json has one
 # immutable input; bump it to refresh (docs/ops/runbook.md "Refresh Kalori").
-KALORI_TAG = 'kalori-2026-11-25-2'
-KALORI_URL = 'https://github.com/huangwaylon/fitness/releases/download/%s/%s'
+KALORI_TAG = 'kalori-2026-12-15'
+KALORI_URL = 'https://github.com/waymu/fitness/releases/download/%s/%s'
 KALORI_TAR = 'kalori-data.tar.gz'
 KALORI_SHARD = re.compile(r'^shards/(shard-\d{1,2}\.jsonl)$')
 

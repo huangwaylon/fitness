@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { memSql } from './sqlite.ts';
+import { rowsSince } from '../src/storeRows.ts';
+import { KEY_A, KEY_B } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
 
 let db: ReturnType<typeof memSql>;
 let store: StoreCore;
@@ -88,6 +88,6 @@ describe('ingest: the record answers and writes as the Apps Script did', () => {
     expect(GOLDEN.replies.map((r) => (r as { metrics?: number; error?: string }).metrics ?? (r as { error?: string }).error)).toEqual([128, 128, 0, 2, 39, 129, 1, 95, 33, 'bad_request', 0, 6]);
     expect(sMetrics).toEqual(GOLDEN.metrics);
     expect(sUploads).toEqual(GOLDEN.uploads);
-    expect(store.rowsSince('').metrics).toEqual(GOLDEN.metrics);
+    expect(rowsSince(db.sql, '').metrics).toEqual(GOLDEN.metrics);
   });
 });

@@ -13,7 +13,7 @@
 </script>
 
 <Sheet bind:open tunes label={t('panel.look')} variant="pop" timed="settings" name="dress">
-  <div class="titlebar"><NavBar title={t('panel.look')} onback={() => (open = false)} onclose={() => (open = false)} /></div>
+  <div class="titlebar"><NavBar title={t('panel.look')} closes={t('panel.look')} onclose={() => (open = false)} /></div>
   <div class="body" data-dress-sheet>
     {#if open}<div class="page"><LookPage {view} /></div>{/if}
   </div>

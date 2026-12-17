@@ -5,7 +5,7 @@
   // one, in ink); one line: each state's swatch and count (only those > 0) and the 成果 term, the picked cell's line
   // once one is tapped, and Next at its end (never read as a range with 前回's time). The cells are drawn only: one
   // hit layer the strip's full height, a slider and one tab stop (a tap or a drag picks the cell nearest the finger's
-  // x; ← → Home End walk them); VoiceOver reads `summary`, then the picked cell's line. Nothing kept: `empty` in the
+  // x; ← → Home End walk them), named by `summary`, valued by the picked cell's line. Nothing kept: `empty` in the
   // strip's place, else nothing. `page`: the data-* prefix (data-its-strip, …).
   import { formatNum, scoped } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';
@@ -81,7 +81,7 @@
     <div class="ticks" aria-hidden="true">{#each ticks as k (`${k.i}-${k.last}`)}<span class:last={k.last} style:left={left(k.i)} style:translate={edge(k.i)} data-last={k.last || undefined} {...data('tick')}>{k.label}</span>{/each}</div>
   </div>
   <div class="sline">
-    <p class="line" aria-live="polite" {...data('scan-line')}>
+    <p class="line" {...data('scan-line')}>
       {#if picked !== null && cells[picked]}{cells[picked].label}
       {:else}
         {#each counts as c (c.s)}<span class="count" {...data('count', c.s)}><i class="cell {c.s}" aria-hidden="true"></i>{c.label}{#if c.s !== 'idle'}<span class="n">{formatNum(c.n)}</span>{/if}</span>{/each}
@@ -109,7 +109,7 @@
   .cell.none { box-shadow: none; background: color-mix(in srgb, var(--edge) 35%, var(--ctl-off)); }
   /* 前回 ringed; a picked cell outlined */
   .strip .cell.last, .strip .cell.on { outline: 2px solid var(--text); outline-offset: 1px; }
-  .ticks { position: relative; height: 1.3em; font: 700 11px/1.3 var(--font-num); color: var(--text-soft); }
+  .ticks { position: relative; height: 1.3em; font: 700 var(--fs-xs)/1.3 var(--font-num); color: var(--text-soft); }
   .ticks span { position: absolute; translate: -50% 0; white-space: nowrap; }
   .ticks span.last { color: var(--text); }
   /* one row: the line (the counts and 成果, or the picked cell's), 次回 at its end as メニュー's info sits on its row */

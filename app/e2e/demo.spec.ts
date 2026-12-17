@@ -1,5 +1,5 @@
 // Demo smoke test: buy, undo, the harvest recap, the ベル ledger (read-only), けんこう's goals, on `?demo` (no backend, no key).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { fromMenu, hudBells, hudMenu, openRewards, unfoldMenu } from './hud.ts';
 import { BASE, feetOf, fruitOn, goalTree, islandUp, islandURL, lawnTap, quiet, tapOn, villager, watchComings, type W3 } from './island.ts';
 
@@ -13,7 +13,7 @@ const islandReady = islandUp;
 async function openPanel(page: Page) {
   await openRewards(page);
   await expect(sheet(page).locator('.panel-body')).toBeVisible();
-  await expect(sheet(page).locator('.navbar')).toContainText('ごほうび');
+  await expect(sheet(page).locator('.navbar')).toContainText('ベル');
   await expect(sheet(page).locator('.tabs, [data-tab]')).toHaveCount(0);
 }
 /** The panel's ベル ledger (under the shop), scrolled to. */
@@ -171,7 +171,7 @@ test('ごほうび, top to bottom: the header, the rewards, the ベル ledger, t
   const w = sheet(page).locator('[data-wallet]');
   const ys = await w.evaluate((el) => ['.hero', '.shop', '[data-ledger]', '.hist'].map((q) => el.querySelector(q)!.getBoundingClientRect().top));
   for (let i = 1; i < ys.length; i++) expect(ys[i]).toBeGreaterThan(ys[i - 1]);
-  // the buys last (only their erase confirm, a closed dialog, after them)
+  // the buys last (nothing but closed dialogs after them)
   expect(await w.evaluate((el) => [...el.children].filter((c) => c.tagName !== 'DIALOG').at(-1)?.classList.contains('hist'))).toBe(true);
   const toggle = w.locator('[data-hist-toggle]');
   const rows = w.locator('.hist li');
@@ -187,7 +187,7 @@ test('ごほうび, top to bottom: the header, the rewards, the ベル ledger, t
   await expect(rows.first()).toBeVisible();
   await expect(rows).toHaveCount(Math.min(n, 10));
   // it grows (a transition, not a jump): the fold's height eases in
-  expect(await w.locator('.fold').evaluate((el) => getComputedStyle(el).transitionProperty)).toContain('grid-template-rows');
+  expect(await w.locator('[data-hist-body]').evaluate((el) => getComputedStyle(el).transitionProperty)).toContain('grid-template-rows');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(rows.first()).toBeHidden();
@@ -223,7 +223,7 @@ test('the ベル ledger: per day each of us four goals and ふたりで ぜん�
   await expect(day.locator('.marks').first().locator('.m')).toHaveCount(4);
   // each one's ベル of the day under their own goals (their own wallet's), the week's in its head the same
   await expect(day.locator('.own')).toHaveCount(2);
-  await expect(day.locator('.own').first()).toHaveText(/^(\+\d+|0)ベル$/);
+  await expect(day.locator('.own').first()).toHaveText(/^(\+\d+|0)$/);
   await expect(sheet(page).locator('[data-ledger] section.week').first().locator('h4 .wk')).toHaveCount(2);
   await sheet(page).getByRole('button', { name: /（月）/ }).first().click();
   await expect(sheet(page).locator('.pc')).toHaveCount(2);
@@ -393,7 +393,7 @@ test('tree popup: the four goals (steps first), today’s amount over / the goal
   const units = [/歩/, /kcal/, /分/, /分/];
   for (let i = 0; i < 4; i++) {
     const row = rows.nth(i);
-    // today's amount over 「/ the goal」, met or not; its name and both for VoiceOver
+    // today's amount over 「/ the goal」, met or not; its name and both
     await expect(row.locator('.amt .n')).toHaveText(/^[\d,]+$/);
     await expect(row.locator('.amt .of')).toHaveText(new RegExp(`^/ [\\d,]+ ?${units[i].source}$`));
     await expect(row).toHaveAccessibleName(new RegExp(`^${names[i]} [\\d,]+ / [\\d,]+ ?${units[i].source}( ✓| がんばり \\+2)?$`));
@@ -404,7 +404,6 @@ test('tree popup: the four goals (steps first), today’s amount over / the goal
   // no ベル in it (the rows say what was earned); when this person's data last arrived on the nameplate, after the name
   await expect(pop).not.toContainText('ベル');
   await expect(pop.locator('.plate [data-sync]')).toHaveText(/^\d{2}:\d{2}$|^きのう \d{2}:\d{2}$|^\d+\/\d+$|^—$/);
-  await expect(pop.locator('.plate [data-sync]')).toHaveAccessibleName(/^(\d{2}:\d{2}|きのう \d{2}:\d{2}|\d+\/\d+) に とどいた$|^まだ とどいていません$/);
   // each tree's four fruits (in the canopy, or fallen once met; the gold one besides: e2e/trees.spec.ts)
   await expect.poll(async () => [...(await fruitOn(page, 'A')), ...(await fruitOn(page, 'B'))].filter((f) => f.f !== 'gold').length).toBe(8);
 });
@@ -412,7 +411,8 @@ test('tree popup: the four goals (steps first), today’s amount over / the goal
 test('partner: a tap is a high-five in place, no card: a sparkle flies between them, both hop, hearts; never a sheet event', { tag: '@logic', annotation: { type: 'logic', description: 'drawn: a transient pose or effect (a squish, a sparkle) over before a software-GL frame shows it' } }, async ({ page }) => {
   await page.goto('?demo');
   await islandReady(page);
-  await expect.poll(async () => (await villager(page, 'partner'))?.who).toBe('B'); // after the opening beats
+  await expect.poll(async () => (await villager(page, 'partner'))?.who).toBe('B');
+  await quiet(page); // the opening beats over (a villager walking in front of the partner held the tap's poll past its 10 s)
   const sent = () => page.evaluate(() => (JSON.parse(localStorage.getItem('island-demo.events') ?? '{}').events ?? []).filter((e: { type: string }) => e.type === 'highfive').length);
   const before = await sent();
   // each villager's feet on screen (a hop moves only the figure)
@@ -421,14 +421,15 @@ test('partner: a tap is a high-five in place, no card: a sparkle flies between t
   // (each effect watched for from before the tap: they're transient, over before a loaded runner's look)
   const came = await watchComings(page, {
     zap: { fx: 'zap' }, sparklesMine: { actor: 'mine', is: 'fx:sparkles' }, sparklesPartner: { actor: 'partner', is: 'fx:sparkles' },
-    hearts: { actor: 'partner', is: 'fx:hearts' }, walking: { actor: 'mine', is: 'walking' }
+    hearts: { actor: 'partner', is: 'fx:hearts' }, walking: { actor: 'mine', is: 'walking' },
+    caption: { sel: '.banner[role="status"] .txt', text: 'うめさんに ハイタッチ！' } // its 1.8 s, over before a loaded runner's look
   });
-  await tapOn(page, 'villager', 'partner');
-  await tapOn(page, 'villager', 'partner'); // a second tap while it's under way adds nothing
+  // two taps at once, the second while it's under way (it adds nothing): sent in one task of the page, as two tapOn's
+  // were spread past the high-five (FIVE_MS) when a villager hopping in front held the second's poll
+  await tapOn(page, 'villager', 'partner', { twice: true });
   await expect(page.locator('dialog[open]')).toHaveCount(0); // no card
   // a sparkle flies from mine to them; both hop face to face with the sparkles, hearts on them, and it's sent
-  for (const k of ['zap', 'sparklesMine', 'sparklesPartner', 'hearts']) await expect.poll(() => came(k), { message: k }).toBeGreaterThan(0);
-  await expect(page.getByText('うめさんに ハイタッチ！')).toBeVisible();
+  for (const k of ['zap', 'sparklesMine', 'sparklesPartner', 'hearts', 'caption']) await expect.poll(() => came(k), { message: k }).toBeGreaterThan(0);
   expect(await came('zap'), 'one high-five: the second tap added nothing').toBe(1);
   expect(await came('walking'), 'nobody walked').toBe(0);
   expect(await feet()).toEqual(home); // nobody walked
@@ -559,7 +560,7 @@ const pickReport = (page: Page, who: 'A' | 'B') =>
   }, who);
 
 test('tree popups: one at a time, they stay open, and a tap on the tree, the other tree or elsewhere toggles them', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandReady(page);
   await quiet(page); // (the greeting's balloon and the day's beats over)
   const popups = page.locator('.detail'), open = async (who: string) => (await goalTree(page, who))?.open;
@@ -794,10 +795,10 @@ test('the ベル ledger opens light: the newest three weeks of ベル; 「まえ
   await expect.poll(() => weeks.count()).toBeGreaterThan(3);
 });
 
-test('the panel: titled ごほうび, no tabs, and it reaches the screen’s bottom', async ({ page }) => {
+test('the panel: titled ベル (the menu tile’s word), no tabs, and it reaches the screen’s bottom', async ({ page }) => {
   await page.goto('?demo');
   await openPanel(page);
-  await expect(sheet(page).locator('.navbar h2')).toHaveText('ごほうび');
+  await expect(sheet(page).locator('.navbar h2')).toHaveText('ベル');
   await expect(sheet(page).getByText('しまの てちょう')).toHaveCount(0);
   await settled(page); // its slide down
   const gap = await sheet(page).evaluate((d) => innerHeight - d.getBoundingClientRect().bottom);
@@ -907,11 +908,11 @@ test('the menu\'s 「ベル」 tile shows ごほうび\'s balance, follows a buy
   const flashes = () => page.evaluate(() => (window as unknown as { flashes: string[] }).flashes);
   await expect.poll(async () => (await flashes()).at(-1)).toBe(`+${today}`);
   await expect(page.locator('[data-bells-flash]')).toHaveCount(0, { timeout: 4000 });
-  await expect(row).toHaveAttribute('aria-label', new RegExp(`^ごほうび · ベル ${bells.toLocaleString('en-US')}\\sベル · 今日 ${today}\\sベル$`));
-  // unfolded: ベル's tile, its number under its name, the same as ごほうび's (a drawn bag, no sprite)
+  await expect(row).toHaveAttribute('aria-label', new RegExp(`^ベル · ${bells.toLocaleString('en-US')}\\sベル · 今日 ${today}\\sベル$`));
+  // unfolded: ベル's tile, its number on its icon's corner, the same as ごほうび's (a drawn bag, no sprite)
   await hudMenu(page).click();
   await expect(row).toBeVisible();
-  await expect(row).toHaveText(new RegExp(`^\\s*ベル\\s*${bellsText(bells)}\\s*$`));
+  await expect(row).toHaveText(new RegExp(`^\\s*${bellsText(bells)}\\s*ベル\\s*$`));
   await expect(row.locator('img')).toHaveCount(0);
   await row.click();
   const total = sheet(page).locator('.hero .purse:first-child .total');

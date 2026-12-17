@@ -6,7 +6,6 @@ import type { StyleSpecification } from 'maplibre-gl';
 import { bboxOf, fc, ln, pt } from './geojson.ts';
 import { nearestHit } from './hits.ts';
 import { EMPTY, locData, locLayers, LOC_LAYERS, ZOOM } from './style.ts';
-import { NEAR_M, NEAR_MAX, nearRoute } from './places/near.ts';
 import { placesOn, setPlacesOn } from './places/setting.ts';
 import { DEVICE } from '#lib/sync/storage.ts';
 
@@ -58,20 +57,6 @@ describe('the location dot', () => {
     expect(locData({ lon: 139, lat: 35, acc: 12 }).features[0].properties).toEqual({ acc: 12 });
     expect(locData(null).features).toEqual([]);
     expect(ZOOM).toEqual({ min: 4, max: 18 });
-  });
-});
-
-describe('the saved places near a path', () => {
-  it('within 2 km, nearest first, at most 40', () => {
-    expect([NEAR_M, NEAR_MAX]).toEqual([2000, 40]);
-    // a path along the equator at 0..0.1°; places 0.001° (~111 m) a step north of its start
-    const path = [[0, 0], [0.05, 0], [0.1, 0]];
-    const rows = Array.from({ length: 60 }, (_, i) => ({ id: `p${i}`, lng: 0.05, lat: (60 - i) * 0.0003 }));
-    const near = nearRoute(rows, path);
-    expect(near).toHaveLength(40);
-    expect(near[0].id).toBe('p59');
-    expect(nearRoute([{ id: 'far', lng: 0.05, lat: 0.05 }], path)).toEqual([]);
-    expect(nearRoute(rows, [])).toEqual([]);
   });
 });
 
@@ -141,22 +126,16 @@ describe('the saved places layer', () => {
     expect(tagOf('🍜'.repeat(30))).toBe(`${'🍜'.repeat(23)}…`);
   });
 
-  it('its one switch: on by default, the trail map\'s old key read when the new one is unset, a change kept under the new', () => {
+  it('its one switch: on by default, a change kept; one unreadable is unset (on); the trail map\'s old key no longer read', () => {
     const store = new Map<string, string>();
     const kv = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
     expect(placesOn(kv)).toBe(true);
-    store.set(DEVICE.trailPlaces, 'false');
-    expect(placesOn(kv)).toBe(false);
-    setPlacesOn(kv, true);
-    expect([store.get(DEVICE.mapPlaces), placesOn(kv)]).toEqual(['true', true]);
-    expect(placesOn(null)).toBe(true);
-    // the new key, once set, wins over the old either way; one unreadable is unset (the old key's, then on)
+    store.set('island.trailPlaces', 'false');
+    expect(placesOn(kv)).toBe(true);
     setPlacesOn(kv, false);
-    store.set(DEVICE.trailPlaces, 'true');
-    expect(placesOn(kv)).toBe(false);
+    expect([store.get(DEVICE.mapPlaces), placesOn(kv)]).toEqual(['false', false]);
+    expect(placesOn(null)).toBe(true);
     store.set(DEVICE.mapPlaces, '{');
     expect(placesOn(kv)).toBe(true);
-    store.set(DEVICE.trailPlaces, 'false');
-    expect(placesOn(kv)).toBe(false);
   });
 });

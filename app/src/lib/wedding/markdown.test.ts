@@ -1,8 +1,15 @@
-// けっこんしき's note grammar, its toolbar and the link allowlist (ported from the old board's tests): what a line
+// けっこんしき's note grammar, its toolbar and the link allowlist: what a line
 // becomes, that nothing it produces can carry markup, and that an href is http/https or nothing.
 import { describe, expect, it } from 'vitest';
 import { parseMarkdown, toggleBold, toggleBullets, toggleHeading, groupLinks, type Block, type Span } from './markdown.ts';
-import { safeHref, splitLinks, urlAt } from './links.ts';
+import { safeHref, scanned, splitLinks, urlAt } from './links.ts';
+
+/** The characters the scanners read for `f` (links.ts `scanned`): linear is a few per character of the input. */
+const reads = (f: () => void): number => {
+  scanned.n = 0;
+  f();
+  return scanned.n;
+};
 
 const kinds = (text: string) => parseMarkdown(text).map((b) => b.kind);
 const spans = (b: Block): Span[] => ('spans' in b ? b.spans : 'items' in b ? b.items.flat() : b.lines.flat());
@@ -24,9 +31,11 @@ describe('links', () => {
   it('hands a sentence its punctuation back, keeps a bracket the URL opened, in linear time', () => {
     for (const end of ['.', ',', '。', ')', '」']) expect(urlAt(`https://venue.example${end}`, 0)).toBe('https://venue.example');
     expect(urlAt('https://x.example/a_(b))', 0)).toBe('https://x.example/a_(b)');
-    const t0 = performance.now();
-    expect(urlAt('https://x.example/' + ')'.repeat(20_000), 0)).toBe('https://x.example/');
-    expect(performance.now() - t0).toBeLessThan(1000); // (quadratic: seconds; a busy full run: ~300 ms)
+    // (counted, not timed: a bound in ms fails on a loaded machine; quadratic, each closer handed back recounting the
+    // URL, reads it 20,000 times)
+    const long = 'https://x.example/' + ')'.repeat(20_000);
+    const n = reads(() => expect(urlAt(long, 0)).toBe('https://x.example/'));
+    expect(n / long.length).toBeLessThan(20); // (16 counted: the pairs' counts, once each)
   });
   it('splits text into runs without dropping a character', () => {
     expect(splitLinks('Quote: https://venue.example/q, then')).toEqual([{ text: 'Quote: ' }, { text: 'https://venue.example/q', href: 'https://venue.example/q' }, { text: ', then' }]);
@@ -115,10 +124,11 @@ describe('parseMarkdown: a whole note in linear time', () => {
       'https://'.repeat(8000) + '\u0001', Array.from({ length: 300 }, (_, i) => '*'.repeat(i + 1) + 'a').join(''),
       '['.repeat(32_000) + '](javascript:x)'
     ];
+    // (counted, not timed: a bound in ms fails on a loaded machine; the scanners' reads a few per character, where a
+    // rescan from each position reads the line once per character)
     for (const line of lines) {
-      const t0 = performance.now();
-      expect(parseMarkdown(line)).toHaveLength(1);
-      expect(performance.now() - t0, line.slice(0, 12)).toBeLessThan(1000);
+      const n = reads(() => expect(parseMarkdown(line)).toHaveLength(1));
+      expect(n / line.length, line.slice(0, 12)).toBeLessThan(20); // (1 to 3 counted; a URL's 16)
     }
   });
 

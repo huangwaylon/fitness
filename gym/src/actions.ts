@@ -3,8 +3,8 @@
 // the bot's words, or refuses with a code and LINE's hint. Also the bot interface they and the cards need, 📋's
 // answer (status) and the app's /gym/config (config).
 import {
-  ACT_STATUS, CHANGES_KEPT, CHECK_COOLDOWN_MS, CLOSES, DAYS_SHOWN, INTERVALS, OPENS, fromRefusal, fromWindow, isWeekend, parseActInput,
-  type ActAnswer, type ActError, type Change, type ChangeKind, type DayRow, type GymConfig, type Member, type OpenSlot
+  ACT_STATUS, CHANGES_KEPT, CHECK_COOLDOWN_MS, CLOSES, DAYS_SHOWN, HOME_GYM, INTERVALS, OPENS, awayRefusal, fillsOn, fromRefusal, fromWindow, isWeekend, parseActInput,
+  type ActAnswer, type ActError, type Change, type ChangeKind, type DayRow, type GymConfig, type GymId, type Member, type OpenSlot
 } from '../../app/src/lib/gym/contract.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { CheckFailed, slotEnd, type Slot } from './hacomono.ts';
@@ -24,6 +24,9 @@ export interface StoredChange {
   e?: Clock;
   at?: number;
   m?: number;
+  /** gym: the day's gym set; `filled`: 🔔 終日 set with it (fill) */
+  g?: GymId;
+  filled?: true;
   /** Made with the LINE menu's 📱 link (LINK_KEY, A's key there): named ジムボット, not A (anyone in the group has it). */
   link?: true;
 }
@@ -64,14 +67,18 @@ export interface Bot {
 
 /** One action, from a LINE tap or the app. */
 export type GymAction =
-  | { a: 'any' | 'skip' | 'reset' | 'unfrom'; d: Day }
-  | { a: 'range'; d: Day; s: Clock; e: Clock }
-  | { a: 'from'; d: Day; at: number }
+  /** `gym`: the day's gym set too (the app's; absent keeps it). */
+  | { a: 'any' | 'skip' | 'reset' | 'unfrom' | 'unset'; d: Day; gym?: GymId }
+  | { a: 'range'; d: Day; s: Clock; e: Clock; gym?: GymId }
+  | { a: 'from'; d: Day; at: number; gym?: GymId }
+  /** The day's gym alone; `fill`: 🔔 終日 too when it has no saved rule. */
+  | { a: 'gym'; d: Day; gym: GymId; fill?: boolean }
   | { a: 'interval'; m: number }
   | { a: 'pause' }
   | { a: 'resume' }
   /** `peek`: the app's (marks nothing; the answer only in the app). */
-  | { a: 'check'; peek?: boolean };
+  | { a: 'check'; peek?: boolean }
+
 type DayAction = Extract<GymAction, { d: Day }>;
 
 /** Why an action can't be done: the code (the app's) and LINE's hint, in the bot's words. */
@@ -88,6 +95,8 @@ export interface Applied {
   lines?: string[];
   slots?: Slot[];
   partial?: boolean;
+  /** A gym act's fill set 🔔 終日 on its day. */
+  filled?: boolean;
 }
 export const refused = <T extends object>(r: T | Refusal): r is Refusal => 'code' in r;
 
@@ -96,21 +105,40 @@ export const refused = <T extends object>(r: T | Refusal): r is Refusal => 'code
 /** A POST /gym/act body read into actions (one, or one a day for the bulk form) with the `base` each was seen at,
  *  or why not: `bad_action` (not one), `day_too_far` (past the days shown), `bad_range` (outside the opening hours).
  *  A ⏳ clock time is on its day. */
-export function parseAction(raw: unknown, now: number): { acts: { act: GymAction; base?: string }[]; bulk: boolean } | Refusal {
+export function parseAction(raw: unknown, now: number, store?: Store): { acts: { act: GymAction; base?: string }[]; bulk: boolean; awayBase?: string } | Refusal {
   const input = parseActInput(raw);
   if (!input) return { code: 'bad_action', hint: messages.OUTDATED };
   if (input.a === 'pause' || input.a === 'resume') return { acts: [{ act: { a: input.a } }], bulk: false };
   if (input.a === 'check') return { acts: [{ act: { a: 'check', peek: true } }], bulk: false };
   if (input.a === 'interval') return { acts: [{ act: { a: 'interval', m: input.m } }], bulk: false };
+  if (input.a === 'away') {
+    // (an old page's away period: as the gym on its days, today..to; cleared: home on every day at an away gym; its base
+    // checked against awayBase, its kind dropped)
+    const today = localDateAt(now);
+    const base = input.base === undefined ? {} : { awayBase: input.base };
+    if ('clear' in input) {
+      const days = (store?.gyms() ?? []).map(([d]) => d).filter((d) => d >= today);
+      return { acts: (days.length ? days : [today]).map((d) => ({ act: { a: 'gym', d, gym: HOME_GYM } })), bulk: true, ...base };
+    }
+    const code = awayRefusal(input.from, input.to, today);
+    if (code === 'day_passed') return { code, hint: messages.awayPassed(input.to) };
+    if (code === 'bad_away') return { code, hint: messages.BAD_AWAY };
+    if (code === 'day_too_far') return { code, hint: messages.dayTooFar(input.to) };
+    const acts: { act: GymAction }[] = [];
+    for (let d = input.from < today ? today : input.from; d <= input.to; d = addDays(d, 1)) acts.push({ act: { a: 'gym', d, gym: input.gym } });
+    return { acts, bulk: true, ...base };
+  }
   if (input.a === 'range' && (input.s < OPENS || input.e > CLOSES)) return { code: 'bad_range', hint: messages.BAD_RANGE };
   const last = addDays(localDateAt(now), DAYS_SHOWN - 1);
   const days = 'days' in input ? input.days : [{ d: input.d, base: input.base }];
   const far = days.find((x) => x.d > last);
   if (far) return { code: 'day_too_far', hint: messages.dayTooFar(far.d) };
   const actOf = (d: Day): DayAction => {
-    if (input.a === 'range') return { a: 'range', d, s: input.s, e: input.e };
-    if (input.a === 'from') return { a: 'from', d, at: typeof input.at === 'number' ? input.at : at(d, input.at) };
-    return { a: input.a, d };
+    if (input.a === 'gym') return { a: 'gym', d, gym: input.gym, ...(input.fill ? { fill: true } : {}) };
+    const gym = input.gym === undefined ? {} : { gym: input.gym };
+    if (input.a === 'range') return { a: 'range', d, s: input.s, e: input.e, ...gym };
+    if (input.a === 'from') return { a: 'from', d, at: typeof input.at === 'number' ? input.at : at(d, input.at), ...gym };
+    return { a: input.a, d, ...gym };
   };
   return { acts: days.map((x) => ({ act: actOf(x.d), ...(x.base === undefined ? {} : { base: x.base }) })), bulk: 'days' in input };
 }
@@ -120,6 +148,20 @@ export function parseAction(raw: unknown, now: number): { acts: { act: GymAction
 /** Do one action (ui.ts's taps, and each of the app's), as at `now` (an app act's days all at its one instant). Never
  *  throws for a refusal. */
 export async function apply(bot: Bot, act: GymAction, now = Date.now()): Promise<Applied | Refusal> {
+  if (act.a === 'gym') {
+    const refusal = dayRefusal(act, now);
+    if (refusal) return refusal;
+    return setGym(bot, act.d, act.gym, act.fill ?? false, localDateAt(now));
+  }
+  const r = await applyRule(bot, act, now);
+  // (a day act's gym too: the same day's reply, now naming the gym)
+  if ('d' in act && act.gym !== undefined && !refused(r) && bot.store.setGym(act.d, act.gym)) {
+    return { changed: true, reply: messages.dayChanged(bot.store, act.d, localDateAt(now)) };
+  }
+  return r;
+}
+
+async function applyRule(bot: Bot, act: Exclude<GymAction, { a: 'gym' }>, now: number): Promise<Applied | Refusal> {
   if (act.a === 'check') return check(bot, act.peek ?? false, now);
   if (act.a === 'interval') return checkSetting(bot, bot.store.setInterval(act.m), messages.intervalNote(act.m));
   if (act.a === 'pause' || act.a === 'resume') {
@@ -134,6 +176,7 @@ export async function apply(bot: Bot, act: GymAction, now = Date.now()): Promise
     return { changed: true, reply: messages.dayReset(bot.store, act.d, today) };
   }
   if (act.a === 'unfrom') return dayReply(bot, act.d, today, bot.store.setCheckFrom(act.d, null, today));
+  if (act.a === 'unset') return dayReply(bot, act.d, today, bot.store.clearRule(act.d, today));
   if (act.a === 'from') return setCheckFrom(bot, act.d, act.at, now);
   const rule: Rule = act.a === 'range' ? [act.s, act.e] : act.a === 'any' ? ANY : SKIP;
   const from = bot.store.checkFrom(act.d);
@@ -162,6 +205,15 @@ function setCheckFrom(bot: Bot, day: Day, when: number, now: number): Applied | 
   if (code === 'from_after_day') return { code, hint: messages.fromAfterDay(day) };
   if (code) return { code, hint: messages.fromAfterWindow(day, rule === ANY ? null : fromWindow(rule)) };
   return dayReply(bot, day, today, bot.store.setCheckFrom(day, when, today));
+}
+
+/** A day's gym set; `fill`: 🔔 終日 too when the day has no saved rule (the contract's fillsOn: an unset day, or an
+ *  unset weekend, whose オフ is its usual one), so a trip is never set but checked for nothing. */
+function setGym(bot: Bot, day: Day, gym: GymId, fill: boolean, today: Day): Applied {
+  const moved = bot.store.setGym(day, gym);
+  const filled = fill && fillsOn({ rule: bot.store.rule(day) ?? null, weekend: isWeekend(day) }) && bot.store.setRule(day, ANY, today);
+  if (!moved && !filled) return { changed: false, reply: messages.gymUnchanged(bot.store, day, today) };
+  return { changed: true, reply: messages.dayChanged(bot.store, day, today), ...(filled ? { filled: true } : {}) };
 }
 
 function dayReply(bot: Bot, day: Day, today: Day, changed: boolean): Applied {
@@ -200,13 +252,22 @@ async function check(bot: Bot, peek: boolean, now: number): Promise<Applied | Re
 
 // --- the app (POST /gym/act) ---
 
-/** A day's setting (its saved rule and ⏳, not the announced times) as a short hash: FNV-1a, base 36. */
-export function baseOf(store: Store, day: Day): string {
-  const text = JSON.stringify([store.rule(day) ?? null, store.checkFrom(day) ?? null]);
+/** A text as a short hash: FNV-1a, base 36. */
+function hashOf(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36);
 }
+
+/** A day's setting (its saved rule, ⏳ and gym, not the announced times) as a short hash. */
+export function baseOf(store: Store, day: Day): string {
+  // (its gym only when away: every home day's base as it was)
+  const gym = store.gymOn(day);
+  return hashOf(JSON.stringify([store.rule(day) ?? null, store.checkFrom(day) ?? null, ...(gym === HOME_GYM ? [] : [gym])]));
+}
+
+/** The days' gyms as a short hash: an old (v1) page's away act's `base` (config's awayBase). */
+const awayBaseOf = (store: Store): string => hashOf(JSON.stringify(store.gyms()));
 
 /** The app's act, start to end: read, the per-day `base` checked (409 `stale`, nothing applied, when any of its days
  *  changed since), applied all or nothing, kept in runtime.changes and saved. One log line per day (and per refusal),
@@ -220,10 +281,11 @@ export async function webAct(bot: Bot, raw: unknown, by: Member, rid: string, li
     const body: ActAnswer = { ok: false, error: r.code, hint: r.hint, ...(withConfig ? { config: await config(bot) } : {}) };
     return { status: ACT_STATUS[r.code], body, ...(r.retryAfter ? { retryAfter: r.retryAfter } : {}) };
   };
-  const p = parseAction(raw, now);
+  const p = parseAction(raw, now, bot.store);
   const a = isRec(raw) && typeof raw.a === 'string' && /^[a-z]{1,12}$/.test(raw.a) ? raw.a : '?';
   if (refused(p)) return refuse(p, a);
   const first = p.acts[0].act;
+  if (p.awayBase !== undefined && p.awayBase !== awayBaseOf(bot.store)) return refuse({ code: 'stale', hint: messages.STALE }, a, undefined, true);
   const stale = p.acts.find((x) => x.base !== undefined && 'd' in x.act && x.base !== baseOf(bot.store, x.act.d));
   if (stale) return refuse({ code: 'stale', hint: messages.STALE }, a, 'd' in stale.act ? stale.act.d : undefined, true);
   // all or nothing: a day's refusal before anything is applied (the bulk form has no ⏳, whose rules need the state)
@@ -252,12 +314,13 @@ export async function webAct(bot: Bot, raw: unknown, by: Member, rid: string, li
     if (c) console.log(`changed ${day ?? 'check settings'}: ${before} -> ${loggedSetting(bot, day)} (by web ${by}${via})`);
   }
   if (changed.length) {
-    const fresh = changed.map(({ act }): StoredChange => ({ t: now, by, ...changeOf(act as Exclude<GymAction, { a: 'check' }>), ...(link ? { link: true as const } : {}) }));
+    const fresh = changed.map(({ act, r }): StoredChange => ({ t: now, by, ...changeOf(act as Exclude<GymAction, { a: 'check' }>), ...(r.filled ? { filled: true as const } : {}), ...(link ? { link: true as const } : {}) }));
     bot.changes = latestChanges([...fresh.reverse(), ...bot.changes]);
     await bot.save();
   }
   const reply = done.map((x) => x.r.reply).join('\n');
-  const answer: ActAnswer = { ok: true, changed: changed.length > 0, reply, config: await config(bot) };
+  const filled = done.flatMap((x) => (x.r.filled && 'd' in x.act ? [x.act.d] : []));
+  const answer: ActAnswer = { ok: true, changed: changed.length > 0, reply, config: await config(bot), ...(p.acts.some((x) => x.act.a === 'gym') ? { filled } : {}) };
   if (first.a === 'check') {
     const r = done[0].r;
     Object.assign(answer, { lines: r.lines, partial: r.partial ?? false, slots: openSlots(r.slots ?? []) });
@@ -268,11 +331,13 @@ export async function webAct(bot: Bot, raw: unknown, by: Member, rid: string, li
 
 /** What an action did, for runtime.changes. */
 function changeOf(act: Exclude<GymAction, { a: 'check' }>): Omit<StoredChange, 't' | 'by'> {
+  if (act.a === 'gym') return { a: 'gym', d: act.d, g: act.gym };
   if (act.a === 'interval') return { a: 'interval', d: null, m: act.m };
   if (act.a === 'pause' || act.a === 'resume') return { a: act.a, d: null };
-  if (act.a === 'range') return { a: 'range', d: act.d, s: act.s, e: act.e };
-  if (act.a === 'from') return { a: 'from', d: act.d, at: act.at };
-  return { a: act.a, d: act.d };
+  const g = act.gym === undefined ? {} : { g: act.gym };
+  if (act.a === 'range') return { a: 'range', d: act.d, s: act.s, e: act.e, ...g };
+  if (act.a === 'from') return { a: 'from', d: act.d, at: act.at, ...g };
+  return { a: act.a, d: act.d, ...g };
 }
 
 /** The changes as kept (newest first): only the latest per day, the interval and stop/restart (a day set, reset and
@@ -280,21 +345,32 @@ function changeOf(act: Exclude<GymAction, { a: 'check' }>): Omit<StoredChange, '
 function latestChanges(changes: readonly StoredChange[]): StoredChange[] {
   const seen = new Set<string>();
   return changes.filter((c) => {
-    const key = c.d ?? (c.a === 'interval' ? 'interval' : 'run');
+    // (an old page's away period, set or cleared, its own: never one with stop/restart)
+    const key = c.d ?? (c.a === 'pause' || c.a === 'resume' ? 'run' : c.a);
     return !seen.has(key) && !!seen.add(key);
   }).slice(0, CHANGES_KEPT);
 }
 
-/** Slots for the app (🔎's, /gym/config's): a row per time, every program open then. */
+/** An away lesson's kind as the app's programs (the contract's OpenSlot). */
+const PROGRAMS_OF = { weight: ['training'], pilates: ['pilates'], both: ['training', 'pilates'], other: [] } as const;
+
+/** Slots for the app (🔎's, /gym/config's): a row per time, every program open then (an away gym's lesson its own
+ *  row: its gym and kind). */
 function openSlots(slots: Slot[]): OpenSlot[] {
-  const byStart = new Map<number, OpenSlot>();
+  const byStart = new Map<string, OpenSlot>();
   for (const s of [...slots].sort((x, y) => x.start - y.start)) {
-    const row = byStart.get(s.start) ?? { day: localDateAt(s.start), start: clockAt(s.start), end: clockAt(slotEnd(s)), programs: [] };
+    const base = { day: localDateAt(s.start), start: clockAt(s.start), end: clockAt(slotEnd(s)) };
+    if (s.gym) {
+      byStart.set(`${s.gym}@${s.start}`, { ...base, programs: [...PROGRAMS_OF[s.kind]], gym: s.gym, kind: s.kind });
+      continue;
+    }
+    const row = byStart.get(String(s.start)) ?? { ...base, programs: [] };
     if (!row.programs.includes(s.program.key)) row.programs.push(s.program.key);
-    byStart.set(s.start, row);
+    byStart.set(String(s.start), row);
   }
   return [...byStart.values()];
 }
+
 
 /** A day's saved setting (or the check settings), in English for the log. */
 export function loggedSetting(bot: Bot, day?: Day): string {
@@ -306,6 +382,7 @@ export function loggedSetting(bot: Bot, day?: Day): string {
   if (checkFrom !== undefined) text += `, from ${localDateAt(checkFrom).slice(5)} ${clockAt(checkFrom)}`;
   const announced = store.notified().filter((t) => localDateAt(t) === day).length;
   if (announced) text += `, ${announced} announced`;
+  if (store.gymOn(day) !== HOME_GYM) text += `, at ${store.gymOn(day)}`;
   return text;
 }
 
@@ -325,7 +402,6 @@ export async function status(bot: Bot, now = Date.now()): Promise<string[]> {
 /** The calendar's rows: today and the next DAYS_SHOWN - 1 days. */
 function rowsOf(store: Store, now: number): DayRow[] {
   const today = localDateAt(now);
-  const announced = store.notified();
   return Array.from({ length: DAYS_SHOWN }, (_, i) => {
     const day = addDays(today, i);
     const saved = store.rule(day);
@@ -338,9 +414,10 @@ function rowsOf(store: Store, now: number): DayRow[] {
       usual: saved === undefined && Array.isArray(usual),
       weekend: isWeekend(day),
       from: store.checkFrom(day) ?? null,
-      announced: announced.filter((t) => localDateAt(t) === day).map(clockAt),
+      announced: store.notifiedOn(day).map((t) => clockAt(t)),
       resettable: store.hasAnything(day),
-      base: baseOf(store, day)
+      base: baseOf(store, day),
+      gym: store.gymOn(day)
     };
   });
 }
@@ -350,6 +427,9 @@ function rowsOf(store: Store, now: number): DayRow[] {
  *  cooldown, the app's changes and the last check's open slots (the contract's GymConfig). */
 export async function config(bot: Bot): Promise<GymConfig> {
   const now = Date.now();
+  // (what has passed gone at once, as at a check: a paused bot runs none; a day's gym, rule and ⏳, so the calendar never
+  // shows a ⏳ the editor has dropped, nor a base the next check moves)
+  bot.store.purge(now);
   const [view, nextCheck] = await statusViewOf(bot, now);
   const { paused, intervalMinutes: intervalMin } = bot.store;
   const ready = bot.lastManualCheck === null ? null : bot.lastManualCheck + CHECK_COOLDOWN_MS;
@@ -361,6 +441,8 @@ export async function config(bot: Bot): Promise<GymConfig> {
     v: 1, now, ...view, text: messages.statusLines(view).join('\n'), paused, intervalMin, lastCheck: bot.lastCheck, nextCheck,
     rows: rowsOf(bot.store, now), defaultDays: defaultDays(localDateAt(now)).length, intervals: INTERVALS,
     checkReadyAt: ready !== null && ready > now ? ready : null, checking: bot.checking, changes,
-    open: openSlots(bot.open.filter((s) => s.start > now)), openAt: bot.openAt
+    // (a slot whose day has since moved to another gym isn't its day's)
+    open: openSlots(bot.open.filter((s) => s.start > now && (s.gym ?? HOME_GYM) === bot.store.gymOn(localDateAt(s.start)))), openAt: bot.openAt,
+    away: null, awayBase: awayBaseOf(bot.store)
   };
 }

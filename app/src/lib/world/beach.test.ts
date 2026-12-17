@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BEACH, BEACH_GAP, BOTTLE_STAY, DIGS_A_DAY, DIG_SPOTS, FOSSILS, FOSSIL_SETS, FRAGMENTS, MAX_SHELLS, NOTES, SHELLS, bottleAt, digSpots,
+  BEACH, BEACH_GAP, BOTTLE_STAY, DIGS_A_DAY, FOSSILS, FOSSIL_SETS, FRAGMENTS, MAX_SHELLS, NOTES, SHELLS, bottleAt, digSpots,
   fragmentsOn, shellOdds, shellsAt, zodiacOf
 } from './beach.ts';
 import { addDays } from '#lib/time/dates.ts';
-import jaMain from '#lib/i18n/ja.json';
-import enMain from '#lib/i18n/en.json';
+import { DIG_SPOTS } from './world.ts';
+import jaMainCore from '#lib/i18n/ja.json';
+import jaMainIsland from '#lib/i18n/island.ja.json';
+const jaMain = { ...jaMainCore, ...jaMainIsland };
+import enMainCore from '#lib/i18n/en.json';
+import enMainIsland from '#lib/i18n/island.en.json';
+const enMain = { ...enMainCore, ...enMainIsland };
 import jaNames from '#lib/i18n/catch.ja.json';
 import enNames from '#lib/i18n/catch.en.json';
 

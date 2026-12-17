@@ -13,10 +13,9 @@
 //   - OVERRIDE: what the geometry can't tell, by eye.
 // room-models.ts runs it at its end (every piece it converted, and our own); alone, it finds them again from the
 // models as they are (loose or packed): every floor piece, or --only=f1234,f5678.
-//   npm run room-pass [-- --only=f13543,f90002]
+//   npm run room:pass [-- --only=f13543,f90002]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { modelOf, trianglesOf } from './room-own.ts';
 
 type V3 = readonly [number, number, number];
@@ -147,7 +146,7 @@ function writeTable(f: string, json: Record<string, unknown>): void {
   writeFileSync(f, `{\n${Object.entries(json).map(([k, v]) => block(k, v)).join(',\n')}\n}\n`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',').filter(Boolean);
   const found = await roomPass(only?.length ? only : undefined);
   console.log(`a way through: ${found.length} pieces\n${found.join(' ')}`);

@@ -11,7 +11,6 @@
   // bottom edge. Read back data-horizon (on .if-scene: the camera's horizon, px down it) to place overlays in the sky.
   // Life (islandLife.svelte.ts): the motion bus (emit('highfive-sent') etc.), reactions to the `view` diff (partner
   // data, fruit stages, a received high-five), naps, the balloon; idle life runs while not `paused`.
-  import { ISLAND_SLOP, TAP_MS } from '#lib/touch.ts';
   import Lazy from '#lib/components/ui/Lazy.svelte';
   import { lazyComponent } from '#lib/ui-state/lazyComponent.svelte.ts';
   import { islandDay, relayOffset } from './ambientClock.ts';
@@ -19,7 +18,8 @@
   import { showAt } from '#lib/world/fireworks.ts';
   import { hook, hookFlag, hooksOn } from '#lib/world/devHooks.ts';
   import type { PersonId, WeekView, Who } from '#lib/types.ts';
-  import { actorOf, castMe, guestPhone, islandActors, keepSeen, setCast, setPresence, setPresenceClock, whoOf, type VillagerActor } from '#lib/ui-state/cast.ts';
+  import { villagerOf } from '#lib/ui-state/viewer.ts';
+  import { actorOf, castMe, guestPhone, keepSeen, setCast, setPresence, setPresenceClock, whoOf, type VillagerActor } from '#lib/ui-state/cast.ts';
   import Villager from '../characters/Villager.svelte';
   import Avatar from '../characters/Avatar.svelte';
   import { t } from '#lib/i18n/index.ts';
@@ -32,7 +32,7 @@
   import { useFlowers } from './flowers.svelte.ts';
   import Particles from './Particles.svelte';
   import { raining, weather } from './weatherNow.svelte.ts';
-  import { WET } from '#lib/world/weather.ts';
+  import { isSnow } from '#lib/world/weather.ts';
   import type SceneTaps from './SceneTaps.svelte';
   import type Talk from './Talk.svelte';
   import type Says from './Says.svelte';
@@ -41,7 +41,6 @@
   import { layoutPlots } from '#lib/layout/field.ts';
   import CatchStack from './CatchStack.svelte';
   import { SAY_TAG, boxSpeaker, rememberSay, sayGate, type SaySpeaker } from '#lib/world/say.ts';
-  import { HIGHFIVE_LIVE_MS, heardHighFive } from '#lib/world/highFives.ts';
   import { useTreeShakes } from './treeShakes.svelte.ts';
   import { useBalloon } from './balloon.svelte.ts';
   import PartnerNews from './PartnerNews.svelte';
@@ -49,7 +48,6 @@
   import { FIREWORKS_FROM, archOn, weddingDay } from '#lib/world/wedding.ts';
   import { eventAt } from '#lib/world/events.ts';
   import { scenePreview } from '#lib/ui-state/preview.svelte.ts';
-  import { beachedAt } from '#lib/world/visitors.ts';
   import { goalTree, shakeTap, treeById, type ShakeTree } from './treeShake.ts';
   import { Faces } from './faces.svelte.ts';
   import { RING_FRUITS } from '#lib/config/rules.ts';
@@ -57,62 +55,51 @@
   import { lookOf as wornOf } from '#lib/store/look.ts';
   import type { Look as Worn } from '#lib/contract/look.ts';
   import { IslandLife } from './islandLife.svelte.ts';
-  import { VILLAGER, charInView, eventsAt, wildFlower, type Tod } from './scene.ts';
+  import { VILLAGER, charInView, eventsAt, wildFlower, type Tod } from '#lib/world/scene.ts';
   import type { At } from '../world3d/engine.ts';
-  import { CAMS, CENTRE_STAGE, FLOWERS, GOAL_TREES, HOMES, flowerById, freshWhere, seatAt, surfaceAt, worldGen, BUILDINGS, LAWN_SPOTS, type BuildingId } from '#lib/world/world.ts';
-  import { guestSpot, doorAt, outOf, partnerOnline } from '#lib/world/buildings.ts';
+  import { ARCH, CENTRE_STAGE, DECOR_SLOTS, FLOWERS, GOAL_TREES, HOMES, SCENERY, flowerById, seatAt, surfaceAt, worldGen } from '#lib/world/world.ts';
+  import { guestSpot, partnerOnline } from '#lib/world/buildings.ts';
   import { site } from './site.svelte.ts';
   import { nextChance } from '#lib/ui-state/retry.ts';
-  import { kkSpot } from './kkSlider.ts';
-  import { digSpots, spotsOn } from '#lib/world/beach.ts';
-  import * as W from '#lib/world/world.ts';
-  import { provideDoor } from '#lib/ui-state/doorTransition.ts';
-  import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { stepCue } from './tapWalk.ts';
   import { buildingAt, walkNav } from '#lib/world/nav.ts';
   import { clear as walkClear } from '#lib/layout/nav.ts';
   import { LIVE_URL, liveRelay } from '#lib/sync/live.ts';
   import { createLocalLive } from '#lib/sync/live-local.ts';
   import { testRelay } from '../rooms/roomRelay.ts';
-  import { sendDecor, sendDecors, sendIslandDay } from '#lib/store/actions.ts';
+  import { sendDecors, sendIslandDay } from '#lib/store/actions.ts';
   import { world as shared } from '#lib/store/world.svelte.ts';
-  import { decor } from '#lib/store/decor.svelte.ts';
   import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
   import type { TentEntry } from '#lib/contract/tent.ts';
-  import { decorLayout } from '#lib/contract/decor.ts';
   import { useDecor } from './decor.svelte.ts';
   import { useScenery } from './scenery.svelte.ts';
   import { World, dropLive, horizonGuess, provideWorld } from './camera.svelte.ts';
   import { hybridFor, hybridsOf } from '#lib/world/care.ts';
-  import { actors, addFx, applyStep, busy, eventsQuiet, inMotion, react, livePos, onMove, onStep, place, setEmote, setHome, setMotion, wake } from '../motion/director.svelte.ts';
+  import { actors, applyStep, busy, inMotion, livePos, onMove, onStep, place, setEmote, setHome } from '../motion/director.svelte.ts';
   import { cue, hearFrom } from '#lib/sound/cues.ts';
-  import { prefetchPlace } from '#lib/sound/sound.svelte.ts';
   import { enterStage } from '#lib/sound/stage.svelte.ts';
-  import { walkGeo, walkable } from '#lib/world/walkGraph.ts';
-  import { weedsAt } from '#lib/world/care.ts';
-  import { mushroomSpots } from '#lib/world/mushrooms.ts';
-  import { giftTreesOn } from './treeGifts.ts';
-  import { landing, perches } from '#lib/world/critterBits.ts';
-  import { attachAvatar, keepPos, partnerRestsAt, partnerTo, presence, freeze, sendTo, setInside, setPartnerRest, sitTo, snapHome, startAt, startFace, stepOut, steered, thaw, turnTo, wander, SNAP_HOME_MS } from './avatar.ts';
+  import { walkGeo } from '#lib/world/walkGraph.ts';
+  import { attachAvatar, keepPos, partnerRestsAt, partnerTo, presence, freeze, sendTo, setInside, setPartnerRest, sitTo, snapHome, startAt, startFace, stepOut, steered, thaw, turnTo, SNAP_HOME_MS } from './avatar.ts';
   import { freeSeat, seatNamed, seatOpen, seatPieceAt, seatSpots, sitTimeOf, yieldsSeat, type SeatSpot } from './sitting.ts';
   import { useOf } from '../villager3d/seats3d.ts';
   import { useLoopClock } from '../villager3d/loopClock.ts';
+  import { quiet } from '#lib/quiet.ts';
   import type { GymUse } from '../villager3d/poses.ts';
   import { where } from '#lib/store/where.svelte.ts';
   import { JOIN_SAY_MS, RUN_RING_U_S, linkVillagers, playPartner, playWake } from './villagerSync.ts';
-  import { canonical, hash, type DayEvent } from '#lib/sync/world-day.ts';
+  import type { DayEvent } from '#lib/sync/world-day.ts';
   import type { SceneHit } from './sceneTaps.ts';
   import { clearAt, guardsU, stageGeo } from './placement.ts';
   import { things3 } from '../world3d/things3.ts';
+  import { useDoorWalk } from './doorWalk.svelte.ts';
+  import { useWetEase } from './wetEase.svelte.ts';
+  import { createHighFive } from './highFive.ts';
+  import { worldHooks } from './worldHooks.ts';
   import { onMount, untrack } from 'svelte';
   import type { ActorId } from '../motion/reactions.ts';
   import { dayKey, jst, minuteNow } from '#lib/time/clock.ts';
   import { emptySpots, piecesOn, swapsOn } from '#lib/world/fixedDecor.ts';
-  import { islandSeed } from '#lib/world/devHooks.ts';
-  import { ARCH, DECOR_SLOTS, SCENERY } from '#lib/world/world.ts';
-  import { echo3d } from './echo3d.ts';
-  import { fx3d } from '#lib/world/fx3d.ts';
+  import { SNOW_RING, SNOW_RING_PARTNER, echo3d, fx3d } from './to3d.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
 
   interface Props {
@@ -156,8 +143,10 @@
   const sideOf = (pid: Who): 'left' | 'right' => (pid === 'A' ? 'left' : 'right');
   /** Who each villager actor draws: its person, name and look, today's ベル (null: the guest's, which has none). */
   type Look = { person: Who; villagerName: string; villager: string | null; bells: number | null; worn: Worn };
-  const lookOf = (w: Who): Look => (w === 'G' ? { person: 'G', villagerName: view.guest.villagerName, villager: view.guest.villager, bells: null, worn: wornOf('G') }
-    : { person: w, villagerName: view.people[w].villagerName, villager: view.people[w].villager, bells: view.people[w].today.bells, worn: wornOf(w) });
+  const lookOf = (w: Who): Look => {
+    const { villagerName, villager } = villagerOf(view, w);
+    return { person: w, villagerName, villager, bells: w === 'G' ? null : view.people[w].today.bells, worn: wornOf(w) };
+  };
   const homeOf = (w: Who): readonly [number, number] => (w === 'G' ? guestSpot() : HOMES[w]);
   const VILLAGERS = ['mine', 'partner', 'third'] as const;
   const sides = $derived.by(() => {
@@ -296,32 +285,10 @@
     showSay('mine', text);
     sayOut.say(text);
   }
-  const sayOut = sayGate((text) => void (relay ?? demoRelay)?.send({ kind: 'say', text }));
+  const sayOut = sayGate((text) => void wire?.send({ kind: 'say', text }));
   $effect(() => () => sayOut.stop());
   /** The scenery taps (a tap on my villager may send a flea hopping off it). */
   let sceneTaps = $state<ReturnType<typeof SceneTaps>>();
-  // A tap on the partner is a high-five (NH's reaction, no card), in place (only a tap on empty ground walks): both
-  // woken if asleep, the partner stops where it is, a sparkle flies from mine to them, and it's sent: the two turn to
-  // each other and hop with the sparkles (R4), hearts on them as it lands. It goes over the relay (`highfive`, at the
-  // tap's relay time): the partner's phone plays the same moment from the same start (their villager, theirs to move,
-  // stops there and is told again), or, closed, hears it when it opens (the room holds the last one). One at a time: a
-  // tap while one is under way does nothing more, and the partner's own landing meanwhile plays no second one.
-  // With three (the guest: docs/design.md "The guest") a tap on any other villager high-fives its person (`to`), one at
-  // a time per pair.
-  const fiving = new Set<VillagerActor>();
-  const FIVE_MS = 2400;
-  /** The two hop face to face with sparkles: R4 for the partner (both actors), by hand for the third. */
-  function fiveHop(id: VillagerActor) {
-    if (id === 'partner') return void react('R4');
-    const [mx] = livePos('mine'), [tx] = livePos(id);
-    for (const a of ['mine', id] as const) {
-      actors[a].face = (a === 'mine' ? tx : mx) < livePos(a)[0] ? 'l' : 'r';
-      setMotion(a, 'hop');
-      setEmote(a, 'mark-sparkle');
-      addFx(a, 'sparkles');
-    }
-    cue('emote-joy');
-  }
   /** A tap on a villager (its button, or the canvas router's: things3 onVillager): mine squishes (now and then a flea
    *  hops off it), another's is a high five. */
   function vilTap(id: VillagerActor) {
@@ -334,63 +301,6 @@
     r.onVillager = (id) => (VILLAGERS as readonly string[]).includes(id) && vilTap(id as VillagerActor);
     return () => void (r.onVillager = undefined);
   });
-  function highFiveTap(id: VillagerActor = 'partner') {
-    if (covered || fiving.has(id) || inTent(id)) return;
-    fiving.add(id);
-    cue('villager-tap');
-    for (const a of ['mine', id] as const) if (actors[a].asleep) wake(a);
-    const [px, pz] = livePos(id);
-    if (actors[id].walking) place(id, px, pz);
-    turnTo(px);
-    actors[id].busyUntil = Math.max(actors[id].busyUntil, Date.now() + FIVE_MS);
-    zapStart('mine', 0, id);
-    life.later(() => addFx(id, 'hearts'), ZAP_MS);
-    const to = whoOf(id);
-    (relay ?? demoRelay)?.send({ kind: 'highfive', at: Math.round(relayNow()), to });
-    onhighfive?.(to);
-    if (id !== 'partner') fiveHop(id); // (the partner's: the page's R4)
-    life.later(() => fiving.delete(id), FIVE_MS);
-  }
-  /** The partner's high-five (the relay's): heard once (a resend or the room's held copy is no news), the banner; just
-   *  tapped, the same moment as on their phone, from where it is by now: mine stops (and says so) and turns to them,
-   *  their sparkle flies to mine, both hop, hearts on mine. Older (held while this phone was closed), or covered: the
-   *  banner and my villager's hearts (R5) once the island shows. */
-  function partnerHighFive(at: number, from: Who = whoOf('partner')) {
-    if (!heardHighFive(castMe(), at, undefined, from)) return;
-    onhighfivegot?.(from);
-    const id = actorOf(from);
-    if (id === 'mine') return;
-    const ago = Math.max(0, relayNow() - at);
-    if (fiving.has(id)) return; // one at a time: both tapped at once, mine is the one playing
-    if (ago > HIGHFIVE_LIVE_MS || covered || life.hidden) return void life.later(() => react('R5'), 700);
-    fiving.add(id);
-    for (const a of ['mine', id] as const) if (actors[a].asleep) wake(a, { remote: true });
-    const [mx, mz] = livePos('mine');
-    if (actors.mine.walking) place('mine', mx, mz);
-    turnTo(livePos(id)[0]);
-    actors.mine.busyUntil = Math.max(actors.mine.busyUntil, Date.now() + FIVE_MS);
-    zapStart(id, ago, 'mine');
-    fiveHop(id);
-    life.later(() => addFx('mine', 'hearts'), Math.max(0, ZAP_MS - ago));
-    life.later(() => fiving.delete(id), Math.max(400, FIVE_MS - ago));
-  }
-  /** The high-five's sparkle, flying from one villager's hands to the other's in an arc (ZAP_MS); `ago`: started that
-   *  long ago (the partner's tap, heard a moment later). The 3D island draws it (effects.ts' `zap`: its star in code,
-   *  unlit, warmed with the island, following zapPos every frame; the e2e's fxLog). */
-  const ZAP_MS = 520;
-  function zapStart(from: VillagerActor, ago = 0, to: VillagerActor = from === 'mine' ? 'partner' : 'mine') {
-    const left = ZAP_MS - ago;
-    if (left <= 60) return;
-    const t0 = performance.now() - ago, stop = world.moveStart('zap');
-    const [x, z, h] = zapPos(t0, from, to);
-    fx3d('zap', x, z, h, { ms: left, follow: () => zapPos(t0, from, to) });
-    life.later(stop, left + 60);
-  }
-  function zapPos(t0: number, from: VillagerActor, to: VillagerActor): readonly [number, number, number] {
-    const k = Math.min(1, (performance.now() - t0) / ZAP_MS);
-    const [ax, az] = livePos(from), [bx, bz] = livePos(to);
-    return [ax + (bx - ax) * k, az + (bz - az) * k, VILLAGER.h * (0.55 + Math.sin(Math.PI * k) * 0.35)];
-  }
   // Island care: a flower watered yesterday can show a hybrid colour today (care.ts; `?hybrid` in the demo shows one).
   const today = $derived(dayKey(clock));
   // Birthdays (birthday.ts): ours from the people config (both villagers wear NH's birthday hat, the cake, the
@@ -422,6 +332,8 @@
   // The world: its camera (the 3D island's, fitted to the viewport) and overlay anchor, shared with every part of the island
   // (camera.svelte.ts).
   const world = new World();
+  // the high-fives: mine on a tap on another's villager, theirs from the relay (highFive.ts)
+  const { highFiveTap, partnerHighFive } = createHighFive({ world, covered: () => covered, inTent, life, wire: () => wire, relayNow: () => relayNow(), sent: (to) => onhighfive?.(to), got: (from) => onhighfivegot?.(from) });
   provideWorld(world);
   useFlowers(world, { season: () => season, hybrid: () => hybrid });
   useDecor(world, { sit: (id) => sitOn(id), say: (text) => showSay('mine', text) });
@@ -546,8 +458,12 @@
   }
 
   // ---- tap-to-walk (spec §4): a tap on the ground sends my villager there; a cream ring marks the spot ----
-  /** The cream ring where a tap sent a villager (`partner`: theirs, from their phone): the 3D island's (fx3d.ts). */
-  const ring = (x: number, z: number, partner = false) => void fx3d('ring', x, z, 0, { v: partner ? '#ddefff' : undefined });
+  /** The cream ring where a tap sent a villager (`partner`: theirs, from their phone, pale blue; both snow's blue on snowy
+   *  ground): the 3D island's (to3d.svelte.ts fx3d). */
+  const ring = (x: number, z: number, partner = false) => {
+    const snow = season === 'winter' && surfaceAt(x, z) === 'grass';
+    fx3d('ring', x, z, 0, { v: snow ? (partner ? SNOW_RING_PARTNER : SNOW_RING) : partner ? '#ddefff' : undefined });
+  };
   /** SceneTaps' last step: the tap landed on the ground at (x, z) and nothing else took it. A tap at a building's foot
    *  knocks at its door (walk there, then its line). */
   function walkThere(x: number, z: number, hit: SceneHit): boolean {
@@ -672,7 +588,18 @@
       else requestAnimationFrame(() => world.invalidate());
     });
     ro.observe(scroller);
-    const hooks = testHooks() ? expose() : null;
+    // the e2e's hooks on the island (worldHooks.ts)
+    const hooks = testHooks()
+      ? worldHooks({
+          world, opening: () => life.opening, goTo, limits: () => island3d?.limits() ?? null, today: () => today, clock: () => clock,
+          seated: (id) => seated[id], inTent, heard: () => heardAt, relay: () => wire,
+          actor: (id) => ({
+            act: actors[id].motion, walking: actors[id].walking, inside: inTent(id), hat: !!hatOf(id, sides[id].person), stung: faces.stung[id] ? 'true' : null,
+            swollen: faces.swollen[id], tricked: id === 'mine' && faces.tricked, seat: seated[id], gym: gymUse[id], who: sides[id].person.person, fx: actors[id].fx.map((f) => f.kind)
+          })
+        })
+      : null;
+    if (hooks) window.__world = hooks.hooks;
     // the island's music stage (K.K., the island's cut-ins: sound/stage.svelte.ts) is heard here
     const leaveStage = enterStage('isl');
     // another player's sounds by where they are on this camera (sound/cues.ts)
@@ -681,8 +608,8 @@
       leaveStage();
       offEar();
       // (the hooks hold this island: its DOM and its renderer, through a room's visit)
-      if (hooks && window.__world === hooks) delete window.__world;
-      if (hooks) things3(world).probes.delete('actors');
+      if (hooks && window.__world === hooks.hooks) delete window.__world;
+      hooks?.drop();
       offMove();
       ro.disconnect();
       clearTimeout(settle);
@@ -691,98 +618,6 @@
       dropLive(world);
     };
   });
-  /** The e2e's hooks on the island (window.__world), and the villagers as shown (things3 probe 'actors': Island3D's
-   *  __world3d.actor, probe.ts Actor less `v3`). */
-  function expose() {
-    things3(world).probes.set('actors', () => Object.fromEntries(VILLAGERS.map((id) => [id, {
-      act: actors[id].motion, walking: actors[id].walking, inside: inTent(id), hat: !!hatOf(id, sides[id].person), stung: faces.stung[id] ? 'true' : null,
-      swollen: faces.swollen[id], tricked: id === 'mine' && faces.tricked, seat: seated[id], gym: gymUse[id], who: sides[id].person.person, fx: actors[id].fx.map((f) => f.kind)
-    }])));
-    return (window.__world = {
-      cam: () => world.view.camZ, idle: () => world.idle(), perf: world.perf,
-      /** The opening beats are over: none to come, no event playing or queued (idle life may still wander). */
-      quiet: () => !life.opening && eventsQuiet(),
-      /** The partner sets off on a one-stop outing now (false: it can't yet: the opening beats, someone else out, the
-       *  island's targets not placed). The e2e's, after it has read where the partner stands. */
-      wander: () => wander('partner', 1),
-      /** Put the camera at z at once (e2e). */
-      go: (z: number) => goTo(z),
-      at: (x: number, z: number) => world.clientAt(x, z),
-      /** Put my villager (or another actor: a visitor) at a world point (e2e: the depth order, a speaker moving). */
-      put: (x: number, z: number, id: Parameters<typeof place>[0] = 'mine') => (place(id, x, z), world.kick()),
-      /** An actor's feet now (e2e). */
-      feet: (id: Parameters<typeof livePos>[0]) => livePos(id),
-      /** My villager's feet now (e2e: tap-to-walk). */
-      mine: () => livePos('mine'),
-      /** The partner's villager's feet now (e2e: the shared world). */
-      partner: () => livePos('partner'),
-      /** The seat a villager is on (its spot's name: world.ts SEATS), or null (e2e: sitting). */
-      seated: (id: VillagerActor) => seated[id],
-      /** Anyone's villager's feet now (A, B or G), null when it's in the tent (e2e: the guest). */
-      who: (w: Who) => (!inTent(actorOf(w)) ? livePos(actorOf(w)) : null),
-      /** The camera's two ends for this screen (まえ, おく: the 3D island's; world.ts CAMS before it's up). */
-      stops: () => (world.three && island3d ? [island3d.limits().min, island3d.limits().max] : [CAMS.mae, CAMS.oku]),
-      /** The island on its layout (site.svelte.ts): whether it reads it, and where its doors, homes and centre stage are
-       *  (e2e: the long island). */
-      site: () => ({ on: site.on, doors: Object.fromEntries(BUILDINGS.map((b) => [b.id, doorAt(b.id)])), homes: HOMES, stage: CENTRE_STAGE, named: walkNav().named, grass: LAWN_SPOTS }),
-      /** Where a villager (mine, or `who`'s) steps out of a building's door (buildings.ts outOf). */
-      exit: (id: BuildingId, who: Who = castMe()) => outOf(id, who),
-      /** What the ground is at a world point and the water a cast there lands in (world.ts: the layout's when on). */
-      ground: (x: number, z: number) => ({ surface: surfaceAt(x, z), fresh: freshWhere(x, z) }),
-      /** world.ts's places as the island has them now (the layout's when on): the e2e's, never world.ts's imported. */
-      geo: () => ({
-        CAMS: W.CAMS, SHORE_Z: W.SHORE_Z, POND: W.POND, CENTRE_STAGE: W.CENTRE_STAGE, ARCH: W.ARCH, CAKE: W.CAKE, HOMES: W.HOMES, SEATS: W.SEATS,
-        BUILDINGS: W.BUILDINGS, FLOWERS: W.FLOWERS, SCENERY: W.SCENERY, DECOR_SLOTS: W.DECOR_SLOTS, CLIFF: W.CLIFF, RIVER: W.RIVER, RIVER_BEND: W.RIVER_BEND, PONDS: W.PONDS,
-        GIFT_TREES: giftTreesOn(today, islandSeed()), BEACHED: beachedAt(site.layout, today, islandSeed())
-      }),
-      /** Whether (x, z) is open ground a tap there walks to (e2e: a spot for a tap-walk): walkable, `away` u from
-       *  today's weeds, dig spots and mushrooms, 30 from the scenery's and the decor's tap areas, 32 from a flower (a thumb-sized tap area far up the screen),
-       *  a thumb (20 u) off a building's footprint (a tap at its foot knocks at its door, and its model's eaves reach past it: a wide one's edge
-       *  is far from its middle), and out of a finger's slack of any water (critterBits.ts landing: a tap there casts). */
-      free: (x: number, z: number, away = 45) => {
-        const ms = (jst(clock).hour * 60 + jst(clock).minute) * 60_000, seed = islandSeed();
-        const near = (ps: readonly (readonly [number, number])[], d: number) => ps.some(([px, pz]) => Math.hypot(px - x, pz - z) < d);
-        return walkable(walkGeo(), x, z) && !landing(x, z) && !([[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]] as const).some(([dx, dz]) => buildingAt(x + dx, z + dz)) && !near([...weedsAt(today, ms, seed).map((w) => [w.x, w.y] as const), ...digSpots(today, new Set(), seed).map((d) => [d.x, d.y] as const), ...mushroomSpots()], away)
-          && !near([...W.SCENERY, ...W.DECOR_SLOTS].map((t) => [t.x, t.z] as const), 30) && !near([W.ROCK, W.TAPE_DECK, ...W.BUILDINGS.map((b) => [b.x, b.z + b.depth / 2] as const)], 40)
-          && !near(((s) => (s ? [[s.x, s.z] as const] : []))(site.layout && kkSpot(site.layout)), 40)
-          && !near(W.FLOWERS.map((f) => [f.x, f.z] as const), 32);
-      },
-      /** The trunks a bug perches on (critterBits.ts perches: the island's trees as they stand) and the ground's height
-       *  at a point (the layout's): the e2e's bug on its bark. */
-      perches: (palm: boolean) => perches(palm),
-      height: async (x: number, z: number) => (await import('#lib/layout/height.ts')).heightAt(site.layout ?? islandLayout.current, x, z),
-      /** Today's weed and dig spots (beach.ts spotsOn: the layout's open grass when on). */
-      spots: () => spotsOn(today, islandSeed()),
-      /** The island as both phones must have it (e2e: the two-phone checks): the shared day's canonical hash, and each
-       *  person's villager (where it stands, rounded, and whether it dozes). */
-      state: () => ({
-        day: hash(canonical(shared.day)),
-        decor: hash(decorCanon()),
-        villagers: Object.fromEntries(VILLAGERS.map((id) => {
-          const [x, z] = livePos(id);
-          return [whoOf(id), { x: Math.round(x), z: Math.round(z), asleep: actors[id].asleep, walking: actors[id].walking, life: islandActors().includes(id) }];
-        }))
-      }),
-      ...(hooksOn() ? {
-        /** A change of mine straight into the shared world (e2e: the two-phone harness), and when each of the
-         *  partner's arrived here (Date.now(), by kind and id), and the socket's counters. */
-        share: (i: Parameters<typeof shared.share>[0]) => shared.share(i).fresh,
-        heard: () => heardAt,
-        /** The shared day's canonical form (what `state().day` hashes). */
-        canon: () => canonical(shared.day),
-        /** A decoration set (placed or moved) or removed straight into the layout, and the layout's canonical form. */
-        decorSet: (p: Parameters<typeof decor.set>[0]) => decor.set(p),
-        decorRemove: (id: string) => decor.remove(id),
-        decorCanon: () => decorCanon(),
-        /** Layout ops of mine straight into the layout (its stamp first: `layoutStamp()`), and the merged ops. */
-        layoutApply: (ops: Parameters<typeof islandLayout.apply>[0]) => islandLayout.apply(ops).length,
-        layoutStamp: () => islandLayout.stamp(),
-        metrics: () => (relay ?? demoRelay)?.metrics?.() ?? null,
-        status: () => (relay ?? demoRelay)?.status() ?? null
-      } : {})
-    });
-  }
-
   onMount(() => {
     const off = attachAvatar({ geo: () => (presence.visitor ? geoVisited() : geo()), clear: standsClear, where: feet, enabled: () => !covered && !life.hidden, hush: () => talk?.hush() });
     let hiddenAt = 0;
@@ -817,13 +652,12 @@
   // A shaken tree: it shakes where it stands, my villager turning to it (avatar.ts), and what falls falls (treeShakes.svelte.ts:
   // every tree on the island, its drop by its kind; the goal trees' canopies count their own taps, FruitTree).
   /** A tree by id (the same on both phones). */
-  const treeOf = (id: string): ShakeTree | null => treeById(id);
   // (what a shaken tree drops: a branch, now and then a wasp nest)
   // the balloon present while islandLife floats one (balloon.svelte.ts: NH's, flying over the island in 3D)
   $effect(() => {
     if (life.balloon) return untrack(() => useBalloon(world, () => (life.balloon = false)));
   });
-  const shakes = useTreeShakes(world, { onsting: faces.sting, treeOf, rustle: (tr) => rustle(tr, true, true) });
+  const shakes = useTreeShakes(world, { onsting: faces.sting, treeOf: treeById, rustle: (tr) => rustle(tr, true, true) });
   function shakeTree(pid: PersonId, fruitDown = false) {
     shakeAt(goalTree(pid), fruitDown);
   }
@@ -834,7 +668,7 @@
   /** Any other tree (SceneTaps' tap on its art): a tap rustles it; the third quick one is a shake (treeShake.ts). */
   const treeTaps: Record<string, number[]> = {};
   function treeTap(id: string): boolean {
-    const tr = treeOf(id);
+    const tr = treeById(id);
     if (covered || !tr || tr.kind === 'goal') return false;
     const run = shakeTap(treeTaps[id] ?? [], Date.now());
     treeTaps[id] = run.taps;
@@ -861,19 +695,21 @@
   // browser context): the demo talks to a real relay instead
   // svelte-ignore state_referenced_locally
   const demoRelay = week.demo ? (testRelay() ?? createLocalLive(view.viewer)) : null;
+  /** The live room this phone talks to: the relay's, or the demo's stand-in. */
+  const wire = relay ?? demoRelay;
   /** The record's rooms' rows, for the rooms' store once it's in (the homes' sizes). */
   let tentRows: TentEntry[] | null = null, roomRows: ((t: TentEntry[]) => void) | null = null;
   $effect(() => {
     const me = view.viewer;
     untrack(() => {
-      shared.attach(relay ?? demoRelay, me, !!week.demo);
-      decor.attach(relay ?? demoRelay, me, !!week.demo);
-      islandLayout.attach(relay ?? demoRelay, me, !!week.demo);
+      shared.attach(wire, me, !!week.demo);
+      islandLayout.attach(wire, me, !!week.demo);
       // (the homes' rooms' sizes: each home's outside follows its room's, homes.ts exteriorOf; the rooms' store loaded
       // after the island's first load, never in it)
-      void import('#lib/store/tent.svelte.ts').then(({ rooms }) => {
-        for (const r of Object.values(rooms)) r.attach(relay ?? demoRelay, me, !!week.demo);
-        roomRows = (t) => Object.values(rooms).forEach((r) => r.rows(t));
+      void quiet(import('#lib/store/tent.svelte.ts'), 'island.rooms').then((m) => {
+        if (!m) return;
+        for (const r of Object.values(m.rooms)) r.attach(wire, me, !!week.demo);
+        roomRows = (t) => Object.values(m.rooms).forEach((r) => r.rows(t));
         if (tentRows) roomRows(tentRows);
       });
       demoRelay?.start();
@@ -883,11 +719,9 @@
   // the sheet keeps each person's part of the day (held: one row per person and day), and gives the partner's back
   $effect(() => {
     shared.sink = (date, row) => sendIslandDay(date, row);
-    decor.sink = (op) => sendDecor(op);
     islandLayout.sink = (ops) => sendDecors(ops);
     return () => {
       shared.sink = null;
-      decor.sink = null;
       islandLayout.sink = null;
     };
   });
@@ -907,12 +741,9 @@
     fedCurrent = current;
     untrack(() => {
       shared.rows(m.state.islandDays.map((r) => ({ at: r.at, person: r.person, data: r.data })), current);
-      decor.rows(m.state.decor);
       islandLayout.rows(m.state.layout);
       tentRows = m.state.tent;
       roomRows?.(tentRows);
-      // the old もようがえ's decorations, mine, into the layout once (layout/migrate.ts)
-      islandLayout.migrateDecor(decorLayout(m.state.decor));
       // (no automatic move of a new building off a taken spot: the user places the museum and the shop themselves, in
       // the editor)
     });
@@ -928,12 +759,12 @@
   // partner's plays here from the same start at the same time, and while they have the island open their villager is
   // theirs to move (this phone's own life leaves it alone).
   // (on the relay's own clock: a `?date=` preview shifts the island's day, not when a walk set off)
-  const relayNow = () => (relay ?? demoRelay)?.serverNow() ?? Date.now();
+  const relayNow = () => wire?.serverNow() ?? Date.now();
   // who's awake goes by the relay's clock (ui-state/cast.ts: a grace's end, a wake's, the same instant on every phone)
   setPresenceClock(relayNow);
   // (and a piece's use loops on it: the same rep, yoga pose and climb height on both phones)
   useLoopClock(relayNow);
-  $effect(() => () => setPresenceClock(null));
+  $effect(() => () => (setPresenceClock(null), useLoopClock(null)));
   life.syncSleep();
   const link = linkVillagers({
     share: (w) => void shared.share(w), me: castMe, serverNow: relayNow, enabled: () => true, kept: keepPos, clear: (a, b) => walkClear(walkNav(), a, b)
@@ -941,7 +772,7 @@
   // (`?quietafter=<ms>`: how long one gone quiet inside a room stays there; the e2e's)
   if (hook('quietafter')) where.goneMs = Number(hook('quietafter'));
   $effect(() => {
-    const r = relay ?? demoRelay;
+    const r = wire;
     if (!link || !r) return;
     let up = false, soon: ReturnType<typeof setTimeout> | undefined;
     let was: readonly Who[] = [];
@@ -968,6 +799,8 @@
       life.syncSleep();
       // (re)connected: once the day's replay is in, my villager as it is here (the room may hold an older walk of it,
       // from a session that ended elsewhere)
+      // (a drop and a reconnect within JOIN_SAY_MS: the earlier join's timer goes, never a joined() after down())
+      if (st.connected !== up) clearTimeout(soon);
       if (st.connected && !up) soon = setTimeout(() => link.joined(), JOIN_SAY_MS);
       if (!st.connected && up) link.down();
       up = st.connected;
@@ -991,7 +824,7 @@
   });
   // the partner's phrases, live (never replayed: a phone opening later hears none)
   $effect(() => {
-    const r = relay ?? demoRelay;
+    const r = wire;
     if (!r) return;
     return r.on((m) => {
       if (m.who === castMe()) return;
@@ -1005,8 +838,6 @@
   });
   /** When each of the partner's changes arrived here (e2e, the hooks on). */
   const heardAt: Record<string, number> = {};
-  /** The decorations as both phones must have them (e2e: the two-phone harness): each item's id, kind, spot and facing. */
-  const decorCanon = () => JSON.stringify([...decor.items].sort((p, q) => (p.id < q.id ? -1 : 1)).map((p) => [p.id, p.item, p.x, p.z, p.f]));
   /** The partner's walk, played here: the very walk when it came with it (rested at its end when it's over), else (an
    *  older app: only where to) planned here from where their villager stands. */
   function partnerWalk(w: Extract<DayEvent, { kind: 'walk' }>, now: boolean, id: VillagerActor = 'partner') {
@@ -1031,9 +862,6 @@
       const w0 = w === castMe() ? null : shared.day.walks[w];
       if (w0) partnerWalk({ kind: 'walk', ...w0, who: w }, false, actorOf(w));
     }
-    const offDecor = decor.on(({ e }) => {
-      if (hooksOn()) heardAt[`decor:${e.id}`] = Date.now();
-    });
     const offShared = shared.on(({ e, live: now }) => {
       if (hooksOn()) heardAt[`${e.kind}:${'id' in e ? e.id : 'tree' in e ? e.tree : ''}`] = Date.now();
       if (e.kind === 'walk' && e.who !== castMe()) partnerWalk(e, now, actorOf(e.who));
@@ -1041,93 +869,10 @@
       // its minute finds it up for the rest)
       else if (e.kind === 'act' && e.act === 'wake' && playWake(e, castMe(), relayNow())) life.syncSleep();
     });
-    return () => {
-      offShared();
-      offDecor();
-    };
+    return offShared;
   });
-  // The campsite's door (docs/design.md "Buildings", "The tent"): a tap goes into the tent, its own screen (the door's
-  // iris closes on it: ui-state/doorTransition.ts); the camera is kept for the way back out. The one exception to "a
-  // tap on something acts in place" (the user: "we have to walk up to it before we enter it"): my villager walks up to
-  // the door first (the walk goes over the relay like any), unless it's there already; a tap on anything else on the
-  // way (it steers my villager anew) is the end of going in.
-  function building(id: BuildingId) {
-    if (covered || entering || (id !== 'campsite' && !BUILDINGS.some((b) => b.id === id))) return;
-    const door = doorAt(id), at = livePos('mine');
-    const goIn = () => goInto(id);
-    // the room's music fetched on the way (sound/places.ts; the door's black covers what's left)
-    if (id === 'museum' || id === 'shop') prefetchPlace(id === 'shop' ? 'shop' : 'museum-hall');
-    clearTimeout(walkingIn);
-    if (Math.hypot(at[0] - door[0], at[1] - door[1]) <= TENT_NEAR_U) return goIn();
-    const p = sendTo(door[0], door[1]);
-    if (!p) return goIn();
-    const token = (goingIn = {});
-    const check = () => {
-      // another tap since (anywhere but the tent): no going in
-      if (goingIn !== token) return;
-      const [x, z] = livePos('mine');
-      if (actors.mine.walking || inMotion('mine')) return void (walkingIn = setTimeout(check, 80));
-      if (Math.hypot(x - door[0], z - door[1]) <= TENT_NEAR_U) return goIn();
-      // stopped short (something on the island held my villager a moment, a reaction): on up to the door
-      const again = tries++ < 3 && sendTo(door[0], door[1]);
-      if (again) walkingIn = setTimeout(check, Math.min(CHECK_MS, Math.max(80, again.ms - 40)));
-    };
-    let tries = 0;
-    // (looked at often: on the long island a walk up is seconds long, and stopped short it goes on at once)
-    walkingIn = setTimeout(check, Math.min(CHECK_MS, Math.max(0, p.ms - 40)));
-  }
-  /** How often the walk up to a door is looked at (ms). */
-  const CHECK_MS = 400;
-  /** My villager this near the tent's door (u) goes straight in. */
-  const TENT_NEAR_U = 36;
-  let walkingIn: ReturnType<typeof setTimeout> | undefined;
-  /** The walk up to the tent under way (null: none, or a tap elsewhere ended it). */
-  let goingIn: object | null = null;
-  $effect(() => {
-    const el = sceneEl;
-    if (!el) return;
-    // (a TAP anywhere but on a building, by the 3D tap areas: the router's. A drag to watch the walk, a pinch or a
-    // held press goes on in: the camera never follows, so scrolling after my villager is the natural move)
-    let down: { x: number; y: number; t: number; id: number } | null = null;
-    const pressed = (e: PointerEvent) => (down = e.isPrimary ? { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId } : null);
-    const lifted = (e: PointerEvent) => {
-      const d = down;
-      down = null;
-      if (!goingIn || !d || d.id !== e.pointerId) return;
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= ISLAND_SLOP || e.timeStamp - d.t >= TAP_MS) return;
-      const r = things3(world).route?.(e.clientX, e.clientY);
-      if ((typeof r === 'object' && r.under?.kind) !== 'building') goingIn = null;
-    };
-    el.addEventListener('pointerdown', pressed, true);
-    el.addEventListener('pointerup', lifted, true);
-    return () => (el.removeEventListener('pointerdown', pressed, true), el.removeEventListener('pointerup', lifted, true), clearTimeout(walkingIn));
-  });
-  /** Through a home's door: the tent (ウェイ's, the campsite) or うめ's or the guest's home on the layout (its room:
-   *  `/tent?home=B|G`). */
-  function goInto(id: BuildingId) {
-    if (entering) return;
-    turnTo(doorAt(id)[0]);
-    entering = true;
-    doorOn = id;
-    ui.islandZ = world.view.camZ;
-    cue('scene-bench');
-    const q = new URLSearchParams(location.search);
-    q.delete('home');
-    if (id !== 'campsite' && id !== 'museum' && id !== 'shop') q.set('home', id.slice(-1));
-    const qs = q.toString();
-    // the museum and the shop are their own screens (routes/museum, routes/shop); a home's the room's
-    void goto((id === 'museum' ? resolve('/museum') : id === 'shop' ? resolve('/shop') : resolve('/tent')) + (qs ? `?${qs}` : '')).finally(() => (entering = false));
-  }
-  let entering = false;
-  /** The door going in through (the iris closes on it). */
-  let doorOn: BuildingId = 'campsite';
-  // the tent's door for the iris (its body's tap area's middle on screen: Island3D's things3 boxes)
-  onMount(() =>
-    provideDoor(() => {
-      const r = things3(world).boxes.get('building')?.(doorOn);
-      return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height * 0.7 } : null;
-    })
-  );
+  // the doors: my villager walks up and goes in (doorWalk.svelte.ts)
+  const { building } = useDoorWalk({ covered: () => covered, sceneEl: () => sceneEl, world });
   // Fireworks (design.md "Fireworks"): our volley when both of us met all four today; a villager cheers at a burst now
   // and then (awake and not busy with something else); a tap in the sky during a show sends one more (SceneTaps).
   let fireworks = $state<{ tap(px: number, py: number): boolean }>();
@@ -1139,30 +884,8 @@
   }
   /* both villagers asleep: the zzz loops join the idle budget, so particles thin out to one */
   const asleepNow = $derived(actors.mine.asleep && actors.partner.asleep);
-  // A wet day's darkening (docs/decisions.md "Lights in depth": the 3D island's lights, Island3D `wet`). A change of sky
-  // on screen (the real weather's hour turning) eases it over about a minute, in steps of WET_STEP every WET_STEP_MS, as
-  // the grey sky and the rain fade (Weather.svelte); the sky the page opens to is there at once.
-  const WET_STEP = 0.06, WET_STEP_MS = 5000, WET_OPENING_MS = 20_000;
-  const wetTarget = $derived(weather.sky !== 'clear' ? WET[weather.sky] : null);
-  /** The darkening now: the last grey sky's colour and how strong (eased toward wetTarget's). */
-  let wetNow = $state<{ c: string; a: number }>(untrack(() => ({ c: wetTarget?.[0] ?? '#FFFFFF', a: wetTarget?.[1] ?? 0 })));
-  $effect(() => {
-    const to = wetTarget;
-    let t: ReturnType<typeof setTimeout> | undefined;
-    untrack(() => {
-      if (to) wetNow = { c: to[0], a: wetNow.a };
-      const goal = to?.[1] ?? 0;
-      // the page's first seconds: the sky it opens to, at once
-      if (performance.now() < WET_OPENING_MS) return void (wetNow = { c: wetNow.c, a: goal });
-      const step = () => {
-        const d = goal - wetNow.a;
-        wetNow = { c: wetNow.c, a: Math.abs(d) <= WET_STEP ? goal : wetNow.a + Math.sign(d) * WET_STEP };
-        if (wetNow.a !== goal) t = setTimeout(step, WET_STEP_MS);
-      };
-      if (wetNow.a !== goal) step();
-    });
-    return () => clearTimeout(t);
-  });
+  // a wet day's darkening, eased (wetEase.svelte.ts)
+  const wetNow = useWetEase();
   // The scenery that comes only on its days (the weather, the fireworks, an event's decorations): loaded the first time
   // it's due, then kept, so its code stays out of the first load.
   const weatherC = lazyComponent(() => import('./Weather.svelte')), fireworksC = lazyComponent(() => import('./Fireworks.svelte'));
@@ -1175,15 +898,16 @@
   const HalloweenC = $derived(halloweenC.get(nhEvent?.id === 'halloween'));
   const BirthdayC = $derived(birthdayC.get(!!bday.length));
   const WeddingC = $derived(weddingC.get(wedding.arch || wedding.day));
-  // The decorate mode (docs/design.md "Decorating"): its tray and ghost are their own chunk, loaded on the first use.
   // what the 3D island draws today (and scenery.svelte.ts' tap areas: the scenery's seasonal swaps, the fixed decor's pieces)
   const scenery3 = $derived.by(() => {
     void site.rev;
     const sw = swapsOn(today);
     return SCENERY.map((x) => (sw[x.id] ? { ...x, key: sw[x.id].key, h: sw[x.id].h } : x));
   });
-  const pieces3 = $derived((void site.rev, piecesOn(today, jst(clock).hour, islandSeed(), ARCH)));
-  // (the seasonal spots empty today block no walk: the beach chair out of summer, the sandcastle after the tide, the snowboy melted)
+  // (by the hour, a number: the minute's clock would make a new list each minute, every tap area rebuilt at idle)
+  const hour = $derived(jst(clock).hour);
+  const pieces3 = $derived((void site.rev, piecesOn(today, hour, ARCH)));
+  // (the seasonal spots empty today block no walk: the beach chair out of summer, the sandcastle after the tide, the snowboy's spot always)
   $effect(() => site.bare(emptySpots(pieces3)));
   /** The seat whose spot is `name` if it's there today (sitting.ts seatOpen: a decor spot's piece of the day its own),
    *  else null. */
@@ -1215,8 +939,9 @@
     {#if fieldsHere}
       <!-- the farm's picker at the bottom left (docs/farming.md), opened by a plot's tap, while the island has a field -->
       <div class="farm-dock">{#if FarmPickerC && farmUi.picker}<FarmPickerC />{/if}</div>
-      {#if FarmPopC}<FarmPopC />{/if}
     {/if}
+    <!-- (a plot's word, a snowball's) -->
+    {#if FarmPopC}<FarmPopC />{/if}
   {/if}
   <!-- every catch's plate: a stack at the bottom centre, outside the viewport (the newest at the bottom) -->
   <CatchStack scene={sceneEl} />
@@ -1231,7 +956,7 @@
       {#if WeatherC}<WeatherC where="sky" skyH={horizonPx + 6} />{/if}
       {#if up3d && Island3DC && sceneEl}
         <Island3DC bind:this={island3d} {world} scene={sceneEl} {season} {foliage} {month} date={today} {tod} spooky={nhEvent?.id === 'halloween' && nhEvent.night} scenery={scenery3} pieces={pieces3} {hybrid} floating={ev.cherry ? 'petal' : ev.maple ? 'maple' : null}
-          wet={wetNow.a} cast={cast3} enabled={() => !covered && !life.hidden}
+          wet={wetNow().a} cast={cast3} enabled={() => !covered && !life.hidden}
           start={start3} onscroll={onScroll} onhorizon={(px) => (horizonPx = px)} onfail={() => ((failed3 = true), releaseWorker())} onready={() => (measure(), islandIn())} />
       {:else if failed3}
         <!-- no WebGL (never on the users' iPhones): a line instead of the island; the rest of the app works as ever -->
@@ -1275,7 +1000,7 @@
       {#if nhEvent?.id === 'halloween' && HalloweenC}<HalloweenC scene={sceneEl} night={nhEvent.night} />{/if}
       {#if bday.length && BirthdayC}<BirthdayC {view} people={bday} date={today} />{/if}
       {#if (wedding.arch || wedding.day) && WeddingC}<WeddingC arch={wedding.arch} day={wedding.day} date={wedding.date} />{/if}
-      <Particles {season} {foliage} {tod} quiet={asleepNow} festival={ev.cherry || ev.maple} snowing={weather.sky === 'snow'} />
+      <Particles {season} {foliage} {tod} quiet={asleepNow} festival={ev.cherry || ev.maple} snowing={isSnow(weather.sky)} />
     </div>
   </div>
 </div>

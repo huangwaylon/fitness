@@ -1,7 +1,8 @@
 // The record (README "How it works"): one Durable Object holding the settings, the bookings, the runner's last report,
 // the lease, the dispatch, the events and the seen names, each under its own storage key. All of it is read once at
 // start (one storage call) and kept in memory: a status read touches no storage, and each change is one batched put
-// of the keys it changed. The Worker calls it by RPC (index.ts) with bodies already checked; the rules are rules.ts.
+// of the keys it changed (a report's heartbeat one key, BEAT). The Worker calls it by RPC (index.ts) with bodies
+// already checked; the rules are rules.ts.
 import { DurableObject } from 'cloudflare:workers';
 import {
   DEFAULT_SETTINGS, LEASE_SEC, PUSH_HOSTS, PUSH_TEST_EVERY_SEC,
@@ -9,7 +10,7 @@ import {
   type PushEndpointInput, type PushOutcome, type PushReply, type PushSubscribeInput, type RunInput, type RunnerConfig, type RunnerReport,
 } from '../../../app/src/lib/its/contract.ts';
 import { localDateAt } from '../../../app/src/lib/contract/tokyo.ts';
-import { cancelRun, dispatchDue, dispatchRun, flakeSlot, tickDue, unfinishedRun, type Posted } from './dispatch.ts';
+import { cancelRun, dispatchDue, dispatchRun, flakeSlot, tickDue, unfinishedRun, webkitSlot, type Posted } from './dispatch.ts';
 import { errName, GH_NARROW, ghConfigOf, hasGitHub, type Env } from './env.ts';
 import { dropToken, ghAuth, type GhAuth, type TokenStore } from './ghApp.ts';
 import {
@@ -23,7 +24,7 @@ import {
 } from './rules.ts';
 import { pushRequest } from './webpush.ts';
 
-const KEYS = ['settings', 'bookings', 'runner', 'lease', 'dispatch', 'control', 'events', 'seen', 'acks', 'preflight', 'scanned', 'minutes', 'subs', 'pushq', 'pushlog', 'watch', 'restarts', 'gh'] as const satisfies readonly (keyof ItsRecord)[];
+const KEYS = ['settings', 'bookings', 'dispatch', 'control', 'events', 'seen', 'acks', 'preflight', 'subs', 'pushq', 'pushlog', 'watch', 'restarts', 'gh'] as const satisfies readonly (keyof ItsRecord)[];
 
 /** A second 開始 this soon after a dispatch that no report has followed yet sends nothing (one run is on its way; the
  *  dispatch is recorded before GitHub is asked, so a double tap while it's asked is one too), unless a 停止 came after
@@ -37,17 +38,21 @@ const empty = (): ItsRecord => ({
   events: { routine: [], important: [] }, seen: {}, acks: [], preflight: null, scanned: [], minutes: [], subs: [], pushq: [], pushlog: emptyPushLog(), watch: null, restarts: null, gh: {},
 });
 
-/** The day's counts (the relay's 03:00 backup line reads them: GET /its/status?day=1's X-Bot-Day header), under their
- *  own key: today's and the Tokyo day before's. Kept in memory and written with the next save at most every
- *  DAY_SAVE_MS, or at once when the day turns (an instance gone first loses those minutes: a gauge, not a record). */
-const DAY_KEY = 'daycount';
-const DAY_SAVE_MS = 30 * 60_000;
+/** The day's counts (the relay's 03:00 backup line reads them: GET /its/status?day=1's X-Bot-Day header): today's and
+ *  the Tokyo day before's, in the heartbeat's key (BEAT). */
 /** What is counted: runner reports (rep), those with a scan error (runErr), dispatches (disp: 開始's and the
  *  watchdog's) and those GitHub refused (dispFail), watchdog incidents (inc) and alerts (alert), pushes sent (push) and
  *  failed for good (pushFail). */
 type DayKey = 'rep' | 'runErr' | 'disp' | 'dispFail' | 'inc' | 'alert' | 'push' | 'pushFail';
 type DayCounts = { d: string } & Partial<Record<DayKey, number>>;
 type Days = { cur: DayCounts; prev: DayCounts | null };
+/** A report's parts that change every 30 s (the runner shown, the lease's renewal, the scans' marks) and the day's
+ *  counts: one storage key, BEAT, written with every change (a key is a row written: four a report were the account's
+ *  biggest writer while the booker ran; the object is let go between reports, so nothing is held in memory
+ *  for later). */
+const BEAT = 'beat';
+const BEAT_KEYS = ['runner', 'lease', 'scanned', 'minutes'] as const satisfies readonly (keyof ItsRecord)[];
+type Beat = Pick<ItsRecord, (typeof BEAT_KEYS)[number]> & { days: Days };
 
 /** A name or detail in a log line: one line, short (they are checked already; this only keeps lines readable). */
 const q = (s: string | undefined) => JSON.stringify((s ?? '').slice(0, 120));
@@ -55,8 +60,9 @@ const q = (s: string | undefined) => JSON.stringify((s ?? '').slice(0, 120));
 export class ItsBot extends DurableObject<Env> {
   rec: ItsRecord = empty();
   days: Days = { cur: { d: '' }, prev: null };
-  private daySaved = 0;
   private dayDirty = false;
+  /** The alarm as stored, read once an instance (arm): a report's arm then writes one only when it moves. */
+  private alarmKnown = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -64,34 +70,35 @@ export class ItsBot extends DurableObject<Env> {
   }
 
   private async load(): Promise<void> {
-    const saved = await this.ctx.storage.get<unknown>([...KEYS, DAY_KEY]);
-    const days = saved.get(DAY_KEY) as Days | undefined;
+    const saved = await this.ctx.storage.get<unknown>([...KEYS, BEAT]);
+    const beat = saved.get(BEAT) as Partial<Beat> | undefined;
+    const days = beat?.days;
     if (days?.cur && typeof days.cur.d === 'string') this.days = days;
-    this.daySaved = Date.now();
     const rec = empty() as unknown as Record<string, unknown>;
     for (const k of KEYS) if (saved.get(k) !== undefined) rec[k] = saved.get(k);
+    for (const k of BEAT_KEYS) if (beat?.[k] !== undefined) rec[k] = beat[k];
     this.rec = rec as unknown as ItsRecord;
   }
 
   /** One put of these keys, then into memory: a put that throws leaves the record as it was, so nothing it carried is
    *  acknowledged (the request fails). The runtime's input gate holds other requests while the put runs. */
   private async save(patch: Partial<ItsRecord>): Promise<void> {
-    if (!Object.keys(patch).length) return;
-    // (the day's counts ride along: DAY_SAVE_MS)
-    const day = this.dayDirty && Date.now() - this.daySaved >= DAY_SAVE_MS;
-    await this.ctx.storage.put({ ...(patch as Record<string, unknown>), ...(day ? { [DAY_KEY]: this.days } : {}) });
-    if (day) [this.dayDirty, this.daySaved] = [false, Date.now()];
+    const keys = Object.keys(patch);
+    if (!keys.length && !this.dayDirty) return;
+    // the heartbeat's parts and the day's counts as one key (BEAT), the rest a key each
+    const rest = Object.fromEntries(Object.entries(patch).filter(([k]) => !(BEAT_KEYS as readonly string[]).includes(k)));
+    const beatMoved = this.dayDirty || keys.some((k) => (BEAT_KEYS as readonly string[]).includes(k));
+    const next = { ...this.rec, ...patch } as ItsRecord;
+    const beat: Beat | null = beatMoved ? { runner: next.runner, lease: next.lease, scanned: next.scanned, minutes: next.minutes, days: this.days } : null;
+    await this.ctx.storage.put({ ...rest, ...(beat ? { [BEAT]: beat } : {}) });
+    if (beat) this.dayDirty = false;
     Object.assign(this.rec, patch);
   }
 
   /** `k` counted on today's (Tokyo) counts; a new day moves today's to the day before's, and saves them soon. */
   count(k: DayKey, n = 1): void {
     const today = localDateAt(Date.now());
-    if (this.days.cur.d !== today) {
-      // (the day before's final counts written with the next save; none to write the first time)
-      if (this.days.cur.d) this.daySaved = 0;
-      this.days = { cur: { d: today }, prev: this.days.cur.d ? this.days.cur : null };
-    }
+    if (this.days.cur.d !== today) this.days = { cur: { d: today }, prev: this.days.cur.d ? this.days.cur : null };
     this.days.cur[k] = (this.days.cur[k] ?? 0) + n;
     this.dayDirty = true;
   }
@@ -141,15 +148,15 @@ export class ItsBot extends DurableObject<Env> {
   }
 
   /** The cron's dispatches (index.ts scheduled; dispatch.ts dispatchDue): its-health every 15 min while the booker is
-   *  active, the flake hunt unless the record has today's accepted; recorded (noted). Never throws but a save's. */
+   *  active, the flake hunt and the WebKit tier unless the record has their slot's accepted; recorded (noted). Never
+   *  throws but a save's. */
   async dispatchTick(scheduledTime: number): Promise<Posted[]> {
     const now = Date.now();
     const active = bookerActive(this.rec, this.mode, now);
     if (!tickDue(scheduledTime, active)) return [];
     let auth = hasGitHub(this.env) ? await this.gh() : null;
-    const f = this.rec.gh['e2e-flake-hunt'];
-    const slot = flakeSlot(scheduledTime);
-    const o = { active, flakeDone: slot !== null && f?.st === 204 && f.at >= slot };
+    const accepted = (wf: string, slot: number | null) => slot !== null && this.rec.gh[wf]?.st === 204 && this.rec.gh[wf].at >= slot;
+    const o = { active, flakeDone: accepted('e2e-flake-hunt', flakeSlot(scheduledTime)), webkitDone: accepted('e2e-webkit', webkitSlot(scheduledTime)) };
     let sent = await dispatchDue(auth?.token, scheduledTime, o);
     // (the App's token refused and nothing accepted: once more with a new one)
     if ((await this.refused(auth, sent.map((x) => x.st))) && !sent.some((x) => x.st === 204)) {
@@ -183,8 +190,18 @@ export class ItsBot extends DurableObject<Env> {
     const search = edit.search ?? cur.search;
     // strictly later than the last save, so a draft from before it always conflicts
     const settings = { ...edit, ...(search && { search }), v: 1 as const, paused: cur.paused, updatedAt: Math.max(now, (cur.updatedAt ?? 0) + 1), updatedBy: by };
+    const was = bookerActive(this.rec, this.mode, now);
     await this.save({ settings });
     console.log(`its settings by=${by} dates=${settings.dates.length} skip=${settings.skip.length} pri=${settings.priority.length} int=${settings.intervalSec} guests=${settings.guests} auto=${settings.autoConfirm ? 1 : 0} search=${settings.search?.length ?? '-'}${!edit.search && search ? ' search_kept=1' : ''} list=${settings.dates.join(',') || '-'} rid=${rid}`);
+    // a save that wakes an idle bot (a date added, not stopped): the watchdog's tick now, not the cron's in ≤ 5 min,
+    // so a run is dispatched and the answer says starting, never late (the last report is the idle days' old one)
+    if (!was && bookerActive(this.rec, this.mode, now)) {
+      try {
+        await this.watch();
+      } catch (e) {
+        console.error(`its watchdog failed err=${errName(e)}`);
+      }
+    }
     return { ok: true, status: await this.status() };
   }
 
@@ -415,7 +432,8 @@ export class ItsBot extends DurableObject<Env> {
     const c = runnerConfig(this.rec, this.mode, r.runId, now, true);
     console.log(`its report run=${r.runId} host=${r.host} phase=${r.phase} scans=${r.scans} fail=${r.scanFailures} solves=${r.solves.ok}/${r.solves.failed} unsynced=${r.unsynced} ev=${ev?.added.length ?? 0}/${r.events.length} seen=${r.seen.length}${seen ? '+' : ''} lease=${patch.lease === undefined ? 'kept' : patch.lease ? 'renewed' : 'released'} stop=${c.stopReason ?? 0}`);
     for (const e of ev?.added ?? []) {
-      if (e.kind !== 'available' && e.kind !== 'filtered') console.log(`its event ${e.kind} run=${r.runId} seq=${e.seq} date=${e.date ?? '-'} hotel=${q(e.hotel)} detail=${q(e.detail)}`);
+      // (a `confirmed` event's detail is the booking's number: said only as there, as the bookings' line does)
+      if (e.kind !== 'available' && e.kind !== 'filtered') console.log(`its event ${e.kind} run=${r.runId} seq=${e.seq} date=${e.date ?? '-'} hotel=${q(e.hotel)} detail=${e.kind === 'confirmed' ? (e.detail ? 'yes' : 'no') : q(e.detail)}`);
     }
     if (r.lastError && r.scanFailures) console.warn(`its runner error step=${r.lastError.step} status=${r.lastError.status} cls=${r.lastError.cls} streak=${r.scanFailures}`);
     return c;
@@ -518,7 +536,7 @@ export class ItsBot extends DurableObject<Env> {
       for (const n of r.notices) console.log(`its push queued kind=${n.kind} id=${n.id} urgency=${n.urgency} ttl=${Math.round((n.until - now) / 1000)}s subs=${jobs.filter((j) => j.id === n.id).length}`);
       return { pushq: [...this.rec.pushq, ...jobs].slice(-PUSHQ_KEPT), pushlog: { ...this.rec.pushlog, done: r.done }, n: jobs.length };
     } catch (e) {
-      console.error(`its push queue failed err=${errName(e)}`, e);
+      console.error(`its push queue failed err=${errName(e)}`);
       return null;
     }
   }
@@ -536,12 +554,16 @@ export class ItsBot extends DurableObject<Env> {
       const times = [...this.rec.pushq.map((j) => j.next), ...(watchdog === null ? [] : [watchdog])];
       if (!times.length) return;
       const at = Math.max(now, Math.min(...times));
-      if (check) this.armed = await this.ctx.storage.getAlarm();
-      if (at === this.armed) return;
+      // (a new instance, the object let go between reports: the stored one read first, a read, so a report writes none
+      // while it stands)
+      if (check || !this.alarmKnown) [this.armed, this.alarmKnown] = [await this.ctx.storage.getAlarm(), true];
+      // (one set already due sooner stays: firing early it looks, finds nothing due and sets the next; a report every
+      // 30 s moving the watchdog's look on by 30 s wrote a row each)
+      if (this.armed !== null && this.armed > now && this.armed <= at) return;
       await this.ctx.storage.setAlarm(at);
       this.armed = at;
     } catch (e) {
-      console.error(`its alarm failed err=${errName(e)}`, e);
+      console.error(`its alarm failed err=${errName(e)}`);
     }
   }
 
@@ -552,13 +574,13 @@ export class ItsBot extends DurableObject<Env> {
     try {
       await this.sendDue();
     } catch (e) {
-      console.error(`its push alarm failed err=${errName(e)}`, e);
+      console.error(`its push alarm failed err=${errName(e)}`);
     }
     if (hasGitHub(this.env)) {
       try {
         await this.watch(true);
       } catch (e) {
-        console.error(`its watchdog failed fast=1 err=${errName(e)}`, e);
+        console.error(`its watchdog failed fast=1 err=${errName(e)}`);
       }
     }
     await this.arm(Date.now());

@@ -1,6 +1,6 @@
 <script lang="ts">
   // A toast's face for a person's event (ui/Toast.svelte): their avatar (a player look) or their villager's head. Its
-  // own component, bound by the app's shell (routes/AppShell.svelte: toastPersonFace), so the toasts of a bare page
+  // own component, bound by the app's shell (routes/AppShell.svelte: bindPersonFace), so the toasts of a bare page
   // (ジム, 共有リンク: none of a person) load neither the looks nor the villagers.
   import type { Who } from '#lib/types.ts';
   import Villager from './Villager.svelte';

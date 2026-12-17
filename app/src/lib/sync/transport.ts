@@ -5,7 +5,7 @@ import type { Who } from '#lib/types.ts';
 import type { WhoamiReply } from '#lib/contract/api.ts';
 import { getKey } from './storage.ts';
 import { LIVE_URL } from './liveUrl.ts';
-import { logId, sessionId } from './log.ts';
+import { logId, sessionId } from './logLite.ts';
 
 export type ApiError = 'offline' | 'unauthorized' | 'forbidden' | 'busy' | 'unavailable' | 'bad_request' | 'too_large';
 /** `served`: the relay itself answered the failure (its JSON `unavailable`, or an HTTP 5xx: a Worker or record that
@@ -37,14 +37,15 @@ export function configureTransport(o: { fetch?: typeof fetch; url?: string }): v
 
 const KNOWN: ApiError[] = ['unauthorized', 'forbidden', 'busy', 'unavailable', 'bad_request', 'too_large'];
 
-/** The actions sent again once at once when the phone came back with one in flight (`resumed`): the reads, and the
- *  queue's events (the record acks a repeat of an id as a duplicate). Not the share ops that make or change a link. */
-const AGAIN_ON_RESUME = new Set(['snapshot', 'events', 'whoami', 'share_list', 'share_visits']);
+/** The actions sent again once at once when the phone came back with one in flight (`resumed`): the reads, the
+ *  queue's events (the record acks a repeat of an id as a duplicate) and a share's delete (one no longer there is ok:
+ *  sent as the page hid, shares/api.ts delHeld). Not the share ops that make or change a link. */
+const AGAIN_ON_RESUME = new Set(['snapshot', 'events', 'whoami', 'share_list', 'share_visits', 'share_del']);
 
 /**
  * The requests in flight, each with whether the page was hidden since it went. iOS freezes a hidden page's requests
  * (the phone locked, another app): one across a hide answered only at its timeout, up to 20 s after the phone was back,
- * and the flush and the sync waited on it (review 11-24 R3: B's events request took 31.7 s, the snapshot 20 s, both
+ * and the flush and the sync waited on it (B's events request took 31.7 s, the snapshot 20 s, both
  * logged as the relay's `unavailable`). Back on screen, those are aborted (`resumed`): the phone's, not the relay's.
  */
 const flying = new Set<{ ctrl: AbortController; hid: boolean; resumed: boolean }>();

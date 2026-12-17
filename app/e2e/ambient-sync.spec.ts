@@ -4,7 +4,7 @@
 // jump to where the schedule has them by now), and the jump is cheap. The demo's players are tabs of one browser
 // (sync/live-local.ts), their device clock one (context.clock, stepped a second at a time while one is hidden).
 import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
-import { islandUp, tapOn } from './island.ts';
+import { islandUp, pauseNow, tapOn } from './island.ts';
 
 const VIEW = { width: 393, height: 852 };
 // (ambient life on: the villagers' outings and the visitor's strolls are what's checked; the clock the test's)
@@ -37,14 +37,15 @@ const step = async (ctx: BrowserContext, s: number) => {
 };
 
 test('hidden 2 min and shown: the woken villager and the visitor where the phone that watched has them', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: VIEW, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: VIEW });
   await ctx.clock.install({ time: new Date('2026-11-01T12:00:00+09:00') });
   const b = await open(ctx, 'B'), g = await open(ctx, 'G');
   // B taps A's sleeping villager: awake on both phones, in the island's life (not moved by its phone: A is away)
   await tapOn(b, 'villager', 'partner');
   for (const p of [b, g]) await expect.poll(async () => (await vil(p, 'A')).asleep, { timeout: 4000 }).toBe(false);
   // the shared clock held from here (both pages read at the same instant), stepped a second at a time
-  await ctx.clock.pauseAt(await b.evaluate(() => Date.now() + 500));
+  // (island.ts pauseNow: a fixed 500 ms ahead was past by the time it landed on a loaded Mac, review T3-18)
+  await pauseNow(b, ctx.clock);
   const rest = await vil(b, 'A'), spot = xz(await visitor(b));
   // the guest's phone goes to the background for 2 minutes; B's watches A's outings and Daisy Mae's strolls
   await hide(g, true);
@@ -56,7 +57,12 @@ test('hidden 2 min and shown: the woken villager and the visitor where the phone
   }
   expect(out, 'A went out on B’s phone').toBeGreaterThan(0);
   expect(strolled, 'Daisy Mae strolled on B’s phone').toBeGreaterThan(0);
+  // shown: compared once its jump to where the schedule has them is done (its resync counted: __lifeSync, the app's
+  // own signal; under load the first comparison came before it, A 20-odd apart)
+  const synced = () => g.evaluate(() => (window as unknown as { __lifeSync?: { n: number } }).__lifeSync?.n ?? 0);
+  const n0 = await synced();
   await hide(g, false);
+  await expect.poll(synced).toBeGreaterThan(n0);
   // shown: where B has them (sampled on one tick of the shared clock), A and the visitor, a second at a time till
   // they've been compared away from their spots a few times (A out on an outing, Daisy Mae on a stroll)
   let away = 0;

@@ -4,7 +4,7 @@
 // 18g」) takes typed grams of it too: servings = g ÷ that (its entry keeps them as servings, the label 「20g」). Made in a component's setup (its effects are the component's).
 import { untrack } from 'svelte';
 import { FOOD_GRAMS, round1 } from '#lib/contract/food.ts';
-import { nutrientsFor, portionsOf, servingGrams, unitOf, variantsOf, type FoodDb, type Item } from '#lib/food/index.ts';
+import { itemUnit, nutrientsFor, portionsOf, servingGrams, variantsOf, type FoodDb, type Item } from '#lib/food/index.ts';
 import { t } from '#lib/i18n/index.ts';
 import { inState, stateGroups } from './foodUi.ts';
 import { gramsText, MULT, nextMult, portionLabel, startOf, stepOf } from './portions.ts';
@@ -29,7 +29,7 @@ export class AmountPick {
     return serving && !item.sv ? (item.portions?.length ? item.portions : [{ label: t('food.my.one'), g: 100 }]) : portionsOf(item);
   });
   /** g or ml: a drink's portions are in ml (100 ml counts as 100 g). */
-  readonly unit = $derived(this.ps.some((p) => unitOf(p.label) === 'ml') ? 'ml' : 'g');
+  readonly unit = $derived(itemUnit({ portions: this.ps }));
   /** The portion picked, by its label (an index would point elsewhere once the catalog's portions are in). */
   pl = $state('');
   mult = $state(1);
@@ -37,8 +37,8 @@ export class AmountPick {
   typed = $state('');
   /** A serving-only item's own weight from its name (servingGrams), or null: then grams of it are typed and shown. */
   readonly named = $derived.by(() => servingGrams(this.#p().item));
-  /** Anything changed by hand (then a swapped item keeps the pick). */
-  #touched = false;
+  /** Anything changed by hand (then a swapped item keeps the pick; leaving the amount asks first). */
+  touched = $state(false);
   /** The catalog (the food's states); in already, mostly: dbHold's, never a copy. */
   get db(): FoodDb | null {
     return held.db;
@@ -61,7 +61,7 @@ export class AmountPick {
       const now = this.ps;
       if (now === seen) return;
       seen = now;
-      if (this.#touched) return;
+      if (untrack(() => this.touched)) return;
       const { g0, u0 } = untrack(p);
       const s = startOf(now, g0, u0);
       this.pl = now[s.pi].label;
@@ -115,13 +115,13 @@ export class AmountPick {
   });
 
   portion(i: number) {
-    this.#touched = true;
+    this.touched = true;
     this.pl = this.ps[i].label;
     this.mult = 1;
     this.custom = false;
   }
   step(d: -1 | 1) {
-    this.#touched = true;
+    this.touched = true;
     if (this.custom) {
       this.typed = gramsText(Math.max(0, Math.min(FOOD_GRAMS.max, Math.round(this.shownG + d * 10))));
       return;
@@ -131,7 +131,7 @@ export class AmountPick {
     this.mult = nextMult(this.mult, d, this.serving ? (chain ? 'count' : 'half') : stepOf(this.ps[this.pi].label, this.item.name));
   }
   grams(v: string) {
-    this.#touched = true;
+    this.touched = true;
     this.typed = v;
     this.custom = true;
   }
@@ -147,7 +147,7 @@ export class AmountPick {
   pickState(v: Item) {
     if (v.id === this.item.id) return;
     const k = this.keepIn(v);
-    this.#touched = true;
+    this.touched = true;
     this.pl = k.label;
     this.mult = k.mult;
     if (!k.custom) this.custom = false;

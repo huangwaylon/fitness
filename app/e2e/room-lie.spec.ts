@@ -2,15 +2,15 @@
 // its model (villager3d/seats3d.json) turned with it, so at every facing my villager lies along the bed, its head on
 // the pillow's end (NH's beds: the model's −x), on the mattress and inside the footprint; a double bed sleeps two side
 // by side; the cold sleep pod's lid shuts over its sleeper and opens before they get up.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 
 type V = { state: string; box: [number[], number[]]; at: number[]; head: number[] | null } | null;
 type T = {
-  stats(): { frames: number };
+  stats(): { frames: number; settling: boolean };
   loading(): number;
   fill(codes: string[], f?: number): number;
   pieces(): { id: string; item: string; x: number; z: number; f: number }[];
@@ -27,7 +27,8 @@ async function room(page: Page, code: string, f: number) {
   await page.goto('tent' + Q);
   await roomUp(page, 'tent');
   expect(await page.evaluate(([c, f]) => (window as unknown as { __tent: T }).__tent.fill([c as string], f as number), [code, f] as const)).toBe(1);
-  await page.waitForFunction(() => (window as unknown as { __tent: T }).__tent.loading() === 0);
+  // (its model in and done popping in: till then it is drawn at 0.7-1.1× its size, a tall piece away from where px aims)
+  await page.waitForFunction(() => ((t) => t.loading() === 0 && !t.stats().settling)((window as unknown as { __tent: T }).__tent));
   await expect.poll(() => tent(page, (t) => t.v3('A')), { timeout: 15_000 }).not.toBeNull();
   return (await tent(page, (t) => t.pieces()))[0];
 }

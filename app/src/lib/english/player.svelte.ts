@@ -1,13 +1,6 @@
 // YouTube's embed driven over postMessage (docs/english.md "The player"): no iframe_api script (a third-party
-// script-src). The frame is told `listening` until it answers; it reports `onReady`, `infoDelivery` (the time, the
-// state) and `onError`; it's sent `command`s (seekTo, playVideo, pauseVideo). A segment pauses SEG_TAIL past its end:
-// the time between deliveries is extrapolated (≤ LEAP_S for the stop), checked every 100 ms while it plays. Another
-// video goes into the same frame (`cue`: cueVideoById), so フレーズ's cards share one embed. A play that doesn't start
-// (iOS wants a tap on the video itself the first time) says so (`stuck`). The quality can't be set (setPlaybackQuality
-// has been a no-op since YouTube's 2019-10-24 revision): YouTube picks it from the frame's device pixels, so the player
-// is full width. Captions off, unless the lesson's 字幕 choice turns YouTube's own on (`setCaptions`; this player's, so a
-// lesson's: off again at the next): English, or Japanese (a Japanese track if the video has one, else YouTube's
-// auto-translation of the English).
+// script-src). The quality can't be set (setPlaybackQuality is a no-op): YouTube picks it from the frame's device
+// pixels, so the player is full width. A play iOS doesn't start (it wants a first tap on the video) says so: `stuck`.
 import type { CcSize } from './prefs.ts';
 // (字幕の大きさ's sizes live with its store, prefs.ts: a plain module, no runes)
 export { CC_SIZES, type CcSize } from './prefs.ts';
@@ -75,7 +68,7 @@ export function captionsOf(info: unknown, depth = 0): CcInfo | null {
 const HELLO_MS = 12_000;
 /** A play asked this long ago that hasn't started: `stuck`. */
 const STUCK_MS = 2_500;
-/** A seek's deliveries from before it are let go this long at most. */
+/** A seek's (or a speed's) deliveries from before it are let go this long at most. */
 const SEEK_MS = 3_000;
 /** A segment plays on this long past its end (s): a word's tail, the embed's own lag, never cut. */
 const SEG_TAIL = 0.4;
@@ -108,6 +101,8 @@ export class YtPlayer {
    *  a keyframe's, never holds the segment's stop back). */
   #seek: number | null = null;
   #seekAt = 0;
+  /** A speed on its way: deliveries saying another ignored until one says it (or SEEK_MS has passed). */
+  #rateSet: { r: number; at: number } | null = null;
   #heard = false;
   /** The last play asked has started (playing or buffering since). */
   #started = true;
@@ -168,6 +163,7 @@ export class YtPlayer {
   /** The speed (one the frame offers). */
   setRate(r: number): void {
     this.rate = r;
+    this.#rateSet = { r, at: performance.now() };
     this.#cmd('setPlaybackRate', [r]);
   }
 
@@ -307,6 +303,9 @@ export class YtPlayer {
     const m = readMessage(e.data);
     if (!m) return;
     this.#heard = true;
+    // (a frame answering after the hello's timeout, slow cellular: it is there after all, ready; never YouTube's own
+    // onError, which names its `error`)
+    if (this.state === 'error' && this.error === null) this.state = 'ready';
     const info = m.info as Record<string, unknown> | number | null | undefined;
     switch (m.event) {
       case 'onReady':
@@ -322,7 +321,13 @@ export class YtPlayer {
         if (typeof info.playerState === 'number') this.#set(stateOf(info.playerState));
         if (typeof info.duration === 'number' && info.duration > 0) this.duration = info.duration;
         if (Array.isArray(info.availablePlaybackRates)) this.rates = info.availablePlaybackRates.filter((r): r is number => typeof r === 'number');
-        if (typeof info.playbackRate === 'number') this.rate = info.playbackRate;
+        if (typeof info.playbackRate === 'number') {
+          const set = this.#rateSet; // (a delivery sent before the frame had a new speed says the old one: let go)
+          if (!set || info.playbackRate === set.r || performance.now() - set.at >= SEEK_MS) {
+            this.#rateSet = null;
+            this.rate = info.playbackRate;
+          }
+        }
         this.#setCaptionsInfo(info);
         const t = info.currentTime;
         if (typeof t === 'number' && Number.isFinite(t)) {

@@ -12,7 +12,7 @@ const S = {
   freeAsk: { ja: '好きな英語を話してみてね', en: 'Say anything in English' },
   record: { ja: '録音', en: 'Record' },
   stop: { ja: '止める（{s}秒）', en: 'Stop ({s} s)' },
-  wait: { ja: '認識中…', en: 'Listening…' },
+  wait: { ja: '認識中…', en: 'Recognizing…' },
   nothing: { ja: '（何も聞こえなかったよ）', en: '(Nothing heard)' },
   match: { ja: '一致 {n}%', en: 'Match {n}%' },
   'time.rec': { ja: '録音', en: 'Take' },

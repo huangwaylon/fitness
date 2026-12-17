@@ -4,6 +4,7 @@ import { forgetShards } from '#lib/food/load.ts';
 import '#lib/i18n/food.ts';
 import { customSnap, type FoodCustom, type FoodSnap } from '#lib/contract/food.ts';
 import { bigChange, freshChange, freshText, latestFood, latestIngredient, pastFresh, repeatAutoId, repeatPlan, repeatStamp, resolveItems, shardsFor, snapDiffers, type FoodSources } from './fresh.ts';
+import { mulberry32 } from '#lib/random.ts';
 import { weighItem } from './portions.ts';
 
 const RICE: FoodSnap = { id: 'mext:01088', n: 'ごはん（精白米）', k: 156, p: 2.5, fa: 0.3, c: 37.1, s: 0, u: '茶碗1杯' };
@@ -85,7 +86,7 @@ describe('最新の値にする: an entry’s food as it is now', () => {
   });
   describe('a barcode-only product (a shard’s, not in products.json): its shard fetched for it', () => {
     afterEach(() => (vi.unstubAllGlobals(), forgetShards()));
-    // the cone as logged on 11-19 (P 36 a 100 g) and as its shard has it now
+    // the cone as logged (P 36 a 100 g) and as its shard has it now
     const CONE: FoodSnap = { id: 'off:4901005312005', n: 'Giant - Cookies And Chocolate', k: 176, p: 36, fa: 9.3, c: 19.7, s: 0.1, u: '1袋' };
     const shard = JSON.stringify(toColumns({ source: 'off', items: [{ id: CONE.id, name: CONE.n, kcal: 176, p: 2.6, f: 9.3, c: 19.7, salt: 0.1, portions: [{ label: '1袋', g: 140 }] }] }));
     it('after the products, once: offered its values now; a product OFF gave online (in no shard) or offline: none', async () => {
@@ -246,5 +247,24 @@ describe('以前の記録にも反映する (pastFresh): my entries of the food 
     const es = [e('f1', old), e('f2', customSnap(c, '1食')), e('f3', old, 'r1'), e('f4', RICE), e('f5', { ...old, u: '1食×2' })];
     const got = pastFresh(es, 'custom:mabc1234', { db: null, recipes: [], customs: [c] });
     expect(got.map(({ e, x }) => [e.id, x.f.k, x.g])).toEqual([['f1', 650, 100], ['f5', 650, 200]]);
+  });
+});
+
+// S-11: repeatAutoId's hash is random.ts fnv1a now; ids already on the record depend on it: byte-identical to the
+// copy it had (each step's >>> 0 leaves the low 32 bits Math.imul and ^ work on as they are).
+describe('repeatAutoId: the same ids as its own FNV copy made', () => {
+  const before = (old: string, at: number) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < old.length; i++) h = Math.imul(h ^ old.charCodeAt(i), 0x01000193) >>> 0;
+    return `r${Math.round(at).toString(36)}${(h % 36 ** 4).toString(36).padStart(4, '0')}`;
+  };
+  it('over seeded ids of every kind (empty, kana, emoji, long) and stamps', () => {
+    const r = mulberry32(151);
+    const ids = ['', 'r1', 'f-牛乳', '🥛🍞', 'a'.repeat(300)];
+    for (let i = 0; i < 500; i++) ids.push(Array.from({ length: 1 + Math.floor(r() * 24) }, () => String.fromCharCode(Math.floor(r() * 0x3000))).join(''));
+    for (const [i, id] of ids.entries()) {
+      const at = 1_765_000_000_000 + i * 12_345.6;
+      expect(repeatAutoId(id, at)).toBe(before(id, at));
+    }
   });
 });

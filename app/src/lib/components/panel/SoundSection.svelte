@@ -1,8 +1,7 @@
 <script lang="ts">
   // The panel's サウンド (docs/design.md "Sound settings"): ミュージック and 効果音 as two ON/OFF rows (NH's yellow
   // highlight when on, the button tiers) and one 音量 slider. Both start OFF; turning one on plays a taste of it (the
-  // opening theme, a confirm). Kept on this phone only (not synced like the language). No note under them (the user,
-  // 2026-11-08).
+  // opening theme, a confirm). Kept on this phone only (not synced like the language).
   import { setSound, sound } from '#lib/sound/sound.svelte.ts';
   import { t } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';

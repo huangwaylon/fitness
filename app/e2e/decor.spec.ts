@@ -1,16 +1,16 @@
 // Decorating (docs/design.md "Decorating", docs/island-layout.md "Phone editing"): the island is arranged in /editor
-// only (2026-11-08), its phone view's もようがえ (layoutEdit/IslandEdit.svelte; here over the plan, e2e/island.ts
+// only (2026-11-08), its phone view's もようがえ (editor/IslandEdit.svelte; here over the plan, e2e/island.ts
 // openEditor): a piece from the tray goes down on fine ground, a drag moves it a tile at a time, a tap on the ground
 // puts it there, red over the water, ✓ places it; a tap picks a placed piece up to move, turn, put back or put away.
 // Both players' islands have it at once (the demo's relay, as two phones over the real one), and it stays across a
 // reload and for a tab opening later.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { islandUp, openEditor } from './island.ts';
 import { dragTile } from './editor.ts';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-const DATE = '2026-11-04T12:00';
+const DATE = PINNED_DATE;
 const Q = `demo&date=${DATE}`;
 
 async function open(page: Page, q = '') {

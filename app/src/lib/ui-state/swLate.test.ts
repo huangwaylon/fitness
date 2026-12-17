@@ -179,6 +179,20 @@ describe('the service worker registered late (swLate)', () => {
     expect(post.mock.calls).toEqual([[{ k: 'warm', urls: ['https://x/room/a.glb?v=1'] }]]);
   });
 
+  it('a room left lets its resource timings go, never before the launch\'s own are read (31 s)', async () => {
+    let now = 20_000;
+    const clear = vi.fn();
+    vi.stubGlobal('performance', { now: () => now, clearResourceTimings: clear });
+    const { isRoom, roomLeft } = await fresh();
+    expect(['/tent', '/shop', '/museum', '/museum/', '/tent/x'].map(isRoom)).toEqual([true, true, true, true, true]);
+    expect(['/', '/money', '/s', '/tents'].map(isRoom)).toEqual([false, false, false, false]);
+    roomLeft();
+    expect(clear).not.toHaveBeenCalled();
+    now = 40_000;
+    roomLeft();
+    expect(clear).toHaveBeenCalledTimes(1);
+  });
+
   it('no service workers (a private window, an old browser): nothing', async () => {
     const { registerLate } = await fresh();
     expect(() => registerLate(true, undefined)).not.toThrow();

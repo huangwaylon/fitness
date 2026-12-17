@@ -3,14 +3,15 @@
 import { isId, isWho, movesWallet, type Who } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { addDays, localDateAt, prevDay } from '../../app/src/lib/contract/tokyo.ts';
+import { sharedOn } from '../../app/src/lib/contract/owned.ts';
 import { adjustOf, caughtOf, isShopEvent, rewardOf, shopLedger, shopRowOf, SHOP_EVENTS, type LedgerEvent, type Ledger, type ShopRow, type TallyDay, isPocketKey } from '../../app/src/lib/contract/shop.ts';
 import { emptyFarm, farmOf, farmStep, fieldJson, plotJson, type Farm, type FarmData, type FarmRefusal } from '../../app/src/lib/contract/farm.ts';
 import { isTally } from '../../app/src/lib/contract/tally.ts';
 import { LedgerStore, WHO } from './ledger.ts';
 import { emptyLedger, ledgerRefusal, ledgerStep, pocketMoves, pruneGames, tallyStep, type FieldWire, type Ledger as Stored, type LedgerPart, type Ledgers } from '../../app/src/lib/contract/ledger.ts';
 import { PRUNE_BATCH } from './nightly.ts';
-import type { Bind } from './storeSchema.ts';
-import { StoreBase, type Rec } from './storeBase.ts';
+import { StoreBase } from './storeBase.ts';
+import type { Bind, Rec } from './sql.ts';
 
 /** The shop's and the field's event types whose rows the stored ledger made history (ledgerRetire, ledgerPrune), and how long the daily
  *  prune keeps a new one (a phone's ack shows it till its snapshot holds it). */
@@ -21,9 +22,6 @@ const RETIRED_KEEP_DAYS = 2;
 const TALLY_KEEP_DAYS = 36;
 /** What the admin's `ledger_retire` must say to run. */
 const RETIRE_CONFIRM = 'retire-ledger-rows';
-/** The wallets' `seq` from the stored ledger (walletsFor): its `hp` count past this, above any running ledger's. */
-const WALLET_SEQ_FROM = 1_000_000;
-
 /** The meta key that marks the stored field as this relay's rules' (contract/farm.ts: shared plots, 6 h growth since
  *  2026-11-25). Another relay's key at the start (older rules, a rollback) means a field and rows this one didn't
  *  reckon: the field is folded again from the rows, at once. */
@@ -45,19 +43,6 @@ export class StoreShop {
     this.fieldRefold();
   }
 
-  /** The wallets a phone is told (a reply's `wallets`, an older build's number): `who`'s of them (all by default),
-   *  each the stored ledger's かいがら and its `hp` count past WALLET_SEQ_FROM (above the running ledger's count a phone
-   *  heard before 2026-11-24: it keeps each person's highest); everyone's to anyone, the guest's phone too. */
-  walletsFor(_me: Who, who: Iterable<Who> = ['A', 'B', 'G']): Partial<Record<Who, { h: number; seq: number }>> {
-    const out: Partial<Record<Who, { h: number; seq: number }>> = {};
-    for (const w of who) {
-      // (one not seeded yet: its rows' fold, read only; a read never writes)
-      const r = this.b.io.sql.exec<{ seq: number; v: string }>("SELECT seq, v FROM ledger WHERE who = ? AND part = 'hp'", w).toArray()[0];
-      out[w] = { h: r ? (JSON.parse(r.v) as { h: number }).h : Math.max(0, this.shopFold(w).l.shells), seq: WALLET_SEQ_FROM + (r?.seq ?? 0) };
-    }
-    return out;
-  }
-
   /** The admin's `shopcheck {fix?}`: the stored field against the fold of the farm rows, while they're kept (`fix`: the
    *  fold's taken); the ledgers' check is `ledgercheck`. */
   shopCheck(o: Rec = {}): Record<string, unknown> {
@@ -74,14 +59,21 @@ export class StoreShop {
    *  of their rows beside it (`fold`, while the rows are kept). */
   wallets(): Record<string, unknown> {
     const out: Record<string, unknown> = { ok: true };
-    for (const r of this.ledger.rows()) if (r[1] === 'hp') out[r[0]] = { h: (JSON.parse(r[4]) as { h: number }).h, seq: r[2], at: r[3], ...(this.ledgerOnly() ? {} : { fold: this.shopFold(r[0] as Who).l.shells }) };
+    for (const r of this.ledger.rows()) if (r[1] === 'hp') out[r[0]] = { h: this.storedH(r[4]), seq: r[2], at: r[3], ...(this.ledgerOnly() ? {} : { fold: this.shopFold(r[0] as Who).l.shells }) };
     return out;
+  }
+
+  /** A stored `hp` part's かいがら, or null when it isn't a number (a corrupt row: told, never thrown). */
+  private storedH(v: string): number | null {
+    const h = this.b.rowRec(v, 'shop')?.h;
+    return typeof h === 'number' && Number.isFinite(h) ? h : null;
   }
 
   /** The admin's `adjust {id, who, v, note}`: a `shop_adjust` row of `who`'s (contract/shop.ts adjustOf: `v` かいがら
    *  added, either sign; the phones fetch it as any new row) and its step into their stored ledger (never below 0).
    *  `id` the caller's (a retry is acknowledged as `duplicate`). The only way one comes in besides a dump's `load`: a
-   *  phone's is refused (contract/record.ts validEventData). Undone by another, of `−v`. */
+   *  phone's is refused (contract/record.ts validEventData). Never past 0 (refused `below 0` with the balance), so
+   *  another of `−v` undoes it exactly. */
   adjust(o: Rec): Record<string, unknown> {
     const { id, who } = o;
     const data = { v: o.v, note: o.note };
@@ -90,6 +82,8 @@ export class StoreShop {
       if (this.b.known(id)) return { ok: true, duplicate: true };
       this.ledgerReady(who);
       const before = this.ledger.read(who, ['hp'])!.h;
+      // (never past 0: a floored one's undo, another of −v, would mint the difference; the balance said)
+      if (before + (data.v as number) < 0) return { ok: false, error: 'bad_request', detail: 'below 0', h: before };
       const at = this.b.nextAt(), json = JSON.stringify(data);
       this.b.put(id, at, who, 'shop_adjust', json, null, null);
       this.ledgerNote(who, id, at, 'shop_adjust', json, null, [], null);
@@ -122,8 +116,9 @@ export class StoreShop {
 
   /** `who`'s stored ledger as their rows say it (shopFold): the かいがら (never below 0), the pocket (their tallies' and the field's goods less sold, of a pocket's kind), the pieces (each its first
    *  buy's time), the games (each its day), the ずかん totals (their tallies less their give-backs). The seed's, and the
-   *  daily check's other side. */
-  ledgerFold(who: Who): Stored {
+   *  daily check's other side. `hi`, when given: each pocket kind's most (the give-backs not taken: the daily check's
+   *  bound, since a give-back after a sale floors at 0, the pocket somewhere from the fold up to it). */
+  ledgerFold(who: Who, hi?: Map<string, number>): Stored {
     // (the field folded from its rows too, never its running copy: farmFold)
     const st = this.shopFold(who, this.farmFold()), sql = this.b.io.sql;
     const l = emptyLedger();
@@ -132,6 +127,12 @@ export class StoreShop {
       const n = (st.caught.get(k) ?? 0) - (st.l.sold.get(k) ?? 0);
       if (n > 0 && isPocketKey(k)) l.p.set(k, n);
     }
+    if (hi)
+      for (const [k, b] of st.back) {
+        const n = (st.caught.get(k) ?? 0) + b - (st.l.sold.get(k) ?? 0);
+        if (n > 0 && isPocketKey(k)) hi.set(k, n);
+      }
+    for (const [k, n] of l.p) if (hi && !hi.has(k)) hi.set(k, n);
     const bought = new Map<string, number>();
     for (const r of sql.exec<{ at: string; data: string }>("SELECT at, data FROM events WHERE type = 'buy' AND person = ? ORDER BY at, seq", who).toArray()) {
       const x = this.b.rowRec(r.data, 'shop'), row = x ? shopRowOf('buy', x) : null;
@@ -200,7 +201,7 @@ export class StoreShop {
     }
   }
 
-  /** `who`'s stored かいがら made `h` by an admin op (walletset, unadjust), logged. */
+  /** `who`'s stored かいがら made `h` by an admin op (walletset), logged. */
   ledgerSet(who: Who, id: string, type: string, h: number, note: string): string {
     this.ledgerReady(who);
     const l = this.ledger.read(who, ['hp'])!;
@@ -218,16 +219,21 @@ export class StoreShop {
   }
 
   /** Why the stored ledger refuses a sell, a buy, starts or a reward of `who`'s (contract/ledger.ts ledgerRefusal), or
-   *  null: `pocket`, `wallet`, `owned`, `paid`. Seeded first (ledgerReady). */
+   *  null: `pocket`, `wallet`, `owned`, `paid`. Seeded first (ledgerReady). From SHARED_FROM a piece anyone bought is
+   *  `owned` (the island's pieces, not each person's: the others' `w` rows, read by key, ~2 rows each), before the
+   *  wallet's check, so a refused buy moves no かいがら. */
   ledgerTarget(who: Who, type: LedgerEvent, d: Rec): 'pocket' | 'wallet' | 'owned' | 'paid' | null {
     this.ledgerReady(who);
     const row = shopRowOf(type, d);
     if (!row) return 'pocket';
-    return ledgerRefusal(this.ledger.read(who, type === 'buy' ? ['hp', 'w'] : type === 'sg_reward' ? ['hp', 'g'] : ['hp'])!, row);
+    const why = ledgerRefusal(this.ledger.read(who, type === 'buy' ? ['hp', 'w'] : type === 'sg_reward' ? ['hp', 'g'] : ['hp'])!, row);
+    if (row.type !== 'buy' || why === 'owned' || !sharedOn(localDateAt(this.b.io.now()))) return why;
+    const item = row.data.item;
+    return WHO.some((o) => o !== who && this.ledger.has(o) && this.ledger.read(o, ['w'])!.w.some(([c]) => c === item)) ? 'owned' : why;
   }
 
   /** The stored ledgers' parts this request wrote and the `hp` of each person its events may have moved, kept or
-   *  refused (`touched`: a refused buy's ack says the かいがら as they are, as the wallets do), each its state now (an
+   *  refused (`touched`: a refused buy's ack says the かいがら as they are), each its state now (an
    *  ack's `ledgers`), and the stored field as it is now after any farm event, kept or refused (`farm`: a phone whose
    *  op was refused shows the field the record judged it on, at once), or nothing. */
   ledgersMoved(touched: ReadonlySet<Who> = new Set(), farm = false): { ledgers?: Ledgers; field?: FieldWire } {
@@ -240,7 +246,7 @@ export class StoreShop {
   /**
    * The daily check of the stored ledgers (the 03:00 cron's and the admin's `ledgercheck`): each person's log's chain
    * (each op's かいがら before its last one's after, the last one's after the stored value) and, while the rows are kept
-   * (ledgerOnly), its pocket, pieces, games and totals against their fold (ledgerFold); one not seeded yet seeded first
+   * (ledgerOnly), its pocket within its fold's bounds and its pieces, games and totals against their fold (ledgerFold); one not seeded yet seeded first
    * (ledgerReady). Each part that differs a `ledger.drift` (its keys apart: `keys`); never fixed by itself. The log's
    * rows past LOG_KEEP_DAYS let go.
    */
@@ -248,18 +254,22 @@ export class StoreShop {
     const drift: { who: Who; part: string; stored: number; fold: number; keys: string[] }[] = [];
     const sum = (m: ReadonlyMap<string, number>) => [...m.values()].reduce((a, n) => a + n, 0);
     const mapDiff = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>) => [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k) !== b.get(k)).sort();
-    for (const who of WHO) {
-      // (one not seeded yet: seeded now, as their next op would)
-      if (!this.ledger.has(who)) this.b.io.tx(() => this.ledgerReady(who));
-      const l = this.ledger.read(who);
+    // (one not seeded yet: seeded now, as their next op would)
+    for (const who of WHO) if (!this.ledger.has(who)) this.b.io.tx(() => this.ledgerReady(who));
+    const held = WHO.map((who) => [who, this.ledger.read(who)] as const);
+    const chains = this.ledger.chains(Object.fromEntries(held.flatMap(([who, l]) => (l ? [[who, l.h]] : []))));
+    for (const [who, l] of held) {
       if (!l) continue;
-      if (!this.ledger.chain(who, l.h).ok) drift.push({ who, part: 'chain', stored: l.h, fold: 0, keys: [] });
-      // (the rows' fold, while they're kept: the pocket, the pieces, the games, the totals; never the かいがら, which a
-      // floor at 0, a walletset or a give-back after a sale may leave apart from the rows' sum by the rules)
+      if (!chains[who]?.ok) drift.push({ who, part: 'chain', stored: l.h, fold: 0, keys: [] });
+      // (the rows' fold, while they're kept: the pieces, the games, the totals; never the かいがら, which a floor at 0, a
+      // walletset or a give-back after a sale may leave apart from the rows' sum. The pocket each kind between the fold and
+      // the fold with no give-back taken: a give-back after a sale floors at 0 (owes nothing) and a
+      // later day's catch adds on top, while the fold nets every day; the tallies are slots, so when it fell is gone)
       if (this.ledgerOnly()) continue;
-      const f = this.ledgerFold(who);
-      const p = mapDiff(l.p, f.p), z = mapDiff(l.z, f.z);
+      const hi = new Map<string, number>(), f = this.ledgerFold(who, hi);
+      const p = [...new Set([...l.p.keys(), ...hi.keys()])].filter((k) => { const n = l.p.get(k) ?? 0; return n < (f.p.get(k) ?? 0) || n > (hi.get(k) ?? 0); }).sort();
       if (p.length) drift.push({ who, part: 'p', stored: sum(l.p), fold: sum(f.p), keys: p });
+      const z = mapDiff(l.z, f.z);
       if (z.length) drift.push({ who, part: 'z', stored: sum(l.z), fold: sum(f.z), keys: z });
       const w = l.w.map(([c]) => c), fw = f.w.map(([c]) => c);
       if (w.join() !== fw.join()) drift.push({ who, part: 'w', stored: w.length, fold: fw.length, keys: [...w.filter((c) => !fw.includes(c)), ...fw.filter((c) => !w.includes(c))] });
@@ -356,7 +366,12 @@ export class StoreShop {
    *  row (farmNote), its pockets' changes empty (the ledgers hold the pockets: a step's are its own); seeded from the
    *  rows when there is none (or of an older relay's shape). */
   farmState(): Farm {
-    return this.ledger.field() ?? this.fieldSeed();
+    const f = this.ledger.field();
+    if (f) return f;
+    // (a stored field that can't be read (told: store.corrupt `field`) is never folded over: since the rows retired, the
+    // fold is ~empty and would wipe the shared farm; the op is `unavailable` until the admin restores it)
+    if (this.ledger.hasField()) throw new Error('field unreadable');
+    return this.fieldSeed();
   }
 
   /** The field folded from the rows and stored (its `seq` on from the one it replaces), FARM_META marking it ours. */
@@ -414,7 +429,8 @@ export class StoreShop {
    */
   islandPrune(dry = false, max = PRUNE_BATCH): { old: number; deleted: number; more: boolean } {
     const before = prevDay(localDateAt(this.b.io.now()));
-    // (the slot's unique index: the `island|` and `farm_water|` ranges, never a scan of the table)
+    // (the `island|` and `farm_water|` slot ranges; without SQLite's statistics the planner may take the type index
+    // instead (events_type_person, type = ?), harmless: those types' rows are few)
     const island = "slot >= 'island|' AND slot < 'island}' AND type = 'island' AND substr(slot, -10) < ?";
     const water = "slot >= 'farm_water|' AND slot < 'farm_water}' AND type = 'farm_water'";
     return this.b.io.tx(() => {
@@ -435,7 +451,7 @@ export class StoreShop {
  *  give-backs, the ledger of their shop rows (contract/shop.ts). */
 type Pocket = { caught: Map<string, number>; back: Map<string, number>; l: Ledger };
 
-/** The wallets a batch of `me`'s may move (an op's ack carries them): theirs for a ledger's event of theirs (a tally,
+/** The people whose かいがら a batch of `me`'s may move (an op's ack carries their `hp`: ledgersMoved): theirs for a ledger's event of theirs (a tally,
  *  a give-back, the shop's, the field's), each recipient's for a reward. */
 export function walletsTouched(me: Who, events: readonly unknown[]): Set<Who> {
   const out = new Set<Who>();

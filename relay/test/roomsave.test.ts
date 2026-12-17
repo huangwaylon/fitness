@@ -6,19 +6,16 @@ import { StoreCore } from '../src/store.ts';
 import { GROUP_MAX } from '../../app/src/lib/contract/api.ts';
 import { TENT_MAX } from '../../app/src/lib/contract/tent.ts';
 import { memSql } from './sqlite.ts';
+import { KEY_A, keyOf, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-10T03:00:00.000Z');
-const keyOf = { A: KEY_A, B: KEY_B, G: KEY_C } as const;
 
 let store: StoreCore;
 let now: number;
 beforeEach(() => {
   now = T0;
   const db = memSql();
-  store = new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => (now += 5), notify: () => {} });
+  store = storeOf(db, () => (now += 5));
 });
 let seq = 0;
 const send = (who: 'A' | 'B' | 'G', type: string, data: object) => store.handle({ key: keyOf[who], action: 'event', id: `e${++seq}`, type, data }, 100) as Record<string, any>;

@@ -38,6 +38,7 @@ import type { State } from './state.ts';
 import { smoothLine, weighIns, type WeighIn } from './weight.ts';
 import { wholeDayKcal } from './food.ts';
 import { bmrOn, dayMove, PAL } from './profile.ts';
+import { median } from '#lib/math.ts';
 
 export { smoothLine };
 
@@ -97,11 +98,6 @@ export interface Pace {
    *  (or the band's edge); else null. */
   ahead: Ahead | null;
 }
-
-const median = (xs: number[]): number => {
-  const v = [...xs].sort((a, b) => a - b), m = v.length >> 1;
-  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
-};
 
 /** The card's state in a word (its `data-pace`): the verdict, else stale or none. */
 export const paceKind = (p: Pace): PaceState | 'stale' | 'none' => p.state ?? (p.stale ? 'stale' : 'none');

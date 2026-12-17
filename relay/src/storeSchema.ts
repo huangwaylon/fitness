@@ -3,19 +3,14 @@
 import { isPersonId } from '../../app/src/lib/contract/api.ts';
 import { inbodyOf } from '../../app/src/lib/contract/bodyEst.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
-import { IMG_TABLE } from './img.ts';
+import { IMG_COUNT_TABLE, IMG_KINDS, imgTable } from './img.ts';
 import { LEDGER_TABLES } from './ledger.ts';
-import { addFinLogG, FIN_TABLES } from './finance.ts';
+import { addFinLogG, FIN_TABLES, FIN_X_INDEX } from './finance.ts';
 import { addDetCols, dropOsmCols, PLACES_TABLES } from './places.ts';
-import { SHARE_TABLES } from './share.ts';
+import { purgeShares, SHARE_TABLES } from './share.ts';
+import { CAL_TABLES } from './calendar.ts';
+import type { Rec, Sql } from './sql.ts';
 
-type Rec = Record<string, unknown>;
-export type Bind = string | number | null | ArrayBuffer | Uint8Array;
-
-/** The SQL the store needs: Durable Objects' `ctx.storage.sql` (and node:sqlite in the tests). */
-export interface Sql {
-  exec<T extends Record<string, Bind> = Record<string, Bind>>(query: string, ...bindings: Bind[]): { toArray(): T[] };
-}
 
 /** A statement that deletes, changes or drops Apple Health's rows (the `metrics` table itself: never pruned or
  *  compacted, the user's standing rule); keepMetrics refuses it. test/metrics-kept.test.ts checks the source too. */
@@ -61,10 +56,10 @@ export const SCHEMA = [
  * rows already there is how it starts out right; from then on the writes keep it.
  */
 export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
-  // 1 (2026-11-05): the shop's and the tallies' reads by person (O5)
+  // 1 (2026-11-05): the shop's and the tallies' reads by person
   (sql) => void sql.exec('CREATE INDEX IF NOT EXISTS events_type_person ON events (type, person)'),
   // 2 (2026-11-05): each day's latest value per person and metric, so an ingest compares against it without reading
-  // the body's days of history (O8). The history (`metrics`) is unchanged, append-only.
+  // the body's days of history. The history (`metrics`) is unchanged, append-only.
   (sql) => {
     sql.exec('CREATE TABLE IF NOT EXISTS metrics_latest (person TEXT NOT NULL, date TEXT NOT NULL, metric TEXT NOT NULL, at TEXT NOT NULL, seq INTEGER NOT NULL, value REAL NOT NULL, PRIMARY KEY (person, date, metric)) WITHOUT ROWID');
     sql.exec(`INSERT OR REPLACE INTO metrics_latest (person, date, metric, at, seq, value)
@@ -73,13 +68,13 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
       ) WHERE rn = 1`);
   },
   // 3 (2026-11-05): the values an ingest holds back rather than append (a past day's 0 over a value above it: a run
-  // that read nothing, or a real correction), kept for good, never served; the admin lists and promotes them (R3)
+  // that read nothing, or a real correction), kept for good, never served; the admin lists and promotes them
   (sql) => void sql.exec('CREATE TABLE IF NOT EXISTS metrics_held (person TEXT NOT NULL, date TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL, at TEXT NOT NULL, last TEXT NOT NULL, n INTEGER NOT NULL, promoted TEXT, PRIMARY KEY (person, date, metric, value)) WITHOUT ROWID'),
   // 4 (2026-11-13): `events_type ON events (type)` dropped: events_type_person's leftmost column serves every read by
-  // type, and the index cost a row written per event (review 11-13 B3)
+  // type, and the index cost a row written per event
   (sql) => void sql.exec('DROP INDEX IF EXISTS events_type'),
   // 5 (2026-11-19): the InBody readings (`body_in`, a row a metric) made `inbody` sheets (a row a day, the admin's:
-  // contract/bodyEst.ts), then dropped: nothing of the からだ is typed in (the user, 2026-11-19). A new epoch after, so
+  // contract/bodyEst.ts), then dropped: nothing of the からだ is typed in. A new epoch after, so
   // the phones fetch the sheets (their `at` the readings')
   (sql) => {
     const sheets = new Map<string, { at: string; who: unknown; d: Rec }>();
@@ -104,7 +99,7 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
     sql.exec("DELETE FROM events WHERE type = 'body_in'");
   },
   // 6 (2026-11-20): the custom foods' pictures (img.ts: `food_custom` `img`), a row each, its bytes a BLOB
-  (sql) => void sql.exec(IMG_TABLE),
+  (sql) => void sql.exec(imgTable(IMG_KINDS.food)),
   // 7 (2026-11-20): 共有リンク (share.ts): the links, their visits, the day's visitor hashes
   (sql) => {
     for (const q of SHARE_TABLES) sql.exec(q);
@@ -145,6 +140,42 @@ export const MIGRATIONS: readonly ((sql: Sql) => void)[] = [
   // to the test copy and production on 11-28 before f3b8c8eb3 reverted it) skipped 15 above, so its fin_log had no `g`
   // and every money write failed (the test copy's smoke, 2026-11-29); addFinLogG adds what's missing, nothing twice.
   // (fin_dev, empty, stays: never read.)
-  (sql) => addFinLogG(sql)
+  (sql) => addFinLogG(sql),
+  // 17 (2026-12-06): the bank lines by the entry each links (finance.ts FIN_X_INDEX: partial, the fin_b rows alone),
+  // for the write rules' one-link-an-entry and the entry edits that would break a link (store.ts finRefusal)
+  (sql) => void sql.exec(FIN_X_INDEX),
+  // 18 (2026-12-08): トレイル's photos (img.ts HIKE: `hike_pic` `img`, `th`), a row each picture, its bytes a BLOB; a side
+  // table, empty (nothing written but its schema)
+  (sql) => void sql.exec(imgTable(IMG_KINDS.hike)),
+  // 19 (2026-12-08): a static share's secret and the picked trails' items, two columns on `share` (gone with the
+  // table's rebuild, step 21: a record that never had them needs nothing here)
+  () => {},
+  // 20 (2026-12-08): each person's pictures counted (img.ts IMG_COUNT_TABLE), so an upload's cap check reads one row,
+  // not the whole table; a side table, filled once from food_img and hike_img (both read once, ≤ 6 rows written; not
+  // `events`)
+  (sql) => {
+    sql.exec(IMG_COUNT_TABLE);
+    for (const t of ['food_img', 'hike_img']) sql.exec(`INSERT OR REPLACE INTO img_count (tbl, who, n) SELECT '${t}', who, count(*) FROM ${t} GROUP BY who`);
+  },
+  // 21 (2026-12-08): every share deleted, its visits and the day's hashes too, the user's call (none was ever really
+  // shared: a share is now a kind, nothing picked); `share` rebuilt empty without `secret` and `items` (share.ts
+  // purgeShares; rows deleted ≤ the few links and their visits; not `events`)
+  (sql) => purgeShares(sql),
+  // 22 (2026-12-09): 予定調整カレンダー (calendar.ts): the calendars and each member's marks, two side tables, empty
+  // (nothing written but their schema; not `events`)
+  (sql) => {
+    for (const q of CAL_TABLES) sql.exec(q);
+  }
 ];
-export const SCHEMA_V = MIGRATIONS.length;
+/** Each migration's id, for good (storeBase.ts migrate: the record keeps the ids it ran, meta `schema_ids`, and says
+ *  `schema_ok` false when they aren't the code's: 11-29's reverted migration, whose number a later one took and was
+ *  skipped on a copy that had run it). A new migration takes a new id, never one used before (`<date>-<slug>`); the
+ *  first 22 are `s1`…`s22`. */
+export const MIGRATION_IDS: readonly string[] = Array.from({ length: 22 }, (_, i) => `s${i + 1}`);
+/** (relay/src/schemaV.ts: a literal, MIGRATIONS.length, held equal by test/schema.test.ts) */
+export { SCHEMA_V } from './schemaV.ts';
+
+/** The migrations from here on keep `events` as it is (docs/decisions.md#the-events-schema-is-frozen): no non-partial
+ *  index on it, no rebuild; a side table or a partial index instead, the rows a step writes estimated in its comment.
+ *  test/schema.test.ts refuses the rest. */
+export const EVENTS_FROZEN_V = 17;

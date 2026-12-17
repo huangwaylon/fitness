@@ -6,6 +6,7 @@ import { resolve } from '$app/paths';
 import type { Who } from '#lib/types.ts';
 import { DEVICE, localKV, readJson, writeJson } from '#lib/sync/storage.ts';
 import { closeSheets } from '#lib/ui-state/lazySheet.svelte.ts';
+import { routeOf } from '#lib/ui-state/paths.ts';
 import { i18n } from '#lib/i18n/index.ts';
 
 /** The game asking (its id), who started it, and the banner's words. */
@@ -33,8 +34,9 @@ export function answer(g: string): void {
   if (invite.cur?.g === g) invite.cur = null;
 }
 
-/** 参加: straight into the game's own screen (/sugoroku?m=online, the page's query kept: ?demo, the e2e's hooks), the
- *  island's sheets closed (none open again on the way back). */
+/** 参加: every sheet closed first (none open again on the way back), then straight into the game's own screen
+ *  (/sugoroku?m=online, the page's query kept: ?demo, the e2e's hooks). From this phone's own game there, in its place
+ *  (its 「‹ 英語」 then still one step back to the island: ui-state/leave.ts). */
 export function join(): void {
   const g = invite.cur?.g;
   if (!g) return;
@@ -42,5 +44,5 @@ export function join(): void {
   closeSheets();
   const q = new URLSearchParams(location.search);
   q.set('m', 'online');
-  void goto(`${resolve('/sugoroku')}?${q}`);
+  void goto(`${resolve('/sugoroku')}?${q}`, { replace: routeOf(location.pathname) === '/sugoroku' });
 }

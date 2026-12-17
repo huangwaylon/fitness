@@ -5,10 +5,10 @@
 // open: iOS sends no click after a drag, so the next real tap was eaten), a tap on water with no shadow near it (a
 // ripple only), a tap on the bank of a narrow stream, a tap while my villager walks, a tap on my villager with the line
 // out (its squish, no reel).
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
 import RECORD from '../src/lib/layout/record-2026-11-03.json' with { type: 'json' };
-import { castIn, is3d, lawnTap, reelOnBite, tapAt, tapBox, tapWater, tapWorld, toTheWater, walking, waterBy } from './island';
+import { castIn, is3d, lawnTap, reelOnBite, tapAt, tapBox, tapWater, tapWorld, toTheWater, walking, waterBy, type Aim } from './island';
 import { defaultLayout, withChanges } from '../src/lib/layout/model.ts';
 import { GRID, chunkId, chunkOf, chunkString, chunkXZ } from '../src/lib/layout/grid.ts';
 import { validate } from '../src/lib/layout/validate.ts';
@@ -34,7 +34,7 @@ async function open(page: Page, o: { layout?: 'default' | 'user'; q?: string; op
   await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
   const ops = o.ops ?? (o.layout === 'user' ? USER_LAYOUT : null);
   if (ops) await page.addInitScript((ops) => localStorage.setItem('island-demo.layout', ops), JSON.stringify(ops));
-  await page.goto(`?demo&date=2026-11-04T12:00${o.q ?? ''}`);
+  await page.goto(`?demo&date=${PINNED_DATE}${o.q ?? ''}`);
   expect(await is3d(page)).toBe(true);
 }
 
@@ -269,17 +269,45 @@ test('a tap on the water right after a scroll casts (no tap swallowed after a dr
   await expect.poll(() => hooks(page, (h) => h.__fish.why())).toBe('cast in the sea');
 });
 
+/** A tap at the point `aim` gives on the page's held clock (`holdClock`): read, then the mouse's click there; nothing
+ *  moves between (tapAt's frame lock waits on the page's frames, which a held clock runs none of). While nothing's there
+ *  yet, or something a tap there goes to is (`__world3d.pick`), the clock is stepped on a little. */
+async function heldTap<A>(page: Page, aim: Aim<A>, arg: A, what: string): Promise<[number, number]> {
+  for (let i = 0; i < 20; i++) {
+    const p = await page.evaluate(`((aim, arg) => { const p = aim(window, arg); return p && !window.__world3d.pick(p[0], p[1]) ? [p[0], p[1]] : null; })(${aim.toString()}, ${JSON.stringify(arg)})`) as [number, number] | null;
+    if (p) return (await page.mouse.click(...p), p);
+    await page.clock.runFor(50);
+  }
+  throw new Error(`${what}: no point clear to tap`);
+}
+/** The page's clock held from a moment ahead of its now (pauseAt only jumps forward, and the page's clock runs on
+ *  while we ask: asked again further ahead when it had passed it; dialogue.spec's holdTyping). */
+async function holdClock(page: Page) {
+  for (const ahead of [100, 300, 1000]) {
+    const at = await page.evaluate((a) => Date.now() + a, ahead);
+    if (await page.clock.pauseAt(at).then(() => true, (e: Error) => (ahead < 1000 && /to the past/.test(e.message) ? false : Promise.reject(e)))) return;
+  }
+}
+
 test('a tap on the water while my villager walks: it stops where it is and casts', async ({ page }) => {
+  // (the page's clock held from the walk's tap to the tap on the water: a tap-walk runs (SPEED.run, 300 u/s), ~0.4 s
+  // this far, and a look for it a few round trips after the tap came after it on a loaded runner: never walking)
+  await page.clock.install();
   await open(page, { q: '&critter=fish' });
   await expect.poll(() => hooks(page, (h) => h.__fish.fish().length), { timeout: 15_000 }).toBeGreaterThan(0);
   await toTheWater(page, 'sea');
   const [mx, mz] = await hooks(page, (h) => h.__world.mine());
   // a tap-walk along the beach (open ground a little way off, on this screen), and the tap on the water while it's
-  // under way (both frame-locked: the camera follows the walk, so a point read before it is somewhere else by the tap)
+  // under way (both read at the tap: the camera follows the walk, so a point read before it is somewhere else by then)
   const to = await lawnTap(page, mx + 100, mz + 50);
-  await tapWorld(page, ...to.at);
+  await holdClock(page);
+  await heldTap(page, (w, [x, z]) => w.__world3d.client(x, z), to.at, 'the walk');
   await expect.poll(() => walking(page), { message: JSON.stringify([to, mx, mz, await hooks(page, (h) => h.__fish.why())]) }).toBe(true);
-  await tapAt(page, waterBy, 'sea');
+  // (a step into the run)
+  await page.clock.runFor(100);
+  expect(await walking(page)).toBe(true);
+  await heldTap(page, waterBy, 'sea', 'the water');
+  await page.clock.resume();
   await expect.poll(() => hooks(page, (h) => h.__fish.why())).toBe('cast in the sea');
   await expect.poll(() => walking(page)).toBe(false);
   expect(await line(page)).not.toBeNull();

@@ -2,15 +2,16 @@
 // full localStorage.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
-import { movesWallet, type SnapshotRows } from '#lib/contract/api.ts';
+import type { SnapshotRows } from '#lib/contract/api.ts';
 import { LIVE, configureStorage, onStorageProblem, type KV, type StorageProblem } from './storage.ts';
 import { configureTransport } from './transport.ts';
 import { enqueue, flush, queued } from './queue.ts';
-import { addField, addLedgers, addWallets, applySnapshot, dropWallets, cacheWritten, configureCache, loadCache, refreshSnapshot, saveCache, SEG_ROWS } from './cache.ts';
-import { newestLedgers, newestWallets } from './wallets.ts';
+import { addField, addLedgers, applySnapshot, cacheWritten, configureCache, loadCache, refreshSnapshot, saveCache, SEG_ROWS } from './cache.ts';
+import { newestLedgers } from './ledgers.ts';
 import { readEarly } from './cacheEarly.ts';
 import { setKey } from './pairing.ts';
-import { asRecord } from './fake-record.ts';
+import { asRecord } from './fake-record.fixture.ts';
+import { quietSink } from '#lib/quiet.ts';
 
 class Mem implements KV {
   m = new Map<string, string>();
@@ -33,6 +34,7 @@ let idb: IDBFactory;
 let calls: Record<string, unknown>[];
 let reply: (body: Record<string, unknown>) => unknown;
 let problems: StorageProblem[];
+let stores: string[];
 
 /** A new page load: same storage, nothing in memory. */
 const reload = async () => {
@@ -45,6 +47,7 @@ beforeEach(() => {
   idb = new IDBFactory();
   calls = [];
   problems = [];
+  stores = [];
   reply = () => ({ ok: true, me: 'A', now: '2026-11-02T05:00:00.000Z', rev: 'r1', rows: rows() });
   configureStorage({ local: kv });
   configureTransport({
@@ -57,7 +60,7 @@ beforeEach(() => {
   });
   configureCache({ indexedDB: idb });
   setKey('ab'.repeat(32), 'A');
-  onStorageProblem((p) => problems.push(p));
+  onStorageProblem((p, store) => (problems.push(p), stores.push(store)));
 });
 afterEach(() => onStorageProblem(null));
 
@@ -79,14 +82,46 @@ describe('IndexedDB cache', () => {
     readEarly(counting);
     configureCache({ indexedDB: counting }); // (drops a read begun before it: a test's page load)
     expect(opens).toBe(1);
+    delete (globalThis as { __islandIdb?: number }).__islandIdb;
     readEarly(counting);
     expect((await loadCache())?.rows).toEqual(rows());
     expect(opens).toBe(2); // the early read's open only (configureCache closed the first)
+    // (its own time for perf.boot `idb`: ui-state/launchSw.ts)
+    expect((globalThis as { __islandIdb?: number }).__islandIdb).toBeGreaterThanOrEqual(0);
     reply = () => ({ ok: true, me: 'A', rev: 'r1', now: '2026-11-02T06:00:00.000Z', rows: rows(2) });
     expect((await refreshSnapshot()).ok).toBe(true);
     expect(opens).toBe(2); // the save went over the early read's connection
     await reload();
     expect((await loadCache())?.rows.metrics).toHaveLength(2);
+  });
+
+  it('a connection the browser closed is opened again: on its close event, or at the first request that fails on it (R9c M10)', async () => {
+    const conns: IDBDatabase[] = [];
+    const watched = { open: (...a: Parameters<IDBFactory['open']>) => {
+      const r = idb.open(...a);
+      r.addEventListener('success', () => conns.push(r.result));
+      return r;
+    } } as unknown as IDBFactory;
+    configureCache({ indexedDB: watched });
+    expect((await refreshSnapshot()).ok).toBe(true);
+    expect(conns).toHaveLength(1);
+    // closed with no event seen (WebKit's storage process lost): the save's transaction fails, opened again, saved
+    conns[0].close();
+    reply = () => ({ ok: true, me: 'A', rev: 'r1', now: '2026-11-02T06:00:00.000Z', rows: rows(2) });
+    expect((await refreshSnapshot()).ok).toBe(true);
+    await cacheWritten();
+    expect(conns).toHaveLength(2);
+    expect(problems).toEqual([]);
+    // closed with its close event: the next request opens a new one at once
+    conns[1].close();
+    conns[1].onclose?.(new Event('close'));
+    reply = () => ({ ok: true, me: 'A', rev: 'r1', now: '2026-11-02T07:00:00.000Z', rows: rows(3) });
+    expect((await refreshSnapshot()).ok).toBe(true);
+    await cacheWritten();
+    expect(conns).toHaveLength(3);
+    await reload();
+    expect((await loadCache())?.rows.metrics).toHaveLength(3);
+    expect(problems).toEqual([]);
   });
 
   it('an early read that fails leaves loadCache to read (and report) itself', async () => {
@@ -104,12 +139,45 @@ describe('IndexedDB cache', () => {
     expect(await loadCache()).toBeNull();
   });
 
+  it('a read that fails (IndexedDB there, its transaction refused) or a torn copy (a segment gone): empty, each counted', async () => {
+    const tags: string[] = [];
+    quietSink((t) => tags.push(t), () => {});
+    expect((await refreshSnapshot()).ok).toBe(true);
+    await cacheWritten();
+    const refusing = { open: (...a: Parameters<IDBFactory['open']>) => {
+      const r = idb.open(...a);
+      r.addEventListener('success', () => void (r.result.transaction = () => { throw new DOMException('no', 'UnknownError'); }));
+      return r;
+    } } as unknown as IDBFactory;
+    configureCache({ indexedDB: refusing });
+    expect(await loadCache()).toBeNull();
+    expect(tags).toContain('cache.read');
+    // a segment gone under its meta (WebKit evicting part of a store, a write torn by a kill)
+    await reload();
+    await new Promise<void>((ok, no) => {
+      const r = idb.open('island');
+      r.onsuccess = () => {
+        const t = r.result.transaction('cache', 'readwrite'), st = t.objectStore('cache');
+        const k = st.getAllKeys();
+        k.onsuccess = () => void st.delete((k.result as string[]).find((x) => String(x).startsWith('seg:'))!);
+        t.oncomplete = () => (r.result.close(), ok());
+        t.onerror = () => no(t.error);
+      };
+    });
+    await reload();
+    expect(await loadCache()).toBeNull();
+    expect(tags).toContain('cache.torn');
+    quietSink(() => {}, () => {});
+  });
+
   it('without IndexedDB it works from memory and says so', async () => {
     configureCache({ indexedDB: { open: () => { throw new DOMException('no', 'InvalidStateError'); } } as unknown as IDBFactory });
     const r = await refreshSnapshot();
     expect(r.ok).toBe(true);
     expect((await loadCache())?.rows).toEqual(rows());
     expect(problems).toContain('unavailable');
+    expect(stores, 'IndexedDB\'s, not localStorage\'s (the log\'s storage.fail store)').toEqual(stores.map(() => 'idb'));
+    expect(stores.length).toBeGreaterThan(0);
   });
 
   it('the last save wins, in order', async () => {
@@ -217,6 +285,24 @@ describe('IndexedDB cache', () => {
     expect(await raw()).not.toHaveProperty('seg:events:stray');
   });
 
+  it('another tab saved since (its meta, its segments, mine deleted): my next save writes every segment anew, never a meta listing gone ones', async () => {
+    const all = Array.from({ length: SEG_ROWS + 1 }, (_, i) => ev(i));
+    reply = () => ({ ok: true, me: 'A', now: '2026-11-02T05:00:00.000Z', rev: 'r1', rows: { metrics: [], events: all } });
+    await refreshSnapshot();
+    await cacheWritten();
+    const mine = await loadCache();
+    // (the other tab: the same rows under its own segments, mine gone)
+    const disk = await raw();
+    const meta = disk.meta as { segs: { metrics: string[]; events: string[] } };
+    const theirs = ['seg:events:B0', 'seg:events:B1'];
+    await raw({ ...Object.fromEntries(meta.segs.events.map((k) => [k, undefined])), [theirs[0]]: all.slice(0, SEG_ROWS), [theirs[1]]: all.slice(SEG_ROWS), meta: { ...meta, segs: { ...meta.segs, events: theirs } } });
+    const more = { ...mine!, rows: { ...mine!.rows, events: [...all, ev(SEG_ROWS + 1)] } };
+    expect(await saveCache(more)).toBe(true);
+    await reload();
+    expect((await loadCache())?.rows).toEqual(more.rows);
+    expect(Object.keys(await raw()).filter((k) => theirs.includes(k))).toEqual([]);
+  });
+
   it('a missing segment reads as no cache (everything fetched again), never as part of the rows', async () => {
     reply = () => ({ ok: true, me: 'A', now: '2026-11-02T05:00:00.000Z', rev: 'r1', rows: { metrics: [], events: Array.from({ length: SEG_ROWS + 1 }, (_, i) => ev(i)) } });
     await refreshSnapshot();
@@ -272,15 +358,18 @@ describe('resync (rev, docs/backend.md#revision)', () => {
     reply = () => ({ ok: true, me: 'A', now: '2026-11-02T06:00:00.000Z', rev: 'r1', rows: { metrics: [['2026-11-02T05:30:00.000Z', 'A', '2026-11-02', 'steps', 9000]] } });
     const r = await refreshSnapshot();
     expect(calls.map((c) => c.since)).toEqual([undefined, '2026-11-02T01:00:00.000Z']);
+    // (the cache's epoch said with its `since`: a relay in another answers the head alone)
+    expect(calls.map((c) => c.rev)).toEqual([undefined, 'r1']);
     expect(r.ok && r.cache.rows.metrics).toHaveLength(2);
   });
 
-  it('a new rev drops the cache and fetches everything (a row deleted by hand disappears)', async () => {
+  it('a new rev drops the cache and fetches everything (a row deleted by hand disappears; the since read the head alone)', async () => {
     reply = () => ({ ok: true, me: 'A', now: '2026-11-02T05:00:00.000Z', rev: 'r1', rows: rows(3) });
     await refreshSnapshot();
     reply = (b) => ({ ok: true, me: 'A', now: '2026-11-02T06:00:00.000Z', rev: 'r2', rows: b.since ? { metrics: [] } : rows(1) });
     const r = await refreshSnapshot();
     expect(calls.map((c) => c.since)).toEqual([undefined, '2026-11-02T02:00:00.000Z', undefined]);
+    expect(calls.map((c) => c.rev)).toEqual([undefined, 'r1', undefined]);
     expect(r.ok && r.cache.rows.metrics).toHaveLength(1);
     expect(r.ok && r.cache.rev).toBe('r2');
     await reload();
@@ -340,79 +429,6 @@ describe('a full localStorage', () => {
   });
 });
 
-// The relay's かいがら wallets (docs/backend.md#the-wallet): kept with the rows, each person's highest seq.
-describe('the wallets', () => {
-  const at = (h: string) => `2026-11-02T${h}:00:00.000Z`;
-  const ev = (when: string, id: string): SnapshotRows['events'][number] => [when, 'A', id, 'pref', '{"key":"locale","value":"en"}'];
-
-  it('a first fetch keeps them (a reload too); a poll with nothing new keeps them; one with rows takes the newer seq', async () => {
-    reply = () => ({ ok: true, me: 'A', now: at('05'), rev: 'r1', rows: rows(), wallets: { A: { h: 500, seq: 3 }, B: { h: 9, seq: 1 } } });
-    await refreshSnapshot();
-    await reload();
-    expect((await loadCache())?.wallets).toEqual({ A: { h: 500, seq: 3 }, B: { h: 9, seq: 1 } });
-    reply = () => ({ ok: true, me: 'A', now: at('06'), rev: 'r1', rows: { metrics: [], events: [] } });
-    let r = await refreshSnapshot();
-    expect(r.ok && r.cache.wallets).toEqual({ A: { h: 500, seq: 3 }, B: { h: 9, seq: 1 } });
-    // (a page that started before an ack: its older seq never takes the number back)
-    reply = () => ({ ok: true, me: 'A', now: at('07'), rev: 'r1', rows: { events: [ev(at('06'), 'e2')] }, wallets: { A: { h: 400, seq: 2 }, B: { h: 20, seq: 2 } } });
-    r = await refreshSnapshot();
-    expect(r.ok && r.cache.wallets).toEqual({ A: { h: 500, seq: 3 }, B: { h: 20, seq: 2 } });
-  });
-
-  it('a reply with rows and no wallets (an older relay: a rollback) drops them, so the phone folds the rows again', async () => {
-    reply = () => ({ ok: true, me: 'A', now: at('05'), rev: 'r1', rows: rows(), wallets: { A: { h: 500, seq: 3 } } });
-    await refreshSnapshot();
-    reply = () => ({ ok: true, me: 'A', now: at('06'), rev: 'r1', rows: { events: [ev(at('05'), 'e2')] } });
-    const r = await refreshSnapshot();
-    expect(r.ok && r.cache.wallets).toBeUndefined();
-  });
-
-  it('a new epoch takes the reply’s as they are (a restore: the seq counts again)', async () => {
-    reply = () => ({ ok: true, me: 'A', now: at('05'), rev: 'r1', rows: rows(), wallets: { A: { h: 500, seq: 30 } } });
-    await refreshSnapshot();
-    reply = () => ({ ok: true, me: 'A', now: at('06'), rev: 'r2', rows: rows(), wallets: { A: { h: 480, seq: 0 } } });
-    const r = await refreshSnapshot();
-    expect(r.ok && r.cache.wallets).toEqual({ A: { h: 480, seq: 0 } });
-  });
-
-  it('a paged fetch: the newest of its pages’', async () => {
-    reply = (b) => b.after
-      ? { ok: true, me: 'A', now: at('05'), rev: 'r1', rows: { metrics: [], events: [ev(at('02'), 'e3')] }, wallets: { A: { h: 7, seq: 5 } } }
-      : { ok: true, me: 'A', now: at('05'), rev: 'r1', rows: rows(), next: `${at('01')}|e|1`, wallets: { A: { h: 6, seq: 4 }, G: { h: 1, seq: 1 } } };
-    const r = await refreshSnapshot();
-    expect(r.ok && r.cache.wallets).toEqual({ A: { h: 7, seq: 5 }, G: { h: 1, seq: 1 } });
-  });
-
-  it('an ack’s wallets reach the flush’s result, the newest of its batches; addWallets keeps each one’s newest', async () => {
-    await refreshSnapshot();
-    // (the batch's reply as the record sends it, its wallets beside the results: not fake-record's per event)
-    configureTransport({
-      url: 'https://script.example/exec',
-      fetch: (async (_u: unknown, init?: RequestInit) => {
-        const b = JSON.parse(String(init?.body)) as { events: { id: string }[] };
-        return new Response(JSON.stringify({ ok: true, results: b.events.map((e) => ({ id: e.id, ok: true })), wallets: { A: { h: 42, seq: 8 } } }));
-      }) as typeof fetch
-    });
-    enqueue('harvest', { week: '2026-10-26' });
-    const r = await flush();
-    expect(r.wallets).toEqual({ A: { h: 42, seq: 8 } });
-    expect(addWallets(r.wallets!)?.wallets).toEqual({ A: { h: 42, seq: 8 } });
-    expect(addWallets({ A: { h: 1, seq: 7 } })?.wallets).toEqual({ A: { h: 42, seq: 8 } });
-    expect(newestWallets({ A: { h: 1, seq: 1 } }, { B: { h: 2, seq: 1 } })).toEqual({ A: { h: 1, seq: 1 }, B: { h: 2, seq: 1 } });
-  });
-
-  it('an older relay’s ack (a wallet-moving event, no wallets): dropWallets lets them go, kept so on a reload', async () => {
-    reply = () => ({ ok: true, me: 'A', now: at('05'), rev: 'r1', rows: rows(), wallets: { A: { h: 500, seq: 3 } } });
-    await refreshSnapshot();
-    expect(movesWallet('buy') && movesWallet('tally') && !movesWallet('pref')).toBe(true);
-    const c = dropWallets();
-    expect(c && 'wallets' in c).toBe(false);
-    expect(dropWallets()).toBe(c);
-    await reload();
-    expect((await loadCache())?.wallets).toBeUndefined();
-  });
-});
-
 // The relay's stored ledgers (docs/backend.md#the-ledger): kept with the rows, each part's highest seq; their changes
 // move `since` (a ledger-only change is seen once).
 describe('the stored ledgers', () => {
@@ -442,6 +458,22 @@ describe('the stored ledgers', () => {
       : { ok: true, me: 'A', now: at('05'), rev: 'r1', rows: rows(), next: `${at('01')}|e|1` };
     const r = await refreshSnapshot();
     expect(r.ok && r.cache.ledgers).toEqual({ A: { hp: part(5, at('04'), 7) } });
+  });
+
+  it('an ack’s parts reach the flush’s result, the newest of its batches (the かいがら: `hp`, no `wallets` since 2026-12-11)', async () => {
+    await refreshSnapshot();
+    // (the batch's reply as the record sends it, its parts beside the results: not fake-record's per event)
+    let seq = 7;
+    configureTransport({
+      url: 'https://script.example/exec',
+      fetch: (async (_u: unknown, init?: RequestInit) => {
+        const b = JSON.parse(String(init?.body)) as { events: { id: string }[] };
+        return new Response(JSON.stringify({ ok: true, results: b.events.map((e) => ({ id: e.id, ok: true })), ledgers: { A: { hp: part(++seq, at('08'), 42) } } }));
+      }) as typeof fetch
+    });
+    enqueue('harvest', { week: '2026-10-26' });
+    const r = await flush();
+    expect(r.ledgers).toEqual({ A: { hp: part(8, at('08'), 42) } });
   });
 });
 

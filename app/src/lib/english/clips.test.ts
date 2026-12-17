@@ -1,7 +1,7 @@
 // Every clip's bank against the rules in docs/english.md "Content" (the A2 rules, the R4 rubric's coverage, density,
 // context items, trap openers and swears, the review rubric's mechanical checks §4): schema, segments, tells, notes,
 // coverage, levels, reveals, EXCLUDE/SKIP/SWEAR-OK header ranges, and that each bank gives five full, valid plays; and the
-// mechanical checks of 2026-11-28 (scripts/english-checks.ts: run-on, starred words, gaps, crude words).
+// mechanical checks (scripts/english-checks.ts: run-on, starred words, gaps, crude words).
 // The draw's own rules are tested once, on made-up banks, in draw.test.ts.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,7 +16,7 @@ import type { Clip, Question, TranscriptFile } from './types.ts';
 
 const SKILLS = Object.keys(GROUP_OF);
 const BANNED = /不正解|誤り|間違い|ざんねん|残念|×/;
-/** The swears no item may play (the user, 2026-11-18; damn, hell, crap and sucks may): its `line` mustn't quote one either. */
+/** The swears no item may play (damn, hell, crap and sucks may): its `line` mustn't quote one either. */
 const SWEAR = /\b((?:hard|bad|dumb|smart|kick|kiss|lard|jack|fat|wise|half|tight|candy)-?ass(?:es|ed)?|\w*shit\w*|bitch\w*|ass|asses|asshole\w*|asshat\w*|bastard\w*|dick\w*|fuck\w*|f\*+\w*|goddamn\w*|piss\w*|screw you|son of a b\w*)\b/i;
 describe('SWEAR regex', () => {
   it('catches the compounds, not ordinary words', () => {
@@ -49,10 +49,10 @@ const jaOk = (t: string, max: number): string[] => [
  *  the schema check's 4.7 s). */
 const FONT = new Map<string, boolean>();
 const inFont = (ch: string) => FONT.get(ch) ?? (FONT.set(ch, !notInTrimmedFont(ch).length), FONT.get(ch)!);
-/** The A2 ramp (review 11-24 #8: first-try data showed A2 learners picking the distractor that carried the words they
+/** The A2 ramp (first-try data showed A2 learners picking the distractor that carried the words they
  *  heard): a `// A2 RAMP` header line marks the plan's first RAMP banks, where at most one distractor of a detail or gist
- *  carries a heard word the key doesn't. Since the 2026-11-28 panel (O1) a key may use heard words in every bank (the
- *  old "the key echoing the clip least" tally is gone): the right meaning decides, distractors don't trap by echo. */
+ *  carries a heard word the key doesn't. A key may use heard words in every bank: the
+ *  right meaning decides, distractors don't trap by echo. */
 const RAMP = 30, RAMP_TAG = /^\/\/ A2 RAMP\b/m, RAMP_SKILLS = ['detail', 'gist'];
 /** Banks let off the level shares, and why (an ear check may bring them back). */
 const LEVELS_RELAXED: Record<string, string> = { seatingchart: 'h1 (C1) retired pending its ear check, 2026-11-16: B1 6/17, C1 3/17' };
@@ -295,7 +295,7 @@ describe('the clips', () => {
         const c2 = live.filter((q) => q.level === 'C2');
         const core = live.filter((q) => q.level !== 'C2');
         const share = (l: string) => core.filter((q) => q.level === l).length / core.length;
-        // the A2 rules (the 2026-11-17 panel): 12–24 live, form-heavy, little interpretation, C2 0–2, B1 the bulk
+        // the A2 rules: 12–24 live, form-heavy, little interpretation, C2 0–2, B1 the bulk
         expect(live.length >= 12 && live.length <= 24, `bank size ${live.length}`).toBe(true);
         // a gist's segment ≤ 45 s; 3 choices (a number 3–4)
         for (const q of live) {
@@ -331,7 +331,7 @@ describe('the clips', () => {
         expect(bad.length, `${c.id}: segments over EXCLUDE ${ex.map((s) => s.join('–')).join(', ')}: ${bad.join('; ')}`).toBe(0);
       });
 
-      // the mechanical checks (2026-11-28, scripts/english-checks.ts; `node scripts/english-checks.ts [clip…]` lists them)
+      // the mechanical checks (scripts/english-checks.ts; `node scripts/english-checks.ts [clip…]` lists them)
       each('checks a: no segment’s 0.4 s run-on (the player’s) reaches into an EXCLUDE', () => {
         const bad = tailOffenders(c);
         expect(bad.length, `${c.id}: end the segment 0.4 s before the EXCLUDE: ${bad.join('; ')}`).toBe(0);

@@ -1,14 +1,17 @@
 // The write queue (docs/backend.md#write-queue): events persisted in localStorage and replayed in order, with backoff,
 // until the server acks them. Undo windows (`holdMs`) are decided here.
-import { EVENTS_MAX, GROUP_MAX, MAX_BODY_CHARS, type EventType, type Wallets } from '#lib/contract/api.ts';
+import { EVENTS_MAX, FIN_BASE_KEY, GROUP_MAX, MAX_BODY_CHARS, type EventType } from '#lib/contract/api.ts';
 import { isLedgerEvent } from '#lib/contract/shopEvents.ts';
 import type { Who } from '#lib/types.ts';
 import { LIVE, getKey, localKV, readJson, remove, writeJson, writeRaw, type KV } from './storage.ts';
 import { lastOkAt, post, type ApiError } from './transport.ts';
-import { newestLedgers, newestWallets } from './wallets.ts';
+import { newestLedgers } from './ledgers.ts';
 import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
-import { count, log } from './log.ts';
+import { count, log } from './logLite.ts';
+import { keepaliveHold, keepaliveLeft } from './keepalive.ts';
 import { swallowed } from '#lib/quiet.ts';
+import { localDateAt } from '#lib/time/dates.ts';
+import { backoffMs } from '../math.ts';
 
 export interface QueuedEvent {
   id: string;
@@ -26,17 +29,20 @@ export interface QueuedEvent {
   /** Times the record answered it with a failure it may get over (`unavailable`: its write threw): PARK_AFTER of them
    *  set it aside. Absent: none. */
   served?: number;
-  /** Set aside (2026-11-08): the record refused it PARK_AFTER times, or it is too large to send. Kept (shown, never
+  /** Set aside: the record refused it PARK_AFTER times, or it is too large to send. Kept (shown, never
    *  dropped), not sent, and every later event on its subject waits with it; `unpark` (a sync tap) tries it again. */
   parked?: true;
-  /** When it was set aside (ms, Date.now) and the day (local) it last went again by itself: a parked event goes again
-   *  once the record answers ok after it was parked, at most once a day (2026-11-25: a whole-record outage parked
+  /** When it was set aside (ms, Date.now) and the Tokyo day (the flush's clock) it last went again by itself: a parked event goes again
+   *  once the record answers ok after it was parked, at most once a day (a whole-record outage parked
    *  every queued write; they waited for a sync tap). */
   parkedAt?: number;
   autoDay?: string;
   /** Kept all or none with the queue's other events of this id (the shop's ぜんぶ かう: relay store.ts group): sent side
    *  by side in one request, none of them before all of them may go. Absent: on its own. */
   group?: string;
+  /** お金's edit: the entry's data it was made over (contract/api.ts FIN_BASE_KEY), sent beside `data`: the record refuses
+   *  a stale one (bad_request 'stale', dropped with its detail), never a silent revert. */
+  base?: Record<string, unknown>;
 }
 
 export function newId(): string {
@@ -54,7 +60,7 @@ let unsaved: QueuedEvent[] | null = null;
 const isEvent = (x: unknown): x is QueuedEvent => !!x && typeof (x as QueuedEvent).id === 'string' && typeof (x as QueuedEvent).type === 'string';
 
 /** The queue and the acked list as last read or written here, by key, with the text they were read from: parsed again
- *  only when storage holds another text (another tab's write, the tests'), never at every look (2026-11-09, review 4:
+ *  only when storage holds another text (another tab's write, the tests'), never at every look (
  *  a flush of a backlog parsed and wrote the whole queue once per event, 110 MB written for a 732 KB queue). */
 const lists = new Map<string, { kv: KV | null; raw: string | null; list: QueuedEvent[] }>();
 function readList(k: string): QueuedEvent[] {
@@ -74,9 +80,11 @@ function readList(k: string): QueuedEvent[] {
     /* corrupt: as empty, counted below */
   }
   // (a text that isn't a list: its unsent events are gone at the next write. Counted once per text (the cache above),
-  // the only trace of a lost queue in IslandLog: review 11-29)
+  // the only trace of a lost queue in IslandLog)
   if (raw && !Array.isArray(q)) swallowed('queue.corrupt');
   const list = Array.isArray(q) ? q.filter(isEvent) : [];
+  // (entries that aren't events, left out: lost at the next write as the corrupt text's; counted once per text too)
+  if (Array.isArray(q) && list.length < q.length) swallowed('queue.bad');
   lists.set(k, { kv, raw, list });
   return list;
 }
@@ -144,8 +152,8 @@ const dayRow = (ev: Pick<QueuedEvent, 'type' | 'data' | 'person'>): string | nul
  * day, not dozens of 12-20k ones, and nothing queued after the first (a sell of what it counted) passes it. One tried
  * already may have reached the record: the newer row holds all it did (a new id: never taken for a duplicate).
  */
-export function enqueue(type: EventType, data: Record<string, unknown>, now = Date.now(), holdMs = 0, group?: string): QueuedEvent {
-  const ev: QueuedEvent = { id: newId(), type, data, queuedAt: now, tries: 0, nextAt: now + holdMs, ...(group ? { group } : {}) };
+export function enqueue(type: EventType, data: Record<string, unknown>, now = Date.now(), holdMs = 0, group?: string, base?: Record<string, unknown>): QueuedEvent {
+  const ev: QueuedEvent = { id: newId(), type, data, queuedAt: now, tries: 0, nextAt: now + holdMs, ...(group ? { group } : {}), ...(base ? { base } : {}) };
   const q = queued();
   const row = dayRow(ev);
   const stale = (x: QueuedEvent) => dayRow(x) === row && !inFlight(x.id);
@@ -161,8 +169,8 @@ export function enqueue(type: EventType, data: Record<string, unknown>, now = Da
 }
 
 /** Several events at once (one write of the queue). */
-export function enqueueAll(events: readonly { type: EventType; data: Record<string, unknown> }[], now = Date.now(), group?: string): QueuedEvent[] {
-  const evs = events.map(({ type, data }): QueuedEvent => ({ id: newId(), type, data, queuedAt: now, tries: 0, nextAt: now, ...(group ? { group } : {}) }));
+export function enqueueAll(events: readonly { type: EventType; data: Record<string, unknown>; base?: Record<string, unknown> }[], now = Date.now(), group?: string): QueuedEvent[] {
+  const evs = events.map(({ type, data, base }): QueuedEvent => ({ id: newId(), type, data, queuedAt: now, tries: 0, nextAt: now, ...(group ? { group } : {}), ...(base ? { base } : {}) }));
   if (!evs.length) return evs;
   saveQueue([...queued(), ...evs]);
   return evs;
@@ -242,36 +250,49 @@ export function lastSentAt(): number | null {
   return v && typeof v.at === 'number' ? v.at : null;
 }
 
-/** 1 s, 2 s, 4 s … capped at 5 min, ±20 % jitter. */
-export function backoffMs(tries: number, rand = Math.random): number {
-  const base = Math.min(300_000, 1000 * 2 ** Math.max(0, tries - 1));
-  return Math.round(base * (0.8 + 0.4 * rand()));
-}
+/** An event's retry wait after `tries` failures: 1 s, 2 s, 4 s … capped at 5 min, ±20 % jitter. */
+const RETRY = { base: 1000, max: 300_000, jitter: 0.2 } as const;
 
 /**
  * `acked`: the events the server confirmed in this flush (not merely ones that left the queue, e.g. by undo);
  * `stored`: those the record wrote a row for just now, with its `at` (the row the next snapshot would bring).
  */
-/** `wallets`: the かいがら wallets the acks carried (docs/backend.md#the-wallet), each person's newest; `ledgers`: the
- *  stored ledgers' parts they carried (#the-ledger), each part's newest; `field`: the stored field, the newest. */
-export interface FlushResult { sent: number; acked: QueuedEvent[]; stored: { ev: QueuedEvent; at: string }[]; dropped: (QueuedEvent & { detail?: string })[]; remaining: number; error?: ApiError; wallets?: Wallets; ledgers?: Ledgers; field?: FieldWire }
+/** `ledgers`: the stored ledgers' parts the acks carried (docs/backend.md#the-ledger: `hp` the かいがら), each part's
+ *  newest; `field`: the stored field, the newest. */
+export interface FlushResult { sent: number; acked: QueuedEvent[]; stored: { ev: QueuedEvent; at: string }[]; dropped: (QueuedEvent & { detail?: string })[]; remaining: number; error?: ApiError; ledgers?: Ledgers; field?: FieldWire }
 
 /** At most this many events in one request to the record. */
 const BATCH_MAX = EVENTS_MAX;
+/** Types sent in a request of their own: a hike's track (large, and only the hike's detail) never shares a request
+ *  with the hike or anything else, so a track that fails or crawls on a weak signal can't hold back the rest
+ *  (hikes.svelte.ts: the hike at once, then its track). */
+const ALONE: ReadonlySet<EventType> = new Set<EventType>(['hike_trk']);
 /** At most this many characters of events in one request, under the record's body cap (the envelope's room left), and
  *  one event may be 20k (a wedding note 140k). */
 const BATCH_CHARS = MAX_BODY_CHARS - 100_000;
-/** A request that outlives the page (`keepalive`): the browser's cap is 64 KiB of body, in bytes (UTF-8: a Japanese
- *  character is 3), ~1 KB of it left for the envelope (key, action, rid, sid). */
-const KEEPALIVE_BYTES = 64 * 1024 - 1024;
+/** A request that outlives the page (`keepalive`): the envelope's room (key, action, rid, sid) beside its events, in
+ *  bytes (UTF-8: a Japanese character is 3); the events take what the page's budget has left (keepalive.ts: the log's
+ *  leave shares it). */
+const KEEPALIVE_ENVELOPE = 1024;
 /** The relay's own failures (`unavailable`: its write threw) one event takes before it is set aside, ~8 minutes of
- *  backoff (2026-11-24: was 30, ~2 h, every later event waiting behind it; a relay that throws for an event does so
+ *  backoff (30 was ~2 h, every later event waiting behind it; a relay that throws for an event does so
  *  every time, a passing fault clears in seconds). The network's failures never count. */
 export const PARK_AFTER = 10;
 /** One event's answer in an `events` reply. */
 type EventResult = { id: string | null; ok: true; duplicate?: true; at?: string } | { id: string | null; ok: false; error: ApiError; detail?: string };
 
-let flushing: Promise<FlushResult> | null = null;
+/** Which of the queue's events a flush sends (お金's /money app: its own `fin_*` only, the island's left for the island's
+ *  page, whose acks show what it sent: store/live.ts). */
+export type FlushOnly = (ev: QueuedEvent) => boolean;
+/** The flush under way in this tab, by what it sends (`only`; undefined: everything). */
+const flushing = new Map<FlushOnly | undefined, Promise<FlushResult>>();
+/** The Web Locks name every tab's flush holds (two tabs never send the one queue side by side). */
+const LOCK = 'island.queue';
+/** `f` under the queue's lock, or as it is where the browser has none. */
+function locked<T>(f: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  return locks ? (locks.request(LOCK, f) as Promise<T>) : f();
+}
 /** The events currently in flight (they can't be undone any more): one set per flush under way (a keepalive's may run
  *  beside another: flush). */
 const flights = new Set<Set<string>>();
@@ -285,10 +306,13 @@ const isHeld = (ev: QueuedEvent, now: number): boolean => ev.tries === 0 && ev.n
  * the order the screen showed (a `spend_void` stamped before its `spend` would be ignored on read); nor does a sell or
  * a buy pass a held tally, sell or buy (the shop: the record checks a sell against the tallies it holds and a buy
  * against the sells, contract/shop.ts), nor a `tally_back` (the record takes one only while the day's tally covers it:
- * a catch given back after a reload, its tally still held). Null: nothing else touches it.
+ * a catch given back after a reload, its tally still held), nor a pref past a held write of the same key and person (a
+ * held コーデ delete, then a save, rename or overwrite: each sends the whole list, so the record must get them in
+ * screen order: prefs fold last row wins, model/state.ts). Null: nothing else touches it.
  */
 function subjectOf(ev: Pick<QueuedEvent, 'type' | 'data'>): string | null {
   if (ev.type === 'tally' || ev.type === 'tally_back' || isLedgerEvent(ev.type) || ev.type === 'farm') return 'shop';
+  if (ev.type === 'pref' && typeof ev.data.key === 'string') return `pref|${String(ev.data.person ?? '')}|${ev.data.key}`;
   return ev.type === 'spend' || ev.type === 'spend_void' ? `spend|${String(ev.data.spendId)}` : null;
 }
 
@@ -333,19 +357,26 @@ function due(q: readonly QueuedEvent[], now: number, skip: (ev: QueuedEvent) => 
  * stops the flush. `paced`: a batch short of full is the flush's last (what came while it was out waits for the caller's
  * next flush: store/live.ts SEND_PACE_MS), so a stream of taps can't make a request each.
  */
-export function flush(now: () => number = Date.now, opts: { keepalive?: boolean; paced?: boolean } = {}): Promise<FlushResult> {
-  // The page being hidden (keepalive) doesn't wait for a flush under way: that request may not outlive the page, so
-  // the keepalive sends what is due now, that flush's batch again too (in order; the record acks a repeat as a
-  // duplicate). The one under way stays `flushing`.
-  if (flushing && !opts.keepalive) return flushing;
-  const most = opts.keepalive ? KEEPALIVE_BYTES : BATCH_CHARS;
+export function flush(now: () => number = Date.now, opts: { keepalive?: boolean; paced?: boolean; only?: FlushOnly } = {}): Promise<FlushResult> {
+  // The page being hidden (keepalive) doesn't wait for a flush under way, nor for the lock: that request may not outlive
+  // the page, so the keepalive sends what is due now, that flush's batch again too (in order; the record acks a repeat
+  // as a duplicate). The one under way stays `flushing`.
+  const { only } = opts;
+  const under = flushing.get(only);
+  if (under && !opts.keepalive) return under;
+  /** A batch's most: a keepalive's what the page's budget has left (the log's leave may hold some), else BATCH_CHARS. */
+  const room = () => (opts.keepalive ? keepaliveLeft() - KEEPALIVE_ENVELOPE : BATCH_CHARS);
   /** This flush's request in flight. */
   const mine = new Set<string>();
-  flights.add(mine);
-  const p = (async (): Promise<FlushResult> => {
+  /** Not this flush's to send (`only`). */
+  const other = (ev: QueuedEvent) => !!only && !only(ev);
+  const run = async (): Promise<FlushResult> => {
+    flights.add(mine);
     const out: FlushResult = { sent: 0, acked: [], stored: [], dropped: [], remaining: 0 };
-    const body = (ev: QueuedEvent) => ({ id: ev.id, type: ev.type, data: ev.data, ...(ev.group ? { group: ev.group } : {}) });
+    const body = (ev: QueuedEvent) => ({ id: ev.id, type: ev.type, data: ev.data, ...(ev.group ? { group: ev.group } : {}), ...(ev.base ? { [FIN_BASE_KEY]: ev.base } : {}) });
     const tried = new Set<string>();
+    /** Passed over by a batch: in it already, or not this flush's (`only`). */
+    const skip = (ev: QueuedEvent) => tried.has(ev.id) || other(ev);
     /** Over a keepalive's cap alone: left for the next flush with the page open, the rest sent past it. */
     const tooBig = new Set<string>();
     // A reply's acks, drops and backoffs, gathered and written once (commit): the acked list before the queue, so
@@ -396,7 +427,7 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
       const tries = ev.tries + 1;
       // the first and every fifth (offline, it retries for as long as it takes)
       if (tries === 1 || tries % 5 === 0) log('queue.retry', { type: ev.type, err: error, tries, n: queued().length }, 2);
-      changed.set(ev.id, { tries, nextAt: now() + backoffMs(tries), ...(n ? { served: n } : {}) });
+      changed.set(ev.id, { tries, nextAt: now() + backoffMs(tries - 1, RETRY), ...(n ? { served: n } : {}) });
       commit();
       return false;
     };
@@ -404,7 +435,7 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
     const utf8 = new TextEncoder();
     const size = (ev: QueuedEvent) => (opts.keepalive ? utf8.encode(JSON.stringify(body(ev))).length : JSON.stringify(body(ev)).length) + 1;
     /** Does the record take writes at all? A whole-request failure the relay served (`unavailable`, a 5xx) is the
-     *  event's only while the record answers other requests: else it is the record's (2026-11-25: the Durable Objects'
+     *  event's only while the record answers other requests: else it is the record's (the Durable Objects'
      *  free-tier rows ran out and every call threw for hours), counted towards no event's parking and not split. Asked
      *  once a flush: a `whoami` (the record's own read). */
     let up: boolean | null = null;
@@ -415,8 +446,8 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
     };
     // parked events go again by themselves once the record answers ok after they were parked (a probe when nothing
     // else has since this page loaded), each at most once a day; a sync tap still sends them at once (`unpark`)
-    const day = new Date().toDateString();
-    const wake = queued().filter((x) => x.parked && x.autoDay !== day);
+    const day = localDateAt(now());
+    const wake = queued().filter((x) => x.parked && x.autoDay !== day && !other(x));
     if (wake.length && !opts.keepalive && (wake.every((x) => lastOkAt() > (x.parkedAt ?? 0)) || (await recordUp()))) {
       const ids = new Set(wake.map((x) => x.id));
       // (one more try: a write that still fails with the record up is set aside again at once, the rest going past it)
@@ -429,12 +460,12 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
     let cap = BATCH_MAX;
     for (;;) {
       // what may go now, in send order: the record takes up to BATCH_MAX at once, in order, under its body cap
-      const batch: QueuedEvent[] = [];
+      const batch: QueuedEvent[] = [], most = room();
       let chars = 0, full = false;
       // (a batch of one group alone goes whole up to GROUP_MAX: a room's whole change, all or none; not once halved)
       const oneGroup = () => !!batch[0].group && batch.every((x) => x.group === batch[0].group);
       while (batch.length < cap || (cap === BATCH_MAX && batch.length < GROUP_MAX && oneGroup())) {
-        const { ev } = due(queued(), now(), (x) => tried.has(x.id), (x) => tooBig.has(x.id));
+        const { ev } = due(queued(), now(), skip, (x) => tooBig.has(x.id));
         if (!ev) break;
         if (batch.length >= cap && ev.group !== batch[0].group) break;
         const n = size(ev);
@@ -447,6 +478,8 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
           full = true;
           break;
         }
+        // (one that goes alone: after what is in the batch, and nothing after it in the same request)
+        if (batch.length && (ALONE.has(ev.type) || ALONE.has(batch[0].type))) break;
         tried.add(ev.id);
         batch.push(ev);
         chars += n;
@@ -454,21 +487,22 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
       if (!batch.length) break;
       // a group cut by the batch's end goes whole in the next one (unless it is all the batch: then as it is)
       const g = batch[batch.length - 1].group;
-      const next = g ? due(queued(), now(), (x) => tried.has(x.id), (x) => tooBig.has(x.id)).ev : null;
+      const next = g ? due(queued(), now(), skip, (x) => tooBig.has(x.id)).ev : null;
       if (g && next?.group === g && batch[0].group !== g) {
         while (batch[batch.length - 1].group === g) tried.delete(batch.pop()!.id);
       }
       for (const ev of batch) mine.add(ev.id);
       const key = getKey();
-      const r = await post<{ results: EventResult[]; wallets?: Wallets; ledgers?: Ledgers; field?: FieldWire }>('events', { events: batch.map(body) }, opts.keepalive ? { keepalive: true } : {});
+      const give = opts.keepalive ? keepaliveHold(chars + KEEPALIVE_ENVELOPE) : null;
+      const r = await post<{ results: EventResult[]; ledgers?: Ledgers; field?: FieldWire }>('events', { events: batch.map(body) }, opts.keepalive ? { keepalive: true } : {}).finally(() => give?.());
       mine.clear();
       // Paired as someone else meanwhile (setKey cleared the queue): the reply is the old person's, not ours to show.
       if (getKey() !== key) break;
       if (!r.ok) {
         const refused = r.error === 'bad_request' || r.error === 'too_large' || r.error === 'forbidden';
         // a whole batch refused (its body, never one event's: those are answered by id), or one the relay itself failed
-        // whole (`served`: a write that threw past the record's own catch, a Worker over its limits; 2026-11-24): halved
-        // and sent again now (2026-11-08: tried again as it was, it blocked every later event for good), so one bad
+        // whole (`served`: a write that threw past the record's own catch, a Worker over its limits): halved
+        // and sent again now (tried again as it was, it blocked every later event for good), so one bad
         // event can't hold the rest; one alone refused is set aside, one alone failed counts towards PARK_AFTER
         // (the record down whole: nothing split, nothing counted; the batch backs off as for no network)
         const served = !!r.served && (await recordUp());
@@ -486,12 +520,15 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
         break;
       }
       const results: EventResult[] = Array.isArray(r.results) ? r.results : [];
-      if (r.wallets) out.wallets = newestWallets(out.wallets, r.wallets);
       if (r.ledgers) out.ledgers = newestLedgers(out.ledgers, r.ledgers);
       if (r.field && (!out.field || r.field.seq >= out.field.seq)) out.field = r.field;
       let stop = false;
+      // (one gone from the queue meanwhile was answered in the other request of the same batch, the hide's keepalive
+      // beside a flush under way: never dropped or logged twice; a second ack is harmless, keepAcked)
+      const still = new Set(queued().map((x) => x.id));
       for (const [i, ev] of batch.entries()) {
         const x = results[i];
+        if (!x?.ok && !still.has(ev.id)) continue;
         if (x?.ok) ack(ev, x.at);
         // (`forbidden`: the guest's phone asked for what only a member may: never again)
         else if (x && (x.error === 'bad_request' || x.error === 'too_large' || x.error === 'forbidden')) drop(ev, x.error, x.detail);
@@ -506,20 +543,22 @@ export function flush(now: () => number = Date.now, opts: { keepalive?: boolean;
       commit();
       if (stop || (opts.paced && !full && batch.length < cap)) break;
     }
-    out.remaining = queued().length;
+    out.remaining = queued().filter((x) => !other(x)).length;
     if (out.sent) writeJson(localKV(), LIVE.sentAt, { at: now() });
     return out;
-  })().finally(() => flights.delete(mine));
-  if (flushing) return p;
-  flushing = p;
+  };
+  const p = (opts.keepalive ? run() : locked(run)).finally(() => flights.delete(mine));
+  if (opts.keepalive && under) return p;
+  flushing.set(only, p);
   // cleared however it settles: a throw (storage) must not wedge every later flush
   void p.finally(() => {
-    if (flushing === p) flushing = null;
+    if (flushing.get(only) === p) flushing.delete(only);
   }).catch(() => {});
   return p;
 }
 
-/** When the flush can next make progress (ms): the earliest held event or the first blocking one; null if empty. */
-export function nextRetryAt(now = Date.now()): number | null {
-  return due(queued(), now).wake;
+/** When the flush can next make progress (ms): the earliest held event or the first blocking one; null if empty.
+ *  `only`: of those events (as the flush's). */
+export function nextRetryAt(now = Date.now(), only?: FlushOnly): number | null {
+  return due(only ? queued().filter(only) : queued(), now).wake;
 }

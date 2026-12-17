@@ -4,7 +4,7 @@
 // run (sky only, never over the UI), and the wishes' ledger (sceneDay.ts keeps it in localStorage per phone).
 import type { Box } from './geom.ts';
 import { inHours } from './critterBits.ts';
-import { localDateAt, ZONE_OFFSET_MS } from '#lib/contract/tokyo.ts';
+import { localDateAt, tokyoHour } from '#lib/time/dates.ts';
 
 /** NH's shooting-star hours (Tokyo clock). */
 const STAR_HOURS = [19, 4] as const;
@@ -85,7 +85,7 @@ export type Wishes = Record<string, number>;
  *  after dusk the next (NH: the day after). Both from the one instant: the minute tick's day with a live hour put a
  *  wish in the first moments after midnight on the morning just gone, its fragment lost. */
 export function wishDays(ms: number, next: (d: string) => string): { day: string; morning: string } {
-  const day = localDateAt(ms), hour = Math.floor((ms + ZONE_OFFSET_MS) / 3_600_000) % 24;
+  const day = localDateAt(ms), hour = tokyoHour(ms);
   return { day, morning: hour < MORNING_HOUR ? day : next(day) };
 }
 

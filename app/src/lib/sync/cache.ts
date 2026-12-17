@@ -3,16 +3,16 @@
 // another epoch: the record rebuilt, docs/backend.md#revision) drops it and fetches everything. When IndexedDB is unavailable the cache lives in memory for the
 // session (reported).
 import type { Who } from '#lib/types.ts';
-import { DATE_RE, isWho, SNAPSHOT_PAGE, type EventRow, type SnapshotReply, type SnapshotRows, type Wallets } from '#lib/contract/api.ts';
+import { DATE_RE, isWho, SNAPSHOT_PAGE, type EventRow, type SnapshotReply, type SnapshotRows } from '#lib/contract/api.ts';
 import { emptyRows, maxAt, mergeRows } from '#lib/model/snapshot.ts';
 import { compactRows } from '#lib/model/compact.ts';
 import { finalMs, lastLockAt } from '#lib/model/state.ts';
 import { weekKeyOf } from '#lib/time/dates.ts';
 import { getKey, getStoredMe, reportStorageProblem, storeMe } from './storage.ts';
 import { post, type ApiResult } from './transport.ts';
-import { ledgersAt, newestLedgers, newestWallets } from './wallets.ts';
+import { ledgersAt, newestLedgers } from './ledgers.ts';
 import type { FieldWire, Ledgers } from '#lib/contract/ledger.ts';
-import { caught } from '#lib/quiet.ts';
+import { caught, swallowed } from '#lib/quiet.ts';
 import type { EarlyRead } from './cacheEarly.ts';
 
 export interface SnapshotCache {
@@ -37,10 +37,7 @@ export interface SnapshotCache {
   fetchedAt: number;
   /** Demo only (never persisted): queued events may name their sender (`person`). */
   demo?: true;
-  /** The relay's かいがら wallets (docs/backend.md#the-wallet), each person's highest `seq` heard (a snapshot's, an
-   *  ack's: addWallets); none from an older relay (a rollback: model/shop.ts folds the rows then). */
-  wallets?: Wallets;
-  /** The relay's stored ledgers (docs/backend.md#the-ledger), each part's highest `seq` heard (a snapshot's, an ack's:
+  /** The relay's stored ledgers (docs/backend.md#the-ledger: `hp` the かいがら), each part's highest `seq` heard (a snapshot's, an ack's:
    *  addLedgers); none from an older relay (model/shop.ts and model/tally.ts fold the rows then). */
   ledgers?: Ledgers;
   /** The relay's stored field (docs/backend.md#the-ledger), its highest `seq` heard (a snapshot's, an ack's:
@@ -90,6 +87,7 @@ let writes: Promise<unknown> = Promise.resolve();
 export function configureCache(o: { indexedDB: IDBFactory | null }): void {
   idb = o.indexedDB;
   db = null;
+  current = null;
   mem = undefined;
   disk = null;
   orphans = [];
@@ -110,13 +108,13 @@ function open(): Promise<IDBDatabase | null> {
     try {
       r = idb.open(DB_NAME, 1);
     } catch (e) {
-      reportStorageProblem(e);
+      reportStorageProblem(e, 'idb');
       return ok(null);
     }
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     r.onsuccess = () => ok(keep(r.result));
     r.onerror = () => {
-      reportStorageProblem(r.error);
+      reportStorageProblem(r.error, 'idb');
       ok(null);
     };
     r.onblocked = () => ok(null);
@@ -124,11 +122,20 @@ function open(): Promise<IDBDatabase | null> {
   return db;
 }
 
-/** A connection as this module's: closed for a newer version's page (the next read opens it again, not this closed one). */
+/** The connection open() handed out last (a close of an older one leaves a newer one alone). */
+let current: IDBDatabase | null = null;
+/** A connection as this module's: closed for a newer version's page, or by the browser itself (WebKit's storage
+ *  process lost while the app was away: every request on it fails after): the next read opens it again, not
+ *  this closed one. */
 function keep(d: IDBDatabase): IDBDatabase {
-  d.onversionchange = () => (d.close(), (db = null));
+  current = d;
+  const drop = () => void (current === d && ((current = null), (db = null)));
+  d.onversionchange = () => (d.close(), drop());
+  d.onclose = drop;
   return d;
 }
+/** A request on a connection the browser has closed under us (no close event seen yet). */
+const deadConnection = (e: unknown): boolean => e instanceof DOMException && (e.name === 'InvalidStateError' || e.name === 'UnknownError');
 
 /** The read hooks.client.ts began (cacheEarly.ts readEarly), handed over once (null: none begun, or taken already). */
 function takeEarly(): Promise<EarlyRead | null> | null {
@@ -149,10 +156,18 @@ async function earlyRecords(): Promise<[unknown, IDBValidKey[], unknown[]] | nul
 }
 
 /** One transaction over the store: every request `run` makes commits together, or none does. */
-async function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => T): Promise<T> {
+async function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => T, retried = false): Promise<T> {
   const d = await open();
   if (!d) throw new Error('no IndexedDB');
-  const t = d.transaction(STORE, mode);
+  let t: IDBTransaction;
+  try {
+    t = d.transaction(STORE, mode);
+  } catch (e) {
+    // (a dead connection: opened again, once)
+    if (retried || !deadConnection(e)) throw e;
+    if (current === d) (current = null), (db = null);
+    return tx(mode, run, true);
+  }
   const out = run(t.objectStore(STORE));
   await new Promise<void>((ok, fail) => {
     t.oncomplete = () => ok();
@@ -198,6 +213,8 @@ export function loadCache(): Promise<SnapshotCache | null> {
       });
       if (validMeta(meta)) {
         const got = fromSegments(meta, keys, values);
+        // (a segment gone under its meta: the full snapshot again, counted)
+        if (!got) swallowed('cache.torn');
         if (got) {
           const { v: _v, segs: _s, ...rest } = meta;
           c = { ...rest, v: 1, rows: got.rows };
@@ -207,7 +224,9 @@ export function loadCache(): Promise<SnapshotCache | null> {
         }
       }
     } catch {
-      // No IndexedDB (or it failed): start empty, kept in memory.
+      // No IndexedDB (or it failed): start empty, kept in memory; counted (a phone whose read fails each launch fetched
+      // the full snapshot each launch, silently)
+      swallowed('cache.read');
     }
     if (mem === undefined) { // a save or clear while loading wins
       mem = c;
@@ -242,28 +261,42 @@ function plan(rows: readonly unknown[], old: Segments, tab: Tab): { segs: Segmen
 async function put(c: SnapshotCache): Promise<boolean> {
   const { v: _v, rows, demo: _demo, ...rest } = c;
   const known = disk;
-  const plans = TABS.map((t) => plan(rows[t], known?.[t] ?? [], t));
-  const segs = { metrics: plans[0].segs, events: plans[1].segs };
-  const meta: Meta = { ...rest, v: 3, segs: { metrics: segs.metrics.map((x) => x.key), events: segs.events.map((x) => x.key) } };
+  const metaOf = (segs: Record<Tab, Segments>): Meta => ({ ...rest, v: 3, segs: { metrics: segs.metrics.map((x) => x.key), events: segs.events.map((x) => x.key) } });
+  /** The segments on disk once it commits. */
+  const out: { segs?: Record<Tab, Segments> } = {};
   try {
     await tx('readwrite', (s) => {
-      if (!known) s.clear(); // what is on disk is unknown, or an older layout: replace it all
-      else {
-        const live = new Set([...meta.segs.metrics, ...meta.segs.events]);
-        for (const t of TABS) for (const x of known[t]) if (!live.has(x.key)) s.delete(x.key);
-        for (const k of orphans) s.delete(k);
-      }
-      for (const p of plans) for (const x of p.write) s.put(x.rows, x.key);
-      s.put(meta, META);
+      // the meta read inside this transaction: another tab of the app may have saved since this one last did (its meta
+      // listing its own segments, mine deleted), so what this tab knows of the disk holds only while the meta is as it
+      // left it; else every segment is written anew (a save keeping segments gone was a cache read as none)
+      const r = s.get(META);
+      r.onsuccess = () => {
+        const same = !!known && validMeta(r.result) && TABS.every((t) => sameKeys(r.result.segs[t], known[t]));
+        const plans = TABS.map((t) => plan(rows[t], same ? known![t] : [], t));
+        const segs = (out.segs = { metrics: plans[0].segs, events: plans[1].segs });
+        const meta = metaOf(segs);
+        if (!same) s.clear(); // what is on disk is unknown, another tab's, or an older layout: replace it all
+        else {
+          const live = new Set([...meta.segs.metrics, ...meta.segs.events]);
+          for (const t of TABS) for (const x of known![t]) if (!live.has(x.key)) s.delete(x.key);
+          for (const k of orphans) s.delete(k);
+        }
+        for (const p of plans) for (const x of p.write) s.put(x.rows, x.key);
+        s.put(meta, META);
+      };
     });
-    disk = segs;
+    if (!out.segs) return false;
+    disk = out.segs;
     orphans = [];
     return true;
   } catch (e) {
-    if (idb) reportStorageProblem(e);
+    if (idb) reportStorageProblem(e, 'idb');
     return false;
   }
 }
+
+/** Whether a meta's segment list is the one known (the same keys in order). */
+const sameKeys = (keys: readonly string[], segs: Segments): boolean => keys.length === segs.length && segs.every((x, i) => x.key === keys[i]);
 
 /**
  * Keep `c` (in memory at once; on disk in order). Only the meta is written unless the rows changed, and then only
@@ -296,15 +329,7 @@ export function clearCache(): Promise<void> {
   return p;
 }
 
-type Reply = { me: Who; now: string; rev: string; rows: Partial<SnapshotRows>; wallets?: Wallets; ledgers?: Ledgers; field?: FieldWire };
-
-/** The wallets after a snapshot reply: its own on a whole fetch (an epoch's), else the newest of both; none when it
- *  brought rows (or everything) without any, as only an older relay answers so (a rollback: the phone folds again). */
-function walletsAfter(same: SnapshotCache | null, reply: Reply): Wallets | undefined {
-  if (reply.wallets) return same ? newestWallets(same.wallets, reply.wallets) : reply.wallets;
-  const brought = (reply.rows.metrics?.length ?? 0) + (reply.rows.events?.length ?? 0) > 0;
-  return !same || brought ? undefined : same.wallets;
-}
+type Reply = { me: Who; now: string; rev: string; rows: Partial<SnapshotRows>; ledgers?: Ledgers; field?: FieldWire };
 
 /** The stored ledgers after a snapshot reply: its own on a whole fetch, else each part's newest; none when the reply
  *  has none (an older relay's, a rollback: every relay since has them on each snapshot, if empty). */
@@ -349,27 +374,6 @@ export function addLedgers(l: Ledgers): SnapshotCache | null {
   return next;
 }
 
-/** The wallets an op's ack carried (store/live.ts) into the cache at once: each person's newest. Returns the cache,
- *  or null when there is none. */
-export function addWallets(w: Wallets): SnapshotCache | null {
-  const c = mem;
-  if (!c) return null;
-  const wallets = newestWallets(c.wallets, w);
-  if (wallets === c.wallets) return c;
-  const next = { ...c, wallets };
-  void saveCache(next);
-  return next;
-}
-
-/** The wallets let go: an ack of an event that may move one came without any, as only an older relay (a rollback)
- *  answers so; the phone folds the rows again (model/shop.ts). Returns the cache, or null when there is none. */
-export function dropWallets(): SnapshotCache | null {
-  const c = mem;
-  if (!c?.wallets) return c ?? null;
-  const { wallets: _w, ...next } = c;
-  void saveCache(next);
-  return next;
-}
 
 /**
  * My events the record just stored, as the rows it holds (its `at`), into the cache at once: no re-read after an ack.
@@ -410,9 +414,8 @@ export function applySnapshot(prev: SnapshotCache | null, reply: Reply, clientNo
   // `since` from the rows before compaction: the newest of what was seen and what this reply adds.
   // (and the ledgers' parts and the field the reply brought: a change of one alone, no row with it, is seen once)
   const since = laterAt(same ? laterAt(same.since, maxAt({ metrics: reply.rows.metrics ?? [], events: reply.rows.events ?? [] })) : maxAt(merged), laterAt(ledgersAt(reply.ledgers), reply.field?.at ?? null));
-  const wallets = walletsAfter(same, reply);
   return {
-    v: 1, me: reply.me, rows, since, rev: reply.rev, ...(compactedAt === undefined ? {} : { compactedAt }), rowsAt, ...(wallets ? { wallets } : {}), ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}),
+    v: 1, me: reply.me, rows, since, rev: reply.rev, ...(compactedAt === undefined ? {} : { compactedAt }), rowsAt, ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}),
     skewMs: Number.isNaN(serverNow) ? (prev?.skewMs ?? 0) : serverNow - clientNow,
     fetchedAt: clientNow
   };
@@ -468,17 +471,19 @@ type SnapshotOk = Extract<SnapshotReply, { ok: true }>;
  * them are in, so a fetch that fails midway leaves the cache as it was; a new epoch between two pages starts over,
  * whole. A record from before paging answers every row at once (no `next`). `fseq`: the stored field's `seq` the cache
  * holds (0: none), so the relay sends the field whenever it's another, whatever `since` says (a cache from before the
- * field was served, 2026-11-25: its `since` past the field's last change, it never heard of it).
+ * field was served, 2026-11-25: its `since` past the field's last change, it never heard of it). `rev`: the cache's
+ * epoch, said with `since`: a relay in another answers the head alone, no rows read, and this fetches
+ * everything (fetchAndMerge's `stale`).
  */
-async function fetchPages(since: string | null, fseq = 0): Promise<ApiResult<SnapshotOk & { whole: boolean }>> {
+async function fetchPages(since: string | null, fseq = 0, rev?: string): Promise<ApiResult<SnapshotOk & { whole: boolean }>> {
   let from = since;
   for (let attempt = 0; attempt < 2; attempt++, from = null) {
     const metrics: SnapshotRows['metrics'] = [], events: SnapshotRows['events'] = [];
-    let after: string | undefined, first: SnapshotOk | null = null, wallets: Wallets | undefined, ledgers: Ledgers | undefined, field: FieldWire | undefined;
+    let after: string | undefined, first: SnapshotOk | null = null, ledgers: Ledgers | undefined, field: FieldWire | undefined;
     const seen = new Set<string>();
     let n = 0;
     for (; n < RUNAWAY_PAGES; n++) {
-      const r = await post<SnapshotOk>('snapshot', { ...(from ? { since: from, fseq } : {}), page: SNAPSHOT_PAGE, ...(after ? { after } : {}) });
+      const r = await post<SnapshotOk>('snapshot', { ...(from ? { since: from, fseq, ...(rev ? { rev } : {}) } : {}), page: SNAPSHOT_PAGE, ...(after ? { after } : {}) });
       if (!r.ok) return r;
       // a new epoch (or another person) under the fetch: over again, whole
       if (first && (r.rev !== first.rev || r.me !== first.me)) break;
@@ -491,12 +496,10 @@ async function fetchPages(since: string | null, fseq = 0): Promise<ApiResult<Sna
       if (!Array.isArray(r.rows?.metrics) || !Array.isArray(r.rows.events)) throw new Error('a malformed snapshot page');
       metrics.push(...r.rows.metrics);
       events.push(...r.rows.events);
-      // (each page with rows says the wallets: the newest of them)
-      wallets = newestWallets(wallets, r.wallets);
       // (the ledgers on the last page, read with its rows)
       ledgers = newestLedgers(ledgers, r.ledgers);
       field = newerField(field, r.field);
-      if (!after) return { ...r, rows: { metrics, events }, ...(wallets ? { wallets } : {}), ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}), whole: !from };
+      if (!after) return { ...r, rows: { metrics, events }, ...(ledgers ? { ledgers } : {}), ...(field ? { field } : {}), whole: !from };
     }
     if (n === RUNAWAY_PAGES) return { ok: false, error: 'unavailable', detail: 'too many snapshot pages' };
   }
@@ -508,7 +511,7 @@ async function fetchAndMerge(clientNow: () => number): Promise<ApiResult<{ cache
   const prev = await loadCache();
   const me = getStoredMe();
   const since = prev && (!me || prev.me === me) ? prev.since : null;
-  let r = await fetchPages(since, prev?.field?.seq);
+  let r = await fetchPages(since, prev?.field?.seq, prev?.rev);
   // Start over when the record is in another epoch than these rows were cached in (a restore), or when the key answers for someone
   // else: a `since` page merged into nothing would pass for the whole history.
   const stale = r.ok && since && prev && (r.whole || r.rev !== prev.rev || r.me !== prev.me);

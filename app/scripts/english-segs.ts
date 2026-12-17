@@ -18,37 +18,14 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { CLIPS } from '../src/lib/english/clips/index.ts';
 import type { Clip, Question, TranscriptFile } from '../src/lib/english/types.ts';
+import { captionFiles, captionWords, normWord as norm, type CaptionWord, type Json3 } from '../src/lib/english/json3.ts';
 
-type Json3 = { events?: { tStartMs?: number; dDurationMs?: number; segs?: { utf8?: string; tOffsetMs?: number }[] }[] };
-/** A caption word: its text (normalized), start and end (s), and whether a sentence or turn ends after it. */
-type Word = { w: string; t: number; e: number; end: boolean };
+/** A caption word, and whether a sentence or turn ends after it (json3.ts captionWords with `pause`). */
+type Word = CaptionWord & { end: boolean };
 
 const SHORT = 12, GIST = 45, DICT = 8, MIN = 5, LEAD = 1.5, TAIL = 1, REACH = 8, PAUSE = 1.3;
-const norm = (s: string) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, '').replace(/'/g, '');
-
 /** The caption words, sentence ends from pauses and >> only. */
-function wordsOf(d: Json3): Word[] {
-  const out: Word[] = [];
-  let turn = false;
-  for (const ev of d.events ?? []) for (const s of ev.segs ?? []) {
-    const raw = s.utf8 ?? '';
-    if (/>>/.test(raw)) turn = true;
-    for (const part of raw.replace(/\[[^\]]*\]/g, ' ').split(/[\s\-–]+/)) {
-      const w = norm(part);
-      if (!w) continue;
-      if (turn && out.length) out[out.length - 1].end = true;
-      turn = false;
-      out.push({ w, t: ((ev.tStartMs ?? 0) + (s.tOffsetMs ?? 0)) / 1000, e: 0, end: false });
-    }
-  }
-  out.sort((a, b) => a.t - b.t);
-  out.forEach((x, i) => {
-    const next = out[i + 1]?.t ?? x.t + 0.8;
-    x.e = Math.min(next, x.t + 0.8);
-    if (next - x.t >= PAUSE) x.end = true;
-  });
-  return out;
-}
+const wordsOf = (d: Json3) => captionWords(d, { span: 0.8, pause: PAUSE }) as Word[];
 
 const lev = (a: string, b: string): number => {
   const d = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -266,7 +243,7 @@ const unaligned: string[] = [], noCaps: string[] = [];
 const wMid = (tf: TranscriptFile | null, t: number) => !!tf?.lines.some((l) => t > l.t[0] + 0.5 && t < l.t[1] - 0.5);
 
 for (const c of CLIPS) {
-  const cap = [`${c.video}.en-orig.json3`, `${c.video}.en.json3`].map((f) => join(dir, f)).find(existsSync);
+  const cap = captionFiles(c.video).map((f) => join(dir, f)).find(existsSync);
   const tPath = join(here, 'transcripts', `${c.video}.en.json`);
   const tf: TranscriptFile | null = existsSync(tPath) ? JSON.parse(readFileSync(tPath, 'utf8')) : null;
   if (!cap) {

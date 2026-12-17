@@ -32,8 +32,10 @@ async function open(page: Page, q = '') {
 /** A point on a tree the finger reaches (its tap area's middle, else the nearest part nothing covers). */
 const leaves = async (page: Page, id: string) => (await pointOn(page, 'tree', id))!;
 async function shake(page: Page, id: string) {
+  // (the point read once: the three taps are NH's shake only within 1.2 s, and a read before each, on a loaded runner,
+  // took them past it: no present fell)
+  const p = await leaves(page, id);
   for (let i = 0; i < 3; i++) {
-    const p = await leaves(page, id);
     await page.mouse.click(p.x, p.y);
     await page.waitForTimeout(140);
   }

@@ -18,7 +18,6 @@ export function emit(event: IslandEvent, detail?: string): void {
     try {
       h(detail);
     } catch (e) {
-      console.error('[island bus]', event, e);
       caught(e, `bus.${event}`);
     }
   }

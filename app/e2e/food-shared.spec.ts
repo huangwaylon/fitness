@@ -4,12 +4,9 @@
 // (their creator's alone), 「コピーして編集」 in its place; an edit is saved, shown at once, still ウェイ's. On his own
 // phone: 削除 as ever, no copy.
 import { expect, test, type Page } from './fixtures.ts';
-import { openFood } from './hud.ts';
+import { dlg, foodSheet as sheet, openFood, slid } from './hud.ts';
 
-const dlg = (page: Page) => page.locator('dialog[open]');
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
 /** The open sheet's animations finished (a level slid in, a row opened: a tap lands where aimed). */
-const slid = (page: Page) => dlg(page).evaluate((d) => Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
 
 
 /** A meal's search → the recipe's editor (its amount's レシピを見る). */

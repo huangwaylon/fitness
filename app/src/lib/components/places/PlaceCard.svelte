@@ -1,6 +1,6 @@
 <script lang="ts">
   // A place's card, a level in the sheet (docs/places.md "Card"): its head pinned at the top of the sheet's scroller (a
-  // line under it once scrolled): ‹ back to the list, the name (15 bold, two lines at most), ⋯ (its website, 電話,
+  // line under it once scrolled): the name (15 bold, two lines at most; ‹ back to the list is the map's float disc), ⋯ (its website, 電話,
   // この周辺で探す); no ✕ of its own (the bar's over the map closes the sheet: two read as the card's); its icon and 「subtype · area · distance」, NEW for 3 days; the hours line (the week
   // view behind a tap); the note with 「メモはGoogleマップで編集」;
   // 経路, Googleマップ, コピー (name and address: 「住所をコピーしました」); 保存日. Google's details (the row's `det`, the
@@ -15,7 +15,8 @@
   import Badge from './Badge.svelte';
   import type { Entry } from '#lib/places/search.ts';
   import { isNew } from '#lib/places/search.ts';
-  import { fmtDist, type LL } from '#lib/places/geo.ts';
+  import { fmtDist } from '#lib/units.ts';
+  import type { LL } from '#lib/contract/geo.ts';
   import { copyText, mapsUrl, routeUrl } from '#lib/places/links.ts';
   import { S, ratingText, telLabel } from '#lib/places/strings.ts';
   import { loadPics } from '#lib/places/pics.ts';
@@ -24,21 +25,22 @@
   import { localDateAt } from '#lib/time/dates.ts';
   import { formatDate } from '#lib/i18n/format.ts';
   import { toasts } from '#lib/ui-state/toast.svelte.ts';
-  import { pick } from '../travel/text.ts';
+  import { pick } from '#lib/i18n/pair.ts';
 
   interface Props {
     e: Entry;
     /** Metres from the anchor (NaN: none shown). */
     dist: number;
     now: number;
-    onback: () => void;
     /** この周辺で探す: a point about it. */
     onnear: (at: LL) => void;
   }
-  let { e, dist, now, onback, onnear }: Props = $props();
+  let { e, dist, now, onnear }: Props = $props();
   const L = $derived(i18n.locale);
   const p = $derived(e.p);
-  const sub = $derived([p.sub || p.cat, e.area.label, Number.isFinite(dist) ? fmtDist(dist) : ''].filter(Boolean).join(' · '));
+  /** The meta line 「ラーメン屋 · 渋谷 · 320 m」: the kind cut first (ellipsis), the area and distance kept whole (the list's rows'). */
+  const kind = $derived(p.sub || p.cat);
+  const tail = $derived([e.area.label, Number.isFinite(dist) ? fmtDist(dist) : ''].filter(Boolean).map((x) => ` · ${x}`).join(''));
   let more = $state(false);
 
   // Google's details: the row's own (the relay's); the photos' links asked when the card opens (pics.ts), keyed by the
@@ -91,7 +93,6 @@
 
 <section class="card-level" data-place-card={p.id} {@attach watch}>
   <div class="head" data-scrolled={scrolled || undefined}>
-    <NavButton kind="back" onclick={onback} data-place-back />
     <h2 class="name">{p.name}</h2>
     <NavButton kind="tool" icon="more" popup label={pick(S.more, L)} data-place-more onclick={() => (more = true)} />
   </div>
@@ -101,7 +102,7 @@
     {:else if bandHeld}
       <div class="band-hold" aria-hidden="true"></div>
     {/if}
-    <div class="sub"><Badge cat={p.cat} /><span class="st">{sub}</span>{#if detail?.r && detail?.rn}<span class="rate" data-place-rating>{ratingText(detail.r, detail.rn, L)}</span>{/if}{#if isNew(p, now)}<span class="tag new">{pick(S.isNew, L)}</span>{/if}</div>
+    <div class="sub"><Badge cat={p.cat} /><span class="st"><span class="sk">{kind}</span><span class="sr">{tail}</span></span>{#if detail?.r && detail?.rn}<span class="rate" data-place-rating>{ratingText(detail.r, detail.rn, L)}</span>{/if}{#if isNew(p, now)}<span class="tag new">{pick(S.isNew, L)}</span>{/if}</div>
     {#if detail?.desc}<p class="desc" data-place-desc><Phrases text={detail.desc} /></p>{/if}
     <HoursLine hours={e.hours ?? detail?.hours ?? null} tz={p.tz} {now} closed={!!detail?.shut} />
     {#if p.note}
@@ -126,14 +127,16 @@
   /* pinned in the scroller (sticky: iOS's rubber band carries it with the card, never off it); the scroller's 12 px
      sides (PlacesView .card-wrap) under its paper too, the controls 6 px in as ever; the line only once scrolled */
   .head {
-    position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: var(--hit) minmax(0, 1fr) var(--hit); align-items: center; gap: 2px;
-    margin: 0 -12px; padding: 0 6px 2px; background: var(--surface); box-shadow: 0 1px 0 transparent; transition: box-shadow 0.15s;
+    position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) var(--hit); align-items: center; gap: 2px;
+    margin: 0 -12px; padding: 0 6px 2px 14px; background: var(--surface); box-shadow: 0 1px 0 transparent; transition: box-shadow 0.15s;
   }
   .head[data-scrolled] { box-shadow: 0 1px 0 var(--stitch); }
-  .name { margin: 0; font: 700 15px/1.3 var(--font-ui); color: var(--text); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .name { margin: 0; font: 700 var(--fs-body)/1.3 var(--font-ui); color: var(--text); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .body { display: flex; flex-direction: column; gap: 6px; padding: 0 2px; }
   .sub { margin: 0; display: flex; align-items: center; gap: 8px; min-width: 0; font: 600 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
-  .st { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st { min-width: 0; display: flex; white-space: nowrap; }
+  .sk { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sr { flex: none; max-width: 65%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
   .sub .tag { flex: none; }
   /* Google's sections, faded in */
   .rate { flex: none; color: var(--text); animation: vd-in 0.25s var(--ease-soft); }

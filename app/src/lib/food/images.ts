@@ -1,11 +1,6 @@
-// ごはん's pictures (docs/food-data.md "Pictures"): AI-generated イメージ of generic foods and dishes (a product: its
-// subcategory's, by the word its name ends with; never a package), packed into sprite sheets in static/food-img/ by
-// food-data/images/fi.py pack. index.json maps a food id to its picture's two cells:
-// a 128 px one in a thumbnail sheet (rows and lists, 40-64 px) and a 384 px one in a detail sheet (the amount's
-// picture). Sheet names carry their content hash, so a URL never changes (cached on first use, service worker).
-// A custom food's is its own (its owner's photo, or an illustration: components/food/customPics.svelte.ts, set by ownPics), the whole 384 px file as a
-// cell. A food without one (a product no word names) gets none: FoodThumb shows its category's tile.
-// A chain menu's (Kalori) is Kalori's own generated picture, hotlinked (kaloriImg).
+// ごはん's pictures (docs/food-data.md "Pictures"): index.json maps a food id to its two cells in the content-hashed
+// sprite sheets of static/food-img/ (a 128 px thumbnail, a 384 px detail); a custom food's is its own file (ownPics), a
+// chain menu's Kalori's own, hotlinked (kaloriImg). A food without one gets none: FoodThumb shows its category's tile.
 import { quiet } from '#lib/quiet.ts';
 import { staticUrl } from '#lib/staticUrl.ts';
 import type { Item } from './types.ts';

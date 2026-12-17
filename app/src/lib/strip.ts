@@ -1,7 +1,7 @@
 // The bots' history strip (components/bots/ScanStrip.svelte: 保養所's 直近1時間, ジム's 24 checks, メニュー's 直近8週): a
 // row of slots, oldest first, each ok (green), avail (green, full height: a room or a slot open), warn (yellow, capped:
 // a part failed, 保留), fail (coral, hatched: all failed), idle (a low sunk bar: ran with nothing to check) or none (a
-// low tick: nothing checked then), with its line for a tap and VoiceOver. Pure: the pages make the cells (its/view.ts,
+// low tick: nothing checked then), with its line for a tap. Pure: the pages make the cells (its/view.ts,
 // gym/status.ts), these place them. (The verdict's tone: lib/bots/types.ts BotTone.)
 import { ZONE_OFFSET_MS, clockAt } from './contract/tokyo.ts';
 
@@ -12,7 +12,7 @@ export interface StripCell { start: number; end: number; state: CellState; label
 export interface StripTick { i: number; label: string }
 
 /** A bot's strip (components/bots/ScanStrip.svelte): the cells and their ticks, `last` 前回 (the newest
- *  cell with something in it, its time), the states' words (the summary's swatches), its line for VoiceOver, the 成果
+ *  cell with something in it, its time), the states' words (the summary's swatches), its line (the slider's name), the 成果
  *  term, `next` 次回's label (at the line's end; none while stopped or off), and `empty`, a line in its place when nothing
  *  was ever kept (sunk, or `plain`: a neutral 確認なし). */
 export interface CardStrip {
@@ -31,9 +31,6 @@ export const pickIndex = (cells: readonly StripCell[], start: number | null): nu
   const i = start === null ? -1 : cells.findIndex((c) => c.start === start);
   return i < 0 ? null : i;
 };
-
-/** its/view.ts's name for contract/tokyo.ts clockAt (kept until that file's rewrite folds it). */
-export const hhmm = clockAt;
 
 /** `count` slots of `width` ms on the clock's grid, the last the one holding `now`: their starts, oldest first. */
 export function gridStarts(now: number, width: number, count: number): number[] {

@@ -3,11 +3,11 @@
 // it stood, and a size that would leave a piece outside is refused (the bar says how many, the pieces glow red) until
 // it's moved.
 //   SHOTS=/tmp/home-size npx playwright test tent-size --project=webkit   each size's screenshot
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp, tentStill } from './rooms.ts';
 
 const VIEW = { viewport: { width: 393, height: 852 } } as const;
-const Q = (who: 'A' | 'B') => `tent?demo&date=2026-11-04T12:00${who === 'B' ? '&as=B' : ''}`;
+const Q = (who: 'A' | 'B') => `tent?demo&date=${PINNED_DATE}${who === 'B' ? '&as=B' : ''}`;
 type Piece = { id: string; item: string; x: number; z: number; f: number };
 type T = {
   stats(): { frames: number }; still(): boolean; size(): number; pieces(): Piece[]; fill(codes: string[]): number;

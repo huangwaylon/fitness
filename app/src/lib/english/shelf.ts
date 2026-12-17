@@ -1,10 +1,6 @@
-// 聞けたセリフ (docs/english.md "聞けたセリフ"): every line caught in 聞き取りチャレンジ (catch.ts), kept as it was caught
-// (the line itself, so the shelf plays offline and never changes under a content edit) with how: the day, at 0.75× or
-// not, tiles given. Each comes back STEPS days after it was last met (3, 7, then 21), at most PER_DAY a day, at full
-// speed with no text. A return caught first try at full speed with no tile given is 聞けた: its step moves on (past the
-// last: it stays on the shelf, never back) and the line joins the count, which only ever grows. Any other return: back
-// in STEPS[0] days, nothing taken away, nothing said. Per player, on this phone (`island.english.caught`); pure but for
-// the store.
+// 聞けたセリフ (docs/english.md "聞けたセリフ"): every line caught in 聞き取りチャレンジ (catch.ts), kept as caught (the line
+// itself: it plays offline, never changes under a content edit) with how. Each comes back STEPS days after last met, at
+// most PER_DAY a day. Per player, on this phone (`island.english.caught`); pure but for the store.
 import { DEVICE } from '#lib/sync/storage.ts';
 import { perPlayer } from './per-player.ts';
 import { clean, type How } from './catch.ts';

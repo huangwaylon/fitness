@@ -12,7 +12,7 @@
 <button type="button" class="row clip" data-sfx="open" data-en-clip={clip.id} data-done={plays > 0 || undefined} onclick={() => onopen(clip.id)}>
   <Thumb video={clip.video} show={clip.show} done={plays > 0} />
   <span class="txt">
-    <span class="name" lang="en">{clip.title}{#if plays > 0}<span class="sr-only">{s('done')}</span>{/if}</span>
+    <span class="name" lang="en">{clip.title}</span>
     <span class="sub"><span lang="en">{clip.show}</span> · {#if part}{s('partAt', { at: part.at + 1, n: part.n })}{:else if again}{s('againSub')}{:else}<span class="num">{clock(clip.dur)}</span> · {s(`band.${clip.band}`)}{/if}</span>
   </span>
   {#if part}<span class="tag" data-en-part>{s('partTag')}</span>

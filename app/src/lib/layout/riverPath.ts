@@ -10,9 +10,8 @@
 // clearTile), the bridges re-placed across the new water. The 3D island and the world never import this (the editor's
 // chunk only).
 import { GRID, codeOf, idx, kindOf, onGrid, tierOf, type Kind } from './grid.ts';
-import { footOf, objTiles, originOf, withChanges, type Layout, type Obj } from './model.ts';
+import { doorOf, footOf, objTiles, originOf, withChanges, type Layout, type Obj } from './model.ts';
 import { kindDef } from './catalog.ts';
-import { doorOf } from './model.ts';
 import { clearTile } from './resolve.ts';
 import { carryTops } from './tops.ts';
 
@@ -69,7 +68,16 @@ const LAND_FILL: Kind[] = ['grass', 'sand', 'dirt'];
 // ---- tiles → knots --------------------------------------------------------------------------------------------------
 
 /** The main river's tiles (the largest 4-connected piece of river, across tiers; the first found on a tie). */
+/** Each layout's main river, flooded once (a layout is a revision: a drag frame of 川の道 asked for it 3 to 5 times). */
+const rivers = new WeakMap<Layout, number[]>();
 function mainRiver(l: Layout): number[] {
+  const kept = rivers.get(l);
+  if (kept) return kept;
+  const out = floodRiver(l);
+  rivers.set(l, out);
+  return out;
+}
+function floodRiver(l: Layout): number[] {
   const seen = new Uint8Array(GRID.cols * GRID.rows);
   let best: number[] = [];
   for (let i = 0; i < seen.length; i++) {

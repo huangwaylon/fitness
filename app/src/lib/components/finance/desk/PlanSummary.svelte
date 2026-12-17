@@ -23,11 +23,11 @@
 </script>
 
 <div class="bal">
-  <span class="soft">残高</span>
+  <span class="soft">Balance</span>
   <span>{balanceLine(netBefore, names)}</span>
   <span aria-hidden="true">→</span>
   <strong>{balanceLine(netAfter, names)}</strong>
-  <span class="soft">{delta ? `（差 ${formatYen(Math.abs(delta))}）` : '（変わらない）'}</span>
+  <span class="soft">{delta ? `(difference ${formatYen(Math.abs(delta))})` : '(no change)'}</span>
 </div>
 {#if sample.length}
   <ul class="sample">
@@ -39,15 +39,16 @@
         {/each}
       </li>
     {/each}
-    {#if batch.ops.length > sample.length}<li class="soft">ほか{batch.ops.length - sample.length}件</li>{/if}
+    {#if batch.ops.length > sample.length}<li class="soft">and {batch.ops.length - sample.length} more</li>{/if}
   </ul>
 {/if}
 
 <style>
   .soft { color: var(--ink-2); }
-  .bal { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 10px 12px; border-radius: 12px; background: var(--sunken); }
-  .sample { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; max-height: 220px; overflow: auto; }
-  .sample li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-  .what { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bal { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 8px 12px; border-radius: 4px; background: var(--sunken); }
+  .bal strong { font-weight: 600; }
+  .sample { margin: 0; padding: 0; list-style: none; display: grid; font-size: 13px; max-height: 220px; overflow: auto; border-top: 1px solid var(--line); }
+  .sample li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .what { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chg { color: var(--ink-2); }
 </style>

@@ -44,7 +44,7 @@ RAW = Path(os.environ.get('FOOD_IMG_RAW', '~/food-images-raw')).expanduser()
 MAIN = Path(os.environ.get('FOOD_MAIN', '/Users/waylonhuang/Documents/other/fitness'))  # the main checkout's raw/ (MAFF photos)
 VERDICTS = Path(os.environ.get('FI_VERDICTS', HERE / 'verdicts.jsonl'))  # FI_VERDICTS: one file per machine (merged after), or a scratch copy
 SLOTS = HERE / 'slots.json'
-UA = 'island-fund-food-refs/1.1 (https://github.com/huangwaylon/fitness; look-only reference photos for a private app) curl/8'  # with a contact: Wikimedia throttles anonymous UAs hard
+UA = 'island-fund-food-refs/1.1 (https://github.com/waymu/fitness; look-only reference photos for a private app) curl/8'  # with a contact: Wikimedia throttles anonymous UAs hard
 
 # The prompt (style "cw": coloured pencil and watercolour on the app's paper). Changing it changes every image: bump
 # PROMPT_V, which is part of the seed's cache path and of every verdict.

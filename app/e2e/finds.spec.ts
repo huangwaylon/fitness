@@ -2,9 +2,9 @@
 // the morning after a wish, mushrooms in November. A tap picks one up with NH's caption; the first of each shell, fossil
 // and fragment is a ずかん `find` (mushrooms are cosmetic). None of it changes ベル, opens a sheet or navigates. The day
 // items derive from ?date= (deterministic); ?find= forces a bottle, this morning's fragments or the rare mushroom.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
-import { daySpots, findCount, findsOut, fossilOnScreen, fxSince, is3d, islandUp, mid, pageNow, quiet, settled, step, type W3 } from './island.ts';
+import { daySpots, findCount, findsOut, fossilOnScreen, fxSince, is3d, islandUp, mid, pageNow, quiet, settled, step, type W3, openDemo } from './island.ts';
 import { fromMenu, hudBells, hudMenu } from './hud.ts';
 import { LIVE_V } from '../src/lib/contract/live-protocol.ts';
 
@@ -12,9 +12,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 
 async function open(page: Page, q: string) {
-  await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-  await page.goto(`?demo${q}`);
-  await islandUp(page);
+  await openDemo(page, q, { cues: true });
   return { bells: await hudBells(page).getAttribute('aria-label'), url: page.url() };
 }
 async function unchanged(page: Page, before: { bells: string | null; url: string }) {
@@ -36,7 +34,7 @@ const control = (page: Page, p: { x: number; y: number }) =>
   page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.className ?? '', p);
 
 test('shells lie on the front beach (the newest three); a tap picks one up, and it stays picked after a reload', async ({ page }) => {
-  const before = await open(page, '&date=2026-11-04T12:00');
+  const before = await open(page, `&date=${PINNED_DATE}`);
   const shells = () => findCount(page, 'shell');
   await expect.poll(shells).toBe(3);
   const id = (await findsOut(page, 'shell'))[0].id;
@@ -54,7 +52,7 @@ test('shells lie on the front beach (the newest three); a tap picks one up, and 
 });
 
 test('a fossil dig spot: a tap digs it up (「かせきを ほりだした！」 and its name); it stays gone, nothing turns up after it', async ({ page }) => {
-  const before = await open(page, '&date=2026-11-04T12:00');
+  const before = await open(page, `&date=${PINNED_DATE}`);
   // (four a day, the day's: beach.test's digSpots)
   const digs = async () => (await daySpots(page)).digs.length;
   await expect.poll(digs).toBe(4);
@@ -134,7 +132,7 @@ test('the dig spots stay drawn after a sheet that was up when the partner’s wo
 });
 
 test('a message bottle at the water’s edge: a tap reads its note', async ({ page }) => {
-  const before = await open(page, '&date=2026-11-04T12:00&find=bottle');
+  const before = await open(page, `&date=${PINNED_DATE}&find=bottle`);
   const p = await at(page, 'bottle');
   const t0 = await pageNow(page);
   await page.mouse.click(p.x, p.y);
@@ -153,10 +151,10 @@ test('a bottle the waves bring washes up from the waterline to its spot, fading 
   // (it comes 1.5 s after the island opens: ?find=washed; then it waits for the next wave there, up to its 5 s cycle.)
   // On the page's clock, paused, a frame at a time: its model loads only as it comes (the network's time), and on the
   // real clock a busy runner's came after the wash-in was over, nothing of it seen. Held while the model loads.
-  await page.clock.install({ time: new Date('2026-11-04T12:00:00+09:00') });
-  await page.clock.pauseAt(new Date('2026-11-04T12:00:01+09:00'));
+  await page.clock.install({ time: new Date(`${PINNED_DATE}:00+09:00`) });
+  await page.clock.pauseAt(new Date(`${PINNED_DATE}:01+09:00`));
   await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-  await page.goto('?demo&date=2026-11-04T12:00&find=washed');
+  await page.goto(`?demo&date=${PINNED_DATE}&find=washed`);
   // (the 3D island up, not only the HUD: its mount waits for the ground's fields, whose worker starts on a page timer
   // when the cache is slow to answer, fieldsPrime.ts CACHE_MS: on this paused clock only as it's stepped)
   await expect.poll(async () => (await step(page, 100), (await hudMenu(page).isVisible()) && (await page.evaluate(() => !!(window as unknown as { __world3d?: { loaded(): boolean } }).__world3d?.loaded()))), { timeout: 20_000 }).toBe(true);
@@ -210,10 +208,10 @@ test('a bottle waiting out in the shallows for its wave (not yet seen) takes no 
   // to its 5 s cycle), its model loading as it comes (the network's time, not the page's). On the real clock a busy
   // runner's model came after the wave, and the bottle was never seen waiting (the test ran out). Here the page's time
   // moves a frame at a time, held while the model loads, so it's found waiting and tapped then, the clock still.
-  await page.clock.install({ time: new Date('2026-11-04T12:00:00+09:00') });
-  await page.clock.pauseAt(new Date('2026-11-04T12:00:01+09:00'));
+  await page.clock.install({ time: new Date(`${PINNED_DATE}:00+09:00`) });
+  await page.clock.pauseAt(new Date(`${PINNED_DATE}:01+09:00`));
   await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-  await page.goto('?demo&date=2026-11-04T12:00&find=washed');
+  await page.goto(`?demo&date=${PINNED_DATE}&find=washed`);
   type T = { __world3d?: { where(id: string): { fade: number } | null } & Pick<W3, 'finds'> };
   const state = () => page.evaluate(() => {
     const w = (window as unknown as T).__world3d, b = w?.finds().find((f) => f.kind === 'bottle'), f = w?.where('find-b-demo');
@@ -235,7 +233,7 @@ test('a bottle waiting out in the shallows for its wave (not yet seen) takes no 
 });
 
 test('what lies on the beach as the island opens just lies there: no wash-in', async ({ page }) => {
-  await open(page, '&date=2026-11-04T12:00&find=bottle');
+  await open(page, `&date=${PINNED_DATE}&find=bottle`);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __world3d?: { where(id: string): { fade: number } | null } }).__world3d?.where('find-b-demo')?.fade ?? null), { timeout: 20_000 }).toBe(1);
 });
 
@@ -280,7 +278,7 @@ test('mushroom season: November mushrooms beside the trees, clear of every contr
 
 // (none out of season, September or January: mushrooms.test's edges)
 test('the rare mushroom comes out of a November dig spot', async ({ page }) => {
-  const before = await open(page, '&date=2026-11-04T12:00&find=rare-mushroom');
+  const before = await open(page, `&date=${PINNED_DATE}&find=rare-mushroom`);
   const p = await fossilOnScreen(page);
   await page.mouse.click(p.x, p.y);
   await expect(page.locator('[data-fx="catch"]')).toContainText('めずらしいキノコを ほりだした！');

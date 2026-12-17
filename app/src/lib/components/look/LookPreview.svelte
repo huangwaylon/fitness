@@ -1,7 +1,7 @@
 <script lang="ts">
   // The すがた stage's figure (docs/players.md "The stage"): the look being edited, full body, filling its box. A player is NH's human
   // player in 3D (look/preview3d.ts: its own small renderer, made on mount and let go of on unmount, the level's one
-  // WebGL context, which also draws the portraits: portraits.svelte.ts), idling and blinking; a drag turns it, a tap
+  // WebGL context, which also draws the portraits: portraits.svelte.ts, and the closet's pictures: shots.svelte.ts), idling and blinking; a drag turns it, a tap
   // hops it, each edit is dressed on in place. Until it's built (or if it can't be) the flat stand-in figure stands
   // there. A villager is its official render (the 3D player kept, hidden, for the portraits). A tap hops either.
   import { onMount, untrack } from 'svelte';
@@ -10,6 +10,7 @@
   import Villager from '../characters/Villager.svelte';
   import PlayerFigure from './PlayerFigure.svelte';
   import { portraitOf, usePainter } from './portraits.svelte.ts';
+  import { useShooter } from './shots.svelte.ts';
   import type { Preview3D } from './preview3d.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
 
@@ -27,13 +28,16 @@
         if (gone) return p.dispose();
         p3 = p;
         usePainter((l, px) => p.portrait(l, px));
+        useShooter((l, px, f) => p.shot(l, px, f));
       })
       .catch(() => {
-        /* no 3D here (no WebGL, a part missing): the stand-in stays */
+        /* no 3D here (no WebGL, a part missing): the stand-in stays, the closet's tiles their numbers */
+        if (!gone) useShooter(false);
       });
     return () => {
       gone = true;
       usePainter(null);
+      useShooter(null);
       p3?.dispose();
       p3 = null;
     };

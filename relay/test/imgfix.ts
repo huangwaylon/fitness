@@ -1,5 +1,6 @@
 // Pictures for the tests (src/img.ts reads only their headers): a JPEG's or a WebP's segments around `pad` bytes of
 // stand-in data, so a test sets the size and the metadata it needs.
+import { hex } from '../../app/src/lib/contract/hex.ts';
 
 const seg = (m: number, body: number[]): number[] => [0xff, m, ((body.length + 2) >> 8) & 0xff, (body.length + 2) & 0xff, ...body];
 const str = (s: string): number[] => [...s].map((c) => c.charCodeAt(0));
@@ -41,6 +42,5 @@ export function webp(o: { w?: number; h?: number; kind?: 'VP8 ' | 'VP8L'; vp8x?:
 
 /** The id the record names a picture by (img.ts imgId), as the phone computes it. */
 export async function idOf(b: Uint8Array): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', b as Uint8Array<ArrayBuffer>));
-  return Array.from(d.subarray(0, 16), (x) => x.toString(16).padStart(2, '0')).join('');
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', b as Uint8Array<ArrayBuffer>)).subarray(0, 16));
 }

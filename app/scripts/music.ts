@@ -19,13 +19,13 @@
 // Output: AAC-LC stereo 44.1 kHz .m4a with +faststart at 64 kbps (K.K.'s from the GameCube rip mono at 40), and the
 // entries of static/audio/manifest.json and kk.json (K.K.'s; the rest of the files is kept as is).
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { LEVELS } from '../src/lib/sound/mix.ts';
 import { RADIO_HOLIDAYS, RADIO_SLOTS, RADIO_VARIANTS } from '../src/lib/sound/ids.ts';
 import type { MusicTrack } from '../src/lib/sound/hourly.ts';
+import { sha8File } from './nh.ts';
 
 const FFMPEG = process.env.FFMPEG ?? '/opt/homebrew/bin/ffmpeg';
 const FFPROBE = process.env.FFPROBE ?? '/opt/homebrew/bin/ffprobe';
@@ -280,7 +280,6 @@ function looped(path: string, file: string, row: Row, dry: boolean, periodS = ro
     `(match ${corr.toFixed(4)}), plays from ${start.toFixed(2)}s` + (dry ? '' : `  ${kb} KB`));
   return { file: name, start: Math.round(start * 1000) / 1000, end: Math.round((period / SR) * 1e6) / 1e6 };
 }
-
 
 const TRIM = 'silenceremove=start_periods=1:start_threshold=-60dB,areverse,silenceremove=start_periods=1:start_threshold=-60dB,areverse';
 
@@ -553,9 +552,6 @@ function entries(o: unknown, music = false, at = ''): [string, Entry][] {
   return Object.entries(o).flatMap(([k, v]) => (music && !at && k === 'sfx' ? [] : entries(v, music, at ? `${at}.${k}` : k)));
 }
 
-/** A file's content hash, short (the `?v=` the app fetches it under). */
-const hashOf = (file: string): string => createHash('sha256').update(readFileSync(join(OUT, file))).digest('hex').slice(0, 8);
-
 /** Write every entry's `v` (an effect's plain path becomes `{ file, v }`). */
 function writeHashes(man: Manifest): void {
   for (const k of ['sfx', 'ambient']) {
@@ -564,7 +560,7 @@ function writeHashes(man: Manifest): void {
   }
   let n = 0;
   for (const [, e] of entries(man)) {
-    const v = hashOf(e.file);
+    const v = sha8File(join(OUT, e.file));
     if (e.v !== v) (e.v = v), n++;
   }
   console.log(`hashes: ${n} changed`);

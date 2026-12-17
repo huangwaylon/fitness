@@ -3,7 +3,7 @@
 // (contract/todo.ts), the relay's reminder alarm (relay/src/remind.ts) and the sheet. Pure; all times Tokyo
 // (contract/tokyo.ts: UTC+9, no DST).
 import type { LocalDate } from '../types.ts';
-import { nextDay, prevDay, ZONE_OFFSET_MS } from './tokyo.ts';
+import { nextDay, prevDay, tokyoMs } from './tokyo.ts';
 
 /** A reminder: timed due 時刻 `at`, 10分前 `b10`, 1時間前 `b60`; date-only due 当日8時 `am`; either 前日20時 `eve`. */
 export type Rem = 'at' | 'b10' | 'b60' | 'eve' | 'am';
@@ -30,17 +30,17 @@ export function dueOf(s: unknown): { date: LocalDate; time: string | null } | nu
 /** Whether `rem` fits the due's kind (REMS_TIMED with a time, REMS_DATE without). */
 export const remFits = (due: { time: string | null }, rem: unknown): rem is Rem => (due.time === null ? REMS_DATE : REMS_TIMED).includes(rem as Rem);
 
-/** A Tokyo wall clock as epoch ms. */
-const tokyoMs = (date: string, time: string): number => Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), +time.slice(0, 2), +time.slice(3, 5)) - ZONE_OFFSET_MS;
+/** A Tokyo wall clock (`HH:MM`) as epoch ms. */
+const wallMs = (date: string, time: string): number => tokyoMs(date, +time.slice(0, 2), +time.slice(3, 5));
 
 /** When the reminder fires (epoch ms, minute precision): `at` the due's time, `b10`/`b60` that less 10/60 min, `am`
  *  08:00 on the day, `eve` 20:00 the day before. Null: a bad due, or a `rem` that doesn't fit its kind. */
 export function fireAt(due: string, rem: Rem): number | null {
   const d = dueOf(due);
   if (!d || !remFits(d, rem)) return null;
-  if (rem === 'eve') return tokyoMs(prevDay(d.date), '20:00');
-  if (rem === 'am') return tokyoMs(d.date, '08:00');
-  const t = tokyoMs(d.date, d.time!);
+  if (rem === 'eve') return wallMs(prevDay(d.date), '20:00');
+  if (rem === 'am') return wallMs(d.date, '08:00');
+  const t = wallMs(d.date, d.time!);
   return rem === 'b10' ? t - 10 * 60_000 : rem === 'b60' ? t - 60 * 60_000 : t;
 }
 

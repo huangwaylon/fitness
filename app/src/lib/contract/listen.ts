@@ -11,7 +11,7 @@ import type { LocalDate, Who } from '../types.ts';
  *  replays before it. */
 type ListenAnswer = [id: string, ok: 0 | 1, pick: number, rp: number];
 
-/** English Study's `gm` (the only kind of row: the retired ききみみ's others were deleted 2026-11-16). */
+/** English Study's `gm` (the only kind of row). */
 export const TV_GM = 'tv';
 
 interface ListenRow {

@@ -16,21 +16,23 @@
   import ja from '#lib/i18n/catch.ja.json';
   import en from '#lib/i18n/catch.en.json';
   import { t } from '#lib/i18n/index.ts';
+  import { md } from '#lib/i18n/format.ts';
   import '#lib/i18n/sheets.ts';
   import NavButton from '../ui/NavButton.svelte';
   import { findKey } from '#lib/model/finds.ts';
   import '#lib/i18n/catch.ts'; // a skeleton's name, an artwork's real title (t: in the language on screen)
   import { countOf, type Totals } from '#lib/model/tally.ts';
   import { GUEST } from '#lib/config/rules.ts';
-  import type { WeekView, Who } from '#lib/types.ts';
+  import type { WeekView } from '#lib/types.ts';
+  import { perWho, villagerOf } from '#lib/ui-state/viewer.ts';
   import { bare } from '#lib/world/critterBits.ts';
+  import { nameKey } from './hud.ts';
 
   let { shown, counts, view, onclose, dock = 'top' }: { shown: Shown; counts: Totals; view: WeekView; onclose: () => void; dock?: 'top' | 'bottom' } = $props();
 
-  const NAME = { fish: 'critter.name', bug: 'critter.name', sea: 'sea.name', fossil: 'beach.name', art: 'art.name' } as const;
   const ICON = { fish: 'critters', bug: 'critters', sea: 'critters', fossil: 'finds', art: 'finds/art' } as const;
   const name = (cat: Record<string, string>, k: string) => cat[k] ?? shown.id;
-  const key = $derived(`${NAME[shown.kind]}.${shown.id}`);
+  const key = $derived(nameKey(shown.kind, shown.id));
   const nameJa = $derived(name(ja, key));
   const nameEn = $derived(bare(name(en, key)));
   /** A fossil's skeleton line, or an artwork's real title and artist. */
@@ -43,11 +45,11 @@
         ? t(`art.real.${shown.id}`)
         : null
   );
-  const names = $derived<Record<Who, string>>({ A: view.people.A.villagerName, B: view.people.B.villagerName, G: view.guest.villagerName });
-  const villagers = $derived<Record<Who, string | null>>({ A: view.people.A.villager, B: view.people.B.villager, G: view.guest.villager });
+  const names = $derived(perWho((w) => villagerOf(view, w).villagerName));
+  const villagers = $derived(perWho((w) => villagerOf(view, w).villager));
   const who = $derived(shown.found.person);
   const finder = $derived(who === 'G' && names.G !== GUEST.villager ? t('zukan.guestName', { name: names.G }) : names[who]);
-  const date = $derived(`${Number(shown.found.date.slice(5, 7))}/${Number(shown.found.date.slice(8, 10))}`);
+  const date = $derived(md(shown.found.date));
   const n = $derived(countOf(counts, findKey(shown.kind === 'art' ? 'item' : shown.kind, shown.id), true));
   $effect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onclose();
@@ -65,7 +67,7 @@
     <span class="who" data-museum-finder={who}><Avatar worn person={who} villager={villagers[who]} size={18} />{t('zukan.foundBy', { date, name: finder })}</span>
     <span class="n" data-museum-times>{t('zukan.times', { n })}</span>
   </div>
-  <span class="x"><NavButton kind="close" onclick={onclose} /></span>
+  <span class="x"><NavButton kind="close" to={nameJa} onclick={onclose} /></span>
 </div>
 
 <style>

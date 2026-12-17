@@ -1,6 +1,6 @@
 // /editor asks before a field with plants is deleted or made smaller (the user, 2026-11-26: deleting fields had
 // silently left 48 ripe plants off any field): how many plants, how many ripe, that they stay off the field (the shop's
-// 苗に戻す takes them back); やめる keeps the field, 消す / 小さくする does it. On a desktop (Delete, the inspector's
+// 苗に戻す takes them back); やめる keeps the field, 削除 / 縮小 does it. On a desktop (Delete, the inspector's
 // size) and an iPhone 15 (taps on the card's 削除). On `?demo`: a 2 × 2 field and its four plants as the demo's events
 // (farm rows unsent, as farm.spec.ts seeds them), the page's clock past the first two's ripe time.
 import { expect, test, type Page } from './fixtures.ts';

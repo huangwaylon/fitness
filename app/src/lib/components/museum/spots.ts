@@ -9,7 +9,7 @@ import { SPOTS as FOSSIL_SPOTS, ROW, footOf, setOf } from './fossils.ts';
 import { FISH_PLANTS, TANKS, type Box } from './tanks.ts';
 import { SEA_TANKS } from './seaTanks.ts';
 import { CASE, CASES, OAKS, PALM, POND, PROPS, SOLIDS } from './bugLife.ts';
-import { DESK, DOORMAT, ENTRANCE, HALL, HALL_PLANTS, OPENINGS, ROOM_IDS, rectsOf, roomIdAt, wingOfRoom, type Pt, type Rect, type RoomId } from './plan.ts';
+import { DESK, DOORMAT, ENTRANCE, HALL, HALL_PLANTS, OPENINGS, ROOM_IDS, rectsOf, sideOf, wingOfRoom, type Pt, type Rect, type RoomId } from './plan.ts';
 import type { LingerPoint as VisitorPoint, VisitorRoom } from './visitors.ts';
 
 const flat = (b: Box): Rect => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 });
@@ -84,7 +84,7 @@ export const SPOTS: ReadonlyMap<string, Pt> = (() => {
   for (const o of OPENINGS) {
     const m = (o.from + o.to) / 2;
     // (the side of the wall the room beyond lies on)
-    const sign = (o.axis === 'x' ? roomIdAt(o.at + 5, m) : roomIdAt(m, o.at + 5)) === o.next ? 1 : -1;
+    const sign = sideOf(o, o.next);
     const p: Pt = o.axis === 'x' ? [o.at + sign * 15, m] : [m, o.at + sign * 15];
     out.set(`in:${o.next}:${o.room}`, p);
     if (!out.has(`in:${o.next}`)) out.set(`in:${o.next}`, p);

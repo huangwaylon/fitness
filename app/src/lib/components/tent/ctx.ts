@@ -13,10 +13,10 @@ import type { Villager3D } from '../villager3d/villager3d.ts';
 import type { Insets, Walk } from '../rooms/view.ts';
 import type { FirstPerson } from '../rooms/firstPerson.ts';
 import { VILLAGER_H } from '../rooms/view.ts';
-import type { Actor, Look, Placed, Pose, Shell, Who } from './types.ts';
+import type { Actor, Placed, Pose, Shell, Who } from './types.ts';
+import type { RoomLook } from '../rooms/roomCore.ts';
 
-/** The walls' height (RoomMdlWall: 40 model units, four tiles). */
-export const WALL_H = 40;
+export { WALL_H } from './grid.ts';
 /** A card's eyes (a render has no bones), and a piece taller than this stands in the eye's way. */
 export const EYE_H = VILLAGER_H * 0.7;
 export const now = () => performance.now();
@@ -46,9 +46,11 @@ export interface Live {
   moved: boolean;
 }
 
+/** A look with a render: the tent's walkers draw nobody without one (the card is the tap area). */
+export type CardLook = RoomLook & { card: NonNullable<RoomLook['card']> };
 /** A villager in the room: its render's card (or its 3D model), where it is and what it does. */
 export interface Walker {
-  look: Look;
+  look: CardLook;
   card: Mesh;
   mat: MeshBasicMaterial;
   shadow: Mesh;
@@ -73,6 +75,9 @@ export interface Walker {
   upAt: number;
   /** Playing an instrument (toggles.ts PLAY_MS): its pose held on the model (playPose.ts) till then. */
   play?: { fam: Act; t0: number; ms: number; id: string } | null;
+  /** The last play begun, kept past its own end till a walk or the next play (a look in the mirror over by itself, or
+   *  put down first: TentRoom's すがた reads it, whenever its timer comes). */
+  played?: Act | null;
   /** Facing its `heading` till then (face's holdMs: a look into a wardrobe), not the camera. */
   lookTill?: number;
   /** A one-off at a piece stood at (poses-stand.ts ACTS), its pose held on the model till its end. */

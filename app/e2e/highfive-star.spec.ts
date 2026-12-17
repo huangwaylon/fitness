@@ -3,10 +3,10 @@
 // flourish (world3d/effects.ts `zap`: a star in code, unlit, warmed with the island): before, it was a lit model
 // instance of the island's things, loaded on first use (the first high five after opening had none: it came after the
 // flight was over) and drawn black (no normals, its colours ignored). Two tabs of the demo, its relay between them.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { is3d, loaded3d, quiet, tapOn } from './island.ts';
 
-const q = (who: 'A' | 'B') => `?demo&date=2026-11-04T12:00${who === 'B' ? '&as=B' : ''}`;
+const q = (who: 'A' | 'B') => `?demo&date=${PINNED_DATE}${who === 'B' ? '&as=B' : ''}`;
 type Live = { x: number; y: number; z: number; s: number };
 type Fx3 = { live(name: string): Live[] };
 
@@ -31,8 +31,8 @@ const until = (p: Page, t: number) => p.evaluate((t) => ((window as unknown as {
 /** IslandScene's FIVE_MS: a tap on the partner while their last high five is under way does nothing. */
 const FIVE_MS = 2400;
 
-test('20 high fives in a row: each flies the star from mine to the partner on both phones, the first one too, for its whole flight', { tag: '@logic', annotation: { type: 'logic', description: 'drawn: a 0.5 s flight sampled frame by frame, which a software-GL frame of 0.5–1 s can’t show' } }, async ({ browser }) => {
-  test.setTimeout(150_000);
+test('8 high fives in a row: each flies the star from mine to the partner on both phones, the first one too, for its whole flight', { tag: '@logic', annotation: { type: 'logic', description: 'drawn: a 0.5 s flight sampled frame by frame, which a software-GL frame of 0.5–1 s can’t show' } }, async ({ browser }) => {
+  test.setTimeout(90_000);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const open = async (who: 'A' | 'B') => {
     const p = await ctx.newPage();
@@ -41,6 +41,9 @@ test('20 high fives in a row: each flies the star from mine to the partner on bo
     return p;
   };
   const a = await open('A'), b = await open('B');
+  // (A taps, so A's tab in front, as its phone would be: B opened last left A behind, where WebKit throttles a tab's
+  // timers, and A's FIVE_MS release (a timer) came late: high five 9's tap did nothing, the macOS hunt 12-10)
+  await a.bringToFront();
   // both islands in and their opening beats over (B opened last: its models still loading and parsing held its frames
   // through high five 1's flight, the star missing in 11–17 of its mid-flight frames on B, 15 flaky runs in a day)
   for (const p of [a, b]) {
@@ -49,7 +52,10 @@ test('20 high fives in a row: each flies the star from mine to the partner on bo
   }
   const mx = () => a.evaluate(() => (window as unknown as { __world: { mine(): [number, number] } }).__world.mine()[0]);
   const px = () => a.evaluate(() => (window as unknown as { __world: { partner(): [number, number] } }).__world.partner()[0]);
-  for (let i = 0; i < 20; i++) {
+  // (8, was 20 since aba445712, the user's "sometimes don't appear": the gate's slowest test at 61 s, each round FIVE_MS
+  // of wall time; 8 keep the first and a run in a row on every push, and the nightly hunt's ×3 repeats are the long
+  // search, fitness-5e 12-10)
+  for (let i = 0; i < 8; i++) {
     const [m0, p0] = [await mx(), await px()];
     const wa = watch(a), wb = watch(b);
     // (the tap's own time, in the page as its click comes: read before the click, Playwright's checks before it lands
@@ -102,16 +108,34 @@ test('the high five\'s star is drawn sharp mid-flight: no texture smaller than i
     const [ax, az] = W.__world.mine(), [bx, bz] = W.__world.partner();
     W.__world3d.fx('zap', (ax + bx) / 2, (az + bz) / 2, 60, { ms: 8000 });
   });
-  await page.waitForFunction(() => (window as unknown as { __fx3: Fx3 }).__fx3.live('zap').some((p) => p.s > 10), null, { polling: 'raf', timeout: 10_000 });
-  // (two frames more: drawn at that size)
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  // the frames held where they are (the canvas keeps the last one drawn) while it's measured and shot
+  // in the page, frame by frame (no round trip between): the star at its size, two engine frames more (drawn at that
+  // size), then the frames held where they are (the canvas keeps the last one drawn) while it's measured and shot, once
+  // the engine's next ask for a frame is in the held list (its pacer keeps one ask out at a time, world3d/pace.ts: the
+  // frame already asked for has run, drawn, so the star read is the star on the canvas). With a round trip each (a
+  // raf-polled wait, two frames, the hold, the read), drawn at mbp3's load 40 the 8 s star had ended before it was read
+  // (`live('zap')[0]` undefined), or a frame ran after the read, the shot a frame on: its gold short, 176 of 230, 12-10.
+  await page.evaluate(() => new Promise<void>((done, fail) => {
+    const W = window as unknown as { __fx3: Fx3; __held?: FrameRequestCallback[]; __world3d: { stats(): { frames: number } } };
+    const raf = window.requestAnimationFrame.bind(window), t0 = performance.now();
+    let at = -1;
+    const f = () => {
+      const n = W.__world3d.stats().frames;
+      if (at < 0 && W.__fx3.live('zap').some((p) => p.s > 10)) at = n;
+      if (at >= 0 && n >= at + 2) {
+        window.requestAnimationFrame = (cb) => ((W.__held ??= []).push(cb), 0);
+        const held = () => (W.__held?.length ? done() : setTimeout(held, 20));
+        return held();
+      }
+      if (performance.now() - t0 > 20_000) return fail(new Error(at < 0 ? 'the star never at its size' : 'no frames after it'));
+      raf(f);
+    };
+    raf(f);
+  }));
   const at = await page.evaluate(() => {
     const W = window as unknown as {
-      __fx3: Fx3 & { maps(n: string): ([number, number] | null)[][] }; __held?: FrameRequestCallback[];
+      __fx3: Fx3 & { maps(n: string): ([number, number] | null)[][] };
       __world3d: { client(x: number, z: number, l?: number): [number, number]; water(x: number, z: number): [number, number] };
     };
-    window.requestAnimationFrame = (f) => ((W.__held ??= []).push(f), 0);
     const p = W.__fx3.live('zap')[0], lift = p.y - W.__world3d.water(p.x, p.z)[1];
     const c = W.__world3d.client(p.x, p.z, lift), up = W.__world3d.client(p.x + p.s, p.z, lift);
     return { c, r: Math.hypot(up[0] - c[0], up[1] - c[1]), maps: W.__fx3.maps('zap').flat(), dpr: devicePixelRatio };

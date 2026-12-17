@@ -74,8 +74,9 @@ test('Chip out of view (past the horizon from まえ): his cheer at a catch is a
   // the banner is his: his own icon on the left (not しずえ's), the fish's real name, and its closing 」 never alone on a line
   const banner = page.locator('.banner[role="status"]');
   expect(await banner.locator('.txt').evaluate(closeAlone)).toBe(false);
-  // (WebKit's keep-all breaks between ！ and 」 where the line runs out: the pair is kept on one line)
-  await expect(banner.locator('.txt .num').last()).toHaveText('！」');
+  // (WebKit's keep-all breaks between ！ and 」 where the line runs out: the pair, with its phrase, kept on one line:
+  // ui/Phrases.svelte keeps a phrase with a closing run whole)
+  await expect(banner.locator('.txt .num').last()).toHaveText(/！」$/);
   await expect(banner.locator('.pebble img')).toHaveAttribute('src', /room\/npc\/chip\.webp/);
   await expect(banner.locator('.txt')).toContainText(CATCH['critter.name.sea-bass']);
 });

@@ -2,14 +2,7 @@
 // elevation range, the profile's paths, a point at a distance along it, the scrub's finger-to-distance mapping). A GPX
 // into a track file is the contract's (contract/hikeTrack.ts: the build's script, the relay's import, the phone's GPX).
 import type { TrackFile } from './types.ts';
-
-/** Metres between two points (haversine). */
-export function hav(la1: number, lo1: number, la2: number, lo2: number): number {
-  const R = 6371000, r = Math.PI / 180;
-  const dp = (la2 - la1) * r, dl = (lo2 - lo1) * r;
-  const a = Math.sin(dp / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(dl / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
+import { distM } from '#lib/contract/geo.ts';
 
 /** A track ready to draw: each point's distance along it (m: the simplified line's stretched to the raw track's length,
  *  so a distance reads as the original's), the total, the elevation range, the waypoints placed at their nearest
@@ -29,7 +22,7 @@ export function prepare(t: TrackFile): Prepared {
   const d = [0];
   let lo = Infinity, hi = -Infinity;
   t.pts.forEach(([lon, lat, ele], i) => {
-    if (i) d.push(d[i - 1] + hav(t.pts[i - 1][1], t.pts[i - 1][0], lat, lon));
+    if (i) d.push(d[i - 1] + distM(t.pts[i - 1], [lon, lat]));
     lo = Math.min(lo, ele);
     hi = Math.max(hi, ele);
   });
@@ -38,13 +31,13 @@ export function prepare(t: TrackFile): Prepared {
   const wpts = t.wpts.map((w) => {
     let best = Infinity, at = 0;
     t.pts.forEach(([lon, lat], i) => {
-      const m = hav(w.lat, w.lon, lat, lon);
+      const m = distM([w.lon, w.lat], [lon, lat]);
       if (m < best) ((best = m), (at = d[i]));
     });
     return { ...w, d: at };
   });
   const [a, b] = [t.pts[0], t.pts.at(-1)!];
-  return { pts: t.pts, d, total: d.at(-1)!, lo, hi, wpts, closed: hav(a[1], a[0], b[1], b[0]) < 120 };
+  return { pts: t.pts, d, total: d.at(-1)!, lo, hi, wpts, closed: distM(a, b) < 120 };
 }
 
 /** The last point at or before `x` metres along (a binary search of the distances): its segment starts there. */

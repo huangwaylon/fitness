@@ -10,9 +10,9 @@
 //   e. a report of the clips with no captions file (checks b and c fall back or skip there)
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { CLIPS } from '../src/lib/english/clips/index.ts';
 import type { Clip, Question, TranscriptFile } from '../src/lib/english/types.ts';
+import { captionWords, normWord as norm, type CaptionWord } from '../src/lib/english/json3.ts';
 
 /** How long the player runs past a segment's end, s (docs/english.md "The player"). */
 const RUN_ON = 0.4;
@@ -20,11 +20,8 @@ const HERE = join(import.meta.dirname, '../src/lib/english');
 const CAPTIONS = join(import.meta.dirname, '../../english-captions');
 
 type Span = readonly [number, number];
-type Json3 = { events?: { tStartMs?: number; segs?: { utf8?: string; tOffsetMs?: number }[] }[] };
 /** A caption word: normalized text, its start and (estimated) end, s. */
-type Word = { w: string; t: number; e: number; loose?: true };
-
-const norm = (s: string) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, '').replace(/'/g, '');
+type Word = CaptionWord;
 
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
 const TENS = 'x x twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
@@ -39,25 +36,6 @@ function numberWords(w: string): string[] {
   return [...two(Math.floor(n / 100)), ...(n % 100 ? two(n % 100) : ['hundred'])];
 }
 
-/** The caption words of a json3 file, in time order. */
-function wordsOf(d: Json3): Word[] {
-  const out: Word[] = [];
-  for (const ev of d.events ?? [])
-    for (const s of ev.segs ?? [])
-      for (const part of (s.utf8 ?? '').replace(/\[[^\]]*\]|>>/g, ' ').split(/[\s\-–]+/)) {
-        const t = ((ev.tStartMs ?? 0) + (s.tOffsetMs ?? 0)) / 1000;
-        for (const w of numberWords(norm(part))) out.push({ w, t, e: 0, ...(s.tOffsetMs === undefined ? { loose: true as const } : {}) });
-      }
-  out.sort((a, b) => a.t - b.t);
-  out.forEach((x, i) => {
-    x.e = Math.min(out[i + 1]?.t ?? x.t + 0.6, x.t + 0.6);
-    // an event's first word carries the event's start: after a gap ≥ 2 s that's when the caption showed (the last word
-    // of a sentence before a laugh: janicesocks's “there” 7 s after “weren't”), not when it was said
-    if (x.loose && !(i > 0 && x.t - out[i - 1].t >= 2)) delete x.loose;
-  });
-  return out;
-}
-
 const SRC = new Map<string, string>();
 /** A clip's source file (its header markers). */
 const srcOf = (c: Clip) => SRC.get(c.id) ?? (SRC.set(c.id, readFileSync(join(HERE, 'clips', `${c.id}.ts`), 'utf8')), SRC.get(c.id)!);
@@ -66,7 +44,7 @@ const CW = new Map<string, Word[] | null>();
 function captionsOf(c: Clip): Word[] | null {
   if (!CW.has(c.video)) {
     const p = join(CAPTIONS, `${c.video}.en.json3`);
-    CW.set(c.video, existsSync(p) ? wordsOf(JSON.parse(readFileSync(p, 'utf8'))) : null);
+    CW.set(c.video, existsSync(p) ? captionWords(JSON.parse(readFileSync(p, 'utf8')), { spell: numberWords, loose: true }) : null);
   }
   return CW.get(c.video)!;
 }
@@ -294,7 +272,7 @@ export const noCaptions = () => CLIPS.filter((c) => !captionsOf(c)).map((c) => c
 
 const CHECKS = { tail: tailOffenders, line: lineOffenders, gap: gapOffenders, crude: crudeOffenders } as const;
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const only = process.argv.slice(2);
   const clips = only.length ? CLIPS.filter((c) => only.includes(c.id)) : CLIPS;
   for (const [name, f] of Object.entries(CHECKS)) {

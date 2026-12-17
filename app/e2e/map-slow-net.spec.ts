@@ -7,7 +7,8 @@
 // nothing (WebGL draw calls counted: no frame loop while the map is still). WebKit with taps and Chromium.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page, type Route } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type Page, type Route } from './fixtures.ts';
+import { close } from './nav.ts';
 import { BASE, islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -18,7 +19,6 @@ import { countDraws, still } from './slownet.ts';
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 type St = Record<string, unknown>;
 const st = (page: Page, hook: string) => page.evaluate((h) => (window as unknown as Record<string, { state(): St } | undefined>)[h]?.state() ?? {}, hook);
 /** A hook's state, polled till `f` holds (a drawn map's worker and first frame: up to 30 s on CI's software GL). */
@@ -76,7 +76,7 @@ test('保存した場所 relaunched, the relay, the photo links and the basemap 
 });
 
 const TRACK = toTrack(readFileSync(join(import.meta.dirname, 'fixtures', 'hiking', 'tiny.gpx'), 'utf8'));
-const NOW_S = Date.parse('2026-11-04T12:00:00+09:00') / 1000;
+const NOW_S = Date.parse(`${PINNED_DATE}:00+09:00`) / 1000;
 // (tiny.gpx runs 35.000–35.010 N about 139.000 E)
 const NEAR = manyPlaces(3).map((p, k) => ({ ...p, lat: 35.002 + k * 0.003, lng: 139.001, added: NOW_S - 86_400 }));
 
@@ -92,11 +92,11 @@ test('a trail relaunched, its topo tiles and the relay held: the route and the s
     await page.locator('dialog[open] [data-trail="kinpu-odarumi"]')[how]();
     await expect(page.locator('dialog[open] [data-trail-view="kinpu-odarumi"] [data-elev]')).toBeVisible();
   };
-  await page.goto(`${BASE}/?demo&date=2026-11-04T12:00`);
+  await page.goto(`${BASE}/?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await open();
   await expect(page.locator('dialog[open] [data-trail-map]')).toHaveAttribute('data-places', '3');
-  await page.keyboard.press('Escape');
+  await close(page, 'x'); // (✕: Esc on a trail is ‹)
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   const held = await Promise.all([hold(page, /\/places(\?|$)/), hold(page, /^https:\/\/(basemap\.nationalmap\.gov|cyberjapandata\.gsi\.go\.jp)\//)]);
   await page.reload();
@@ -116,7 +116,7 @@ test('a trip’s map, OpenFreeMap held (the TileJSON and its tiles): the day’s
   await mapsDrawn(page);
   await fixtureTiles(page);
   const held = await hold(page, /^https:\/\/tiles\.openfreemap\.org\//);
-  await page.goto(`${BASE}/?demo&date=2026-11-04T12:00`);
+  await page.goto(`${BASE}/?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   await openTrip(page, 'nz', 'map');
   await until(page, '__travelMap', (s) => s.mode === 'ready' && Number(s.legs) > 0);

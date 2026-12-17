@@ -2,10 +2,13 @@
 // batch, each group named with what it moved the balance by; the feed paged over finlog; the CSV table. Pure.
 import { finEntryOf, finNet, FINLOG_PAGE_MAX, type FinLogQuery, type FinLogRow } from '#lib/contract/finance.ts';
 import { isFinType, type FinType } from '#lib/contract/finSlot.ts';
-import { clockAt, localDateAt } from '#lib/contract/tokyo.ts';
+import { ZONE_OFFSET_MS, clockAt, localDateAt } from '#lib/time/dates.ts';
 import { formatYen } from '#lib/finance/money.ts';
+import { sameData } from '#lib/contract/sameData.ts';
 import type { PersonId } from '#lib/types.ts';
 import { fieldLabel, fieldValue } from './desk/labels.ts';
+import { jaEn } from './lang.svelte.ts';
+import { HISTORY_KIND, kindOf } from './desk/batchKind.ts';
 import type { Cell } from './desk/exportRows.ts';
 
 type Data = Record<string, unknown>;
@@ -45,13 +48,14 @@ export interface Change {
   kind: ChangeKind;
   before: Data | null;
   after: Data;
-  /** The fields that changed (never `id` or the import's mark; `del` only when it flips, never a delete's new time). */
+  /** The fields that changed (never `id`, nor an older import's `imp`, still in old fin_log rows; `del` only when it
+   *  flips, never a delete's new time). */
   fields: [string, unknown, unknown][];
   /** What it moved the all-time balance by (A's side, yen; 0 but for entries). */
   net: number;
 }
 
-type GroupKind = 'bulk' | 'clear' | 'undo' | 'moved' | 'import' | 'single';
+type GroupKind = 'bulk' | 'clear' | 'undo' | 'import' | 'single';
 export interface Group { key: string; g: string | null; who: string; at: string; kind: GroupKind; rows: Change[]; net: number }
 
 const parse = (s: string | null): Data | null => {
@@ -64,9 +68,10 @@ const parse = (s: string | null): Data | null => {
   }
 };
 const deleted = (d: Data | null): boolean => d?.del !== undefined && d?.del !== null;
-/** The balance an entry's data adds (A's side): 0 for a deleted or unreadable one. */
+/** The balance an entry's data adds (A's side): 0 for a deleted or unreadable one. An old row's `imp` (the older
+ *  import's mark, before the rebuild) is dropped first: the contract no longer reads an entry carrying it. */
 const netOf = (d: Data | null): number => {
-  const e = d && finEntryOf(d, { imp: true });
+  const e = d && finEntryOf(Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'imp')));
   return e ? finNet([e]) : 0;
 };
 const SKIP = ['id', 'imp', 'del'];
@@ -79,12 +84,12 @@ const rank = (k: string): number => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDE
 export function diffFields(before: Data | null, after: Data, skip: readonly string[] = ['id']): [string, unknown, unknown][] {
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])];
   return keys
-    .filter((k) => !skip.includes(k) && JSON.stringify(before?.[k] ?? null) !== JSON.stringify(after[k] ?? null))
+    .filter((k) => !skip.includes(k) && !sameData(before?.[k] ?? null, after[k] ?? null))
     .map((k) => [k, before?.[k] ?? null, after[k] ?? null]);
 }
 
-/** A finlog row as a change; null for a no-op (nothing but a delete's time or the import's mark moved) or a row not
- *  readable. */
+/** A finlog row as a change; null for a no-op (nothing but a delete's time or an older import's mark moved) or a row not
+ *  readable. @internal (exported for the tests) */
 export function changeOf(r: FinLogRow): Change | null {
   const [seq, at, who, type, id, b, a, g] = r;
   const before = parse(b), after = parse(a);
@@ -97,14 +102,18 @@ export function changeOf(r: FinLogRow): Change | null {
   return { seq, at, who, type, id, g: g ?? null, kind, before, after, fields, net: type === 'fin_e' ? netOf(after) - netOf(before) : 0 };
 }
 
-/** A ⌘Z's batch id (desk/DeskApp undo: newId('dku')). */
-const UNDO_ID = /^dku/;
-/** The desk's 取り込み's batch ids (desk/importStage.ts importBatches: newId('dki')). */
-const IMPORT_ID = /^dki/;
-/** The desk table's cleared ranges (desk/EntryTable Delete: newId('dkx')). */
-const CLEAR_ID = /^dkx/;
+/** A group's kind by its batch id (desk/batchKind.ts: a ⌘Z, an import or a run, a clear, else a bulk change; one row
+ *  alone a single change unless an undo or an import). */
+function kindOfGroup(grp: Pick<Group, 'g' | 'who' | 'rows'>): GroupKind {
+  if (!grp.g) return 'single';
+  const k = kindOf(grp.g);
+  const h = k ? HISTORY_KIND[k] : 'bulk';
+  if (h === 'undo' || h === 'import') return h;
+  return grp.rows.length < 2 ? 'single' : h;
+}
 
-/** Changes (newest first) grouped: the consecutive ones of one batch (`g`) one group; a change of none its own. */
+/** Changes (newest first) grouped: the consecutive ones of one batch (`g`) one group; a change of none its own.
+ *  @internal (exported for the tests) */
 export function groupsOf(changes: readonly Change[]): Group[] {
   const out: Group[] = [];
   for (const c of changes) {
@@ -116,64 +125,68 @@ export function groupsOf(changes: readonly Change[]): Group[] {
     }
     out.push({ key: `k${c.seq}`, g: c.g, who: c.who, at: c.at, kind: 'single', rows: [c], net: c.net });
   }
-  // (who `imp`: the admin's import, whatever its g: 移行)
-  for (const grp of out) {
-    grp.kind = grp.who === 'imp' ? 'moved' : !grp.g ? 'single' : UNDO_ID.test(grp.g) ? 'undo' : IMPORT_ID.test(grp.g) ? 'import' : grp.rows.length < 2 ? 'single' : CLEAR_ID.test(grp.g) ? 'clear' : 'bulk';
-  }
+  for (const grp of out) grp.kind = kindOfGroup(grp);
   return out;
 }
 
-/** Who made it, in words: the member's name, 移行 for the admin's import (`imp`). */
-export const whoName = (who: string, names: Names): string => (who === 'A' || who === 'B' ? names[who] : who === 'imp' ? '移行' : who);
+/** Who made it, in words: the member's name. */
+export const whoName = (who: string, names: Names): string => (who === 'A' || who === 'B' ? names[who] : who);
 
-/** When (Tokyo): `11/28 21:04`; `full`: `2026/11/28 21:04`. */
+/** When (Tokyo): `11/28 21:04` (the phone's); `full` (the desk's, ISO): `2026-11-28 21:04`. */
 export function whenText(at: string, full = false): string {
   const ms = Date.parse(at);
   if (!Number.isFinite(ms)) return at;
   const [y, m, d] = localDateAt(ms).split('-');
-  return `${full ? `${y}/${m}/${d}` : `${Number(m)}/${Number(d)}`} ${clockAt(ms)}`;
+  return `${full ? `${y}-${m}-${d}` : `${Number(m)}/${Number(d)}`} ${clockAt(ms)}`;
 }
 
-/** What a change is about: an entry's memo (else its category, else （メモなし）), a cost's name, 設定. */
+/** What a change is about: an entry's memo (else its category, else （メモなし）), a cost's name, 設定 (in English on the desk). */
 export function subjectOf(c: Pick<Change, 'type' | 'after'>): string {
-  if (c.type === 'fin_c') return '設定';
+  if (c.type === 'fin_c') return jaEn('設定', 'Settings');
+  if (c.type === 'fin_r') return jaEn('取り込みルール', 'Import rules');
   const s = (k: string) => (typeof c.after[k] === 'string' ? (c.after[k] as string) : '');
-  return c.type === 'fin_t' ? s('desc') || '定期の支出' : s('desc') || s('cat') || '（メモなし）';
+  if (c.type === 'fin_b') return s('memo') || jaEn('銀行の明細', 'Bank line');
+  return c.type === 'fin_t' ? s('desc') || jaEn('定期の支出', 'Recurring cost') : s('desc') || s('cat') || jaEn('（メモなし）', '(no memo)');
 }
 
 /** A change's fields in words (FieldDiff: the desk's labels and values). */
 export const fieldDiffs = (c: Change, names: Names): FieldDiff[] =>
   c.fields.map(([k, x, y]) => ({ k, label: fieldLabel(k), was: c.kind === 'add' ? null : fieldValue(k, x, names), now: fieldValue(k, y, names) }));
 
-const KIND_WORD: Record<ChangeKind, string> = { add: '追加', edit: '', del: '削除', restore: '元に戻す' };
+const KIND_JA: Record<ChangeKind, string> = { add: '追加', edit: '', del: '削除', restore: '元に戻す' };
+const KIND_EN: Record<ChangeKind, string> = { add: 'added', edit: '', del: 'deleted', restore: 'restored' };
+const kindWord = (k: ChangeKind): string => jaEn(KIND_JA, KIND_EN)[k];
 
 /** A change in one line, 何を: 「スーパー ¥3,200 → ¥3,400」 (the amount needs no label), 「カフェ カテゴリー Dining →
  *  Groceries、支払った人 ウェイ → うめ」, 「スーパー 追加 ¥3,200」, 「スーパー 削除」. */
 export function changeLine(c: Change, names: Names): string {
   const subject = subjectOf(c);
-  if (c.kind === 'add') return `${subject} 追加${c.type === 'fin_e' && typeof c.after.amt === 'number' ? ` ${fieldValue('amt', c.after.amt, names)}` : ''}`;
+  if (c.kind === 'add') return `${subject} ${kindWord('add')}${c.type === 'fin_e' && typeof c.after.amt === 'number' ? ` ${fieldValue('amt', c.after.amt, names)}` : ''}`;
   const parts = fieldDiffs(c, names).filter((f) => f.k !== 'del').map((f) => `${f.k === 'amt' ? '' : `${f.label} `}${f.was ?? ''} → ${f.now}`);
-  return [subject, KIND_WORD[c.kind], parts.join('、')].filter(Boolean).join(' ');
+  return [subject, kindWord(c.kind), parts.join(jaEn('、', ', '))].filter(Boolean).join(' ');
 }
 
-/** A group's 何を: 一括変更 n件, 消去 n件 (a range's memos and categories emptied), 取り消し (a ⌘Z: its line when one), n件 (the admin's import, by 移行), 取り込み n件 (the
+/** A group's 何を: 一括変更 n件, 消去 n件 (a range's memos and categories emptied), 取り消し (a ⌘Z: its line when one), 取り込み n件 (the
  *  desk's), or the one change's line. */
 export function groupLine(grp: Group, names: Names): string {
   const n = grp.rows.length;
   switch (grp.kind) {
-    case 'bulk': return `一括変更 ${n}件`;
-    case 'clear': return `消去 ${n}件`;
-    case 'moved': return `${n}件`;
-    case 'import': return `取り込み ${n}件`;
-    case 'undo': return n === 1 ? `取り消し: ${changeLine(grp.rows[0], names)}` : `取り消し ${n}件`;
+    case 'bulk': return jaEn(`一括変更 ${n}件`, `Bulk change (${n})`);
+    case 'clear': return jaEn(`消去 ${n}件`, `Cleared (${n})`);
+    case 'import': {
+      // (an import's entries; its bank lines said apart)
+      const x = grp.rows.filter((c) => c.type === 'fin_b').length, e = n - x;
+      return jaEn(`取り込み ${e}件${x ? `・明細 ${x}件` : ''}`, `Import ${e}${x ? ` · ${x} bank lines` : ''}`);
+    }
+    case 'undo': return n === 1 ? `${jaEn('取り消し', 'Undo')}: ${changeLine(grp.rows[0], names)}` : jaEn(`取り消し ${n}件`, `Undo (${n})`);
     case 'single': return changeLine(grp.rows[0], names);
   }
 }
 
-/** What a group moved the balance by, in the desk's balance words (labels.ts balanceLine, money's direction never in a
- *  hue): 「残高 うめがウェイに +¥200」; '' for none. */
+/** Desk only (English, as it is): what a group moved the balance by, in the desk's balance words (labels.ts balanceLine,
+ *  money's direction never in a hue): "Balance: うめ owes ウェイ ¥200"; '' for none. */
 export const netText = (net: number, names: Names): string =>
-  net ? `残高 ${net > 0 ? `${names.B}が${names.A}に` : `${names.A}が${names.B}に`} +${formatYen(Math.abs(net))}` : '';
+  net ? `Balance: ${net > 0 ? `${names.B} owes ${names.A}` : `${names.A} owes ${names.B}`} ${formatYen(Math.abs(net))}` : '';
 
 // ---------------------------------------------------------------- the feed
 
@@ -207,25 +220,47 @@ export async function readFeed(feed: Feed, read: LogRead, want: number, f: FeedF
   return cur;
 }
 
+/** An export's waits on the record's `busy` (FINLOG_PER_MINUTE reads a minute from a key): this long, this many times. */
+const BUSY_WAIT_MS = 15_000;
+const BUSY_TRIES = 8;
+
+/** The whole filtered feed (the export): a long history waits out its `busy` and reads on (`onwait`: the rows read so
+ *  far). Null once `signal` aborts (the tab left): no read after it. */
+export async function readWhole(read: LogRead, f: FeedFilter, signal: AbortSignal, onwait: (rows: number) => void): Promise<(Feed & { error?: string }) | null> {
+  let got: Feed = FEED_START, error: string | undefined;
+  for (let tries = 0; ; ) {
+    ({ error, ...got } = await readFeed(got, read, Infinity, f, 1000));
+    if (signal.aborted) return null;
+    if (error !== 'busy' || ++tries > BUSY_TRIES) return error ? { ...got, error } : got;
+    onwait(got.rows.length);
+    await new Promise<void>((ok) => {
+      const t = setTimeout(ok, BUSY_WAIT_MS);
+      signal.addEventListener('abort', () => (clearTimeout(t), ok()), { once: true });
+    });
+    if (signal.aborted) return null;
+  }
+}
+
 /** A month's window (Tokyo): its first instant and the next month's, as ISO times the rows' `at` compare with. */
 export function monthWindow(month: string): { since: string; until: string } {
   const [y, m] = month.split('-').map(Number);
-  const iso = (yy: number, mm: number) => new Date(Date.UTC(yy, mm - 1, 1) - 9 * 3_600_000).toISOString();
+  const iso = (yy: number, mm: number) => new Date(Date.UTC(yy, mm - 1, 1) - ZONE_OFFSET_MS).toISOString();
   return { since: iso(y, m), until: m === 12 ? iso(y + 1, 1) : iso(y, m + 1) };
 }
 
 // ---------------------------------------------------------------- the export
 
-const HEAD = ['日時', '誰', 'まとめ', '対象', 'ID', '内容', '変更', '残高への影響(A側)', 'グループ'];
-const TYPE_WORD: Record<FinType, string> = { fin_e: '支出', fin_t: '定期', fin_c: '設定' };
+const HEAD = ['When', 'Who', 'Batch', 'Kind', 'ID', 'Subject', 'Change', 'Balance effect (A side)', 'Group'];
+const TYPE_WORD: Record<FinType, string> = { fin_e: 'Entry', fin_t: 'Recurring', fin_c: 'Settings', fin_b: 'Bank line', fin_r: 'Import rules' };
 
-/** The history as a table (exportRows.ts toCsv makes it CSV, formula-safe): one row a change, newest first. */
+/** Desk only (English, as it is): the history as a table (exportRows.ts toCsv makes it CSV, formula-safe), one row a
+ *  change, newest first. */
 export function historyTable(groups: readonly Group[], names: Names): Cell[][] {
   const rows: Cell[][] = [HEAD];
   for (const grp of groups) {
     const head = grp.kind === 'single' ? '' : groupLine(grp, names);
     for (const c of grp.rows) {
-      const what = KIND_WORD[c.kind];
+      const what = kindWord(c.kind);
       const diffs = fieldDiffs(c, names).filter((f) => f.k !== 'del').map((f) => `${f.label}: ${f.was === null ? '' : `${f.was} → `}${f.now}`);
       rows.push([whenText(c.at, true), whoName(c.who, names), head, TYPE_WORD[c.type], c.id, subjectOf(c), [what, ...diffs].filter(Boolean).join(' / '), c.net, c.g ?? '']);
     }

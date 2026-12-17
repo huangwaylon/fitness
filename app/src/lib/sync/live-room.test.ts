@@ -1,5 +1,5 @@
 // The phone's live client against the relay's real room (relay/src/room.ts RoomCore, in this process as relay/test runs
-// it): what the two halves do together over minutes of the test's clock. The room's ghost watch (2026-11-05): a socket
+// it): what the two halves do together over minutes of the test's clock. The room's ghost watch: a socket
 // whose hello said `beat` and that the room heard nothing from for 60 s is let go (4003 `silent`); a phone only hearing
 // the partner's news says nothing of its own, so it beats (the heartbeat) whenever it has sent nothing for 20 s.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -96,7 +96,7 @@ afterEach(() => {
 });
 
 const phone = (key: string) => {
-  const p = createLive({ url: 'wss://relay.test/room', key: () => key, WebSocket: PhoneWS as never, env, outbox: { get: () => [], set: () => {} }, since: { get: () => 0, set: () => {} } });
+  const p = createLive({ url: 'wss://relay.test/room', key: () => key, WebSocket: PhoneWS as never, env, outbox: { get: () => [], set: () => true }, since: { get: () => 0, set: () => {} } });
   phones.push(p);
   p.start();
   return p;

@@ -9,7 +9,7 @@ import type { PushEndpointInput, PushLang, PushSubscribeInput } from './contract
 import { pushCall, type PushReply } from './client.ts';
 import { configurePhone, pushClient, type PhoneDeps, type PushAnswer } from '#lib/push/phone.ts';
 
-export { RESYNC_MS, pushSupport, type EnableResult, type TestResult } from '#lib/push/phone.ts';
+export { RESYNC_MS, pushSupport } from '#lib/push/phone.ts';
 
 type Route = 'subscribe' | 'unsubscribe' | 'test';
 /** The browser and the Worker, injectable for tests. */

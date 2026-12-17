@@ -12,9 +12,9 @@
   import Icon from '../ui/Icon.svelte';
   import { S } from '#lib/hiking/strings.ts';
   import { i18n } from '#lib/i18n/index.ts';
-  import { pick } from '../travel/text.ts';
-  import { units } from '../travel/units.ts';
-  import { undoBanner } from '#lib/store/actions.ts';
+  import { pick } from '#lib/i18n/pair.ts';
+  import { units } from '#lib/units.ts';
+  import { undoBanner } from '#lib/ui-state/toast.svelte.ts';
 
   let { live, prep, sched = null }: { live: Live; prep: Prepared | null; sched?: Schedule | null } = $props();
   const L = $derived(i18n.locale);
@@ -34,8 +34,9 @@
     return [
       { label: pick(S.hikeWalked, L), ...(st ? dist(st.walked) : none) },
       { label: pick(S.hikeLeft, L), ...(st ? dist(st.left) : prep ? dist(prep.total) : none) },
-      { label: pick(S.hikeUp, L), ...(st ? height(st.up) : none) },
-      { label: fill(pick(S.hikeArrive, L), 'goal', goal), ...(st?.eta ? { value: clock(st.eta), unit: pick(S.hikeAbout, L) } : !st && sched?.end ? { value: clock(sched.end), unit: pick(S.hikePlanned, L) } : none) }
+      // (a track without heights: its climb unknown, its arrival reckoned by distance alone, said so)
+      { label: pick(S.hikeUp, L), ...(st && !st.noEle ? height(st.up) : none) },
+      { label: fill(pick(S.hikeArrive, L), 'goal', goal), ...(st?.eta ? { value: clock(st.eta), unit: pick(st.noEle ? S.hikeByDist : S.hikeAbout, L) } : !st && sched?.end ? { value: clock(sched.end), unit: pick(S.hikePlanned, L) } : none) }
     ];
   });
   /** The finish after the sunset: the live arrival once it's the finish's, else the plan's. */
@@ -47,7 +48,7 @@
   });
   function end() {
     const undo = live.endHike();
-    undoBanner(pick(S.hikeEnded, L), { ok: true, undo: () => (undo(), true) });
+    undoBanner(pick(S.hikeEnded, L), undo);
   }
 </script>
 

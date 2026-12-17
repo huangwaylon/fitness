@@ -8,7 +8,7 @@ import type { PersonId } from '#lib/types.ts';
 import { addDays } from '#lib/time/dates.ts';
 import { reduce } from './state.ts';
 import {
-  activityOn, CARDS, canShift, dotLine, dotSeries, dotStats, GROUPS, healthSeries, metricSeries, noWatch, periodStats, previousRange, rangeFor, seriesBuckets, shiftAnchor,
+  activityOn, CARDS, canShift, dotLine, dotSeries, dotStats, GROUPS, healthSeries, latestOf, metricSeries, noWatch, periodStats, previousRange, rangeFor, seriesBuckets, shiftAnchor,
   type HealthSeries, type Metric, type Range
 } from './health.ts';
 import { weekBells } from './bells.ts';
@@ -147,7 +147,15 @@ describe('edge cases', () => {
     expect(metricStats(hs, 'A', 'steps', r)).toEqual({ avg: null, days: 0, missing: 0, change: null });
     expect(bucketValues(hs, 'B', 'move', r).every((b) => b.v === null)).toBe(true);
     expect(canShift(r, hs.from, TODAY).back).toBe(false);
-    expect(dotStats(hs, 'A', 'weight', r)).toEqual({ n: 0, latest: null, since: null });
+    expect(dotStats(hs, 'A', 'weight', r)).toEqual({ n: 0, latest: null, avg: null, since: null });
+  });
+
+  it('最新: a series’ last recorded day in the range, today’s running count included; none recorded, null', () => {
+    const hs = series(rows([...day('A', '2026-10-28', { steps: 7000, ex: 10, kcal: 100, stand: 10 }), ...day('A', '2026-10-30', { steps: 9000, ex: 10, kcal: 100, stand: 10 })]));
+    const ds = metricSeries(hs, 'A', 'steps');
+    expect(latestOf(ds, rangeFor('week', TODAY))).toEqual({ v: 9000, date: '2026-10-30' });
+    expect(latestOf(ds, rangeFor('week', '2026-10-28'))?.date).toBe('2026-10-28');
+    expect(latestOf(metricSeries(hs, 'B', 'steps'), rangeFor('week', TODAY))).toBeNull();
   });
 
   it('one person only: the other has no record anywhere', () => {
@@ -168,6 +176,8 @@ describe('edge cases', () => {
     expect(s.n).toBe(2);
     // 09-01 is outside the period and doesn't count. The card's row: the last weigh-in and InBody's 「2日前より」 (the last − the first, the days between)
     expect([s.latest, s.since]).toEqual([{ date: '2026-10-22', kg: 68 }, { d: -1, days: 2 }]);
+    // 平均: the period's weigh-ins averaged (09-01's outside it)
+    expect(s.avg).toBe(68.5);
     // weight alone isn't a missing activity day
     expect(hs.activityFrom).toBe(TODAY);
     expect(metricStats(hs, 'A', 'steps', r).missing).toBe(0);
@@ -175,7 +185,7 @@ describe('edge cases', () => {
     expect(b[0]).toEqual({ v: null, n: 0 });
     expect(b.find((x) => x.v === 69)).toBeTruthy();
     // a period with no weigh-in says nothing; one weigh-in has no change
-    expect(dotStats(hs, 'A', 'weight', rangeFor('week', '2026-09-20'))).toEqual({ n: 0, latest: null, since: null });
+    expect(dotStats(hs, 'A', 'weight', rangeFor('week', '2026-09-20'))).toEqual({ n: 0, latest: null, avg: null, since: null });
     expect(dotStats(hs, 'A', 'weight', rangeFor('week', '2026-09-03'))).toMatchObject({ n: 1, since: null });
     expect(dotStats(hs, 'B', 'weight', r).n).toBe(0);
   });
@@ -389,8 +399,8 @@ describe('the body metrics (body fat %, BMI, lean body mass)', () => {
     expect(hs.people.B.dots.lean_kg.slice(4, 6)).toEqual([41.2, null]);
     expect(hs.people.A.dots.lean_kg.every((v) => v === null)).toBe(true);
     const r = rangeFor('month', TODAY);
-    expect(dotStats(hs, 'B', 'lean_kg', r)).toEqual({ n: 1, latest: { date: '2026-10-24', kg: 41.2 }, since: null });
-    expect(dotStats(hs, 'B', 'bmi', r)).toEqual({ n: 0, latest: null, since: null });
+    expect(dotStats(hs, 'B', 'lean_kg', r)).toEqual({ n: 1, latest: { date: '2026-10-24', kg: 41.2 }, avg: 41.2, since: null });
+    expect(dotStats(hs, 'B', 'bmi', r)).toEqual({ n: 0, latest: null, avg: null, since: null });
   });
 
   it('the period’s last measurement and the change since its first; weekly buckets average their measurements', () => {

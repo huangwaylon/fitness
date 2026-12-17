@@ -2,7 +2,7 @@
 // 保存した場所 drawn on a realistic-size invented list (e2e/placesBig.ts: 3,400 places, abroad, overnight and unknown
 // hours, long names, emoji), the relay slow or out of reach; taps in WebKit at 393×852 and 393×659, clicks in Chromium.
 // No network: the relay and the tiles route-fulfilled (e2e/places.ts, e2e/trips.ts fixtureTiles: the tiles round Motobu).
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, howOf, test, type BrowserContext, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -17,8 +17,6 @@ import { KEY_OF } from './relay.ts';
 import { openTrip } from './trips.ts';
 import { toTrack } from '../src/lib/contract/hikeTrack.ts';
 
-type Tap = 'tap' | 'click';
-const howOf = (project: string): Tap => (project.startsWith('webkit') ? 'tap' : 'click');
 const view = (p: Page) => p.locator('dialog[open] [data-places]');
 const rows = (p: Page) => view(p).locator('[data-place-row]');
 const field = (p: Page) => view(p).locator('[data-places-q]');
@@ -80,7 +78,7 @@ test.describe('393×852', () => {
     await rows(page).first()[how]();
     await expect(view(page).locator('[data-place-card] h2')).toBeVisible();
     release();
-    await view(page).locator('[data-place-card]').getByRole('button', { name: '戻る' })[how]();
+    await page.locator('dialog[open] [data-nav-back]:visible')[how]();
     await expect(meta(page)).toContainText('3,400件');
   });
 
@@ -156,7 +154,7 @@ test.describe('393×852', () => {
     await expect(view(page).locator('[data-place-card]')).toBeVisible();
     await expect.poll(async () => ((s) => !!s && s.settled && s.z >= 15)(await st(page)), { timeout: 15_000 }).toBe(true);
     await shot(page, `B-${info.project.name}-card`);
-    await view(page).locator('[data-place-card]').getByRole('button', { name: '戻る' })[how]();
+    await page.locator('dialog[open] [data-nav-back]:visible')[how]();
     await expect(field(page)).toHaveValue('Dummy');
   });
 });
@@ -258,7 +256,7 @@ test.describe('photo links warm-up', () => {
     await rows(page).first()[how]();
     await expect(view(page).locator('[data-place-card]')).toBeVisible();
     expect(relay.pics).toEqual([]);
-    await view(page).locator('[data-place-back]')[how]();
+    await page.locator('dialog[open] [data-nav-back]:visible')[how]();
     // まぼろし寺 (two photos): its links asked on the press, before the card asks
     await view(page).locator('[data-places-q]').fill('まぼろし');
     await expect(rows(page)).toHaveCount(1);
@@ -311,7 +309,7 @@ test.describe('trip and trail maps', () => {
     await page.route('**/hiking/tracks/*.json', (r) => r.fulfill({ json: TRACK }));
     await page.route('**/hiking/net/*.json', (r) => r.fulfill({ status: 404, body: '' }));
     await routePlaces(page, LIST);
-    await page.goto(`${BASE}/?demo&date=2026-11-04T12:00`);
+    await page.goto(`${BASE}/?demo&date=${PINNED_DATE}`);
     await islandUp(page);
   }
   const copied = (page: Page) => expect.poll(() => page.evaluate(() => new Promise<number>((res) => {

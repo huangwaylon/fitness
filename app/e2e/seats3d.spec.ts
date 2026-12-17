@@ -1,12 +1,12 @@
 // Sitting and lying on NH's furniture with NH's 3D villagers (villager3d seats: the seat and bed anchors from the
 // models' geometry, villager3d sitAt / lieAt): in the tent, my villager sits on a chair, the log sofa and a stool and
 // lies on the cot and the log bed; its hips on the seat, its body inside the piece's bounds, never through it.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp } from './rooms.ts';
 import { geo, loaded3d } from './island.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-const Q = '?demo&date=2026-11-04T12:00';
+const Q = `?demo&date=${PINNED_DATE}`;
 const SHOTS = process.env.SHOTS;
 
 type B = { state: string; box: [number[], number[]] } | null;
@@ -64,7 +64,7 @@ type V3 = { state(slot: string): string | null };
 for (const seat of ['seatMaeL', 'seatPondR', 'stoolW'] as const) {
   test(`island ${seat}: my villager sits on it`, async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto(`?demo&date=2026-11-04T12:00`);
+    await page.goto(`?demo&date=${PINNED_DATE}`);
     await loaded3d(page);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __villagers3?: V3 }).__villagers3?.state('mine') ?? null), { timeout: 30_000 }).not.toBeNull();
     // (the seat's spot as the page's island has it: the layout's on it)

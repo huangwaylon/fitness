@@ -1,7 +1,6 @@
 // 聞き取りチャレンジ (docs/english.md "Catch the line"), pure: a short real line heard, its chunks tapped in the order
-// heard. A tile out of order bounces back (never "wrong"), and the next one is placed for the learner with the line
-// again at 0.75×; complete, the line plays at full speed with its chunks lit in time. How it was caught (slowed, tiles
-// placed for them, taps out of order) goes on the shelf (shelf.ts). Also which lines a lesson offers.
+// heard; a tile out of order bounces back (never "wrong") and the next is placed, the line again at SLOW. How it was
+// caught goes on the shelf (shelf.ts). Also which lines a lesson offers.
 import { fnv1a } from '#lib/random.ts';
 import type { CatchLine } from './types.ts';
 

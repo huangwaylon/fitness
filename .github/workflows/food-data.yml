@@ -5,9 +5,9 @@ name: Food data checks
 on:
   push:
     branches: [main]
-    paths: ['food-data/**', '.github/scripts/kalori-*', '.github/workflows/food-data.yml']
+    paths: &paths ['food-data/**', '.github/scripts/kalori-*', '.github/workflows/food-data.yml']
   pull_request:
-    paths: ['food-data/**', '.github/scripts/kalori-*', '.github/workflows/food-data.yml']
+    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -16,6 +16,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # (a hung job no longer holds a runner for GitHub's 6 h default)
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

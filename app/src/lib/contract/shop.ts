@@ -4,8 +4,9 @@
 // - **The pocket** is derived: what a person caught, found or picked up of a kind (the sum of their day tallies,
 //   contract/tally.ts: one row per person and day, its counts only ever growing) less what they sold of it (`sell`).
 //   No write per catch. What it holds: contract/pocket.ts.
-// - **かいがら** are derived too: Σ the sells' values − Σ the buys' and the starts' prices − what a sold catch given back
-//   owes (owedOf) + 英語すごろく's rewards (`sg_reward`), per person (the guest's its own).
+// - **かいがら**: Σ the sells' values − Σ the buys' and the starts' prices − what a sold catch given back owes (owedOf)
+//   + 英語すごろく's rewards (`sg_reward`), per person (the guest's its own): the phones derive them (shopLedger), the
+//   record keeps them stored (contract/ledger.ts, relay/src/storeShop.ts ledgerStep).
 // - **The stock** (contract/stock.ts): 24 pieces a Tokyo day, never one the island had by the day's start; a buy names
 //   the day whose stock it was bought from.
 //
@@ -13,17 +14,17 @@
 // `v` what they fetched (n × the species' price when sold: kept, so a later price list never rewrites the past). A `buy`
 // is `{item, price, d}`: `item` a room's piece (`f…`), `price` its price, `d` the stock's day. The record checks the
 // price and the stock's day (contract/shopCheck.ts, the relay's only; never which pieces the stock holds) and the cover
-// (relay/src/store.ts, `shopRefusal` over `shopLedger`) when it keeps one; the phones fold the same rows by the same
+// (relay/src/storeShop.ts: ledgerStep's refusal over the stored ledger) when it keeps one; the phones fold the same rows by the same
 // rules (model/shop.ts), a kept row as kept and a queued one as the record would judge it.
 //
 // An `sg_reward` is `{g, v, to, d}`: 英語すごろく's かいがら for a game (docs/sugoroku.md), `g` the game's id, `v` per
 // recipient (1–SG_REWARD_MAX), `to` who gets them (anyone of A, B, G, each once), `d` the game's Tokyo day (not after
 // the record's, at most TALLY_PAST_DAYS before it: record.ts). Anyone may send one; it fans out: it is a row of each
-// recipient's ledger, never the sender's as such (rowConcerns). Per recipient, a game pays once (its `g`); no daily cap (the user, 2026-11-18). Its
+// recipient's ledger, never the sender's as such (rowConcerns). Per recipient, a game pays once (its `g`); no daily cap (the user's call). Its
 // かいがら are a sell's (never ベル).
 //
 // A `shop_adjust` is `{v, note}`: the admin's correction of one person's かいがら (relay/scripts/record.ts adjust; the
-// user's call, e.g. 2026-11-18's), `v` a whole number of かいがら, ±ADJUST_MAX and never 0, `note` why (1–80 chars).
+// user's call), `v` a whole number of かいがら, ±ADJUST_MAX and never 0, `note` why (1–80 chars).
 // Never a phone's: the record refuses it from any key (record.ts validEventData), so it only ever comes kept. It adds
 // `v` to its person's かいがら, nothing else; deleting it (`unadjust`) undoes it. Shared by the record and the model; pure.
 import { isLocalDate, isWho, keysAre } from './api.ts';
@@ -205,7 +206,7 @@ function owedOf(l: Ledger, species: string, caught: ReadonlyMap<string, number>,
  * counts) never takes back a sale's かいがら or a bought piece; only a piece twice is ignored. A queued row counts only
  * when the ledger covers it (the record would refuse it), so a phone's view never shows a negative wallet. `back`:
  * the person's given-back counts (`caught` is already less them): a sold catch given back costs its かいがら (owedOf),
- * so a sale of a catch that was never theirs buys nothing (2026-11-05: it left the pocket at −n and the かいがら
+ * so a sale of a catch that was never theirs buys nothing (else the pocket at −n and the かいがら
  * spendable). The ledger's `shells` are less what is owed, and may go below 0 when the かいがら were spent already.
  * The record folds by this (relay/src/store.ts), so the phones and the record agree.
  */
@@ -215,8 +216,7 @@ export function shopLedger(caught: ReadonlyMap<string, number>, rows: Iterable<S
   return l;
 }
 
-/** One row into the ledger, as shopLedger folds it (the record's running ledger takes its new rows by this). @public
- *  (relay/src/store.ts) */
+/** One row into the ledger, as shopLedger folds it. @public (tests) */
 export function shopStep(l: Ledger, caught: ReadonlyMap<string, number>, back: ReadonlyMap<string, number>, row: ShopRow): void {
   if (row.type === 'reward') {
     // (kept or queued alike: a game pays a ledger once, whatever else it holds)
@@ -250,8 +250,8 @@ export function shopStep(l: Ledger, caught: ReadonlyMap<string, number>, back: R
 }
 
 /** The debt of `species` as the tallies say now (after a sell, or a tally or give-back of it): `shells` moved by its
- *  change. @public (relay/src/store.ts) */
-export function reowe(l: Ledger, species: string, caught: ReadonlyMap<string, number>, back: ReadonlyMap<string, number>): void {
+ *  change. */
+function reowe(l: Ledger, species: string, caught: ReadonlyMap<string, number>, back: ReadonlyMap<string, number>): void {
   const was = l.owed.get(species) ?? 0, now = owedOf(l, species, caught, back);
   if (now === was) return;
   if (now) l.owed.set(species, now);

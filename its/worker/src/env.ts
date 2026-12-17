@@ -31,7 +31,7 @@ export interface Env {
   VAPID_PUBLIC?: string;
   /** Its private scalar (base64url, 32 bytes; a secret: scripts/vapid-keys.ts). Unset: push is off. */
   VAPID_PRIVATE?: string;
-  /** The deployed commit (scripts/deploy.sh), shown by /health and the status. */
+  /** The deployed commit (relay/scripts/deploy.sh), shown by /health and the status. */
   COMMIT?: string;
 }
 

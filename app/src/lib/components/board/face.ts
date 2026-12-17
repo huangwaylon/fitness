@@ -5,6 +5,11 @@
 import type { Post } from '#lib/contract/board.ts';
 import type { Who } from '#lib/types.ts';
 import { fnv1a as hash } from '#lib/random.ts';
+import { md } from '#lib/i18n/format.ts';
+import { localDateAt } from '#lib/time/dates.ts';
+
+/** A post's date as its note shows it: NH's month/day (Tokyo's). */
+export const postDate = (ms: number): string => md(localDateAt(ms));
 
 /** The canvas (px): the face's 13.6 × 10 model units. */
 export const FACE_W = 1360;
@@ -92,6 +97,19 @@ interface FaceOpts {
   redraw(): void;
 }
 
+/** The cork, painted once (2600 speckles) and copied onto the face at each draw (a keystroke's). */
+let corkCanvas: HTMLCanvasElement | null = null;
+function corkOn(c: CanvasRenderingContext2D) {
+  if (!corkCanvas) {
+    const k = document.createElement('canvas'), kc = k.getContext('2d');
+    if (!kc) return cork(c);
+    k.width = FACE_W;
+    k.height = FACE_H;
+    cork(kc);
+    corkCanvas = k;
+  }
+  c.drawImage(corkCanvas, 0, 0);
+}
 /** The cork (seeded speckles: the same every time). */
 function cork(c: CanvasRenderingContext2D) {
   const g = c.createLinearGradient(0, 0, 0, FACE_H);
@@ -223,9 +241,13 @@ function note(c: CanvasRenderingContext2D, i: number, p: Post, o: FaceOpts) {
 export function drawFace(canvas: HTMLCanvasElement, o: FaceOpts): void {
   const c = canvas.getContext('2d');
   if (!c) return;
-  canvas.width = FACE_W;
-  canvas.height = FACE_H;
-  cork(c);
+  // (sized once: setting the size again clears and may reallocate its 5.4 MB; the opaque cork covers what was there)
+  if (canvas.width !== FACE_W || canvas.height !== FACE_H) {
+    canvas.width = FACE_W;
+    canvas.height = FACE_H;
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  corkOn(c);
   if (!o.posts.length) {
     c.fillStyle = 'rgba(255, 253, 242, .9)';
     round(c, FACE_W / 2 - 360, FACE_H / 2 - 110, 720, 220, 14);
@@ -241,8 +263,11 @@ export function drawFace(canvas: HTMLCanvasElement, o: FaceOpts): void {
   o.posts.slice(0, PER_PAGE).forEach((p, i) => note(c, i, p, o));
 }
 
-/** Make sure the font is in before drawing (the page's own glyphs; a user's kanji outside the subset fall back). */
-export function fontReady(text: string): Promise<unknown> {
-  if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
-  return Promise.all([document.fonts.load(`500 40px "Zen Maru Gothic"`, text || 'あ'), document.fonts.load(`700 40px "Zen Maru Gothic"`, text || 'あ')]).catch(() => {});
+/** The font's glyphs for `text` loading (the page's own; a user's kanji outside the subset fall back): a promise to
+ *  draw again once they're in, or null when they already are (one draw, not two, a keystroke). */
+export function fontReady(text: string): Promise<unknown> | null {
+  if (typeof document === 'undefined' || !document.fonts) return null;
+  const t = text || 'あ', faces = [`500 40px "Zen Maru Gothic"`, `700 40px "Zen Maru Gothic"`];
+  if (faces.every((f) => document.fonts.check(f, t))) return null;
+  return Promise.all(faces.map((f) => document.fonts.load(f, t))).catch(() => {});
 }

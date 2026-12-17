@@ -1,13 +1,15 @@
 // What the museum is built with (types.ts Kit): its textures (texCopies.ts), its models (models.json: each its own GLB or
-// a pack's member) kept across visits, the island's models (the catches, the garden's plants), its Lambert materials,
+// a pack's member) kept through a visit, the island's models (the catches, the garden's plants), its Lambert materials,
 // a prop placed by its bounds, the cards' soft gradient. What this visit made is the engine's to dispose
-// (`disposables`); the models' GPU copies let go of with `release`.
+// (`disposables`); the models' GPU copies let go of with `release`, and the models themselves (rooms/roomCaches.ts: the
+// museum is entered a few times a month, its ~200 MB of decoded models not worth keeping after it).
 import { Color, Group, MeshLambertMaterial, TextureLoader, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { glbLoader } from '../world3d/gltf.ts';
 import { nhLambert } from '../world3d/blank.ts';
 import { softDisc } from '../world3d/cards.ts';
 import { modelCache } from '../world3d/modelCache.ts';
+import { roomCache } from '../rooms/roomCaches.ts';
 import { modelBounds } from '../world3d/models3d.ts';
 import M from './models.json' with { type: 'json' };
 import { decal } from './geometry.ts';
@@ -16,8 +18,8 @@ import { cardsMesh } from './bake.ts';
 import { textureCopies } from './texCopies.ts';
 import type { Ctx, Kit } from './types.ts';
 
-/** The museum's models as loaded, kept across visits (world3d/modelCache.ts: each visit fetched, decoded and converted
- *  them all again), the MUSEUM_KEEP last used: by `i:` + its URL an island model (the catches among them: drawn from
+/** The museum's models as loaded, kept through a visit (world3d/modelCache.ts) and let go of as it ends (`release`), the
+ *  MUSEUM_KEEP last used meanwhile: by `i:` + its URL an island model (the catches among them: drawn from
  *  their KTX2s, as on the island, ktx2.ts), `m:` + its URL the museum's own (their WebPs). NH's soft look, the
  *  island's: Lambert, a little lit by its own colour (no metal, no specular). */
 const MUSEUM_KEEP = 64;
@@ -25,7 +27,7 @@ const MUSEUM_KEEP = 64;
 const liftOf = (key: string) => (/\/fossil/.test(key) ? LIFT.fossil : /\/art-paintings/.test(key) ? LIFT.painting : /\/art-statues/.test(key) ? LIFT.statue : 0);
 /** The fossil bases' tint over NH's walnut (linear, past white: a light warm oak). */
 const BASE_OAK = [5.2, 4.6, 4.0] as const, BONE = [2.8, 2.5, 2.1] as const;
-const museumModels = modelCache(MUSEUM_KEEP, (key) => glbLoader({ ktx2: key.startsWith('i:'), plain: true }).loadAsync(key.slice(2)).then((g) => {
+const museumModels = roomCache('museum', modelCache(MUSEUM_KEEP, (key) => glbLoader({ ktx2: key.startsWith('i:'), plain: true }).loadAsync(key.slice(2)).then((g) => {
   const lift = key.startsWith('m:') ? liftOf(key) : 0;
   g.scene.traverse((n) => {
     const m = n as Mesh;
@@ -40,7 +42,7 @@ const museumModels = modelCache(MUSEUM_KEEP, (key) => glbLoader({ ktx2: key.star
     m.material = l;
   });
   return g;
-}), 'museum: model');
+}), 'museum: model'));
 
 type LambertOpts = { color?: number; map?: Texture | null; transparent?: boolean; opacity?: number; layer?: number };
 
@@ -121,6 +123,6 @@ export function museumKit(c: Ctx, base: string, world: string) {
     },
     islandBounds: (name) => modelBounds(name)
   };
-  return { kit, tex, texCopy, lambert, load, prop, cardMap, pending: () => pending, release: () => models.release() };
+  return { kit, tex, texCopy, lambert, load, prop, cardMap, pending: () => pending, release: () => (models.release(), museumModels.drop(() => false)) };
 }
 export type MuseumKit = ReturnType<typeof museumKit>;

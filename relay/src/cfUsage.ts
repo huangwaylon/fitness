@@ -17,7 +17,10 @@ export const CF_ACCOUNT = '984dde81c150a207305c312cde950046';
 const GQL = 'https://api.cloudflare.com/client/v4/graphql';
 export const USAGE_TTL_MS = 10 * 60_000;
 export const FAIL_TTL_MS = 2 * 60_000;
+/** A read's wait: a page's (/jobs answers after it), and the log object's in the background, longer (Cloudflare
+ *  answers in 0.4-1.4 s, past 3 s in its slow hours; meanwhile the write guard counts on from its last reading). */
 const USAGE_TIMEOUT_MS = 3_000;
+export const USAGE_BG_TIMEOUT_MS = 10_000;
 /** The Durable Object namespaces by id (their REST list needs Workers read, which the token lacks); the rest `other`. */
 const NAMESPACES: Record<string, string> = {
   '1dd1879eca0f431ba7e426980e30d8c8': 'relay/IslandRoom',

@@ -1,16 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const show = vi.fn();
-vi.mock('./toast.svelte.ts', () => ({ toasts: { show } }));
-// (reload.ts's lazy without its reload: a failed import forgotten, as there)
+// (reload.ts's lazy without its reload: a failed import forgotten, as there; chunkFailed's banner, never a reload)
 vi.mock('./reload.ts', () => ({
-  reloadOnRepeat: async () => false,
+  chunkFailed: async (_n: number, retry: () => void) => (show('offline', 6000, { action: { run: retry } }), false),
   lazy: <T>(load: () => Promise<T>) => {
     let p: Promise<T> | null = null;
     return () => (p ??= load().catch((e: unknown) => ((p = null), Promise.reject(e))));
   }
 }));
-const { lazySheet } = await import('./lazySheet.svelte.ts');
+const { anyLazySheetOpen, closeSheets, lazySheet } = await import('./lazySheet.svelte.ts');
 
 const Sheet = (() => {}) as unknown as import('svelte').Component<{ open: boolean }, object, 'open'>;
 const phone = (onLine: boolean, controller: object | null = null) => vi.stubGlobal('navigator', { onLine, serviceWorker: { controller } });
@@ -69,5 +68,29 @@ describe('lazySheet', () => {
     s.show();
     await settle();
     expect([first?.arg, s.ask?.arg, s.ask !== first, s.open]).toEqual(['lake-22', 'lake-22', true, true]);
+  });
+
+  it('take(): the ask once, then none (a sheet that reads it on each mount never reopens on a stale one)', async () => {
+    const s = lazySheet<string>(async () => ({ default: Sheet }));
+    phone(true);
+    expect(s.take()).toBeNull();
+    s.show('game');
+    await settle();
+    expect(s.take()?.arg).toBe('game');
+    expect([s.take(), s.ask]).toEqual([null, null]);
+    s.show();
+    expect(s.take()).toBeNull();
+  });
+
+  it('anyLazySheetOpen: any of them open; closeSheets closes them all', async () => {
+    const a = lazySheet(async () => ({ default: Sheet })), b = lazySheet(async () => ({ default: Sheet }));
+    closeSheets();
+    expect(anyLazySheetOpen()).toBe(false);
+    phone(true);
+    b.show();
+    await settle();
+    expect([a.open, b.open, anyLazySheetOpen()]).toEqual([false, true, true]);
+    closeSheets();
+    expect([b.open, anyLazySheetOpen()]).toEqual([false, false]);
   });
 });

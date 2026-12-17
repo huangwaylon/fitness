@@ -27,6 +27,8 @@
 
   /** 終日 and オフ: an icon only; 時間指定: its hours stacked; ふだん: the dashed fill only. */
   const ICON = { any: 'bell', off: 'bell-off' } as const;
+  /** A day at another gym in the month shown, if any (the pin in the legend). */
+  const awayIn = $derived(cells.flat().find((c) => c.gym)?.gym ?? null);
 
   // a long press (select mode): held 500 ms without moving far; its click is then swallowed (a new press forgets a
   // swallow whose click never came)
@@ -64,10 +66,11 @@
   {#snippet day(c, tabindex)}
     <button type="button" class="cell {c.fill}" class:today={c.today} class:picked={selecting && selected.has(c.date)} class:flash={flash.has(c.date)}
       {tabindex} aria-label={c.label} aria-pressed={selecting ? selected.has(c.date) : undefined} aria-haspopup={selecting ? undefined : 'dialog'}
-      data-gym-day={c.date} data-fill={c.fill} data-sfx="tick"
+      data-gym-day={c.date} data-fill={c.fill} data-gym={c.gym ?? undefined} data-sfx="tick"
       onpointerdown={(e) => down(e, c.date)} onpointermove={moved} onpointerup={up} onpointercancel={up} onpointerleave={up}
       oncontextmenu={(e) => e.preventDefault()} onclick={() => click(c.date)}>
       <span class="top"><span class="d">{c.d}</span><span class="marks">
+        {#if c.gym}<span class="pin" data-gym-pin aria-hidden="true"><Icon name="pin" size={10} stroke={2.4} /></span>{/if}
         {#if c.from}<span class="hg" data-gym-from><Icon name="hourglass" size={10} stroke={2.4} /></span>{/if}
         {#if c.announced}<span class="an" data-gym-announced={c.announced}>{c.announced}</span>{/if}
       </span></span>
@@ -78,12 +81,15 @@
   {#snippet legend()}
     <span><i class="sw none"></i>{t('gym.legend.none')}</span><span><i class="sw any"></i>{t('gym.legend.any')}</span><span><i class="sw range"></i>{t('gym.legend.range')}</span><span><i class="sw usual"></i>{t('gym.legend.usual')}</span>
     <span><i class="sw off"></i>{t('gym.legend.off')}</span><span><i class="sw hg"><Icon name="hourglass" size={10} stroke={2.4} /></i>{t('gym.legend.from')}</span><span><i class="sw an"></i>{t('gym.legend.announced')}</span>
+    {#if awayIn}<span data-gym-legend-away><i class="sw pin"><Icon name="pin" size={10} stroke={2.4} /></i>{t('gym.legend.away')}</span>{/if}
   {/snippet}
 </MonthCalendar>
 
 <style>
   /* the cell (MonthCalendar's .cell): the date and marks (14), the content under them */
   .cell { padding: 3px 2px 4px; grid-template-rows: 14px 1fr; place-items: center; font-weight: 700; }
+  /* a 名古屋 day: the pin among the date's marks (いま空いている枠's 📍), the fill and icon still the rule */
+  .pin { display: grid; place-items: center; }
   .top { justify-self: stretch; display: flex; align-items: center; justify-content: space-between; padding: 0 1px 0 3px; min-width: 0; }
   .marks { display: flex; align-items: center; gap: 1px; }
   .ic { display: grid; place-items: center; }

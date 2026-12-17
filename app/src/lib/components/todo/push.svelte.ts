@@ -28,7 +28,7 @@ const statusOf = (x: unknown): PushStatus | null => {
 
 type Answer = PushAnswer & { status?: PushStatus };
 async function call(path: string, body: PushSubscribeInput | Partial<PushEndpointInput>): Promise<Answer> {
-  const r = await keyed(relayUrl(path), getKey(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, ANSWER_MS);
+  const r = await keyed(relayUrl(path), getKey(), { method: 'POST', json: body }, ANSWER_MS);
   const j: unknown = await r.res?.json().catch(() => null);
   if (!r.ok) return { ok: false, http: r.res?.status ?? null, err: isRec(j) && typeof j.error === 'string' ? j.error : r.why };
   const status = statusOf(j);

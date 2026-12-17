@@ -10,6 +10,7 @@
 // key within a build (three's own premise), so the set is kept per build: a deploy's first launch links as before and
 // keeps its own. Never needed: no IndexedDB, another build's, anything odd read back, a program that doesn't link
 // (dropped: three makes its own), and the launch goes as before.
+import { idbConn } from '#lib/idb.ts';
 import type { WebGLRenderer } from 'three';
 import { quiet } from '#lib/quiet.ts';
 
@@ -27,7 +28,7 @@ export interface Prog {
   destroy(): void;
 }
 /** The parameters three's WebGLProgram reads for a raw shader. */
-export interface RawParams {
+interface RawParams {
   isRawShaderMaterial: true;
   glslVersion: string | null;
   shaderType: string;
@@ -45,31 +46,12 @@ const PROGS_BUILD = import.meta.env.DEV ? '' : typeof __APP_BUILD__ === 'string'
 export const PROGS_MAX = 48;
 
 let idb: IDBFactory | null = typeof indexedDB !== 'undefined' ? indexedDB : null;
-let db: Promise<IDBDatabase | null> | null = null;
+const conn = idbConn(DB_NAME, 1, (d) => void d.createObjectStore(STORE), () => idb);
 
 /** Tests: swap IndexedDB (`fake-indexeddb`). */
 export function configureProgCache(o: { indexedDB: IDBFactory | null }): void {
   idb = o.indexedDB;
-  db = null;
-}
-
-function open(): Promise<IDBDatabase | null> {
-  db ??= new Promise<IDBDatabase | null>((ok) => {
-    if (!idb) return ok(null);
-    try {
-      const r = idb.open(DB_NAME, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-      r.onsuccess = () => {
-        const d = r.result;
-        d.onversionchange = () => (d.close(), (db = null));
-        ok(d);
-      };
-      r.onerror = r.onblocked = () => ok(null);
-    } catch {
-      ok(null);
-    }
-  });
-  return db;
+  conn.reset();
 }
 
 const isRec = (r: unknown): r is ProgRec => {
@@ -81,10 +63,10 @@ const isRec = (r: unknown): r is ProgRec => {
 export async function readProgs(build = PROGS_BUILD): Promise<ProgRec[] | null> {
   if (!build) return null;
   try {
-    const d = await quiet(open(), 'progs.idb', null);
-    if (!d) return null;
+    const t = await quiet(conn.tx(STORE, 'readonly'), 'progs.idb', null);
+    if (!t) return null;
     const rec = await new Promise<unknown>((ok) => {
-      const r = d.transaction(STORE, 'readonly').objectStore(STORE).get(REC);
+      const r = t.objectStore(STORE).get(REC);
       r.onsuccess = () => ok(r.result);
       r.onerror = () => ok(null);
     });
@@ -98,11 +80,10 @@ export async function readProgs(build = PROGS_BUILD): Promise<ProgRec[] | null> 
 /** Keep `progs` as `build`'s set (the one record: the last launch's). Never rejects. */
 export async function writeProgs(progs: readonly ProgRec[], build = PROGS_BUILD): Promise<void> {
   if (!build || !progs.length) return;
-  const d = await quiet(open(), 'progs.idb', null);
-  if (!d) return;
+  const t = await quiet(conn.tx(STORE, 'readwrite'), 'progs.idb', null);
+  if (!t) return;
   await new Promise<void>((ok) => {
     try {
-      const t = d.transaction(STORE, 'readwrite');
       t.objectStore(STORE).put({ build, progs: progs.slice(0, PROGS_MAX) }, REC);
       t.oncomplete = t.onerror = t.onabort = () => ok();
     } catch {

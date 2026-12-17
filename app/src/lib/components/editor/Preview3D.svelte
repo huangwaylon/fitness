@@ -18,7 +18,7 @@
   import { lookOf, type Look } from '../world3d/groundLook.ts';
   import { theme } from '#lib/ui-state/theme.svelte.ts';
   import { testHooks } from '#lib/ui-state/testMode.ts';
-  import type { EditStage } from '../layoutEdit/IslandEdit.svelte';
+  import type { EditStage } from './IslandEdit.svelte';
   import type { Object3D } from 'three';
   import { clamp } from '#lib/math.ts';
   import { staticUrl } from '#lib/staticUrl.ts';
@@ -28,7 +28,7 @@
     layout: Layout;
     mode?: 'orbit' | 'phone';
     camZ?: number;
-    /** The phone view's stage for the island's もようがえ (layoutEdit/IslandEdit.svelte). */
+    /** The phone view's stage for the island's もようがえ (IslandEdit.svelte). */
     stage?: EditStage;
   } = $props();
   const lookNow = $derived<Look>(lookOf(theme.season, theme.foliage));
@@ -42,7 +42,7 @@
     let gone = false, stop = () => {};
     const camZ0 = camZ;
     void Promise.all([import('../world3d/threePreview.ts'), import('three/examples/jsm/controls/OrbitControls.js'), import('../world3d/terrain.ts'), import('../world3d/objects.ts'), import('../world3d/things.ts'), import('../world3d/bend.ts'), import('../world3d/water.ts'), import('../world3d/home.ts'), import('../world3d/built.ts'), import('../world3d/release.ts'), import('../world3d/drawCheck.ts'), import('../island/kkSlider.ts'), import('#lib/world/devHooks.ts'), import('#lib/time/clock.ts'), import('#lib/layout/model.ts'), import('../rooms/gesture.ts'), import('./previewCam.ts'), import('../world3d/stage.ts'), import('../world3d/islandCam.ts'), import('../world3d/shadowBox.ts'), import('../world3d/garden.ts')]).then(
-      ([T, { OrbitControls }, { buildGround }, { placeObjects }, { createThings }, { bendU, bendTree, bendPoint, unbendRay }, { waterU, waterFog }, { homeTod }, { createBuilt, builtObject }, { resourcesOf }, { previewDay }, KK, { hookOneOf, islandSeed }, { dayKey, jst, now }, { extentOf }, { gestures }, C, { createStage, DPR_MOVING }, I, { shadowBox, sunOn }, { gardenReady, loadGarden, wantsGarden }]) => {
+      ([T, { OrbitControls }, { buildGround }, { placeObjects }, { createThings }, { bendU, bendTree, bendPoint, unbendRay }, { waterU, waterFog }, { homeTod }, { createBuilt, builtObject }, { resourcesOf }, { previewDay }, KK, { hookOneOf, islandSeed }, { dayKey, jst, now }, { extentOf }, { gestures }, C, { createStage, DPR_MOVING, watchContext }, I, { shadowBox, sunOn }, { gardenReady, loadGarden, wantsGarden }]) => {
         if (gone || !canvas) return;
         /** The canvas's size (the stage's, from its ResizeObserver: no layout read a call), and whether the scene's up. */
         let cw = 300, ch = 150, ready = false;
@@ -97,6 +97,8 @@
           if (shadows) shade = true;
           if (!gone) st.kick();
         };
+        // (a lost context, macOS WebKit's or a backgrounded tab's, drawn again once it's back: the island's and the rooms' way)
+        const offLost = watchContext(canvas, 'other', () => kick());
 
         let cur = layout;
         // the island's look today (the theme's season), its pieces at this hour
@@ -147,7 +149,7 @@
           // (a home lit as the island's by day)
           if (id.startsWith('home:')) homeTod(g, 0, 0.32);
         });
-        built.sync(cur, ground.heightAt, (w) => rooms[w].size);
+        built.sync(cur, ground.heightAt, (w) => rooms[w].size, lk === 'winter');
 
         // ---- K.K. on his stool: the island's villagers' code (slot `kk`), loaded once there's a stool ----
         type Vil = import('../world3d/villagers.ts').Villagers3;
@@ -359,7 +361,7 @@
             if (d.chunks.length) ground.rebuild(l, d.chunks);
             else if (d.objects.add.length || d.objects.move.length || d.objects.remove.length) ground.rebuild(l, []);
             place();
-            built.sync(l, ground.heightAt, (w) => rooms[w].size);
+            built.sync(l, ground.heightAt, (w) => rooms[w].size, lk === 'winter');
             placeKK(l);
             if (m === 'phone') aim();
             kick();
@@ -369,6 +371,7 @@
             lk = l;
             ground.look(l);
             place();
+            built.sync(cur, ground.heightAt, (w) => rooms[w].size, lk === 'winter');
             kick();
           },
           mode(mm) {
@@ -446,6 +449,7 @@
           // page's canvas is gone first, so the listener and with it the controls, the canvas and its context stayed)
           document.removeEventListener('keydown', (controls as unknown as { _interceptControlDown: EventListener })._interceptControlDown, { capture: true });
           controls.dispose();
+          offLost();
           built.stop();
           if (window.__preview3d === hook) delete window.__preview3d;
           vil?.dispose();

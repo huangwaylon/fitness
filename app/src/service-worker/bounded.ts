@@ -1,4 +1,4 @@
-// A cache bounded by bytes (the room's, caches.ts roomEvict; the art's, the photos', the
+// A cache bounded by bytes (the room's, evict.ts roomEvict; the art's, the photos', the
 // tiles', ごはん's pictures'): its index (each file's bytes and last use) in memory while the worker runs, written to the
 // cache itself a moment after a change (one write for a burst of files), with the files it lets go deleted then. Read
 // back the first time the cache is asked for, and matched to the cache's files: one put as the worker was stopped, or a
@@ -6,13 +6,13 @@
 // lost write costs only some files' last use, never a file kept past the bound for good.
 // A use resolves once it is marked in memory, not at the write: a fetch event waiting on the write held the worker
 // busy for TIDY_MS after its last fetch, and a deploy's new worker activates only once the old one is idle (its
-// skipWaiting waits for the events in flight): a launch's reload came ~2 s late, under the player (launch 2026-11-14).
-import type { RoomIndex } from './caches.ts';
+// skipWaiting waits for the events in flight): a launch's reload came ~2 s late, under the player.
+import type { RoomIndex } from './evict.ts';
 import type { FileStore } from './blobCache.ts';
 
 /** The index written and the bound applied this long after the first use of a burst (ms). */
 export const TIDY_MS = 2000;
-/** At most this many files let go a write, the rest at the next ones: a lowered bound (the room's count, 2026-11-21:
+/** At most this many files let go a write, the rest at the next ones: a lowered bound (the room's count:
  *  ~600 files a phone) never puts hundreds of deletes in one launch's way, its cache reads queued behind them. */
 export const EVICT_MAX = 150;
 
@@ -21,8 +21,8 @@ const sizeOf = async (res: Response): Promise<number> => (await res.blob()).size
 export interface Bounded {
   /** A file used (and its bytes, when it was just stored): resolves once marked; the write follows on its own. */
   (url: string, bytes?: number): Promise<void>;
-  /** The pending write, if any (tests). */
-  pending(): Promise<void> | null;
+  /** Settles once every write scheduled or running has finished (a running one included: the worker's `flushed`). */
+  pending(): Promise<void>;
 }
 
 /** `hold`: no file let go before it settles (the launch's end, the island whole: index.ts launchEnd), the index still
@@ -54,8 +54,15 @@ export function boundedCache(open: () => Promise<FileStore>, indexUrl: string, e
       throw e;
     }));
   let tidy: Promise<void> | null = null;
+  /** Every write not finished yet: `tidy` alone forgets one the moment it starts running. */
+  const inflight = new Set<Promise<void>>();
+  const track = (p: Promise<void>): Promise<void> => {
+    inflight.add(p);
+    void p.finally(() => inflight.delete(p));
+    return p;
+  };
   const write = (cache: FileStore, idx: RoomIndex) =>
-    (tidy ??= new Promise((r) => setTimeout(r, tidyMs)).then(async () => {
+    (tidy ??= track(new Promise((r) => setTimeout(r, tidyMs)).then(async () => {
       tidy = null;
       if (free) {
         for (const u of evict(idx, now()).slice(0, EVICT_MAX)) {
@@ -71,13 +78,15 @@ export function boundedCache(open: () => Promise<FileStore>, indexUrl: string, e
       await cache.put(indexUrl, new Response(JSON.stringify(idx), { headers: { 'content-type': 'application/json' } }));
     }).catch(() => {
       tidy = null; // (kept on the next use's write; a lost one is counted again at the next read: above)
-    }));
+    })));
   const used = (async (url: string, bytes?: number) => {
     const cache = await open();
     const idx = await indexOf(cache);
     idx[url] = [bytes ?? idx[url]?.[0] ?? 0, now()];
     void write(cache, idx);
   }) as Bounded;
-  used.pending = () => tidy;
+  used.pending = async () => {
+    while (inflight.size) await Promise.all([...inflight]);
+  };
   return used;
 }

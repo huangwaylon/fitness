@@ -13,17 +13,21 @@ Usage (from the repo root): python3 -I food-data/scripts/kalori_status.py <comma
   final   --prev P --out S (the run's flags) --result published|held|failed|running|cancelled [--reasons a,b]
           [--diff F] [--coverage F] [--gates F] [--fetch-py F --kalori F] [--merge-sha S] [--merge-pr U]
           [--deploy D] [--alert-text T] [--pr-url U]
+          --from-env [--exit-dir D]: the result, reasons, alert text, shards done and the merge from kalori-scrape.yml's
+          status job (its env: the jobs' results and outputs, outcome(); D: the shards' exit-N files), --diff /
+          --coverage / --gates each taken only when its digest is its job's (DIFF_SHA, COV_SHA, GATES_SHA)
   deploy  --prev P --out S --sha S --deploy ok|failed|reverted [--reason R --alert-text T --run-url U]
           [--fetch-py F --kalori F]   a dispatched deploy's outcome (.github/scripts/kalori-deploy.sh)
   decide  --runs runs.json (--sha S --since T | --prev P) [--limit-min N] [--reran ID] [--also S,S]   the deploy's
-          next step from the dispatched runs (the REST API's workflow_runs) -> {action: none|wait|ok|revert|rerun|failed}
+          next step from main's dispatched and pushed runs (the REST API's workflow_runs) -> {action: none|wait|ok|revert|
+          rerun|failed}
   watch   --runs runs.json [--prev P]   late / stuck from kalori-scrape's runs (gh run list's JSON) -> {reasons, text};
           with --prev also a `running` status 8 h old with no run (stuck)
   late|alert --prev P --out S --reasons a,b --alert-text T --run-url U   an alert (kalori-watch.yml, a job failing)
   undo    --prev P --out S --tag T [--fetch-py F --kalori F]   a merge reverted by hand: not accepted
 Every write takes --now ms (the tests) and --repo owner/name (the release URL).
 """
-import argparse, json, os, re, statistics, sys, time
+import argparse, hashlib, json, os, re, statistics, sys, time
 from datetime import datetime, timedelta, timezone
 
 SHARDS = 20
@@ -354,6 +358,105 @@ def final(prev, a, now):
     return s
 
 
+def outcome(env, exits):
+    """kalori-scrape.yml's run, from its status job's env (the jobs' results and outputs) and the shards' exit codes
+    ({shard: '0'...}): {result, reasons, text, shardsDone, deploy}. A reason's text names its shards or exit code."""
+    e = lambda k: env.get(k) or ''
+    codes, why = [], []
+
+    def add(code, text):
+        codes.append(code)
+        why.append(text)
+
+    def shards(code):
+        return ','.join(str(n) for n in sorted(exits) if exits[n] == code)
+
+    if e('CANARY') == 'failure':
+        if e('CANARY_CODE') == '4':
+            add('drift', 'canary: layout drift (exit 4)')
+        else:
+            add('crash', 'canary failed (exit %s)' % (e('CANARY_CODE') or '?'))
+    if e('SETUP') == 'failure':
+        add('crash', 'setup failed (the wip tag, the seed release or the sitemap)')
+    for code, reason, text in (('4', 'drift', 'layout drift (exit 4)'), ('5', 'nonut', 'the no-nutrition cap (exit 5)'),
+                               ('1', 'crash', 'a crash (exit 1)')):
+        if shards(code):
+            add(reason, '%s in shards %s' % (text, shards(code)))
+    if e('EXHAUSTED'):
+        add('limits', "shards %s still at the site's limits or lost after %s rounds" % (e('EXHAUSTED'), e('ATTEMPT') or '1'))
+    elif e('RETRY') == 'failure':
+        add('crash', 'the retry could not re-dispatch')
+    # incomplete with no next round coming (shards out of budget, or failed for good)
+    if e('REPORT') != 'skipped' and e('COMPLETE') != '1' and not e('RETRIED'):
+        add('incomplete', 'coverage incomplete, no round left')
+    if e('DIFF') == '6':
+        add('diff_gate', 'the diff gate (exit 6): not published')
+    elif e('DIFF') not in ('', '0'):
+        add('crash', 'the diff failed (exit %s)' % e('DIFF'))
+    if e('REPORT') == 'failure' and e('COMPLETE') == '1' and e('DIFF') == '0' and not e('TAG'):
+        add('publish', 'publishing failed')
+    if e('BUILD') == 'failure':
+        add('update', "the update failed (update-build: kalori.json or its tests' run)")
+    if e('MERGE') == 'failure' or e('VERDICT') == 'error':
+        add('update', "the update failed (update-merge's checks or the push)")
+    held = [r for r in e('MERGE_REASONS').split(',') if r]
+    if e('VERDICT') == 'held':
+        codes.extend(held)
+        why.append("held: %s (the run's summary has the gates)" % ', '.join(held))
+    # merged past the bands: no reason (healthy), a note as the alert's text (final)
+    past = [r.replace('band_', '') for r in e('MERGE_PAST').split(',') if r]
+    if e('VERDICT') == 'merged' and past:
+        why.append("merged past the bands (%s): the run's summary has the gates" % ', '.join(past))
+    reasons = list(dict.fromkeys(codes))
+    text = '; '.join(why)
+    if e('CANCELLED') == 'true':
+        result, reasons, text = 'cancelled', [], ''
+    elif e('VERDICT') in ('merged', 'nochange'):
+        result = 'published'
+    elif e('VERDICT') == 'held' or e('DIFF') == '6':
+        result = 'held'
+    elif reasons:
+        result = 'failed'
+    elif e('RETRIED'):
+        result = 'running'
+    else:
+        result, reasons, text = 'failed', ['crash'], 'the run ended with nothing published and no other reason (its log)'
+    # shards done: all of them less this round's with no exit 0
+    left = 0 if e('TAG') else sum(1 for n in json.loads(e('SHARDS') or 'null') or range(SHARDS) if exits.get(n) != '0')
+    deploy = 'held' if e('VERDICT') == 'held' else 'pending' if e('MERGE_SHA') else ''
+    return {'result': result, 'reasons': reasons, 'text': text, 'shardsDone': SHARDS - left, 'deploy': deploy}
+
+
+def exits_in(folder):
+    """The shards' exit-N files (each a code) -> {N: code}."""
+    out = {}
+    for name in os.listdir(folder) if folder and os.path.isdir(folder) else ():
+        m = re.fullmatch(r'exit-(\d+)', name)
+        if m:
+            with open(os.path.join(folder, name), encoding='utf-8') as fh:
+                out[int(m.group(1))] = fh.read().strip()
+    return out
+
+
+def from_env(a, env):
+    """final's flags from the status job's env (outcome()); an artifact left out unless its digest is its job's."""
+    o = outcome(env, exits_in(a.exit_dir))
+    if o['text']:
+        print('::warning::' + o['text'])
+    a.result, a.reasons, a.alert_text, a.deploy = o['result'], ','.join(o['reasons']), o['text'], o['deploy']
+    a.shards_done, a.round = str(o['shardsDone']), env.get('ATTEMPT') or '1'
+    a.tag, a.merge_sha, a.merge_pr = env.get('TAG') or '', env.get('MERGE_SHA') or '', env.get('MERGE_PR') or ''
+    for k, digest in (('diff', 'DIFF_SHA'), ('coverage', 'COV_SHA'), ('gates', 'GATES_SHA')):
+        path, want = getattr(a, k), env.get(digest) or ''
+        if not path or not os.path.isfile(path):
+            setattr(a, k, '')
+            continue
+        with open(path, 'rb') as fh:
+            if not want or hashlib.sha256(fh.read()).hexdigest() != want:
+                print("::warning::%s is not its job's (digest): left out" % path)
+                setattr(a, k, '')
+
+
 def deploy(prev, a, now):
     s = carry(prev, now)
     m = s['merge'] if isinstance(s['merge'], dict) else {}
@@ -411,45 +514,66 @@ def watch(runs, now, prev=None, late_days=LATE_DAYS, stuck_days=STUCK_DAYS):
     return {'reasons': reasons, 'text': '; '.join(alert_text([r]) + ' (%s)' % w for r, w in zip(reasons, why))}
 
 
+# A deploy workflow's runs that count for a merge: dispatched (kalori-scrape.yml's) or pushed (a later push holding it,
+# which replaces a dispatched run in the workflow's concurrency group: the dispatched one ends cancelled, 2026-12-15)
+DEPLOY_EVENTS = ('workflow_dispatch', 'push')
+# A run that ended this way was replaced (the concurrency group, a skip), not failed: a later run holding the merge decides
+SUPERSEDED = ('cancelled', 'skipped')
+
+
 def matching(runs, path, heads, since):
-    """The workflow_dispatch runs of the workflow at `path` on one of `heads` created since `since` (ms)."""
+    """The runs of the workflow at `path`, dispatched or pushed, on one of `heads` created since `since` (ms)."""
     return [r for r in runs if isinstance(r, dict) and r.get('path') == path and r.get('head_sha') in heads
-            and r.get('event') == 'workflow_dispatch' and (ms(r.get('created_at')) or 0) >= since - SKEW_MS]
+            and r.get('event') in DEPLOY_EVENTS and (ms(r.get('created_at')) or 0) >= since - SKEW_MS]
 
 
-def dispatched(runs, path, heads, since):
-    """The newest of them, else None."""
-    return max(matching(runs, path, heads, since), key=lambda r: ms(r['created_at']), default=None)
+def deciding(runs, path, heads, since):
+    """Which of them decides, and how, newest first: a green one (the merge is out, whatever ended after it) -> 'green';
+    else an unfinished one -> 'live'; else one that failed -> 'failed'; else only replaced ones (SUPERSEDED) ->
+    (None, 'superseded'): a later run holding the merge will decide; none at all -> (None, None)."""
+    rs = sorted(matching(runs, path, heads, since), key=lambda r: ms(r['created_at']) or 0, reverse=True)
+    done = lambda r: r.get('status') == 'completed'
+    for state, want in (('green', lambda r: done(r) and r.get('conclusion') == 'success'), ('live', lambda r: not done(r)),
+                        ('failed', lambda r: r.get('conclusion') not in SUPERSEDED)):
+        r = next((r for r in rs if want(r)), None)
+        if r:
+            return r, state
+    return None, ('superseded' if rs else None)
 
 
 def decide(runs, sha, since, now, limit_min=CHECK_MIN, reran=None, also=()):
     """The deploy's next step, in order: Food data checks failed -> revert, first cancelling Deploy UI's unfinished
-    runs of it (`cancel`; another end: failed); Deploy UI not green -> rerun its failed jobs once (`reran`: that run's
-    id, the re-run asked and not begun yet: wait), then failed; both green -> ok; a run not seen `limit_min` after
-    `since` -> failed; else wait. A run counts on sha or on `also` (later commits holding it: `gh workflow run --ref
-    main` dispatches main's tip)."""
+    runs of it (`cancel`; another end: failed); Deploy UI failed -> rerun its failed jobs once (`reran`: that run's
+    id, the re-run asked and not begun yet: wait), then failed; both green -> ok (the green Deploy UI run's URL); a run
+    not seen, or only replaced ones (cancelled by a later run's push, deciding), `limit_min` after `since` -> failed;
+    else wait. A run counts on sha or on `also` (later commits holding it: `gh workflow run --ref main` dispatches
+    main's tip, and a later push's own runs), dispatched or pushed (DEPLOY_EVENTS); a green one decides."""
     heads = {sha, *[h for h in also if h]}
-    got = {k: dispatched(runs, path, heads, since) for k, (path, _) in DEPLOY_WF.items()}
-    p, f = got['pages'], got['food']
-    done = lambda r: bool(r) and r.get('status') == 'completed'
+    got = {k: deciding(runs, path, heads, since) for k, (path, _) in DEPLOY_WF.items()}
+    (p, ps), (f, fs) = got['pages'], got['food']
     out = lambda action, why='', run=None: {'action': action, 'why': why, 'url': (run or {}).get('html_url'),
                                             'id': (run or {}).get('id'), 'sha': sha}
-    if done(f) and f.get('conclusion') != 'success':
+    if fs == 'failed':
         if f.get('conclusion') in ('failure', 'timed_out'):
             return dict(out('revert', 'Food data checks failed on the Kalori merge', f), cancel=sorted(
                 r['id'] for r in matching(runs, DEPLOY_WF['pages'][0], heads, since) if r.get('status') != 'completed'))
         return out('failed', 'Food data checks ended %s on the Kalori merge' % f.get('conclusion'), f)
-    if done(p) and p.get('conclusion') != 'success':
+    if ps == 'failed':
         if (p.get('run_attempt') or 1) <= 1:
             return out('wait', 'the re-run of Deploy UI starting', p) if reran and str(reran) == str(p.get('id')) else \
                 out('rerun', 'Deploy UI ended %s: its failed jobs re-run once' % p.get('conclusion'), p)
         return out('failed', 'the deploy of the Kalori merge failed twice', p)
-    if done(p) and done(f):
+    if ps == 'green' and fs == 'green':
         return out('ok', 'Deploy UI and Food data checks green', p)
-    missing = [DEPLOY_WF[k][1] for k, r in got.items() if not r]
-    if missing and now - since > limit_min * 60000:
-        return out('failed', 'dispatch not seen: no %s run on %s after %d min' % (' or '.join(missing), sha[:9], limit_min))
-    return out('wait', 'waiting for %s' % ', '.join(DEPLOY_WF[k][1] for k, r in got.items() if not done(r)))
+    if now - since > limit_min * 60000:
+        missing = [DEPLOY_WF[k][1] for k, (_, st) in got.items() if st is None]
+        replaced = [DEPLOY_WF[k][1] for k, (_, st) in got.items() if st == 'superseded']
+        if missing:
+            return out('failed', 'dispatch not seen: no %s run on %s after %d min' % (' or '.join(missing), sha[:9], limit_min))
+        if replaced:
+            return out('failed', '%s replaced (cancelled) on %s and no later run holding it green after %d min' % (
+                ' and '.join(replaced), sha[:9], limit_min))
+    return out('wait', 'waiting for %s' % ', '.join(DEPLOY_WF[k][1] for k, (_, st) in got.items() if st != 'green'))
 
 
 def decide_pending(prev, runs, now, limit_min=BACKSTOP_MIN, also=()):
@@ -534,7 +658,7 @@ def main(argv=None):
         p.add_argument('--prev')
         p.add_argument('--out', required=True)
         p.add_argument('--now', type=int)
-        p.add_argument('--repo', default=os.environ.get('GH_REPO', 'huangwaylon/fitness'))
+        p.add_argument('--repo', default=os.environ.get('GH_REPO', 'waymu/fitness'))
         p.add_argument('--run-url', default='')
         p.add_argument('--alert-text', default='')
         p.add_argument('--fetch-py')
@@ -546,8 +670,9 @@ def main(argv=None):
             p.add_argument('--started-at', default='')
             p.add_argument('--shards-done', default='0')
         if name == 'final':
-            p.add_argument('--result', required=True,
-                           choices=('published', 'held', 'failed', 'running', 'cancelled'))
+            p.add_argument('--result', choices=('published', 'held', 'failed', 'running', 'cancelled'))
+            p.add_argument('--from-env', action='store_true')
+            p.add_argument('--exit-dir', default='')
             p.add_argument('--reasons', default='')
             p.add_argument('--tag', default='')
             for f in ('--diff', '--coverage', '--gates', '--merge-sha', '--merge-pr', '--deploy', '--pr-url'):
@@ -585,6 +710,11 @@ def main(argv=None):
             ap.error('decide: --prev, or --sha and --since')
         print(json.dumps(res, ensure_ascii=False))
         return 0
+    if a.cmd == 'final':
+        if a.from_env:
+            from_env(a, os.environ)
+        elif not a.result:
+            ap.error('final: --result, or --from-env')
     prev = load(a.prev, {}) or {}
     s = {'running': running, 'final': final, 'deploy': deploy, 'late': late, 'alert': late, 'clear': clear,
          'undo': undo}[a.cmd](prev, a, now)

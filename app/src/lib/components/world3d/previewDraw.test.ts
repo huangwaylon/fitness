@@ -17,8 +17,9 @@ import { loadGarden } from './garden.ts';
 // (the garden's models, lazy on the phones: known here as an island with a fence has them)
 beforeAll(() => loadGarden());
 
-/** The visitors' and villagers' spots: marks on the ground in the もようがえ, never a thing in the world. */
-const MARKS = new Set(['spot', 'plaza', 'beach-spot']);
+/** The visitors' and villagers' spots, the snowboy's (where winter's first snowball lies): marks on the ground in the
+ *  もようがえ, never a thing in the world. */
+const MARKS = new Set(['spot', 'plaza', 'beach-spot', 'snowboy']);
 /** A day of each season as the preview has it (its pieces at noon). */
 const DAYS = [
   { season: 'spring', foliage: 'blossom', month: 4, date: '2026-04-05' },

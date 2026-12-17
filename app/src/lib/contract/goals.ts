@@ -56,7 +56,7 @@ interface GoalDef {
  *   weight is never rewarded: *Weight never earns*); 体脂肪率 at most; 除脂肪体重, 筋肉量 and 骨格筋量 (muscle, estimated: contract/bodyEst.ts) at least.
  * - ごはん: kcal near a value (±10 %: a low day is no win, the lifter's surplus no fault); protein at least; fat at most;
  *   carbs near a value (±15 %: fuel for training, less on a cut); salt at most; fibre at least (食事摂取基準's 目標量 is
- *   a floor). (Alcohol's, at most, went 2026-11-19 with alcohol itself: an old `alcoholGoal` row is ignored.)
+ *   a floor). (Alcohol's, at most, went with alcohol itself: an old `alcoholGoal` row is ignored.)
  */
 const DEFS = {
   steps: { group: 'activity', key: 'stepsGoal', dir: 'atLeast', min: 1000, max: 30000, step: 500, history: 'daily', clearable: false, fallback: 8000, earns: true },

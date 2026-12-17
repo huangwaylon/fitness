@@ -83,6 +83,14 @@ describe('turning a home', () => {
     const walled = withChanges(l, { set: d.map(([c, r], i) => ({ id: `w${i}`, k: 'garden-rock', x: c, z: r, f: 0 as const })) });
     expect(rotate(walled, ['home-B'], 1, 'B').objects.get('home-B')!.f).toBe(0);
   });
+  test('its turn undone and redone: the look’s facing goes back (an h op), not just the object’s', () => {
+    const turned = rotate(l, ['home-B'], 1, 'B');
+    const back = revert(turned, l, turned);
+    expect([back.homes.B.f ?? 0, back.objects.get('home-B')!.f]).toEqual([0, 0]);
+    expect(opsBetween(turned, back, T0).filter((o) => o.sc === 'h')).toHaveLength(1);
+    const redo = revert(back, turned, l);
+    expect([redo.homes.B.f, redo.objects.get('home-B')!.f]).toEqual([1, 1]);
+  });
   test('しまの おおきさ: the back a row out is one action (its chunks’ ops), undone over a partner’s change since; a pull waits on what’s in the way, moved inside on うごかす', () => {
     const out = resize(l, 'back', 1);
     expect(out.blocked).toEqual([]);

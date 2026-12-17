@@ -3,11 +3,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureStorage, type KV } from './storage.ts';
 import { configureTransport } from './transport.ts';
+import { keepaliveHold, keepaliveLeft } from './keepalive.ts';
 import { enqueue, enqueueAll, flush, queued, ackedEvents, lastSentAt, nextRetryAt, PARK_AFTER, releaseHeld, STUCK_MS, unpark, unsentStuck } from './queue.ts';
 import { setKey } from './pairing.ts';
+import { localDateAt } from '#lib/contract/tokyo.ts';
+import { FIN_BASE_KEY } from '#lib/contract/api.ts';
 
 const logged = vi.hoisted(() => [] as [string, Record<string, unknown>, number | undefined][]);
-vi.mock('./log.ts', async (orig) => ({ ...(await orig<typeof import('./log.ts')>()), log: (e: string, d: Record<string, unknown>, l?: number) => void logged.push([e, d, l]) }));
+vi.mock('./logLite.ts', async (orig) => ({ ...(await orig<typeof import('./logLite.ts')>()), log: (e: string, d: Record<string, unknown>, l?: number) => void logged.push([e, d, l]) }));
 
 class Mem implements KV {
   m = new Map<string, string>();
@@ -83,6 +86,27 @@ describe('a batch to the record', () => {
     expect(queued()).toEqual([]);
   });
 
+  it('a hike’s track goes in a request of its own: a track that fails never holds back its hike (2026-12-07: the lock made them share one)', async () => {
+    const hike = enqueue('hike', { id: 'u-1', name: 'x' }, T);
+    const trk = enqueue('hike_trk', { id: 'u-1', pts: [] }, T);
+    const pref = enqueue('pref', { key: 'moveGoal', value: 450 }, T);
+    // the track's request fails (no network for it alone): the hike before it has landed anyway
+    answer = (b) => b.events.some((e: { type: string }) => e.type === 'hike_trk') ? { ok: false, error: 'unavailable' } : { ok: true, results: b.events.map((e: { id: string }, i: number) => ({ id: e.id, ok: true, at: `2026-11-02T00:00:0${i}.000Z` })) };
+    await flush(() => T);
+    expect(bodies.map((b) => b.body.events.map((e: { id: string }) => e.id))).toEqual([[hike.id], [trk.id]]);
+    expect(ackedEvents().map((e) => e.id)).toEqual([hike.id]);
+    expect(queued().map((e) => e.id)).toEqual([trk.id, pref.id]);
+  });
+  it('a pref never passes a held write of the same key (a held コーデ delete, then a save: R9c M8, the save was lost)', async () => {
+    const del = enqueue('pref', { key: 'savedLooks', value: [] }, T, 5000); // the delete's undo window
+    const save = enqueue('pref', { key: 'savedLooks', value: [{ id: 'n', name: 'x' }] }, T);
+    const other = enqueue('pref', { key: 'moveGoal', value: 450 }, T); // another key goes
+    const theirs = enqueue('pref', { person: 'B', key: 'savedLooks', value: [] }, T); // another person's too
+    await flush(() => T);
+    expect(bodies.map((b) => b.body.events.map((e: { id: string }) => e.id))).toEqual([[other.id, theirs.id]]);
+    await flush(() => T + 5000);
+    expect(bodies[1].body.events.map((e: { id: string }) => e.id)).toEqual([del.id, save.id]);
+  });
   it('a tally_back never passes a held tally (the record takes one only while the day’s tally covers it)', async () => {
     const tally = enqueue('tally', { date: '2026-11-18', counts: { 'fish:koi': 1 } }, T, 60_000);
     const back = enqueue('tally_back', { date: '2026-11-18', counts: { 'fish:koi': 1 } }, T);
@@ -243,7 +267,7 @@ describe('a queue that never wedges (health A3: sync #1, #18, #19)', () => {
     answer = (b) => ({ ok: true, results: b.events.map((e: { id: string }) => ({ id: e.id, ok: false, error: 'unavailable' })) });
     let t = T;
     for (let i = 0; i < 2 * PARK_AFTER + 2; i++) await flush(() => (t += 400_000));
-    expect(queued()).toEqual([expect.objectContaining({ id: bad.id, parked: true, autoDay: new Date().toDateString() })]);
+    expect(queued()).toEqual([expect.objectContaining({ id: bad.id, parked: true, autoDay: localDateAt(t) })]);
     const n = bodies.length;
     await flush(() => (t += 400_000));
     expect(bodies.length).toBe(n);
@@ -332,6 +356,19 @@ describe('a queue that never wedges (health A3: sync #1, #18, #19)', () => {
     expect(bodies.every((b) => bytes(b.body) < 64 * 1024)).toBe(true);
     expect(r.remaining).toBe(1); // the note: its own next flush
     expect(releaseHeld(T)).toBe(false);
+  });
+
+  it('a keepalive takes only what the page\'s budget has left (the log\'s leave holding some): each request under it, its hold given back as it settles (B-02)', async () => {
+    for (let i = 0; i < 3; i++) enqueue('island', { date: `2026-11-1${i}`, taken: [], pad: 'x'.repeat(20_000) }, T, 120_000);
+    releaseHeld(T);
+    const give = keepaliveHold(30 * 1024); // (the log's batches in flight)
+    const r = await flush(() => T, { keepalive: true });
+    // (one request at a time, each under what's left beside the log's: never two rows in one, 40 KB+)
+    expect(bodies.map((b) => b.body.events.length)).toEqual([1, 1, 1]);
+    expect(bodies.every((b) => bytes(b.body) < 34 * 1024)).toBe(true);
+    expect(r.remaining).toBe(0);
+    give();
+    expect(keepaliveLeft()).toBe(64 * 1024);
   });
 
   it('a keepalive counts the body in bytes, as the browser does: 25k Japanese characters are 75 KB', async () => {
@@ -453,5 +490,31 @@ describe('a group (the shop’s ぜんぶ かう: relay store.ts group)', () => 
       ['queue.drop', { type: 'sg_reward', err: 'bad_request', tries: 1, why: 'reward_paid' }, 1],
       ['queue.drop', { type: 'buy', err: 'bad_request', tries: 1, why: 'wallet_short' }, 3]
     ]);
+  });
+});
+describe('a batch sent twice (the hide\'s keepalive beside the flush under way: store/live.ts #hidden)', () => {
+  it('one the record refuses is dropped and reported once, not by both replies (review X-06: its log and toast twice)', async () => {
+    const before = logged.filter(([e]) => e === 'queue.drop').length;
+    enqueue('pref', { key: 'moveGoal', value: 450 }, T);
+    answer = (b) => ({ ok: true, results: b.events.map((e: { id: string }) => ({ id: e.id, ok: false, error: 'bad_request', detail: 'nope' })) });
+    const [a, b] = await Promise.all([flush(() => T), flush(() => T, { keepalive: true })]);
+    expect(bodies).toHaveLength(2);
+    expect(a.dropped.length + b.dropped.length).toBe(1);
+    expect(logged.filter(([e]) => e === 'queue.drop').length - before).toBe(1);
+    expect(queued()).toEqual([]);
+  });
+});
+
+
+describe('お金\'s edit carries the data it was made over (review LM-04)', () => {
+  it('an entry\'s edit sends the entry it was made over beside its data (enqueue and enqueueAll); a new entry none, no key', async () => {
+    const was = { id: 'e1', k: 'x', d: '2026-12-01', amt: 1000, payer: 'A', ps: 5000, desc: 'lunch', cat: 'Dining' };
+    const e1 = enqueue('fin_e', { ...was, amt: 1500 }, T, 0, undefined, was);
+    const [e2, e3] = enqueueAll([{ type: 'fin_e', data: { ...was, amt: 1500, desc: 'lunch with B' }, base: { ...was, amt: 1500 } }, { type: 'fin_e', data: { ...was, id: 'e2' } }], T);
+    expect(queued().find((e) => e.id === e1.id)?.base).toEqual(was);
+    await flush(() => T);
+    const sentEv = bodies.flatMap((b) => b.body.events as { id: string; base?: unknown }[]);
+    expect(sentEv.map((e) => [e.id, e[FIN_BASE_KEY]])).toEqual([[e1.id, was], [e2.id, { ...was, amt: 1500 }], [e3.id, undefined]]);
+    expect(FIN_BASE_KEY in sentEv[2]).toBe(false);
   });
 });

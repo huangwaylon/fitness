@@ -9,23 +9,20 @@ import {
   RGBADepthPacking, Box3, Vector3, Vector4, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Scene, type Side
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { lean } from './release.ts';
 import { glbLoader } from './gltf.ts';
-import { keepUsed } from './keepUsed.ts';
-import { freeModel } from './modelCache.ts';
+import { freeModel, modelCache } from './modelCache.ts';
 import { bend, bendTree } from './bend.ts';
 import { withMaps } from './blank.ts';
 import { twoPass } from './sides.ts';
 import type { Inst, ModelName } from './objects.ts';
 import type { LampSpot } from './lights.ts';
-import { MODELS } from './models3d.ts';
+import { MODELS, member, modelUrl } from './models3d.ts';
 import { ASSET_KEYS } from './assets.ts';
 import { nightLift, nightTag } from './nightLift.ts';
 import { procScene } from './proc3d.ts';
 import { FLAPS, flapGlsl, wingHinge } from './wings.ts';
 import { loadRoomModel, roomLamp } from './outdoorModels.ts';
 import { isRoomModel, outdoorByCode } from '#lib/layout/outdoor.ts';
-import { swallowed } from '#lib/quiet.ts';
 
 /** Where a lit model's light is (a share of its height; or `e`, its emitter in model units, its own frame: turned and
  *  scaled with it, as the rooms' lamps' are, tent/grid.ts toRoom), its colour and the halo's and pool's sizes (u). */
@@ -57,7 +54,7 @@ export const LAMP: Partial<Record<string, { at: number; e?: readonly [number, nu
 };
 
 /** The models that cast no shadow (assets.json `shadow`: the flat things, a fish's shadow, a dig spot, the
- *  flourishes; and a field's tilled soil, a hand high: 80 casters for nothing, review 11/10 r1): no caster in the
+ *  flourishes; and a field's tilled soil, a hand high: 80 casters for nothing): no caster in the
  *  shadow map, and a move of one doesn't redraw it (a fish swimming redrew the whole island's map every frame). */
 const FLAT = (() => {
   const casts = new Map<string, boolean>([['garden/crop-soil', false]]);
@@ -116,6 +113,12 @@ const ARRIVALS = 400;
 /** A frame's step of a fade at most (ms): a slow frame never jumps it (a fade is never 0 → 1 in one frame); over the
  *  ambient rate's 83 ms at rest, so a fish's shadow fades in its time there. */
 const FADE_STEP_MS = 90;
+/** A critter's opacity after `dt` ms of its fade toward `to` (1 shown, 0 hidden): FADE_IN_MS in, FADE_OUT_MS out, a
+ *  frame's step at most FADE_STEP_MS (a long gap goes on smoothly, never jumps); `away` (out of view) at its end at once. */
+export const fadeStep = (a: number, to: number, dt: number, away = false): number => {
+  const d = Math.min(FADE_STEP_MS, Math.max(0, dt));
+  return away ? to : to ? Math.min(1, a + d / FADE_IN_MS) : Math.max(0, a - d / FADE_OUT_MS);
+};
 
 /** An instance's change in place; `fade`: its opacity, the caller's own (a find washing in: finds.svelte.ts), drawn
  *  through the critters' per-instance fade (its model's group rebuilds to take one the first time). */
@@ -172,16 +175,16 @@ export interface Things {
   /** An instance's solid as a few of its outermost points (three's space, unbent; null: not built): what the camera
    *  sees of it is their hull (a building's tap area: world3d/pick3d.ts bodyOf). */
   /** Its model's outermost points, each handed to `fn` in world space (one scratch vector: read it there), or false
-   *  with no such model built. */
+   *  with no such model built, or none drawn (hidden: a critter not faded in yet, its matrix zero). */
   outlineEach(id: string, fn: (p: Vector3) => void): boolean;
   pending(): number;
   /** pending() less the effects' models (fx/: the flourishes, the season's floats on the stream): what the launch's
    *  `shown` waits for (engine.ts drawnHook, boot.ts). The maple leaf, ambience, was the last model in 73 of 111
-   *  phone launches and held `shown` for it (perf.boot lastM, review 2026-11-18 P3). */
+   *  phone launches and held `shown` for it (perf.boot lastM). */
   holding(): number;
   /** Models asked for ahead of their instances (fetched and decoded with the first wave: Island3D's node models, a
    *  find's or a weed's, which mirror() asks for only from the first frame; the phones' launches waited ~0.6 s past
-   *  `loaded` for them, perf.boot lastM, review 2026-11-13 perf #3). Kept as any asked-for model is. */
+   *  `loaded` for them, perf.boot lastM). Kept as any asked-for model is. */
   prefetch(names: Iterable<ModelName>): void;
   /** The models in so far, in order, when (performance.now) and their file, the first ARRIVALS a mount. */
   arrivals(): readonly (readonly [string, number, string])[];
@@ -204,12 +207,6 @@ const SHAPE_DIRS: readonly Vector3[] = Array.from({ length: 64 }, (_, i) => {
   return new Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
 });
 
-/** The models as loaded (fetched, decoded: CPU-side), by URL, kept across the island's mounts: back from a room it
- *  builds from them at once, with no fetch, meshopt or image decode again (~60 of them). Each mount's GPU copies go with
- *  its renderer (dispose: three uploads them again to the next). A failed load isn't kept. */
-const loaded = new Map<string, Promise<GLTF | null>>();
-/** Those of them in (as `loaded` lets go of them): what a mount's dispose frees on its renderer, whichever mount asked. */
-const inNow = new Map<string, GLTF>();
 /** The models that come and go with the island's life (a critter, a find, a sea creature: ~250 species over the days),
  *  as against the layout's few dozen that stand: one's GPU copies go when its last instance does (each mount's), and
  *  of their loads, not in use on any mount, the LAZY_KEEP last used stay decoded (the rest let go of: geometry and
@@ -221,56 +218,21 @@ const LAZY = (() => {
   return new Set([...lazy].filter(([, l]) => l).map(([m]) => m));
 })();
 const LAZY_KEEP = 12;
-/** The mounts using each lazy model (by URL; no pack mixes lazy and standing members), and of those no mount uses, the
- *  LAZY_KEEP last used stay: the older let go of (their images closed; fetched and decoded again if one comes back). */
-const lazyKept = keepUsed<string>(LAZY_KEEP, (url) => {
-  const p = loaded.get(url);
-  loaded.delete(url);
-  inNow.delete(url);
-  void p?.then((g) => g && freeModel(g.scene, true));
-});
-/** A pack's member (assets.json `pack`): its node, named its model's last part, as a model of its own (one wrapper a
- *  member, kept, so its builds share it); a model of its own as it is. */
-const members = new WeakMap<GLTF, Map<string, GLTF | null>>();
-function member(g: GLTF, name: ModelName): GLTF | null {
-  if (!MODELS[name]?.pack) return g;
-  let by = members.get(g);
-  if (!by) members.set(g, (by = new Map()));
-  if (!by.has(name)) {
-    const node = g.scene.children.find((n) => n.name === name.slice(name.lastIndexOf('/') + 1)) ?? null;
-    by.set(name, node && ({ ...g, scene: node } as unknown as GLTF));
-  }
-  return by.get(name)!;
-}
-function load(url: string, name: string): Promise<GLTF | null> {
-  let p = loaded.get(url);
-  if (p) return p;
-  // (an outdoor catalogue piece's: its room piece's own model, outdoorModels.ts)
-  p = (isRoomModel(name) ? loadRoomModel(name) : glbLoader({ ktx2: true }).loadAsync(url)).then(
-    (g) => {
-      lean(g);
-      if (loaded.get(url) === p) inNow.set(url, g);
-      return g;
-    },
-    (e: unknown) => {
-      console.warn('world3d: model', name, e);
-      swallowed('model.load');
-      loaded.delete(url);
-      return null;
-    }
-  );
-  loaded.set(url, p);
-  return p;
-}
-
+/** The models as loaded (fetched, decoded: CPU-side), by URL (an outdoor catalogue piece's `room:<name>`: its room
+ *  piece's own model, outdoorModels.ts), kept across the island's mounts: back from a room it builds from them at once,
+ *  with no fetch, meshopt or image decode again (~60 of them; world3d/modelCache.ts). Each mount's GPU copies go with
+ *  its renderer (dispose: three uploads them again to the next). The lazy ones are used by the mounts using each (by
+ *  URL; no pack mixes lazy and standing members), and of those no mount uses, the LAZY_KEEP last used stay: the older
+ *  let go of (their images closed; fetched and decoded again if one comes back). The standing ones are never used:
+ *  kept. */
+const models = modelCache(LAZY_KEEP, (url) => (url.startsWith('room:') ? loadRoomModel(url.slice(5)) : glbLoader({ ktx2: true }).loadAsync(url)), 'world3d: model');
 /** `changed(shadows, added)`: draw again; `shadows` a caster's shadow changed (true), a slow caster's ('slow': a bug's),
  *  none; `added` false: only moved, nothing new in the scene (no material for the engine to look for: over()'s, ~170 a
- *  second on the demo, each a walk of the whole scene, review 11/13 r2). */
+ *  second on the demo, each a walk of the whole scene). */
 export function createThings(scene: Scene, height: (x: number, z: number) => number, changed: (shadows?: boolean | 'slow', added?: boolean) => void, o: { cull?: boolean } = {}): Things {
   /** The still models' instances nearest the camera left undrawn while out of view (cull; the editor's preview orbits
    *  the whole island: all drawn). */
   const culling = o.cull ?? false;
-  const base = new URL(`room/world3d/`, new URL(document.baseURI)).href;
   let pending = 0, holding = 0, disposed = false;
   /** The models in, in order, and when (performance.now: the launch's perf.boot, its last before the island stood
    *  whole); the first ARRIVALS a mount. */
@@ -293,13 +255,13 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
       pending++;
       if (holds) holding++;
       const url = urlOf(name);
-      if (LAZY.has(name)) lazyKept.use(url);
-      p = load(url, name).then((g) => (pending--, holds && holding--, arrived(name, url), (g = g && member(g, name)), g && got.add(g), g));
+      if (LAZY.has(name)) models.use(url);
+      p = models.load(url).then((g) => (pending--, holds && holding--, arrived(name, url), (g = g && member(g, name)), g && got.add(g), g));
       gltfs.set(name, p);
     }
     return p;
   };
-  const urlOf = (name: ModelName) => (isRoomModel(name) ? `room:${name}` : `${base}${MODELS[name]?.pack ?? name}.glb?v=${MODELS[name]?.v ?? 0}`);
+  const urlOf = (name: ModelName) => (isRoomModel(name) ? `room:${name}` : modelUrl(name));
   /** A lazy model's last instance gone: its GPU copies and this mount's materials of it let go of, its load handed
    *  back (kept decoded a while: unuse). Asked for again, it's built afresh; asked for again before its load's tick
    *  (a critter gone and another of its species come in one regroup), its new build has these very materials
@@ -328,7 +290,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
         freeModel(g.scene);
       }
       // (always: a mount disposed meanwhile hands back only what's still in gltfs, and this one's left it)
-      lazyKept.unuse(urlOf(name));
+      models.unuse(urlOf(name));
     });
   }
 
@@ -379,7 +341,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
     const s = src as MeshStandardMaterial;
     const own = !!s.emissiveMap;
     // (a fading critter's with no cut-out of its own: one that drops only what's all but clear, its program the cut-out
-    // ones' (the colour, blended, the same; the shadow's the same program too), 3 fewer programs, review 11/13 r2)
+    // ones' (the colour, blended, the same; the shadow's the same program too), 3 fewer programs)
     const m = new MeshLambertMaterial({
       map: s.map, color: s.color, transparent: s.transparent || soft, opacity: s.opacity, alphaTest: grey ? 0 : s.alphaTest || (soft ? 0.01 : 0), side, depthWrite: s.depthWrite,
       emissive: own ? new Color(0xffe2a8) : s.map ? new Color(0xffffff) : s.color.clone(), emissiveMap: own ? s.emissiveMap : s.map
@@ -478,7 +440,10 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
   /** The critters' fades (SOFT): how much there (0 … 1), heading for `to`, as of `t` (ms); `dying`: taken away, gone
    *  once faded out. */
   const fades = new Map<string, { a: number; to: 0 | 1; t: number; dying?: boolean }>();
+  /** The instances drawn whole at once though their model is a critter's (Inst `pop`). */
+  const pops = new Set<string>();
   const softId = (id: string) => {
+    if (pops.has(id)) return false;
     const m = byId.get(id)?.g.name ?? extra.get(id)?.model ?? still.get(id)?.model;
     return !!m && SOFT.has(m);
   };
@@ -511,7 +476,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
     // (a fading critter: a slight scale-up as it comes)
     const sc = o.scale * (ov?.size ?? 1) * (fd ? 0.85 + 0.15 * fd.a : 1);
     tmpS.set(sc * (1 + squash), sc * (1 - squash), sc * (1 + squash));
-    const y = lift + (o.id === 'bridge' ? height(x, z - 30) - 1 : height(x, z));
+    const y = lift + height(x, z);
     return out.compose(tmpV.set(x, y, -z), tmpQ, tmpS);
   }
   /** An instance's spot written to its group's meshes (`only`; all of them when absent). */
@@ -585,7 +550,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
     const tints = insts.some((o) => o.tint !== undefined);
     const g: Group = { name, sig, list: insts, meshes: [], base: [], soft, near, form: '', tints, tinted: [] };
     // (a critter new here fades in: now, or once it's shown)
-    if (SOFT.has(name)) for (const o of insts) if (!fades.has(o.id)) fades.set(o.id, { a: 0, to: overs.get(o.id)?.hidden ? 0 : 1, t: performance.now() });
+    if (SOFT.has(name)) for (const o of insts) if (!fades.has(o.id) && !pops.has(o.id)) fades.set(o.id, { a: 0, to: overs.get(o.id)?.hidden ? 0 : 1, t: performance.now() });
     const flapAt = FLAPS.test(name) && soft ? hingeOf(gl.scene) : null;
     gl.scene.traverse((n) => {
       const mesh = n as Mesh;
@@ -725,13 +690,14 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
       // (out of view, its shadow too: at its end now, no frames for it; 45 of the night's 130 fade frames were for
       // fish off screen)
       const away = !!on && !!seen && !seen(tmpBox.copy(boxOf(on.g)).applyMatrix4(on.g.base[on.i]));
-      const dt = Math.min(FADE_STEP_MS, Math.max(0, t - f.t)), was = f.a;
+      const was = f.a;
+      f.a = fadeStep(f.a, f.to, t - f.t, away);
       f.t = t;
-      f.a = away ? f.to : f.to ? Math.min(1, f.a + dt / FADE_IN_MS) : Math.max(0, f.a - dt / FADE_OUT_MS);
       if (f.a === 0 && f.dying) {
         // faded out: gone now
         fades.delete(id);
         extra.delete(id);
+        pops.delete(id);
         overs.delete(id);
         flaps.delete(id);
         died = true;
@@ -743,7 +709,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
         // (a fish's shadow casts none; a bug's shadow is there past half, and its scale-up done at the end)
         if (!FLAT.has(a.g.name) && ((was < 0.5) !== (f.a < 0.5) || f.a === f.to)) cast = true;
         if (away) continue;
-        // (a fish's shadow or a bug: the ambient rate, a few frames more of a 600 ms fade at rest's 12 fps)
+        // (a fish's shadow or a bug: the ambient rate)
         if (FLAT.has(a.g.name) || BUGS.has(a.g.name)) soft = true;
         else more = true;
       } else more = true;
@@ -806,6 +772,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
     set(list) {
       for (const o of list) {
         extra.set(o.id, o);
+        if (o.pop) pops.add(o.id);
         const f = fades.get(o.id);
         if (f?.dying) f.dying = false;
       }
@@ -823,6 +790,7 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
         }
         fades.delete(id);
         extra.delete(id);
+        pops.delete(id);
         overs.delete(id);
         flaps.delete(id);
       }
@@ -859,7 +827,8 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
         flap.setX(a.i, angle);
         flap.needsUpdate = any = true;
       }
-      if (any) changed(false);
+      // (an attribute of its own model's: no new program, no scene walk for one; a flier's wings beat every frame)
+      if (any) changed(false, false);
     },
     jiggle(id, k = 1) {
       if (!byId.has(id)) return;
@@ -991,6 +960,9 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
       const a = byId.get(id);
       if (!a) return false;
       const m = a.g.base[a.i];
+      // (hidden, its points all on the world's origin: a new critter's model built, its fade not begun (its program
+      // linking), was a 0 × 0 outline at the origin's spot on screen, so its tap box a corner of the sea for a moment)
+      if (m.equals(ZERO)) return false;
       for (const p of shapeOf(a.g)) fn(scratchV.copy(p).applyMatrix4(m));
       return true;
     },
@@ -1015,11 +987,12 @@ export function createThings(scene: Scene, height: (x: number, z: number) => num
       // already have the shared ones on its own: a late dispose would drop its copies too). Every model in, not only
       // this mount's: a lazy one released while a villager still held it (heldIn, lift) was drawn here outside `got`,
       // and its texture's dispose listener held this dead renderer, its context and canvas, while in a room.
-      for (const g of got) freeModel(g.scene);
-      for (const g of inNow.values()) freeModel(g.scene);
+      const seen = new Set<object>();
+      for (const g of got) freeModel(g.scene, false, seen);
+      models.freeLoaded(seen);
       got.clear();
       // (this mount's loads handed back: the lazy ones may be let go of now, as no mount uses them)
-      for (const name of gltfs.keys()) if (LAZY.has(name)) lazyKept.unuse(urlOf(name));
+      for (const name of gltfs.keys()) if (LAZY.has(name)) models.unuse(urlOf(name));
       gltfs.clear();
     }
   };

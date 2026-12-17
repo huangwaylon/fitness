@@ -1,7 +1,7 @@
 // The visitors' life (docs/design.md "Visitors: life"): every visitor is NH's own 3D model on its spot, Gulliver sleeps face down until the fifth nudge, the ones who roam stroll and come back to their
 // spot before a line (the balloon anchors to them there), they arrive from the campsite and leave to it (or by their
 // own way), and the partner comes over to say hello to a visitor near home.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { campDoor, camTo, geo, is3d, islandUp, sawIt, stageCam, tapFigure, visitorOut, visitorsOut, w3, walking, watchFor, type VisitorIs, type W3 } from './island.ts';
 
 /** The campsite's door, where the visitors come from and go back to (world x, z). */
@@ -34,7 +34,7 @@ for (const id of ['daisy-mae', 'wisp', 'gulliver', 'jack', 'reese'])
   });
 
 test('Gulliver sleeps face down until the fifth nudge (NH), then stands and introduces himself', async ({ page }) => {
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=gulliver&critter=none');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=gulliver&critter=none`);
   await islandUp(page);
   const g = () => visitorOut(page, 'gulliver');
   await expect.poll(async () => (await g())?.asleep).toBe('lie');
@@ -122,7 +122,7 @@ test('arriving: from the campsite on foot along the paths (?arrive); leaving to 
 
 test('K.K. on his stool: NH’s own 3D model sitting on it by day, nodded off on it at night (zzz)', async ({ page }) => {
   const kk = () => page.evaluate(() => (window as unknown as { __villagers3: { state(s: string): string | null } }).__villagers3.state('kk'));
-  await page.goto('?demo&date=2026-11-04T12:00&visitor=none&critter=none');
+  await page.goto(`?demo&date=${PINNED_DATE}&visitor=none&critter=none`);
   await islandUp(page);
   await camTo(page, (await geo(page)).CAMS.mae, false);
   await expect.poll(async () => ((k) => k?.mode === 'day' && k.shown)(await visitorOut(page, 'kk'))).toBe(true);
@@ -141,8 +141,13 @@ for (const [id, way] of [['wisp', 'float'], ['celeste', 'fly'], ['jack', 'spook'
     await watchFor(page, ['arrive', 'here', 'leave'].map(phase));
     await page.goto(`?demo&date=2026-11-04T21:00&visitor=${id}&critter=none&arrive&leave=4000`);
     const v = () => visitorOut(page, id);
-    await expect.poll(async () => (await v())?.way).toBe(way);
-    expect(await sawIt(page, phase('arrive'))).toBe(true);
+    // (its way as it is, or as it arrived: a visit of 4 s may be over by the first look on Linux WebKit, whose island is up
+    // late; the page's record of the arrival, island/visitor.svelte.ts phasesSeen: 1 of 5 for jack and wisp, run 49767515396)
+    const arrivedBy = () => page.evaluate((k) => !!(window as unknown as { __world3d?: { visitorPhases?(): string[] } }).__world3d?.visitorPhases?.().includes(k), `${id}:way:${way}`);
+    await expect.poll(async () => (await v())?.way === way || (await arrivedBy())).toBe(true);
+    // (polled: the visitor's `way` is set as it's placed, its arrive phase recorded a frame later; read at once, Linux
+    // WebKit's slower frames missed it 1 time in 2, 12-10)
+    await expect.poll(() => sawIt(page, phase('arrive'))).toBe(true);
     // (the phases are recorded as they come, so a long wait costs a green run nothing: on a loaded runner the page's
     // first seconds block its main thread, and the arrival's 1.6–2.2 s timer fired 6.3 s after it began, the
     // departure's a few ms later: past the 4 s poll, the CI flakes of 2026-11-09)

@@ -11,7 +11,7 @@ type Rec = ReturnType<typeof newRecord>;
 
 /** A fresh phone paired as `who` on `rec`, its せってい open. */
 async function settings(browser: Browser, rec: Rec, who: 'A' | 'B' | 'G') {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   await rec.pair(context, who);
   const page = await context.newPage();
@@ -45,7 +45,7 @@ test('the profile: first in settings, read-only, the same three rows on every ph
   const all = [['A', lineA], ['B', lineB], ['G', '女性・生年月日なし']];
 
   const a = await settings(browser, rec, 'A');
-  await expect(a.page.locator('dialog[open] [data-settings] > section').first()).toHaveAttribute('data-profile-section', '');
+  await expect(a.page.locator('dialog[open] [data-settings] section').first()).toHaveAttribute('data-profile-section', '');
   await expect.poll(() => rows(a.card)).toEqual(all);
   await expect(a.page.locator('dialog[open] [data-profile-section]').locator('input, select, button, [role=radio]')).toHaveCount(0);
   // the dense rows' balance: the name 15 / 500, the value 15 bold

@@ -64,6 +64,20 @@ describe('where the partner’s villager is', () => {
     expect([where.partnerInTent, where.home.B]).toEqual([false, null]);
   });
 
+  it('inside said before their presence comes (a late opener: the room says it right after the welcome, before the island listens): kept, no CONFIRM_MS', () => {
+    where.heard(tent(true));
+    where.presence('B', true);
+    vi.advanceTimersByTime(CONFIRM_MS * 2);
+    expect([where.partnerInTent, where.home.B]).toEqual([true, 'A']);
+  });
+
+  it('one message heard by several screens (the store first, then the island or a room): the same news for each', () => {
+    const m = tent(true);
+    expect(where.heard(m)).toBe(true);
+    expect(where.heard(m)).toBe(true);
+    expect(where.heard(tent(true))).toBe(false);
+  });
+
   it('by the relay’s leave time: out when it comes; this phone offline (no time known) waits', () => {
     where.heard(tent(true));
     where.presence('B', false, null);

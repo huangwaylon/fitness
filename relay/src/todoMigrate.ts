@@ -1,4 +1,4 @@
-// やること's one-shot move from lists to one list (the user, 2026-11-25; docs/todo.md "The move from lists"). Each
+// やること's one-shot move from lists to one list (docs/todo.md "The move from lists"). Each
 // standing list becomes one item under the list's id: its title the text, its items the note, one a line, the open
 // ones first in list order, then the done ones marked 「✓ 」; a dated item's line ends with its due (「（11/24 15:00）」).
 // The item carries the earliest open due, with that item's reminder; the others' reminders go (their dates stay in
@@ -7,7 +7,8 @@
 // Pure: the record's admin op (store.ts todoMigrate) reads the rows, writes what this returns, in one transaction.
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import { cleanLine } from '../../app/src/lib/contract/text.ts';
-import { cleanNote, TODO_NOTE, TODO_TEXT, todoOpOf, type TodoItem } from '../../app/src/lib/contract/todo.ts';
+import { TODO_NOTE, TODO_TEXT, todoOpOf, type TodoItem } from '../../app/src/lib/contract/todo.ts';
+import { cleanNote } from '../../app/src/lib/contract/text.ts';
 import { dueOf, type Rem } from '../../app/src/lib/contract/todoDue.ts';
 
 type Rec = Record<string, unknown>;
@@ -47,7 +48,7 @@ export function migrate(lists: OldList[], items: OldItem[], at: number): { moved
     const its = of.get(l.id)!.sort(byOrd);
     const open = its.filter((i) => !i.done), done = its.filter((i) => i.done);
     const line = (i: OldItem) => `${i.done ? '✓ ' : ''}${i.text}${i.due && dueWords(i.due) ? `（${dueWords(i.due)}）` : ''}`;
-    const lines = [...open, ...done].map((i) => cleanNote(line(i)));
+    const lines = [...open, ...done].map((i) => cleanNote(line(i), TODO_NOTE));
     // the lines that fit, the rest counted on the last
     let note = lines.join('\n'), cut = 0;
     while ([...note].length > TODO_NOTE) {

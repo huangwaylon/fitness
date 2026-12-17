@@ -5,12 +5,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import RECORD from './record-2026-11-03.json' with { type: 'json' };
 import { layoutOpOf, type LayoutEntry } from '#lib/contract/layout.ts';
-import { Ch, FAR, adoptFields, computeFields, fieldsOf, hasFields, rasterRows, type RawFields } from './fields.ts';
+import { Ch, FAR, adoptFields, computeFields, fieldsOf, hasFields, keyOf, rasterRows, type RawFields } from './fields.ts';
 import { CHUNKS_X, GRID, SEA, codeOf, idx } from './grid.ts';
 import { resizedCodes, withTiles } from './resize.ts';
 import { Layout, defaultLayout, layoutOf } from './model.ts';
 import { primeFields } from './fieldsPrime.ts';
-import { configureFieldsCache, fieldsKey, fieldsWriter, readFields } from './fieldsCache.ts';
+import { configureFieldsCache, fieldsKey, fieldsWriter, pack, readFields, unpack } from './fieldsCache.ts';
 import { IDBFactory } from 'fake-indexeddb';
 import { CHUNK_COUNT, openSeaRow } from './mesh.ts';
 import { adoptBands, bandOf, buildBands, sdfBytes } from './bands.ts';
@@ -81,6 +81,21 @@ describe('the fields as deep as the island (fields.ts rasterRows: the grid has 1
     const rows = (x: Layout) => Array.from({ length: CHUNK_COUNT / CHUNKS_X }, (_, r) => r).filter((r) => openSeaRow(x.codes, r)).length;
     expect(rows(defaultLayout())).toBe(12);
     expect(rows(l)).toBe(0);
+  });
+});
+
+describe('the fields\' key (fields.ts keyOf)', () => {
+  it('the same string as the char-at-a-time key it replaced: the default island, the user\'s with its bridges, one tile turned', () => {
+    const old = (l: Layout) => {
+      let k = '';
+      for (let i = 0; i < l.codes.length; i++) k += String.fromCharCode(l.codes[i]);
+      for (const o of l.objects.values()) if (o.k === 'bridge') k += `|${o.x},${o.z},${o.f}`;
+      return k;
+    };
+    const user = record();
+    expect([...user.objects.values()].some((o) => o.k === 'bridge')).toBe(true);
+    for (const l of [defaultLayout(), user, altered(user, 3)]) expect(keyOf(l)).toBe(old(l));
+    expect(keyOf(altered(user, 3))).not.toBe(keyOf(user));
   });
 });
 
@@ -294,6 +309,22 @@ describe('the fields kept for the next launch (fieldsCache.ts)', () => {
       vi.unstubAllGlobals();
       configureFieldsCache({ indexedDB: null });
     }
+  });
+  it('kept compacted, bit for bit: one-valued fields as their value, indices in 16 bits (the user\'s island: 13.2 → 11.1 MB)', () => {
+    const p = primedOf(record());
+    const bytes = (v: unknown): number => (ArrayBuffer.isView(v) ? v.byteLength : v && typeof v === 'object' ? Object.values(v).reduce((n: number, x) => n + bytes(x), 0) : 0);
+    const packed = pack(p), back = unpack(packed) as typeof p;
+    expect(bytes(p) / 1e6).toBeCloseTo(13.2, 1);
+    expect(bytes(packed) / 1e6).toBeLessThan(11.2);
+    const flat = (v: unknown): ArrayBufferView[] => (ArrayBuffer.isView(v) ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(flat) : []);
+    const a = flat(p), b = flat(back);
+    expect(b.length).toBe(a.length);
+    a.forEach((x, i) => {
+      expect(b[i].constructor).toBe(x.constructor);
+      expect(Buffer.from(b[i].buffer, b[i].byteOffset, b[i].byteLength).equals(Buffer.from(x.buffer, x.byteOffset, x.byteLength))).toBe(true);
+    });
+    // (a record kept before packing reads back as it was)
+    expect(unpack(p)).toEqual(p);
   });
   it('anything odd read back is a miss', async () => {
     configureFieldsCache({ indexedDB: new IDBFactory() });

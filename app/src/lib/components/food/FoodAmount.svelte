@@ -1,34 +1,9 @@
 <script lang="ts">
-  // ごはん's amount (a level over the search or the day; docs/design.md "Gohan" Amount). The head: its picture when it
-  // has one (104 px beside the name, the イメージ badge: every picture is generated, a chain menu's Kalori's own; a tap:
-  // FoodPhoto, it enlarged),
-  // its name, a chain menu's shop and category (its mark: ShopMark) with how far its values are the shop's own (公式の値,
-  // PFCは推定, 推定の値（AI）; 販売終了かも if it may be gone) and 「kalori.jpで見る ›」 (its page), the everyday name (glossOf) and 「これは…」 line (`desc`); under them what this amount holds, live: the kcal
-  // (the sheet's loudest number) with the grams it's for, P · F · C · 塩分 (食物繊維 a fifth when known and above 0), how
-  // its values were got (the data's `note`, whole: 廃棄率, 一般的な推定値…; a chain menu's its trust line), and under them
-  // behind 「100gあたりの栄養」 (closed on each open) the values per 100 g (fibre too, when known): more than the search's
-  // opened row, which opens this as its くわしく ›.
-  // Then the controls (FoodPortion, their rules amount.svelte.ts) in the order they're decided: じょうたい, a food in its states (the data's vg/st), a chip per
-  // state with its kcal at the amount it would take (`onitem` swaps the food: a portion label the state also has stays
-  // picked at its own grams, typed grams stay typed, else its default), one line why (パックの重さなら 生 / ゆでる前の
-  // 重さなら 乾); its portions as chips (the first the default; 100 g last), −/＋ from ×0.5 by halves, whole portions past
-  // ×2 for the things you count (±10 g once grams are typed: nextMult), the grams field (ml for a drink). The foot
-  // (sticky, at the screen's foot for a short food): which meal (gone while the grams are typed: the keyboard's up),
-  // then 追加 with the kcal (a new entry) or 保存 / 削除 (my entry). For a recipe's ingredient (`pick`): no meal, the recipe's words.
-  // The item may be swapped while it is open (an entry opened from its snapshot, the catalog's portions arriving):
-  // untouched, the amount starts again from the same grams; touched, the portion picked stays picked (by its label).
-  // A packaged product whose amount holds what a label rarely says (food/portionCheck.ts: 50 g of protein in a cone)
-  // has a quiet 「表示値を確認」 under its values, and with `onfix` a 直す: the amount as a new マイ食品, prefilled. Any
-  // food's amount past one sitting's salt or kcal, or a seasoning mix's past 200 g of it (food/portionCheck.ts amountCheck:
-  // a serving ×20), says 「量を確認」 there instead. A chain menu whose name states its weight (「肉骨茶の素 18g」:
-  // AmountPick.named) has the grams field too, its grams said beside the kcal.
-  // A food in a broth (foodUi.ts isBroth: ラーメン, 鍋, スープ, 汁物…) has 「スープ半分」 in the amount's card: on, its
-  // salt counts half (the snapshot's `hs`; kcal as it is, said beside it only then), shown so in the values above, the
-  // head's description saying 「スープは半分飲んだ場合」 (off: 「スープを全部飲んだ場合」). Not a dish whose
-  // values hold only the broth eaten (a 鍋's 「喫食分」), nor おでん.
-  // A serving with no known weight (`serving`: a custom food's, マイ食品): its values per serving, its one portion stepped
-  // by half servings, no grams field. A recipe's or custom food's: `open`, a button left of 追加 to open it.
+  // ごはん's amount (a level over the search or the day; docs/design.md "Gohan" Amount): the food's head, what this
+  // amount holds (live), the controls (FoodPortion, their rules amount.svelte.ts) and the foot (FoodFoot). The item
+  // swapped while open: untouched, the amount starts again from the same grams; touched, the portion picked stays picked.
   import { untrack } from 'svelte';
+  import FoodFoot from './FoodFoot.svelte';
   import type { Meal } from '#lib/contract/food.ts';
   import { MEALS } from '#lib/contract/food.ts';
   import { amountCheck, g1, itemById, portionCheck, verifyOf, type Item } from '#lib/food/index.ts';
@@ -39,11 +14,13 @@
   import FoodThumb from './FoodThumb.svelte';
   import FoodPhoto from './FoodPhoto.svelte';
   import FoodPortion from './FoodPortion.svelte';
+  import NutLine from './NutLine.svelte';
   import Phrases from '../ui/Phrases.svelte';
   import { AmountPick } from './amount.svelte.ts';
   import { fibreAt, glossOf, isBroth, kaloriPage, kaloriTrust } from './foodUi.ts';
   import { held, wantImages } from './dbHold.svelte.ts';
   import ShopMark from './ShopMark.svelte';
+  import { guardForm } from '../ui/discard.svelte.ts';
 
   interface Props {
     item: Item;
@@ -51,7 +28,7 @@
     /** The grams and portion label to start from (an entry's, a recent one's); else the default portion. */
     g0?: number;
     u0?: string;
-    /** An entry of mine: ほぞん and けす instead of ついか. */
+    /** An entry of mine: 保存 and 削除 instead of 追加. */
     editing?: boolean;
     /** A recipe's ingredient, not a meal: no meal to pick, the recipe's words. */
     pick?: boolean;
@@ -69,8 +46,10 @@
     onitem?: (it: Item) => void;
     /** 表示値を確認's 直す: this amount as a new custom food (its grams, its portion's label). */
     onfix?: (g: number, u: string | null) => void;
+    /** Out: anything changed by hand (the amount, the meal, スープ半分): leaving asks first. */
+    changed?: boolean;
   }
-  let { item, meal, g0, u0, editing = false, pick = false, serving = false, ondone, onremove, open = null, onitem, onfix, once = false, half0 = false }: Props = $props();
+  let { item, meal, g0, u0, editing = false, pick = false, serving = false, ondone, onremove, open = null, onitem, onfix, once = false, half0 = false, changed = $bindable(false) }: Props = $props();
 
   /** The picker (状態, 量, ×n, grams: amount.svelte.ts, its controls FoodPortion). */
   const a = new AmountPick(() => ({ item, g0, u0, serving, onitem }));
@@ -108,7 +87,6 @@
   /** A chain menu's (Kalori): its page, and how far its values are the shop's own (販売終了かも too, if it may be gone). */
   const page = $derived(kaloriPage(item));
   const trust = $derived(kaloriTrust(item));
-  const per = g1;
   /** How its values were got: the catalog item's note (an entry's item is its snapshot). */
   const note = $derived(trust ? null : (catalog.note ?? null));
   const fib = $derived(fibreAt(item, a.ok ? a.g : 0));
@@ -124,16 +102,18 @@
     if (check && !checkSeen) (checkSeen = true), count('act:food.check.shown');
   });
   /** More salt or kcal than one sitting holds, whatever the food (amountCheck: a ×20 slipped in), or null: 「量を確認」
-   *  over 表示値を確認, counted once an open. */
+   *  over 表示値を確認. */
   const slip = $derived(a.ok ? amountCheck(n, { name: item.name, g: a.named ? a.shownG : null }) : null);
-  let slipSeen = false;
-  $effect(() => {
-    if (slip && !slipSeen) (slipSeen = true), count('act:food.big.shown');
-  });
   function fix() {
     count('act:food.check.fix');
     onfix?.(a.g, a.u);
   }
+
+  /** Changed by hand since it opened: its ‹ (Food's NavLevels) and the sheet's ✕ ask before throwing it away. */
+  const start = untrack(() => ({ m: meal, half: half0 }));
+  const edited = $derived(a.touched || m !== start.m || half !== start.half);
+  $effect(() => void (changed = edited));
+  guardForm(() => edited);
 
   function done() {
     if (a.ok) ondone({ m, g: a.g, u: a.u, half: broth && half });
@@ -141,6 +121,8 @@
 </script>
 
 <form class="amt" onsubmit={(e) => { e.preventDefault(); done(); }}>
+  <!-- the level's subtitle under its title 「量」: the meal it goes in (a recipe's ingredient: none) -->
+  {#if !pick}<p class="sub" data-amount-meal={m}><Phrases text={t(`food.meal.${m}`)} /></p>{/if}
   <section class="card form head" data-food-live>
     <div class="id">
       {#if pic || src}
@@ -150,25 +132,17 @@
         {#if big}<FoodPhoto {item} img={imgOf(imgs, item.id, 384) ?? pic} {src} onclose={() => { big = false; picBtn?.focus(); }} />{/if}
       {/if}
       <div class="txt">
-        <h3>{item.name}</h3>
-        {#if item.shop && item.brand}<p class="sh" data-food-shop><span class="sr-only">{t('food.shop')}</span><ShopMark />{item.brand}{#if item.cat}{' · '}{item.cat}{/if}</p>{/if}
+        <h3 class="card-title">{item.name}</h3>
+        {#if item.shop && item.brand}<p class="sh" data-food-shop><ShopMark />{item.brand}{#if item.cat}{' · '}{item.cat}{/if}</p>{/if}
         {#if gloss || item.desc || soupy}<p class="gl" data-food-about>{#if gloss}<span data-gloss>{gloss}</span>{/if}{#if gloss && item.desc}{' — '}{/if}{#if item.desc}<span data-desc>{item.desc}</span>{/if}{#if soupy}{#if gloss || item.desc}{' · '}{/if}<span data-food-soup={broth && half ? 'half' : 'all'}>{t(broth && half ? 'food.halfOn' : 'food.soupAll')}</span>{/if}</p>{/if}
         {#if agree}<p class="vf" data-verified={agree}>{t('food.verifiedBadge', { n: agree })}</p>{/if}
         {#if trust}<p class="tr" data-food-trust={item.est ?? 'o'} data-food-ended={item.ended ? '' : undefined}>{trust}</p>{/if}
         {#if note}<p class="tr selectable" data-food-note><Phrases text={note} /></p>{/if}
-        <p class="k money" aria-live="polite">{formatNum(n.kcal)}<small>kcal</small>{#if !serving || a.named}<small class="g" data-food-g>（{formatNum(a.shownG)}{a.unit}）</small>{/if}</p>
+        <p class="k money">{formatNum(n.kcal)}<small>kcal</small>{#if !serving || a.named}<small class="g" data-food-g>（{formatNum(a.shownG)}{a.unit}）</small>{/if}</p>
       </div>
     </div>
-    <dl class="nut">
-      <div><dt>{t('food.p')}</dt><dd class="money">{g1(n.p)}{#if n.p !== null}<small>g</small>{/if}</dd></div>
-      <div><dt>{t('food.fa')}</dt><dd class="money">{g1(n.fa)}{#if n.fa !== null}<small>g</small>{/if}</dd></div>
-      <div><dt>{t('food.c')}</dt><dd class="money">{g1(n.c)}{#if n.c !== null}<small>g</small>{/if}</dd></div>
-      <div><dt>{t('food.s')}</dt><dd class="money" data-salt>{g1(n.s)}{#if n.s !== null}<small>g</small>{/if}</dd></div>
-      {#if fib !== null}<div data-food-fib><dt>{t('food.fi')}</dt><dd class="money">{fib.toFixed(1)}<small>g</small></dd></div>{/if}
-    </dl>
-    {#if slip}
-      <div class="chk" data-food-big={slip}><p><b>{t('food.big.head')}</b>{' '}<Phrases text={t(`food.big.${slip}`, { n: formatNum(slip === 'salt' ? Math.round(n.s ?? 0) : slip === 'mix' ? a.shownG : n.kcal) })} /></p></div>
-    {:else if check}
+    <NutLine {n} {fib} {slip} shownG={a.shownG} />
+    {#if check && !slip}
       <div class="chk" data-food-check>
         <p><b>{t('food.check.head')}</b>{' '}<Phrases text={t(`food.check.${check}`)} /></p>
         {#if onfix}<button type="button" class="text-link fix" data-food-fix data-sfx="page" onclick={fix}>{t('food.check.fix')}<span aria-hidden="true"> ›</span></button>{/if}
@@ -176,11 +150,11 @@
     {/if}
     <div class="per-row">
       <button type="button" class="per-t" data-food-per aria-expanded={perOpen} aria-controls="food-per" data-sfx="tick" onclick={() => (perOpen = !perOpen)}>
-        {serving ? t('food.perOneNut', { u: a.ps[0].label }) : t('food.per100Head', { u: a.unit })}<span class="caret" aria-hidden="true">▾</span>
+        {serving ? t('food.perOneNut', { u: a.ps[0].label }) : t('food.per100Head', { u: a.unit })}<span class="chev" aria-hidden="true"></span>
       </button>
       {#if page}<a class="kl" href={page} target="_blank" rel="noopener noreferrer" data-sfx="open" data-food-kalori>{t('food.kal.see')}<span aria-hidden="true"> ›</span></a>{/if}
     </div>
-    {#if perOpen}<p class="per money" id="food-per">{formatNum(item.kcal)} kcal · P {per(item.p)} · F {per(item.f)} · C {per(item.c)} · {t('food.s')} {per(item.salt)}{#if typeof item.fib === 'number'} · {t('food.fi')} {per(item.fib)}{/if}</p>{/if}
+    {#if perOpen}<p class="per money" id="food-per">{formatNum(item.kcal)} kcal · P {g1(item.p)} · F {g1(item.f)} · C {g1(item.c)} · {t('food.s')} {g1(item.salt)}{#if typeof item.fib === 'number'} · {t('food.fi')} {g1(item.fib)}{/if}</p>{/if}
   </section>
 
   <section class="card form ctl"><FoodPortion {a} bind:typing />
@@ -192,28 +166,33 @@
     {/if}
   </section>
 
+  {#if !pick}
+    <!-- the meal it goes in: a row of the content over the foot (the foot holds the one verb) -->
+    <div class="seg" role="group" aria-label={t('food.whichMeal')}>
+      {#each MEALS as id (id)}
+        <button type="button" class="sb press" aria-pressed={m === id} data-pick-meal={id} data-sfx={m === id ? 'none' : 'tick'} onclick={() => (m = id)}>{t(`food.meal.${id}`)}</button>
+      {/each}
+    </div>
+  {/if}
   {#if once}<p class="once" data-once><Phrases text={t('food.rep.once')} /></p>{/if}
-  <div class="acts level-acts">
-    {#if !pick && !typing}
-      <div class="seg" role="group" aria-label={t('food.whichMeal')}>
-        {#each MEALS as id (id)}
-          <button type="button" class="sb press" aria-pressed={m === id} data-pick-meal={id} data-sfx={m === id ? 'none' : 'tick'} onclick={() => (m = id)}>{t(`food.meal.${id}`)}</button>
-        {/each}
-      </div>
-    {/if}
+  <FoodFoot>
     {#if open}<button type="button" class="btn paper small open" data-sfx="page" data-amount-open onclick={open.run}>{open.label}</button>{/if}
     {#if editing}<button type="button" class="btn paper small" data-sfx="undo" data-remove onclick={() => onremove?.()}>{t(pick ? 'food.rcp.itemRemove' : 'food.remove')}</button>{/if}
-    <button type="submit" class="btn small" data-sfx="confirm" data-done aria-disabled={!a.ok}>
-      {pick ? t(editing ? 'common.save' : 'food.rcp.itemAdd') : editing ? t('common.save') : t('food.addOk')}{#if typing || !editing}{' '}<small class="dk money" data-done-kcal>{formatNum(n.kcal)} kcal</small>{/if}
-    </button>
-  </div>
+    {#snippet verb()}
+      <button type="submit" class="btn small" data-sfx="confirm" data-done aria-disabled={!a.ok}>
+        {pick ? t(editing ? 'common.save' : 'food.rcp.itemAdd') : editing ? t('common.save') : t('food.addOk')}{#if typing || !editing}{' '}<small class="dk money" data-done-kcal>{formatNum(n.kcal)} kcal</small>{/if}
+      </button>
+    {/snippet}
+  </FoodFoot>
 </form>
 
 <style>
   /* a column: the head (the food and what this amount holds), the controls in the order decided, the foot (the meal,
      追加) at the level's end, the foot of the screen when the food is short (Food.svelte stretches the level) */
   .amt { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
-  .amt > .level-acts { margin-top: auto; }
+  .amt:not(:has(> .seg)) > :global([data-food-foot]) { margin-top: auto; }
+  /* the subtitle: one quiet line, centred under the bar's title */
+  .sub { margin: -6px 0 -4px; text-align: center; font: 700 var(--fs-s)/1.3 var(--font-ui); color: var(--text-soft); }
   .head { gap: 10px; }
   /* the picture beside the name; none: the name the whole width */
   .id { display: flex; gap: 12px; align-items: flex-start; }
@@ -224,7 +203,7 @@
     color: var(--c-ink); background: color-mix(in srgb, var(--c-card) 92%, transparent);
   }
   .gl { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text); line-height: 1.4; }
-  h3 { margin: 0; font-size: var(--fs-talk); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+  h3 { line-height: 1.3; overflow-wrap: anywhere; }
   .sh { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
   .tr { margin: 0; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
   /* the per-serving toggle, and a chain menu's page at the row's other end (a 44 px target) */
@@ -253,25 +232,15 @@
     display: inline-flex; align-items: center; gap: 4px; font: 700 var(--fs-s)/1 var(--font-ui); color: var(--text-soft);
   }
   .per-t:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: var(--r-chip); }
-  .caret { transition: transform 160ms; }
-  .per-t[aria-expanded='true'] .caret { transform: rotate(180deg); }
+  .per-t .chev { margin-left: 2px; vertical-align: -3px; }
   .per { margin: -4px 0 0; font-size: var(--fs-s); color: var(--text-soft); line-height: 1.4; }
-  .nut { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 0;
-    padding-top: 10px; border-top: 1.5px dashed var(--stitch); }
-  .nut div { min-width: 0; }
-  /* five (fibre too): each as wide as its label, spread (たんぱく質 whole on an iPhone 15) */
-  .nut:has(> :nth-child(5)) { display: flex; justify-content: space-between; }
-  .nut:has(> :nth-child(5)) div { min-width: auto; }
-  .nut dt { font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .nut dd { margin: 2px 0 0; font-size: var(--fs-body); }
-  .nut small { margin-left: 2px; font-size: var(--fs-s); color: var(--text-soft); }
   .sb {
     appearance: none; border: 0; cursor: pointer; min-height: var(--hit); border-radius: var(--r-pill);
     font: 700 var(--fs-body)/1 var(--font-ui); color: var(--text); background: var(--ctl); box-shadow: var(--sh-ctl);
   }
   .sb[aria-pressed='true'] { background: var(--ctl-sel); color: var(--c-ink); box-shadow: inset 0 0 0 2px var(--c-edge), 0 var(--lip-h) 0 var(--c-edge); }
-  /* the meal, a row of the foot over 追加 (theme.css .level-acts wraps): 44 px, never under the foot */
-  .seg { flex: 1 1 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  /* the meal: a row of four over the foot, at the level's end with it (the foot of the screen when the food is short) */
+  .seg { margin-top: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   /* (never a tap's target: it leaves on the blur that tap makes, and a press whose target went never clicks) */
   .dk { pointer-events: none; margin-left: 4px; font-size: var(--fs-s); opacity: .8; }
   .sb { padding: 0 2px; font-size: var(--fs-s); white-space: nowrap; margin-bottom: var(--lip-h); }

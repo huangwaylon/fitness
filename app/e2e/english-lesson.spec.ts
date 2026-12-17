@@ -5,6 +5,7 @@ import { expect, test, type Locator, type Page } from './fixtures.ts';
 import { fromMenu, unfoldMenu } from './hud.ts';
 import { fakeYoutube, ytCommands } from './youtube.ts';
 import { hideAndShow } from './memory.ts';
+import { popped } from './nav.ts';
 import { PLAN, AFTER, cardAt, questionAt, from, sheet, lesson, at, open, start, toSheet } from './english.ts';
 import { waitress } from '../src/lib/english/clips/waitress.ts';
 import { CLIPS } from '../src/lib/english/clips/index.ts';
@@ -22,7 +23,7 @@ test('home: today’s clip, the week, the library; the lesson never locks: 質�
   await expect(thumb).toHaveAttribute('src', 'https://i.ytimg.com/vi/lm2MpPpkGL8/hqdefault.jpg');
   await expect(thumb).toHaveAttribute('referrerpolicy', 'no-referrer');
   await expect(sheet(page).locator('[data-en-today]')).toContainText('Friends · ゆっくり · 職場 · 6問');
-  await expect(sheet(page).locator('[data-en-lib] [data-en-clip]')).toHaveCount(3);
+  await expect(sheet(page).locator('[data-en-lib] [data-en-clip]')).toHaveCount(3); // pinned: the card's next three (a UI cap)
   await expect(sheet(page).locator('[data-en-lib] [data-en-clip="waitress"]')).toHaveCount(0);
   await expect(sheet(page).locator('[data-en-all]')).toHaveText(new RegExp(`すべて見る（${CLIPS.length}本）`));
   await start(page);
@@ -31,8 +32,8 @@ test('home: today’s clip, the week, the library; the lesson never locks: 質�
   await expect(frame).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/lm2MpPpkGL8\?enablejsapi=1&playsinline=1&.*origin=http/);
   await expect(frame).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
   // edge to edge, 16:9: the frame's size is what picks YouTube's quality (it can't be set)
-  const box = (await frame.boundingBox())!;
-  expect([box.x, Math.round(box.width), Math.round(box.height)]).toEqual([0, 393, Math.round((393 * 9) / 16)]);
+  // (polled: the lesson slides in as a level, 240 ms)
+  await expect.poll(async () => { const box = (await frame.boundingBox())!; return [box.x, Math.round(box.width), Math.round(box.height)]; }).toEqual([0, 393, Math.round((393 * 9) / 16)]);
   expect((await ytCommands(page)).some((c) => c[0] === 'setPlaybackQuality')).toBe(false);
   await expect(lesson(page).locator('[data-en-watch]')).toBeVisible();
   await expect(lesson(page).locator('[data-en-to-q]')).toBeEnabled();
@@ -504,6 +505,8 @@ test('これまでの記録: まとめ’s count of scenes to hear again is the 
   await expect(hist).toBeVisible();
   await page.locator('dialog[open] [data-en-history] .navbar .back').click();
   await expect(sheet(page).locator('[data-en-home]')).toBeVisible();
+  await popped(page);
+  await expect(sheet(page).locator('[data-en-clips]')).toBeFocused(); // on what opened the list: 今週's link, not the これまでの記録 row
 });
 
 test('⚑ 報告 on a question and on the clip, a kind and a note or neither; 報告した内容 lists them', async ({ page }) => {
@@ -517,9 +520,12 @@ test('⚑ 報告 on a question and on the clip, a kind and a note or neither; �
   const fs = page.locator('dialog[open] [data-en-flag-sheet="clip"]');
   await expect(fs).toContainText('この動画全体');
   await expect(fs.locator('[data-en-kind="other"]')).toHaveAttribute('aria-checked', 'true');
-  await fs.locator('[data-en-flag-send]').click();
-  await expect(page.locator('dialog[open] [data-en-flag-thanks]')).toBeVisible();
-  await page.locator('dialog[open] [data-en-flag-thanks] + .btn').click();
+  // 送る: the form's one verb, in the sheet's footer bar; sent, ✕ only (no ‹ back into it, no second 閉じる)
+  await page.locator('dialog[open] [data-en-flag-send]').click();
+  const thanks = page.locator('dialog[open]:has([data-en-flag-thanks])').last();
+  await expect(thanks.locator('[data-en-flag-thanks]')).toBeVisible();
+  await expect(thanks.locator('[data-en-flag-send], [data-nav-back], .fl .btn')).toHaveCount(0);
+  await thanks.locator('[data-nav-close]').click();
   await lesson(page).locator('[data-en-to-q]').click();
   // the question's: a quiet link at the card's foot, under its choices, a full hit
   const qf = lesson(page).locator('[data-en-flag="0"]');
@@ -533,8 +539,13 @@ test('⚑ 報告 on a question and on the clip, a kind and a note or neither; �
   await expect(fq).toContainText(`質問 1：${q0.stem}`);
   await fq.locator('[data-en-kind="answer"]').click();
   await fq.locator('[data-en-flag-note]').fill('salary の前が聞こえない');
-  await fq.locator('[data-en-flag-send]').click();
-  await page.locator('dialog[open] [data-en-flag-thanks] + .btn').click();
+  // a note typed: ✕ asks first (編集を続ける keeps it)
+  await page.locator('dialog[open]:has([data-en-flag-sheet="0"])').last().locator('[data-nav-close]').click();
+  await expect(page.locator('dialog[open] [data-discard-ask]')).toBeVisible();
+  await page.locator('dialog[open] [data-discard-keep]').click();
+  await expect(fq.locator('[data-en-flag-note]')).toHaveValue('salary の前が聞こえない');
+  await page.locator('dialog[open] [data-en-flag-send]').click();
+  await page.locator('dialog[open]:has([data-en-flag-thanks])').last().locator('[data-nav-close]').click();
   // ⚙ → 報告した内容: newest first, both 確認待ち
   await page.locator('dialog[open] [data-en-lesson] .navbar .back').click();
   await sheet(page).locator('[data-en-gear]').click();
@@ -599,7 +610,7 @@ test('a question’s Japanese, when written: hidden till 訳を見る (then on e
   await press(lesson(page).locator('[data-en-to-q]'));
   const card = cardAt(page, 0); // the opening item (a listening one)
   const show = card.locator('[data-en-ja-show]');
-  // hidden: not in the page at all (so VoiceOver never reads it), one labelled control, 44 tall
+  // hidden: not in the page at all, one labelled control, 44 tall
   await expect(card.locator('[data-en-stem-ja]')).toHaveCount(0);
   await expect(card.locator('[data-en-choice-ja]')).toHaveCount(0);
   await expect(show).toHaveText('訳を見る');
@@ -700,14 +711,18 @@ test('a bank that doesn’t load: the player and the watch card all the same, �
   await expect(cardAt(page, 0)).toHaveAttribute('data-result', 'open');
 });
 
-test('別の動画にする: the next clip, and the one passed over stays skipped (today’s card after a reload); ⚙ 難しめ kept on this phone', async ({ page }) => {
+test('別の動画にする: the next clip (its own still, after one that failed), and the one passed over stays skipped (today’s card after a reload); ⚙ 難しめ kept on this phone', async ({ page }) => {
   await fakeYoutube(page);
+  // today's still doesn't load: the show's name instead, and the next clip's still shows again
+  await page.route('https://i.ytimg.com/vi/lm2MpPpkGL8/**', (r) => r.abort());
   await open(page);
   const today = sheet(page).locator('[data-en-today]');
   await expect(today).toHaveAttribute('data-en-today', 'waitress');
+  await expect(today.locator('[data-en-thumb]')).toHaveAttribute('data-en-thumb', 'none');
   await sheet(page).locator('[data-en-other]').click();
   // (the card's change waited on, not read at once: a busy runner read waitress still)
   await expect(today).not.toHaveAttribute('data-en-today', 'waitress');
+  await expect(today.locator('[data-en-thumb]')).toHaveAttribute('data-en-thumb', 'img');
   const next = await today.getAttribute('data-en-today');
   await sheet(page).locator('[data-en-gear]').click();
   const hard = sheet(page).locator('[data-en-hard]');

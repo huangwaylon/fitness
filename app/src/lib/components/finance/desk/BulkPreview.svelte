@@ -1,9 +1,7 @@
 <script lang="ts">
   // A bulk change asked first (DeskApp.svelte): how many rows, the balance before → after, the first few rows' change;
-  // a delete only once 「削除」 is typed. The verb sends the batch as one group (all or none).
-  import Sheet from '../../ui/Sheet.svelte';
-  import { t } from '#lib/i18n/index.ts';
-  import Phrases from '../../ui/Phrases.svelte';
+  // a delete only once "delete" is typed. The verb sends the batch as one group (all or none).
+  import ConfirmSheet from '../../ui/ConfirmSheet.svelte';
   import type { PersonId } from '#lib/types.ts';
   import { BATCH_MAX, type BulkPlan } from './batches.ts';
   import PlanSummary from './PlanSummary.svelte';
@@ -16,15 +14,18 @@
   }
   let { plan, names, onsend, onclose }: Props = $props();
 
-  const WORD = '削除';
+  const WORD = 'delete';
   let open = $state(false);
   let typed = $state('');
   $effect(() => {
     open = !!plan;
     typed = '';
   });
-  const ok = $derived(!!plan && plan.batch.ops.length > 0 && !plan.tooMany && (!plan.destructive || typed.trim() === WORD));
+  const ok = $derived(!!plan && plan.batch.ops.length > 0 && !plan.tooMany && (!plan.destructive || typed.trim().toLowerCase() === WORD));
   const delta = $derived(plan ? plan.netAfter - plan.netBefore : 0);
+  const rows = $derived(plan ? `${plan.batch.ops.length} ${plan.batch.ops.length === 1 ? 'row' : 'rows'}` : '');
+  /** The question with its object (its title). */
+  const ask = $derived(plan ? `${plan.destructive ? 'Delete' : 'Change'} ${rows}?` : '');
 
   function send(): void {
     if (!plan || !ok) return;
@@ -34,39 +35,33 @@
   }
 </script>
 
-<!-- a centred dialog with ✕ (DeskApp's desk dialogs), キャンセル + the verb at its foot -->
-<Sheet name="money.desk.bulk" bind:open title="まとめて変更" onclose={onclose}>
-  {#snippet footer()}
-    <div class="two-cta">
-      <button type="button" class="btn paper" data-sfx="back" onclick={() => (open = false)} {@attach plan?.destructive && ((el) => queueMicrotask(() => el.focus()))}
-        data-desk-bulk-no>{t('common.cancel')}</button>
-      <button type="button" class="btn" class:danger={plan?.destructive} aria-disabled={!ok || undefined} data-sfx="confirm" onclick={send} data-desk-bulk-yes>
-        {plan?.destructive ? '削除する' : '変更する'}</button>
-    </div>
-  {/snippet}
+<!-- a confirm (ui/ConfirmSheet: no ✕, Cancel + the verb), centred (DeskApp's desk dialogs); the typed word has nothing to lose
+     (navNoDraft) -->
+<ConfirmSheet name="money.desk.bulk" bind:open title={ask} onclose={onclose} verb={plan?.destructive ? 'Delete' : 'Change'} onyes={send} danger={!!plan?.destructive} disabled={!ok} focusNo={!!plan?.destructive} yes="desk-bulk-yes" no="desk-bulk-no">
   {#if plan}
     <div class="pv" data-desk-preview data-count={plan.batch.ops.length} data-delta={delta}>
-      <p class="big"><strong>{plan.batch.ops.length}件</strong> · {plan.batch.label.replace(/（.*$/, '')}</p>
-      {#if plan.unchanged}<p class="soft"><Phrases text={`${plan.unchanged}件はそのまま（もう同じか、精算の分担）`} /></p>{/if}
-      {#if plan.tooMany}<p class="err">一度に変えられるのは{BATCH_MAX}件までです。絞り込んでください。</p>{/if}
+      <p class="big"><strong>{rows}</strong> · {plan.batch.label.replace(/ \(\d+\)$/, '')}</p>
+      {#if plan.unchanged}<p class="soft">{plan.unchanged} left as they are (already the same, or a settlement’s split)</p>{/if}
+      {#if plan.tooMany}<p class="err">At most {BATCH_MAX} rows can change at once. Narrow the filter.</p>{/if}
       <PlanSummary batch={plan.batch} netBefore={plan.netBefore} netAfter={plan.netAfter} {names} />
       {#if plan.destructive && !plan.tooMany}
         <label class="word">
-          <span>確認のため「{WORD}」と入力してください（⌘Zで取り消せます）</span>
+          <span>Type “{WORD}” to confirm (⌘Z undoes it)</span>
           <input class="input" type="text" bind:value={typed} autocomplete="off" spellcheck="false" data-desk-word
             onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), send())} />
         </label>
       {/if}
     </div>
   {/if}
-</Sheet>
+</ConfirmSheet>
 
 <style>
-  .pv { display: grid; gap: 12px; padding: 0 0 8px; font: 400 var(--fs-body)/1.45 var(--font-ui); }
+  .pv { display: grid; gap: 12px; padding: 0 0 8px; font: 400 14px/1.45 var(--f-sans); }
   p { margin: 0; }
-  .big { font: 700 var(--fs-talk)/1.4 var(--font-ui); }
+  .big { font-size: 16px; font-weight: 400; }
+  .big strong { font-weight: 600; }
   .soft { color: var(--ink-2); }
-  .err { color: var(--danger); font-weight: 700; }
-  .word { display: grid; gap: 6px; font-weight: 700; }
-  .word input { font-size: var(--fs-input); }
+  .err { color: var(--danger); font-weight: 600; }
+  .word { display: grid; gap: 4px; }
+  .word span { font-size: 13px; font-weight: 500; color: var(--ink-2); }
 </style>

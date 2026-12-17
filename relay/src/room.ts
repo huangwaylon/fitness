@@ -1,6 +1,7 @@
 // The island room's logic, free of the Workers runtime so it is unit-testable: sockets, their attachments, the clock
-// and storage come in through RoomIO. The Durable Object (index.ts) is a thin adapter over this.
-import { CLOSE, HB_PING, HB_PONG, HIGHFIVE_HOLD_MS, LIVE_V, LIVE_VS, MAX_BYTES, NEST_GAP_MS, REPLAY_BYTES, claimOf, musicAt, pickMaySend, musicBeats, musicLive, isStored, scopeMaySend, otherVersion, parseClient, tokyoDayNum, type ClientMsg, type Gone, type LiveV, type MusicRec, type MusicSrc, type Notice, type PageVer, type RecordMark, type Relayed, type ServerMsg, type SgAt, type SgIntent, type SgView, type Who, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
+// and storage come in through RoomIO. The Durable Object (roomObject.ts) is a thin adapter over this.
+import { CLOSE, HB_PING, HB_PONG, HIGHFIVE_HOLD_MS, LIVE_V, LIVE_VS, MAX_BYTES, NEST_GAP_MS, REPLAY_BYTES, SNOW_GAP_MS, claimOf, musicAt, pickMaySend, musicBeats, musicLive, isStored, scopeMaySend, otherVersion, parseClient, tokyoDayNum, type ClientMsg, type Gone, type LiveV, type MusicRec, type MusicSrc, type Notice, type PageVer, type RecordMark, type Relayed, type ServerMsg, type SgAt, type SgIntent, type SgView, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
+import type { Who } from '../../app/src/lib/contract/api.ts';
 import type { RelayEvent } from './log.ts';
 import { AHEAD_MS } from '../../app/src/lib/contract/ops.ts';
 import { keyOwner, type Keys } from './auth.ts';
@@ -12,8 +13,10 @@ import { served } from './weather.ts';
 export interface Meta {
   who: Who | null;
   opened: number;
+  /** Replaced by a newer hello of its device (its `opened` kept for room.close's secs): let go, as `opened` 0 is. */
+  gone?: true;
   v?: LiveV;
-  /** The socket's own id (made at open, 2026-11-05): a walk's order is its socket's (admit). */
+  /** The socket's own id (made at open): a walk's order is its socket's (admit). */
   sk?: string;
   /** When the room last heard from it (its hello, then a message: kept every HEARD_EVERY_MS at most). */
   hd?: number;
@@ -23,12 +26,17 @@ export interface Meta {
   /** Whose admission ticket it came with (contract/ticket.ts, the Worker's check): its hello must be that person's,
    *  and it is never let go to make room for another. */
   tk?: Who;
-  /** Its hello's device id (`dev`, 2026-11-09): a hello replaces only the same device's sockets, and the person's other
+  /** Its hello's device id (`dev`): a hello replaces only the same device's sockets, and the person's other
    *  devices that said one hear their layout ops and `presence` (a phone from before it hears neither). */
   dv?: string;
-  /** Its hello's page (PageVer, 2026-11-22: its build `b`, protocol revision `pr`, seat tables `sv`): the log's
+  /** Its hello's page (PageVer: its build `b`, protocol revision `pr`, seat tables `sv`): the log's
    *  ws.hello, and told to the others (`ver`). */
   pv?: PageVer;
+  /** Its last `tent` (where its page is inside) and its `fish` line while out, as relayed (on the socket,
+   *  not the room's storage: gone with the socket, never a row written a step; a page that says hello later hears each
+   *  of its others' newest: presOf). */
+  te?: Relayed;
+  fi?: Relayed;
 }
 
 export interface Sock {
@@ -67,17 +75,10 @@ export interface RoomIO<S extends Sock> {
   /** A hello was welcomed: the room arms the ghosts' watch and fetches the real weather then, when it's due
    *  (weather.ts). */
   onHello?(): void;
-  /** Persist each person's last presence the room replays (Pres: fire and forget). */
-  savePres?(p: Pres): void;
   /** The room's events to the log (room.shut, room.drop, ws.hello: best effort). */
   log?(e: RelayEvent): void;
 }
 
-/** Each person's last presence the room replays to a page that says hello (2026-11-22: a page back while the room still
- *  held their old socket never heard it again, and the partner's villager stayed wrong until they moved): their `tent`
- *  (where they are inside: a room, a walk, a seat; `in: false` out) and their `fish` line while it's out. Presence still:
- *  never in the day's ring, gone with their last socket (close). */
-export type Pres = Partial<Record<Who, { tent?: Relayed; fish?: Relayed }>>;
 
 /** The high-fives held for people while they were away, one per (sender, recipient) pair (`<from>><to>`, e.g. `G>A`):
  *  the last one only, a newer one of the pair replacing it; when it was tapped (`at`, its identity) and when the room
@@ -88,7 +89,7 @@ export type Held = Partial<Record<string, { from: Who; to: Who; at: number; t: n
 export type Music = Partial<Record<MusicSrc, MusicRec>>;
 
 /** What the room acked but doesn't keep, as its storage holds it: `[<who>:<c>, {same, t}]`, oldest first. */
-export type Acked = [string, { same: string; t: number }][];
+type Acked = [string, { same: string; t: number }][];
 
 /** The day's claims (who made each, its stamp and sequence number: a resend of it is acked again) and each tree's
  *  last nest, kept apart from the ring so that trimming the ring, and a restart after it, never lets a claim be made
@@ -116,8 +117,8 @@ export type SgRow = SgKept | SgFold;
  *  they were the first trimmed, and every move rewrote it): each game's moves in order (`moves[i]`, the first of each
  *  `i`), its earliest end (`end`: its `i` the moves it follows), and its last move's stamp. One storage row a move
  *  (`sg:<g>:<i>`, the end `sg:<g>:e`) until SG_FOLD of them, or the end: then the game's moves so far go into its fold
- *  row (`sg:<g>`, `fold` of them) and their own rows go, so a wake reads a game's few rows, not its every move (2026-11-18,
- *  network review N4). A game goes SG_KEEP_MS after its last move, and past SG_GAMES the oldest. */
+ *  row (`sg:<g>`, `fold` of them) and their own rows go, so a wake reads a game's few rows, not its every move.
+ *  A game goes SG_KEEP_MS after its last move, and past SG_GAMES the oldest. */
 interface SgGame {
   moves: SgKept[];
   end?: SgKept;
@@ -148,13 +149,13 @@ function sgTakes(game: SgGame | undefined, m: SgIntent, who?: Who): boolean {
 
 /** A socket whose hello said `beat` (its phone sends something, the heartbeat at least, whenever it has sent nothing
  *  for 20 s) and that the room heard nothing from this long (no message, no heartbeat: three beats missed) is a ghost:
- *  a phone gone without closing it (asleep, out of signal), closed and its person gone (2026-11-05, relay review O2:
- *  the heartbeat's auto-response never woke the room, a ghost stayed `here`). A socket without `beat` (the apps before
+ *  a phone gone without closing it (asleep, out of signal), closed and its person gone (the
+ *  heartbeat's auto-response never wakes the room: a ghost would stay `here`). A socket without `beat` (the apps before
  *  it ping only when they've *heard* nothing for 20 s, so one only listening to the others' news may be silent for
  *  minutes) is never closed for its silence: it isn't told apart from a ghost. */
 export const SILENT_MS = 45_000;
 /** The watchdog's alarm at most this often (the room wakes for it: cheap, but not every second): it lands on the next
- *  socket's last + SILENT_MS (a ghost out within SILENT_MS + this, not the 60 + 30 s it was: 2026-11-22). */
+ *  socket's last + SILENT_MS (a ghost out within SILENT_MS + this). */
 const WATCH_MIN_MS = 5_000;
 /** A socket's dropped messages logged (room.drop) at most once this often, the rest counted into the next. */
 const DROP_LOG_MS = 60_000;
@@ -162,8 +163,8 @@ const DROP_LOG_MS = 60_000;
 const HEARD_EVERY_MS = 10_000;
 
 /** A socket must say hello within this long: one round trip and the phone's onopen (at boot a 1.5 s long task; a 3–5 s
- *  round trip on a poor line). 3 s locked such a phone out (2026-11-05: 3.2 s RTT, every hello closed 4003); MAX_PENDING
- *  keeps the silent sockets few however long this is. */
+ *  round trip on a poor line). 3 s locked such a phone out (3.2 s RTT: every hello closed 4003); every socket
+ *  comes with a key-proved ticket (auth.ts admission), so the silent ones are few. */
 export const HELLO_MS = 12_000;
 /** The day's world kept for a phone that opens later (docs/backend.md#shared-world): today's (Tokyo) changes, the
  *  last RING_MAX, and each person's last walk (never trimmed, carried into each new day). */
@@ -171,9 +172,6 @@ export const RING_MAX = 400;
 /** Per connection: a burst of 20, 20 a second after that. */
 const BURST = 20;
 const PER_SEC = 20;
-/** At most this many sockets waiting for their hello: a new one lets the oldest go. Welcomed sockets have no cap of
- *  their own and never count here: a person's hello replaces their earlier socket, so there are at most three. */
-export const MAX_PENDING = 4;
 /** How many acked-but-not-kept intents the room remembers for resends (room.ts acked). */
 const ACKED_MAX = 64;
 /** A person's phrases (`say`) at most one this often (ms): a newer one within it goes nowhere (the phone waits 1.5 s). */
@@ -182,6 +180,20 @@ const SAY_GAP_MS = 1000;
  *  is refused only when it set off (`s`, the relay's clock as the phone has it) this much before the kept one: a stale
  *  resend, never a phone's clock a little off. */
 const WALK_SKEW_MS = 5000;
+
+/** What the room keeps in its object's storage, a key each (roomObject.ts; the すごろく rows read when first needed). */
+export interface RoomSaved {
+  ring: Kept[];
+  rec: RecordMark | null;
+  recG: RecordMark | null;
+  held: Held;
+  gone: Gone;
+  wx: Wx | null;
+  day: DayIndex | null;
+  acked: Acked;
+  music: Music;
+  sg: SgRow[];
+}
 
 export class RoomCore<S extends Sock> {
   private readonly buckets = new WeakMap<S, Bucket>();
@@ -193,12 +205,14 @@ export class RoomCore<S extends Sock> {
   private day = -1;
   /** The numbered intents the room acked but doesn't keep (a high-five), the last ACKED_MAX: `<who>:<c>` → the intent
    *  and its stamp, so a resend after a reconnect is acked again, not delivered twice. Kept in storage (saveAcked:
-   *  a wake from hibernation remembers it; 2026-11-05, relay review R2). */
+   *  a wake from hibernation remembers it). */
   private acked: Map<string, { same: string; t: number }>;
   /** 英語すごろく's games by id (SgGame). */
   private games = new Map<string, SgGame>();
   /** When each person's last phrase went out (presence only: not kept). */
   private said = new Map<Who, number>();
+  /** Each person's last snowball relayed (SNOW_GAP_MS). */
+  private thrown = new Map<Who, number>();
 
   /** When each person's last socket closed (the room's clock), until they're back: the welcome's `gone`, for one gone
    *  quiet inside a room to come out of it on every phone at the same time (app store/where.svelte.ts). */
@@ -207,14 +221,25 @@ export class RoomCore<S extends Sock> {
   /** Tokyo's real sky by the hour (weather.ts), sent after each welcome and to everyone when it changes. */
   private wx: Wx | null;
 
-  /** Each person's last presence, replayed at hello (Pres). */
-  private pres: Pres;
   /** Per socket: when its last room.drop went to the log, and the drops since. */
   private readonly drops = new WeakMap<S, { at: number; n: number }>();
 
-  constructor(private readonly io: RoomIO<S>, private ring: Kept[] = [], private rec: RecordMark | null = null, private held: Held = {}, gone: Gone = {}, wx: Wx | null = null, private kept: DayIndex | null = null, private recG: RecordMark | null = null, acked: Acked = [], private music: Music = {}, sg?: SgRow[], pres: Pres = {}) {
+  private ring: Kept[];
+  /** The record's last change (welcome `rec`), and the last the guest heard of (guestNotice). */
+  private rec: RecordMark | null;
+  private recG: RecordMark | null;
+  private held: Held;
+  private kept: DayIndex | null;
+  private music: Music;
+
+  /** `saved`: what the object's storage kept (roomObject.ts), read back on a wake. */
+  constructor(private readonly io: RoomIO<S>, saved: Partial<RoomSaved> = {}) {
+    const { ring = [], rec = null, held = {}, gone = {}, wx = null, day = null, recG = null, acked = [], music = {}, sg } = saved;
+    this.ring = ring;
+    this.rec = rec;
+    this.recG = recG;
+    this.kept = day;
     this.music = { ...music };
-    this.pres = { ...pres };
     if (sg) this.loadSg(sg);
     this.acked = new Map(Array.isArray(acked) ? acked.slice(-ACKED_MAX) : []);
     this.wx = wx;
@@ -297,7 +322,7 @@ export class RoomCore<S extends Sock> {
   }
 
   message(s: S, raw: unknown): void {
-    // the heartbeat: answered as the runtime's auto-response answers it (index.ts), before anything else (a room
+    // the heartbeat: answered as the runtime's auto-response answers it (roomObject.ts), before anything else (a room
     // awake, or a test's): any socket, no bucket
     if (raw === HB_PING) {
       try {
@@ -310,7 +335,7 @@ export class RoomCore<S extends Sock> {
     const now = this.io.now();
     const meta = this.io.meta(s);
     // a socket let go (swept, or making room) before its hello: whatever it says now goes nowhere
-    if (!meta || (!meta.who && meta.opened === 0)) return;
+    if (!meta || (!meta.who && (meta.opened === 0 || meta.gone))) return;
     // heard from: not silent (sweepSilent)
     if (meta.who && now - (meta.hd ?? 0) >= HEARD_EVERY_MS) this.io.setMeta(s, { ...meta, hd: now });
     const msg = parseClient(raw);
@@ -350,12 +375,12 @@ export class RoomCore<S extends Sock> {
     }
     const { v: _v, c, ...intent } = msg;
     // a scoped decor op: a home's look and room its owner's (the outdoors anyone's, the guest's too: contract/layout.ts)
-    // (and its `at` not over a day ahead, as the record's check: the partner would apply a far-future op, 2026-11-08)
+    // (and its `at` not over a day ahead, as the record's check: the partner would apply a far-future op)
     if (intent.kind === 'decor' && (!scopeMaySend(who, intent.sc, intent.id) || intent.at > now + AHEAD_MS)) {
       this.drop(s, raw, 'scope', who);
       return c !== undefined ? this.ack(s, c, this.stamp(), false) : undefined;
     }
-    // a goal tree's fruit its owner's alone (live-protocol.ts pickMaySend: credited to the tree's owner, 2026-11-16)
+    // a goal tree's fruit its owner's alone (live-protocol.ts pickMaySend: credited to the tree's owner)
     if (intent.kind === 'pick' && !pickMaySend(who, intent.id)) {
       this.drop(s, raw, 'pick', who);
       return c !== undefined ? this.ack(s, c, this.stamp(), false) : undefined;
@@ -383,6 +408,11 @@ export class RoomCore<S extends Sock> {
       if (now - (this.said.get(who) ?? -Infinity) < SAY_GAP_MS) return;
       this.said.set(who, now);
     }
+    if (intent.kind === 'snow') {
+      // presence only, one a person each SNOW_GAP_MS, never at oneself
+      if (intent.to === who || now - (this.thrown.get(who) ?? -Infinity) < SNOW_GAP_MS) return;
+      this.thrown.set(who, now);
+    }
     const out: Relayed = { ...intent, v: LIVE_V, who, t: this.stamp() };
     if (out.kind === 'music') {
       // a wrong clock can't pin the stage; a stale record (a resend, a race lost) or one already over goes nowhere, its
@@ -409,10 +439,10 @@ export class RoomCore<S extends Sock> {
       this.send(p, out);
       heard = true;
     }
-    // a decor op to my other devices too (the editor on the Mac, the island on the phone; 2026-11-09)
+    // a decor op to my other devices too (the editor on the Mac, the island on the phone)
     if (out.kind === 'decor') for (const p of this.mine(s, who)) this.send(p, out);
-    // where I am inside, my line: kept for a page that says hello later (Pres)
-    if (out.kind === 'tent' || out.kind === 'fish') this.keepPres(who, out);
+    // where I am inside, my line: kept on this socket for a page that says hello later (presOf)
+    if (out.kind === 'tent' || out.kind === 'fish') this.keepPres(s, out);
     // a high-five with nobody there to hear it: held for them, the last one only
     if (to && !heard) {
       this.held = { ...this.held, [`${who}>${to}`]: { from: who, to, at: (out as { at: number }).at, t: out.t } };
@@ -442,10 +472,12 @@ export class RoomCore<S extends Sock> {
     // other devices stay (a hello without `dev` replaces those without it, as before)
     const theirs = this.authed(who);
     const was = theirs.filter((x) => this.io.meta(x)?.dv === dev);
+    // a late hello (a stalled socket's, after its device's newer one was in): this one goes, never the newer
+    if (was.some((x) => (this.io.meta(x)?.opened ?? 0) > meta.opened)) return this.shut(s, CLOSE.replaced, 'replaced', meta);
     for (const old of was) {
       // drop it from the room first, so its close doesn't announce me gone
       const om = this.io.meta(old);
-      this.io.setMeta(old, { who: null, opened: om?.opened ?? 0 });
+      this.io.setMeta(old, { who: null, opened: om?.opened ?? 0, gone: true });
       this.shut(old, CLOSE.replaced, 'replaced', om);
     }
     const t = this.io.now();
@@ -461,7 +493,7 @@ export class RoomCore<S extends Sock> {
     const gone: Gone = {};
     for (const w of ['A', 'B', 'G'] as const) if (this.gone[w] !== undefined && !here.includes(w)) gone[w] = this.gone[w];
     if (this.gone[who] !== undefined) this.setGone(who, undefined);
-    // `hb`: this room answers the heartbeat (HB_PING) without waking (2026-11-05)
+    // `hb`: this room answers the heartbeat (HB_PING) without waking
     const rec = who === 'G' ? this.recG : this.rec;
     const mine = dev ? this.authed(who).some((x) => x !== s) : false;
     this.send(s, { v: LIVE_V, kind: 'welcome', me: who, peer, t, ...(rec ? { rec } : {}), here, ...(Object.keys(gone).length ? { gone } : {}), hb: true, ...(mine ? { mine: true as const } : {}) });
@@ -476,13 +508,13 @@ export class RoomCore<S extends Sock> {
       this.io.saveMusic?.(this.music);
     }
     // the others here: what their pages are, where they are inside, their lines out (a page that comes, or comes back
-    // while the room still held its old socket, has them at once: Pres)
+    // while the room still held its old socket, has them at once: presOf)
     for (const w of here) {
       const p = this.pageOf(w);
       if (p) this.send(s, { v: LIVE_V, kind: 'ver', who: w, t, ...p });
-      const kept = this.pres[w];
-      if (kept?.tent) this.send(s, kept.tent);
-      if (kept?.fish) this.send(s, kept.fish);
+      const kept = this.presOf(w);
+      if (kept.tent) this.send(s, kept.tent);
+      if (kept.fish) this.send(s, kept.fish);
     }
     if (since !== undefined) {
       // the day in as few `replay` messages as fit (mine too: a phone that lost its own record gets it back)
@@ -498,7 +530,7 @@ export class RoomCore<S extends Sock> {
     }
     // the others hear I'm here; and when the room still held a socket of mine (a ghost, the same device's last, another
     // device), that I'm back (`re`): who's here doesn't change for them, but this page has nothing of theirs, so they say
-    // where they are again (2026-11-22: a rejoin went unannounced, the partner's tent, line and walk never re-sent)
+    // where they are again (else a rejoin goes unannounced: the partner's tent, line and walk never re-sent)
     for (const p of this.others(who)) {
       this.send(p, { v: LIVE_V, kind: 'presence', who, on: true, t, ...(theirs.length ? { re: true as const } : {}) });
       if (Object.keys(pv).length) this.send(p, { v: LIVE_V, kind: 'ver', who, t, ...pv });
@@ -515,12 +547,26 @@ export class RoomCore<S extends Sock> {
     return ss[0]?.pv;
   }
 
-  /** Keep `who`'s last `tent` (where they are inside) or `fish` (their line, while it's out) for the hellos (Pres). */
-  private keepPres(who: Who, m: Relayed): void {
-    const was = this.pres[who] ?? {};
-    const next = m.kind === 'tent' ? { ...was, tent: m } : m.kind === 'fish' ? (m.ph === 'off' || m.ph === 'reel' ? (({ fish: _f, ...rest }) => rest)(was) : { ...was, fish: m }) : was;
-    this.pres = { ...this.pres, [who]: next };
-    this.io.savePres?.(this.pres);
+  /** Keep a socket's last `tent` (where its page is inside) or `fish` (its line, while out) on its attachment. */
+  private keepPres(s: S, m: Relayed): void {
+    const meta = this.io.meta(s);
+    if (!meta) return;
+    if (m.kind === 'tent') this.io.setMeta(s, { ...meta, te: m });
+    else if (m.kind === 'fish') {
+      const { fi: _f, ...rest } = meta;
+      this.io.setMeta(s, m.ph === 'off' || m.ph === 'reel' ? rest : { ...rest, fi: m });
+    }
+  }
+
+  /** `who`'s presence as their sockets keep it: the newest `tent` and `fish` of any (by the room's stamp). */
+  private presOf(who: Who): { tent?: Relayed; fish?: Relayed } {
+    let tent: Relayed | undefined, fish: Relayed | undefined;
+    for (const x of this.authed(who)) {
+      const m = this.io.meta(x);
+      if (m?.te && (!tent || m.te.t > tent.t)) tent = m.te;
+      if (m?.fi && (!fish || m.fi.t > fish.t)) fish = m.fi;
+    }
+    return { ...(tent ? { tent } : {}), ...(fish ? { fish } : {}) };
   }
 
   /** The real sky was fetched (weather.ts): kept for the welcomes, and when it changed (`send`) every phone hears it.
@@ -549,7 +595,15 @@ export class RoomCore<S extends Sock> {
 
   /** The record changed (its RPC after a write): every connected phone hears it, the writer's own
    *  too, but the guest only what it may see of (guestNotice; `guest`: the record's word on it). Returns how many. */
-  notify(n: Notice, guest?: boolean): number {
+  notify(n: Notice, guest?: boolean, only?: Who): number {
+    // (an owner's write alone, `only`: told only that person's sockets; the welcomes' marks stay, so no other phone's
+    // catch-up learns when it happened)
+    if (only) {
+      const to = this.authed(only);
+      const m: ServerMsg = { v: LIVE_V, kind: 'changed', what: n.what, who: n.who, at: n.at, rev: n.rev, ...(n.sid ? { sid: n.sid } : {}), ...(n.calm ? { calm: true } : {}), t: this.io.now() };
+      for (const s of to) this.send(s, m);
+      return to.length;
+    }
     const forG = this.guestNotice(n, guest);
     let moved = false;
     if (!this.rec || n.at > this.rec.at || n.rev !== this.rec.rev) {
@@ -587,12 +641,6 @@ export class RoomCore<S extends Sock> {
     const t = at ?? this.io.now();
     if (this.authed(who).length) return this.ownPresence(who, t);
     this.setGone(who, t);
-    // their presence with them: nothing of it replayed to a page that comes while they're away
-    if (this.pres[who]) {
-      const { [who]: _was, ...rest } = this.pres;
-      this.pres = rest;
-      this.io.savePres?.(this.pres);
-    }
     for (const p of this.others(who)) if (p !== s) this.send(p, { v: LIVE_V, kind: 'presence', who, on: false, t });
   }
 
@@ -627,7 +675,7 @@ export class RoomCore<S extends Sock> {
     for (const s of this.io.sockets()) {
       const m = this.io.meta(s);
       if (!m || m.who) continue;
-      if (m.opened === 0) continue; // already let go
+      if (m.opened === 0 || m.gone) continue; // already let go
       const due = m.opened + HELLO_MS;
       if (due <= now) {
         this.io.setMeta(s, { who: null, opened: 0 });
@@ -635,26 +683,6 @@ export class RoomCore<S extends Sock> {
       } else next = next === null ? due : Math.min(next, due);
     }
     return next;
-  }
-
-  /** Room for one more socket: the silent ones past their time swept out, then the oldest still waiting for a hello
-   *  let go until fewer than MAX_PENDING wait (so a few silent sockets can never keep a phone out). Returns how many
-   *  were let go to make room. */
-  makeRoom(): number {
-    this.sweep();
-    // (a ticketed one never: it proved a key before it got here, and has its hello's time like any)
-    const waiting = this.io.sockets().filter((s) => {
-      const m = this.io.meta(s);
-      return m && !m.who && m.opened !== 0 && !m.tk;
-    }).sort((x, y) => this.io.meta(x)!.opened - this.io.meta(y)!.opened);
-    let n = 0;
-    while (waiting.length - n >= MAX_PENDING) {
-      const s = waiting[n++];
-      const m = this.io.meta(s);
-      this.io.setMeta(s, { who: null, opened: 0 });
-      this.shut(s, CLOSE.timeout, 'no hello', m);
-    }
-    return n;
   }
 
   /** Today's world (a new Tokyo day starts empty but for each person's last walk: where their villager stands, however
@@ -736,7 +764,7 @@ export class RoomCore<S extends Sock> {
   }
 
   /** The games as kept (rows in no order: the folds first, then each game's own rows in its order, up to a gap), those
-   *  past SG_KEEP_MS let go. The room's storage reads them when a message needs them (index.ts: a hello, a move, a
+   *  past SG_KEEP_MS let go. The room's storage reads them when a message needs them (roomObject.ts: a hello, a move, a
    *  view), never on every wake. */
   loadSg(rows: readonly SgRow[]): void {
     const folds = rows.filter((r): r is SgFold => 'moves' in r);
@@ -819,13 +847,14 @@ export class RoomCore<S extends Sock> {
     return true;
   }
 
-  /** Keep a change the world took (admit) in the day's world. A walk replaces its person's last one; past RING_MAX the
+  /** Keep a change the world took (admit) in the day's world. A walk replaces its person's last one, a snowball's roll
+   *  that ball's last (whoever rolled it: the last wins); past RING_MAX the
    *  oldest earlier change that claims nothing and isn't a walk goes (else the oldest that isn't a walk: its claim
    *  stays in the day's claims, saveDay); never `e` itself (a ring full of claims dropped a watering as it was kept:
-   *  relayed live, never replayed, 2026-11-20). */
+   *  relayed live, never replayed). */
   private keep(e: Kept): void {
     const ring = this.fresh();
-    const rest = e.kind === 'walk' ? ring.filter((x) => !(x.kind === 'walk' && x.who === e.who)) : [...ring];
+    const rest = e.kind === 'walk' ? ring.filter((x) => !(x.kind === 'walk' && x.who === e.who)) : e.kind === 'roll' ? ring.filter((x) => !(x.kind === 'roll' && x.id === e.id)) : [...ring];
     while (rest.length >= RING_MAX) {
       const i = rest.findIndex((x) => x.kind !== 'walk' && !claimOf(x));
       rest.splice(i >= 0 ? i : Math.max(0, rest.findIndex((x) => x.kind !== 'walk')), 1);
@@ -850,8 +879,9 @@ function seqOf(raw: unknown): number | null {
   return kind !== 'ping' && kind !== 'hello' && Number.isInteger(c) && (c as number) > 0 && (c as number) < 1e15 ? (c as number) : null;
 }
 
-/** A message's `kind` for the log (a token: room.drop), `bad` when it has none it could say. */
-function kindOf(raw: unknown): string {
+/** A message's `kind` for the log (a token: room.drop), `bad` when it has none it could say; past MAX_BYTES `big`, never
+ *  parsed. @public (roomObject.ts) */
+export function kindOf(raw: unknown): string {
   if (typeof raw !== 'string') return 'binary';
   if (raw.length > MAX_BYTES) return 'big';
   try {

@@ -10,16 +10,19 @@
 // Each `/api` request is timed here (the wall time of the record's answer: in a Worker the clock moves only across
 // I/O, so this is the round trip to the object, its queue and its work) and handed to `onReq` with the record's meta
 // (reqMeta.ts): the relay's `req` event in the log (docs/ops/observability.md).
-import { corsRoute, keyOwner, type Keys } from './auth.ts';
+import { corsRoute, keyOwner, KEY_RE, type Keys } from './auth.ts';
+import { digestHex } from './bytes.ts';
 import type { Who } from '../../app/src/lib/contract/api.ts';
 import { SIG_HEADER, TIME_HEADER, VIA_HEADER, sigShaped, verifyAdmin } from './sign.ts';
 import { textCapped } from './body.ts';
+import { ipNet, ipOf } from './gate.ts';
 import { MAX_BODY_CHARS } from '../../app/src/lib/contract/api.ts';
 import { isRec } from '../../app/src/lib/contract/guards.ts';
 import { isLogId, LOG_ACTIONS } from '../../app/src/lib/contract/log.ts';
 import { errName } from './log.ts';
 import type { ReqMeta } from './reqMeta.ts';
-import { PAIR_BODY_MAX } from './finance.ts';
+import { PAIR_BODY_MAX } from './finPair.ts';
+import { WindowCounter } from './limit.ts';
 
 /** What the routes need from the store (the Durable Object's RPC methods). */
 export interface StoreRoom {
@@ -36,7 +39,6 @@ const ADMIN_MAX_CHARS = 4_000_000;
  *  keyValue; a key is 32–128 hex characters, ≤ 768 escaped). Inside a JSON string a quote is escaped, so this never
  *  matches text in a value; a nested object's `key` (a pref's: a name, never hex) is matched but isn't a key's shape. */
 const KEY_FIELD = /"(?:k|\\u006[bB])(?:e|\\u0065)(?:y|\\u0079)"\s*:\s*"((?:[^"\\]|\\.){1,800})"/g;
-const KEY_SHAPE = /^[0-9a-fA-F]{32,128}$/;
 /** A `"key"` member's value as JSON.parse reads it, when it has a key's shape; else null. */
 function keyValue(raw: string): string | null {
   let v: unknown = raw;
@@ -47,7 +49,7 @@ function keyValue(raw: string): string | null {
       return null;
     }
   }
-  return typeof v === 'string' && KEY_SHAPE.test(v) ? v : null;
+  return typeof v === 'string' && KEY_RE.test(v) ? v : null;
 }
 /** A body without a key at all that still goes on to the record: keyless `health`, a `pairredeem` (so as large as the
  *  record takes one), or small junk it refuses. */
@@ -74,23 +76,21 @@ function keyGate(text: string, keys: Keys): { ok: boolean; seen?: string; who?: 
 
 /** A literal as JSON may spell it: each letter or `_` itself or its `\u00XX` escape (any case), for finGate. */
 const jsonLit = (s: string): string => [...s].map((c) => `(?:${c}|\\\\u00${c.charCodeAt(0).toString(16)})`).join('');
-/** The shared money in a body (contract/guest.ts membersOnly): an op of a `fin_*` type, the money's snapshot (`kinds`
- *  fin), its history (`finlog`), a pairing code asked for. */
-const FIN_GATE = new RegExp(`"${jsonLit('type')}"\\s*:\\s*"${jsonLit('fin_')}|"${jsonLit('kinds')}"\\s*:\\s*"${jsonLit('fin')}|"${jsonLit('action')}"\\s*:\\s*"(?:${jsonLit('paircode')}|${jsonLit('finlog')})"`, 'i');
+/** The money in a body (contract/finSlot.ts FIN_AUDIENCE: every `fin_*` type the members' or an owner's): an op of a
+ *  `fin_*` type, a snapshot of any `kinds` (each is the money's: SNAPSHOT_KINDS `fin`, `bank`), its history (`finlog`),
+ *  a pairing code asked for. */
+const FIN_GATE = new RegExp(`"${jsonLit('type')}"\\s*:\\s*"${jsonLit('fin_')}|"${jsonLit('kinds')}"\\s*:|"${jsonLit('action')}"\\s*:\\s*"(?:${jsonLit('paircode')}|${jsonLit('finlog')})"`, 'i');
 
 /**
- * Whether a body asks for the shared money (finGate's first layer: the guest's key is refused it here, before the
- * record parses the batch; the record's own rule, contract/guest.ts, is the second). A scan of the text, escapes too, so
+ * Whether a body asks for the money (finGate's first layer: the guest's key is refused it here, before the record
+ * parses the batch; the record's own rule, contract/guest.ts audienceSees / membersOnly, is the second). A scan of the text, escapes too, so
  * no spelling of `fin_` slips by; a member's body is never scanned. @public (test/finance.test.ts)
  */
 export const finGate = (text: string): boolean => FIN_GATE.test(text);
 
 /** A presented key's hash as the log keeps it (`kh`): the first 4 hex of its SHA-256 (lower case, as keys compare), never
  *  the key. */
-async function keyHash(key: string): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key.toLowerCase())));
-  return Array.from(d.slice(0, 2), (b) => b.toString(16).padStart(2, '0')).join('');
-}
+const keyHash = (key: string): Promise<string> => digestHex(key.toLowerCase(), 2);
 
 /** A refused body's action and ids for its `req` row (which caller a stale key is: a Shortcut's ingest, an old app),
  *  parsed only when small (the Worker's CPU: a refused body is a few hundred bytes). */
@@ -117,17 +117,11 @@ export type PairIp = (ip: string) => { ok: boolean; log: boolean };
 /** The Worker's per-address count of `pairredeem` (in the isolate's memory: an eviction or another isolate only forgives
  *  a minute; the record's global ceiling is the bound). @public (index.ts, test/finance.test.ts) */
 export function pairLimiter(now: () => number = Date.now): PairIp {
-  let minute = -1, told = false;
-  const n = new Map<string, number>();
+  const n = new WindowCounter(60_000, PAIR_IPS_MAX), refused = new WindowCounter(60_000);
   return (ip) => {
-    const m = Math.floor(now() / 60_000);
-    if (m !== minute || n.size >= PAIR_IPS_MAX) (minute = m), (told = false), n.clear();
-    const c = (n.get(ip) ?? 0) + 1;
-    n.set(ip, c);
-    if (c <= PAIR_IP_PER_MINUTE) return { ok: true, log: false };
-    const log = !told;
-    told = true;
-    return { ok: false, log };
+    const t = now();
+    if (n.hit(ip, t) <= PAIR_IP_PER_MINUTE) return { ok: true, log: false };
+    return { ok: false, log: refused.hit('', t) === 1 };
   };
 }
 
@@ -145,6 +139,26 @@ function isRedeem(text: string): boolean {
 export type OnReq = (meta: ReqMeta, ms: number) => void;
 
 /** `pairIp`: the per-address count of pairing redeems (pairLimiter; none: not counted here). */
+/** The Worker's own refusals of `/api` bodies (too large, no person's key, the guest's money), each kind (key hash,
+ *  action, status) logged at most once a minute per isolate, the ones between folded into the next line's `same`: an
+ *  Origin-less loop of junk posts costs the log a row a minute, never its day's info cap (~4,000 such rows once
+ *  closed the relay's info bucket till 00:00 UTC, every phone's `req` line with it). */
+const refusedReq = new Map<string, { n: number; at: number }>();
+const REFUSED_MS = 60_000, REFUSED_KINDS_MAX = 500;
+function refusedOnce(onReq: OnReq | undefined, m: ReqMeta, ms: number, now = Date.now()): void {
+  const k = `${m.kh ?? ''}|${m.action}|${m.st}`, c = refusedReq.get(k) ?? { n: 0, at: -Infinity };
+  c.n++;
+  if (now - c.at >= REFUSED_MS) {
+    onReq?.({ ...m, ...(c.n > 1 ? { same: c.n } : {}) }, ms);
+    c.n = 0;
+    c.at = now;
+  }
+  if (!refusedReq.has(k) && refusedReq.size >= REFUSED_KINDS_MAX) refusedReq.clear();
+  refusedReq.set(k, c);
+}
+/** Tests: forget the refusals' minutes. */
+export const resetRefusedReq = (): void => refusedReq.clear();
+
 export async function apiRoute(req: Request, allowed: string, store: () => StoreRoom, onReq?: OnReq, keys?: Keys, pairIp?: PairIp): Promise<Response> {
   const headers = corsRoute(req, allowed, 'Content-Type');
   if (headers instanceof Response) return headers;
@@ -157,26 +171,26 @@ export async function apiRoute(req: Request, allowed: string, store: () => Store
   const t0 = Date.now();
   const bare = (st: string, inB: number, exc?: string): ReqMeta => ({ action: 'other', st, role: null, rid: null, sid: null, inB, outB: 0, ...(exc ? { exc } : {}) });
   if (Number(req.headers.get('Content-Length') ?? 0) > MAX_BODY_CHARS * 4) {
-    onReq?.(bare('too_large', Number(req.headers.get('Content-Length'))), 0);
+    refusedOnce(onReq, bare('too_large', Number(req.headers.get('Content-Length'))), 0);
     return json('{"ok":false,"error":"too_large"}');
   }
   // (read no further than the cap: a chunked body has no Content-Length to refuse it by)
   const text = await textCapped(req, MAX_BODY_CHARS);
   if (text === null) {
-    onReq?.(bare('too_large', MAX_BODY_CHARS), Date.now() - t0);
+    refusedOnce(onReq, bare('too_large', MAX_BODY_CHARS), Date.now() - t0);
     return json('{"ok":false,"error":"too_large"}');
   }
   // no person's key: refused here (a stranger's body never reaches the record), its key's hash in the log
   const gate: ReturnType<typeof keyGate> = keys ? keyGate(text, keys) : { ok: true };
   if (!gate.ok) {
-    onReq?.({ ...bare('unauthorized', text.length), ...callerOf(text), ...(gate.seen ? { kh: await keyHash(gate.seen) } : {}) }, Date.now() - t0);
+    refusedOnce(onReq, { ...bare('unauthorized', text.length), ...callerOf(text), ...(gate.seen ? { kh: await keyHash(gate.seen) } : {}) }, Date.now() - t0);
     return json('{"ok":false,"error":"unauthorized"}');
   }
-  // a pairing redeem: counted by its address here, before the record (pairLimiter), whatever key it carries (the
-  // record refuses a key-bearing or larger one before its shared count: finance.ts redeem); the header is missing only
-  // off Cloudflare (tests, a local run), whose requests share one count
+  // a pairing redeem: counted by its network here (ipNet, as every limit: a rotating IPv6 /64 is one), before the
+  // record (pairLimiter), whatever key it carries (the record refuses a key-bearing or larger one before its shared
+  // count: finance.ts redeem); off Cloudflare (tests, a local run) the header is missing and they share one count
   if (pairIp && text.length <= PAIR_BODY_MAX && isRedeem(text)) {
-    const r = pairIp(req.headers.get('CF-Connecting-IP') ?? 'local');
+    const r = pairIp(ipNet(ipOf(req)) || 'local');
     if (!r.ok) {
       if (r.log) onReq?.({ ...bare('busy', text.length), action: 'pairredeem' }, Date.now() - t0);
       return json('{"ok":false,"error":"busy"}');
@@ -184,7 +198,7 @@ export async function apiRoute(req: Request, allowed: string, store: () => Store
   }
   // the guest's key and the shared money: refused here, before the record parses a byte (finGate)
   if (gate.who === 'G' && finGate(text)) {
-    onReq?.({ ...bare('forbidden', text.length), ...callerOf(text), role: 'G', why: 'fin' }, Date.now() - t0);
+    refusedOnce(onReq, { ...bare('forbidden', text.length), ...callerOf(text), role: 'G', why: 'fin' }, Date.now() - t0);
     return json('{"ok":false,"error":"forbidden","detail":"members only"}');
   }
   try {

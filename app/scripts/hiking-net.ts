@@ -13,6 +13,7 @@ import { gzipSync } from 'node:zlib';
 import { TRAILS } from '../src/lib/hiking/trails.ts';
 import { buildNet, OTHER_KINDS, ROAD_KINDS, ROAD_KEEP_M, simplify, TRAIL_KINDS, type Overpass } from '../src/lib/hiking/netBuild.ts';
 import type { TrackFile } from '../src/lib/hiking/types.ts';
+import { M_LAT, mLon } from '../src/lib/contract/geo.ts';
 
 const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const WAITS = [0, 10_000, 30_000];
@@ -36,10 +37,10 @@ for (const s of slugs) if (!japan.includes(s)) throw new Error(`${s}: not one of
 /** The query: the box of the track + PAD_M, the roads within ROAD_KEEP_M of the track (a ~30 m simplified line). */
 function query(t: TrackFile): string {
   const lats = t.pts.map((p) => p[1]), lons = t.pts.map((p) => p[0]);
-  const dLat = PAD_M / 111_320, dLon = dLat / Math.cos((lats[0] * Math.PI) / 180);
+  const dLat = PAD_M / M_LAT, dLon = dLat / Math.cos((lats[0] * Math.PI) / 180);
   const bbox = [Math.min(...lats) - dLat, Math.min(...lons) - dLon, Math.max(...lats) + dLat, Math.max(...lons) + dLon].map((x) => x.toFixed(5)).join(',');
-  const k = 111_320 * Math.cos((lats[0] * Math.PI) / 180);
-  const line = simplify(t.pts.map((p): [number, number] => [p[0] * k, p[1] * 111_320]), 30).map(([x, y]) => `${(y / 111_320).toFixed(5)},${(x / k).toFixed(5)}`).join(',');
+  const k = mLon(lats[0]);
+  const line = simplify(t.pts.map((p): [number, number] => [p[0] * k, p[1] * M_LAT]), 30).map(([x, y]) => `${(y / M_LAT).toFixed(5)},${(x / k).toFixed(5)}`).join(',');
   const re = (ks: readonly string[]) => `"^(${ks.join('|')})$"`;
   return `[out:json][timeout:120];
 (

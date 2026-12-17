@@ -40,7 +40,6 @@
   "todo.offFor": "{name}：端末の通知がオフ",
   "todo.enableHere": "この端末で通知を受け取る",
   "todo.dueChip": "期限：{when}",
-  "todo.bell": "通知あり",
   "todo.peek": "期限が近いやること",
   "todo.pastDays": "前の日",
   "todo.openAll": "やることを開く",

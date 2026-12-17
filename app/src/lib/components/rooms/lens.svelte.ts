@@ -3,7 +3,7 @@
 // wider canvas capped at 120° across: firstPerson.ts), kept on this phone only
 // (DEVICE.fpvFov), the same in every room; the rooms' engines eased to it by their components. No three.js
 // (rooms/gesture.ts loads it before the engines).
-import { DEVICE, localKV, writeRaw } from '#lib/sync/storage.ts';
+import { DEVICE, devicePref } from '#lib/sync/storage.ts';
 
 /** The lens (vertical degrees): a head's, not the rooms' long 32°. Where it starts. */
 export const FOV = 70;
@@ -18,22 +18,15 @@ const rad = Math.PI / 360;
  *  `f` (the world under the fingers grows by `f`), clamped. */
 export const zoomFov = (deg: number, f: number): number => clampFov(Math.atan(Math.tan(clampFov(deg) * rad) / f) / rad);
 
-function initial(): number {
-  try {
-    const v = localKV()?.getItem(DEVICE.fpvFov);
-    return v ? clampFov(Number(v)) : FOV;
-  } catch {
-    return FOV;
-  }
-}
+const kept = devicePref(DEVICE.fpvFov, (v) => (v ? clampFov(Number(v)) : null), FOV);
 
 /** The lens kept (vertical degrees). */
-export const lens = $state<{ fov: number }>({ fov: initial() });
+export const lens = $state<{ fov: number }>({ fov: kept.read() });
 
 /** A new lens (clamped, to a tenth), kept on this phone. */
 export function setLens(deg: number): void {
   const v = Math.round(clampFov(deg) * 10) / 10;
   if (v === lens.fov) return;
   lens.fov = v;
-  writeRaw(localKV(), DEVICE.fpvFov, String(v));
+  kept.write(v);
 }

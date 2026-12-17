@@ -22,18 +22,20 @@
 // page's first paint they're simply there.
 // `?arrive` (dev or test mode): the arrival plays on load; `?leave=<ms>`: the visit ends that long after they're here; `?stroll`: a
 // stroll now; `?meet`: the partner comes over now.
+import type { Who } from '#lib/types.ts';
 import { dayRecord } from '#lib/world/dayRecord.ts';
 import { untrack, type Component } from 'svelte';
 import { tall3d } from '../villager3d/manifest.ts';
 import type { EmoteIcon } from '#lib/art.ts';
 import { actors, addFx, awayFromHome, busy, cancel, faceToward, later, livePos, place as placeActor, setEmote, setMotion, walkTo } from '../motion/director.svelte.ts';
-import { BEHAVIOUR, EDGE_FADE_MS, MUMBLES, POP_MS, VISITOR_SPEED, WAY_MS, nudge, pickAct, pickEmote, strollSpots, strollTrack, tapMotion, wayMs, type Way } from './visitorLife.ts';
+import { SPEED } from '#lib/world/speed.ts';
+import { BEHAVIOUR, EDGE_FADE_MS, MUMBLES, POP_MS, WAY_MS, nudge, pickAct, pickEmote, strollSpots, strollTrack, tapMotion, wayMs, type Way } from './visitorLife.ts';
 import { drop, following, playTrack } from './trackPlay.ts';
 import type { Pt } from '#lib/world/walkGraph.ts';
 import { t } from '#lib/i18n/index.ts';
 import '#lib/i18n/visitors.ts'; // its strings, loaded with it
 import { dayKey, minuteNow, now } from '#lib/time/clock.ts';
-import { localDateAt } from '#lib/time/dates.ts';
+import { localDateAt, tokyoMidnightOf } from '#lib/time/dates.ts';
 import { cue } from '#lib/sound/cues.ts';
 import { eventJingle } from '#lib/sound/sound.svelte.ts';
 import { sceneSfx } from './sceneTaps.ts';
@@ -41,11 +43,11 @@ import { clearAt, guardsU, stageGeo } from './placement.ts';
 import { zodiacOf } from '#lib/world/beach.ts';
 import { hook, hookFlag, islandSeed } from '#lib/world/devHooks.ts';
 import { meetVisitor, turnTo, presence, strollRoute, villagerFree, visitorRoute, visitorWalkable } from './avatar.ts';
-import { VILLAGER } from './scene.ts';
+import { VILLAGER } from '#lib/world/scene.ts';
 import { BUILDINGS, CENTRE_STAGE } from '#lib/world/world.ts';
 import { site } from './site.svelte.ts';
 import type { World } from './camera.svelte.ts';
-import { figure, thing, things3 } from '../world3d/things3.ts';
+import { figure, probe, thing, things3 } from '../world3d/things3.ts';
 import { beachedAt, onBeach, visitorLine, visitorNow, type VisitorId } from '#lib/world/visitors.ts';
 import { ROLES, fortuneOf, giftOf, isSpecial, npcIcon, type SpecialId } from '#lib/world/visitorRoles.ts';
 import { findKey, findsView } from '#lib/model/finds.ts';
@@ -53,7 +55,6 @@ import { recordFind } from '#lib/store/actions.ts';
 import { week } from '#lib/store/week.svelte.ts';
 import { toasts } from '#lib/ui-state/toast.svelte.ts';
 import { i18n } from '#lib/i18n/index.ts';
-import { dateMs, ZONE_OFFSET_MS } from '#lib/time/dates.ts';
 import type { Choice } from '#lib/world/pager.ts';
 import type { SaySpeaker } from '#lib/world/say.ts';
 import { stretch } from '../motion/stretch.svelte.ts';
@@ -67,14 +68,25 @@ import { handOver, holding, markVeg, myAsk, vegDay } from './vegAsk.svelte.ts';
 import { vegGift, type VegRequest } from '#lib/world/vegRequest.ts';
 import { cropName } from './farmUi.svelte.ts';
 import { loadNames } from './catchLine.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
+
+/** The visitors' phases as they changed, `id:phase` (an arrival's way too, `id:way:<way>`), the last PHASES_KEPT (the e2e's __world3d.visitorPhases): a phase
+ *  set and left inside one task (Linux WebKit's first seconds block the page, its timers then fire together: an arrival
+ *  6.3 s late, its end a few ms on) is never on screen for a look taken every 50 ms (visitor-life's jack and celeste,
+ *  2 of 5, run 49764709466). */
+const PHASES_KEPT = 32;
+export const phasesSeen: string[] = [];
+const sawPhase = (id: string, p: string) => {
+  phasesSeen.push(`${id}:${p}`);
+  if (phasesSeen.length > PHASES_KEPT) phasesSeen.shift();
+};
 
 /** The day Gulliver was woken this session (he stays up for it). */
 let wokeOn: string | null = null;
 
-export type ShopSheet = Component<{ open: boolean; id: SpecialId; pool: 'dear' | 'any'; name: string }>;
+type ShopSheet = Component<{ open: boolean; id: SpecialId; pool: 'dear' | 'any'; name: string }>;
 /** Gulliver's sleep talk or an おねがい's caption over their head (SceneTaps draws it: an overlay, the wish's kind). */
-export type Mumble = { n: number; text: string; want?: true };
+type Mumble = { n: number; text: string; want?: true };
 /** A visitor as the e2e's hooks list it (things3 probes `visitor:<slot>`; Island3D adds `shown`): its visit's `phase`
  *  (pop, arrive, here, leave) and the `way` it comes by, `stage` ('true': on centre stage), `asleep` (lie, stand), its
  *  director `motion`, the vegetable it asks for (`vegAsk`), walking; what shows on it: an `emote`, its `fx` (zzz, …), a
@@ -93,6 +105,10 @@ export type Visitor = {
   mumbleAt(): readonly [number, number, number];
   /** A visitor shop's sheet (loaded on its first ask), what it sells, open. */
   shop: { open: boolean; for: { id: SpecialId; pool: 'dear' | 'any'; name: string } | null; Sheet: ShopSheet | null };
+  /** A snowball hit them (`mine`: thrown from this phone: their line about it too). */
+  snowHit(mine: boolean): void;
+  /** Their name while they're here (a snowball's target), else null. */
+  readonly name: string | null;
 };
 
 /** The visitor on island `w` (one at a time: visitors.ts visitorNow; the director's 'visitor' actor, its 3D figure): its
@@ -153,6 +169,13 @@ export function useVisitor(w: World, o_: {
     let shown = $state<VisitorId | null>(null);
     /** pop: there on the page's first paint; arrive / leave: coming or going (`way`); here: on the island. */
     let phase = $state<'pop' | 'arrive' | 'here' | 'leave'>('pop');
+    /** The phase set, and noted (phasesSeen) for whoever is shown; an arrival with its way (`id:way:<way>`). */
+    const toPhase = (p: typeof phase) => {
+      phase = p;
+      if (!shown) return;
+      sawPhase(shown, p);
+      if (p === 'arrive') sawPhase(shown, `way:${way}`);
+    };
     let way = $state<Way>('appear');
     /** At the water's edge, walking on or off: fading in or out. */
     let edge = $state(false);
@@ -202,7 +225,7 @@ export function useVisitor(w: World, o_: {
       untrack(() => arrive(id, s));
     });
     $effect(() => () => untrack(() => cancel(A)));
-    // the stage moved under them (the island's layout came in after they arrived, or a もようがえ moved the visitors'
+    // the stage moved under them (the island's layout came in after they arrived, or the editor moved the visitors'
     // spot, spots.ts stageOf): they're on the new one at once, as on their next appearance
     let arrivedAt = '';
     $effect(() => {
@@ -219,7 +242,7 @@ export function useVisitor(w: World, o_: {
         st.home = [s.x, s.z];
         placeActor(A, s.x, s.z);
         w.kick();
-        if (phase === 'arrive' || phase === 'pop') phase = 'here';
+        if (phase === 'arrive' || phase === 'pop') toPhase('here');
       });
     });
 
@@ -243,11 +266,11 @@ export function useVisitor(w: World, o_: {
       if (!liveArrival) {
         placeActor(A, at[0], at[1]);
         w.kick();
-        phase = 'pop';
-        later(A, POP_MS, () => (phase = 'here'));
+        toPhase('pop');
+        later(A, POP_MS, () => toPhase('here'));
         return;
       }
-      phase = 'arrive';
+      toPhase('arrive');
       wayT0 = performance.now();
       if (way === 'walk' || way === 'hop') {
         const from = camp(), pts = visitorRoute(from, at);
@@ -255,8 +278,8 @@ export function useVisitor(w: World, o_: {
           placeActor(A, from[0], from[1]);
           edge = true;
           later(A, EDGE_FADE_MS, () => (edge = false));
-          walkTo(A, pts, { speed: VISITOR_SPEED.arrive, from, face: 'home', then: () => {
-            phase = 'here';
+          walkTo(A, pts, { speed: SPEED.wander, from, face: 'home', then: () => {
+            toPhase('here');
             setMotion(A, 'hop');
           } });
           return;
@@ -265,7 +288,7 @@ export function useVisitor(w: World, o_: {
       }
       placeActor(A, at[0], at[1]);
       w.kick();
-      later(A, wayMs(way), () => (phase = 'here'));
+      later(A, wayMs(way), () => toPhase('here'));
     }
 
     /** Their time is up: off the way they came (back to the campsite and into it, up into the sky, gone in a puff),
@@ -274,7 +297,7 @@ export function useVisitor(w: World, o_: {
       const id = shown;
       if (!id) return;
       cancel(A);
-      phase = 'leave';
+      toPhase('leave');
       wayT0 = performance.now();
       edge = false;
       st.emote = null;
@@ -283,7 +306,7 @@ export function useVisitor(w: World, o_: {
       const done = () => {
         shown = null;
         arrivedFor = null;
-        phase = 'pop';
+        toPhase('pop');
         edge = false;
         const next = untrack(() => target);
         if (next) {
@@ -294,7 +317,7 @@ export function useVisitor(w: World, o_: {
       if (way === 'walk' || way === 'hop') {
         const from = where(), to = camp(), pts = visitorRoute(from, to);
         if (pts) {
-          walkTo(A, pts, { speed: VISITOR_SPEED.arrive, from, then: () => {
+          walkTo(A, pts, { speed: SPEED.wander, from, then: () => {
             edge = true;
             later(A, EDGE_FADE_MS, done);
           } });
@@ -373,7 +396,7 @@ export function useVisitor(w: World, o_: {
       if (!jump && (st.walking || busy(A))) return;
       const [x, z] = where(), [hx, hz] = home();
       if (Math.hypot(x - hx, z - hz) < 3) return;
-      if (!jump) return void back(VISITOR_SPEED.stroll);
+      if (!jump) return void back(SPEED.stroll);
       placeActor(A, hx, hz);
       st.face = 'home';
       w.kick();
@@ -415,7 +438,7 @@ export function useVisitor(w: World, o_: {
     function stroll(r: () => number = Math.random): boolean {
       const id = shown, s = spot, g = stageGeo(o_.scene());
       if (!id || !s || !g) return false;
-      const keep = guardsU(g, -5 * g.k, (el) => getComputedStyle(el).visibility === 'hidden'); // (out-of-view anchored overlays)
+      const keep = guardsU(g, -5 * g.k);
       const from = where();
       for (const p of strollSpots(home(), BEHAVIOUR[id].roam, r)) {
         if (!visitorWalkable(p[0], p[1]) || !standsClear(keep, p[0], p[1], s.h)) continue;
@@ -423,9 +446,9 @@ export function useVisitor(w: World, o_: {
         const pts = visitorRoute(from, p);
         if (!pts) continue;
         drop(A);
-        const ms = walkTo(A, pts, { speed: VISITOR_SPEED.stroll, from, then: () => {
+        const ms = walkTo(A, pts, { speed: SPEED.stroll, from, then: () => {
           setMotion(A, id === 'zipper' ? 'hop' : 'turn');
-          later(A, rand(4000, 7000), () => !speaking() && back(VISITOR_SPEED.stroll));
+          later(A, rand(4000, 7000), () => !speaking() && back(SPEED.stroll));
         } });
         ownUntil = Date.now() + ms * 2 + 7500;
         return true;
@@ -663,24 +686,26 @@ export function useVisitor(w: World, o_: {
         shop.open = true;
       }, () => {});
     }
-    /** The piece a giver gives today (the same on every phone), whether the island has it already, its name. */
-    async function giftNow(id: SpecialId): Promise<{ item: string; given: boolean; name: string } | null> {
+    /** A piece of today's for the island (`pick`: from the trees' furniture of the date, none found before today; the same
+     *  on every phone), whether the island has it already, its name. */
+    async function pieceToday(pick: (date: string, ids: string[], before: Set<string>, seed: string, me: Who) => string | null | undefined): Promise<{ item: string; given: boolean; name: string } | null> {
       const m = week.model;
       if (!m) return null;
       const C = await import('./catalog.ts');
       const { loadCatalogNames } = await import('#lib/i18n/catalog.ts');
       await loadCatalogNames(i18n.locale);
-      const date = today(), start = dateMs(date) - ZONE_OFFSET_MS;
+      const date = today(), start = tokyoMidnightOf(date);
       const before = new Set(m.state.finds.filter((f) => f.kind === 'item' && f.at < start).map((f) => f.id));
-      const item = giftOf(id, date, C.treeFurniture(date).map((i) => i.id), before, islandSeed());
+      const item = pick(date, C.treeFurniture(date).map((i) => i.id), before, islandSeed(), m.me);
       if (!item) return null;
       return { item, given: findsView(m.state).has(findKey('item', item)), name: t(C.catalogName({ kind: 'item', id: item })) };
     }
+    /** The piece a giver gives today. */
+    const giftNow = (id: SpecialId) => pieceToday((date, ids, before, seed) => giftOf(id, date, ids, before, seed));
     /** Their gift handed over (a present's find: in the ずかん's みつけた, the もようがえ's), their line, a word on it. */
     async function give(id: SpecialId, name: string, target: SaySpeaker, colour: string, key = 'gift') {
       const g = await giftNow(id);
-      if (!g) return say(name, t(`chat.sp.${id}.given`), target, { colour });
-      if (g.given) return say(name, t(`chat.sp.${id}.given`), target, { colour });
+      if (!g || g.given) return say(name, t(`chat.sp.${id}.given`), target, { colour });
       recordFind('item', g.item);
       cue('emote-joy');
       const got = () => toasts.show(t('world.visitorGift.got', { item: g.name }), 3600, { reaction: 'joy', npc: npcIcon(id) });
@@ -804,18 +829,10 @@ export function useVisitor(w: World, o_: {
       thanksTimer = setTimeout(() => say(name, pages, target, { colour, ondone: g ? () => toasts.show(t('world.visitorGift.got', { item: g.name }), 3600, { reaction: 'joy', npc: npcIcon(id) }) : undefined }), THANKS_MS);
     }
     const THANKS_MS = 1100;
-    /** The ask's piece today (vegRequest.ts vegGift: the same on every phone), null: none left, or the island has it. */
+    /** The ask's piece today (vegRequest.ts vegGift), null: none left, or the island has it. */
     async function vegGiftNow(): Promise<{ item: string; name: string } | null> {
-      const m = week.model;
-      if (!m) return null;
-      const C = await import('./catalog.ts');
-      const { loadCatalogNames } = await import('#lib/i18n/catalog.ts');
-      await loadCatalogNames(i18n.locale);
-      const date = today(), start = dateMs(date) - ZONE_OFFSET_MS;
-      const before = new Set(m.state.finds.filter((f) => f.kind === 'item' && f.at < start).map((f) => f.id));
-      const item = vegGift(date, m.me, C.treeFurniture(date).map((i) => i.id), before, islandSeed());
-      if (!item || findsView(m.state).has(findKey('item', item))) return null;
-      return { item, name: t(C.catalogName({ kind: 'item', id: item })) };
+      const g = await pieceToday((date, ids, before, seed, me) => vegGift(date, me, ids, before, seed));
+      return g && !g.given ? { item: g.item, name: g.name } : null;
     }
 
     /** A tap on the scene (client px): true when the visitor took it. `body`: only a tap on its figure itself (what's
@@ -947,7 +964,6 @@ export function useVisitor(w: World, o_: {
     const WAKE_MS = 1300;
     // centre stage and the shore in front of it are the visitor's while one is out (the villagers wander elsewhere)
     $effect(() => {
-      if (A !== 'visitor') return;
       presence.visitor = !!(shown && spot);
       return () => (presence.visitor = false);
     });
@@ -997,7 +1013,7 @@ export function useVisitor(w: World, o_: {
     };
     // The e2e's row and box (things3 probes and boxes `visitor:<slot>`: its box by id, its foot the point it stands on).
     $effect(() => {
-      const r = things3(w), key = `visitor:${A}`;
+      const key = `visitor:${A}`;
       const row = (): VisitorRow | null => {
         const s = spot;
         if (!shown || !s) return null;
@@ -1013,18 +1029,25 @@ export function useVisitor(w: World, o_: {
       };
       // (and the visit's end now: __world3d.leave)
       const go = () => untrack(depart);
-      r.probes.set(key, row);
-      r.probes.set(`leave:${A}`, go);
-      r.boxes.set(key, box);
-      return () => {
-        if (r.probes.get(key) === row) r.probes.delete(key);
-        if (r.probes.get(`leave:${A}`) === go) r.probes.delete(`leave:${A}`);
-        if (r.boxes.get(key) === box) r.boxes.delete(key);
-      };
+      return probe(w, { probes: { [key]: row, [`leave:${A}`]: go }, boxes: { [key]: box } });
     });
 
+    /** A snowball hit them (snowThrow.svelte.ts): a start where they are (asleep, a twitch) and, on the thrower's
+     *  phone, a line of theirs about it. */
+    let snowN = 0;
+    function snowHit(mine: boolean) {
+      const id = shown;
+      if (!id || phase !== 'here') return;
+      setMotion(A, sleeping ? 'twitch' : 'surprise');
+      if (!sleeping) setEmote(A, 'surprise');
+      cue('emote-surprise');
+      if (mine && !sleeping && !speaking()) void colourOf(id).then((colour) => say(t(`visitor.${id}`), t(`world.throw.hit.${snowN++ % 3}`), speaker, { colour }));
+    }
     api = {
-      tap, claims, mumbleAt, shop,
+      tap, claims, mumbleAt, shop, snowHit,
+      get name() {
+        return shown && phase === 'here' ? t(`visitor.${shown}`) : null;
+      },
       get mumble() {
         return mumble;
       }

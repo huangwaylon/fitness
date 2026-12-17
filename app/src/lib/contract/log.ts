@@ -13,13 +13,13 @@ export const LOG_V = 1;
 export type LogLevel = 0 | 1 | 2 | 3;
 
 /** The record's API actions (relay/src/store.ts route), and `other`. @public (relay/src/reqMeta.ts) */
-export const LOG_ACTIONS = ['health', 'ingest', 'event', 'events', 'snapshot', 'uploads', 'whoami', 'share_list', 'share_make', 'share_set', 'share_visits', 'paircode', 'pairredeem', 'finlog', 'other'] as const;
+export const LOG_ACTIONS = ['health', 'ingest', 'event', 'events', 'snapshot', 'uploads', 'whoami', 'share_list', 'share_make', 'share_set', 'share_visits', 'share_del', 'share_clear', 'cal_list', 'cal_get', 'cal_save', 'cal_del', 'cal_mark', 'paircode', 'pairredeem', 'finlog', 'other'] as const;
 /** A request's outcome: `ok`, the record's error codes, the phone's own (`offline`, `http`, `json`; sync/transport.ts
  *  `timeout`, `resumed`, `hidden`: dropped as unknown until 2026-11-29, so a timeout logged with no `err`), `none` (no
  *  answer). @public (relay/src/reqMeta.ts) */
 export const LOG_STATUS = ['ok', 'unauthorized', 'forbidden', 'bad_request', 'too_large', 'busy', 'unavailable', 'offline', 'http', 'json', 'timeout', 'resumed', 'hidden', 'none', 'budget'] as const;
 /** The app's routes (their first segment). */
-const LOG_ROUTES = ['/', '/pair', '/tent', '/shop', '/museum', '/jar', '/editor', '/dev', '/world3d', '/sugoroku', '/speech', '/gym', '/s', 'other'] as const;
+const LOG_ROUTES = ['/', '/pair', '/tent', '/shop', '/museum', '/jar', '/editor', '/dev', '/world3d', '/sugoroku', '/speech', '/gym', 'other'] as const;
 /** The island's sheets, as `perf.sheet` names them (ui-state/sheetTiming.ts), the `use` counters' `sheet:` and the
  *  error events' `sheet` (the topmost open one; an untimed sheet by its name's first word: logSheetOf). */
 const LOG_SHEETS = ['food', 'health', 'travel', 'wedding', 'hiking', 'places', 'english', 'panel', 'zukan', 'settings', 'bots', 'farm', 'todo', 'shop', 'tent', 'sugoroku', 'other'] as const;
@@ -31,10 +31,6 @@ export const logSheetOf = (name: string | undefined): LogSheet | undefined => {
   return w && w !== 'other' && (LOG_SHEETS as readonly string[]).includes(w) ? (w as LogSheet) : undefined;
 };
 const EV_TYPES = [...EVENT_TYPES, 'other'] as const;
-/** What asked for the island's frames at the full rate (world3d/engine.ts `why`; `vil` `walk` (someone walking in view)
- *  `nodes` (a node moving: camera.svelte.ts moveStart) `mirror` its scene's: Island3D, `world` the two as builds before
- *  2026-11-14 sent them; `crit-fish` a fish's dart, `crit-bug` a bug's move, `crit-rear` the tarantula rearing:
- *  critters.svelte.ts, `crit` the three as builds before 2026-11-13 sent them): perf.rest's top three. @public (world3d/engine.ts) */
 /** What a node moving says it is (camera.svelte.ts moveStart's tag, perf.rest's `nd1`; `float` as builds before
  *  2026-11-15 sent it: fishing3d.ts floatWants since). */
 const LOG_MOVE_TAGS = ['wash', 'shake', 'zap', 'crit', 'popper', 'present', 'float', 'other'] as const;
@@ -43,6 +39,10 @@ export type LogMoveTag = (typeof LOG_MOVE_TAGS)[number];
  *  `ac1`): a finger's pan, zoom, fling or touch, the camera put (go), its ends (limits), the time of day's light (tod),
  *  an option, a camera move's tail (move), a flourish (fx). @public (world3d/engine.ts) */
 export const LOG_ACTIVE_TAGS = ['pan', 'zoom', 'fling', 'touch', 'go', 'limits', 'tod', 'opts', 'move', 'fx', 'other'] as const;
+/** What asked for the island's frames at the full rate (world3d/engine.ts `why`; `vil` `walk` (someone walking in view)
+ *  `nodes` (a node moving: camera.svelte.ts moveStart) `mirror` its scene's: Island3D, `world` the two as builds before
+ *  2026-11-14 sent them; `crit-fish` a fish's dart, `crit-bug` a bug's move, `crit-rear` the tarantula rearing:
+ *  critters.svelte.ts, `crit` the three as builds before 2026-11-13 sent them): perf.rest's top three. @public (world3d/engine.ts) */
 export const LOG_FULL_WHY = ['focus', 'fling', 'settle', 'things', 'scene', 'vil', 'world', 'walk', 'nodes', 'mirror', 'cards', 'fx', 'crit', 'crit-fish', 'crit-bug', 'crit-rear', 'bite', 'ground', 'lights', 'touch', 'active', 'other'] as const;
 
 /** A field's kind: `n` a number (rounded to 0.1, within ±1e7), `b` a boolean, `t` a token, a closed set (an array),
@@ -55,7 +55,7 @@ export type Fields = Readonly<Record<string, Kind>>;
 const LOG_KEYED_EPS = ['gym', 'places', 'todo', 'hike', 'img', 'stt', 'grade', 'other'] as const;
 /** A path's word → its class: the relay's routes (`/places`, `/places/pics`, `/hiking`, `/img`, `/stt`, `/grade`, やること's
  *  `/api/push…`) and ジム's `/gym/config`. */
-const KEYED_WORDS: Record<string, (typeof LOG_KEYED_EPS)[number]> = { gym: 'gym', places: 'places', push: 'todo', hiking: 'hike', img: 'img', stt: 'stt', grade: 'grade' };
+const KEYED_WORDS: Record<string, (typeof LOG_KEYED_EPS)[number]> = { gym: 'gym', places: 'places', push: 'todo', hiking: 'hike', img: 'img', himg: 'img', stt: 'stt', grade: 'grade' };
 /** A members-only call's class by its URL's path (never the URL itself): its first word that names one, else other. */
 export function keyedEp(url: string): (typeof LOG_KEYED_EPS)[number] {
   const path = url.split(/[?#]/)[0].replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '');
@@ -83,7 +83,7 @@ export const LOG_EVENTS = {
   // coldS: a fresh load's seconds since this phone last hid the app (none: it was shown last, or a reload
   // of ours): a cold open soon after a hide is iOS's background kill (or, as the user does, a swipe closed); vis: the
   // page hidden or shown as it loaded; hr, hrS: the load is the app's own reload at a hide (a deploy taken out of sight,
-  // ui-state/update.ts), that long ago (vis hidden: it ran out of sight; shown, hrS long: only at the next show)
+  // ui-state/update.svelte.ts), that long ago (vis hidden: it ran out of sight; shown, hrS long: only at the next show)
   "app.open": { src: 'c', f: { nav: ['navigate', 'reload', 'back_forward', 'prerender', 'other'], route: LOG_ROUTES, pwa: 'b', w: 'n', h: 'n', dpr: 'n', lt: 'b', q: 'n', qAgeS: 'n', coldS: 'n', vis: ['visible', 'hidden'], hr: 'b', hrS: 'n' } },
   // hid: the page was hidden before it got there (ms then counts time away: left out of the report's cold load)
   "app.ready": { src: 'c', f: { ms: 'n', route: LOG_ROUTES, hid: 'b' } },
@@ -114,16 +114,19 @@ export const LOG_EVENTS = {
   // `cardA`); `hid` the page hidden before the island's mount (a reload under the player for an update: not a launch); `ents` the origin's cache entries as storage.use last counted them; a field at its usual value left out (BOOT_DEFAULTS)
   // `progPre` the programs linked ahead from the last launch's set, `progHit` those the models took, `prog` ms from
   // `loaded` to the last program linked (world3d/progCache.ts)
+  // `crashed` the page before this one died while showing the island (its alive stamp never cleared at a hide: a
+  // WebContent crash; world3d/boot.ts)
   // `swi` a deploy's new worker beside the launch (installing or waiting at its start, or found during it at `swiMs`),
   // `chunkEnd` / `chunkN` the last of the app's files begun before the mount, its arrival, and their count
   // (ui-state/launchSw.ts); `swBig` / `swBigKB` the worker's biggest fetch meanwhile when 64 KB or more (its path's last
-  // two parts: service-worker/caches.ts netLog)
+  // two parts: service-worker/launch.ts netLog); `idb` the record cache's early read, its open asked to its store read
+  // whole (ms: sync/cacheEarly.ts)
   "perf.boot": { src: 'c', f: { mount: 'n', first: 'n', loaded: 'n', shown: 'n', long: 'n', draw: 'n', appear: 'n', steps: 'n', progs: 'n', fieldsMs: 'n', fields: ['cache', 'worker', 'main'], sw: ['ctl', 'none', 'no'], warm: 'b', net: 'n', sLink: 'n', msLink: 'n', sModels: 'n', msModels: 'n', sCards: 'n', msCards: 'n', stepMs: 'n', late: 'n', lastM: 't', data: 'n', garden: ['first', 'late', 'none'], farm: ['first', 'late'], ask: 'n', held: 'n', shell: ['new', 'net', 'same', 'skip', 'cache'], raceMs: 'n', pre: 'n', swCold: 'b', swNet: 'n', swRoom: 'n', swKB: 'n', tx: 'n', txFail: 'n', txWebp: 'n', txOff: 'b', lateF: 'n', lateA: 'n', swUp: 'n', swOwn: 'n', swFresh: 'n', swAns: 'n', lastC: 't', cardF: 'n', cardA: 'n', hid: 'b', ents: 'n',
     progPre: 'n', progHit: 'n', prog: 'n',
-    swi: ['inst', 'wait', 'found'], swiMs: 'n', chunkEnd: 'n', chunkN: 'n', swBig: 't', swBigKB: 'n' } },
+    swi: ['inst', 'wait', 'found'], swiMs: 'n', chunkEnd: 'n', chunkN: 'n', swBig: 't', swBigKB: 'n', crashed: 'b', idb: 'n' } },
   // the island's first return to it a load (back from a room: perf.boot's marks, ms from the mount), and
-  // the island at rest (untouched 2 s+), counted all the time, at each hide with 3 s+ of it (r3 L4; was 15 s untouched,
-  // then 10 s, once a load: it never fired): its seconds, drawn frames, shadow passes, the pacers' wake-ups a
+  // the island at rest (untouched 2 s+), counted all the time, at each hide with 3 s+ of it (15 s untouched,
+  // then 10 s, once a load, never fired): its seconds, drawn frames, shadow passes, the pacers' wake-ups a
   // second, and the scene's draw calls and triangles a frame, the pixel ratio and the camera's z; the share (%) of frames at the full rate and its top three reasons, each's share of the frames drawn;
   // of `fx`'s, the flourish's kind that asked most (`fx1`, effects.ts FxKind) and its share (`fw1`); of `nodes`', the
   // moving node's tag that did (`nd1`, camera.svelte.ts moveStart) and its share (`nw1`); of `active`'s, its caller (`ac1`, engine.ts activity) and its share (`aw1`): world3d/rest.ts)
@@ -171,7 +174,7 @@ export const LOG_EVENTS = {
   // why: sync/live.ts CloseWhy; quiet: s since the socket last heard anything; rtt: its shortest ping round trip (ms);
   // v: the protocol its hello spoke (which phones speak what: the one source since the relay's ws.hello went,
   // 2026-11-13); openMs, retries: its welcome's ms from the making and the failed tries before it
-  // (2026-11-22) since the last ws.close (sync/live.ts SockCounts): messages sent, heard, kept intents sent again, `busy`
+  // since the last ws.close (sync/live.ts SockCounts): messages sent, heard, kept intents sent again, `busy`
   // heard, messages this build couldn't read (bad); tent / walk / drag sent (sT sW sD) and heard (rT rW rD); sends that
   // went nowhere, no socket (lost) or nobody here (alone); at the close: kept intents waiting (pending) and held back by
   // the socket's buffer (held), the relay's clock offset (off, ms) and the round trip it was measured on (offRtt)
@@ -195,7 +198,7 @@ export const LOG_EVENTS = {
   // the installed app's storage kept from eviction (sync/persist.ts: asked once): granted, already so, and the quota's MB
   "storage.persist": { src: 'c', f: { ok: 'b', was: 'b', useMb: 'n', quotaMb: 'n' } },
   // the site's storage once a Tokyo day (sync/persist.ts storageDaily: navigator.storage.estimate, MB),
-  // whether it's kept from eviction, and (r3 L7) each service worker cache's MB (sync/cacheSizes.ts)
+  // whether it's kept from eviction, and each service worker cache's MB (sync/cacheSizes.ts)
   // the speech test (routes/speech, docs/speech-test.md): times and the match only, never the audio or what was heard
   // and why the mic failed: getUserMedia's error (`gum` its name, `msg`), the mic's permission, the home-screen app,
   // the island's audio context and audio session as the page opened and as the mic was asked for; a take's recording
@@ -221,9 +224,10 @@ export const LOG_EVENTS = {
   // drawn frame and to the last player's model in (-1: none came); while it moved (hops, the die, the camera), the
   // frames drawn a second, the 95th-percentile frame gap and those over 50 ms; its draw calls, pixel ratio, seconds shown
   "perf.sg": { src: 'c', f: { first: 'n', models: 'n', fps: 'n', p95: 'n', long: 'n', calls: 'n', dpr: 'n', s: 'n' } },
-  // (c1 r3 W1) and each one's entries (`<field>N`: a cold worker's first cache read grows with the origin's entries),
-  // `shells` the shell caches kept, `ents` all the entries
-  "storage.use": { src: 'c', f: { useMb: 'n', quotaMb: 'n', persisted: 'b', shell: 'n', room: 'n', art: 'n', photos: 'n', tiles: 'n', foodImg: 'n', food: 'n', fonts: 'n', audio: 'n', other: 'n', shellN: 'n', roomN: 'n', artN: 'n', photosN: 'n', tilesN: 'n', foodImgN: 'n', foodN: 'n', fontsN: 'n', audioN: 'n', otherN: 'n', shells: 'n', ents: 'n' } },
+  // and each one's entries (`<field>N`: a cold worker's first cache read grows with the origin's entries),
+  // `shells` the shell caches kept, `ents` all the entries; where it was measured (12-11: `route`, `pwa` as app.open's:
+  // a desktop /editor tab's left out of the phones' in logs.ts report; rows before have neither)
+  "storage.use": { src: 'c', f: { useMb: 'n', quotaMb: 'n', persisted: 'b', route: LOG_ROUTES, pwa: 'b', shell: 'n', room: 'n', art: 'n', photos: 'n', tiles: 'n', foodImg: 'n', food: 'n', fonts: 'n', audio: 'n', other: 'n', shellN: 'n', roomN: 'n', artN: 'n', photosN: 'n', tilesN: 'n', foodImgN: 'n', foodN: 'n', fontsN: 'n', audioN: 'n', otherN: 'n', shells: 'n', ents: 'n' } },
   "storage.fail": { src: 'c', f: { store: ['ls', 'idb', 'log'], kind: ['full', 'unavailable', 'blocked', 'other'] } },
   use: { src: 'c', f: { '*': 'n' } },
   "log.drop": { src: 'c', f: { n: 'n', why: ['cap', 'full', 'day', 'pending'] } },
@@ -251,8 +255,8 @@ export const LOG_EVENTS = {
 export type LogEventName = keyof typeof LOG_EVENTS;
 export type LogData = Record<string, number | boolean | string>;
 
-/** perf.boot's fields left out at their usual value (since 2026-11-24: 97–100 % of launches had each, ~120 B a
- *  launch): a reader takes a missing one as this. @public (relay/scripts/logs.ts) */
+/** perf.boot's fields left out at their usual value (97–100 % of launches had each, ~120 B a
+ *  launch): a reader takes a missing one as this. @public (tests) */
 export const BOOT_DEFAULTS = { sw: 'ctl', net: 0, garden: 'first', farm: 'first', fields: 'cache', tx: 0, txFail: 0, txWebp: 0, txOff: false, swRoom: 0, swCold: true } as const;
 /** A launch's report as perf.boot sends it: its fields at BOOT_DEFAULTS' value left out. */
 export function bootFields(r: object): Record<string, unknown> {
@@ -287,6 +291,8 @@ export function scrubMsg(s: unknown): string {
     // relay's, changes nothing)
     .replace(/\?\S*|#(?=[A-Za-z_][\w-]*[=/&])\S*/g, '')
     .replace(/[0-9A-Za-z+/=_-]{16,}/g, '<id>')
+    // (an in-word apostrophe, can't, Ume's, folded first: it would open a quote and leave the quoted text after it)
+    .replace(/(\w)'(\w)/g, '$1$2')
     .replace(/(["'`])([^"'`]{0,400}?)\1/g, (_, q: string, x: string) => (CODE.test(x) && /[.(]/.test(x) ? `${q}${x}${q}` : '"…"'))
     .replace(/\{[^{}]{0,400}\}|\[[^[\]]{0,400}\]/g, '{…}')
     .replace(/[^\x20-\x7e]+/g, '…')
@@ -338,7 +344,7 @@ function field(kind: Kind, v: unknown): number | boolean | string | undefined {
   return undefined;
 }
 
-/** A phone's event's payload as the log keeps it (cleanFields; the relay's own: contract/logRelay.ts cleanData). */
+/** A phone's event's payload as the log keeps it (cleanFields; the relay's own: contract/logRelay.ts cleanAnyData). */
 export const cleanData = (e: LogEventName, d: unknown): LogData => cleanFields(LOG_EVENTS[e].f, d);
 
 /** A payload as the log keeps it: only its event's registry fields (`f`), each of its kind; the rest dropped.

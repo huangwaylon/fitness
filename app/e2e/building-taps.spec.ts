@@ -6,7 +6,7 @@
 // short of its roof. Now it's its model's silhouette. Every point of the screen where the ground under it is water
 // that no building stands in front of (beside its footprint, or before it) must not be a building's, at the whole
 // island's zoom and zoomed in, all down the island; and a far building's, past the horizon, nowhere.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import RECORD from '../src/lib/layout/record-2026-11-03.json' with { type: 'json' };
 import { is3d, settled } from './island';
 import { layoutOpOf, mergeLayout, type LayoutEntry } from '../src/lib/contract/layout.ts';
@@ -77,7 +77,7 @@ for (const [name, ops] of [['the user’s island', USER_LAYOUT], ['the default i
     test.slow();
     const feet = feetOf([...ops]);
     if (ops.length) await page.addInitScript((ops) => localStorage.setItem('island-demo.layout', ops), JSON.stringify(ops));
-    await page.goto('?demo&date=2026-11-04T12:00');
+    await page.goto(`?demo&date=${PINNED_DATE}`);
     expect(await is3d(page)).toBe(true);
     if (ops.length) expect(feet.shop).toEqual({ x0: 120, x1: 330, y0: 1380, y1: 1500 });
     const { min, max } = await page.evaluate(() => (window as unknown as Hooks).__world3d.limits());
@@ -94,7 +94,7 @@ for (const [name, ops] of [['the user’s island', USER_LAYOUT], ['the default i
 test('on the user’s island the shop’s tap area covers its roof and walls, as drawn, and opens it', async ({ page }) => {
   test.slow();
   await page.addInitScript((ops) => localStorage.setItem('island-demo.layout', ops), JSON.stringify(USER_LAYOUT));
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   expect(await is3d(page)).toBe(true);
   const max = await page.evaluate(() => (window as unknown as Hooks).__world3d.limits().max);
   await page.evaluate((z) => (window as unknown as Hooks).__world3d.go(z, 1), max);

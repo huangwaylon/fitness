@@ -3,21 +3,26 @@
 // px; on a record of its own (e2e/record.ts, the relay's real code): a one-time code from the island pairs it, and an
 // add made with the relay out of reach waits in the queue (保存中…) and goes once it's back; the pairing's refusals
 // (busy, a wrong key, the guest's); in a browser tab, another person's island key replaced only when they say so; a paired launch opens on its copy, offline too; two phones recording one month's
-// cost are one entry; a refused op is said; 設定's code and its 5 minutes. The store's rules behind these (the
+// cost are one entry; a refused op is said (in the island's sheet too, in お金's language); 設定's code and its 5
+// minutes; 設定 → 言語, お金's own (the island's apart, both ways). The store's rules behind these (the
 // pairing's replies, paging, epochs, この端末を外す in the home-screen app): components/finance/standalone.svelte.test.ts.
 // WebKit taps, Chromium clicks.
-import { expect, test, type Browser, type Locator, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Browser, type How, type Locator, type Page } from './fixtures.ts';
 import { newRecord } from './record.ts';
+import { islandUp } from './island.ts';
+import { fromMenu } from './hud.ts';
 import { KEY_OF } from './relay.ts';
+import { DESK, cell, openDesk } from './moneyDesk.ts';
+import { editSaysSave, formOpensAtItsTop } from './moneyForm.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
 const DATE = '2026-11-20T12:00';
-let how: 'tap' | 'click' = 'click';
+let how: How = 'click';
 const press = (l: Locator) => l[how]();
-test.beforeEach(({}, info) => void (how = info.project.name.startsWith('webkit') ? 'tap' : 'click'));
+test.beforeEach(({}, info) => void (how = howOf(info.project.name)));
 /** A phone on `record` as `who` (key: false: not paired yet), its page. */
 async function phone(browser: Browser, record: ReturnType<typeof newRecord>, who: 'A' | 'B' | 'G', opts: { key?: boolean; width?: number } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: opts.width ?? 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: opts.width ?? 393, height: 852 }, hasTouch: true });
   await record.pair(ctx, who, { key: opts.key ?? true });
   return { ctx, page: await ctx.newPage() };
 }
@@ -43,6 +48,36 @@ test("/money/ loads bare: お金's manifest, its ledger, never an island chunk n
   expect(js.length).toBeGreaterThan(5);
 });
 
+test('支出を追加 raises the keyboard: a field holds the focus by the tap’s end (iOS raises it only for a focus in the tap), then 金額', async ({ page }) => {
+  await page.goto(`money/?demo&date=${DATE}`);
+  await ready(page);
+  await page.evaluate(() => addEventListener('click', () => ((window as unknown as { atTap: string }).atTap = document.activeElement?.tagName ?? ''), { once: true }));
+  await press(page.locator('[data-fin-add]'));
+  expect(await page.evaluate(() => (window as unknown as { atTap: string }).atTap)).toBe('INPUT');
+  await expect(page.locator('[data-fin-field="amt"]')).toBeFocused();
+});
+
+test('the form opens at its top, 金額 focused; 追加 in its title bar, sunk until an amount is typed; an edit’s verb is 保存', async ({ page }) => {
+  await page.goto(`money/?demo&date=${DATE}`);
+  await ready(page);
+  await formOpensAtItsTop(page, press);
+  await editSaysSave(page, press, page.locator('[data-fin-entry="edemo-2026-11-18"]'));
+});
+
+test('the shell’s first frame (before any script): the band and 支出を追加 where the app draws them; gone once the app is in', async ({ page }) => {
+  const box = (sel: string) => page.locator(sel).first().evaluate((el) => (({ x, y, width, height }) => [x, y, width, height].map(Math.round))(el.getBoundingClientRect()));
+  // the scripts held back: the skeleton alone
+  await page.route('**/*.js', (r) => r.abort());
+  await page.goto(`money/?demo&date=${DATE}`);
+  await expect(page.locator('[data-money-skel]')).toBeVisible();
+  const skel = { band: await box('[data-money-skel] .h'), add: await box('[data-money-skel] .add') };
+  await page.unroute('**/*.js');
+  await page.goto(`money/?demo&date=${DATE}`);
+  await ready(page);
+  await expect(page.locator('[data-money-skel]')).toHaveCount(0);
+  expect(skel).toEqual({ band: await box('.app__header'), add: await box('[data-fin-add]') });
+});
+
 test('/money without its slash ends on /money/ (the manifest scope)', async ({ page }) => {
   await page.goto(`money?demo&date=${DATE}`);
   await expect(page.locator('[data-money]')).toBeVisible();
@@ -65,7 +100,7 @@ test('the guest is refused: メンバー専用, no rows, no ＋; who may, in お
 
 test('a one-time code pairs it; an add with the relay out of reach waits (保存中…) and goes once it is back', async ({ browser }) => {
   const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
   await record.pair(ctx, 'A', { key: false });
   const page = await ctx.newPage();
   await page.goto('money/');
@@ -82,7 +117,7 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   record.offline(true);
   await press(page.locator('[data-fin-add]'));
   await page.locator('[data-fin-field="amt"]').fill('777');
-  await page.locator('[data-fin-field="cat"]').selectOption('食費');
+  await press(page.locator('[data-fin-cat="食費"]'));
   await press(page.locator('[data-fin-save]'));
   const saving = page.locator('[data-fin-entry][data-fin-pending]');
   await expect(saving).toHaveCount(1);
@@ -90,8 +125,15 @@ test('a one-time code pairs it; an add with the relay out of reach waits (保存
   await expect(row).toContainText(/[¥￥]777/);
   await expect(row).toContainText('保存中…');
   await expect(row.locator('[data-fin-edit]')).toHaveCount(0);
-  await expect(row.locator('[data-fin-delete]')).toBeDisabled();
+  await expect(row.locator('[data-fin-delete]')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').filter((e: { type: string }) => e.type === 'fin_e').length)).toBe(1);
+  // この端末を外す now would lose it: its question says how many are still 保存中; キャンセル keeps everything
+  await press(page.locator('[data-fin-settings]'));
+  await press(page.locator('[data-fin-unpair]'));
+  await expect(page.locator('[data-fin-confirm]')).toContainText('1件');
+  await press(page.locator('[data-confirm-no]'));
+  await press(page.locator('[data-fin-sheet="money.settings"] [data-nav-close]'));
+  await expect(page.locator('[data-fin-settings-sheet]')).toHaveCount(0);
   // back: it goes (the phone's online event sends the queue), the record keeps it, the row settles
   record.offline(false);
   await page.evaluate(() => dispatchEvent(new Event('online')));
@@ -124,17 +166,18 @@ test("a browser tab holding the other member's island key: a code asks before re
   }, KEY_OF.A);
   await page.reload();
   const island = () => page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.me'), JSON.parse(localStorage.getItem('island.queue') ?? '[]').length]);
-  const asked: string[] = [];
-  page.once('dialog', (d) => void (asked.push(d.message()), d.dismiss()));
   await page.locator('[data-fin-pair-field]').fill(record.paircode('B'));
   await press(page.locator('[data-fin-pair-go]'));
+  // (asked on お金's own sheet, in its words: never the browser's confirm())
+  await expect(page.locator('[data-fin-confirm]')).toContainText('ウェイのキー');
+  await press(page.locator('[data-confirm-no]'));
   await expect(page.locator('[data-fin-pair-msg]')).toHaveText('置き換えませんでした。このブラウザの島のキーはそのままです');
-  expect(asked).toEqual([expect.stringContaining('ウェイのキー')]);
+  await expect(page.locator('[data-fin-confirm]')).toHaveCount(0);
   expect(await island()).toEqual([KEY_OF.A, '"A"', 1]);
   // said yes: うめ's, the other person's unsent island event dropped with the key
-  page.once('dialog', (d) => void d.accept());
   await page.locator('[data-fin-pair-field]').fill(record.paircode('B'));
   await press(page.locator('[data-fin-pair-go]'));
+  await press(page.locator('[data-confirm-yes]'));
   await ready(page);
   expect(await island()).toEqual([KEY_OF.B, '"B"', 0]);
   await ctx.close();
@@ -143,16 +186,21 @@ test("a browser tab holding the other member's island key: a code asks before re
 test('one key for both widths: paired on the desk (on the device), narrowed it is ready; この端末を外す narrow, widened the desk asks for a code; the island’s key kept', async ({ browser }) => {
   const record = newRecord();
   // (a desktop browser's window resized: never a phone's)
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
   await record.pair(ctx, 'A', { key: false });
   const page = await ctx.newPage();
   await page.goto('money/');
-  await page.getByRole('checkbox', { name: /このセッションだけ/ }).uncheck();
+  await page.getByRole('checkbox', { name: /This session only/ }).uncheck();
   await page.locator('[data-pair-code]').fill(record.paircode('A'));
-  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
+  // (the desk in English, the phone's view back in Japanese once narrowed)
+  await expect(page.locator('[data-desk] h1')).toHaveText('お金の管理 · Money');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.setViewportSize({ width: 393, height: 852 });
   await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('data-fin-say', /^(精算ずみ|うめ)/);
   // この端末を外す (設定, then its confirm), then wide again: the desk asks too
   await page.locator('[data-fin-settings]').click();
   await page.locator('[data-fin-unpair]').click();
@@ -163,7 +211,7 @@ test('one key for both widths: paired on the desk (on the device), narrowed it i
   expect(await page.evaluate(() => [localStorage.getItem('island.key'), localStorage.getItem('island.moneyOff')])).toEqual([KEY_OF.A, '1']);
   // このセッションだけ (the default) over the island's key of the same person: that key, so ready narrow too
   await page.locator('[data-pair-code]').fill(record.paircode('A'));
-  await page.locator('[data-desk-pair]').getByRole('button', { name: 'つなぐ' }).click();
+  await page.locator('[data-desk-pair]').getByRole('button', { name: 'Connect' }).click();
   await expect(page.locator('[data-desk="ready"]')).toBeVisible();
   await page.setViewportSize({ width: 393, height: 852 });
   await ready(page);
@@ -172,7 +220,7 @@ test('one key for both widths: paired on the desk (on the device), narrowed it i
 
 test('an op the record refuses is said (保存できませんでした), not left looking saved', async ({ browser }) => {
   const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
   await record.pair(ctx, 'A');
   // (an op the record can't take, waiting in this phone's queue as the page opens: an amount of 0)
   await ctx.addInitScript(() => {
@@ -192,10 +240,11 @@ test('an op the record refuses is said (保存できませんでした), not lef
 
 test("設定's pairing code: none while the relay is out of reach; after its 5 minutes 期限切れ, and another can be made", async ({ browser }) => {
   const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
   await record.pair(ctx, 'A');
   const page = await ctx.newPage();
-  await page.clock.install();
+  // (at the record's time: its device clock and Playwright's one clock, fixtures.ts pinnedClock)
+  await page.clock.install({ time: record.now() });
   await page.goto('money/');
   await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
   await press(page.locator('[data-fin-settings]'));
@@ -219,9 +268,190 @@ test("設定's pairing code: none while the relay is out of reach; after its 5 m
   await ctx.close();
 });
 
+/** お金's 言語 (localStorage island.money.locale) and the island's kept one (island.locale, as its pref). */
+const langs = (page: Page) => page.evaluate(() => ({ money: localStorage.getItem('island.money.locale'), island: localStorage.getItem('island.locale') }));
+/** お金's 設定 → 言語, `id`'s choice. */
+const finLang = (page: Page, id: 'ja' | 'en') => page.locator(`[data-fin-sheet="money.settings"] [data-fin-lang="${id}"]`);
+/** The island's 設定 → 言語 set to `l`, its sheet closed after. */
+async function islandLang(page: Page, l: 'ja' | 'en') {
+  await fromMenu(page, 'settings', how);
+  await page.locator('dialog[open] select[data-pick="lang"]').selectOption(l);
+  await expect(page.locator('html')).toHaveAttribute('lang', l);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open] [data-settings]')).toHaveCount(0);
+}
+/** A phone on its own record as A, the island's world unrendered (only its 設定 and お金 are read). */
+async function paired(browser: Browser) {
+  const record = newRecord();
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true });
+  await ctx.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
+  await record.pair(ctx, 'A');
+  return { record, ctx, page: await ctx.newPage() };
+}
+const localePrefs = (record: ReturnType<typeof newRecord>) => record.sent.filter((s) => s.type === 'pref' && s.data.key === 'locale' && s.ok).map((s) => s.data.value);
+
+test('設定 → 言語 in the home-screen app: お金’s own, English at once and after a reload; the island’s language untouched, nothing sent', async ({ browser }) => {
+  const { record, ctx, page } = await paired(browser);
+  /** A screenshot (SHOTS set): the sheet settled, `show` centred in it. */
+  async function shot(name: string, show?: Locator) {
+    if (!process.env.SHOTS) return;
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+    await show?.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}.png` });
+  }
+  await page.goto('money/');
+  await ready(page);
+  // the band: the balance, ↻ and ⚙ (no ＋: the page's 支出を追加 adds)
+  await expect(page.locator('.app__header button')).toHaveCount(2);
+  // (its first use keeps the app's language then: Japanese)
+  const before = await langs(page);
+  expect(before.money).toBe('"ja"');
+  await press(page.locator('[data-fin-settings]'));
+  const sheet = page.locator('[data-fin-sheet="money.settings"]');
+  await expect(sheet.getByRole('radiogroup', { name: '言語' })).toBeVisible();
+  await expect(finLang(page, 'ja').locator('input')).toBeChecked();
+  await shot('settings-ja', sheet.getByRole('radiogroup', { name: '言語' }));
+  await press(finLang(page, 'en'));
+  await expect(sheet.locator('.navbar h2')).toHaveText('Settings');
+  await expect(sheet.getByRole('radiogroup', { name: 'Language' })).toBeVisible();
+  await expect(sheet.locator('[data-nav-close]')).toHaveAccessibleName('Close');
+  await expect(finLang(page, 'en').locator('input')).toBeChecked();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await shot('settings-en', sheet.getByRole('radiogroup', { name: 'Language' }));
+  // this device's お金 only: the island's kept language as it was
+  expect(await langs(page)).toEqual({ money: '"en"', island: before.island });
+  // kept: a launch opens in English
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('[data-fin-settings]')).toHaveAccessibleName('Settings');
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await expect(page.locator('.month-nav__label')).toHaveText(/^[A-Z][a-z]+( \d{4})?$/);
+  // the island stays Japanese: its 設定 reads 日本語; no language pref was sent
+  await page.goto('');
+  await islandUp(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await fromMenu(page, 'settings', how);
+  await expect(page.locator('dialog[open] select[data-pick="lang"]')).toHaveValue('ja');
+  expect(localePrefs(record)).toEqual([]);
+  expect((await langs(page)).money).toBe('"en"');
+  await ctx.close();
+});
+
+test('お金’s first use keeps the app’s language then (the island’s English: お金 in English); the island’s switch after never moves it', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('island.locale') ?? localStorage.setItem('island.locale', '"en"'));
+  await page.goto(`money/?demo&date=${DATE}`);
+  await ready(page);
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  expect(await langs(page)).toEqual({ money: '"en"', island: '"en"' });
+  await page.evaluate(() => localStorage.setItem('island.locale', '"ja"'));
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test('the island and お金 each keep their own language: neither switch moves the other, open or after a reload', async ({ browser }) => {
+  const { record, ctx, page } = await paired(browser);
+  const money = page.locator('dialog[open] [data-money]');
+  const openMoney = async () => (await fromMenu(page, 'money', how), await expect(money).toBeVisible());
+  const closeMoney = async () => (await press(page.locator('[data-fin-close]')), await expect(money).toHaveCount(0));
+  await page.goto('');
+  await islandUp(page);
+  // お金's first use: the island's Japanese, kept
+  await openMoney();
+  await expect(page.locator('[data-fin-add]')).toHaveText('支出を追加');
+  await closeMoney();
+  expect((await langs(page)).money).toBe('"ja"');
+  // the island in English: お金 stays Japanese, the ui parts in it too (its ✕), its dialog's name
+  await islandLang(page, 'en');
+  await openMoney();
+  await expect(money).toHaveAttribute('lang', 'ja');
+  await expect(page.getByRole('dialog', { name: 'お金' })).toHaveAttribute('lang', 'ja');
+  await expect(page.locator('[data-fin-add]')).toHaveText('支出を追加');
+  await expect(page.locator('[data-fin-close]')).toHaveAccessibleName('お金を閉じる');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  // お金 set to English in its sheet: the island stays English
+  await press(page.locator('[data-fin-settings]'));
+  await press(finLang(page, 'en'));
+  await expect(page.locator('[data-fin-sheet="money.settings"] .navbar h2')).toHaveText('Settings');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await closeMoney();
+  // the island back to 日本語: お金 stays English, its sheets' ui parts too; the page's language the island's
+  await islandLang(page, 'ja');
+  await openMoney();
+  await expect(money).toHaveAttribute('lang', 'en');
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await expect(page.locator('[data-fin-close]')).toHaveAccessibleName('Close Money');
+  await expect(page.locator('.month-nav__label')).toHaveText(/^[A-Z][a-z]+( \d{4})?$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  // (its dialog named in お金's language, read as it: Sheet's `lang`)
+  await expect(page.getByRole('dialog', { name: 'Money' })).toHaveAttribute('lang', 'en');
+  await press(page.locator('[data-fin-settings]'));
+  await expect(page.locator('[data-fin-sheet="money.settings"] [data-nav-close]')).toHaveAccessibleName('Close');
+  await page.keyboard.press('Escape');
+  await closeMoney();
+  expect(await langs(page)).toEqual({ money: '"en"', island: '"ja"' });
+  // after a reload: the island Japanese, お金 English
+  await page.reload();
+  await islandUp(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await fromMenu(page, 'settings', how);
+  await expect(page.locator('dialog[open] select[data-pick="lang"]')).toHaveValue('ja');
+  await page.keyboard.press('Escape');
+  await openMoney();
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  // the record's language pref: the island's two switches only, none of お金's (polled: the last one's send may still
+  // be on its way, as the page reads Japanese at once)
+  await expect.poll(() => localePrefs(record)).toEqual(['en', 'ja']);
+  await ctx.close();
+});
+
+test('お金 kept in English, its English not loadable (offline, none cached): Japanese throughout, strings, dates and lang alike', async ({ browser }) => {
+  const { ctx, page } = await paired(browser);
+  await page.addInitScript(() => localStorage.setItem('island.money.locale', '"en"'));
+  // (お金's English chunk out of reach: lib/i18n/money.ts's money.en.json)
+  await page.route(/\/chunks\/en-money\.[^/]+\.js$/, (r) => r.abort('internetdisconnected'));
+  await page.goto('');
+  await islandUp(page);
+  await fromMenu(page, 'money', how);
+  const money = page.locator('dialog[open] [data-money]');
+  await expect(money).toBeVisible();
+  await expect(page.locator('[data-fin-add]')).toHaveText('支出を追加');
+  await expect(money).toHaveAttribute('lang', 'ja');
+  await expect(page.getByRole('dialog', { name: 'お金' })).toHaveAttribute('lang', 'ja');
+  await expect(page.locator('[data-fin-close]')).toHaveAccessibleName('お金を閉じる');
+  await expect(page.locator('.month-nav__label')).toHaveText(/月/);
+  expect((await langs(page)).money).toBe('"en"');
+  await ctx.close();
+});
+
+test('a お金 write the record refuses, in the island’s sheet, is said in お金’s language (English), the island’s Japanese', async ({ browser }) => {
+  const { record, ctx, page } = await paired(browser);
+  await page.addInitScript(() => localStorage.setItem('island.money.locale', '"en"'));
+  // (the record refuses every お金 op from now on, as it would a stale or malformed one)
+  record.tamper((body, reply) => body.action !== 'events' || !Array.isArray(reply.results) ? reply
+    : { ...reply, results: (reply.results as unknown[]).map((x, i) => String((body.events as { type: string }[])[i]?.type).startsWith('fin_') ? { ok: false, error: 'bad_request' } : x) });
+  await page.goto('');
+  await islandUp(page);
+  await fromMenu(page, 'money', how);
+  await expect(page.locator('[data-fin-add]')).toHaveText('Add an expense');
+  await press(page.locator('[data-fin-add]'));
+  await page.locator('[data-fin-field="amt"]').fill('777');
+  await press(page.locator('[data-fin-cat]').first());
+  await press(page.locator('[data-fin-save]'));
+  await expect(page.locator('.banner[role="status"]')).toContainText('Could not save that.');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  expect(record.sent.filter((s) => s.type === 'fin_e').map((s) => s.ok)).toEqual([false]);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('island.queue') ?? '[]').length)).toBe(0);
+  await ctx.close();
+});
+
 test('the pairing at 320px: each quoted name on one line, in the page’s own type (not the island’s display face)', async ({ browser }) => {
   const record = newRecord();
-  const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true });
   await record.pair(ctx, 'A', { key: false });
   const page = await ctx.newPage();
   await page.goto('money/');
@@ -288,6 +518,14 @@ test('a paired launch: nothing yet is 精算ずみ and the empty card; ↻ bring
   await ready(page);
   await expect(page.locator('[data-fin-entry="e-oct"]')).toBeVisible();
   await expect(page.locator('[data-fin-offline]')).toBeVisible();
+  // a calm note, not an error: its edge never the danger colour
+  expect(await page.locator('[data-fin-offline]').evaluate((el) => {
+    const probe = el.appendChild(document.createElement('i'));
+    probe.style.color = 'var(--danger)';
+    const danger = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(el).borderLeftColor === danger;
+  })).toBe(false);
   await ctx.close();
 });
 
@@ -312,6 +550,28 @@ test('two phones recording one month’s cost are one entry (its instance id): t
   await ctx.close();
 });
 
+test('a refund the desk recorded (a negative expense): the phone shows it, opens it marked 返金 at its size, and an edit keeps it negative', async ({ browser }) => {
+  const record = newRecord();
+  expect(record.event('A', 'fin_e', { id: 'e-buy', k: 'x', d: '2026-11-10', amt: 3_000, payer: 'A', ps: 5000, desc: 'みどり', cat: '食費' })).toMatchObject({ ok: true });
+  expect(record.event('A', 'fin_e', { id: 'e-ref', k: 'x', d: '2026-11-12', amt: -1_200, payer: 'A', ps: 5000, desc: 'みどり 返品', cat: '食費' })).toMatchObject({ ok: true });
+  const { ctx, page } = await phone(browser, record, 'A');
+  await page.goto('money/');
+  await ready(page);
+  const row = page.locator('[data-fin-entry="e-ref"]');
+  await expect(row).toContainText(/-[¥￥]1,200/);
+  // half of ¥3,000 less half of the ¥1,200 refund
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめからもらう分は[¥￥]900$/);
+  await press(row.locator('[data-fin-edit]'));
+  await expect(page.locator('[data-fin-field="amt"]')).toHaveValue('1,200');
+  await expect(page.locator('[data-fin-refund]')).toHaveText('返金');
+  await page.locator('[data-fin-field="amt"]').fill('1,000');
+  await press(page.locator('[data-fin-save]'));
+  await expect(row).toContainText(/-[¥￥]1,000/);
+  await expect(page.locator('[data-fin-say]')).toHaveAttribute('aria-label', /^うめからもらう分は[¥￥]1,000$/);
+  await expect.poll(() => record.rowsOf('fin_e').find(([, d]) => d.id === 'e-ref')?.[1].amt).toBe(-1000);
+  await ctx.close();
+});
+
 test('long text and the largest amounts fit at 320 and 393 px: nothing runs off the screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(`money/?demo&date=${DATE}`);
@@ -328,7 +588,7 @@ test('long text and the largest amounts fit at 320 and 393 px: nothing runs off 
     const off = await page.evaluate(() => {
       const w = document.documentElement.clientWidth, out: string[] = [];
       if (document.documentElement.scrollWidth > w) out.push(`page ${document.documentElement.scrollWidth} > ${w}`);
-      for (const sel of ['[data-fin-say]', '[data-fin-spend]', '[data-fin-entry] .entry__amount', '[data-fin-entry] .entry__delete', '[data-fin-person] .summary__person-amount'])
+      for (const sel of ['[data-fin-say]', '[data-fin-spend]', '[data-fin-entry] .entry__amount', '[data-fin-entry] .entry__action', '[data-fin-person] .summary__person-amount'])
         for (const el of document.querySelectorAll(sel)) {
           const r = el.getBoundingClientRect();
           if (r.right > w + 0.5 || r.left < -0.5) out.push(`${sel} ${Math.round(r.left)}…${Math.round(r.right)}`);
@@ -346,4 +606,26 @@ test('long text and the largest amounts fit at 320 and 393 px: nothing runs off 
   await press(row.locator('[data-fin-edit]'));
   const form = page.locator('[data-fin-form]');
   expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test.describe('the desk', () => {
+  test.use(DESK);
+  test("opens in English when English's catalog doesn't load (routes/money: the locale pinned, no load error)", async ({ page, context }) => {
+    await context.route(/\/_app\/immutable\/chunks\/en(-money)?\.[\w-]+\.js/, (route) => route.abort());
+    await openDesk(page, context);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(cell(page, 'e2e-settle', 'desc').locator('[data-desk-settle-tag]')).toHaveText('Settlement');
+  });
+});
+
+test('a wide touch screen (an iPad, a big iPhone sideways) gets the phone’s view, never the desk', async ({ browser }) => {
+  const record = newRecord();
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true });
+  await record.pair(ctx, 'A');
+  const page = await ctx.newPage();
+  await page.goto('money/');
+  await expect(page.locator('[data-money-app="ready"] [data-money]')).toBeVisible();
+  await expect(page.locator('[data-desk]')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await ctx.close();
 });

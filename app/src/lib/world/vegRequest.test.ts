@@ -6,8 +6,12 @@ import { GARDEN, GIFT_ONE_IN, askerOn, asks, requestOn, vegGift } from './vegReq
 import { ROLES, SPECIALS } from './visitorRoles.ts';
 import { ROTATION, dayVisitor } from './visitors.ts';
 import { treeFurniture } from '../components/island/catalog.ts';
-import jaMain from '#lib/i18n/ja.json';
-import enMain from '#lib/i18n/en.json';
+import jaMainCore from '#lib/i18n/ja.json';
+import jaMainIsland from '#lib/i18n/island.ja.json';
+const jaMain = { ...jaMainCore, ...jaMainIsland };
+import enMainCore from '#lib/i18n/en.json';
+import enMainIsland from '#lib/i18n/island.en.json';
+const enMain = { ...enMainCore, ...enMainIsland };
 import jaVisitors from '#lib/i18n/visitors.ja.json';
 import enVisitors from '#lib/i18n/visitors.en.json';
 

@@ -9,8 +9,9 @@ import { CUES } from './cues.ts';
 
 const SRC = join(import.meta.dirname, '../..');
 /** dev/: the reaction gallery, a tool page (its chips fire reactions, which carry their own cues); editor/: the layout
- *  editor, a desktop tool page for the members (a mouse and a keyboard; no game sounds, its disabled buttons plain); finance/desk/: お金の管理, /money/ on a desktop, the same kind of tool page. */
-const SKIP = [/\/dev\//, /\/editor\//, /\/finance\/desk\//];
+ *  editor, a desktop tool page for the members (a mouse and a keyboard; no game sounds, its disabled buttons plain), but
+ *  its phone view's もようがえ (IslandEdit, the tent's tray way); finance/desk/: お金の管理, /money/ on a desktop, the same kind of tool page. */
+const SKIP = [/\/dev\//, /\/editor\/(?!IslandEdit\.svelte)/, /\/finance\/desk\//];
 
 /** `self`: the handler (or what it sets off) plays the outcome's own cue. Where that sound comes from. */
 const SELF: Record<string, string> = {
@@ -20,7 +21,8 @@ const SELF: Record<string, string> = {
   'lib/components/island/VisitorShop.svelte': 'a guest\'s shop, as the shop\'s かう: tick to pick a piece, buy for a buy, boop when it can\'t',
   'lib/components/rooms/EyeToggle.svelte': 'toggle-on / toggle-off for the first-person view',
   'lib/components/rooms/ShotTools.svelte': 'toggle-on / toggle-off for カメラめせん, toggle-on as the buttons hide',
-  'lib/components/ui/Bubble.svelte': 'finishing a line is silent (as Ⓐ skips text in NH); then しずえ hops: host-tap',
+  'lib/components/characters/Bubble.svelte': 'finishing a line is silent (as Ⓐ skips text in NH); then しずえ hops: host-tap',
+  'lib/components/calendar/MonthChips.svelte': 'a month\'s chip ticks, a seventh pick boops (nothing taken)',
   'lib/components/ui/NavButton.svelte': 'the panel passes self: its ‹ plays back and its ✕ the panel-close tune (IslandPanel, the sheets)',
   'lib/components/ui/Sheet.svelte': 'backdrop / Esc: back',
   'lib/components/panel/SoundSection.svelte': 'toggle-on / toggle-off (効果音 previews a confirm); the slider ticks on change, not while dragged',
@@ -37,8 +39,7 @@ const SELF: Record<string, string> = {
   'lib/components/shop/Counter.svelte': 'うる / かう → purchase, or the boop when nothing is picked or it can\'t be had',
   'lib/components/shop/PieceTile.svelte': 'a catch, a start or a piece → tick (its list\'s handler)',
   'lib/components/island/FruitTree.svelte': 'canopy → tree-shake; the fruit row and closing the popup → tick; the popup\'s ごはん button and a goal\'s cell → its sheet plays panel-open; a goal\'s mark → tick (nothing else); a daily check → toggle-on / toggle-off, emote-joy as all three are done',
-  'lib/components/layoutEdit/IslandEdit.svelte': 'tick to pick, turn or move a thing and for a tab, confirm to put it down, boop when it can\'t, undo to put away (TentEdit\'s)',
-  'lib/components/homes/HomePicker.svelte': 'これにする → confirm once the new look goes out (silent while it would not fit, or nothing changed)'
+  'lib/components/editor/IslandEdit.svelte': 'tick to pick, turn or move a thing and for a tab, confirm to put it down, boop when it can\'t, undo to put away (TentEdit\'s)',
 };
 
 /** `none`: deliberately silent. */
@@ -46,8 +47,10 @@ const NONE: Record<string, string> = {
   'lib/components/ui/Toast.svelte': 'a banner with 取り消す: a tap only holds it (the button is the sound)',
   'lib/components/travel/whole/AllDaysMap.svelte': 'the logic-tier stub\'s empty-map tap (the drawn map makes no sound either)',
   'lib/components/hiking/TrailMap.svelte': 'the logic-tier stub\'s empty-map tap (the drawn map makes no sound either)',
+  'lib/components/hiking/TrailsMap.svelte': 'the logic-tier stub\'s empty-map tap (the drawn map makes no sound either)',
   'lib/components/hiking/ElevCard.svelte': 'the elevation chart: a press-drag (or the keyboard\'s scrub) reads it, no act to sound',
   'lib/components/places/PlacesView.svelte': 'the search field: the system keyboard clicks',
+  'lib/components/calboard/NamePick.svelte': 'the name search: the system keyboard clicks',
   'routes/pair/+page.svelte': 'the key field: the system keyboard clicks',
   'routes/speech/+page.svelte': 'the mic button: nothing sounds while the mic is open (sound.svelte.ts micFocus)',
   'lib/components/health/GoalEdit.svelte': 'a goal\'s field (its −/＋ tick): the system keyboard clicks',
@@ -60,13 +63,16 @@ const NONE: Record<string, string> = {
   'lib/components/bots/GymDayEditor.svelte': 'the start time opens the system picker',
   'lib/components/travel/PackList.svelte': 'the add and rename fields: the system keyboard clicks',
   'lib/components/todo/TodoSheet.svelte': 'the add and edit fields: the system keyboard clicks',
-  'lib/components/travel/ShareLinks.svelte': 'a link\'s name fields (a new one\'s, 名前を変更\'s): the system keyboard clicks',
-  'lib/components/ui/Segmented.svelte': 'the group or tab already shown does nothing (けんこう, ごはん)',
-  'lib/components/health/KenkouSwitch.svelte': 'the page already shown does nothing',
+  'lib/components/calendar/CalendarForm.svelte': 'the title field: the system keyboard clicks',
+  'lib/components/calendar/MemberPaste.svelte': 'the names\' box: the system keyboard clicks',
+  'lib/components/calendar/MemberRows.svelte': 'a member\'s name field: the system keyboard clicks',
+  'lib/components/shares/NewShare.svelte': 'a share\'s name field (a new one\'s): the system keyboard clicks',
+  'lib/components/shares/SharesSheet.svelte': 'a share\'s name field (名前を変更\'s): the system keyboard clicks',
+  'lib/components/ui/Segmented.svelte': "the group, tab or page already shown does nothing (けんこう, ごはん, the health sheet's page switch)",
   'lib/components/ui/Chip.svelte': 'the chip already picked does nothing',
   'lib/components/places/PlacesFilter.svelte': 'the option already picked does nothing',
   'lib/components/ui/TabBar.svelte': 'the tab already shown does nothing',
-  'lib/components/health/Pick.svelte': 'a dropdown (けんこう, ごはん): its value already shown does nothing; it ticks on change (setWho, setPeriod)',
+  'lib/components/chart/Pick.svelte': 'a dropdown (けんこう, ごはん): its value already shown does nothing; it ticks on change (setWho, setPeriod)',
   'lib/components/panel/LangSection.svelte': 'the 言語 dropdown (iOS\'s own picker, as Pick): its value already shown does nothing',
   'lib/components/food/FoodSearch.svelte': 'the search field: the system keyboard clicks',
   'lib/components/food/FoodScan.svelte': 'the barcode number field: the system keyboard clicks',
@@ -82,10 +88,12 @@ const NONE: Record<string, string> = {
   'lib/components/wedding/Settings.svelte': 'the names, day, venue, time zone and category fields: the system keyboard clicks (the zone a native dropdown)',
   'lib/components/wedding/TaskForm.svelte': 'a task\'s fields (its title, dates, checklist items): the system keyboard and pickers',
   'lib/components/finance/EntryForm.svelte': 'an entry\'s fields (its amount, note, date): the system keyboard and pickers',
+  'lib/components/finance/MoneyView.svelte': 'the keyboard\'s primer: never tapped (out of sight, focused by 支出を追加\'s tap, which sounds)',
   'lib/components/finance/SplitField.svelte': 'the split\'s slider (a drag, no tap)',
   'lib/components/finance/TemplateForm.svelte': 'a recurring cost\'s fields (its name, amount, category, day): the system keyboard and pickers',
   'lib/components/finance/MoneyPair.svelte': 'the code field: the system keyboard clicks',
-  'lib/components/hiking/HikeForm.svelte': 'a hike\'s fields (the link, the file, the name, dates, figures, notes): the system keyboard, pickers and file sheet'
+  'lib/components/hiking/HikeForm.svelte': 'a hike\'s fields (the link, the file, the name, dates, figures, notes): the system keyboard, pickers and file sheet',
+  'lib/components/hiking/PhotoStrip.svelte': 'the photo picker (iOS\'s own sheet; 写真を追加 sounds page)'
 };
 
 /** A real `disabled` swallows the tap (no boop). Only where silence is right; elsewhere use aria-disabled. */
@@ -136,14 +144,18 @@ function scan(): Tap[] {
       const tag = tagAt(markup, m.index);
       if (!TAPPABLE.test(tag) || (/^<a\b/.test(tag) && !/\shref=/.test(tag))) continue;
       const v = /\sdata-sfx=(?:"([^"]*)"|\{([^}]*)\})/.exec(tag);
+      // (ConfirmSheet's verb sounds its caller's `sfx`: counted at each <ConfirmSheet> below)
+      if (file === 'lib/components/ui/ConfirmSheet.svelte' && v?.[2]?.trim() === 'sfx') continue;
       // the branches of a ternary; a bare prop (`{sfx}`): its type's literals (`sfx?: 'back' | 'self'`)
       const union = v?.[2] !== undefined && /^\s*\w+\s*$/.test(v[2]) ? new RegExp(`\\s${v[2].trim()}\\??:\\s*('[^;]*)`).exec(src)?.[1] : undefined;
       const sfx = !v ? [] : v[1] !== undefined ? [v[1]] : [...(union ?? v[2]).matchAll(/(?:^|[?:|])\s*'([^']*)'/g)].map((x) => x[1]);
       out.push({ file, line: markup.slice(0, m.index).split('\n').length, tag: tag.split('\n')[0].slice(0, 90), sfx });
     }
-    // a Sheet confirm's verb (Sheet draws the button: its sound is the caller's `sfx`, else confirm)
-    for (const m of markup.matchAll(/\sconfirm=\{[^]*?\}\}/g))
-      out.push({ file, line: markup.slice(0, m.index).split('\n').length, tag: '<Sheet confirm>', sfx: [/\bsfx: '([^']*)'/.exec(m[0])?.[1] ?? 'confirm'] });
+    // a ConfirmSheet's verb (it draws the button: its sound is the caller's `sfx`, else confirm)
+    for (const m of markup.matchAll(/<ConfirmSheet\b/g)) {
+      const tag = tagAt(markup, m.index);
+      out.push({ file, line: markup.slice(0, m.index).split('\n').length, tag: '<ConfirmSheet>', sfx: [/\ssfx="([^"]*)"/.exec(tag)?.[1] ?? 'confirm'] });
+    }
   }
   return out;
 }

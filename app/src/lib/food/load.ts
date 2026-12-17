@@ -1,16 +1,12 @@
-// The meal log's IO edge: the food data from static/food/ (scripts/food-data.ts), fetched when the food sheet first
-// opens, never at install (service worker: cached on first use under its `?v=`, so it works offline after that).
-// index.json first (past the HTTP cache: it names each file's version, fileV), then the core datasets and verify.json
-// together; the lazy ones (the products, 30k by column, 4 MB; the chain menus, Kalori) only once asked for
-// (`db.wantMore`: all at the search's first keystroke, a day's products; a chain menu's id shard: `db.wantIds`). A dataset that fails to load is left
-// out (its items unsearchable) till a retry at its next chance brings it (`chance`: the caller's, ui-state/retry.ts
-// nextChance; none: no retry; `db.onAdd` says when one comes in, the search searching again); only a missing
-// index.json fails the load. Each is indexed a slice per task (db.ts SLICE), never a long frame.
+// The meal log's IO edge (docs/food-data.md "Format"): the food data from static/food/, fetched when the food sheet
+// first opens (index.json first, then the core datasets; the lazy ones only once asked for: `db.wantMore`, `db.wantIds`).
+// A dataset that fails is left out till a retry at its next `chance`; only a missing index.json fails the load.
 import { addDataset, addVariant, emptyDb, FOOD_SCHEMA, fromFile, type FoodDb, type Timed } from './db.ts';
 import { janShard } from './jan.ts';
 import { kalShard, type KalShard } from './kal.ts';
 import type { Dataset, FoodIndex, Item, Shipped, Verify } from './types.ts';
 import type { Parsed } from './dataset.worker.ts';
+import { memo, once } from '#lib/once.ts';
 import { quiet, swallowed } from '#lib/quiet.ts';
 import { staticUrl } from '#lib/staticUrl.ts';
 
@@ -40,7 +36,7 @@ const parsing = new Map<number, { items: Dataset['items']; pool: Map<string, str
 
 /** A slice's items, in: their repeated strings (a shop's id and name, a category, a trust mark) one copy each, not
  *  one per item as the structured clone makes them (the catalog with the chain menus' 18k items: 32.0 → 29.7 MB of
- *  heap, V8, 2026-11-13). */
+ *  heap, V8). */
 function intern(items: Dataset['items'], into: Dataset['items'], pool: Map<string, string>): void {
   const one = (s: string): string => pool.get(s) ?? (pool.set(s, s), s);
   for (const it of items) {
@@ -142,22 +138,31 @@ export const JAN_TIMEOUT_MS = 6000;
 export async function janItem(db: FoodDb, code: string): Promise<Item | null> {
   if (!db.jan || !/^\d{8,13}$/.test(code)) return null;
   const href = url(`jan/${janShard(code)}.json`, db.jan);
-  let p = shards.get(href);
-  if (!p) {
+  const p = memo(shards, href, () => {
     const t0 = performance.now();
-    p = fetch(href, { signal: AbortSignal.timeout(JAN_TIMEOUT_MS) }).then(async (res) => {
+    return fetch(href, { signal: AbortSignal.timeout(JAN_TIMEOUT_MS) }).then(async (res) => {
       if (res.status === 404) return new Map<string, Item>();
       if (!res.ok) throw new Error(`${href}: ${res.status}`);
       const m = new Map(fromFile((await res.json()) as Shipped).items.map((it) => [it.jan ?? it.id.slice(4), it]));
       db.timed?.('jan', performance.now() - t0);
       return m;
     });
-    shards.set(href, p);
-    p.catch(() => shards.delete(href));
-  }
+  });
   const it = (await p).get(code) ?? null;
   if (it) db.shard.set(it.id, it);
   return it;
+}
+
+/** The lazy datasets of `sources` (kalori's, the products') fetched ahead at a quiet moment, never parsed: the service
+ *  worker keeps each (food.ts foodFetch), so a phone that searches ごはん most days reads them from its cache at the
+ *  first search (ui-state/featureUse.ts, island/sheetChunks.ts). */
+export async function fetchFoodAhead(sources: readonly string[]): Promise<void> {
+  const index = await json<FoodIndex>(url('index.json'), { cache: 'no-cache', signal: AbortSignal.timeout(SMALL_TIMEOUT_MS) });
+  for (const d of index.datasets ?? []) {
+    if (!d.lazy || !sources.includes(d.source)) continue;
+    const res = await fetch(url(d.file, fileV(index, d.file)));
+    await res.body?.cancel();
+  }
 }
 
 /** Forget the shards fetched (tests). */
@@ -253,13 +258,12 @@ export async function loadFoodDb(chance?: (n: number) => Promise<void>, timed?: 
   // and their states into `variants`; `with`, the ones kept in another)
   const kalori = lazy.find((d) => d.source === 'kalori');
   const kalV = kalori && fileV(index, kalori.file);
-  let kalAt: Promise<readonly number[]> | null = null;
+  const kalAt = once(() => json<{ at: number[] }>(url('kal/at.json', kalV)).then((x): readonly number[] => x.at));
   const kalShards = new Map<number, Promise<void>>();
   const kept = new Map<string, string>();
-  const once = <T,>(p: Promise<T>, forget: () => void): Promise<T> => (p.catch(forget), p);
   const kalFetch = (n: number): Promise<void> => {
     const href = url(`kal/${n}.json`, kalV);
-    const p = kalShards.get(n) ?? once(json<KalShard>(href).then((f) => {
+    return memo(kalShards, n, () => json<KalShard>(href).then((f) => {
       if (closed) return;
       for (const it of fromFile(byColumn(f, href)).items) {
         if (db.byId.has(it.id)) continue;
@@ -267,14 +271,12 @@ export async function loadFoodDb(chance?: (n: number) => Promise<void>, timed?: 
         addVariant(db, it);
       }
       for (const [id, vg] of Object.entries(f.with ?? {})) kept.set(id, vg);
-    }), () => kalShards.delete(n));
-    kalShards.set(n, p);
-    return p;
+    }));
   };
   const missing = (ids: readonly string[]) => ids.filter((id) => !db.byId.has(id) && !db.shard.has(id));
   const chain = async (ids: readonly string[]): Promise<void> => {
     const t1 = performance.now();
-    const at = await (kalAt ??= once(json<{ at: number[] }>(url('kal/at.json', kalV)).then((x) => x.at), () => (kalAt = null)));
+    const at = await kalAt();
     const shards = (of: readonly string[]) => Promise.all([...new Set(of.map((id) => kalShard(at, id)))].map(kalFetch));
     await shards(ids);
     // (one kept with its group in another shard: that one)

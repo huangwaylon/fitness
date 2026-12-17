@@ -1,5 +1,5 @@
 // 「表示値を確認」 (FoodAmount): a quiet hint under a packaged product's values when
-// the amount picked holds what a label rarely says (the 2026-11-19 cone: an Open Food Facts typo, P 36 g per 100 g, so
+// the amount picked holds what a label rarely says (a real cone: an Open Food Facts typo, P 36 g per 100 g, so
 // 50 g of protein a cone). Never a block, never a fix by itself: the user compares with the package and, if it differs,
 // makes the food their own (マイ食品, prefilled). Pure; a few rules, each tested on a real case (portionCheck.test.ts).
 import { SEASONING_MIX } from './nutrition.ts';
@@ -36,7 +36,7 @@ const OWN_ENERGY_WORDS = /ゼロ|シュガーレス|ノンシュガー|糖質|�
 const labelled = (it: Pick<Item, 'id'>): boolean => LABELLED.test(it.id);
 
 /** Why `g` grams of `it` (values per 100 g; a serving's, `sv`, per a nominal 100 g) look off; [] when they don't, or
- *  the item isn't labelled. Over the shipped products at each one's first portion (2026-11-19): 1.3 % hint. */
+ *  the item isn't labelled. Over the shipped products at each one's first portion: 1.3 % hint. */
 export function portionCheck(it: Item, g: number): CheckWhy[] {
   if (!labelled(it) || !(g > 0)) return [];
   const by = g / 100;
@@ -58,7 +58,7 @@ export function portionCheck(it: Item, g: number): CheckWhy[] {
 }
 
 /** One entry's salt and kcal past which its amount is likely a slip (a soup base's serving ×20: 130 g of salt, a real
- *  2026-11-22 entry); a ramen with all its soup holds ~9 g, a 特盛 bowl ~1,000 kcal. `mix`: grams of a seasoning mix
+ *  entry); a ramen with all its soup holds ~9 g, a 特盛 bowl ~1,000 kcal. `mix`: grams of a seasoning mix
  *  (SEASONING_MIX: a soup base, a roux, dashi; ~10–25 g makes a pot's serving) past which it's a slip too, whatever its salt. */
 const AMOUNT_MAX = { salt: 15, kcal: 2500, mix: 200 } as const;
 

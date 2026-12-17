@@ -1,15 +1,12 @@
 <script lang="ts">
-  // 英語すごろく's own screen's game (docs/sugoroku.md "The 3D board", routes/sugoroku): the board full-bleed under a top
-  // overlay (‹ ⋯ ✕ with the team's stars and the players' pills) and the turn's bottom sheet (TurnPanel; it folds to a
-  // bar to see the board, and the camera frames the part the two leave) → Results (もう一度遊ぶ: Setup here, the same
-  // table). Played on one phone passed round (saved after every step: save.ts, so ‹ or ✕ mid-game leaves it to 続きから), or on
-  // each player's own phone (online.svelte.ts: every action a move to the relay, the game the moves folded; a phone whose
-  // turn it isn't watches, the player's panel live and read-only: view.ts). One rules path: an action is a move (online.ts applyMove), applied here when passed round,
-  // sent when online. No ベル. Started from the tab (SugorokuMenu).
+  // 英語すごろく's own screen's game (docs/sugoroku.md "The 3D board", routes/sugoroku): the board full-bleed under a
+  // top overlay (a page: 「‹ 英語」, no ✕) and the turn's bottom sheet (TurnPanel) → Results. Played passed round (saved
+  // after every step: save.ts) or online (online.svelte.ts); one rules path: an action is a move (online.ts applyMove).
   import { untrack } from 'svelte';
   import NavBar from '#lib/components/ui/NavBar.svelte';
   import NavButton from '#lib/components/ui/NavButton.svelte';
   import Sheet from '#lib/components/ui/Sheet.svelte';
+  import ConfirmSheet from '#lib/components/ui/ConfirmSheet.svelte';
   import ActionSheet from '#lib/components/ui/ActionSheet.svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Phrases from '#lib/components/ui/Phrases.svelte';
@@ -30,14 +27,13 @@
   import { rewardGame } from '#lib/store/actions.ts';
   import { fnv1a } from '#lib/random.ts';
   import type { Words } from '../words.ts';
-  import type { Line } from '../sentences.ts';
   import type { MiniData } from '../mini/data.ts';
-  import { loadContent } from '../content.ts';
   import { clearGame, loadGame, saveGame } from '../save.ts';
   import { s } from '../i18n.ts';
+  import { t } from '#lib/i18n/index.ts';
   import type { Who } from '#lib/types.ts';
-  import { applyMove, folder, lengthCode, seatsCode, type Move } from '../online.ts';
-  import { dropMiniPlays, listen, nameOf, online, relayNow, sendMove, sendView, startOnline, updateNeeded } from '../online.svelte.ts';
+  import { applyMove, lengthCode, seatsCode, type Move } from '../online.ts';
+  import { dropMiniPlays, listen, nameOf, needContent, online, onlineGame as foldedGame, relayNow, sendMove, sendView, startOnline, updateNeeded } from '../online.svelte.ts';
   import { miniOn } from '../mini/turn.ts';
   import { openedAt } from '../mini/clock.ts';
   import { miniOpenedAt } from '../wire.ts';
@@ -50,34 +46,25 @@
   interface Props {
     /** This phone's game (from the save) or the online one. */
     screen: 'local' | 'online';
-    /** ‹ or ✕ (or no game to resume): back to the island, the tab open. */
-    onclose: () => void;
+    /** 「‹ 英語」 (or no game to resume): back to the island, English Study open on its tab. */
+    onleave: () => void;
   }
-  let { screen, onclose }: Props = $props();
+  let { screen, onleave }: Props = $props();
   let view = $state<'play' | 'results' | 'setup'>('play');
   // (raw: a Game is replaced whole on each step, never changed in place)
   let game = $state.raw<Game | null>(null);
   /** Which game is shown: this phone's (passed round) or the online one (the moves folded). */
   let mode = $state<'local' | 'online'>(untrack(() => screen));
-  const close = () => onclose();
+  const close = () => onleave();
 
-  // the words and lines (their own chunks, content.ts: tried once more after 1 s, then LoadError's もう一度), asked for as the screen opens
-  // (raw: never proxied, so a second assignment is no change; each asked for only while missing and not on its way:
-  // an effect that set them again on every run looped in WebKit, the words arriving before the lines)
-  let words = $state.raw<Words | null>(null);
-  let lines = $state.raw<readonly Line[] | null>(null);
-  let mini = $state.raw<MiniData | null>(null);
-  let failed = $state(false);
-  let asking = false;
-  function load() {
-    if (asking) return;
-    asking = true;
-    failed = false;
-    loadContent()
-      .then((c) => ((words = c.words), (lines = c.lines), (mini = c.mini)), () => (failed = true))
-      .finally(() => (asking = false));
-  }
+  // the words, lines and mini-games' data (online.svelte.ts needContent: content.ts's chunks, tried once more after 1 s,
+  // then LoadError's もう一度), asked for as the screen opens
+  const load = () => needContent(true);
   load();
+  const words = $derived(online.content?.words ?? null);
+  const lines = $derived(online.content?.lines ?? null);
+  const mini = $derived(online.content?.mini ?? null);
+  const failed = $derived(online.contentFailed);
 
   const me = $derived<Who>(week.model?.me ?? 'A');
   /** The speaking step after a 絵 (game.ts speakOn): with the switch on and a key on this phone (passed round, this
@@ -126,8 +113,7 @@
     } else saveGame(g);
   }
   /** The online game: its moves folded (with the words and lines in: a word's bonus and a ぶん's line are the fold's). */
-  const fold = folder();
-  const onlineGame = $derived(words && lines && mini && online.cur.g ? fold(online.cur.log, { words, lines, mini, name: nameOf }) : null);
+  const onlineGame = $derived(foldedGame());
   const g = $derived(mode === 'online' ? onlineGame : game);
   // the 3D board's die and joy (Board3D): a roll's face; stars made (6+: a jump of joy, else a hop), あがり a jump
   let roll3 = $state<{ n: number; key: number } | null>(null);
@@ -294,13 +280,11 @@
 
   // the play screen's overlays (the top bar and pills, the turn's sheet): their heights the board's insets
   let hudH = $state(88), sheetH = $state(140);
-  /** The sheet folded to its bar (the board seen); every new phase opens it again. */
-  let folded = $state(false);
+  /** The sheet folded to its bar (the board seen): the phase it was folded in; every new phase opens it again. */
   const phaseKey = $derived(g && ph ? `${g.n}:${g.turn}:${ph.k}:${moving}:${myTurn}:${miniResult}` : '');
-  $effect(() => {
-    void phaseKey;
-    folded = false;
-  });
+  let foldedIn = $state<string | null>(null);
+  const folded = $derived(foldedIn === phaseKey);
+  const setFold = (on: boolean) => void (foldedIn = on ? phaseKey : null);
   let menuOpen = $state(false), howOpen = $state(false), endOpen = $state(false);
   /** The folded bar's name: the phase's, or whose turn it is. */
   const phaseName = $derived.by(() => {
@@ -317,7 +301,7 @@
     if (dragY === null) return;
     const dy = e.clientY - dragY;
     dragY = null;
-    if (Math.abs(dy) < 8 || (fold ? dy > 24 : dy < -24)) folded = fold;
+    if (Math.abs(dy) < 8 || (fold ? dy > 24 : dy < -24)) setFold(fold);
   }
 
   /** A letter just picked up on the way (this turn's walk): 「Zを拾った！」 till the next turn. */
@@ -362,9 +346,12 @@
   } else hookStart('online', !!untrack(() => online.cur.g));
 </script>
 
+<!-- the page's way out, in the bar's lead (in-sheet size: 32): 「‹ 英語」, back to English Study on its tab -->
+{#snippet lead()}<NavButton kind="back" text={t('panel.english')} to={t('panel.english')} data-sg-leave onclick={close} />{/snippet}
+
   <div class="sg" data-sugoroku data-level={view}>
     {#if view === 'setup'}
-      <Setup people={peopleFor(me)} {me} {nameOf} bind:picked bind:levels bind:length bind:playMode onstart={start} onback={() => (view = 'results')} onclose={close} />
+      <Setup people={peopleFor(me)} {me} {nameOf} bind:picked bind:levels bind:length bind:playMode onstart={start} onback={() => (view = 'results')} backTo={s('results')} />
     {:else if view === 'play' && g && cur && ph && board}
       <!-- the board full-bleed, never resized by a phase: the top overlay and the turn's sheet are its insets -->
       <div class="play" data-sg-turn={g.turn} data-sg-phase={ph.k} style:--hud="{hudH}px">
@@ -383,7 +370,7 @@
               <span class="round">{lastRound ? s('lastRound') : s('round', { n: g.round })}</span>
             </span>
           {/snippet}
-          <NavBar pad title={s('title')} onback={close} onclose={close} trailing={tools} middle={team} />
+          <NavBar pad title={s('title')} {lead} trailing={tools} middle={team} />
           <div class="scores">
             {#each g.players as p, i (i)}
               <span class="score" class:now={i === g.turn} aria-current={i === g.turn ? 'true' : undefined} data-sg-score={i}>
@@ -401,12 +388,12 @@
           {:else}
             {#if folded}
               <button type="button" class="bar unfold" data-sfx="open" aria-label={s('unfold')} data-sg-unfold
-                onpointerdown={down} onpointerup={(e) => up(e, false)} onclick={(e) => e.detail === 0 && (folded = false)}>
+                onpointerdown={down} onpointerup={(e) => up(e, false)} onclick={(e) => e.detail === 0 && setFold(false)}>
                 <b>{phaseName}</b><Icon name="chevron-up" size={20} />
               </button>
             {:else}
               <button type="button" class="handle" data-sfx="tick" aria-label={s('fold')} data-sg-fold
-                onpointerdown={down} onpointerup={(e) => up(e, true)} onclick={(e) => e.detail === 0 && (folded = true)}></button>
+                onpointerdown={down} onpointerup={(e) => up(e, true)} onclick={(e) => e.detail === 0 && setFold(true)}></button>
             {/if}
             <div class="sbody" hidden={folded}>
               {#if miniResult && Mini}
@@ -430,15 +417,14 @@
         <HowTo />
       </Sheet>
       <!-- (online: an end is everyone's, so the verb is the danger one, docs/design.md "Forms and confirms") -->
-      <Sheet bind:open={endOpen} title={s('endAsk')} name="sugoroku.end"
-        confirm={{ verb: s('end'), danger: mode === 'online', yes: 'sg-end-yes', no: 'sg-end-no', onyes: () => ((endOpen = false), act({ a: 'end' })) }}>
+      <ConfirmSheet bind:open={endOpen} title={s('endAsk')} name="sugoroku.end" verb={s('end')} danger={mode === 'online'} yes="sg-end-yes" no="sg-end-no" onyes={() => ((endOpen = false), act({ a: 'end' }))}>
         <p class="note centre" data-sg-end-note><Phrases text={mode === 'online' ? s('endNoteOnline') : s('endNote')} /></p>
-      </Sheet>
+      </ConfirmSheet>
     {:else if view === 'results' && g}
-      <Results {g} {lastTotal} {shells} onback={close} onclose={close} onagain={() => again(g)} />
+      <Results {g} {lastTotal} {shells} {lead} onagain={() => again(g)} />
     {:else if view === 'play'}
       <!-- (no game to show yet: the online one's moves and the words on their way, or a game of another build's rules) -->
-      <div class="top"><NavBar pad title={s('title')} onback={close} onclose={close} /></div>
+      <div class="top"><NavBar pad title={s('title')} {lead} /></div>
       <div class="body sheet-scroll">
         {#if mode === 'online' && updateNeeded()}<p class="card pad note" data-sg-update>{s('updateApp')}</p>
         {:else if failed}<LoadError text={s('offline')} onretry={load} />

@@ -95,11 +95,14 @@ export interface RawFields { ch: Float32Array[]; sf: ReturnType<typeof stemField
 const cache = new WeakMap<Layout, Fields>();
 /** What the fields read of a layout, as a key: its codes and its bridges (two layouts alike there share them: the
  *  island's layout object is replaced as its store attaches, with the same tiles). */
-const keyOf = (l: Pick<Layout, 'codes' | 'objects'>): string => {
-  let k = '';
-  for (let i = 0; i < l.codes.length; i++) k += String.fromCharCode(l.codes[i]);
-  for (const o of l.objects.values()) if (o.k === 'bridge') k += `|${o.x},${o.z},${o.f}`;
-  return k;
+/** (made flat in 4 K slices, not a char at a time: that built a rope of one cell a tile on every hasFields and
+ *  fieldsOf, the launch's included; a WebContent crash in JSC's marking of a string, JSString::visitChildren, in the iOS
+ *  Simulator's warm reloads went with it: review T2-01, a mitigation) @internal (exported for the tests) */
+export const keyOf = (l: Pick<Layout, 'codes' | 'objects'>): string => {
+  const parts: string[] = [];
+  for (let i = 0; i < l.codes.length; i += 4096) parts.push(String.fromCharCode.apply(null, l.codes.subarray(i, i + 4096) as unknown as number[]));
+  for (const o of l.objects.values()) if (o.k === 'bridge') parts.push(`|${o.x},${o.z},${o.f}`);
+  return parts.join('');
 };
 /** The latest fields by key (a worker's, or a layout's built here; one: a set is ~8 MB, the layouts' own hold theirs). */
 const byKey = new Map<string, Fields>();

@@ -35,6 +35,9 @@ from collections import Counter
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)   # (run with -I: the folder isn't on the path)
+import lib  # noqa: E402
+from lib import r1  # noqa: E402
 ROOT = os.path.dirname(HERE)
 ALIASES = os.path.join(ROOT, 'data_src', 'kalori_shops.json')
 
@@ -226,10 +229,6 @@ KANA_RE = re.compile(r'\b(%s)\b' % '|'.join(KANA))
 def num(x):
     """A finite number or None."""
     return x if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else None
-
-
-def r1(x):
-    return None if x is None else round(x + 1e-9, 1)
 
 
 def val(r, k):
@@ -874,7 +873,8 @@ def convert(rows, aliases=None, off=None, names=None):
             drop['near_duplicate'] += 1
             if better(r) > better(sibs[near][0]):
                 sibs[near] = (r, name, cat)
-        shop_names[r['shop']] = shop_name
+        if shop_name != r['shop'] or r['shop'] not in shop_names:   # a record without its shop's name never hides one
+            shop_names[r['shop']] = shop_name
     # the lossy steps (an order code, a trailing note or price, a long name's tail), each only where no names would meet
     final = {(shop, r['id']): [r, name, cat] for (shop, _), sibs in kept.items() for r, name, cat in sibs}
     for cut in (uncoded, undecorated, unsuffixed, short):
@@ -957,8 +957,7 @@ def main(argv):
     ap.add_argument('--off', help="products.json whose names win (build.py uses its own)")
     ap.add_argument('--out', help='write the dataset here too (build.py writes out/kalori.json)')
     a = ap.parse_args(argv)
-    sys.path.insert(0, HERE)
-    import lib   # what build.py's kalori target adds: its tidy and validate, so --out writes the file it would
+    # (lib: what build.py's kalori target adds: its tidy and validate, so --out writes the file it would)
     off = []
     if a.off and os.path.exists(a.off):
         with open(a.off, encoding='utf-8') as fh:

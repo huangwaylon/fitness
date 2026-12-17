@@ -1,7 +1,6 @@
 // 場面のあらすじ (docs/english.md "Scene summaries"): which scene (or beat, or transcript line) of a clip is on at the
-// playhead. The scenes are our own one-line outlines, the beats shorter categorized steps inside them
-// (scenes/<video>.json), the lines the transcript's (transcripts/<video>.en.json), each in the clip's bank
-// (vite.config.ts english-data) in time order. Pure.
+// playhead. Scenes are our own one-line outlines, beats shorter categorized steps inside them, lines the transcript's,
+// each in the clip's bank in time order. Pure.
 import type { Beat, BeatKind, Scene } from './types.ts';
 
 /** The beats' categories, in the list's filter order. */

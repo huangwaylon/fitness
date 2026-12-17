@@ -1,6 +1,7 @@
 // LINE's Messaging API: alerts pushed to the group (they count toward the free plan's 200 a month, once per member),
 // free replies to taps, members' names, and the webhook's signature check.
 import { MENU } from './messages.ts';
+import { b64 } from '../../app/src/lib/contract/hex.ts';
 
 const API = 'https://api.line.me/v2/bot';
 /** LINE's limit per text message, in UTF-16 code units (an emoji counts 2: a JS string's length). */
@@ -146,7 +147,7 @@ export async function signatureOk(secret: string, body: string, signature: strin
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(body)));
-  const expected = enc.encode(btoa(String.fromCharCode(...mac)));
+  const expected = enc.encode(b64(mac));
   const given = enc.encode(signature);
   if (given.length !== expected.length) return false;
   let diff = 0;

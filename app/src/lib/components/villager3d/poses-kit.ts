@@ -51,6 +51,9 @@ export const armOf = (b: Body): number => b.arm ?? 1.15 * b.hip;
 
 /** The arms lowered from NH's T (radians about z): by the sides, a little out. */
 export const ARMS = 1.22;
+/** How far a seat's top is under the hips' joint (model units): the body's round bottom sits into it a little (a seated
+ *  pose's hips that much under where they'd stand). */
+export const SINK = 0.55;
 export const TAU = Math.PI * 2;
 /** A smooth, slow wander in −1 … 1 (two sines out of step: no randomness, so a frame is reproducible). */
 export const drift = (t: number, seed: number) => 0.6 * Math.sin(t * 0.00041 + seed * 1.7) + 0.4 * Math.sin(t * 0.00097 + seed * 4.1);
@@ -193,4 +196,31 @@ export interface UseDef {
   ms: number;
   on: 'stand' | 'sit' | 'lie';
   pose(t: number, o: BaseOpts): Pose;
+}
+
+/** Lying on its back (a bed, the hammock): the body pitched flat, arms by its sides, legs straight; `lift` the
+ *  surface's height under its back is the caller's. On a bed `short` shorter than the body (a baby bed), the knees drawn
+ *  up as far as it takes. */
+export function lie(t: number, seed = 0, short = 0, body?: Body): Pose {
+  const p = arms(rest(), ARMS + 0.25);
+  breathe(p, t, 3600, 1.2);
+  p.pitch = -Math.PI / 2;
+  p.j.Head = [-0.12, 0.25 * drift(t, seed), 0];
+  p.j.Leg_1_L = [0, 0, -0.05];
+  p.j.Leg_1_R = [0, 0, 0.05];
+  knees(p, short, body);
+  return p;
+}
+
+/** The knees drawn up lying on its back (the thighs up, the shins back down to the mattress), the legs `short` shorter
+ *  along it (at most a right angle at the hips). */
+export function knees(p: Pose, short: number, body?: Body) {
+  if (!(short > 0) || !body) return;
+  const a = Math.acos(Math.max(Math.cos(1.2), 1 - short / (body.thigh + body.shin)));
+  p.j.Leg_1_L = [-a, 0, -0.12];
+  p.j.Leg_1_R = [-a, 0, 0.12];
+  p.j.Leg_2_L = [2 * a, 0, 0];
+  p.j.Leg_2_R = [2 * a, 0, 0];
+  p.j.Ankle_L = [-0.5 * a, 0, 0];
+  p.j.Ankle_R = [-0.5 * a, 0, 0];
 }

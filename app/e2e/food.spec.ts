@@ -2,15 +2,14 @@
 // 茶碗1杯 to 朝ごはん and see the day's total go up; another person's day is read-only (no ＋, no entry to tap), and the
 // guest sees the members' meals and logs its own. On `?demo` (its meal rows: model/food.ts over store/demo/rows.ts).
 import { readFileSync } from 'node:fs';
-import { expect, test, type Locator, type Page } from './fixtures.ts';
-import { openFood, openFoodSheet } from './hud.ts';
+import { expect, press, test, type Locator, type Page } from './fixtures.ts';
+import { dlg, foodSheet as sheet, openFood, openFoodSheet } from './hud.ts';
+import { animsDone, popped } from './nav.ts';
 import { lowContrast } from './contrast.ts';
 
 const DATE = '2026-11-04T12:30';
 /** The open sheet (its banner, its box). */
-const dlg = (page: Page) => page.locator('dialog[open]');
 /** ごはん's tab in it: the title bar and ごはん's scroller (健康's, hidden beside it, left out). */
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
 const total = (page: Page) => sheet(page).locator('[data-food-total]');
 const kcalOf = async (page: Page) => Number((await total(page).textContent())!.replace(/[^\d]/g, ''));
 
@@ -36,16 +35,46 @@ async function amountOf(page: Page, row: Locator) {
 
 /** What sticks out past the open sheet's right edge (its first three, by class): nothing, on every level (once a
  *  level's slide-in has played). What a box inside the edge clips (a ChipRow scrolling sideways: the shop chips) doesn't. */
-const overflowOf = (page: Page) => dlg(page).evaluate(async (d) => {
-  await Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))); // (one cancelled: done too)
-  const right = d.getBoundingClientRect().right;
-  const out = (e: Element) => e.getBoundingClientRect().right > right + 0.5;
-  const clipped = (e: Element) => {
-    for (let p = e.parentElement; p && p !== d; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return !out(p);
-    return false;
-  };
-  return [...d.querySelectorAll('*')].filter((e) => out(e) && !clipped(e)).map((e) => e.className).slice(0, 3);
-});
+const overflowOf = async (page: Page) => {
+  await popped(page); // (a level sliding out sticks out, translated)
+  return dlg(page).evaluate(async (d) => {
+    // (till none plays, a frame on: a level's slide-in starts at its stand-in's finish event, and that stand-in (Svelte's
+    // 0 ms one, holding the level 32 px right) reads finished at once, so a check before that frame saw none and measured
+    // the level shifted: a frame first, each time)
+    for (let i = 0; i < 5; i++) {
+      await new Promise(requestAnimationFrame);
+      const on = d.getAnimations({ subtree: true }).filter((a) => a.playState !== 'finished');
+      if (!on.length) break;
+      await Promise.all(on.map((a) => a.finished.catch(() => {}))); // (one cancelled: done too)
+    }
+    const right = d.getBoundingClientRect().right;
+    const out = (e: Element) => e.getBoundingClientRect().right > right + 0.5;
+    const clipped = (e: Element) => {
+      for (let p = e.parentElement; p && p !== d; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return !out(p);
+      return false;
+    };
+    return [...d.querySelectorAll('*')].filter((e) => out(e) && !clipped(e)).map((e) => e.className).slice(0, 3);
+  });
+};
+/** A form level's foot (FoodFoot): the kit's slim one-line bar, its one verb (`verb`) a normal-size button at its
+ *  trailing edge, never the old full-width one. */
+async function expectSlimFoot(page: Page, verb = '[data-done]') {
+  await popped(page);
+  const foot = sheet(page).locator('[data-food-foot]');
+  await expect(foot).toHaveCount(1);
+  await animsDone(page.locator('dialog[open]').last());
+  const f = (await foot.boundingBox())!, v = (await foot.locator(verb).boundingBox())!;
+  expect(f.height).toBeLessThanOrEqual(52);
+  expect(f.x + f.width - (v.x + v.width)).toBeLessThanOrEqual(24); // at the trailing edge (the content's)
+  expect(v.width).toBeLessThan(f.width * 0.6);
+  // each of its buttons drawn 36 but its hit 44 tall (its ::after): a tap 3px over or under its box still lands on it
+  const reach = await foot.evaluate((el) => [...el.querySelectorAll('.btn')].map((b) => {
+    const r = b.getBoundingClientRect(), x = (r.left + r.right) / 2;
+    return [r.top - 3, r.bottom + 3].every((y) => b.contains(document.elementFromPoint(x, y)));
+  }));
+  expect(reach.length).toBeGreaterThan(0);
+  expect(reach).not.toContain(false);
+}
 
 test('ごはん is けんこう’s second tab (no bowl in the HUD); search ごはん, add 茶碗1杯 to 朝ごはん, the day’s total goes up', async ({ page }) => {
   await page.goto(`?demo&date=${DATE}&critter=none&visitor=none`);
@@ -94,8 +123,12 @@ test('a value the label doesn’t say: 「–」 in the amount, never 0.0; the d
   await openFood(page);
   await sheet(page).locator('[data-add=b]').click();
   await sheet(page).locator('[data-food-q]').fill('ほしいもスティック');
-  const row = sheet(page).locator('[data-food-results]').getByRole('button', { name: /ほしいもスティック/ }).first();
-  await expect(row).toBeVisible({ timeout: 20_000 }); // (the products: lazy)
+  // 業務スーパー's (its salt not on the label), never ライフ's スマイルライフほしいもスティック (0.1 g, the chain menus): the
+  // two lazy datasets land in either order and the rows move as each comes, so the first match was either
+  const row = sheet(page).locator('[data-food-results] [data-item="off:4942355268284"]');
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await expect(sheet(page).locator('[data-food-pending]')).toHaveCount(0, { timeout: 15_000 });
+  await settled(page);
   await row.click();
   await settled(page);
   await expect(sheet(page).locator('[data-food-open-live] [data-salt]')).toHaveText('–');
@@ -122,7 +155,7 @@ test('the summary folds its details: every meal’s ＋ on screen at 393 × 852;
   await openFood(page, { date: '2026-11-04T08:00' }); // the morning: breakfast in (the review's measure)
   for (const k of ['b', 'l', 'd', 's']) await expect(sheet(page).locator(`[data-add=${k}]`)).toBeInViewport({ ratio: 1 });
   const more = sheet(page).locator('[data-food-more]');
-  await expect(more.locator('[data-line]')).toHaveText([/^P.* [\d.]+ g$/, /^F/, /^C/, /^塩分/]); // (each named in full for a screen reader)
+  await expect(more.locator('[data-line]')).toHaveText([/^P.* [\d.]+ g$/, /^F/, /^C/, /^塩分/]);
   await expect(more.locator('[data-nutrient=p]')).toBeHidden();
   await more.locator('summary').click();
   await expect(more.locator('[data-nutrient=p]')).toBeVisible();
@@ -259,6 +292,7 @@ test('いつもの: a recurring 朝ごはん fills the next day; one day’s edi
   await lv.locator('[data-days=weekdays]').click();
   await expect(lv.locator('[data-day][aria-pressed=true]')).toHaveCount(5);
   await lv.locator('[data-days=all]').click();
+  await expectSlimFoot(page, '[data-rep-start]');
   await lv.locator('[data-rep-start]').click();
 
   // today looks the same, its items now the repeat's
@@ -301,14 +335,19 @@ test('いつもの: a recurring 朝ごはん fills the next day; one day’s edi
   await expect(b.locator('[data-entry][data-rep]')).toHaveCount(items.length);
   expect(await amounts()).toEqual(before);
 
-  // やめる (asked twice): 11/5 keeps its breakfast; 11/6 has none
+  // やめる (at once, 取り消す in its banner: it comes back from tomorrow, as it was): 11/5 keeps its breakfast; 11/6 has none
   await b.locator('button[data-repeat]').click();
   await expect(lv.locator('[data-rep-fromday]')).toHaveCount(0); // 11/5 is the repeat's own
-  const stop = lv.locator('[data-rep-stop]');
-  await stop.click();
-  await expect(stop).toHaveText('本当にやめますか？');
-  await stop.click();
-  await expect(sheet(page).locator('.navbar h2')).toHaveText('ごはん');
+  const stopped = async () => {
+    await lv.locator('[data-rep-stop]').click();
+    await expect(sheet(page).locator('.navbar h2')).toHaveText('ごはん');
+    await expect(dlg(page).locator('.banner')).toContainText('朝ごはんのいつものをやめました');
+  };
+  await stopped();
+  await dlg(page).locator('.banner').getByRole('button', { name: '取り消す' }).click();
+  await expect(b.locator('button[data-repeat]')).toHaveText('毎日'); // mine again, managed
+  await b.locator('button[data-repeat]').click();
+  await stopped();
   await expect(b.locator('[data-entry][data-rep]')).toHaveCount(items.length);
   await expect(b.locator('[data-repeat]')).toHaveText('毎日'); // filling today still: shown, not managed
   await expect(b.locator('button[data-repeat], [data-repeat-new]')).toHaveCount(0);
@@ -454,7 +493,11 @@ test('the goals: set in place on my cards (kcal, protein, salt), shown on the da
   await tray.getByRole('button', { name: '決定' }).click();
   await expect(kcal).toHaveText('目標 2,250 kcal 前後');
   await expect(dlg(page).getByRole('status')).toContainText('カロリーの目標を変更しました');
-  await dlg(page).getByRole('status').getByRole('button', { name: '閉じる' }).click();
+  // (closed, or gone by itself: it glides as the tray's foot leaves and ends at UNDO_MS, so a click may find it moving or
+  // detached; the hunt's WebKit waited 60 s on a closed banner, 12-10)
+  const toastClose = dlg(page).getByRole('status').getByRole('button', { name: '閉じる' });
+  await toastClose.click({ timeout: 5_000 }).catch(() => {});
+  await expect(toastClose).toHaveCount(0);
   // the nutrient tiles: protein's default goal (1.6 g × ウェイ's weigh-in), salt's from the demo's profile (a man: 7.5 g,
   // model/profile.ts saltDefault), fat and carbs none yet
   await expect(sheet(page).locator('[data-nutrient=p] small')).toHaveText(/^目標 \d+\sg\s以上$/); // (no-break spaces: it wraps only after 目標)
@@ -588,6 +631,7 @@ test('マイレシピ: made from a meal’s search (2 ingredients, 2人前), lis
   // made from 昼ごはん's search: 保存して追加, one serving logged too
   await expect(lv.locator('[data-recipe-save]')).toHaveText('保存して追加');
   await expect(lv.locator('[data-recipe-why]')).toHaveCount(0); // a name and ingredients: nothing to say
+  await expectSlimFoot(page, '[data-recipe-save]');
   await lv.locator('[data-recipe-save]').click();
 
   // back in the search, the serving on this trip; the recipe listed first (the latest changed), a serving's kcal
@@ -599,7 +643,8 @@ test('マイレシピ: made from a meal’s search (2 ingredients, 2人前), lis
   await expect(row).toContainText('195 kcal');
   await expect(row).toContainText('2人前');
   await row.click();
-  await expect(h2).toHaveText('昼ごはん');
+  await expect(h2).toHaveText('レシピの量'); // its own title, the meal under it
+  await expect(sheet(page).locator('[data-amount-meal]')).toHaveText('昼ごはん');
   await expect(sheet(page).locator('.chip[aria-pressed=true]')).toContainText('1人前');
   await expect(sheet(page).locator('[data-pick-meal=l]')).toHaveAttribute('aria-pressed', 'true'); // the meal's own
   await expect(sheet(page).locator('[data-food-live] .k')).toContainText('195');
@@ -614,7 +659,7 @@ test('マイレシピ: made from a meal’s search (2 ingredients, 2人前), lis
   await expect(sheet(page).locator('section[data-meal=l] [data-entry]').last()).toContainText('テストごはん');
   await expect(sheet(page).locator('section[data-meal=l] [data-entry]').last()).toContainText('1人前×0.5（62.5g）');
 
-  // mine: its amount opens the editor, 保存 waits until something changes; 削除 asks twice, back to the search
+  // mine: its amount opens the editor, 保存 waits until something changes; 削除 at once (取り消す in its banner), back to the search
   await sheet(page).locator('[data-add=d]').click();
   await sheet(page).locator('[data-food-recipes] [data-recipe]', { hasText: 'テストごはん' }).click();
   await expect(sheet(page).locator('[data-amount-open]')).toHaveText('レシピを開く');
@@ -622,12 +667,12 @@ test('マイレシピ: made from a meal’s search (2 ingredients, 2人前), lis
   await expect(h2).toHaveText('レシピ');
   await expect(lv.locator('[data-recipe-n]')).toHaveValue('テストごはん');
   await expect(lv.locator('[data-recipe-save]')).toHaveAttribute('aria-disabled', 'true');
-  const rm = lv.locator('[data-recipe-remove]');
-  await rm.click();
-  await expect(rm).toHaveText('本当に削除しますか？');
-  await rm.click();
+  await lv.locator('[data-recipe-remove]').click();
   await expect(h2).toHaveText('夜ごはん');
-  await expect(sheet(page).locator('[data-food-recipes] [data-recipe]', { hasText: 'テストごはん' })).toHaveCount(0);
+  const recipe = sheet(page).locator('[data-food-recipes] [data-recipe]', { hasText: 'テストごはん' });
+  await expect(recipe).toHaveCount(0);
+  await dlg(page).locator('.banner').getByRole('button', { name: '取り消す' }).click(); // made again, as it was
+  await expect(recipe).toHaveCount(1);
 });
 
 // Everyone's recipes: うめ's phone finds ウェイ's おうちカレー in a meal's search; its amount opens it read-only, whose
@@ -686,7 +731,7 @@ test('マイレシピ: someone else’s recipe in the meal search opens in the e
   expect(await overflowOf(page)).toEqual([]);
 
   await sheet(page).getByRole('button', { name: '戻る' }).click(); // ‹: its amount
-  await expect(h2).toHaveText('夜ごはん');
+  await expect(h2).toHaveText('レシピの量');
   await expect(sheet(page).locator('[data-pick-meal=d]')).toHaveAttribute('aria-pressed', 'true');
   await sheet(page).locator('[data-done]').click();
   await sheet(page).locator('[data-food-finish]').click(); // 完了: the day
@@ -698,21 +743,28 @@ test('マイレシピ: someone else’s recipe in the meal search opens in the e
   await sheet(page).locator('[data-add=s]').click();
   await curry.click();
   await sheet(page).locator('[data-amount-open]').click();
+  // its banner above the level's 削除 / 保存, never on them: measured in the page once it has slid in (its life is
+  // 2.2 s, banners.ts said: a check a round trip after the level's four came after it had gone, WebKit hunt 12-15)
+  const slidIn = page.waitForFunction(() => {
+    const b = [...document.querySelectorAll('dialog[open] .banner')].find((e) => e.textContent?.includes('コピーしました'));
+    const foot = document.querySelector('dialog[open] [data-recipe-level=edit] [data-food-foot]');
+    if (!b || !foot || b.getAnimations().some((a) => a.playState !== 'finished')) return null;
+    return { bottom: b.getBoundingClientRect().bottom, acts: foot.getBoundingClientRect().top };
+  }, null, { polling: 'raf', timeout: 10_000 });
   await view.locator('[data-recipe-copy]').click();
+  const { bottom, acts } = (await (await slidIn).jsonValue())!;
+  expect(bottom).toBeLessThanOrEqual(acts);
   const lv = sheet(page).locator('[data-recipe-level=edit]');
   await expect(lv.locator('[data-recipe-n]')).toHaveValue('おうちカレー');
   await expect(lv.locator('[data-recipe-sv]')).toHaveText('4人前');
   await expect(lv.locator('[data-recipe-item]')).toHaveCount(6);
   await expect(lv.locator('[data-recipe-remove]')).toHaveCount(1);
-  // its banner above the level's 削除 / 保存, never on them; ‹ takes it away with the level
+  // ‹ takes the banner away with the level
   const banner = dlg(page).locator('.banner');
-  await expect(banner).toBeVisible();
-  await banner.evaluate((b) => Promise.all(b.getAnimations().map((a) => a.finished))); // slid in
-  const [bb, acts] = [(await banner.boundingBox())!, (await lv.locator('.level-acts').boundingBox())!];
-  expect(bb.y + bb.height).toBeLessThanOrEqual(acts.y);
   await sheet(page).getByRole('button', { name: '戻る' }).click(); // ‹: the amount
   await expect(banner).toHaveCount(0);
-  await expect(h2).toHaveText('おやつ');
+  await expect(h2).toHaveText('レシピの量');
+  await expect(sheet(page).locator('[data-amount-meal]')).toHaveText('おやつ');
   await sheet(page).getByRole('button', { name: '戻る' }).click(); // ‹: the search
   await expect(curry).toHaveCount(2);
 
@@ -743,8 +795,7 @@ test('マイレシピ: someone else’s recipe deleted while open turns read-onl
   await sheet(his).locator('[data-add=d]').click();
   await curry(his).click();
   await sheet(his).locator('[data-amount-open]').click();
-  await sheet(his).locator('[data-recipe-level=edit] [data-recipe-remove]').click();
-  await sheet(his).locator('[data-recipe-level=edit] [data-recipe-remove]').click(); // 本当に削除しますか？
+  await sheet(his).locator('[data-recipe-level=edit] [data-recipe-remove]').click(); // at once (取り消す in its banner)
   await expect(curry(his)).toHaveCount(0);
 
   await page.bringToFront();
@@ -904,7 +955,6 @@ test('＋ focuses the search; counted portions step ½ 1 1½ 2 3, rice by half, 
   await less.click();
   await expect(mult).toHaveText('×0.5'); // half a 本, the floor
   await expect(less).toHaveAttribute('aria-disabled', 'true');
-  await expect(sheet(page).locator('.qty [aria-live]')).toHaveText('0.5倍'); // what VoiceOver reads
   await less.click({ force: true }); // (Playwright waits on aria-disabled; the tap is swallowed)
   await expect(mult).toHaveText('×0.5');
   for (const x of ['×1', '×1.5', '×2', '×3']) { // halves up to 2, then whole 本
@@ -1117,11 +1167,12 @@ test('the amount: 豚ロース fits on the screen, kcal（g） in the head, 100g
   await expect(sheet(page).locator('.head .per')).toHaveCount(0);
   await per.click();
   await expect(sheet(page).locator('.head .per')).toContainText('248 kcal');
-  const meals = sheet(page).locator('.level-acts [data-pick-meal]');
+  const meals = sheet(page).locator('[data-pick-meal]');
   await expect(meals).toHaveCount(4);
+  await expect(sheet(page).locator('[data-food-foot] [data-pick-meal]')).toHaveCount(0); // the meal in the content, the foot the verb's
   for (const b of await meals.all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expectSlimFoot(page);
   await sheet(page).locator('[data-grams]').focus();
-  await expect(meals).toHaveCount(0);
   await expect(sheet(page).locator('[data-done-kcal]')).toHaveText('298 kcal');
   await sheet(page).locator('[data-grams]').blur();
   await expect(meals).toHaveCount(4);
@@ -1314,8 +1365,9 @@ test('状態: 鶏もも 皮つき 生 → 焼き keeps 1/2枚 at 90 g, logs 焼�
   await sheet(page).locator('[data-state=乾]').click();
   await expect(sheet(page).locator('[data-state-why]')).toHaveText('ゆでる前の重さなら乾');
   expect(await overflowOf(page)).toEqual([]);
-  // キャベツ 生: no パックの重さ line (only meat's and fish's)
+  // キャベツ 生: no パックの重さ line (only meat's and fish's); the state changed, ‹ asks first
   await sheet(page).getByRole('button', { name: '戻る' }).click();
+  await page.locator('[data-discard-yes]').click();
   await sheet(page).locator('[data-food-q]').fill('キャベツ');
   await amountOf(page, sheet(page).locator('[data-food-results] [data-item="mext:06061"]'));
   await expect(sheet(page).locator('[data-state=生]')).toHaveAttribute('aria-pressed', 'true');
@@ -1366,6 +1418,7 @@ test('マイ食品: made from a search that finds nothing (no weight), logged at
   await expect(h2).toHaveText('新しいマイ食品');
   const lv = sheet(page).locator('[data-custom-level=edit]');
   const save = lv.locator('[data-custom-save]');
+  await expectSlimFoot(page, '[data-custom-save]');
   await expect(lv.locator('[data-custom-n]')).toHaveValue('会社の弁当');
   await expect(lv.locator('[data-custom-u]')).toHaveValue(''); // 1食 its placeholder: typing 1杯 gives 1杯, not 1食1杯
   await expect(lv.locator('[data-custom-u]')).toHaveAttribute('placeholder', '1食');
@@ -1421,7 +1474,7 @@ test('マイ食品: made from a search that finds nothing (no weight), logged at
   await expect(sheet(page).locator('[data-food-found]')).toHaveText('食品'); // the catalog's rows under their own heading, after マイ食品
   await expect(sheet(page).locator('[data-custom-make]')).toHaveCount(0); // something found: the ＋ under the field only
 
-  // its amount → my editor (保存 waits; 削除 asked twice), back to the search
+  // its amount → my editor (保存 waits; 削除 at once, 取り消す in its banner), back to the search
   await amountOf(page, mine);
   await expect(sheet(page).locator('[data-amount-open]')).toHaveText('マイ食品を開く');
   expect(await overflowOf(page)).toEqual([]);
@@ -1429,12 +1482,11 @@ test('マイ食品: made from a search that finds nothing (no weight), logged at
   await expect(h2).toHaveText('マイ食品');
   await expect(lv.locator('[data-custom-k]')).toHaveValue('650');
   await expect(save).toHaveAttribute('aria-disabled', 'true');
-  const rm = lv.locator('[data-custom-remove]');
-  await rm.click();
-  await expect(rm).toHaveText('本当に削除しますか？');
-  await rm.click();
+  await lv.locator('[data-custom-remove]').click();
   await expect(h2).toHaveText('夜ごはん');
   await expect(mine).toHaveCount(0);
+  await dlg(page).locator('.banner').getByRole('button', { name: '取り消す' }).click(); // made again, as it was
+  await expect(mine).toHaveCount(1);
   await sheet(page).getByRole('button', { name: '戻る' }).click();
   await expect.poll(() => kcalOf(page)).toBe(before + 325); // the meal logged stays
 });
@@ -1496,6 +1548,7 @@ test('マイ食品 with a weight, made while adding a recipe ingredient: P/F/C, 
   await rl.locator('[data-recipe-save]').click();
   // back in the meal's search: the recipe (a serving's kcal), and the custom food with its weight
   await expect(h2).toHaveText('昼ごはん');
+  await popped(page);
   await expect(sheet(page).locator('[data-food-recipes] [data-recipe]', { hasText: 'バーと ごはん' })).toContainText('120 kcal');
   await expect(sheet(page).locator('[data-food-customs] [data-custom]', { hasText: 'てづくりバー' })).toContainText('1本（120g）');
 });
@@ -1521,7 +1574,7 @@ test('マイ食品: someone else’s opens in the editor from its amount (no 削
   expect(await overflowOf(page)).toEqual([]);
 
   await sheet(page).getByRole('button', { name: '戻る' }).click(); // ‹: its amount
-  await expect(h2).toHaveText('昼ごはん');
+  await expect(h2).toHaveText('量');
   await expect(sheet(page).locator('[data-grams]')).toHaveCount(0);
   await expect(sheet(page).locator('[data-pick-meal=l]')).toHaveAttribute('aria-pressed', 'true');
   await sheet(page).locator('[data-done]').click();
@@ -1763,6 +1816,7 @@ test('a row opened in place: 焼き ×2 and 追加 in the search, its ＋ hidden
   await tap(add);
   await tap(s.locator('[data-food-finish]'));
   expect(c.taps).toBe(10);
+  await popped(page);
   const dinner = s.locator('section[data-meal=d] [data-entry]');
   await expect(dinner.filter({ hasText: '豚ロース 脂身つき 焼き' })).toContainText('558');
   await expect(dinner.filter({ hasText: 'ごはん（精白米）' })).toContainText('大盛り（250g）');
@@ -1908,8 +1962,9 @@ for (const late of [false, true]) test(`‹ from くわしく: the chain menus c
   }
   await expect(s.locator('[data-food-shops]')).toBeVisible();
   await expect(s.locator('[data-food-open-more]')).toBeFocused();
-  await settled(page);
-  expect(Math.abs((await open.boundingBox())!.y - at)).toBeLessThan(2);
+  // (the row back where it was once the list's last layout is in: a loaded runner's WebKit laid the chips' row out a
+  // frame after the scroll was put back, the row 6 px low for a moment)
+  await expect.poll(async () => Math.abs((await open.boundingBox())!.y - at)).toBeLessThan(2);
 });
 
 // The balance views (docs/design.md "Gohan", the food review's approved features): each meal's protein chip (the leaf's at
@@ -1922,13 +1977,13 @@ test('the balance views: a meal’s protein chip, the PFC bar, the period’s av
   const th = s.locator('[data-meal] [data-entry] [data-thumb]');
   expect(await th.count()).toBe(await s.locator('[data-meal] [data-entry]').count());
   expect((await th.first().boundingBox())!.width).toBe(40);
-  // each meal with entries has its protein, green once at the per-meal target (its words say the target)
+  // each meal with entries has its protein, green once at the per-meal target
   const chips = s.locator('[data-meal] [data-meal-protein]');
   expect(await chips.count()).toBeGreaterThan(0);
   for (const c of await chips.all()) {
     const n = Number(await c.getAttribute('data-meal-protein'));
-    const aim = Number((await c.locator('.sr-only').textContent())!.replace(/\D/g, ''));
-    await expect(c).toHaveText(new RegExp(`^たんぱく質 ${Math.round(n)}g（目安 ${aim}g）$`));
+    const aim = Number(await c.getAttribute('data-aim'));
+    await expect(c).toHaveText(`たんぱく質 ${Math.round(n)}g`);
     expect([aim, (await c.getAttribute('data-met')) === ''].join()).toBe([aim, n >= aim].join());
   }
   // the breakfast (いつもの: rice and natto, 11.6 g) is under ウェイ's per-meal aim
@@ -2234,7 +2289,6 @@ test('a tap on a short list while the chain menus come in still lands: the rows 
 // Taps on the phone (WebKit's iPhone 15), clicks on Chromium; SHOTS=<dir>: each at 393×852.
 test.describe('the trip’s amount, a seasoning’s salt', () => {
   test.use({ viewport: { width: 393, height: 852 } });
-  const press = (l: Locator, browserName: string) => (browserName === 'webkit' ? l.tap() : l.click());
   for (const [time, tod] of [['12:30', 'day']] as const) {
     test(`a row’s ＋, then its amount switched in place (${tod}): the entry changed, its kcal with it`, async ({ page, browserName }, info) => {
       const shot = async (name: string) => {

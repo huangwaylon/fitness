@@ -5,7 +5,8 @@
 // scripts/hiking-tracks.ts writes these (--save, from the live API or a hand-saved plan page) and rebuilds the
 // shipped tracks from them offline (--from); yamapData.test.ts pins envelope → track identity and the trim's purity.
 import { cleanLine } from '../contract/text.ts';
-import { isRec } from '../contract/guards.ts';
+import { isNum, isRec } from '../contract/guards.ts';
+import { dayOf } from '../contract/yamap.ts';
 
 const NAME = 60;
 
@@ -35,7 +36,7 @@ interface YamapActivityMeta {
 /** A vendored activity: `{v:1, kind:'activity', saved, meta, summits, points}`, points [lon, lat, ele] as the API
  *  sent them (ele = the DEM-corrected altitude, else the raw one), in walk order. `saved` is provenance only:
  *  nothing reads it, so a re-vendor on another day rebuilds byte-identical tracks. */
-export interface YamapActivityEnv {
+interface YamapActivityEnv {
   v: 1;
   kind: 'activity';
   saved: string;
@@ -52,7 +53,7 @@ interface YamapPlanCheckpoint {
 }
 
 /** A vendored plan: `{v:1, kind:'plan', saved, checkpoints}`. The plan's link, party and planner are never read. */
-export interface YamapPlanEnv {
+interface YamapPlanEnv {
   v: 1;
   kind: 'plan';
   saved: string;
@@ -68,13 +69,8 @@ export const VENDORED: Record<string, YamapEnv['kind']> = {
   'akagi-kurobi': 'activity'
 };
 
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
-
-/** start_at (s) + time_zone (h; Tokyo's when none) as the day's ISO date, or undefined. */
-function dayOf(startS: number, tzH: number | undefined): string | undefined {
-  const ms = (startS + (tzH ?? 9) * 3600) * 1000;
-  return ms > 1e12 && ms < 1e14 ? new Date(ms).toISOString().slice(0, 10) : undefined;
-}
+/** A finite number, else undefined. */
+const num = (v: unknown): number | undefined => (isNum(v) ? v : undefined);
 
 /** A checkpoint's summit, or null (only summits are kept). */
 function summitOf(c: unknown): YamapSummit | null {

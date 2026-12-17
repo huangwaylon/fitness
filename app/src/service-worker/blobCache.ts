@@ -6,7 +6,7 @@
 // artN ~500). A store answers the calls a Cache would (match, put, delete, keys: what onUse and bounded.ts ask), by
 // URL (content-keyed already: `?v=` hashes, hashed names), each file a Blob with its type and status. The reads asked in
 // the same task share a transaction (a launch's ~70 models at once), never one read of everything (a bulk read measured
-// worse: world3d's texture read-ahead, 11-23). A store's database can't be had (private mode, an error): every match
+// worse: world3d's texture read-ahead). A store's database can't be had (private mode, an error): every match
 // a miss, every put dropped, so the file comes from the network as before a cache.
 
 /** The calls a bounded store makes of its cache (bounded.ts), a Cache's or a BlobCache's. */
@@ -18,8 +18,8 @@ export interface FileStore {
 }
 
 const DB = 'island-files', V = 4;
-/** The stores: the room's files (ROOM_CACHE's before), the art's (the villagers' cache's before); since 11-24 (V 2) the
- *  maps' seen tiles (TILE_CACHE's), the guides' photos (PHOTO_CACHE's) and ごはん's pictures (FOOD_IMG_CACHE's): ~500
+/** The stores: the room's files, the art's (each a Cache API cache before); since 11-24 (V 2) the maps' seen tiles,
+ *  the guides' photos and ごはん's pictures (Cache API caches too before; the last of each swept at an activation): ~500
  *  more entries out of the Cache API (storage.use tilesN ~300, foodImgN 120-270, photosN ~50); since 11-24 (V 3)
  *  保存した場所's Google photos (isPlacePic), `placePic`, bounded on their own (placePicEvict). V 4 (11-25) drops a store
  *  no longer listed (`place`: the retired vendored places' shards and sheets, ~8 MB a phone). */
@@ -27,7 +27,7 @@ export const STORES = ['room', 'art', 'tiles', 'photos', 'foodImg', 'placePic'] 
 export type StoreName = (typeof STORES)[number];
 
 /** A file: its body, type and status, and our own headers (`h`, `x-island-*`, since V 2: the tiles' and photos'
- *  stored-at stamp, caches.ts swrFetch; a host's are never read back). */
+ *  stored-at stamp, fetches.ts swrFetch; a host's are never read back). */
 type Row = { b: Blob; t: string; s: number; h?: [string, string][] };
 const headersOf = (r: Row): HeadersInit => {
   const h: [string, string][] = r.h ? [...r.h] : [];
@@ -105,14 +105,18 @@ export function blobCache(store: StoreName): FileStore {
       const h = [...res.headers].filter(([k]) => k.startsWith('x-island-'));
       const row: Row = { b: await res.blob(), t: res.headers.get('content-type') ?? '', s: res.status, ...(h.length ? { h } : {}) };
       const d = await open();
-      if (!d) return;
+      let ok = false;
       try {
-        const t = d.transaction(store, 'readwrite');
+        // (no store at all (it wouldn't open): not kept either)
+        const t = d!.transaction(store, 'readwrite');
         t.objectStore(store).put(row, keyOf(req));
-        await done(t);
+        ok = await done(t);
       } catch {
-        // (full, unavailable: fetched again next time)
+        /* (refused at once: as a failed transaction) */
       }
+      // (full, unavailable: fetched again next time; said, so the caller counts it (swallow:sw.put) and marks no bytes
+      // as kept (bounded.ts used): it resolved as stored before)
+      if (!ok) throw new Error(`blobCache ${store}: not kept`);
     },
     async delete(req) {
       const d = await open();
@@ -136,23 +140,4 @@ export function blobCache(store: StoreName): FileStore {
       }
     }
   };
-}
-
-/** A Cache API cache's files moved into `to` (a deploy's first worker: the room's and the art's, ~1,500 entries out of
- *  the origin's Cache Storage), CHUNK a turn with a pause between (never in a launch's way: after its end), each
- *  deleted once copied; the cache itself deleted once empty. Resolves when it's over (or there was nothing). */
-export async function moveCache(name: string, to: FileStore, { chunk = 40, gapMs = 50, cs = globalThis.caches }: { chunk?: number; gapMs?: number; cs?: CacheStorage } = {}): Promise<void> {
-  if (!cs || !(await cs.has(name))) return;
-  const from = await cs.open(name);
-  for (;;) {
-    const keys = (await from.keys()).slice(0, chunk);
-    if (!keys.length) break;
-    for (const k of keys) {
-      const res = await from.match(k);
-      if (res?.ok) await to.put(k.url, res);
-      await from.delete(k);
-    }
-    await new Promise((ok) => setTimeout(ok, gapMs));
-  }
-  await cs.delete(name);
 }

@@ -5,11 +5,12 @@
 // (Playwright's own `github` reporter annotates a flaky test as an ::error, so CI doesn't use it.)
 import { writeFileSync, appendFileSync } from 'node:fs';
 import type { Reporter, Suite, TestCase } from '@playwright/test/reporter';
+import { testKey } from '../../scripts/pwReport.ts';
 
 type Entry = { key: string; project: string; file: string; line: number; error: string };
 
-/** a test's id across runs: its file (under e2e/), describes and title, as e2e/timings.json keys it */
-const keyOf = (t: TestCase) => t.titlePath().slice(2).join(' › ');
+/** a test's id across runs, as e2e/timings.json keys it (titlePath: root, project, file, describes…, title) */
+const keyOf = (t: TestCase) => testKey(t.titlePath()[2], t.titlePath().slice(3));
 const firstLine = (s = '') => s.replace(/\u001b\[[0-9;]*m/g, '').split('\n').find((l) => l.trim())?.trim().slice(0, 200) ?? '';
 const esc = (s: string) => s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 

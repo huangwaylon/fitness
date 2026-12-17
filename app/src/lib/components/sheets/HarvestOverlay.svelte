@@ -1,19 +1,14 @@
 <script lang="ts">
-  // 日曜の収穫 (Sunday harvest overlay, ≤ 60 s): the week's recap. Its ベル already landed day by day; nothing more
-  // lands here. The island stays visible behind a light cool tint; しずえ's dialogue box, one card and the CTA sit at
-  // the bottom, in the thumb zone. Recap: each person's ベル of the week (their goals met), the ふたりでぜんぶ days
-  // (+2 each) and the week's ベル as the one big number. 「受け取る」 is a ceremony: it records that I saw it, then the
-  // end card shows the week's coins falling into the wallet: a +N pops over the jar and fades over my wallet's balance
-  // (the one resting number; the guest's 0: it earns none). Everyone's alike, the guest's too (the user, 2026-11-25: its
-  // tap is its own recap seen; the week closes with both members'). No confetti (not in the games): an item-get beat.
-  // A real modal: a native <dialog> opened with showModal() (inert background, focus trap; Esc = あとで).
+  // 日曜の収穫 (docs/design.md "Sheets and harvest"), the week's recap in a real modal (<dialog> showModal; Esc = あとで).
+  // Its ベル already landed day by day: 「受け取る」 only records that I saw it, then the end card drops the week's coins
+  // into my wallet (the guest's 0). The guest's alike: its tap is its own recap seen; the week closes with both members'.
   import type { HarvestView, PersonId, WeekView } from '#lib/types.ts';
   import { harvestWaitingOn } from '#lib/model/week.ts';
   import { RULES } from '#lib/config/rules.ts';
   import Avatar from '../characters/Avatar.svelte';
   import Emote from '../characters/Emote.svelte';
   import Bells from '../ui/Bells.svelte';
-  import Bubble from '../ui/Bubble.svelte';
+  import Bubble from '../characters/Bubble.svelte';
   import NavButton from '../ui/NavButton.svelte';
   import Jar from '../island/Jar.svelte';
   import { walletFill } from '../wallet/fill.ts';
@@ -85,7 +80,7 @@
       <Bubble text={hostLine} host={false} />
 
       {#if step === 'tally'}
-        <section class="card tally" aria-live="polite">
+        <section class="card tally">
           <span class="bl">{t('harvest.week')}</span>
           {#each people as who, i (who)}
             {@const pv = view.people[who]}

@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ktx2Plugin } from './ktx2.ts';
 import { fetchBytes } from './fetchBytes.ts';
+import { swallowed } from '#lib/quiet.ts';
 
 /** WebKit's Safari (GLTFLoader's own test): not Chrome's or Android's. */
 const WEBKIT = typeof navigator !== 'undefined' && /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
@@ -41,4 +42,12 @@ export function glbLoader(o: { ktx2?: boolean; plain?: boolean } = {}): GLTFLoad
     loaders.set(k, l);
   }
   return l;
+}
+
+/** A model that didn't load (`label` its kind, `what` which), told one way, the console's and IslandLog's
+ *  (`swallow:model.load`): the caller goes on without it (null). */
+export function modelFailed(label: string, what: string, e: unknown): null {
+  console.warn(label, what, e);
+  swallowed('model.load');
+  return null;
 }

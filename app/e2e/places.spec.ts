@@ -6,7 +6,7 @@
 // この地点の周辺; the card's hours line and week view, the note and its hint, 経路, コピー; offline
 // from the copy and on a first run; the guest's view (no notes); the location refused; empty; ?since=. Taps in WebKit,
 // clicks in Chromium. The perf check: places-perf.spec.ts.
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { expect, howOf, test, type BrowserContext, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
@@ -17,8 +17,6 @@ import { KEY_OF } from './relay.ts';
 import { aboveKeyboard, fakeKeyboard, keyboard, KEYBOARD_PX } from './keyboard.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
-type Tap = 'tap' | 'click';
-const howOf = (project: string): Tap => (project.startsWith('webkit') ? 'tap' : 'click');
 const view = (p: Page) => p.locator('dialog[open] [data-places]');
 const rows = (p: Page) => view(p).locator('[data-place-row]');
 const field = (p: Page) => view(p).locator('[data-places-q]');
@@ -35,7 +33,7 @@ async function phone(page: Page, context: BrowserContext, who: 'A' | 'G' = 'A', 
   await islandUp(page);
   return { rec, relay };
 }
-async function openPlaces(page: Page, how: Tap) {
+async function openPlaces(page: Page, how: How) {
   await fromMenu(page, 'places', how);
   await expect(view(page)).toBeVisible();
 }
@@ -78,8 +76,13 @@ test('the keyboard up: the full sheet stays full (the layout’s height, not inn
 test('the field read into chips: time words at once, a category on a space or Enter, Backspace takes the last; the chips’ subs; none found and 条件を全部外す', async ({ page, context }, info) => {
   const how = howOf(info.project.name);
   await phone(page, context);
+  // (typed before the list is in, as a fast thumb on a slow line: read as it lands)
+  let land!: () => void;
+  const held = new Promise<void>((r) => (land = r));
+  await page.route(/\/places(\?|$)/, async (route) => (await held, route.fallback()));
   await openPlaces(page, how);
   await type(page, '営業中');
+  land();
   await expect(qchips(page)).toHaveText(['営業中']);
   await expect(field(page)).toHaveValue('');
   // 12:00 Wednesday: 5 open (かりそめ Fri/Sat nights, 見本 weekends, 例題の湯 from 15:00, おためし from 17:00, まぼろし
@@ -263,13 +266,13 @@ test('the list and the map: a row flies there and opens the card, a marker opens
   await expect(view(page)).toHaveAttribute('data-level', 'card');
   await expect(card(page)).toHaveAttribute('data-place-card', '109');
   await expect(stubMap(page)).toHaveAttribute('data-sel', '109');
-  await card(page).getByRole('button', { name: '戻る' })[how]();
+  await page.locator('dialog[open] [data-nav-back]:visible')[how]();
   await expect(view(page)).toHaveAttribute('data-level', 'list');
   await expect(stubMap(page)).toHaveAttribute('data-sel', '');
   await expect(field(page)).toHaveValue('おためし'); // the search kept
   await stubMap(page).locator('[data-place-pin="109"]')[how]();
   await expect(card(page)).toHaveAttribute('data-place-card', '109');
-  await card(page).getByRole('button', { name: '戻る' })[how]();
+  await page.locator('dialog[open] [data-nav-back]:visible')[how]();
   await field(page).fill('');
   // a long press near 高尾: only サンプル山 within 1.5 km
   await page.evaluate(() => (window as unknown as { __placesMap: { longPress(a: number, b: number): void } }).__placesMap.longPress(139.255, 35.633));
@@ -393,7 +396,7 @@ test('the card: the hours line, the week view (today yuzu, 定休日), the note 
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('テスト麺屋 いちばん\n東京都渋谷区神南1-1-1');
   }
   // closed days: 仮想うどん's Sunday, its line at 12:00 Wednesday
-  await c.getByRole('button', { name: '戻る' })[how]();
+  await page.locator('dialog[open] [data-nav-back]:visible')[how]();
   await field(page).fill('');
   await type(page, '仮想うどん');
   await rows(page).first()[how]();
@@ -402,7 +405,7 @@ test('the card: the hours line, the week view (today yuzu, 定休日), the note 
   await expect(c.locator('[data-week] tr[data-day="0"]')).toHaveClass(/off/);
   await expect(c.locator('[data-week] tr[data-day="0"] td')).toHaveText('定休日');
   // one with no hours
-  await c.getByRole('button', { name: '戻る' })[how]();
+  await page.locator('dialog[open] [data-nav-back]:visible')[how]();
   await field(page).fill('');
   await type(page, 'まぼろし');
   await rows(page).first()[how]();
@@ -413,8 +416,8 @@ test('offline: a first run offline says so, もう一度 loads; the copy on this
   const how = howOf(info.project.name);
   const { relay } = await phone(page, context, 'A', { down: true });
   await openPlaces(page, how);
-  await expect(view(page).locator('[data-places-error="offline"]')).toContainText('オフラインのため読み込めませんでした');
-  // the row sits in the list's margins, as the search field over it (it ran 8px past the right one)
+  await expect(view(page).locator('[data-places-error="offline"]')).toContainText('読み込めませんでした（オフライン）');
+  // the row sits in the list's margins, as the search field over it (it ran 8px past the right one), in the head: seen at the peek too
   const [err, list] = await Promise.all([view(page).locator('[data-places-error]').boundingBox(), view(page).locator('[data-places-list]').boundingBox()]);
   expect(Math.round(list!.x + list!.width - (err!.x + err!.width))).toBe(Math.round(err!.x - list!.x));
   relay.down(false);

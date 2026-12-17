@@ -15,9 +15,9 @@ const LAST = at('2026-11-11T02:41:00'), NEXT = at('2026-11-18T02:41:00');
 function sample(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     v: 1, at: NOW, verdict: 'healthy', reasons: [],
-    run: { id: 123456, url: 'https://github.com/huangwaylon/fitness/actions/runs/123456', event: 'schedule', round: 2, result: 'published', startedAt: LAST, endedAt: LAST + (4 * 60 + 12) * 60_000, shardsDone: 20, shardsTotal: 20 },
+    run: { id: 123456, url: 'https://github.com/waymu/fitness/actions/runs/123456', event: 'schedule', round: 2, result: 'published', startedAt: LAST, endedAt: LAST + (4 * 60 + 12) * 60_000, shardsDone: 20, shardsTotal: 20 },
     next: NEXT,
-    dataset: { tag: 'kalori-2026-11-11', date: '2026-11-11', url: 'https://github.com/huangwaylon/fitness/releases/tag/kalori-2026-11-11', items: 54269, shops: 448, ended: 1200 },
+    dataset: { tag: 'kalori-2026-11-11', date: '2026-11-11', url: 'https://github.com/waymu/fitness/releases/tag/kalori-2026-11-11', items: 54269, shops: 448, ended: 1200 },
     diff: { added: 12, gone: 0, renamed: 1, valuesChanged: 38, estChanged: 4, endedChanged: 3, itemsDelta: 12, shares: { added: 0.0002, gone: 0, valuesChanged: 0.0007, estChanged: 0.0001 }, limits: { added: 0.02, gone: 0.015, valuesChanged: 0.05, estChanged: 0.05 } },
     coverage: { complete: true, fetched: 54269, discovered: 54269, shopsTracked: 448, noNutrition: 30, failed: 0 },
     merge: { sha: 'abc1234', deploy: 'ok', pr: null },
@@ -63,10 +63,14 @@ describe('parseStatus: what the file can’t make the page do', () => {
     for (const next of [1e300, -1e300, -5, 0]) {
       const s = status({ next });
       expect(s.next).toBeNull();
-      const t0 = performance.now();
-      expect(weekStrip(s, NOW).cells).toHaveLength(8);
-      expect(performance.now() - t0).toBeLessThan(500); // (a loop walking to 1e300 never returns; 500, not 50: a loaded push ran it past 50 on 11-29)
+      // (placed on now's grid by arithmetic, the last week holding now; a loop walking to 1e300 never returns, so the
+      // test's timeout fails it, not a clock: a bound in ms flaked on a loaded push)
+      const { cells } = weekStrip(s, NOW);
+      expect(cells).toHaveLength(8);
+      expect(cells.at(-1)!.start <= NOW && NOW < cells.at(-1)!.end).toBe(true);
     }
+    // the strip's arithmetic on a 1e300 the parse let through: eight cells all the same
+    for (const next of [1e300, -1e300]) expect(weekStrip({ ...status(), next }, NOW).cells).toHaveLength(8);
     expect(parseStatus(sample({ at: 1e300 }), NOW)).toBeNull();
     expect(parseStatus(sample({ at: Date.UTC(2019, 0, 1) }), NOW)).toBeNull();
     expect(status({ run: { ...(sample().run as object), startedAt: NOW + 500 * DAY } }).run).toBeNull();
@@ -75,8 +79,14 @@ describe('parseStatus: what the file can’t make the page do', () => {
     expect(status({ alert: { text: 'x', since: NOW + 401 * DAY } }).alert?.since).toBeNull();
     expect(status({ next: NOW + 399 * DAY }).next).toBe(NOW + 399 * DAY);
   });
+  it('reads a link from before the account’s rename as the new name’s', () => {
+    const s = status({ run: { ...(sample().run as object), url: 'https://github.com/huangwaylon/fitness/actions/runs/9' }, merge: { pr: 'https://github.com/huangwaylon/fitness/pull/9' } });
+    expect([s.run?.url, s.merge?.pr]).toEqual(['https://github.com/waymu/fitness/actions/runs/9', 'https://github.com/waymu/fitness/pull/9']);
+    expect(status({ merge: { pr: 'https://github.com/huangwaylon/fitness/x"onclick=1' } }).merge?.pr).toBeNull();
+    expect(status({ merge: { pr: 'https://github.com/huangwaylon/other/pull/1' } }).merge?.pr).toBeNull();
+  });
   it('keeps only the repo’s links (no javascript:, no other host, nothing over-long) and caps texts', () => {
-    const bad = ['javascript:alert(1)', 'https://evil.example/huangwaylon/fitness/', 'https://github.com/someone/fitness/pull/1', `https://github.com/huangwaylon/fitness/${'a'.repeat(400)}`, 'https://github.com/huangwaylon/fitness/x"onclick=1'];
+    const bad = ['javascript:alert(1)', 'https://evil.example/waymu/fitness/', 'https://github.com/someone/fitness/pull/1', `https://github.com/waymu/fitness/${'a'.repeat(400)}`, 'https://github.com/waymu/fitness/x"onclick=1', 'https://github.com/waymu/fitness/../../evil/repo', 'https://github.com/huangwaylon/fitness/%2e%2e/%2E%2E/evil', 'https://github.com/waymu/fitnessX/pull/1'];
     for (const u of bad) {
       const s = status({ run: { ...(sample().run as object), url: u }, merge: { pr: u }, alert: { text: 'x', since: NOW, runUrl: u, prUrl: u }, dataset: { ...(sample().dataset as object), url: u }, history: [{ t: LAST, result: 'merged', runUrl: u }] });
       expect([s.run?.url, s.merge?.pr, s.alert?.runUrl, s.alert?.prUrl, s.dataset?.url, s.history[0].runUrl], u).toEqual([null, null, null, null, null, null]);
@@ -96,17 +106,17 @@ describe('verdictView', () => {
     expect(v({ verdict: 'running', run: { ...(sample().run as object), result: 'running', round: 3, shardsDone: 7, endedAt: null, startedAt: NOW - 3600_000 } }))
       .toEqual(['busy', 'Fetching', 'Round 3 · 7 of 20 shards done']);
     expect(v({ verdict: 'held', reasons: ['band_gone'], diff: { ...(sample().diff as object), tripped: [{ code: 'band_gone', key: 'gone', share: 0.021, limit: 0.015 }] } }))
-      .toEqual(['warn', 'Held', "Too many changes, not applied (Removed 2.1%, limit 1.5%). The app keeps Wed 11/11's data."]);
+      .toEqual(['warn', 'Held', "Too many changes, not applied (Removed 2.1%, limit 1.5%). The app keeps 11/11 (Wed)'s data."]);
     // only the gates that tripped, never a band within its limit; a file from before `tripped`: the words alone
     expect(v({ verdict: 'held', reasons: ['band_values'], diff: { ...(sample().diff as object), tripped: [{ code: 'band_values', key: 'renamed', share: 0.012, limit: 0.01 }] } })[2])
-      .toBe("Too many changes, not applied (Renamed 1.2%, limit 1.0%). The app keeps Wed 11/11's data.");
-    expect(v({ verdict: 'held', reasons: ['band_gone'] })[2]).toBe("Too many changes, not applied (Removed). The app keeps Wed 11/11's data.");
+      .toBe("Too many changes, not applied (Renamed 1.2%, limit 1.0%). The app keeps 11/11 (Wed)'s data.");
+    expect(v({ verdict: 'held', reasons: ['band_gone'] })[2]).toBe("Too many changes, not applied (Removed). The app keeps 11/11 (Wed)'s data.");
     expect(v({ verdict: 'held', reasons: ['band_gone'], diff: { ...(sample().diff as object), tripped: [{ code: 'band_gone', key: 'gone', share: null, limit: 0.015 }] } })[2])
-      .toBe("Too many changes, not applied (Removed). The app keeps Wed 11/11's data.");
+      .toBe("Too many changes, not applied (Removed). The app keeps 11/11 (Wed)'s data.");
     expect(v({ verdict: 'held', reasons: ['tests'] })[2]).toBe('Tests failed.');
-    expect(v({ verdict: 'held', reasons: ['band_items'] })[2]).toBe("Unusual changes, not applied (Item count). The app keeps Wed 11/11's data.");
+    expect(v({ verdict: 'held', reasons: ['band_items'] })[2]).toBe("Unusual changes, not applied (Item count). The app keeps 11/11 (Wed)'s data.");
     expect(v({ verdict: 'held', reasons: ['main_moved'] })).toEqual(['warn', 'Held', 'Held: something else changed at the same time.']);
-    expect(v({ verdict: 'late' })).toEqual(['warn', 'Late', "The Wed 11/11 2:41 run hasn't started yet."]); // the missed run, not `next`
+    expect(v({ verdict: 'late' })).toEqual(['warn', 'Late', "The 11/11 (Wed) 2:41 run hasn't started yet."]); // the missed run, not `next`
     expect(v({ verdict: 'failing', reasons: ['limits'] })).toEqual(['bad', 'Failing', 'Still rate-limited after 2 rounds.']);
     expect(v({ verdict: 'failing', reasons: ['drift'] })[2]).toBe("The site changed; pages don't parse.");
     expect(v({ verdict: 'none', run: null, dataset: null, history: [] })).toEqual(['idle', 'No data yet', '']); // the strip's first update line
@@ -131,18 +141,18 @@ describe('遅れ by the phone’s clock', () => {
     const s = status({ next: LAST, run: { ...(sample().run as object), startedAt: LAST - WEEK, endedAt: LAST - WEEK + 3600_000 } });
     expect(verdictOf(s, LAST + DAY - 1)).toBe('healthy');
     expect(verdictOf(s, LAST + DAY + 1)).toBe('late');
-    expect(verdictView(s, LAST + DAY + 1).sentence).toBe("The Wed 11/11 2:41 run hasn't started yet.");
+    expect(verdictView(s, LAST + DAY + 1).sentence).toBe("The 11/11 (Wed) 2:41 run hasn't started yet.");
   });
   it('the file’s 遅れ names the missed run, not the coming one the workflows wrote as `next`', () => {
     // the watch's 遅れ: no refresh since 11/04, the file written 11/13 with next = 11/18
     const run = { ...(sample().run as object), startedAt: LAST - WEEK, endedAt: LAST - WEEK + 3600_000 };
     const s = status({ verdict: 'late', reasons: ['late'], run });
-    expect(verdictView(s, NOW).sentence).toBe("The Wed 11/11 2:41 run hasn't started yet.");
-    expect(reasonText(s, 'late', NOW)).toBe("The Wed 11/11 2:41 run hasn't started yet.");
+    expect(verdictView(s, NOW).sentence).toBe("The 11/11 (Wed) 2:41 run hasn't started yet.");
+    expect(reasonText(s, 'late', NOW)).toBe("The 11/11 (Wed) 2:41 run hasn't started yet.");
     // a week on, still none: the last one due
-    expect(verdictView(status({ verdict: 'late', next: NEXT + WEEK, run }), NEXT + DAY).sentence).toBe("The Wed 11/18 2:41 run hasn't started yet.");
+    expect(verdictView(status({ verdict: 'late', next: NEXT + WEEK, run }), NEXT + DAY).sentence).toBe("The 11/18 (Wed) 2:41 run hasn't started yet.");
     // 遅れ by the phone's clock: `next` itself is the missed one
-    expect(verdictView(status({ next: LAST, run }), LAST + DAY + 1).sentence).toBe("The Wed 11/11 2:41 run hasn't started yet.");
+    expect(verdictView(status({ next: LAST, run }), LAST + DAY + 1).sentence).toBe("The 11/11 (Wed) 2:41 run hasn't started yet.");
   });
   it('not once a run started since, nor over 保留 or 不調', () => {
     const late = NEXT + 2 * DAY;
@@ -158,10 +168,10 @@ describe('edges and factRows', () => {
     expect(edges(status(), NOW)).toEqual({ next: '11/18', outcome: '54,269 items · 448 shops' });
     expect(edges(status({ next: null, dataset: null }), NOW)).toEqual({ next: null, outcome: null });
     const h = sample().history as Record<string, unknown>[];
-    expect(edges(status({ verdict: 'failing', history: [...h.slice(0, -1), { ...h.at(-1), result: 'failed' }] }), NOW).outcome).toBe('Last success Wed 11/4 2:42');
+    expect(edges(status({ verdict: 'failing', history: [...h.slice(0, -1), { ...h.at(-1), result: 'failed' }] }), NOW).outcome).toBe('Last success 11/4 (Wed) 2:42');
   });
   it('くわしく: データ, 網羅, 実行 (unless ⋯ opens it), 所要時間, ラウンド, 変更率 and PR (unless 保留 says them), デプロイ', () => {
-    const f = factRows(status({ merge: { sha: null, deploy: 'pending', pr: 'https://github.com/huangwaylon/fitness/pull/812' } }), NOW);
+    const f = factRows(status({ merge: { sha: null, deploy: 'pending', pr: 'https://github.com/waymu/fitness/pull/812' } }), NOW);
     expect(f.map((r) => [r.id, r.value])).toEqual([
       ['data', 'kalori-2026-11-11'],
       ['coverage', 'Complete'],
@@ -174,7 +184,7 @@ describe('edges and factRows', () => {
     ]);
     expect(f.find((r) => r.id === 'data')?.href).toContain('/releases/tag/kalori-2026-11-11');
     expect(f.find((r) => r.id === 'run')?.href).toContain('/actions/runs/123456');
-    const held = factRows(status({ verdict: 'held', merge: { sha: null, deploy: 'held', pr: 'https://github.com/huangwaylon/fitness/pull/812' } }), NOW).map((r) => r.id);
+    const held = factRows(status({ verdict: 'held', merge: { sha: null, deploy: 'held', pr: 'https://github.com/waymu/fitness/pull/812' } }), NOW).map((r) => r.id);
     expect(held).toEqual(['data', 'coverage', 'took', 'rounds', 'deploy']);
   });
   it('coverage in counts while incomplete; only what the file has', () => {
@@ -185,7 +195,7 @@ describe('edges and factRows', () => {
 
 describe('alertLines and menuLinks', () => {
   it('確認が必要: only what the sentence leaves out (保留’s PR to merge by hand, the other reasons, an alert no reason words)', () => {
-    const pr = 'https://github.com/huangwaylon/fitness/pull/9';
+    const pr = 'https://github.com/waymu/fitness/pull/9';
     expect(alertLines(status({ verdict: 'failing', reasons: ['crash', 'publish'], merge: { pr } }), NOW)).toEqual(['Publishing failed.']);
     expect(alertLines(status({ verdict: 'failing', reasons: ['crash'] }), NOW)).toEqual([]);
     const merge = 'Check the PR and merge it by hand if it looks right.';
@@ -197,13 +207,13 @@ describe('alertLines and menuLinks', () => {
   });
   it('⋯: 実行を開く while a run is worth a look, PRを開く while 保留, ワークフローを開く always', () => {
     const ids = (over: Record<string, unknown>) => menuLinks(status(over), NOW).map((l) => l.id);
-    const pr = 'https://github.com/huangwaylon/fitness/pull/9';
+    const pr = 'https://github.com/waymu/fitness/pull/9';
     expect(ids({})).toEqual(['workflow']);
     expect(ids({ verdict: 'running' })).toEqual(['run', 'workflow']);
     expect(ids({ verdict: 'failing' })).toEqual(['run', 'workflow']);
     expect(ids({ verdict: 'held', merge: { pr } })).toEqual(['run', 'pr', 'workflow']);
     expect(menuLinks(status({ verdict: 'held', merge: { pr } }), NOW).map((l) => l.href)).toEqual([
-      'https://github.com/huangwaylon/fitness/actions/runs/123456', pr, 'https://github.com/huangwaylon/fitness/actions/workflows/kalori-scrape.yml'
+      'https://github.com/waymu/fitness/actions/runs/123456', pr, 'https://github.com/waymu/fitness/actions/workflows/kalori-scrape.yml'
     ]);
   });
 });
@@ -218,8 +228,8 @@ describe('weekStrip (直近8週)', () => {
     expect(cells.map((c) => c.state)).toEqual(['ok', 'ok', 'none', 'ok', 'ok', 'warn', 'fail', 'ok']);
     expect(cells.at(-1)!.start).toBeLessThanOrEqual(NOW);
     expect(cells.at(-1)!.end).toBeGreaterThan(NOW);
-    expect(cells.at(-1)!.label).toBe('Wed 11/11 · published · +12 · 38 changed · 3 ended · 4 h 12 min');
-    expect(cells[2].label).toBe('Wed 10/7 · no run');
+    expect(cells.at(-1)!.label).toBe('11/11 (Wed) · published · +12 · 38 changed · 3 ended · 4 h 12 min');
+    expect(cells[2].label).toBe('10/7 (Wed) · no run');
     expect(ticks.map((t) => t.i)).toEqual([1, 3, 5, 7]);
     expect(ticks.at(-1)!.label).toBe('11/11');
     expect(summary).toBe('Last 8 weeks: 5 published, 1 held, 1 failed');
@@ -239,7 +249,7 @@ describe('weekStrip (直近8週)', () => {
 });
 
 describe('the bar', () => {
-  it('追加 · 値の変更 · 終了 · 削除, one line for VoiceOver', () => {
+  it('追加 · 値の変更 · 終了 · 削除, one line', () => {
     const { parts, summary } = changeParts(status().diff!);
     expect(parts.map((p) => [p.id, p.tone, p.n])).toEqual([['added', 'leaf', 12], ['valuesChanged', 'yuzu', 38], ['endedChanged', 'hatch', 3], ['gone', 'sunk', 0]]);
     expect(summary).toBe('Last changes: Added 12, Values changed 38, Ended 3, Removed 0');

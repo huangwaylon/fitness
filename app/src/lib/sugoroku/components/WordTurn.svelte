@@ -1,14 +1,7 @@
 <script lang="ts">
-  // 英語すごろく's ことば turn (docs/sugoroku.md "Rules"): the rack's tiles (each its points in a corner, the lucky ones
-  // yuzu), tap one to put it in the next slot, tap a slot to take it back; これにする checks the word: one on the list
-  // shows its points in words (and its Japanese, an everyday word's) then 次へ; one not on it a soft note, the tiles kept.
-  // ヒント: the first tap a clue (the rack's best everyday word's first letter, length and Japanese, a note that stays
-  // while tiles go in), a second fills the word in (halved but at やさしい, for the rest of the turn); ↻入れかえ swaps the
-  // whole rack (no points: asked once more, in the header). The seat's level sets the shortest word (game.ts LEVEL).
-  // Laid out for the game's bottom sheet (SugorokuPlay): the header (ことば, the lucky letters, ↻入れかえ), the slots
-  // (⌫ takes the last one back), the rack's 8 tiles on one row, then the action row (the pocket's tiles, ヒント, これにする);
-  // a check's note a toast pill over the sheet. Never red, never ×. Online, its state goes to the others at the table
-  // (`onview`), and a phone watching shows it as the player's (`mirror`: view.ts, read-only).
+  // 英語すごろく's ことば turn (docs/sugoroku.md "Rules"): the rack's tiles into the slots, これにする checks the word (one
+  // not on the list: a soft note, the tiles kept; never red, never ×), ヒント and ↻入れかえ. Online, its state goes to the
+  // others at the table (`onview`), and a phone watching shows it as the player's (`mirror`: view.ts, read-only).
   import { untrack } from 'svelte';
   import Icon from '#lib/components/ui/Icon.svelte';
   import Nudge from './Nudge.svelte';
@@ -211,7 +204,6 @@
   .row .btn { margin: 0; min-height: 48px; }
   .hint { flex: none; width: 72px; padding: 0; }
   .play { flex: 1; min-width: 0; padding: 0 8px; }
-  .row .btn:disabled { opacity: .55; }
   .made { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .w { margin: 0; font: 600 34px/1.1 var(--font-num); letter-spacing: .04em; }
   .ja { margin: 0; font: 700 var(--fs-talk)/1.2 var(--font-ui); }

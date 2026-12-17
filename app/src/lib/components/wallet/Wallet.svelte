@@ -1,11 +1,7 @@
 <script lang="ts">
-  // ごほうび, the wallets: the island panel (design.md "Wallet"). Top to bottom: the two members' wallets side by side
-  // (mine first; each its jar, its owner's avatar and name, its balance, big, and under it today's ベル into it so far in
-  // a yuzu pill, a faint cream one at 0), then the two rewards as tiles (Shop, paid from my own wallet; buying asks first, then shows at once
-  // and waits 5 s with とりけす on the banner before it is sent), then the ベル ledger (BellsLog: by week, a day →
-  // `onday`, the panel pushes it), and at the very bottom the buys so far, folded (Purchases), each erasable by anyone
-  // (asked first; the ベル go back to the wallet that paid, with とりけす on the banner). The guest's phone the same: its
-  // own wallet is 0 (no Health data, so it earns none), so every reward is out of reach.
+  // ごほうび, the wallets: the island panel (design.md "Wallet"): both members' wallets (mine first), the two rewards
+  // (Shop; a buy asks first, BuyConfirm, then common.undo on the banner for UNDO_MS), the ベル ledger (BellsLog) and the
+  // buys so far (Purchases: anyone erases any, at once, no ask first). The guest's own wallet is 0: no reward in reach.
   import Jar from '../island/Jar.svelte';
   import Avatar from '../characters/Avatar.svelte';
   import Shop from './Shop.svelte';
@@ -13,16 +9,16 @@
   import Purchases from './Purchases.svelte';
   import Bells from '../ui/Bells.svelte';
   import BellsLog from '../kiroku/BellsLog.svelte';
-  import type { PersonId, ShopItemId, Who } from '#lib/types.ts';
+  import type { PersonId, ShopItemId } from '#lib/types.ts';
   import { bellsLedger, type LedgerSpend } from '#lib/model/bells.ts';
   import { SHOP, shopPrice } from '#lib/contract/rules.ts';
   import { walletFill } from './fill.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { toasts } from '#lib/ui-state/toast.svelte.ts';
-  import { buy as buyItem, ownBalance, undoBanner, undoSpend } from '#lib/store/actions.ts';
+  import { toasts, undoBanner } from '#lib/ui-state/toast.svelte.ts';
+  import { buy as buyItem, ownBalance, undoSpend } from '#lib/store/actions.ts';
   import { formatBells, t } from '#lib/i18n/index.ts';
   import { cue } from '#lib/sound/cues.ts';
-  import { mine } from '#lib/ui-state/viewer.ts';
+  import { mine, perWho, villagerOf } from '#lib/ui-state/viewer.ts';
 
   /** A day of the ledger tapped (the panel pushes it). */
   let { onday }: { onday: (date: string) => void } = $props();
@@ -33,8 +29,8 @@
   const m = $derived(week.model);
   /** The rewards' prices now (contract/rules.ts shopPrice). */
   const prices = $derived(Object.fromEntries(SHOP.map((x) => [x.id, shopPrice(x.id, m?.now ?? 0) ?? x.bells])) as Record<ShopItemId, number>);
-  const names = $derived({ A: view?.people.A.villagerName ?? 'A', B: view?.people.B.villagerName ?? 'B', G: view?.guest.villagerName ?? 'G' } as Record<Who, string>);
-  const villagers = $derived({ A: view?.people.A.villager ?? null, B: view?.people.B.villager ?? null, G: view?.guest.villager ?? null } as Record<Who, string | null>);
+  const names = $derived(perWho((w) => (view ? villagerOf(view, w).villagerName : w)));
+  const villagers = $derived(perWho((w) => (view ? villagerOf(view, w).villager : null)));
   const order = $derived<PersonId[]>([view?.me ?? 'A', view?.partner ?? 'B']);
   const ledger = $derived(m ? bellsLedger(m.state, m.now) : null);
   /** The buys, newest first. */

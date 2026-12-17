@@ -9,17 +9,16 @@
 // やることを開く); the guest ticks from it. This phone's opt-in (Notification, PushManager and the service worker
 // stubbed, the relay's /api/push routes mocked): asked in the tap, handed over, and a chosen person with no phone on
 // named. Shots at 393×852, day and night (SHOTS=<dir>).
-import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Browser, type BrowserContext, type How, type Page } from './fixtures.ts';
+import { animsDone } from './nav.ts';
 import { islandUp } from './island.ts';
 import { newIsland } from './liveRoom.ts';
 import { fromMenu } from './hud.ts';
-import { RELAY } from './relay.ts';
+import { RELAY_ORIGIN, fulfillJson } from './relay.ts';
 import { shot } from './shots.ts';
 
 type Island = ReturnType<typeof newIsland>;
-type How = 'tap' | 'click';
 const VIEW = { width: 393, height: 852 };
-const howOf = (name: string): How => (name.startsWith('webkit') ? 'tap' : 'click');
 const VAPID = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
 
 /** The browser of a Home Screen app that can subscribe (Playwright has no push service), counting what it's asked. */
@@ -43,18 +42,18 @@ async function fakePush(context: BrowserContext) {
 /** The relay's push routes (not on the test's relay): its key, who has a phone on, what it was handed. */
 async function pushRoutes(context: BrowserContext, subs: { A: boolean; B: boolean; G: boolean }) {
   const got: { path: string; body: unknown }[] = [];
-  await context.route(`${RELAY}/api/push**`, (route) => {
+  await context.route(`${RELAY_ORIGIN}/api/push**`, (route) => {
     const r = route.request(), path = new URL(r.url()).pathname;
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
     got.push({ path, body: r.postData() ? JSON.parse(r.postData()!) : null });
     const on = path.endsWith('/subscribe');
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ ok: true, push: { vapidPublic: VAPID, on, subs: { ...subs, ...(on ? { A: true } : {}) } } }) });
+    return fulfillJson(route, { ok: true, push: { vapidPublic: VAPID, on, subs: { ...subs, ...(on ? { A: true } : {}) } } });
   });
   return got;
 }
 
 async function phone(browser: Browser, island: Island, who: 'A' | 'B' | 'G', how: How, o: { push?: boolean; subs?: { A: boolean; B: boolean; G: boolean } } = {}) {
-  const context = await browser.newContext({ viewport: VIEW, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block', hasTouch: how === 'tap' });
+  const context = await browser.newContext({ viewport: VIEW, hasTouch: how === 'tap' });
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
   if (o.push) await fakePush(context);
   await island.pair(context, who);
@@ -174,6 +173,8 @@ test('the disc: today and before counted, coral when overdue; its peek ticks in 
   await expect(disc(a)).toHaveAttribute('data-n', '3');
   await expect(disc(a)).toHaveAttribute('data-over', 'true');
   await expect(disc(a)).toHaveAccessibleName('やること 3けん');
+  // (at rest: the disc pops in with an overshoot (theme's --ease-bounce), so a box read mid-pop was 44.07-44.13 px wide)
+  await animsDone(a.locator('.todo-disc'));
   const [d, h] = [(await disc(a).boundingBox())!, (await a.locator('.hud-health').boundingBox())!];
   expect(d.width).toBe(44);
   expect(Math.round(h.x - (d.x + d.width))).toBe(6);

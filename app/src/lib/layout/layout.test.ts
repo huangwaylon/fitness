@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from 'vitest';
+import { seeded, shuffle } from '#lib/random.ts';
 import { idx, CHUNKS_X, CHUNKS_Z, GRID, chunkIndex, chunkOf, chunkString, codeOf, codeOfChar, charOf, kindOf, tierOf, writeChunk, KINDS, TIERS, tileAt, tileMid } from './grid.ts';
-import { LONG_GROW, LONG_SPLIT } from './migrate.ts';
 import { defaultLayout, doorOf, extentOf, layoutOf, objMid, objTiles, opsBetween, toJson, fromJson, withChanges, footOf, type Obj } from './model.ts';
 import { CHUNK_COUNT, chunkMesh, stairsMesh } from './mesh.ts';
 import { DEFAULT_HOMES, FAMILIES, catalogue, homeFoot, partsOf } from './homes.ts';
@@ -20,8 +20,8 @@ import {
 } from '#lib/world/world.ts';
 
 const T0 = 1_800_000_000_000;
-/** world.ts's z on the long island (migrate.ts: おく moved LONG_GROW back, past LONG_SPLIT). */
-const long = (z: number) => (z < LONG_SPLIT ? z : z + LONG_GROW);
+/** world.ts's z on the long island (default.json: おく moved 420 back, past 680). */
+const long = (z: number) => (z < 680 ? z : z + 420);
 const as = (who: 'A' | 'B' | 'G', op: LayoutOp): LayoutEntry => ({ ...op, who }) as LayoutEntry;
 
 describe('the grid', () => {
@@ -168,7 +168,7 @@ describe('the ops over it', () => {
     ];
     const want = toJson(layoutOf(es));
     for (let k = 0; k < 20; k++) {
-      const shuffled = [...es].sort(() => Math.random() - 0.5);
+      const shuffled = shuffle([...es], seeded('merge-order'));
       expect(toJson(layoutOf(shuffled))).toEqual(want);
     }
     expect(layoutOf(es).objects.get('oak-m1')?.x).toBe(4);
@@ -181,6 +181,16 @@ describe('the ops over it', () => {
     expect(ops.map((o) => o.sc).sort()).toEqual(['c', 'h', 'o', 'o', 'o']);
     const again = layoutOf(ops.map((o) => as('A', o)));
     expect(toJson(again)).toEqual(toJson(b));
+  });
+  test('an export with a turned home imports as it was; an import sends only my home’s look', () => {
+    const a = defaultLayout();
+    const turned = withChanges(a, { homes: { B: { ...a.homes.B, f: 1 } } });
+    const back = fromJson(JSON.parse(JSON.stringify(toJson(turned))))!;
+    expect([back.homes.B.f, back.objects.get('home-B')!.f]).toEqual([1, 1]);
+    expect(opsBetween(turned, back, T0)).toEqual([]);
+    // over an island with B's home unturned: A's editor sends no h op for it (the record takes only the owner's)
+    expect(opsBetween(a, back, T0, 'A').filter((o) => o.sc === 'h')).toEqual([]);
+    expect(opsBetween(a, back, T0, 'B').filter((o) => o.sc === 'h')).toEqual([expect.objectContaining({ id: 'hB', f: 1 })]);
   });
   test('JSON round-trips and refuses junk', () => {
     const j = toJson(defaultLayout());
@@ -538,6 +548,13 @@ describe('the homes (layout/homes.ts)', () => {
     // every family's colours ship (scripts/home-models.ts: its GLB, its swatches)
     for (const [f, fam] of Object.entries(FAMILIES)) expect(Object.keys(fam.colours).length, f).toBeGreaterThan(0);
   });
+  test('a winter look (NH’s settled snow, `<family>-snow.glb`) for every roof, the tents and the first house’s wall, and only those', () => {
+    const snowy = Object.keys(FAMILIES).filter((f) => FAMILIES[f].snow);
+    expect(Object.keys(FAMILIES).filter((f) => f.startsWith('roof-')).every((f) => snowy.includes(f))).toBe(true);
+    expect(snowy.filter((f) => !f.startsWith('roof-')).sort()).toEqual(['tent-n', 'tent-p', 'wall-pa00-standard']);
+    // (its snow on the summer's model: more triangles, the hash its own file's)
+    for (const f of snowy) expect(FAMILIES[f].snow!.tris > 0 && FAMILIES[f].snow!.v !== FAMILIES[f].v, f).toBe(true);
+  });
   test('a new look keeps the door where it was: the footprint grows round it (half a tile across for an even width)', () => {
     const b = l.objects.get('home-B')!;
     const door = doorOf(l, b);
@@ -572,7 +589,7 @@ describe('a home turns with its owner’s look', () => {
 describe('a field’s variant (field.ts)', () => {
   test('its size, everyone’s: an older variant’s owner ignored, anything else the default', () => {
     expect(fieldS({ w: 3, d: 2 })).toBe('f-3x2');
-    expect([fieldDef('f-3x2'), fieldDef('b-3x2'), fieldDef('g-16x1')]).toEqual([{ w: 3, d: 2 }, { w: 3, d: 2 }, { w: 16, d: 1 }]);
+    expect([fieldDef('f-3x2'), fieldDef('f-16x1'), fieldDef('b-3x2')]).toEqual([{ w: 3, d: 2 }, { w: 16, d: 1 }, { w: 10, d: 4 }]);
     for (const s of [undefined, '3x2', 'f-17x2', 'f-0x2', 'z-3x2']) expect(fieldDef(s)).toEqual({ w: 10, d: 4 });
   });
 });

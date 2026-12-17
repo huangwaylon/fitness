@@ -12,18 +12,18 @@ import { resolve } from '$app/paths';
 import { version } from '$app/env';
 import { swallowed } from '#lib/quiet.ts';
 
-/** On the island, registered by this long after the start whatever the island is doing. */
+/** On the island, registered by this long after the start whatever the island is doing. @internal (exported for the tests) */
 export const ISLAND_CAP_MS = 30_000;
 /** A first launch's resource timings cleared once this long after the start (perf.boot reads them within 30 s). */
 const TIMINGS_KEEP_MS = 31_000;
-/** Off the island: after the window's load, then this. */
+/** Off the island: after the window's load, then this. @internal (exported for the tests) */
 export const IDLE_MS = 2000;
 
 let release: () => void = () => {};
 const released = new Promise<void>((r) => (release = r));
 
 /** What a first launch fetched outside the page's resource timings (a worker's fetches), warmed with them: the KTX2
- *  transcoder's wasm (world3d/ktx2.ts; else the next launch fetched its ~230 KB again: review 11-13 N2). */
+ *  transcoder's wasm (world3d/ktx2.ts; else the next launch fetched its ~230 KB again). */
 const fetchedElsewhere = new Set<string>();
 export const warmToo = (url: string): void => void fetchedElsewhere.add(url);
 
@@ -31,7 +31,7 @@ export const warmToo = (url: string): void => void fetchedElsewhere.add(url);
 export const releaseWorker = (): void => release();
 /** The launch's own fetches over (the island's models in, failed or not coming: releaseWorker), or `capMs` after now,
  *  whichever first: what a fetch nobody waits for holds off for, so it never shares the phone's network with the
- *  island's (the hour's music, ~0.1–1.1 MB, was the worker's biggest fetch in the phones' launches, 11-26..29). */
+ *  island's (the hour's music, ~0.1–1.1 MB, was the worker's biggest fetch in the phones' launches). */
 export const afterLaunch = (capMs: number): Promise<void> => Promise.race([released, new Promise<void>((r) => setTimeout(r, capMs))]);
 
 /** Starts the wait (once, at the app's start): `island`, whether this launch opens the island (ui-state/boot.ts). */
@@ -63,7 +63,7 @@ export function registerLate(island: boolean, sw: ServiceWorkerContainer | undef
     if (fresh) {
       // Told once the worker controls the page (its clients.claim), not at `ready` (its activation's start): a file
       // asked for between the two went past the worker and wasn't in the list either, fetched again on the next launch
-      // (1 cold WebKit launch in 3, ~13 files: fx/*.glb, a KTX2 pack; review 11-13 r2 N-C). One still on its way at the
+      // (1 cold WebKit launch in 3, ~13 files: fx/*.glb, a KTX2 pack). One still on its way at the
       // claim (asked before it, not in the timings yet) is told after, when the timings are cleared: the worker keeps
       // what it hasn't (service-worker/index.ts warm).
       await claimed(sw);
@@ -85,6 +85,15 @@ const trimTimings = () => {
   performance.clearResourceTimings?.();
   performance.setResourceTimingBufferSize?.(250);
 };
+
+/** A room left (the tent, the shop, the museum: AppShell): its files' resource timings let go, ~250 entries a page's
+ *  life kept them otherwise (172 in a heap after the rooms); never before the launch's own are read
+ *  (perf.boot, a first launch's `warm`: TIMINGS_KEEP_MS). */
+export function roomLeft(): void {
+  if (performance.now() >= TIMINGS_KEEP_MS) performance.clearResourceTimings?.();
+}
+/** The rooms whose leaving lets their timings go (roomLeft). */
+export const isRoom = (route: string): boolean => /^\/(tent|shop|museum)(\/|$)/.test(route);
 
 /** The worker claims the page (`controllerchange`), or CLAIM_WAIT_MS passed (a claim that never comes: told anyway). */
 const CLAIM_WAIT_MS = 10_000;

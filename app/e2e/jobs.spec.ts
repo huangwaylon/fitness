@@ -6,24 +6,21 @@
 // up, Bots · Data for the app · Your data, Behind the scenes and Releases folded while healthy (a summary row, a tap
 // unfolds), the Cloudflare limits last; the server timer stopped: its row says what's paused, its dependents wait on
 // it. A row's detail (14 days, the last runs, GitHub's links; one at a time), the Gym tab's button; Chain menus'
-// detail (8 weeks, the last change, its links), a kept メニュー tab opening it; offline, the last copy under the note;
+// detail (8 weeks, the last change, its links); offline, the last copy under the note;
 // the guest reads it with its own key. The overlap guard on each state, at 393×852 (the Home Screen app's insets) and
 // 393×659 (Safari's), WebKit tapping.
-import { expect, test, type BrowserContext, type Page } from './fixtures.ts';
+import { expect, howOf, test, type BrowserContext, type How, type Page } from './fixtures.ts';
 import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
 import { newRecord } from './record.ts';
-import { KEY_OF, RELAY, type Who } from './relay.ts';
+import { KEY_OF, type Who, fulfillJson, routeJobs } from './relay.ts';
 import { IPHONE, SAFARI_BAR, insets, noOverlaps, settle } from './overlap.ts';
 import { shot } from './shots.ts';
 import { STATUS as GYM_STATUS, statusPayload } from './gymbot.ts';
 
-type Tap = 'tap' | 'click';
-const howOf = (project: string): Tap => (project.startsWith('webkit') ? 'tap' : 'click');
 const MIN = 60_000, H = 60 * MIN, D = 24 * H;
-const ORIGIN = 'http://127.0.0.1';
-const KALORI = 'https://raw.githubusercontent.com/huangwaylon/fitness/kalori-status/status.json';
-const PR = 'https://github.com/huangwaylon/fitness/pull/901';
+const KALORI = 'https://raw.githubusercontent.com/waymu/fitness/kalori-status/status.json';
+const PR = 'https://github.com/waymu/fitness/pull/901';
 
 /** status.json (the workflows' contract) at `now`: the week's run published this morning, the next a week on, 8 weeks
  *  of history; `held`: the run held on a gate (削除 2.1% against 1.5%), its PR open. */
@@ -31,9 +28,9 @@ function kaloriStatus(now: number, held = false): Record<string, unknown> {
   const last = now - 9 * H, ms = 4 * H;
   return {
     v: 1, at: now - 3 * MIN, verdict: held ? 'held' : 'healthy', reasons: held ? ['band_gone'] : [],
-    run: { id: 4242, url: 'https://github.com/huangwaylon/fitness/actions/runs/4242', event: 'schedule', round: 1, result: held ? 'held' : 'published', startedAt: last, endedAt: last + ms, shardsDone: 20, shardsTotal: 20 },
+    run: { id: 4242, url: 'https://github.com/waymu/fitness/actions/runs/4242', event: 'schedule', round: 1, result: held ? 'held' : 'published', startedAt: last, endedAt: last + ms, shardsDone: 20, shardsTotal: 20 },
     next: last + 7 * D,
-    dataset: { tag: 'kalori-2026-11-04', date: '2026-11-04', url: 'https://github.com/huangwaylon/fitness/releases/tag/kalori-2026-11-04', items: 54269, shops: 448, ended: 900 },
+    dataset: { tag: 'kalori-2026-11-04', date: '2026-11-04', url: 'https://github.com/waymu/fitness/releases/tag/kalori-2026-11-04', items: 54269, shops: 448, ended: 900 },
     diff: { added: 12, gone: held ? 1200 : 0, renamed: 0, valuesChanged: 38, estChanged: 2, endedChanged: 3, itemsDelta: 9, shares: {}, limits: {},
       tripped: held ? [{ code: 'band_gone', key: 'gone', share: 0.021, limit: 0.015 }] : [] },
     coverage: { complete: true, fetched: 54269, discovered: 54269, shopsTracked: 448, noNutrition: 20, failed: 0 },
@@ -103,29 +100,23 @@ function jobs(now: number, trouble = false, u: Usage = 'ok', timer = false) {
 /** A phone paired as `who`, /jobs answering `body()` (`'offline'`: unreachable); the gym bot's /status answered (its
  *  Bots row: its words all English; healthy, or `gym`'s verdict), the ITS Worker refused (its tab isn't this spec's:
  *  its row unknown, never counted). */
-async function phone(page: Page, context: BrowserContext, o: { who?: Who; trouble?: boolean; ins?: typeof IPHONE; held?: boolean; tab?: string; usage?: Usage; gym?: 'degraded' | 'broken'; timer?: boolean } = {}) {
+async function phone(page: Page, context: BrowserContext, o: { who?: Who; trouble?: boolean; ins?: typeof IPHONE; held?: boolean; usage?: Usage; gym?: 'degraded' | 'broken'; timer?: boolean } = {}) {
   await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  // (the tab a session kept: メニュー's, from before it was 定期処理's row)
-  if (o.tab) await context.addInitScript((t) => sessionStorage.setItem('island.botsTab', t), o.tab);
   await insets(page, o.ins ?? IPHONE);
   const rec = newRecord();
   await rec.pair(context, o.who ?? 'A');
   const seen = { n: 0, auth: [] as string[] };
   let state: 'up' | 'offline' = 'up';
-  await page.route(`${RELAY}/jobs`, (route) => {
-    const req = route.request();
-    if (state === 'offline') return route.abort('internetdisconnected');
-    const cors = { 'Access-Control-Allow-Origin': req.headers().origin ?? ORIGIN, 'Access-Control-Allow-Headers': 'Authorization, X-Request-Id' };
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+  await routeJobs(page, (req) => {
     seen.n++;
     seen.auth.push(req.headers().authorization ?? '');
     // (the record over the rows-read limit: unavailable, the usage still said)
-    if (o.usage === 'over') return route.fulfill({ status: 503, contentType: 'application/json', headers: cors, body: JSON.stringify({ ok: false, error: 'unavailable', usage: usage(rec.now(), 'over') }) });
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(jobs(rec.now(), o.trouble, o.usage, o.timer)) });
-  });
+    if (o.usage === 'over') return { status: 503, body: { ok: false, error: 'unavailable', usage: usage(rec.now(), 'over') } };
+    return { body: jobs(rec.now(), o.trouble, o.usage, o.timer) };
+  }, () => state === 'offline');
   await page.route(KALORI, (route) => route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(kaloriStatus(rec.now(), o.held)) }));
   await page.route(/its-bot|gym-bot/, (route) => route.abort('blockedbyclient'));
-  await page.route(GYM_STATUS, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(gymStatus(rec.now(), o.gym)) }));
+  await page.route(GYM_STATUS, (route) => fulfillJson(route, gymStatus(rec.now(), o.gym)));
   await page.goto('');
   await islandUp(page);
   return { rec, seen, offline: (v: boolean) => void (state = v ? 'offline' : 'up') };
@@ -145,7 +136,7 @@ const page_ = (p: Page) => sheet(p).locator('[data-jobs-page]');
 const row = (p: Page, id: string) => page_(p).locator(`[data-jobs-row="${id}"]`);
 const group = (p: Page, id: string) => page_(p).locator(`[data-jobs-group="${id}"]`);
 /** A folded section unfolded by a tap. */
-async function unfold(p: Page, id: string, how: Tap) {
+async function unfold(p: Page, id: string, how: How) {
   const b = group(p, id).locator('[data-jobs-fold]');
   await expect(b).toHaveAttribute('aria-expanded', 'false');
   await b[how]();
@@ -168,7 +159,7 @@ async function englishFits(page: Page) {
   expect(r).toEqual({ ja: [], cut: [] });
 }
 
-async function openJobs(page: Page, how: Tap) {
+async function openJobs(page: Page, how: How) {
   await fromMenu(page, 'bots', how);
   await tab(page)[how]();
   await expect(sheet(page)).toHaveAttribute('data-tab', 'jobs');
@@ -196,7 +187,7 @@ for (const [h, ins] of [[852, IPHONE], [659, SAFARI_BAR]] as const) {
       // Needs you: the person's step (the alert, its link) first, then the failing row, then the late one
       const needs = group(page, 'needs');
       await expect(needs.locator('[data-jobs-step="a42"] [data-jobs-reason]')).toHaveText('Alert: Relay alert: no record backup in 30 h (opened 5 h ago)');
-      await expect(needs.locator('[data-jobs-link="42"]')).toHaveAttribute('href', 'https://github.com/huangwaylon/fitness/issues/42');
+      await expect(needs.locator('[data-jobs-link="42"]')).toHaveAttribute('href', 'https://github.com/waymu/fitness/issues/42');
       await expect(needs.locator('[data-jobs-row]')).toHaveCount(2);
       await expect(needs.locator('[data-jobs-row]').first()).toHaveAttribute('data-jobs-row', 'backup');
       await expect(needs.locator('[data-jobs-row]').last()).toHaveAttribute('data-jobs-row', 'wx');
@@ -289,8 +280,8 @@ for (const [h, ins] of [[852, IPHONE], [659, SAFARI_BAR]] as const) {
       await expect(nightly.locator('[data-jobs-detail]')).toHaveCount(0);
       const fd = flake.locator('[data-jobs-detail]');
       await expect(fd.locator('[data-jobs-run="fail"]')).toHaveCount(1);
-      await expect(fd.locator('[data-jobs-run] a').first()).toHaveAttribute('href', 'https://github.com/huangwaylon/fitness/actions/runs/4500');
-      await expect(fd.locator('[data-jobs-open]')).toHaveAttribute('href', 'https://github.com/huangwaylon/fitness/actions/workflows/e2e-flake-hunt.yml');
+      await expect(fd.locator('[data-jobs-run] a').first()).toHaveAttribute('href', 'https://github.com/waymu/fitness/actions/runs/4500');
+      await expect(fd.locator('[data-jobs-open]')).toHaveAttribute('href', 'https://github.com/waymu/fitness/actions/workflows/e2e-flake-hunt.yml');
       await expect(fd.locator('[data-jobs-days-sum]')).toHaveText('560 OK · 1 failed');
       await fd.locator('[data-jobs-open]').scrollIntoViewIfNeeded();
       await settle(page);
@@ -328,9 +319,7 @@ test('offline: the last copy this phone read, under one quiet note, its time (no
   p.offline(true);
   await page.reload();
   await islandUp(page);
-  await fromMenu(page, 'bots', how);
-  // (the tab last shown this session)
-  await expect(sheet(page)).toHaveAttribute('data-tab', 'jobs');
+  await openJobs(page, how);
   await expect(page_(page).locator('[data-jobs-error][data-offline]')).toContainText('Offline: showing the last copy');
   await expect(page_(page).locator('[data-jobs-verdict="failing"] [data-bots-stale]')).toHaveCount(0);
   await expect(page_(page).locator('[data-jobs-verdict="failing"] [data-bots-asof]')).toBeVisible();
@@ -491,16 +480,4 @@ test('Chain menus (the Kalori scraper) held: in Needs you with the tab’s 「!�
   await shot(page, `jobs-menu-held-${info.project.name}`);
   await noOverlaps(page, { insets: IPHONE });
   await englishFits(page);
-});
-
-test('a session that kept メニュー’s tab opens Jobs, Chain menus unfolded (fine: no 「!」, the workflow’s link only)', async ({ page, context }) => {
-  const how = howOf(test.info().project.name);
-  await phone(page, context, { tab: 'kalori' });
-  await fromMenu(page, 'bots', how);
-  await expect(sheet(page)).toHaveAttribute('data-tab', 'jobs');
-  const d = row(page, 'kalori-scrape').locator('[data-jobs-detail]');
-  await expect(d).toBeVisible();
-  await expect(row(page, 'kalori-scrape')).toHaveAttribute('data-jobs-tone', 'good');
-  await expect(d.locator('[data-jobs-link]')).toHaveText(['Open the workflow']);
-  await expect(page.locator('dialog[open] [role="tablist"]').getByRole('tab', { name: /メニュー/ })).toHaveCount(0);
 });

@@ -28,7 +28,7 @@ env:
 
 jobs:
   backstop:
-    if: github.repository == 'huangwaylon/fitness'
+    if: github.repository == 'waymu/fitness'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -62,7 +62,7 @@ jobs:
             --run-url "$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
 
   late:
-    if: github.repository == 'huangwaylon/fitness'
+    if: github.repository == 'waymu/fitness'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -115,7 +115,7 @@ jobs:
   # The ops inbox: a job failed, or a refresh late or stuck.
   alert:
     needs: [backstop, late]
-    if: ${{ always() && !cancelled() && github.repository == 'huangwaylon/fitness' }}
+    if: ${{ always() && !cancelled() && github.repository == 'waymu/fitness' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:

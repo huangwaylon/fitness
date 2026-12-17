@@ -1,4 +1,4 @@
-// The room's admission ticket (docs/backend.md#live-relay "Admission", relay review O3): a phone proves it holds a
+// The room's admission ticket (docs/backend.md#live-relay "Admission"): a phone proves it holds a
 // person's key before its socket reaches the room, so a stranger past the origin check can't hold sockets open there.
 // It rides in the WebSocket's subprotocols (`new WebSocket(url, [ROOM_PROTOCOL, ticket])`: the only header a page may
 // set on one), the key itself never: `tk.<who>.<exp>.<sig>`, `exp` when it stops counting (ms since the epoch, base
@@ -6,7 +6,8 @@
 // The relay answers with ROOM_PROTOCOL (a browser drops a socket whose answer names none it offered). Shared by the
 // relay (relay/src/auth.ts admission) and the phones; Web Crypto only.
 
-type Who = 'A' | 'B' | 'G';
+import type { Who } from '../types.ts';
+import { hex } from './hex.ts';
 
 /** The subprotocol a ticketed phone offers beside its ticket, and the relay answers with. @public (relay/src/auth.ts) */
 export const ROOM_PROTOCOL = 'island-v1';
@@ -22,7 +23,7 @@ const enc = new TextEncoder();
 /** HMAC-SHA256 of `msg` under `key`, hex. @public (relay/src/sign.ts: the server-to-server signature) */
 export async function hmacHex(key: string, msg: string): Promise<string> {
   const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(msg))), (b) => b.toString(16).padStart(2, '0')).join('');
+  return hex(new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(msg))));
 }
 /** Under a person's key (lower case, as keys compare). */
 const sign = (key: string, msg: string): Promise<string> => hmacHex(key.trim().toLowerCase(), msg);

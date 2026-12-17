@@ -8,30 +8,22 @@
 // names apart; else (or no report, or no failed test in it) 1.
 import { existsSync, readFileSync } from 'node:fs';
 import { CRASH, isEnv } from './e2e-verdict.ts';
-
-type Result = { status: string; error?: { message?: string } };
-type Spec = { title: string; file: string; line: number; tests: { projectName: string; results: Result[] }[] };
-type Suite = { title: string; specs?: Spec[]; suites?: Suite[] };
+import { eachTest, type PwReport } from './pwReport.ts';
 
 const [file = 'playwright-results.json', heading = 'Failed e2e tests'] = process.argv.slice(2);
 if (!existsSync(file)) {
   if (!process.env.ANNOTATE) console.log(`### ${heading}\n\nNo report (${file}): the run broke before its tests did (the build? the server?).`);
   process.exit(process.env.VERDICT ? 1 : 0);
 }
-const report = JSON.parse(readFileSync(file, 'utf8')) as { suites: Suite[]; errors?: { message?: string }[] };
+const report = JSON.parse(readFileSync(file, 'utf8')) as PwReport;
 const clean = (m: string) => m.replace(/\u001b\[[0-9;]*m/g, '');
 const rows: { where: string; title: string; failed: number; runs: number; error: string; errors: string[] }[] = [];
-const walk = (s: Suite, path: string[]) => {
-  for (const sp of s.specs ?? [])
-    for (const t of sp.tests) {
-      const ran = t.results.filter((r) => r.status !== 'skipped'), bad = ran.filter((r) => r.status !== 'passed');
-      if (!ran.length) continue;
-      const error = (bad[0]?.error?.message ?? bad[0]?.status ?? '').replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0].slice(0, 160);
-      rows.push({ where: `e2e/${sp.file}:${sp.line}`, title: [...path, sp.title].join(' › '), failed: bad.length, runs: ran.length, error, errors: bad.map((r) => clean(r.error?.message ?? r.status)) });
-    }
-  for (const c of s.suites ?? []) walk(c, c.title && !c.title.endsWith('.ts') ? [...path, c.title] : path);
-};
-for (const s of report.suites) walk(s, []);
+for (const t of eachTest(report)) {
+  const ran = t.results.filter((r) => r.status !== 'skipped'), bad = ran.filter((r) => r.status !== 'passed');
+  if (!ran.length) continue;
+  const error = clean(bad[0]?.error?.message ?? bad[0]?.status ?? '').split('\n')[0].slice(0, 160);
+  rows.push({ where: `e2e/${t.file}:${t.line}`, title: t.titles.join(' › '), failed: bad.length, runs: ran.length, error, errors: bad.map((r) => clean(r.error?.message ?? r.status)) });
+}
 
 // a test repeated N times shows once, its failures summed
 const merged = new Map<string, (typeof rows)[number]>();

@@ -1,11 +1,11 @@
-// お金's palette (fin-palette.css: the old app's tokens.css values and its five アクセントカラー presets, shared by the
+// お金's palette (fin-palette.css: its tokens and five アクセントカラー presets, shared by the
 // phone's page and the desk) reads: every text on the ground it sits on at 4.5:1, every control's edge and graphic at
 // 3:1, for each preset, on the phone (fin.css) and on the desk (desk/*.svelte); and the presets are the swatch list's, in
 // its order (accent.svelte.ts).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrast } from '#lib/styles/wcag.ts';
+import { contrast } from '#lib/styles/wcag.fixture.ts';
 import { ACCENTS, DEFAULT_ACCENT } from './accent.svelte.ts';
 
 const css = readFileSync(join(import.meta.dirname, 'fin-palette.css'), 'utf8');
@@ -35,7 +35,6 @@ describe('お金’s palette', () => {
     }
     for (const ink of ['--ink', '--ink-2']) at(4.5, tok(ink), tok('--sunken'), `${ink} on --sunken`);
     at(4.5, tok('--danger-text'), tok('--danger'), 'white on danger');
-    at(4.5, tok('--danger-text'), tok('--danger-hover'), 'white on danger, pressed');
   });
 
   it('holds 3:1 for a control’s edge, the empty state’s glyph and the danger line', () => {

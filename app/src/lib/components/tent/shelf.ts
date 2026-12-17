@@ -130,7 +130,7 @@ export function haystack(code: string, names: readonly (string | undefined)[], l
 
 // ---- the list ----
 
-export interface ShelfView {
+interface ShelfView {
   /** The kind shown, or null: every kind (a search). */
   kind: Kind | null;
   /** The query's terms (queryOf), empty: none. */
@@ -152,9 +152,8 @@ export interface ShelfCtx {
   collator?: Intl.Collator;
 }
 
-const COLOURS = ['White', 'Black', 'Gray', 'Brown', 'Beige', 'Red', 'Pink', 'Orange', 'Yellow', 'Green', 'Aqua', 'Blue', 'Purple', 'Colorful'] as const;
 /** NH's catalogue colours, in the filter's order. */
-const COLOUR_ORDER: readonly string[] = COLOURS;
+const COLOUR_ORDER: readonly string[] = ['White', 'Black', 'Gray', 'Brown', 'Beige', 'Red', 'Pink', 'Orange', 'Yellow', 'Green', 'Aqua', 'Blue', 'Purple', 'Colorful'];
 /** Each colour's dot in the filter (Colorful: a wheel). */
 export const SWATCH: Readonly<Record<string, string>> = {
   White: '#fbf8f0', Black: '#2b2622', Gray: '#9a958c', Brown: '#8a5a33', Beige: '#dcc7a1', Red: '#d9473b', Pink: '#f19bb5', Orange: '#f08a2c',

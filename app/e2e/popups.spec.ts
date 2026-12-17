@@ -2,8 +2,8 @@
 // catch plate (a fish, its first-find page, a shell, a present), the wish's caption and Gulliver's sleep talk keep at
 // least 12px from the screen's sides and foot and never sit over the HUD (the leaf, the health button, the sync chip,
 // the say button). The catch plates stack at the bottom centre, the newest at the bottom, and go on their own.
-import { expect, test, type Page } from './fixtures.ts';
-import { castIn, findCount, findsOut, float, islandUp, isOut, mid, quiet, reelOnBite, visitorOut, w3, type W3 } from './island.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
+import { castIn, findCount, findsOut, float, isOut, mid, quiet, reelOnBite, visitorOut, w3, type W3, openDemo } from './island.ts';
 
 /** The point the first find of `kind` lies on (client px). */
 async function lies(page: Page, kind: string) {
@@ -13,8 +13,7 @@ async function lies(page: Page, kind: string) {
 }
 
 async function open(page: Page, q: string) {
-  await page.goto(`?demo&${q}`);
-  await islandUp(page);
+  await openDemo(page, q);
   await quiet(page); // (the opening beats over)
 }
 
@@ -91,7 +90,7 @@ for (const [w, h] of [[390, 844]] as const)
 
     test('the catch plates stack at the bottom centre, the newest at the bottom, one at a time (a newer one sends the older off at once), and go on their own', async ({ page }) => {
       test.skip(h < 600, "a short screen's stack covers the beach's last shells (taps wait, the first plates go)");
-      await open(page, 'date=2026-11-04T12:00&critter=none');
+      await open(page, `date=${PINNED_DATE}&critter=none`);
       await expect.poll(() => findCount(page, 'shell')).toBe(3);
       for (let i = 0; i < 3; i++) {
         const s = await lies(page, 'shell');
@@ -115,7 +114,7 @@ for (const [w, h] of [[390, 844]] as const)
     });
 
     test('a shell picked up', async ({ page }) => {
-      await open(page, 'date=2026-11-04T12:00&critter=none');
+      await open(page, `date=${PINNED_DATE}&critter=none`);
       const s = await lies(page, 'shell');
       // a villager wandering the beach may stand over it for a moment (the tap would be theirs): tap once it's clear
       await expect.poll(() => page.evaluate(({ x, y }) => (window as unknown as { __world3d: W3 }).__world3d.pick(x, y)?.kind !== 'villager', s), { timeout: 10_000 }).toBe(true);
@@ -125,7 +124,7 @@ for (const [w, h] of [[390, 844]] as const)
     });
 
     test('a balloon present opened', async ({ page }) => {
-      await open(page, 'date=2026-11-04T12:00&critter=none&balloon');
+      await open(page, `date=${PINNED_DATE}&critter=none&balloon`);
       const balloon = () => w3(page, (w) => w.box('balloon'));
       await expect.poll(async () => { const r = await balloon(); return !!r && r.left > 40 && r.left + r.width < w - 40; }, { timeout: 15_000 }).toBe(true);
       const r = (await balloon())!;
@@ -152,7 +151,7 @@ for (const [w, h] of [[390, 844]] as const)
     });
 
     test("Gulliver's sleep talk", async ({ page }) => {
-      await open(page, 'date=2026-11-04T12:00&visitor=gulliver&critter=none');
+      await open(page, `date=${PINNED_DATE}&visitor=gulliver&critter=none`);
       await expect.poll(async () => (await visitorOut(page, 'gulliver'))?.shown).toBe(true);
       const v = mid((await w3(page, (w) => w.box('visitor', 'gulliver')))!);
       await page.mouse.click(v.x, v.y);

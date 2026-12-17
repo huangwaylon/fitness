@@ -5,9 +5,10 @@
   import { finSplit } from '#lib/contract/finance.ts';
   import { formatYen } from '#lib/finance/money.ts';
   import type { PersonId } from '#lib/types.ts';
-  import { t } from '#lib/i18n/index.ts';
+  import { t } from './lang.svelte.ts';
   import FinSegmented from './FinSegmented.svelte';
-  import { otherOf, type People } from './view.ts';
+  import type { People } from './view.ts';
+  import { partnerOf } from '#lib/types.ts';
   import { nextSplit, savedShare, splitAtPercent, type Split } from './entryDraft.ts';
 
   interface Props {
@@ -22,7 +23,7 @@
     withDefault?: boolean;
   }
   let { split, people, payer, configured, amountYen, onset, withDefault = false }: Props = $props();
-  const other = $derived(otherOf(payer));
+  const other = $derived(partnerOf(payer));
   const ps = $derived(savedShare(split));
   const parts = $derived(amountYen === null || ps === null ? null : finSplit(amountYen, ps));
   const options = $derived([

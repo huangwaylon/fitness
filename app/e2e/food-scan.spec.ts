@@ -5,8 +5,8 @@
 // the network) → its amount, marked as OFF's; nowhere →
 // 名前で探す; the camera refused → typed numbers. The camera's tracks stop on a read, on ‹, on ✕, on a hide and after a
 // minute without a read (タップして再開).
-import { expect, test, type Locator, type Page } from './fixtures.ts';
-import { openKenkou } from './hud.ts';
+import { expect, press, test, type Page } from './fixtures.ts';
+import { foodSheet as sheet, openKenkou } from './hud.ts';
 import { hideAndShow } from './memory.ts';
 
 test.use({ viewport: { width: 393, height: 852 } });
@@ -21,7 +21,6 @@ const SHARDS = '**/food/jan/*.json*';
 const shards = (page: Page, items: object[] = []) => page.route(SHARDS, (r) => (items.length
   ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ source: 'off', idPrefix: 'off:', cols: Object.fromEntries(Object.keys(items[0]).map((k) => [k, items.map((it) => (it as Record<string, unknown>)[k])])) }) })
   : r.fulfill({ status: 404, body: '' })));
-const sheet = (page: Page) => page.locator('dialog[open] :is(.titlebar, [data-food-sheet])');
 const scanLv = (page: Page) => sheet(page).locator('[data-food-scan-level]');
 const status = (page: Page) => scanLv(page).locator('[data-scan-status]');
 
@@ -107,11 +106,17 @@ test('our product: read live, the camera off, its amount (1食分) in the scanne
   const held = new Promise<void>((ok) => (release = ok));
   const products: number[] = [];
   await page.route('**/food/products.json*', async (r) => (products.push(Date.now()), await held, r.continue()));
-  // (ごはん open, its core catalog fetched at idle: the products not asked for till the search)
-  const core = Promise.all(['dishes', 'jbfd'].map((f) => page.waitForResponse(`**/food/${f}.json*`, { timeout: 15_000 })));
+  // (ごはん open, its core catalog fetched at idle: the products not asked for till the search. Its responses seen
+  // from the start, waited for from ごはん's open: a 15 s wait begun before the page load ran out in the page's slow
+  // boot under load, still opening けんこう, #73)
+  const core = new Set<string>();
+  page.on('response', (r) => {
+    const f = /\/food\/(dishes|jbfd)\.json/.exec(r.url())?.[1];
+    if (f) core.add(f);
+  });
   let searched = 0;
   await openScanner(page, async () => {
-    await core;
+    await expect.poll(() => core.size, { timeout: 15_000 }).toBe(2);
     searched = Date.now();
   });
   expect(await overflow(page)).toEqual([]);
@@ -123,7 +128,8 @@ test('our product: read live, the camera off, its amount (1食分) in the scanne
   release();
   const amount = sheet(page).locator('.amt');
   await expect(amount.locator('h3')).toHaveText('きなこ豆', { timeout: 20_000 });
-  await expect(sheet(page).locator('.navbar h2')).toHaveText('朝ごはん');
+  await expect(sheet(page).locator('.navbar h2')).toHaveText('量');
+  await expect(amount.locator('[data-amount-meal]')).toHaveText('朝ごはん');
   await expect(amount.locator('[data-food-note]')).toHaveCount(0);
   expect(await live(page), 'the camera stopped on the read').toBe(0);
   const perf = await page.evaluate(() => {
@@ -235,6 +241,17 @@ test('a code the reviewed fixes drop (index.json `drop`): not found at once, Ope
   await expect(sheet(page).locator('[data-food-q]')).toBeFocused();
 });
 
+test('the decoder’s wasm not in (offline before its first use): said in the box, never "no camera"; a typed number still finds it', async ({ page }) => {
+  await camera(page, { code: OURS });
+  await page.route('**/zxing_reader.*.wasm', (r) => r.abort('internetdisconnected'));
+  await openScanner(page);
+  await expect(scanLv(page).locator('[data-scan-cam=offline]')).toHaveText('オフラインのため読み取れません', { timeout: 20_000 });
+  await expect(status(page)).toHaveText('番号を入力しても探せます');
+  expect(await live(page)).toBe(0);
+  await scanLv(page).locator('[data-scan-num]').pressSequentially(OURS);
+  await expect(sheet(page).locator('.amt h3')).toHaveText('きなこ豆', { timeout: 20_000 });
+});
+
 test('the camera refused: said in the box, a typed number still finds it (13 digits search at once, a wrong 13 said at once); a wrong one says so', async ({ page }) => {
   await camera(page, 'deny');
   await openScanner(page);
@@ -272,7 +289,7 @@ test('the camera stops on ‹ and while the page is hidden, and starts again on 
   await expect.poll(() => live(page), { message: 'shown: live again' }).toBe(1);
   await sheet(page).locator('.navbar').getByRole('button', { name: '戻る' }).click();
   await expect(sheet(page).locator('.navbar h2')).toHaveText('朝ごはん');
-  expect(await live(page), '‹: stopped').toBe(0);
+  await expect.poll(() => live(page), { message: '‹: stopped (once the level has slid out)' }).toBe(0);
 });
 
 test('the camera stops on ✕ (the sheet closed)', async ({ page }) => {
@@ -314,7 +331,6 @@ test('a minute without a read: the camera stops, タップして再開 in the bo
 });
 
 /** A tap on the phone (WebKit's iPhone 15), a click on the desktop's Chromium. */
-const press = (l: Locator, browserName: string) => (browserName === 'webkit' ? l.tap() : l.click());
 /** The cone as Open Food Facts had it till 2026-11-19 (P 3.6 typed 36 a 100 g): 50 g of protein a cone. */
 const CONE = '4901005312005';
 const BAD = { id: CONE, name: 'ジャイアントコーン', brand: 'Glico', cat: '菓子・デザート', kcal: 176, p: 36, f: 9.3, c: 19.7, salt: 0.1, portions: [{ label: '1袋', g: 140 }] };

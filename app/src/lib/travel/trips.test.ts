@@ -16,6 +16,7 @@ import { catIcon } from '../components/travel/packView.ts';
 import { lines } from '../components/travel/ledger.ts';
 import { SHARE_PRIVATE_NOTE_KEYS, SHARE_TRIP_REFS } from '../contract/share.ts';
 import { idLikeRuns } from '../contract/private.ts';
+import { TRAIL_SLUGS } from '../hiking/slugs.ts';
 
 const TRIPS: Record<TripId, Trip> = { okinawa, seattle, nz, zao };
 const TRIP_IDS = Object.keys(TRIPS) as TripId[];
@@ -42,7 +43,7 @@ function texts(v: unknown, path = '', out: [string, L][] = []): [string, L][] {
 }
 const strs = (l: L) => [l.ja, l.en].filter((s): s is string => s !== undefined);
 const hrefs = (t: Trip) => [
-  ...t.days.flatMap((d) => [...(d.links ?? []).map((l) => l.href), ...(d.hike?.gpx ? [d.hike.gpx] : [])]),
+  ...t.days.flatMap((d) => (d.links ?? []).map((l) => l.href)),
   ...t.logistics.flatMap((c) => (c.links ?? []).map((l) => l.href)),
   ...(t.camps ?? []).map((c) => c.maps),
   ...t.places.flatMap((p) => (p.link ? [p.link] : []))
@@ -59,11 +60,11 @@ describe('the trips', () => {
       expect(t.days.at(-1)?.date).toBe(t.end);
     }
   });
-  it('a hike: its stats, its photo and its trail map', () => {
+  it('a hike: its stats, its photo and its trail in トレイル', () => {
     for (const d of Object.values(TRIPS).flatMap((t) => t.days.filter((d) => d.hike))) {
       expect(d.hike?.km).toBeGreaterThan(0);
       expect(d.hike?.gainM).toBeGreaterThan(0);
-      expect(d.hike?.gpx).toMatch(/^https:\/\/huangwaylon\.github\.io\/hiking-trails\/#\/trail\/[\w-]+$/);
+      expect(TRAIL_SLUGS).toContain(d.hike?.trail);
       expect(d.photo?.src).toBeTruthy();
     }
   });

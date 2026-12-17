@@ -16,17 +16,20 @@
     "flags": "node scripts/flags.ts"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261125.1",
-    "@types/node": "^26.6.10",
-    "knip": "^6.48.0",
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "@types/node": "^26.6.11",
+    "knip": "^6.54.0",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1",
-    "wrangler": "^4.168.0"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
     "age-encryption": "0.3.1"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

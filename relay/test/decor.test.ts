@@ -4,18 +4,17 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { StoreCore } from '../src/store.ts';
 import { LAYOUT_MAX } from '../../app/src/lib/contract/layout.ts';
 import { buyPrice, stockOf } from '../../app/src/lib/contract/stock.ts';
+import { SHARED_FROM } from '../../app/src/lib/contract/owned.ts';
 import { sellPrice } from '../../app/src/lib/contract/shop.ts';
 import { memSql, noWallets } from './sqlite.ts';
+import { KEY_A, KEY_B, KEY_C, storeOf } from './fixtures.ts';
 
-const KEY_A = 'a'.repeat(64);
-const KEY_B = 'b'.repeat(64);
-const KEY_C = 'c'.repeat(64);
 const T0 = Date.parse('2026-11-02T03:00:00.000Z');
 
 let now: number;
 let db: ReturnType<typeof memSql>;
 let store: StoreCore;
-const make = () => new StoreCore({ sql: db.sql, tx: db.tx, keys: { KEY_A, KEY_B, KEY_C }, now: () => now, notify: () => {} });
+const make = () => storeOf(db, () => now);
 
 beforeEach(() => {
   now = T0;
@@ -65,12 +64,12 @@ describe('a decor op’s reads (O6)', () => {
     expect(decor({ sc: 't', id: 'dpiece000', at: T0 + 9e6, rm: true })).toEqual({ ok: true });
     expect(decor({ sc: 't', id: 'dpiece001', at: T0 + 9e6, lt: 0 })).toEqual({ ok: true });
     expect(decor({ id: 'dlantern01', at: T0 + 9e6, item: 'stone-lantern', x: 10, z: 10, f: 0, p: T0 })).toEqual({ ok: true });
-    expect(store.decorCheck()).toEqual({ ok: true, kept: { '': 1, t: 39, u: 0, v: 0, o: 1000 }, counted: { '': 1, t: 39, u: 0, v: 0, o: 1000 } });
+    expect(store.books.decorCheck()).toEqual({ ok: true, kept: { '': 1, t: 39, u: 0, v: 0, o: 1000 }, counted: { '': 1, t: 39, u: 0, v: 0, o: 1000 } });
     // a reset: everything before it void, the voided rows dropped (by their slots and `at`), counted again
     expect(decor({ sc: 'r', id: 'reset', at: T0 + 9e6 + 5 })).toEqual({ ok: true });
     expect(decor(obj('after', T0 + 9e6 + 6))).toEqual({ ok: true });
-    expect(store.decorCheck()).toMatchObject({ counted: { '': 1, t: 39, o: 1 }, kept: { o: 1 } });
-    expect(store.counts().events).toBeLessThan(60);
+    expect(store.books.decorCheck()).toMatchObject({ counted: { '': 1, t: 39, o: 1 }, kept: { o: 1 } });
+    expect(store.dumper.counts().events).toBeLessThan(60);
   }, 30_000);
 
   it('a load brings rows the counts never saw: within its batch they count, and afterwards they are counted again', () => {
@@ -128,6 +127,22 @@ describe('every home’s room is anyone’s (2026-11-10)', () => {
     expect(room('t').map(([who, d]: [string, { x: number }]) => [who, d.x])).toEqual([['G', 1]]);
     // a home's look stays its owner's
     expect(as('A', 'decor', { sc: 'h', id: 'hB', at: T0 + 10, m: 'log' })).toEqual({ ok: false, error: 'forbidden' });
+  });
+
+  it('from SHARED_FROM a piece is the island’s: anyone’s buy of a piece someone owns is refused `owned`, no かいがら moved', () => {
+    now = Date.parse(`${SHARED_FROM}T00:00:00+09:00`);
+    const D = SHARED_FROM, code = stockOf(D)[0], price = buyPrice(code)!, W = sellPrice('fish:whale-shark')!;
+    const k = Math.ceil(price / W);
+    for (const who of ['A', 'B'] as const) {
+      as(who, 'tally', { date: D, counts: { 'fish:whale-shark': k } });
+      expect(as(who, 'sell', { species: 'fish:whale-shark', n: k, v: k * W })).toEqual({ ok: true });
+    }
+    expect(as('B', 'buy', { item: code, price, d: D })).toEqual({ ok: true });
+    expect(as('A', 'buy', { item: code, price, d: D })).toEqual({ ok: false, error: 'bad_request', detail: 'owned' });
+    expect(as('G', 'buy', { item: code, price, d: D })).toEqual({ ok: false, error: 'bad_request', detail: 'owned' });
+    // (A's かいがら untouched by the refusal: a piece nobody has goes through)
+    const other = stockOf(D).find((c) => c !== code && buyPrice(c)! <= k * W)!;
+    expect(as('A', 'buy', { item: other, price: buyPrice(other)!, d: D })).toEqual({ ok: true });
   });
 
   it('the pieces stay their owner’s: a piece うめ bought, put in ウェイ’s room and taken out by him, is still hers alone', () => {

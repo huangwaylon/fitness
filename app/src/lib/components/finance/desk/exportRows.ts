@@ -8,7 +8,7 @@ import type { PersonId } from '#lib/types.ts';
 export type Cell = string | number;
 
 /** The export's columns, the table's order. */
-const HEAD = ['日付', 'メモ', 'カテゴリー', '支払った人', '分担A(%)', '分担B(%)', '金額', '種別', '状態', '残高(A側)', 'ID'];
+const HEAD = ['Date', 'Memo', 'Category', 'Paid by', 'Share A (%)', 'Share B (%)', 'Amount', 'Type', 'Status', 'Balance (A side)', 'ID', 'Bank line'];
 
 /** What a spreadsheet would run as a formula when a text starts with it (the full-width ＝＋－＠ too: a Japanese IME
  *  types them, and a spreadsheet may convert them to the ASCII ones). */
@@ -19,18 +19,20 @@ export const defuse = (s: string, ints = false): string => (FORMULA.test(s) && !
 /** A text defused (`'` first) read back as it was (a paste, an import of an export). */
 export const undefuse = (s: string): string => (s.startsWith("'") && FORMULA.test(s.slice(1)) ? s.slice(1) : s);
 
-/** The rows in view as a table: the header, then one row an entry (numbers as numbers). */
-export function exportTable(rows: readonly FinEntry[], names: Record<PersonId, string>, bal: ReadonlyMap<string, number>): Cell[][] {
+/** The rows in view as a table: the header, then one row an entry (numbers as numbers); `linked` an entry's bank line
+ *  key (the member's own lines). */
+export function exportTable(rows: readonly FinEntry[], names: Record<PersonId, string>, bal: ReadonlyMap<string, number>, linked: ReadonlyMap<string, string> = new Map()): Cell[][] {
   return [
     HEAD,
     ...rows.map((e) => {
       const a = shareFor(e, 'A');
-      return [e.d, e.desc, e.cat, names[e.payer], a / 100, (FIN_BP - a) / 100, e.amt, e.k === 's' ? '精算' : '支出', e.del !== undefined ? '削除' : '', bal.get(e.id) ?? '', e.id];
+      return [e.d, e.desc, e.cat, names[e.payer], a / 100, (FIN_BP - a) / 100, e.amt, e.k === 's' ? 'Settlement' : 'Expense', e.del !== undefined ? 'Deleted' : '', bal.get(e.id) ?? '', e.id, linked.get(e.id) ?? ''];
     })
   ];
 }
 
-/** One CSV cell: quoted when it holds a comma, a quote, a line break or edge spaces (quotes doubled). */
+/** One CSV cell: quoted when it holds a comma, a quote, a line break or edge spaces (quotes doubled).
+ *  @internal (exported for the tests) */
 export function csvCell(v: Cell): string {
   if (typeof v === 'number') return String(v);
   const s = defuse(v);
@@ -46,6 +48,6 @@ export const toTsv = (t: readonly Cell[][]): string =>
 
 /** The file's name: the view's months, else the day it was made. */
 export function exportName(from: string | null, to: string | null, today: string, ext: string): string {
-  const span = from || to ? `${from ?? '始め'}_${to ?? today.slice(0, 7)}` : today;
+  const span = from || to ? `${from ?? 'start'}_${to ?? today.slice(0, 7)}` : today;
   return `okane-${span}.${ext}`;
 }

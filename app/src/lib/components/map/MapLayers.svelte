@@ -52,7 +52,7 @@
   /* a line key (the trail legend's .k) */
   .sw.solid { width: 18px; height: 0; border-radius: 2px; background: none; box-shadow: none; border-top: 3px solid var(--k); }
   /* the saved places' square (map/places/badge.ts): ink, a cream rim */
-  .sw.sq { border-radius: 3px; background: #4A3A2C; box-shadow: 0 0 0 1.5px #FFF9E3; }
+  .sw.sq { border-radius: 3px; background: var(--c-ink); box-shadow: 0 0 0 1.5px var(--c-cream); }
   .ln { flex: 1; text-align: start; font: 700 var(--fs-s)/1.2 var(--font-ui); }
   .ck { width: 16px; flex: none; display: flex; color: var(--leaf-text); }
 </style>

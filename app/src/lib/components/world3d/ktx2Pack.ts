@@ -39,6 +39,7 @@ export function pack(files: [string, Uint8Array][], dedupe = false): Uint8Array 
 }
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
 
+const utf8 = new TextDecoder();
 /** The entries of a pack: id → [offset, length]; null if it isn't one. */
 export function entries(buf: ArrayBuffer | Uint8Array): Map<string, [number, number]> | null {
   const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -48,7 +49,7 @@ export function entries(buf: ArrayBuffer | Uint8Array): Map<string, [number, num
   let at = 8;
   for (let i = 0; i < n; i++) {
     const l = b[at++];
-    const id = new TextDecoder().decode(b.subarray(at, at + l));
+    const id = utf8.decode(b.subarray(at, at + l));
     at += l;
     out.set(id, [dv.getUint32(at, true), dv.getUint32(at + 4, true)]);
     at += 8;

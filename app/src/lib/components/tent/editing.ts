@@ -45,6 +45,7 @@ export function createEditing(c: Ctx, d: { placeRoot: (root: Group, s: Spot & { 
       scene.remove(h.root, h.ring);
       h.ring.geometry.dispose();
       heldBy.delete(id);
+      tryOut(h.item); // (its preview's model handed back once nothing here uses it: sweep)
     }
     for (const x of list) {
       let h = heldBy.get(x.id);
@@ -205,7 +206,6 @@ export function createEditing(c: Ctx, d: { placeRoot: (root: Group, s: Spot & { 
       void c.model(g.item).then((m) => {
         if (!m || c.disposed || ghostKey !== g.item) return;
         ghostBody = m.scene.clone(true);
-        ghostBody.traverse((n) => (n.userData.ghost = true));
         ghostRoot.add(ghostBody);
         ghostT = now();
         c.invalidate();

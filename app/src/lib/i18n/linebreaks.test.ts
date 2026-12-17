@@ -5,14 +5,19 @@
 // forms) and the leaf menu's pills (since 2026-11-08: easier to read) is normal Japanese with kanji under `word-break: normal` (theme.css): it breaks between any two Japanese
 // characters, so only a run of Latin letters or digits can't break there.
 import { describe, expect, it } from 'vitest';
-import jaMain from './ja.json';
+import jaMainCore from './ja.json';
+import jaMainIsland from './island.ja.json';
+const jaMain = { ...jaMainCore, ...jaMainIsland };
 import jaTab from './kenkou.ja.json';
 import jaSheets from './sheets.ja.json';
 import jaFood from './food.ja.json';
 import jaTravel from './travel.ja.json';
-import jaLink from './link.ja.json';
+import jaLink from '../../pub/i18n/link.ja.json';
+import jaCalboard from './calboard.ja.json';
 import jaWed from './wedding.ja.json';
 import jaTodo from './todo.ja.json';
+import jaShare from './share.ja.json';
+import jaCal from './calendar.ja.json';
 import jaMoney from './money.ja.json';
 import jaNames from './catch.ja.json';
 import jaGym from './gym.ja.json';
@@ -22,18 +27,17 @@ import jaRooms from './rooms.ja.json';
 import jaVisitors from './visitors.ja.json';
 import { jaStrings as jaEnglishTable } from '#lib/english/i18n.ts';
 import { jaStrings as jaSugorokuTable } from '#lib/sugoroku/i18n.ts';
-import { jaStrings as jaSpeakTable } from '#lib/sugoroku/speak.ts';
 import { jaStrings as jaSpeechTable } from '#lib/speech/i18n.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The feature tables of their own, a sheet's copy each, keyed by their prefix here: English Study (lib/english/i18n.ts),
-// 英語すごろく (lib/sugoroku/i18n.ts, its speaking step's speak.ts) and the speech test (lib/speech/i18n.ts).
+// 英語すごろく (lib/sugoroku/i18n.ts, its speaking step's as sugoroku.speak.*) and the speech test (lib/speech/i18n.ts).
 const keyed = (prefix: string, table: Record<string, string>) => Object.fromEntries(Object.entries(table).map(([k, v]) => [`${prefix}.${k}`, v]));
 const jaEnglish = keyed('english', jaEnglishTable());
-const jaSugoroku = { ...keyed('sugoroku', jaSugorokuTable()), ...keyed('sugoroku.speak', jaSpeakTable()), ...keyed('speech', jaSpeechTable()) };
+const jaSugoroku = { ...keyed('sugoroku', jaSugorokuTable()), ...keyed('speech', jaSpeechTable()) };
 
-const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaTravel, ...jaLink, ...jaWed, ...jaTodo, ...jaMoney, ...jaGym, ...jaIts, ...jaBots, ...jaRooms, ...jaVisitors, ...jaEnglish, ...jaSugoroku };
+const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaTravel, ...jaLink, ...jaCalboard, ...jaWed, ...jaTodo, ...jaShare, ...jaCal, ...jaMoney, ...jaGym, ...jaIts, ...jaBots, ...jaRooms, ...jaVisitors, ...jaEnglish, ...jaSugoroku };
 
 /** The world's keys: shown on the island or in a room (a line, a bubble, a sign, a notice, the HUD), or
  *  an official name (NH's names, as the game writes them). Every other key is a sheet's. */
@@ -46,7 +50,7 @@ const WORLD: RegExp[] = [
   /^island\.(health|food|menu)/, /^zukan\.title$/, /^wallet\.title$/,
   /^say\./, /^room\./, /^tree\./, /^preview\.chip/, /^preview\.(event|season|weather|tod)\./, /^sound\.tapToHear$/, /^sync\./, /^board\.(name|open|new)$/,
   // the rooms' signs and HUD
-  /^museum\.(title|room)$/, /^shop\.(title|sign|out|wallet|counter|twins|room|fail)$/, /^shop\.(open|choice)\./, /^tent\.(title|room|back|whose|failed|lights|resetView|edit|homeLook)$/,
+  /^museum\.(title|room)$/, /^shop\.(title|sign|wallet|counter|twins|room|fail)$/, /^shop\.(open|choice)\./, /^tent\.(title|room|back|whose|failed|museumFailed|lights|resetView|edit|homeLook)$/,
   // official names
   /\.name\./, /^fossil\.set\./, /^decor\.item\./, /^travel\.air$/ /* the boarding pass's airline */
 ];
@@ -121,10 +125,13 @@ describe('ja copy: one spelling per term, every sheet', () => {
     expect(bad(/くわしく|並べかえ|ならべかえ/)).toEqual([]);
     expect(bad(/すべて(選|売|買|削除|片付)|^全部$/)).toEqual([]);
   });
-  it('共有リンク\'s terms: 共有リンク, 作成, 有効期限, 無効にする, 取り消す, コピー, 閲覧 (never in kana or another word)', () => {
+  it('共有\'s terms: 共有, 作成, 有効期限, 無効にする, コピー, 閲覧 (never in kana or another word; its undo common.undo\'s 取り消す)', () => {
     expect(bad(/きょうゆう|シェアリンク|さくせい|ゆうこう|むこうに|えつらん|コピペ|ふくせい/)).toEqual([]);
-    const share = sheets.filter(([k]) => k.startsWith('travel.share.')).map(([, v]) => v).join(' ');
-    for (const term of ['共有リンク', '作成', '有効期限', '無効にする', '取り消す', 'コピー', '閲覧']) expect(share).toContain(term);
+    const share = sheets.filter(([k]) => k.startsWith('share.')).map(([, v]) => v).join(' ');
+    for (const term of ['共有', '作成', '有効期限', '無効にする', 'コピー', '閲覧']) expect(share).toContain(term);
+  });
+  it('カテゴリー (never カテゴリ)', () => {
+    expect(bad(/カテゴリ(?!ー)/)).toEqual([]);
   });
   it('food data\'s sources are 資料, counted 件', () => {
     expect(bad(/件のデータ|\d*つの資料|\}つの資料/)).toEqual([]);
@@ -132,21 +139,22 @@ describe('ja copy: one spelling per term, every sheet', () => {
 });
 
 // A sheet's lead, note or hint is Japanese that wraps by phrase (ui/Phrases: WebKit has no word-break: auto-phrase, so a
-// plain one broke 「削 / 除しますか」); the area not moved yet (the island) and the world's lines are outside it.
+// plain one broke 「削 / 除しますか」); the area not moved yet (the island), the world's lines and お金's desk (English:
+// docs/finance.md "The desktop") are outside it.
 describe('ja copy: a sheet\'s lead, note and hint wrap by phrase', () => {
   const SRC = join(import.meta.dirname, '../..');
-  const OUT = /\/(island|dev)\/|rooms\/PanHint|tent\/HhaLetter/;
+  const OUT = /\/(island|dev)\/|rooms\/PanHint|tent\/HhaLetter|finance\/desk\//;
   const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith('.svelte') ? [join(d, e.name)] : []);
   it('no plain {t(…)} in a <p class="lead | note | hint | soft | foot | none">', () => {
     const plain = /<p class="(?:lead|note|hint|soft|foot|none)[^"]*"[^>]*>\{t\(/;
-    const bad = [...walk(join(SRC, 'lib/components')), ...walk(join(SRC, 'routes'))].filter((f) => !OUT.test(f) && plain.test(readFileSync(f, 'utf8')));
+    const bad = [...walk(join(SRC, 'lib/components')), ...walk(join(SRC, 'routes')), ...walk(join(SRC, 'pub'))].filter((f) => !OUT.test(f) && plain.test(readFileSync(f, 'utf8')));
     expect(bad.map((f) => f.slice(SRC.length + 1))).toEqual([]);
   });
   // any other <p> holding a plain {…} (the shop's 全部買う line broke 「かい / がら」, class all-line): each file's count
   // only goes down (a ratchet; a short label that never wraps may stay)
   it('no new plain {…} in any <p>: each file\'s count only goes down', () => {
     const now: Record<string, number> = {};
-    for (const f of [...walk(join(SRC, 'lib/components')), ...walk(join(SRC, 'routes'))]) {
+    for (const f of [...walk(join(SRC, 'lib/components')), ...walk(join(SRC, 'routes')), ...walk(join(SRC, 'pub'))]) {
       const n = OUT.test(f) ? 0 : (readFileSync(f, 'utf8').match(/<p\b[^>]*>\{(?![#@/:])/g)?.length ?? 0);
       if (n) now[f.slice(SRC.length + 1)] = n;
     }
@@ -183,15 +191,13 @@ const PLAIN_P: Record<string, number> = {
   'lib/components/panel/SeasonSection.svelte': 2,
   'lib/components/panel/SettingsSheet.svelte': 1,
   'lib/components/rooms/RoomShell.svelte': 1,
-  'lib/components/share/SharePage.svelte': 1,
-  'lib/components/share/TripShare.svelte': 1,
   'lib/components/shop/Counter.svelte': 3,
   'lib/components/shop/ShopRoom.svelte': 1,
   'lib/components/tent/StereoPicker.svelte': 1,
   'lib/components/tent/TentEdit.svelte': 5,
+  'pub/App.svelte': 1,
   'lib/components/tent/TentRoom.svelte': 1,
   'lib/components/travel/PackList.svelte': 2,
-  'lib/components/travel/ShareLinks.svelte': 2,
   'lib/components/travel/TravelSettings.svelte': 1,
   'lib/components/travel/TravelSheet.svelte': 1,
   'lib/components/map/MapStatus.svelte': 2,

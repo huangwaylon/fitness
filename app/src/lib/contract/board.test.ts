@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BOARD_CHARS, BOARD_LINES, BOARD_MAX, boardAccept, boardBeats, boardFold, boardMayWrite, boardOpOf, boardPosts, cleanText, mergeBoard, newPostId, textLength,
+  BOARD_CHARS, BOARD_LINES, BOARD_MAX, boardAccept, boardFold, boardMayWrite, boardOpOf, boardPosts, cleanText, newPostId, textLength,
   type BoardEntry, type BoardRow
 } from './board.ts';
+import { beatsFlat } from './book.ts';
 
 const T = Date.parse('2026-11-02T03:00:00.000Z');
 const set = (id: string, who: 'A' | 'B' | 'G', at: number, t = 'メモ', p = at): BoardEntry => ({ id, who, at, p, t });
@@ -52,18 +53,16 @@ describe('boardOpOf', () => {
 
 describe('the merge', () => {
   it('a removal beats everything, else the later at, then G over B over A', () => {
-    expect(boardBeats(rm('b1234567', 'A', T), set('b1234567', 'A', T + 9))).toBe(true);
-    expect(boardBeats(set('b1234567', 'A', T + 2), set('b1234567', 'A', T + 1))).toBe(true);
-    expect(boardBeats(set('b1234567', 'G', T), set('b1234567', 'B', T))).toBe(true);
-    expect(boardBeats(set('b1234567', 'A', T), set('b1234567', 'B', T))).toBe(false);
+    expect(beatsFlat(rm('b1234567', 'A', T), set('b1234567', 'A', T + 9))).toBe(true);
+    expect(beatsFlat(set('b1234567', 'A', T + 2), set('b1234567', 'A', T + 1))).toBe(true);
+    expect(beatsFlat(set('b1234567', 'G', T), set('b1234567', 'B', T))).toBe(true);
+    expect(beatsFlat(set('b1234567', 'A', T), set('b1234567', 'B', T))).toBe(false);
   });
   it('is commutative: any order gives the same posts', () => {
     const ops = [set('b1111111', 'A', T, 'one'), set('b1111111', 'A', T + 5, 'one!', T), set('b2222222', 'G', T + 1), rm('b2222222', 'B', T + 2), set('b3333333', 'B', T + 3)];
     const orders = [ops, [...ops].reverse(), [ops[3], ops[1], ops[4], ops[0], ops[2]]];
     const views = orders.map((o) => {
-      const m = new Map<string, BoardEntry>();
-      for (const e of o) mergeBoard(m, e);
-      return boardPosts(m.values());
+      return boardPosts(boardFold(o).values());
     });
     for (const v of views) expect(v).toEqual(views[0]);
     expect(views[0].map((p) => [p.id, p.t])).toEqual([['b3333333', 'メモ'], ['b1111111', 'one!']]);

@@ -5,6 +5,10 @@ import { PROGRAMS, type Slot } from '../src/hacomono.ts';
 import * as m from '../src/messages.ts';
 import { ANY, SKIP, Store } from '../src/store.ts';
 import { at } from '../src/time.ts';
+import { readFileSync } from 'node:fs';
+import { openLessons } from '../src/hacomono.ts';
+import { MAX_TEXT } from '../src/line.ts';
+import { MAX_TIME_LINES, newSlots, openNow } from '../src/messages.ts';
 
 const TODAY = '2026-10-03'; // a Saturday
 const TRAINING = PROGRAMS[0]!;
@@ -102,8 +106,8 @@ describe('messages', () => {
       '15分ごとにチェック・前回 08:45・次回 —',
     ]);
     // the parts: each day's rule and ⏳ apart, as daySetting words them
-    expect(view.days[2]).toEqual({ day: '2026-10-05', date: '10/5（月）', rule: '⏰ 12:00〜14:00', from: '⏳ 10/4（日）16:00から', soft: false });
-    expect(view.days[1]).toEqual({ day: '2026-10-04', date: '10/4（日）', rule: '🔕 通知オフ（ふだん）', from: null, soft: true });
+    expect(view.days[2]).toEqual({ day: '2026-10-05', date: '10/5（月）', rule: '⏰ 12:00〜14:00', from: '⏳ 10/4（日）16:00から', soft: false, gym: 'togoshi' });
+    expect(view.days[1]).toEqual({ day: '2026-10-04', date: '10/4（日）', rule: '🔕 通知オフ（ふだん）', from: null, soft: true, gym: 'togoshi' });
     // soft: nothing announced that day (🔕, or 💤 not checked yet)
     expect(view.days.map((d) => d.soft)).toEqual([true, true, false, false, false]);
     const z = new Store(); // a default day's ⏳ alone, seen from a week before: 💤
@@ -136,9 +140,9 @@ describe('messages', () => {
   it('formats the day picker and day card texts', () => {
     const s = setStore();
     expect(m.pickDay('2026-10-05', '2026-10-11')).toBe(
-      '🗓️ 10/5（月）〜10/11（日）\n日付を選んでください\n🔔 終日・🔕 通知オフ・⏰ 時間指定・💤 まだ・⏳ 開始時刻あり',
+      '🗓️ 10/5（月）〜10/11（日）\n日付を選んでください\n🔔 終日・🔕 通知オフ・⏰ 時間指定・💤 まだ・⏳ 開始時刻あり・📍千種店 Aブース',
     );
-    expect(m.pickDay(TODAY, TODAY)).toBe('🗓️ 10/3（土）\n日付を選んでください\n🔔 終日・🔕 通知オフ・⏰ 時間指定・💤 まだ・⏳ 開始時刻あり');
+    expect(m.pickDay(TODAY, TODAY)).toBe('🗓️ 10/3（土）\n日付を選んでください\n🔔 終日・🔕 通知オフ・⏰ 時間指定・💤 まだ・⏳ 開始時刻あり・📍千種店 Aブース');
     expect(m.pickedDay(s, '2026-10-05', TODAY)).toBe('10/5（月）　いまの設定：⏰ 12:00〜14:00　⏳ 10/4（日）16:00から\nどうしますか？');
     expect(m.pickRangeEnd('2026-10-05', '12:30')).toBe('10/5（月）　12:30から何時まで通知しますか？');
     expect(m.fromAfterDay('2026-10-05')).toBe('チェック開始は10/5（月）までの日時にしてください。');
@@ -152,5 +156,58 @@ describe('messages', () => {
       '👍 10/7（水）の設定をリセットしました。いまは 💤 まだチェックしない（3日前から自動で12:00〜13:00をチェック） です。',
     );
     expect(m.dayUnchanged(s, '2026-10-04', TODAY)).toBe('10/4（日）はすでに 🔕 通知オフ（ふだん） になっています。');
+  });
+});
+
+describe('a big list (a trip\'s first alert: the recorded week at 千種店)', () => {
+  const recorded = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/chikusa-lessons.json`, 'utf8'));
+  const week = openLessons('chikusa', recorded);
+  it('past MAX_TIME_LINES times: a line a day (its first times, ほかN件), under one LINE text, the page at the end', () => {
+    expect(week.length).toBeGreaterThan(MAX_TIME_LINES);
+    const lines = newSlots(week);
+    const text = lines.join('\n');
+    expect(text.length).toBeLessThan(MAX_TEXT);
+    expect(lines.length).toBeLessThanOrEqual(2 + 7 + 2); // title, 📍, a line a day, the note, the page
+    expect(lines.at(-2)).toBe('種類と残りの時間はアプリで確認できます');
+    expect(lines.slice(0, 2)).toEqual(['🟢 空きが出ました！', '📍千種店 Aブース']);
+    expect(lines.at(-1)).toBe('予約はこちら👉 https://element-gym.hacomono.jp/reserve/schedule/69/69/');
+    expect(lines[2]).toMatch(/^・12\/19（土）　\d\d:\d\d(・\d\d:\d\d){0,4}( ほか\d+件)?$/);
+    const shown = lines.slice(2, -2).reduce((n, l) => n + l.split('　')[1]!.split(' ')[0]!.split('・').length + Number(/ほか(\d+)件/.exec(l)?.[1] ?? 0), 0);
+    expect(shown).toBe(week.length); // every lesson counted
+    const now = openNow(week, false);
+    expect([now[0], now.length <= 11, now.join('\n').length < MAX_TEXT]).toEqual(['🟢 いま空いている枠', true, true]);
+  });
+  it('up to MAX_TIME_LINES times: a line a time as ever', () => {
+    const few = week.slice(0, MAX_TIME_LINES);
+    expect(newSlots(few).filter((l) => l.startsWith('・')).length).toBe(MAX_TIME_LINES);
+    expect(newSlots(few)).not.toContain('種類と残りの時間はアプリで確認できます');
+  });
+});
+
+describe('a 名古屋 day in LINE\'s words: one name for the gym, 📍千種店 Aブース', () => {
+  const away = (): Store => {
+    const s = new Store();
+    s.setGym('2026-10-10', 'chikusa');
+    s.setRule('2026-10-10', ANY, TODAY);
+    s.setCheckFrom('2026-10-10', oct(10, '16:00'), TODAY);
+    s.setGym('2026-10-11', 'chikusa');
+    return s;
+  };
+  it('a rule tap, 🧹, an unchanged gym act, 📋 and the day picker', () => {
+    const s = away();
+    expect(m.dayChanged(s, '2026-10-10', TODAY)).toBe('👍 10/10（土）を 🔔 終日　⏳ 16:00から　📍千種店 Aブース にしました。');
+    expect(m.dayReset(s, '2026-10-11', TODAY)).toBe('👍 10/11（日）の設定をリセットしました。いまは 🔕 通知オフ（ふだん）　📍千種店 Aブース です。');
+    expect(m.gymUnchanged(s, '2026-10-10', TODAY)).toBe('10/10（土）はすでに 📍千種店 Aブース です（🔔 終日　⏳ 16:00から）。');
+    expect(m.statusLines(m.statusView(s, TODAY, null, null, false)).filter((l) => l.includes('10/10'))).toEqual(['・10/10（土）　🔔 終日　⏳ 16:00から　📍千種店 Aブース']);
+    expect([m.dayButton(s, '2026-10-10', TODAY), m.dayButton(s, '2026-10-09', TODAY)]).toEqual(['10/10（土） 🔔⏳📍', '10/9（金） 💤']);
+  });
+  it('the app\'s changes list in the bot\'s words; an old page\'s away period set or cleared its own words', () => {
+    expect(m.changeText({ a: 'gym', d: '2026-10-10', g: 'chikusa', filled: true }, 'ウェイ')).toBe('10/10（土）📍千種店 Aブース・🔔 終日（ウェイ）');
+    expect(m.changeText({ a: 'gym', d: '2026-10-10', g: 'togoshi' }, 'ウェイ')).toBe('10/10（土）🏠 戸越銀座（ウェイ）');
+    expect([m.changeText({ a: 'away', d: null }, 'うめ'), m.changeText({ a: 'home', d: null }, 'うめ')]).toEqual(['📍 ジムを変更（うめ）', '🏠 戸越銀座に戻す（うめ）']);
+  });
+  it('🔎 partial at both gyms: the note before the last booking page, as in the home form', () => {
+    const lines = openNow([{ program: TRAINING, start: oct(5, '12:00') }, { gym: 'chikusa', kind: 'weight', start: oct(10, '12:00'), end: oct(10, '12:30') }], true);
+    expect(lines.slice(-2)).toEqual(['一部の情報を取得できませんでした。', '予約はこちら👉 https://element-gym.hacomono.jp/reserve/schedule/69/69/']);
   });
 });

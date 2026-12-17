@@ -1,6 +1,6 @@
 // body weight (a day's value) and weight never earns.
 import { describe, expect, it } from 'vitest';
-import type { EventRow, MetricRow, SnapshotRows } from '#lib/contract/api.ts';
+import type { MetricRow, SnapshotRows } from '#lib/contract/api.ts';
 import type { PersonId } from '#lib/types.ts';
 import { addDays, weekDays } from '#lib/time/dates.ts';
 import { reduce } from './state.ts';
@@ -9,11 +9,9 @@ import { bellsLedger } from './bells.ts';
 import { dayDetail } from './history.ts';
 import { compactRows } from './compact.ts';
 import { weighIns } from './weight.ts';
+import { events, jst, jstMs } from './testRows.ts';
+const ms = jstMs, ev = events('w');
 
-const jst = (date: string, hm: string) => new Date(`${date}T${hm}:00+09:00`).toISOString();
-const ms = (date: string, hm: string) => Date.parse(jst(date, hm));
-let n = 0;
-const ev = (at: string, person: PersonId, type: EventRow[3], data: object): EventRow => [at, person, `w${++n}`, type, JSON.stringify(data)];
 const kg = (at: string, person: PersonId, date: string, v: number): MetricRow => [at, person, date, 'weight', v];
 const rowsOf = (add: Partial<SnapshotRows> = {}): SnapshotRows => ({
   metrics: add.metrics ?? [], events: add.events ?? []

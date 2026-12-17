@@ -25,13 +25,13 @@ export interface AmbientLayer {
 /** The layers for a Tokyo hour (0–23), month (1–12) and weather, quietest last. NH's insects follow the real
  *  seasons and hours of the northern hemisphere (cicadas July–August by day, the evening cicada at dawn and dusk,
  *  crickets on autumn nights); birds sing on fine days, most at dawn, a few in winter; the surf never stops on an
- *  island. `heavy`: a downpour (the rain louder, the surf under it). */
+ *  island. `heavy`: a downpour (the rain louder, the surf under it) or heavy snow (the wind louder). */
 export function ambientFor(hour: number, month: number, weather: Weather, o: { heavy?: boolean } = {}): AmbientLayer[] {
   const heavy = weather === 'rain' && !!o.heavy;
   const out: AmbientLayer[] = [{ id: 'waves', gain: heavy ? 0.4 : 0.5 }];
   const wet = weather !== 'sunny';
   if (weather === 'rain') out.push({ id: 'rain', gain: heavy ? 0.7 : 0.45 });
-  if (weather === 'snow' || month === 12 || month <= 2) out.push({ id: 'wind', gain: weather === 'snow' ? 0.35 : 0.2 });
+  if (weather === 'snow' || month === 12 || month <= 2) out.push({ id: 'wind', gain: weather === 'snow' ? (o.heavy ? 0.45 : 0.35) : 0.2 });
   const winter = month === 12 || month <= 2;
   if (!wet && within(hour, 5, winter ? 16 : 17)) {
     out.push({ id: 'birds', gain: (within(hour, 5, 9) ? 0.45 : 0.3) * (winter ? 0.6 : 1), v: birdSeason(month) });

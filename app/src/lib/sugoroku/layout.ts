@@ -1,11 +1,8 @@
 // 英語すごろく's board for a game (docs/sugoroku.md "The board"), generated from the game's layout seed so every phone
-// and every reload builds the same one: a family's shape (くねくね rows, ジグザグ legs, なみ waves, わっか loops round a
-// pond, 十字路 lanes with a crossing, みつまた three forks), 1–3 forks (split lanes, a corner cut short or gone round,
-// a crossroads where the lanes swap; joining early or late), the island's stretches in a new order with a few new ones,
-// every stone's kind mixed under rules (no runs, the rare kinds spread out), and every route through it about as long
-// and as rich as the others. A layout that breaks a rule (a stone too close, one in the river, a route out of the band)
-// is tried again with the next sub-seed; `problems` is the rules (the tests run it over many seeds).
+// and every reload builds the same one: a family's shape, 1–3 forks, the stretches reordered, the stones' kinds mixed.
+// A layout that breaks a rule is tried again with the next sub-seed; `problems` is the rules (the tests run it widely).
 import { seeded } from '#lib/random.ts';
+import { dist } from '#lib/math.ts';
 import { RIVER_HALF, W, predecessors, riverY, routeDist, routesFrom, segDist, signsOf, stoneKind, type AreaId, type Board, type Space, type StoneKind } from './board.ts';
 
 import { GEN, familyOf, layoutKey, type Family } from './family.ts';
@@ -45,21 +42,21 @@ export function boardOf(key?: string | null): Board | null {
   return b;
 }
 
-/** The board for `seed`: the first try that keeps every rule (the tests: one within TRIES, whatever the seed). */
-const TRIES = 60;
+/** Tries at most before giving up (a seed's board comes far sooner; layout.test builds every seed it uses). */
+const MAX_TRIES = 600;
+/** The board for `seed`: the first try that keeps every rule. */
 export function generate(seed: string, key = layoutKey(seed)): Board {
   const family = familyOf(seed);
   for (let t = 0; ; t++) {
     const b = attempt(seed, t, family, key);
     if (b && !problems(b).length) return b;
-    if (t >= TRIES * 10) throw new Error(`no board for ${seed}`);
+    if (t >= MAX_TRIES) throw new Error(`no board for ${seed}`);
   }
 }
 
 // ---- lines on the plan ----
 
 type P = [number, number];
-const dist = (a: P, b: P) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const clampX = (x: number) => Math.min(X[1] - 6, Math.max(X[0] + 6, x));
 

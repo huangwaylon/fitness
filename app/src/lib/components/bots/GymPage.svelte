@@ -1,23 +1,7 @@
 <script lang="ts">
-  // ボット's ジム tab (docs/bots.md), on BotPage: its head (空き枠の確認, the status dot inline: a tap opens its row in
-  // Jobs, where the status lives, `onjobs`; none alone at /gym) with ⋯ (members, with this phone's key:
-  // lib/gym/config.ts; an ActionSheet: 今すぐ確認 — a peek, its 60 s cooldown in its label — 確認を停止 (asked first) or
-  // 確認を再開 (first, while stopped), 確認の間隔 ›: a sheet), the result line under it (確認中…, 「12:03の確認：空きなし ·
-  // 次はあと42秒」, an act's failure), 確認が必要 (what a person must do, the other reasons), いま空いている枠 (the last
-  // check's open slots the days ask for, from the config: no request to the gym; 予約ページを開く, hacomono's, one tap to
-  // book; shown while any hasn't started), then 日ごとの設定 — the calendar (GymCalendar: this month or next, a switch
-  // beside the heading; a tap opens the day's editor, GymDayEditor; 選択 after the months or a long press the select
-  // mode, 完了 in 選択's place, its sticky bar one bulk act, the picks kept across months), the days not settable yet and
-  // the 3-reservation note; くわしく last: アプリで変更 (the last ones, one a day).
-  // No 設定 section: every change applies at once (no draft): the page shows it, POST
-  // /gym/act sends it after the ones before it (one at a time, each with its days' bases as the last answer left them),
-  // and its banner offers 取り消す for 5 s (one undo an act or bulk act: lib/gym/calendar.ts undoActs); a failure puts
-  // back only its own days, with a coral note and もう一度, the bot's refusals in its words, a 409 stale shows the day as
-  // it is now (「ほかの人が変更しました」). A poll that sees a day change under the page flashes its cell. Both read on
-  // open, then every minute while shown (useBot.svelte.ts; the config with each status read); the settings have their
-  // own failure row, and stay out of sight while the Worker doesn't serve them (config.ts settle). The guest's phone
-  // reads both and changes nothing (POST /gym/act is the members'): ⋯'s rows, 選択 and the day's editor
-  // aria-disabled, bots.viewOnly said under the calendar.
+  // ボット's ジム tab on BotPage (docs/bots.md): the head and ⋯, いま空いている枠, the day calendar (GymCalendar,
+  // GymDayEditor). Every change applies at once (POST /gym/act, one at a time) with 取り消す for UNDO_MS; the guest's
+  // phone reads it all and changes nothing (POST /gym/act is the members').
   import { tick, untrack } from 'svelte';
   import { t } from '#lib/i18n/index.ts';
   import { dayKey, minuteNow } from '#lib/time/clock.ts';
@@ -25,14 +9,15 @@
   import { UNDO_MS, toasts } from '#lib/ui-state/toast.svelte.ts';
   import { reasonLines, verdictView, type GymStatus } from '#lib/gym/status.ts';
   import { driver } from '#lib/gym/bot.ts';
-  import { fetchConfig, openAt, postAct, settle, type GymConfig } from '#lib/gym/config.ts';
+  import { checkRan, fetchConfig, openAt, postAct, settle, type GymConfig } from '#lib/gym/config.ts';
   import { linkKey } from '#lib/gym/linkKey.ts';
-  import { bulkAct, changeLine, fromWords, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
-  import { twoMonths } from '#lib/contract/tokyo.ts';
-  import { monthLabel } from '#lib/i18n/format.ts';
-  import { BOOK_URL, at, type ActInput, type Clock, type Day, type DayAct } from '#lib/gym/contract.ts';
+  import { bulkAct, pinBases, unpin, changeLine, fromWords, gymAct, gymWhat, longRange, laterNote, monthCells, movedDays, pickSlot, slotCount, undoActs, pickedDays, type SlotPick } from '#lib/gym/calendar.ts';
+  import { twoMonths } from '#lib/time/dates.ts';
+  import { monthLabel } from '#lib/i18n/month.ts';
+  import { GYMS, GYM_IDS, HOME_GYM, at, type ActInput, type Clock, type Day, type DayAct, type GymId, type OpenSlot } from '#lib/gym/contract.ts';
   import { shortDay, timeOf } from '#lib/i18n/when.ts';
   import Sheet from '../ui/Sheet.svelte';
+  import ConfirmSheet from '../ui/ConfirmSheet.svelte';
   import LoadError from '../ui/LoadError.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import ActionSheet from '../ui/ActionSheet.svelte';
@@ -162,14 +147,28 @@
   const picked = $derived(cfg ? pickedDays(cfg.rows, selected) : []);
   /** いま空いている枠: the slots not started by this minute. */
   const open = $derived(cfg ? openAt(cfg, nowMs) : []);
+  /** いま空いている枠 a day at a time (a trip's 8 or so a day: a heading each, the list never cut short). */
+  const openDays = $derived.by(() => {
+    const by = new Map<Day, OpenSlot[]>();
+    for (const s of open) by.set(s.day, [...(by.get(s.day) ?? []), s]);
+    return [...by];
+  });
+  /** The gyms いま空いている枠 spans, in order (home first): one 予約ページ each. */
+  const openGyms = $derived([...new Set(open.map((s) => s.gym ?? HOME_GYM))].sort((a, b) => (a === HOME_GYM ? -1 : b === HOME_GYM ? 1 : 0)));
+  /** A slot's small line: what it is (the away gym's lesson kind, else the home gym's programs), and where when away. */
+  const slotWhat = (s: OpenSlot): string => {
+    const what = s.kind ? t(`gym.lesson.${s.kind}`) : s.programs.map((p) => t(`gym.prog.${p}`)).join(' · ');
+    return s.gym && s.gym !== HOME_GYM ? `${what} · ${t('gym.open.where', { gym: GYMS[s.gym].label })}` : what;
+  };
+  const bookLabel = (g: GymId): string => (openGyms.length > 1 ? t('gym.open.bookAt', { gym: GYMS[g].label }) : t('gym.open.book'));
   const selAnnounced = $derived(cfg ? cfg.rows.filter((r) => selected.has(r.day)).reduce((n, r) => n + r.announced.length, 0) : 0);
   const intervals = $derived((cfg?.intervals ?? []).map((m) => ({ id: String(m), label: t('gym.ctl.every', { n: m }) })));
 
   /** What an act did, for its banner: `11/14（金） 終日`, `3日を オフ`, `30分ごと`. */
-  function whatOf(input: ActInput): string {
+  function whatOf(input: ActInput, filled: readonly Day[] = []): string {
     if (input.a === 'interval') return t('gym.ctl.every', { n: input.m });
     if (input.a === 'pause' || input.a === 'resume' || input.a === 'check') return input.a === 'check' ? '' : t(`gym.ch.${input.a}`);
-    const what = input.a === 'range' ? longRange([input.s, input.e])
+    const what = input.a === 'gym' ? gymWhat(input.gym, filled.length > 0) : input.a === 'range' ? longRange([input.s, input.e])
       : input.a === 'from' ? t('gym.cell.from', { time: fromWords(input.d, typeof input.at === 'number' ? input.at : at(input.d, input.at)) }) : t(`gym.ch.${input.a}`);
     return 'days' in input ? what : `${shortDay(input.d)} ${what}`;
   }
@@ -179,6 +178,22 @@
     if (input.a === 'interval') return { a: 'interval', m: was.intervalMin };
     if (input.a === 'pause' || input.a === 'resume') return { a: was.paused ? 'pause' : 'resume' };
     return null;
+  }
+
+  /** What undoes a gym act: each day back to the gym it had, and the days its fill set to 終日 (the answer's `filled`)
+   *  back to no saved rule (`unset`: their ⏳ and announced times untouched). */
+  function undoGym(input: Extract<ActInput, { a: 'gym' }>, was: GymConfig, filled: readonly Day[]): ActInput[] {
+    const days = 'days' in input ? input.days.map((x) => x.d) : [input.d];
+    const back = new Map<GymId, Day[]>();
+    for (const d of days) {
+      const g = was.rows.find((r) => r.day === d)?.gym ?? HOME_GYM;
+      if (g !== input.gym) back.set(g, [...(back.get(g) ?? []), d]);
+    }
+    // the gym back first: a refusal after it leaves a day at home with 終日 (still checked), never at 名古屋 unchecked
+    return [
+      ...[...back].map(([gym, ds]): ActInput => ({ a: 'gym', gym, days: ds.map((d) => ({ d })) })),
+      ...(filled.length ? [{ a: 'unset' as const, days: filled.map((d) => ({ d })) }] : [])
+    ];
   }
 
   /** One change: shown at once, then sent after the ones before it (gymActs.svelte.ts: never cut off by a close).
@@ -197,7 +212,7 @@
   $effect(() => attach((q, r, was) => {
     if (r.ok) {
       take(r.config);
-      if (r.changed && q.undoable) offerUndo(q.input, was, r.config);
+      if (r.changed && q.undoable) offerUndo(q.input, was, r.config, r.filled ?? []);
       return;
     }
     if (r.http === 401 && linkKey()) return void ((acts.confirmed = null), onlink?.());
@@ -211,20 +226,28 @@
     }
   }));
 
-  function offerUndo(input: ActInput, was: GymConfig, now: GymConfig) {
+  function offerUndo(input: ActInput, was: GymConfig, now: GymConfig, filled: readonly Day[]) {
     const n = 'days' in input ? input.days.length : 1;
-    let text = n > 1 ? t('gym.toast.changedN', { n, what: whatOf(input) }) : t('gym.toast.changed', { what: whatOf(input) });
+    let text = n > 1 ? t('gym.toast.changedN', { n, what: whatOf(input, filled) }) : t('gym.toast.changed', { what: whatOf(input, filled) });
     // a 🔔 / ⏰ that left a ⏳ no slot: the bot cleared it (store.setRule), and says so
     if (input.a === 'any' || input.a === 'range') {
       if (was.rows.some((b) => b.from !== null && now.rows.find((a) => a.day === b.day)?.from === null)) text += t('gym.toast.fromDropped');
     }
     const setting = undoSetting(input, was);
-    const plan = setting ? [setting] : undoActs(was.rows, now.rows, now.defaultDays);
+    // pinned to this answer's bases: the other member's change since makes the undo a 409, not a silent clear of theirs
+    const plan = setting ? [setting] : pinBases(input.a === 'gym' ? undoGym(input, was, filled) : undoActs(was.rows, now.rows, now.defaultDays), now.rows);
     toasts.show(text, UNDO_MS, { action: { label: t('common.undo'), run: () => void undo(plan) } });
   }
 
   async function undo(plan: ActInput[]) {
-    for (const p of plan) if (!(await send(p, false))) return void toasts.show(t('gym.toast.undoFailed'));
+    for (const [i, p] of plan.entries()) {
+      if (await send(p, false)) continue;
+      if (i === 0) return void toasts.show(t('gym.toast.undoFailed'));
+      // half done (the gym back, its 終日 refused): the refusal's note gets もう一度 for the rest, and the settings are read
+      // again (what the day is now, not what the page guessed)
+      note = { text: note?.text ?? t('gym.err.failed'), retry: () => void undo(plan.slice(i).map(unpin)) };
+      return void loadConfig();
+    }
     toasts.show(t('gym.toast.undone'));
   }
 
@@ -232,23 +255,40 @@
     if (checkOff || viewOnly) return;
     checking = true;
     result = null;
+    const before = acts.confirmed;
     const r = await postAct({ a: 'check' }, poll.life);
     acts.answered++; // a settings read begun before it is older than its config: read again instead (loadConfig)
+    // no word from the bot (a timeout, the network): the check may have run all the same, so the settings are read again
+    // before 失敗 is said
+    const ran = !r.ok && !r.hint ? await lostCheck(before) : null;
     checking = false;
     if (poll.life.aborted) return;
-    if (r.config) {
-      acts.confirmed = r.config;
-      take(r.config);
+    const config = ran ?? r.config;
+    if (config) {
+      acts.confirmed = config;
+      take(config);
     }
-    if (r.ok) {
-      const n = r.slots?.length ?? 0;
-      const what = [n ? t('gym.result.open', { n }) : t('gym.result.none'), ...(r.partial ? [t('gym.key.partial')] : [])].join(' · ');
+    if (r.ok || ran) {
+      const n = r.ok ? (r.slots?.length ?? 0) : openAt(ran!, Date.now()).length;
+      const what = [n ? t('gym.result.open', { n }) : t('gym.result.none'), ...(r.ok && r.partial ? [t('gym.key.partial')] : [])].join(' · ');
       result = { text: t('gym.result.line', { time: timeOf(Date.now(), Date.now()), what }), bad: false };
     } else {
       if (r.err === 'cooldown' && r.retryAfter) readyAt = Date.now() + r.retryAfter * 1000;
       result = { text: r.hint ?? t('gym.err.failed'), bad: true };
     }
     tickNow = Date.now();
+  }
+
+  /** The settings after a 今すぐ確認 whose answer was lost, when they show it ran (config.ts checkRan), read again a few
+   *  times while it still runs; else null (失敗). */
+  async function lostCheck(before: GymConfig | null): Promise<GymConfig | null> {
+    for (let i = 0; i < 4; i++) {
+      const c = await fetchConfig(poll.life);
+      if (!c.ok || poll.life.aborted) return null;
+      if (!c.config.checking) return checkRan(before, c.config) ? c.config : null;
+      await new Promise((ok) => setTimeout(ok, 5_000));
+    }
+    return null;
   }
 
   /** ⋯'s rows: 今すぐ確認 (its cooldown, 確認中… while it runs; off while stopped), 確認を停止 or 確認を再開 (first while
@@ -304,7 +344,7 @@
 
   async function bulk(kind: DayAct | 'range', range?: readonly [Clock, Clock]) {
     if (!cfg || !picked.length) return void cue('boop');
-    await send(bulkAct(kind, picked, cfg.rows, range));
+    await send(bulkAct(kind, picked, range));
   }
 
   function bulkReset() {
@@ -317,8 +357,14 @@
     bulkPick = { range: ['12:00', '13:00'], open: false };
     bulkRangeOpen = true;
   }
+  /** The range sheet's verb: its slots on every day picked. */
+  function applyBulkRange() {
+    const r = bulkPick.range;
+    bulkRangeOpen = false;
+    if (r) void bulk('range', r);
+  }
 
-  // the editor closed: its note goes, and focus back on the day (VoiceOver and the keyboard stay where they were)
+  // the editor closed: its note goes, and focus back on the day (the keyboard stays where it was)
   let wasOpen = false;
   $effect(() => {
     const o = editOpen;
@@ -367,12 +413,19 @@
     <section class="sec" aria-labelledby="gym-open" data-gym-open>
       <h3 id="gym-open" class="sec-label">{t('gym.open.title')}</h3>
       <div class="card pad open">
-        <ul class="rows">
-          {#each open as s (`${s.day} ${s.start}`)}
-            <li data-gym-open-slot><span class="txt"><b>{shortDay(s.day)} {s.start}〜{s.end}</b><small>{s.programs.map((p) => t(`gym.prog.${p}`)).join(' · ')}</small></span></li>
-          {/each}
-        </ul>
-        <a class="btn small" href={BOOK_URL} target="_blank" rel="noopener noreferrer" data-sfx="open" data-gym-book><Icon name="arrow-up-right" size={18} />{t('gym.open.book')}</a>
+        {#each openDays as [day, slots] (day)}
+          <div class="oday" data-gym-open-day={day}>
+            <h4 class="dlabel">{shortDay(day)}</h4>
+            <ul class="rows">
+              {#each slots as s (`${s.start} ${s.gym ?? HOME_GYM}`)}
+                <li data-gym-open-slot data-gym={s.gym ?? HOME_GYM}><span class="txt"><b>{s.start}〜{s.end}</b><small>{slotWhat(s)}</small></span></li>
+              {/each}
+            </ul>
+          </div>
+        {/each}
+        {#each openGyms as g (g)}
+          <a class="btn small" href={GYMS[g].book} target="_blank" rel="noopener noreferrer" data-sfx="open" data-gym-book data-gym={g}><Icon name="arrow-up-right" size={18} />{bookLabel(g)}</a>
+        {/each}
         {#if cfg.openAt}<p class="hint at"><Phrases text={t('gym.open.at', { time: timeOf(cfg.openAt, nowMs) })} /></p>{/if}
       </div>
     </section>
@@ -398,12 +451,20 @@
 
         {#if selecting}
           <div class="bulkbar" data-gym-bulk role="toolbar" aria-label={t('gym.cal.selected', { n: picked.length })}>
-            <span class="count" aria-live="polite">{picked.length ? t('gym.cal.selected', { n: picked.length }) : t('gym.cal.pickDays')}</span>
+            <span class="count">{picked.length ? t('gym.cal.selected', { n: picked.length }) : t('gym.cal.pickDays')}</span>
             <div class="acts">
               <button type="button" class="btn small paper" data-gym-bulk-act="any" data-sfx="tick" aria-disabled={!picked.length} onclick={() => void bulk('any')}>{t('gym.kind.any')}</button>
               <button type="button" class="btn small paper" data-gym-bulk-act="range" data-sfx="tick" aria-disabled={!picked.length} aria-haspopup="dialog" onclick={openBulkRange}>{t('gym.kind.range')}</button>
               <button type="button" class="btn small paper" data-gym-bulk-act="skip" data-sfx="tick" aria-disabled={!picked.length} onclick={() => void bulk('skip')}>{t('gym.kind.off')}</button>
               <button type="button" class="btn small paper" data-gym-bulk-act="reset" data-sfx="tick" aria-disabled={!picked.length} onclick={bulkReset}>{t('gym.editor.reset')}</button>
+            </div>
+            <!-- the gym of the days picked (名古屋 also sets 終日 on a day with no rule: gymAct's fill) -->
+            <div class="gyms">
+              <span class="sec-label">{t('gym.day.gym')}</span>
+              {#each GYM_IDS as g (g)}
+                <button type="button" class="chip s" data-gym-bulk-gym={g} data-sfx="tick" aria-disabled={!picked.length}
+                  onclick={() => (picked.length ? void send(gymAct(picked, g)) : cue('boop'))}>{t('gym.bulk.toGym', { gym: GYMS[g].short })}</button>
+              {/each}
             </div>
           </div>
         {/if}
@@ -412,6 +473,7 @@
 
   {/if}
 </BotPage>
+
 
 <GymDayEditor bind:open={editOpen} row={editRow} {usualDay} {viewOnly} now={pickNow} note={editOpen ? note : null} onact={(a) => void send(a)} />
 
@@ -427,33 +489,31 @@
   </div>
 </Sheet>
 
-<ActionSheet name="gym.stop" bind:open={askStop} title={t('gym.ctl.stopAsk')} note={t('gym.ctl.stopNote')}
-  groups={[[{ id: 'stop', label: t('gym.ctl.stop'), danger: true }], [{ id: 'cancel', label: t('common.cancel') }]]}
-  onpick={(id) => id === 'stop' && (cue('toggle-off'), void send({ a: 'pause' }))} />
+<!-- the asks: ConfirmSheets (no ✕, キャンセル + the verb; docs/design.md "Forms and confirms") -->
+<ConfirmSheet name="gym.stop" bind:open={askStop} title={t('gym.ctl.stopAsk')} verb={t('gym.ctl.stop')} danger sfx="toggle-off" onyes={() => ((askStop = false), void send({ a: 'pause' }))}>
+  <p class="ask"><Phrases text={t('gym.ctl.stopNote')} /></p>
+</ConfirmSheet>
 
-<ActionSheet name="gym.reset" bind:open={askBulkReset} title={t('gym.bulk.resetAsk', { n: picked.length })} note={t('gym.bulk.resetNote', { n: selAnnounced })}
-  groups={[[{ id: 'reset', label: t('gym.bulk.resetYes'), danger: true }], [{ id: 'cancel', label: t('common.cancel') }]]}
-  onpick={(id) => id === 'reset' && void bulk('reset')} />
+<ConfirmSheet name="gym.reset" bind:open={askBulkReset} title={t('gym.bulk.resetAsk', { n: picked.length })} verb={t('gym.bulk.resetYes')} danger onyes={() => ((askBulkReset = false), void bulk('reset'))}>
+  <p class="ask"><Phrases text={t('gym.bulk.resetNote', { n: selAnnounced })} /></p>
+</ConfirmSheet>
 
-<Sheet bind:open={bulkRangeOpen} title={t('gym.bulk.rangeTitle', { n: picked.length })} name="gym.bulk">
+<Sheet bind:open={bulkRangeOpen} title={t('gym.bulk.rangeTitle', { n: picked.length })} name="gym.bulk"
+  verb={{ label: t('gym.bulk.apply', { n: picked.length }), disabled: !bulkPick.range, hook: 'gym-bulk-range-apply', sfx: 'tick', onclick: applyBulkRange }}>
   <div class="isheet" data-gym-bulk-range>
     <GymSlots range={bulkPick.range} onpick={(s) => (bulkPick = pickSlot(bulkPick, s))} />
     {#if bulkPick.range}<p class="line">{t('gym.editor.slots', { range: longRange(bulkPick.range), n: slotCount(bulkPick.range) })}</p>{/if}
     <p class="hint">{bulkPick.open ? t('gym.editor.slotsEnd') : t('gym.editor.slotsHint')}</p>
   </div>
-  {#snippet footer()}
-    <button type="button" class="btn" data-gym-bulk-range-apply data-sfx="tick" aria-disabled={!bulkPick.range}
-      onclick={() => { const r = bulkPick.range; bulkRangeOpen = false; if (r) void bulk('range', r); }}>{t('gym.bulk.apply', { n: picked.length })}</button>
-  {/snippet}
 </Sheet>
 
 <style>
+  /* a confirm's note under its question */
+  .ask { margin: 0; text-align: center; font-size: var(--fs-s); line-height: var(--lh); color: var(--text-soft); }
 
   /* 今すぐ確認's line under the head */
   .rline { margin: 0; font-size: var(--fs-s); font-weight: 700; line-height: var(--lh); font-variant-numeric: tabular-nums; }
   .rline.bad { color: var(--coral-text); }
-
-
 
   /* 選択 (完了): in MonthSwitch's slot, before 11月 · 12月, 12px from them (the slot's 8 + 4) */
   .sel { margin: 0 4px 0 0; }
@@ -467,6 +527,9 @@
   .bulkbar .count { font: 700 var(--fs-s)/1.2 var(--font-ui); margin: 0 4px; }
   .bulkbar .acts { display: flex; gap: 6px; }
   .bulkbar .btn { margin: 0; padding: 0 6px; flex: 1 1 0; min-width: 0; }
+  .bulkbar .gyms { display: flex; align-items: center; gap: 6px; }
+  .bulkbar .gyms .sec-label { margin: 0 4px; }
+  .bulkbar .gyms .chip { flex: 1 1 0; min-width: 0; }
 
   .rows { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
   .rows > li + li { padding-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--text-soft) 40%, transparent); }
@@ -475,6 +538,9 @@
   .txt small { display: block; margin-top: 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
 
   .open { display: grid; gap: 10px; }
+  .oday { display: grid; gap: 6px; }
+  .oday + .oday { padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--text-soft) 30%, transparent); }
+  .dlabel { margin: 0; font: 700 var(--fs-s)/1.2 var(--font-ui); color: var(--text-soft); }
   .open .btn { margin: 0; }
   .open .at { margin: 0 2px; font-size: var(--fs-s); font-weight: 700; color: var(--text-soft); }
 

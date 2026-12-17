@@ -22,59 +22,45 @@
   import { lazyModule } from '#lib/ui-state/lazyComponent.svelte.ts';
   import { visitorNow } from '#lib/world/visitors.ts';
   import { timers } from './timers.ts';
-  import { hook, islandSeed } from '#lib/world/devHooks.ts';
   import { site } from './site.svelte.ts';
   import { scenePreview } from '#lib/ui-state/preview.svelte.ts';
   import type { Season } from '#lib/ui-state/theme.svelte.ts';
-  import { EDGE, guardsU, place, stageGeo } from './placement.ts';
+  import { EDGE, place } from './placement.ts';
   import type { Visitor } from './visitor.svelte.ts';
   import type { KK } from './kk.svelte.ts';
   import type { Prop } from './deck.svelte.ts';
-  import { STREAK_MS, WISH_MS, inStarHours, nextShowerMs, showerPlan, streakPath } from '#lib/world/stars.ts';
-  import { BUSH_U, FLOWER_U, wildFlower, type Tod } from './scene.ts';
+  import { BUSH_U, FLOWER_U, wildFlower, type Tod } from '#lib/world/scene.ts';
   import { ARCH, DECOR_SLOTS, FLOWERS, HEDGE_XS, HEDGE_Z, SCENERY, flowerById, type BuildingId, type Flower } from '#lib/world/world.ts';
   import { hitWorld, petalOf, sceneSfx, type SceneHit } from './sceneTaps.ts';
   import { OVER, useWorld } from './camera.svelte.ts';
   import type { Critters } from './critters.svelte.ts';
-  import { OVERLAYS, pickOf } from './probe.ts';
-  import { thing, things3, type Claim } from '../world3d/things3.ts';
+  import { CONTROLS, OVERLAYS, pickOf } from './probe.ts';
+  import { things3, type Claim } from '../world3d/things3.ts';
   import { SHOWN, notBehind, type Seen } from './hitbox.ts';
   import { footprint } from '#lib/world/nav.ts';
   import type { Finds } from './finds.svelte.ts';
   import type { Care } from './care.svelte.ts';
+  import type { Snow } from './snowballs.svelte.ts';
+  import { mdOf, snowGround } from '#lib/ui-state/season.ts';
+  import { snowboyStage } from '#lib/contract/snow.ts';
+  import { islandDay } from './ambientClock.ts';
   import type { Choice } from '#lib/world/pager.ts';
   import { water } from '#lib/world/sceneDay.ts';
   import { world as shared } from '#lib/store/world.svelte.ts';
   import { findArt } from '#lib/world/beach.ts';
-  import { dayKey, jst, minuteNow } from '#lib/time/clock.ts';
-  import { addDays } from '#lib/time/dates.ts';
-  import { nextStarMs, showerAt } from '#lib/world/meteor.ts';
-  import { weather } from './weatherNow.svelte.ts';
-  import { eggTime, eventNow } from '#lib/world/events.ts';
-  import { eggInBalloon } from '#lib/world/eggs.ts';
-  import { RIG, fallAt } from '#lib/world/balloonFlight.ts';
+  import { dayKey, minuteNow } from '#lib/time/clock.ts';
   import { partnerTurnTo, turnTo } from './avatar.ts';
   import { t } from '#lib/i18n/index.ts';
   import { onMount, tick, untrack } from 'svelte';
-  import { fx3d } from '#lib/world/fx3d.ts';
-  import { echo3d } from './echo3d.ts';
-  import { pieceSpeaker, sceneryOf } from './scenery.svelte.ts';
+  import { echo3d, fx3d } from './to3d.svelte.ts';
   import type { SaySpeaker } from '#lib/world/say.ts';
-  import { aboutLine, cropName, openPicker, popAt } from './farmUi.svelte.ts';
-  import { farmTap, plantingRun } from '#lib/world/farmTap.ts';
-  import { farmNow } from './farm.ts';
-  import { loadNames } from './catchLine.ts';
-  import { CROPS, FARM, needsWater, seedKey } from '#lib/contract/farm.ts';
-  import { heardWater } from './farmLive.svelte.ts';
-  import { cue } from '#lib/sound/cues.ts';
-  import { layoutPlots, plotAt, plotsAround } from '#lib/layout/field.ts';
-  import { tileAt, tileMid } from '#lib/layout/grid.ts';
+  import { createFarmTaps } from './farmTaps.ts';
+  import { usePresentDrop } from './presentDrop.svelte.ts';
+  import { useStarShower } from './starShower.svelte.ts';
+  import { plotAt } from '#lib/layout/field.ts';
+  import { tileAt } from '#lib/layout/grid.ts';
   import { layout as layoutStore } from '#lib/store/layout.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { dig, harvestMany, plantMany, water as waterPlots, type Seed } from '#lib/store/farm.svelte.ts';
-  import { undoBanner } from '#lib/store/actions.ts';
-  import type { Who } from '#lib/types.ts';
-  import { shopView } from '#lib/model/shop.ts';
 
   interface Props {
     /** The .if-scene element (the listener's home; the stage, orb and clouds are found inside it). */
@@ -196,6 +182,27 @@
   // the 3D island, so they load beside it)
   const crittersM = lazyModule(() => import('./critters.svelte.ts')), findsM = lazyModule(() => import('./finds.svelte.ts')), careM = lazyModule(() => import('./care.svelte.ts'));
   const CrittersM = $derived(crittersM.get(true)), FindsM = $derived(findsM.get(true)), CareM = $derived(careM.get(true));
+  // the snowballs (docs/design.md "Snowballs"): their chunk in winter only, or while a snowboy stands (his melting days)
+  const snowM = lazyModule(() => import('./snowballs.svelte.ts'));
+  const snowboyUp = $derived((week.model?.state.snowboys ?? []).some((r) => snowboyStage(r.d, islandDay()) !== null));
+  const SnowM = $derived(snowM.get(snowGround(mdOf(islandDay())) || snowboyUp));
+  let snow = $state<Snow>();
+  $effect(() => {
+    const m = SnowM;
+    if (!m) return;
+    const s = untrack(() => m.useSnowballs(w, { enabled, say }));
+    snow = s;
+    return () => (s.stop(), (snow = undefined));
+  });
+  // the snowball throw (a still hold on another character, snowThrow.svelte.ts): winter's too
+  const throwM = lazyModule(() => import('./snowThrow.svelte.ts'));
+  const ThrowM = $derived(throwM.get(snowGround(mdOf(islandDay()))));
+  $effect(() => {
+    const m = ThrowM;
+    if (!m) return;
+    const s = untrack(() => m.useSnowThrow(w, { enabled, visitor: () => visitor }));
+    return () => s.stop();
+  });
   // (the critters', the finds' and the care's models, each its effects in a root of its own: stopped with the scene)
   $effect(() => {
     const m = CrittersM;
@@ -228,11 +235,10 @@
     };
   });
   /** The shooting star crossing now: a tap in the sky before `until` is a wish on it (NH), once. */
-  let streak: { until: number; wished: boolean } | null = null;
 
   $effect(() => clear);
 
-  /** A ground flourish, the 3D island's (fx3d.ts): a splash (a rare fish's leap: a second, bigger one), sand or grass
+  /** A ground flourish, the 3D island's (to3d.svelte.ts fx3d): a splash (a rare fish's leap: a second, bigger one), sand or grass
    *  kicked up, a bush's leaves, a fire's sparks, a watering (the can tipping over it, the drops, a sparkle; a rare
    *  butterfly or firefly: a glint over it). */
   function ground3(f: Omit<Fx, 'id'>) {
@@ -300,9 +306,6 @@
     const s = SCENERY.find((t) => t.id === id);
     return s ? { x: s.x, z: s.z, h: s.h } : null;
   }
-  /** A shaken bush lets a bug out now and then (critters.svelte.ts' hook, at the bush: world x, z and the height of its top). */
-  const bushBug = (x: number, z: number, lift: number) =>
-    (critters as unknown as { fromBush?: (x: number, z: number, lift: number) => void } | undefined)?.fromBush?.(x, z, lift);
 
   /** Whether the click comes from the pointerdown that closed a tree's popup (IslandScene marks it in the capture phase,
    *  before this sees the pointerdown): that tap only closes it. */
@@ -318,7 +321,7 @@
   }
   /** The island's controls (probe.ts CONTROLS): a tap on one is its, but for a plot under it, a visitor before a door,
    *  a bug in front. */
-  const CONTROL_KINDS: ReadonlySet<string> = new Set(['villager', 'building', 'decor', 'goal', 'row', 'talk', 'board', 'balloon', 'swarm', 'drop', 'ui']);
+  const CONTROL_KINDS: ReadonlySet<string> = new Set(CONTROLS);
   const SCENERY_KINDS: ReadonlySet<string> = new Set(['tree', 'bush', 'campfire', 'sit', 'fixture', 'flower']);
   /** What a tap hit-tests to (probe.ts Picked: a control or a scenery thing, and what else the same area is). */
   type Under = { kind: string; id: string; also?: readonly { kind: string; id: string }[] };
@@ -348,6 +351,7 @@
     const prop = (p: Prop | undefined, kind: string, seen: Seen) => step(kind, () => p?.claims(cx, cy, seen), () => p?.tap(cx, cy, seen));
     const finds_ = (seen: Seen, bare = false) => step('find', () => finds?.claims(cx, cy, seen, bare), () => finds?.tap(cx, cy, seen, bare));
     const care_ = (seen: Seen, bare = false) => step('care', () => care?.claims(cx, cy, seen, bare), () => care?.tap(cx, cy, seen, bare));
+    const snow_ = (seen: Seen) => step('snowball', () => snow?.claims(cx, cy, seen), () => snow?.tap(cx, cy, seen));
     const fish = (seen: Seen) => step('fish', () => critters?.fishClaims(cx, cy, seen), () => critters?.fish(cx, cy, seen));
     // a plot under a goal tree's canopy or trunk, or a villager (their tap areas reach over a field beside them): the
     // plot's, farmed where it is; a bug in front keeps its tap
@@ -377,6 +381,11 @@
       const c = bug(seen, false) ?? prop(deck, 'deck', seen) ?? prop(cakeEl, 'cake', seen) ?? finds_(seen) ?? care_(seen) ?? fish(seen);
       if (c) return c;
     }
+    // a snowball at a villager's feet (mine walks up to one to kick it): the ball's, on what it draws
+    if (k === 'villager') {
+      const b = step('snowball', () => snow?.claims(cx, cy, SHOWN, true), () => snow?.tap(cx, cy, SHOWN, true));
+      if (b) return b;
+    }
     // a bug in front of the island's own controls (flying past my villager, a tree's canopy, a door): the bug's (it was
     // in view; the net is what the tap was for), else theirs
     if (k && CONTROL_KINDS.has(k)) return critters?.onCritter(cx, cy) ? bug(SHOWN, true) : null;
@@ -389,7 +398,7 @@
     // the finger with nothing of the island's over it (a canopy over the pond shakes its tree): a cast, however far
     // (a find or a weed drawn under the finger first, then their thumb-sized margins: a weed a tile behind a dig spot
     // lost its taps to the spot's margin, the prod sweep 2026-11-28)
-    return bug(SHOWN, true) ?? prop(deck, 'deck', SHOWN) ?? prop(cakeEl, 'cake', SHOWN) ?? vis(true) ?? plot() ?? finds_(SHOWN, true) ?? care_(SHOWN, true)
+    return bug(SHOWN, true) ?? prop(deck, 'deck', SHOWN) ?? prop(cakeEl, 'cake', SHOWN) ?? snow_(SHOWN) ?? vis(true) ?? plot() ?? finds_(SHOWN, true) ?? care_(SHOWN, true)
       ?? finds_(SHOWN) ?? care_(SHOWN) ?? vis(false)
       ?? kk_() ?? (k && SCENERY_KINDS.has(k) ? null : fish(SHOWN));
   }
@@ -475,6 +484,8 @@
     const hit = hitWorld(x, z);
     // tap-to-walk (spec §4): my villager sets off there (to the nearest bank for water); on land its tap ring is the
     // flourish, on water the ripple still plays
+    // (touching a snowball, a tap beyond it pushes it: my villager walks behind it, snowballs.svelte.ts)
+    if ((hit.kind === 'grass' || hit.kind === 'sand') && snow?.push(x, z)) return;
     const walked = walk?.(x, z, hit) ?? false;
     switch (hit.kind) {
       case 'sea': {
@@ -504,10 +515,14 @@
   function bush(id: string, b: { x: number; z: number; h: number }) {
     shared.share({ kind: 'act', act: 'bush', id, pt: [Math.round(b.x), Math.round(b.z)] });
     turnTo(b.x);
+    rustle(id, b);
+    critters?.fromBush(id); // now and then a bug flies out (critters.svelte.ts)
+  }
+  /** A bush's rustle (mine, or the partner's at `at`: its sound from there): its jiggle, what it sheds, its sound. */
+  function rustle(id: string, b: { x: number; z: number; h: number }, at?: [number, number]) {
     echo3d(id);
     spawn({ kind: 'bush', x: b.x, y: b.z, lift: b.h * 0.62, v: shed(season) });
-    bushBug(b.x, b.z, b.h * 0.7);
-    sceneSfx('bush');
+    sceneSfx('bush', at);
   }
 
   /** The campfire poked (where it is: nobody walks): its logs shift, sparks fly up, a soft crackle. */
@@ -518,7 +533,6 @@
     sceneSfx('campfire');
   }
 
-  let snowLine = 0;
   /** The pump (NH's water pump): its gush waters every wild flower within PUMP_U (each as a tap's watering does: on
    *  both phones, the shared day's `watered`), a sprinkle over the nearest two. */
   const PUMP_U = 70;
@@ -534,7 +548,6 @@
   }
   /** The fixed decor (fixedDecor.ts) tapped: it answers where it stands (nobody walks), my villager turns to it. */
   function fixture(id: string) {
-    const look = sceneryOf(w)?.fixtures.find((f) => f.id === id)?.key ?? '';
     const slot = DECOR_SLOTS.find((d) => d.id === id);
     const [x, z] = slot ? [slot.x, slot.z] : ARCH;
     turnTo(x);
@@ -549,22 +562,15 @@
     }
     if (id === 'pullup') return sceneSfx('bar');
     if (id === 'pump') return pump(x, z);
-    if (/snowboy/.test(look)) {
-      // the snowboy's line, in its voice (melting: a little smaller)
-      const melt = Number(look.slice(-1)) >= 2;
-      const from = pieceSpeaker(w, id);
-      if (from) say?.(t('world.snowboy'), t(melt ? 'world.snowboy.melt' : `world.snowboy.${snowLine++ % 3}`), from, { colour: '#DDEBFA' });
-    }
-    if (id === 'sandcastle' || /snowboy/.test(look)) {
-      spawn({ kind: id === 'sandcastle' ? 'sand' : 'grass', x, y: z, v: id === 'sandcastle' ? undefined : 'snow' });
-      return sceneSfx(id === 'sandcastle' ? 'sand' : 'snow');
+    if (id === 'sandcastle') {
+      spawn({ kind: 'sand', x, y: z });
+      return sceneSfx('sand');
     }
     sceneSfx('decor');
   }
 
   /** A wild flower: my villager waters it. */
   function flower(f: Flower) {
-    const color = petalOf(wildFlower(f, season));
     // NH: butterflies by day among the flowers (not in winter); fireflies on summer nights
     const rare = night ? (season === 'summer' && roll(2) ? 'firefly' : undefined) : season !== 'winter' && roll(8) ? 'butterfly' : undefined;
     water(dayKey(), f.id);
@@ -572,139 +578,19 @@
     shared.share({ kind: 'world', op: 'watered', id: f.id });
     // my villager turns to it; the watering can floats over the bloom
     turnTo(f.x);
-    echo3d(f.id);
-    // NH's watering can: a tilt over the bloom, a sprinkle, the flower glitters (and maybe grows a hybrid tomorrow)
-    spawn({ kind: 'flower', x: f.x, y: f.z, lift: FLOWER_U * 0.72, v: color, rare });
-    sceneSfx('water');
+    glitter(f, rare);
     if (rare === 'butterfly') sceneSfx('butterfly');
   }
-
-  /**
-   * A tap on a plot (docs/farming.md "Playing", world/farmTap.ts): it acts where it is (nobody walks; my villager turns
-   * to it), any plot anyone's: the ripe plants of its 3 × 3 harvest (a plate a crop), a plant's tap waters the growing
-   * ones there (NH's golden can), an empty plot plants the 3 × 3's empty plots (with 取り消す; the crop: `forced`, the
-   * picker's pick, else this planting run's, else the one kind I hold, else the picker, whose pick runs this again),
-   * else a word (the time to ripe; ほる); the verb pops over the plot (FarmPop). False: no field there.
-   */
-  function farmAt(x: number, z: number, forced?: Seed): boolean {
-    const m = week.model, layout = site.layout ?? layoutStore.current;
-    const [c, r] = tileAt(x, z);
-    const tile = layout ? plotAt(layout, c, r) : undefined;
-    if (!m || !layout || !tile) return false;
-    const { farm, now, wet } = farmNow(m.state);
-    const pocket = shopView(m.state, m.me).pocket, have = (k: string) => pocket.get(k) ?? 0;
-    const kinds = (['start', 'crop'] as const).flatMap((src) => CROPS.flatMap((c) => (have(seedKey(c, src)) > 0 ? [{ c, src }] : [])));
-    const around = plotsAround(layout, tile).map((n) => ({ ...n, plant: farm.plots.get(n.p) }));
-    const plot = around.find((n) => n.p === tile.p)!;
-    const act = farmTap({ plot, around, now, wet, seed: forced ?? plantRun.crop(performance.now()), kinds, have });
-    const there = act.a === 'harvest' ? around.find((n) => n.p === act.ops[0].p)! : plot;
-    const [px, pz] = tileMid(there.c, there.r);
-    if (act.a !== 'pick') turnTo(px);
-    const top = w.screenAt(px, pz, 6), pop = (text: string, dig?: () => void) => popAt(text, top.sx, top.sy, dig);
-    // a word naming a crop waits on the crops' names (their own chunk: catchLine.ts loadNames), never a raw key
-    const named = (then: () => void) => void loadNames().then(then, () => {});
-    switch (act.a) {
-      case 'harvest': {
-        // NH's pick-up: a puff where I tapped, a sparkle over each plant picked (40 ms apart), one pop a tap (a semitone
-        // up each quick tap after), a plate a crop counting up
-        const ops = act.ops;
-        harvestMany(ops);
-        const [tx, tz] = tileMid(plot.c, plot.r);
-        spawn({ kind: 'grass', x: tx, y: tz });
-        ops.forEach((o, i) => {
-          const n = around.find((a) => a.p === o.p)!, [sx, sz] = tileMid(n.c, n.r);
-          later(() => harvestSparkle(sx, sz), i * 40);
-        });
-        const t0 = performance.now();
-        harvestRun = { k: t0 - harvestRun.at <= HARVEST_RUN_MS ? Math.min(5, harvestRun.k + 1) : 0, at: t0 };
-        cue('scene-harvest', { step: harvestRun.k });
-        const [ux, uy] = w.screenU(px, pz, 4);
-        void Promise.all([import('./harvestPlate.ts'), loadNames()]).then(([{ showHarvest }]) => showHarvest(ux, uy, ops), () => {});
-        return true;
-      }
-      case 'water':
-        // the record's ops, and the partner told at once (one `act` over the room: their phone waters the same 3 × 3
-        // there, farmLive.svelte.ts); a drop over each plant watered (40 ms apart, ≤ 9), one splash and sound
-        waterPlots(act.ps);
-        shared.share({ kind: 'act', act: 'water', id: plot.p });
-        plotDrops(act.ps.map((p) => around.find((a) => a.p === p)!));
-        spawn({ kind: 'flower', x: px, y: pz, lift: 8, v: '#8FD0F5' });
-        sceneSfx('water');
-        pop(t('world.farm.water', { n: act.ps.length, k: FARM.maxYield }));
-        return true;
-      case 'plant': {
-        // one event held for its 取り消す (the shop's banner); the shovel and a puff over the tapped plot
-        const { ps, c: crop, src } = act, sent = plantMany(ps, crop, src), n = ps.length;
-        if (!sent.ok) return true;
-        // (its 取り消す ends the run too)
-        const res = plantRun.planted({ c: crop, src }, performance.now(), sent);
-        spawn({ kind: 'grass', x: px, y: pz });
-        fx3d('swing', px, pz, 0, { v: 'shovel' });
-        sceneSfx('dig');
-        // one word, the banner with its とりけす (world kana), even if the names never load (then the start's own name)
-        const banner = (name: string) => undoBanner(t('world.farm.planted', { name, n }), res, { world: true });
-        void loadNames().then(() => banner(cropName(crop)), () => banner(t(`farm.start.${crop}`)));
-        return true;
-      }
-      case 'pick': {
-        // (its pick runs this tap again with that crop)
-        const out = act.out;
-        if (out) named(() => pop(t('world.farm.noneLeft', { name: cropName(out) })));
-        openPicker((s) => void farmAt(x, z, s));
-        return true;
-      }
-      case 'none':
-        pop(t('world.farm.noSeed'));
-        return true;
-      default: {
-        // who harvested it (growing back), its time to ripe and watering; ほる: its start back to me, 取り消す puts it back
-        const c = act.c;
-        const digUp = () => {
-          const res = dig(plot.p);
-          if (!res.ok) return;
-          spawn({ kind: 'grass', x: px, y: pz });
-          fx3d('swing', px, pz, 0, { v: 'shovel' });
-          sceneSfx('dig');
-          undoBanner(t('world.farm.dug', { name: cropName(c) }), res, { world: true });
-        };
-        const v = week.view, nameOf = (w: Who) => (!v ? '' : w === 'G' ? v.guest.villagerName : v.people[w].villagerName);
-        named(() => pop(aboutLine(act, cropName(c), m.me, nameOf), digUp));
-        return true;
-      }
-    }
-  }
-  /** A run of harvest taps (each within HARVEST_RUN_MS of the last): its pop climbs a semitone a tap, at most 5. */
-  const HARVEST_RUN_MS = 2500;
-  let harvestRun = { k: 0, at: -Infinity };
-  /** The planting run (world/farmTap.ts plantingRun): the crop planted again without asking for a minute. */
-  const plantRun = plantingRun();
-
-  /** A drop over each plot (40 ms apart). */
-  const plotDrops = (ts: readonly { c: number; r: number }[]) =>
-    ts.forEach((n, i) => {
-      const [sx, sz] = tileMid(n.c, n.r);
-      later(() => fx3d('drops', sx, sz, 0), i * 40);
-    });
-  /** The partner's plot tap watered (its `act` `water`, just now): the 3 × 3's plants that wanted it shown watered here
-   *  at once (farmLive.svelte.ts, till the synced field has their ops), their villager turned to it, a drop over each
-   *  (the tapped plot's at least) and the sound. */
-  function partnerWatered(p: string, who: Who, t: number) {
-    const m = week.model, layout = site.layout ?? layoutStore.current, tile = layout && layoutPlots(layout).find((n) => n.p === p);
-    if (!m || !layout || !tile) return;
-    const { farm, now } = farmNow(m.state);
-    const dry = plotsAround(layout, tile).filter((n) => {
-      const pl = farm.plots.get(n.p);
-      return pl && needsWater(pl, now);
-    });
-    heardWater(dry.map((n) => n.p), t);
-    const [x, z] = tileMid(tile.c, tile.r);
-    partnerTurnTo(x, who, t);
-    plotDrops(dry.length ? dry : [tile]);
-    sceneSfx('water', [x, z]);
+  /** A flower watered (mine, or the partner's at `at`): NH's watering can, a tilt over the bloom, a sprinkle, the
+   *  flower glitters (and maybe grows a hybrid tomorrow); `rare` a butterfly or firefly with it. */
+  function glitter(f: Flower, rare?: string, at?: [number, number]) {
+    echo3d(f.id);
+    spawn({ kind: 'flower', x: f.x, y: f.z, lift: FLOWER_U * 0.72, v: petalOf(wildFlower(f, season)), rare });
+    sceneSfx('water', at);
   }
 
-  /** A harvested plant's sparkle (a world tap's ripple). */
-  const harvestSparkle = (x: number, z: number) => fx3d('sparkle', x, z, 6, { size: 0.6, v: '#FFE27A' });
+  // the plots' taps and the partner's watering (farmTaps.ts)
+  const { farmAt, partnerWatered } = createFarmTaps({ w, spawn, later });
 
   /** A tap in the sky (x, y: px from the stage's top-left). */
   function sky(cx: number, cy: number, r: DOMRect) {
@@ -732,7 +618,7 @@
       return sceneSfx('cloud');
     }
     // a wish comes first (it's only a moment); then, during a show, one more firework where the tap was
-    const now = streak;
+    const now = stars.streak();
     if (night && now && !now.wished && performance.now() < now.until) {
       now.wished = true;
       spawn({ kind: 'wish', x, y });
@@ -765,72 +651,10 @@
     });
   }
 
-  /** NH's shooting star: a quick white streak falling to the lower left through the night sky, its whole path inside
-   *  the sky (under the status bar, above the camera's live horizon, data-horizon) and clear of every control (the
-   *  dumbbell, the bowl, the leaf menu, the sync chip). It stays in the background: never over the island (the user,
-   *  2026-11-25), so a view with only a sliver of sky has none (streakPath: null; the shower's next simply comes). */
-  function shootingStar() {
-    const g = stageGeo(scene);
-    const band = scene?.querySelector('.band')?.getBoundingClientRect();
-    if (!g || !band) return;
-    const r = g.r, s = scene!.getBoundingClientRect();
-    // in stage px (the stage is the whole viewport: the sky is its top, down to the horizon)
-    const sky = { x0: s.left - r.left + 8, x1: s.right - r.left - 8, y0: band.top - r.top + 6, y1: w.view.horizon - 14 };
-    const avoid = guardsU(g, 4).map((b) => ({ x0: b.x0 / g.k, x1: b.x1 / g.k, y0: b.y0 / g.k, y1: b.y1 / g.k }));
-    const path = streakPath(sky, avoid, Math.random);
-    if (!path) return;
-    spawn({ kind: 'shoot', x: path.x, y: path.y, a: path.angle, len: path.len }, STREAK_MS + 100);
-    streak = { until: performance.now() + WISH_MS, wished: false };
-    sceneSfx('shooting-star');
-    // a visitor watching the sky looks up at it (Celeste points: visitor.svelte.ts)
-    scene?.dispatchEvent(new CustomEvent('island:star', { detail: { x: path.x } }));
-  }
-
-  /** NH's balloon present, shot down (balloon.svelte.ts sends `island:present`): it falls from where it hung on the string
-   *  (`from`, world x, y, z) along a short floaty arc (balloonFlight.ts fallAt) to the spot Balloon chose for it first
-   *  (`to`: open ground in the front of the view, clear of every control and of what lies there: presentLanding.ts),
-   *  in `ms`, drawn in 3D (its node's model on the arc); it lands with a sparkle and lies there until a tap picks it up
-   *  (finds.svelte.ts puts it for both phones: the landing spot is sent). No spot (no open ground in view at all): nothing falls. */
-  type P3 = readonly [number, number, number];
-  interface Drop { id: number; from: P3; to: P3; t0: number; ms: number; art: string; m3: { key: string; id: string; pitch: number; size: number } }
-  let drops = $state<Drop[]>([]);
-  /** A balloon's present lies this big (u). */
-  const PRESENT_U = 30;
-  function present(e: Event) {
-    const d = (e as CustomEvent<{ from: P3; to: P3 | null; ms: number }>).detail;
-    if (!d?.to || !enabled()) return;
-    const id = ++seq, to = d.to;
-    // Bunny Day's celebrations: now and then the balloon carried NH's sky egg instead of its present
-    const egg = eggTime(eventNow(minuteNow())) && eggInBalloon();
-    const art = egg ? findArt('sky-egg') : 'deco/present';
-    drops = [...drops.slice(-1), { id, from: d.from, to, t0: performance.now(), ms: d.ms, art, m3: { key: art, id: `drop-${id}`, pitch: 0, size: GIFT_K } }];
-    sceneSfx('present');
-    // (frames while it falls)
-    later(w.moveStart('present'), d.ms + 100);
-    // landed: it lies there among the day's finds until it's picked up, with a sparkle and a smaller one
-    later(() => finds?.present(to[0], to[2], art, PRESENT_U), d.ms);
-    later(() => fx3d('sparkle', to[0], to[2], PRESENT_U * 0.8), d.ms + 50);
-    later(() => fx3d('sparkle', to[0], to[2], PRESENT_U * 0.5, { size: 0.6 }), d.ms + 250);
-    later(() => (drops = drops.filter((q) => q.id !== id)), d.ms + 400);
-  }
-  // each falling present on its arc: a things3 thing (its node's live position, no DOM)
-  $effect(() => {
-    const list = drops;
-    return untrack(() => {
-      const offs = list.map((p) => thing(w, { x: p.to[0], z: p.to[2], h: 40, live: () => fallNow(p), m3: p.m3 })());
-      return () => offs.forEach((off) => off());
-    });
-  });
-  /** The present on the balloon's string is this much of its size on the ground (NH's model, 24u: assets.json). */
-  const GIFT_K = RIG.gift / 24;
-  /** A falling present's feet now (its node's live position: world x, z, lift), its tumble and its size on its model
-   *  (from the string's to the ground's as it falls). */
-  function fallNow(p: Drop): readonly [number, number, number] {
-    const k = Math.min(1, (performance.now() - p.t0) / p.ms), { at, tilt } = fallAt(p.from, p.to, k);
-    p.m3.pitch = tilt;
-    p.m3.size = GIFT_K + (1 - GIFT_K) * Math.min(1, k * 1.5);
-    return [at[0], at[2], at[1] - w.feetAt(at[0], at[2])];
-  }
+  // NH's balloon present, shot down (presentDrop.svelte.ts)
+  const present = usePresentDrop({ w, enabled: () => enabled(), finds: () => finds, later });
+  // the night sky's shooting stars, a wish's moment after each (starShower.svelte.ts)
+  const stars = useStarShower({ scene: () => scene, w, spawn, later, enabled: () => enabled(), night: () => night });
 
   // The partner's bush shakes and waterings (the shared day's news, just now): their villager walks over and does it,
   // then the bush rustles, the flower glitters or the plots get their drops here too.
@@ -841,18 +665,14 @@
         const b = bushAt(e.id);
         if (!b) return;
         partnerTurnTo(b.x, e.who, e.t);
-        echo3d(e.id);
-        spawn({ kind: 'bush', x: b.x, y: b.z, lift: b.h * 0.62, v: shed(season) });
-        sceneSfx('bush', [b.x, b.z]);
+        rustle(e.id, b, [b.x, b.z]);
       } else if (e.kind === 'act' && e.act === 'water' && e.id?.startsWith('fd:')) {
         partnerWatered(e.id, e.who, e.t);
       } else if (e.kind === 'world' && e.op === 'watered') {
         const f = flowerById(e.id);
         if (!f) return;
         partnerTurnTo(f.x, e.who, e.t);
-        echo3d(f.id);
-        spawn({ kind: 'flower', x: f.x, y: f.z, lift: FLOWER_U * 0.72, v: petalOf(wildFlower(f, season)) });
-        sceneSfx('water', [f.x, f.z]);
+        glitter(f, undefined, [f.x, f.z]);
       }
     })
   );
@@ -871,51 +691,6 @@
       el.removeEventListener('click', onClick);
       stage?.removeEventListener('click', onRoute, true);
       el.removeEventListener('island:present', present);
-    };
-  });
-
-  // The night sky's shooting stars (stars.ts): on a clear night (no rain or snow: weatherNow.svelte.ts) (NH's star hours) a shower every 3–8 minutes of
-  // on-screen night, the first soon after the night sky shows; on a meteor shower's night (meteor.ts, Celeste's) one
-  // every 3–8 s. Not while covered or hidden (the countdown holds). A star with no sky to fall in (a view that's nearly
-  // all island) is skipped, not saved up: the next comes on its own time.
-  const seed = islandSeed();
-  const shower = $derived.by(() => {
-    const c = minuteNow(), date = dayKey(c);
-    return showerAt(date, addDays(date, -1), jst(c).hour, seed, scenePreview().event === 'shower');
-  });
-  $effect(() => {
-    if (!night || !shower || !enabled()) return;
-    let id: ReturnType<typeof setTimeout>;
-    const arm = () => {
-      id = setTimeout(() => {
-        if (enabled()) shootingStar();
-        arm();
-      }, nextStarMs());
-    };
-    arm();
-    return () => clearTimeout(id);
-  });
-  const starHours = $derived(inStarHours(jst(minuteNow()).hour));
-  /** `?stars=none` (dev or test mode; the e2e's ambient life off): no ordinary night's showers (a meteor shower's still
-   *  comes). */
-  const noStars = hook('stars') === 'none';
-  let showerIn = nextShowerMs(Math.random, true);
-  $effect(() => {
-    if (noStars || !night || shower || !starHours || weather.sky !== 'clear' || !enabled()) return;
-    let started = performance.now();
-    let id: ReturnType<typeof setTimeout>;
-    const arm = () => {
-      started = performance.now();
-      id = setTimeout(() => {
-        for (const at of showerPlan(Math.random)) later(() => enabled() && shootingStar(), at);
-        showerIn = nextShowerMs(Math.random);
-        arm();
-      }, showerIn);
-    };
-    arm();
-    return () => {
-      clearTimeout(id);
-      showerIn = Math.max(1000, showerIn - (performance.now() - started));
     };
   });
 

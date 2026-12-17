@@ -1,6 +1,8 @@
 # Weekly dependency PRs: the toolchain is bleeding-edge (Kit 3, Vite 8, TS 6, Vitest 5). Each PR runs its checks
 # (pages.yml's check, knip, vitest, build and e2e; relay/gym/its tests; no deploy); automerge.yml merges it once all are
-# green, no person. A bump that breaks something: fix it, or close the PR and add an `ignore` here.
+# green, no person; a red check re-runs once (a flake), red again stays open till a later bump or a fix turns it green.
+# Majors too (the user, 2026-12-10: every green bump merges itself): each group takes minor and patch only, so a major
+# comes as a PR of its own and a red one never holds the group's other bumps.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -10,10 +12,17 @@ updates:
     groups:
       toolchain:
         patterns: ['@sveltejs/*', 'svelte', 'svelte-check', 'vite', 'vitest', 'typescript', '@types/node', '@playwright/test', 'knip']
+        update-types: [minor, patch]
       fonts:
         patterns: ['@fontsource/*']
-    # (TypeScript's majors by hand: svelte-check peers on a range that lags them, so a group with one can't npm ci)
+        update-types: [minor, patch]
+    # (A red bump, no person: it stays open. Red from an upstream peer range turns green by itself once the lagging
+    # package's bump (the toolchain group's) changes main's lockfile: Dependabot rebases the PR, its checks run again and
+    # automerge.yml merges it. Red from our code: the failing check is the next agent's, as any red run.)
     ignore:
+      # TypeScript's majors wait for svelte-check: 4.7.9 peers typescript ^5 || ^6, so 7.0.2's PR (#68, 12-10) failed
+      # npm ci (ERESOLVE) in every job for a week, and svelte-check has no release taking 7 to rebase it green. Lift this
+      # once svelte-check's peer range takes ^7 (relay, gym and its/worker are on 7 already: no svelte-check there).
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
@@ -22,27 +31,39 @@ updates:
     directory: /relay
     schedule:
       interval: weekly
+    # (a release a week old first: a bad or hijacked publish is usually pulled by then; the Workers hold the keys)
+    cooldown:
+      default-days: 7
     groups:
       all:
         patterns: ['*']
+        update-types: [minor, patch]
     open-pull-requests-limit: 2
   # its-bot: one grouped PR
   - package-ecosystem: npm
     directory: /its/worker
     schedule:
       interval: weekly
+    # (a release a week old first: a bad or hijacked publish is usually pulled by then; the Workers hold the keys)
+    cooldown:
+      default-days: 7
     groups:
       all:
         patterns: ['*']
+        update-types: [minor, patch]
     open-pull-requests-limit: 2
   # gym-bot: one grouped PR
   - package-ecosystem: npm
     directory: /gym
     schedule:
       interval: weekly
+    # (a release a week old first: a bad or hijacked publish is usually pulled by then; the Workers hold the keys)
+    cooldown:
+      default-days: 7
     groups:
       all:
         patterns: ['*']
+        update-types: [minor, patch]
     open-pull-requests-limit: 2
   # pages.yml's wrangler: one grouped PR
   - package-ecosystem: npm
@@ -52,6 +73,7 @@ updates:
     groups:
       all:
         patterns: ['*']
+        update-types: [minor, patch]
     open-pull-requests-limit: 2
   - package-ecosystem: github-actions
     directory: /

@@ -10,9 +10,9 @@
 //   The things: NH's models (things.ts); the villagers and what has no model yet: cards (cards.ts).
 //   The lights: lights.ts (always-on emissive and halos, faded point lights); the time of day's: look.ts. Shadows on by
 //   default.
-//   The frames: the frame rate (30: store/frameRate.ts) while anything moves; while only the
+//   The frames: the frame rate (30: ui-state/frameRate.ts) while anything moves; while only the
 //   ambience does (the water, the season's fall, a fire's flicker, a sleeper's zzz, a blink) `ambient` a second (30 at
-//   most; a software renderer's few; REST_FPS at rest: REST_MS), the water's only while some
+//   most; a software renderer's few), the water's only while some
 //   is on screen; none when nothing does, none hidden or paused (a sheet over the island). The
 //   World's step runs in each frame before it draws, so the DOM moves with the picture.
 //   Its parts: island3.ts (its shapes), project.ts (world ↔ screen), cull.ts (what's in view), hold.ts (what's new made
@@ -34,8 +34,8 @@ import { drawOff } from '#lib/ui-state/testMode.ts';
 import { DPR_MOVING, endRenderer, makeRenderer, watchContext } from './stage.ts';
 import { DECAY_MS, DECAY_OUT_MS, STOP_V, rubber } from '#lib/touch.ts';
 import { releaseAll, resourcesOf } from './release.ts';
-import { FPS } from '#lib/store/frameRate.ts';
-import { critWant, pace as critters, pacer } from './pace.ts';
+import { FPS, REST_MS } from '#lib/ui-state/frameRate.ts';
+import { pace as critters, pacer } from './pace.ts';
 import type { BootWait } from './boot.ts';
 import type { LOG_ACTIVE_TAGS } from '#lib/contract/log.ts';
 import { ktx2Target } from './ktx2.ts';
@@ -58,16 +58,14 @@ const X_RAMP = 0.3;
 const CAM_Z = { min: 30, max: 1000 } as const;
 /** The cards lean back this share of the camera's pitch. */
 const LEAN = 0.42;
-/** At rest the ambience draws REST_FPS a second (the battery and the phone's heat: the water, the fall, the weather and
- *  a slow critter still move, at a calm rate; the user's call, 2026-11-07). At rest: no finger on the island for REST_MS,
- *  and the last frame wanted only the ambience (no camera move under way: a fling, a spring back, a focus; nothing
- *  moving at the full rate: a walk, a fast critter, a flourish, a jiggle); either of those draws at the full rate at
- *  once. At rest the shadow map redraws at most every REST_SHADOW_MS whatever moves (a walking villager's frames, its
- *  shadow a blob, redrew it for a crawling bug's), once more after the last change; else a slow caster's move (a bug's,
+/** At rest (no finger on the island for REST_MS, and the last frame wanted only the ambience: no camera move under way,
+ *  nothing moving at the full rate) the ambience still draws a steady 30 a second while anything moves (no lower
+ *  tier), none when nothing does. At rest the shadow map redraws at most every REST_SHADOW_MS whatever moves (a walking
+ *  villager's frames, its shadow a blob, redrew it for a crawling bug's), once more after the last change; else a slow caster's move (a bug's,
  *  a thing shown or hidden: things.ts) at most every SLOW_SHADOW_MS, while a finger or a fling moves the camera every
  *  MOVING_SHADOW_MS (a crawling bug's speck, a thing at the view's edge: 13 of a pinch's 18 redraws a second), the
  *  rest's in their frame. */
-const REST_MS = 2000, REST_FPS = 12, REST_SHADOW_MS = 250, SLOW_SHADOW_MS = 66, MOVING_SHADOW_MS = 200;
+const REST_SHADOW_MS = 250, SLOW_SHADOW_MS = 66, MOVING_SHADOW_MS = 200;
 /** A fling faster than this (px/ms) rushes (Island3['rushing']): a touch on it only stops it, as iOS's scroll. */
 const RUSH_V = 0.1;
 /** The flourishes' warm-up waits this long after the last held-back batch was drawn (ms): its programs' first uses
@@ -114,7 +112,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   sun.shadow.normalBias = 1.2;
   // the map made now, as three's pass would make it in the first shadowed frame (WebGLShadowMap: its size, nearest
   // filtering), so the first prepare compiles the casters' depth programs ahead (hold.ts shadowsAhead): with none yet,
-  // each mount's first frame linked 1-3 of them in the frame (review 11/13 r3 O2)
+  // each mount's first frame linked 1-3 of them in the frame
   if (opts.shadows) sun.shadow.map = new WebGLRenderTarget(sun.shadow.mapSize.x, sun.shadow.mapSize.y, { minFilter: NearestFilter, magFilter: NearestFilter });
   scene.add(hemi, sun, sun.target);
   let todLook = TOD.day;
@@ -226,18 +224,11 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   const clampZ = (z: number) => (z < lim.min ? lim.min - rubber(lim.min - z) : z > lim.max ? lim.max + rubber(z - lim.max) : z);
   /** A lighter pixel ratio while the camera moves (the tent's way), back once it's still; never for a tap. */
   let lightened = false;
-  /** A swap made, its first frame not yet drawn: when, the set's ms, which way (onSwap). */
-  let swapAt = 0, swapSet = 0, swapOn = false;
-  let swapHook: ((on: boolean, setMs: number, frameMs: number) => void) | null = null;
   function light(on: boolean) {
     if (on === lightened || opts.dpr <= DPR_MOVING) return;
     lightened = on;
-    const t0 = now();
     renderer.setPixelRatio(on ? DPR_MOVING : opts.dpr);
     renderer.setSize(W, H, false);
-    swapAt = t0;
-    swapSet = now() - t0;
-    swapOn = on;
   }
   /** The sideways room at a zoom (u either side of the middle): none at the default or wider; zoomed in, as far as
    *  keeps the view over the land and SEA_X of sea, growing in over X_RAMP of zoom. */
@@ -343,16 +334,18 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     from: Cam;
     to: Cam;
     done: () => void;
+    /** Only once it's there (never when the next move cuts it short). */
+    arrived?: () => void;
   }
   let focus: { back: { z: number; k: number; x: number } } | null = null, move: Move | null = null;
   /** NH's dolly: a cubic in and out. */
   const camNow = (): Cam => ({ z: camZ, k: zoomK, fk, x: fx, y: fy, pitch: fpitch, drop: fdrop });
-  function moveTo(to: Cam, ms: number): Promise<void> {
+  function moveTo(to: Cam, ms: number, arrived?: () => void): Promise<void> {
     move?.done();
     vel = 0;
     settling = false;
     return new Promise((done) => {
-      move = { t0: now(), ms: Math.max(1, ms), from: camNow(), to, done };
+      move = { t0: now(), ms: Math.max(1, ms), from: camNow(), to, done, arrived };
       activity('move', ms + 100);
     });
   }
@@ -371,6 +364,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     aim();
     if (k >= 1) {
       move = null;
+      m.arrived?.();
       m.done();
       return false;
     }
@@ -395,7 +389,8 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   function restore(ms = 600): Promise<void> {
     if (!focus) return Promise.resolve();
     const back = focus.back;
-    return moveTo({ ...camNow(), z: back.z, k: back.k, fk: 0 }, ms).then(() => {
+    // (cut short by a focus move, it never arrives: that one frames now, the focus kept for the next restore)
+    return moveTo({ ...camNow(), z: back.z, k: back.k, fk: 0 }, ms, () => {
       focus = null;
       camZ = rawZ = back.z;
       zoomK = rawK = back.k;
@@ -506,7 +501,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   });
   /** The ground has been on screen (stats `island`). */
   let island = false;
-  /** linkAhead's, keepLinks' (hold.ts) and warmFx's timers, cleared by dispose. */
+  /** warmFx's wait (hold.ts owns its own timers), cleared by dispose. */
   let fxTimer: ReturnType<typeof setTimeout> | 0 = 0;
   const cpu: number[] = [], gaps: number[] = [], stamps: number[] = [];
   /** What wanted the last frames (the e2e's and perf's: which part keeps the island drawing). */
@@ -526,7 +521,7 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
   /** A frame as soon as the display has one (a change from outside: a model in, a tap, the camera). A kick from inside
    *  a frame is that frame's own (what it changed is drawn in it): its parts' wants say whether another follows. At
    *  rest (no finger for REST_MS) with a frame already coming, it waits for that one (a critter's node, a falling
-   *  leaf's model in: ~35 kicks a second on the demo, each a frame at once, held the ambience at 30, not REST_FPS).
+   *  leaf's model in: ~35 kicks a second on the demo, each a frame at once: a wake-up each).
    *  Paused or hidden, none: the frame would draw nothing (an animation frame asked for under a sheet, ~1 a second
    *  from a model in or a critter's tick); pause(false) and the page shown again kick. */
   function kick(changed = true) {
@@ -572,8 +567,9 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       pace.kick();
     } else {
       if (groundAmb && !ambience && waterSeen()) (ambience = true), why.add('~ground');
-      const fps = resting(now()) ? Math.min(opts.ambient, REST_FPS) : opts.ambient;
-      if (ambience && fps > 0) pace.later(Math.min(fps, FPS));
+      // (what keeps the ambience going, for perf.rest's reasons: its frames are the rest's)
+      if (ambience) for (const w of why) if (w[0] === '~') counted(w.slice(1));
+      if (ambience && opts.ambient > 0) pace.later(Math.min(opts.ambient, FPS));
       // (a shadow held back, at rest or a slow caster's, with no frame coming to draw it: one of its own)
       if (shadowDue < Infinity && opts.shadows && !pace.queued()) wake(Math.max(0, shadowBy(now()) - now()));
     }
@@ -618,12 +614,10 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     framedRev = rev;
     want(cards.frame(pitch * LEAN, proj.stretch, src.feet), 'cards');
     want(effects.frame(t, camera), 'fx');
-    // (a critter's dart or move on screen, or the tarantula rearing: critters.svelte.ts, pace.ts; by kind for perf.rest;
-    // the ambient rate once untouched CRIT_CALM_MS)
-    const idle = t - lastInput;
-    want(critWant(critters.full.fish, idle), 'crit-fish');
-    want(critWant(critters.full.bug, idle), 'crit-bug');
-    want(critWant(critters.full.rear, idle), 'crit-rear');
+    // (a critter's dart or move on screen, or the tarantula rearing: critters.svelte.ts, pace.ts; by kind for perf.rest)
+    want(critters.full.fish > 0, 'crit-fish');
+    want(critters.full.bug > 0, 'crit-bug');
+    want(critters.full.rear > 0, 'crit-rear');
     want(marks.frame(t, camera, focal, W, H), 'bite');
     if (ground.update) {
       // (its water's ambience: whether it's in view is asked once nothing else wants a frame: frame())
@@ -665,10 +659,6 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     const wait = held ? 'link' : things.holding() ? 'models' : cards.pending() ? 'cards' : null;
     hold.drawn(island, wait);
     drawnHook?.(t, t1, wait, island);
-    if (swapAt && !noDraw && !compileOnly) {
-      swapHook?.(swapOn, swapSet, t1 - t);
-      swapAt = 0;
-    }
     cpu.push(t1 - t);
     if (lastFrame) gaps.push(t - lastFrame);
     lastFrame = t;
@@ -779,11 +769,12 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
     biteState: (slot) => marks.state(slot),
     fx(kind, x, z, lift, o) {
       // (an ambient one, tagged: the fall, a sleeper's zzz, an emitter's, plays at the ambient rate; a calm one, a
-      // villager's sparkles, hearts and notes, too: activity's 400 ms at 30 drew ~12 full frames for each, review 11/13
-      // r2; and one whose parts are all ambient, as a watered flower's or a star fragment's glint, every few seconds
-      // each: untagged, it held the full rate 400 ms every time, perf.rest's `active` at rest since 2026-11-20)
+      // villager's sparkles, hearts and notes, too: activity's 400 ms at 30 drew ~12 full frames for each; and one whose
+      // parts are all ambient, as a watered flower's or a star fragment's glint, every few seconds each: untagged, it
+      // held the full rate 400 ms every time). Its frame looks for no new program: a part joins the scene as its model
+      // is in, and that load says so itself (createEffects' onLoad: kick(fresh), the first flame's compile)
       if (effects.spawn(kind, x, z, lift, o)) activity('fx', 400);
-      else kick();
+      else kick(false);
     },
     renderer: () => renderer,
     progStats: hold.progStats,
@@ -817,9 +808,6 @@ export function createIsland(canvas: HTMLCanvasElement, makeGround: (renderer: W
       drawnHook = fn;
     },
     ready: (obj) => hold.ready(obj),
-    onSwap(fn) {
-      swapHook = fn;
-    },
     stats: () => {
       const l = lights.stats();
       return {

@@ -3,17 +3,17 @@
   // or the guest: 2026-11-06, the island is everyone's alike). Unlinked, noindex.
   // (routes/editor's page, in its own chunk: vite.config.ts `editor`, kept once used, never precached)
   // `?view=phone&cam=<z>` shows the 3D preview alone, as a phone's camera sees it; `&edit` with the island's もようがえ
-  // over it (layoutEdit/IslandEdit: the phone's); `&preview=0` the plan in its place (no WebGL: the e2e).
+  // over it (IslandEdit: the phone's); `&preview=0` the plan in its place (no WebGL: the e2e).
   import { onMount } from 'svelte';
   import Editor from './Editor.svelte';
   import Preview3D from './Preview3D.svelte';
-  import IslandEdit, { type EditStage } from '../layoutEdit/IslandEdit.svelte';
-  import PlanStage from '../layoutEdit/PlanStage.svelte';
+  import IslandEdit, { type EditStage } from './IslandEdit.svelte';
+  import PlanStage from './PlanStage.svelte';
   import { layout } from '#lib/store/layout.svelte.ts';
   import { week } from '#lib/store/week.svelte.ts';
   import { sendDecors } from '#lib/store/actions.ts';
-  import { LIVE_URL, liveRelay, type Live } from '#lib/sync/live.ts';
-  import { createLocalLive } from '#lib/sync/live-local.ts';
+  import type { Live } from '#lib/sync/live.ts';
+  import { roomRelay } from '../rooms/roomRelay.ts';
 
   const q = new URLSearchParams(location.search);
   const phone = q.get('view') === 'phone';
@@ -33,8 +33,8 @@
       $effect(() => {
         const who = me;
         if (!who || relay) return;
-        own = week.demo ? createLocalLive(who) : null;
-        relay = own ?? (LIVE_URL ? liveRelay() : null);
+        // (the rooms' way: the demo's own, a test relay named in the URL's hooks too, else the live app's)
+        ({ own, relay } = roomRelay(!!week.demo, who));
         layout.attach(relay, who, !!week.demo);
         own?.start();
         layout.sink = (ops) => sendDecors(ops);
@@ -58,7 +58,7 @@
 {:else if phone}
   <div class="full">
     {#if flat}<PlanStage layout={layout.current} bind:camZ bind:stage />{:else}<Preview3D layout={layout.current} mode="phone" bind:camZ bind:stage />{/if}
-    {#if editing && stage && me}<IslandEdit {stage} {relay} {me} ondone={() => (editing = false)} />{/if}
+    {#if editing && stage && me}<IslandEdit {stage} {me} ondone={() => (editing = false)} />{/if}
   </div>
 {:else if !view}
   <p class="msg">…</p>

@@ -13,11 +13,12 @@ import { livePos } from '../motion/director.svelte.ts';
 import { clamp } from '#lib/math.ts';
 import { theirs } from './critterShare.ts';
 import type { Line as MyLine } from '#lib/world/fishing.ts';
-import type { FishPhase, Relayed, Who } from '#lib/contract/live-protocol.ts';
+import type { Who } from '#lib/types.ts';
+import type { FishPhase, Relayed } from '#lib/contract/live-protocol.ts';
 import type { Fish, Line } from './critterTypes.ts';
 
 /** What the lines ask of the critters. */
-export interface Lined {
+interface Lined {
   /** My line (null: none out). */
   line(): MyLine | null;
   fish(): Fish[];

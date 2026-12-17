@@ -1,14 +1,12 @@
 // Island care (docs/design.md "Island care"): weeds to pull, flowers to water (a hybrid now and then the next day), the
 // rock by the hedge. None of it changes ベル, opens a sheet or navigates; nothing sits over a control.
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { cues } from './cues.ts';
-import { careOut, daySpots, fxSince, geo, islandUp, pageNow, piece, pointOn, watered, type W3 } from './island.ts';
+import { careOut, daySpots, fxSince, geo, islandUp, pageNow, piece, pointOn, watered, type W3, openDemo } from './island.ts';
 import { hudBells } from './hud.ts';
 
 async function open(page: Page, q: string) {
-  await page.addInitScript(() => ((window as { __cues?: string[] }).__cues = []));
-  await page.goto(`?demo${q}`);
-  await islandUp(page);
+  await openDemo(page, q, { cues: true });
   return { bells: await hudBells(page).getAttribute('aria-label'), url: page.url() };
 }
 async function unchanged(page: Page, before: { bells: string | null; url: string }) {
@@ -25,7 +23,7 @@ const nearestWeed = (page: Page) =>
 
 test('weeds sprout on open lawn, never over a control; a tap pulls one, and it stays pulled', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const before = await open(page, '&date=2026-11-04T12:00');
+    const before = await open(page, `&date=${PINNED_DATE}`);
     // the day's two or three (wherever they are: on the layout they sprout all over the long island; one under a
     // control on this screen isn't drawn till the camera has it clear, and at まえ today's are all under the trees'
     // buttons and the doors: weeds.first() was only there before the 3D camera was up, care:33's red)
@@ -79,21 +77,30 @@ test('a tap on a flower waters it (the can, a sprinkle); a watered flower can sh
   await expect.poll(() => watered(page)).toEqual([fl.id]);
   await page.reload();
   await expect.poll(() => watered(page)).toEqual([fl.id]);
+  // every banner's words as they come, from the page's start: the hybrid's line shows for 3.6 s from the 3D island's
+  // first frames, and the looks below came after it had gone on a loaded runner (the hunt's WebKit, 12-15)
+  await page.addInitScript(() => {
+    const seen: string[] = ((window as unknown as { __banners: string[] }).__banners = []);
+    new MutationObserver(() => {
+      const txt = document.querySelector('.banner')?.textContent ?? '';
+      if (txt && seen.at(-1) !== txt) seen.push(txt);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
   // 2026-11-04 is a hybrid day for a flower watered the day before (care.ts, seeded): the autumn pink cosmos grows black
-  await page.goto('?demo&date=2026-11-04T12:00');
+  await page.goto(`?demo&date=${PINNED_DATE}`);
   await islandUp(page);
   expect(await watered(page)).toEqual([]); // a new day: no glitter until watered again
   await expect.poll(async () => (await piece(page, fl.id))?.look).toMatch(/black-cosmos/);
   expect((await piece(page, other))?.look).toMatch(/pink-cosmos/);
   // a new hybrid is a find: a sparkle on it and a line, once on this phone
-  await expect(page.locator('.banner')).toContainText('くろい コスモスが さいた！');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __banners: string[] }).__banners.join('\n'))).toContain('くろい コスモスが さいた！');
   expect(await page.evaluate(() => localStorage.getItem('scene-hybrid'))).toBe(JSON.stringify(`2026-11-04|${fl.id}|black-cosmos`));
   await page.reload(); // it stays for the day (greeted once: sceneDay.test)
   await expect.poll(async () => (await piece(page, fl.id))?.look).toMatch(/black-cosmos/);
 });
 
 test('the rock by the hedge: a tap clonks it (now and then a sparkle or a bug)', async ({ page }) => {
-  const before = await open(page, '&date=2026-11-04T12:00');
+  const before = await open(page, `&date=${PINNED_DATE}`);
   const [x, y] = (await careOut(page, 'rock'))[0].foot;
   const t0 = await pageNow(page);
   await page.mouse.click(x, y - 8);

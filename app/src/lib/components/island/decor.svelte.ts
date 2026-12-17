@@ -16,13 +16,13 @@ import { livePos } from '../motion/director.svelte.ts';
 import { playSpotOf, yawTo } from './sitting.ts';
 import { startPlay } from './islandPlay.ts';
 import { archTiles, walkable } from '#lib/layout/nav.ts';
-import { echo3d } from './echo3d.ts';
+import { echo3d } from './to3d.svelte.ts';
 import { site } from './site.svelte.ts';
 import { layout } from '#lib/store/layout.svelte.ts';
 import { objMid } from '#lib/layout/model.ts';
 import { isOutdoor } from '#lib/layout/outdoor.ts';
 import { castMe } from '#lib/ui-state/cast.ts';
-import { fx3d } from '#lib/world/fx3d.ts';
+import { fx3d } from './to3d.svelte.ts';
 import { tap, type Tap3 } from '../world3d/things3.ts';
 import { familyOf, gadgetOf, insideOf, isGadget, isInstrument, playFrom, PLAY_MS, type Instrument } from '../tent/toggles.ts';
 
@@ -63,11 +63,15 @@ export function useDecor(w: World, o: { sit: (id: string) => boolean; say?: (tex
   $effect(() => {
     if (!topSpot && [...(site.layout?.objects.values() ?? [])].some((o) => o.on)) void import('#lib/layout/tops.ts').then((m) => (topSpot = m.topSpot));
   });
-  // (an arch over water on its posts' banks: layout/height.ts standLift, the ground's field, loaded with an arch)
+  // (an arch over water on its posts' banks: layout/height.ts standLift, the ground's field, loaded with an arch; only
+  // once the launch's fields are primed (the worker's or IndexedDB's, the job the 3D island's mount waits on): read
+  // before, they were built here on the main thread, ~300 ms before the island's mount on every launch of an island
+  // with a gate or a torii (the phones' perf.boot `fields: main`, 12-08..11))
   let standLift = $state<typeof import('#lib/layout/height.ts').standLift | null>(null);
   $effect(() => {
     const l = site.layout;
-    if (!standLift && l && [...l.objects.values()].some((o) => isOutdoor(o.k) && archTiles(l, o))) void import('#lib/layout/height.ts').then((m) => (standLift = m.standLift));
+    if (!standLift && l && [...l.objects.values()].some((o) => isOutdoor(o.k) && archTiles(l, o)))
+      void Promise.all([import('#lib/layout/height.ts'), import('#lib/layout/fieldsPrime.ts').then((m) => m.primeFields(l))]).then(([m]) => (standLift = m.standLift));
   });
   const items = $derived.by((): readonly Placed[] => {
     const l = site.layout;

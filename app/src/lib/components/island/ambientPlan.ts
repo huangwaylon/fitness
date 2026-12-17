@@ -8,6 +8,8 @@
 // one that saw none of it too, has it. Pure: the walk graph comes in as `route`.
 import { DECIDE_MS, SLOT_MS, slotAt, villagerBeats, type AmbientWorld, type Poi, type VillagerBeat, type VillagerState } from './ambient.ts';
 import { SPEED } from '#lib/world/speed.ts';
+import { along } from '#lib/world/walk.ts';
+import { pathLength } from '#lib/math.ts';
 import type { PersonId, Who as Islander } from '#lib/types.ts';
 import type { Pt } from '#lib/world/world.ts';
 
@@ -45,24 +47,6 @@ export function trackAt(tr: Track, t: number): { leg: number; walking: boolean; 
   return { leg: tr.legs.length, walking: false, at: first.from, rest: [], left: 0 };
 }
 
-/** Along a walk (as the director's: segments share the time by length). */
-function along(from: Pt, pts: readonly Pt[], ms: number, t: number): { at: Pt; rest: Pt[]; left: number } {
-  const end = pts.length ? pts[pts.length - 1] : from;
-  const lens = pts.map((p, i) => Math.hypot(p[0] - (i ? pts[i - 1] : from)[0], p[1] - (i ? pts[i - 1] : from)[1]));
-  const len = lens.reduce((s, l) => s + l, 0);
-  if (!pts.length || ms <= 0 || t >= ms || len < 1) return { at: end, rest: [], left: 0 };
-  let d = (Math.max(0, t) / ms) * len, prev = from;
-  for (let i = 0; i < pts.length; i++) {
-    if (d <= lens[i]) {
-      const k = lens[i] ? d / lens[i] : 1;
-      return { at: [prev[0] + (pts[i][0] - prev[0]) * k, prev[1] + (pts[i][1] - prev[1]) * k], rest: pts.slice(i), left: ms - Math.max(0, t) };
-    }
-    d -= lens[i];
-    prev = pts[i];
-  }
-  return { at: end, rest: [], left: 0 };
-}
-
 export interface PlanVillager {
   home: Pt;
   /** Where it stands when it isn't out: its person's last walk's end (the relay's, the same on every phone); for one
@@ -93,8 +77,7 @@ export interface PlanInput {
 /** An outing is back at its rest this long before its villager's wake runs out (ms). */
 const END_MARGIN = 1_000;
 const r2 = (p: Pt): Pt => [Math.round(p[0]), Math.round(p[1])];
-const len = (from: Pt, pts: readonly Pt[]) => pts.reduce((s, p, i) => s + Math.hypot(p[0] - (i ? pts[i - 1] : from)[0], p[1] - (i ? pts[i - 1] : from)[1]), 0);
-const walkMs = (from: Pt, pts: readonly Pt[]) => Math.round((len(from, pts) / SPEED.wander) * 1000);
+const walkMs = (from: Pt, pts: readonly Pt[]) => Math.round((pathLength(from, pts) / SPEED.wander) * 1000);
 
 /** Nobody's phone moves it: its person is away, so it's this phone's schedule (and every other's). */
 export const undriven = (v: PlanVillager | undefined): boolean => !!v && !v.present && !v.inside;

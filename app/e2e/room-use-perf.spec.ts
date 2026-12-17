@@ -1,11 +1,11 @@
 // Uses at once in a full room (docs/ops/perf.md "Uses"): 60 typical pieces in the 8 × 8 with the treadmill, the bike and a
 // yoga mat among them, my villager running and two others (the partner's, the guest's: as heard from their phones) on the
-// bike and the mat, nobody touching: frames a second (a use's loop draws at the idle rate, 12, not the full 30), a frame's
+// bike and the mat, nobody touching: frames a second (a use's loop draws the frame rate, 30, as the island at rest), a frame's
 // own cost (CPU), a frame drawn and read back (GPU-synced), draw calls; against the same room at rest. On demand
 // (USE_PERF=1; the numbers go to the console and USE_PERF_OUT).
 //   USE_PERF=1 USE_PERF_OUT=/tmp/interact-b/perf.json npx playwright test room-use-perf --project=webkit --workers=1
 import { writeFileSync } from 'node:fs';
-import { expect, test, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { roomUp, tentStill } from './rooms.ts';
 import base from '../src/lib/components/tent/items.json' with { type: 'json' };
 import more from '../src/lib/components/tent/more.json' with { type: 'json' };
@@ -49,10 +49,10 @@ async function sample(page: Page, ms: number) {
 /** Three uses at once in the full room: my villager taps the first piece, the partner and the guest are put on the other
  *  two (as heard from their phones); their states are `want`. */
 async function threeUses(page: Page, browserName: string, label: string, USED: string[], want: string) {
-  await page.goto('tent?demo&checks=0&preview=0&date=2026-11-04T12:00');
+  await page.goto(`tent?demo&checks=0&preview=0&date=${PINNED_DATE}`);
   await roomUp(page, 'tent');
   await page.evaluate(() => localStorage.removeItem('island-demo.tent'));
-  await page.goto('tent?demo&checks=0&preview=0&date=2026-11-04T12:00');
+  await page.goto(`tent?demo&checks=0&preview=0&date=${PINNED_DATE}`);
   await roomUp(page, 'tent');
   expect(await te<number>(page, `window.__tent.fill(${JSON.stringify(MIX(USED, label.includes("stood")))})`)).toBeGreaterThan(35);
   await page.waitForFunction(() => (window as unknown as { __tent: T }).__tent.loading() === 0, null, { timeout: 60_000 });
@@ -80,11 +80,11 @@ async function threeUses(page: Page, browserName: string, label: string, USED: s
   const states = await te<string>(page, "['A', 'B', 'G'].map((w) => window.__tent.v3(w)?.state).join('/')");
   rows.push({ browser: browserName, case: label, ...used, drawMs: Math.round(drawUsed * 100) / 100, states });
   expect(states).toBe(want);
-  // the loops alone: the idle rate, not the full one
-  expect(used.fps).toBeGreaterThan(8);
-  expect(used.fps).toBeLessThan(16);
+  // the loops alone: the frame rate, as the island's at rest (never over it)
+  expect(used.fps).toBeGreaterThan(20);
+  expect(used.fps).toBeLessThan(33);
 }
 
-test('three uses at once in a full room: the idle rate, the frame\'s cost', ({ page, browserName }) => threeUses(page, browserName, '3 uses', ['f290', 'f287', 'f13683'], 'run/pedal/yoga'));
+test('three uses at once in a full room: the frame rate, the frame\'s cost', ({ page, browserName }) => threeUses(page, browserName, '3 uses', ['f290', 'f287', 'f13683'], 'run/pedal/yoga'));
 // the uses stood at (poses-stand.ts): the stove's steam, the props in hand (the pot, the book) (standFx.ts)
-test('three uses stood at in a full room: still the idle rate', ({ page, browserName }) => threeUses(page, browserName, '3 stood at', ['f292', 'f1558', 'f1128'], 'cook/read/type'));
+test('three uses stood at in a full room: still the frame rate', ({ page, browserName }) => threeUses(page, browserName, '3 stood at', ['f292', 'f1558', 'f1128'], 'cook/read/type'));

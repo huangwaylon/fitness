@@ -76,7 +76,7 @@ export function endsAt(ends: readonly ZoomEnds[], k: number): { min: number; max
   return { min: a.min + (b.min - a.min) * t, max: a.max + (b.max - a.max) * t };
 }
 /** What each end shows (world points: x, z, the height above the ground there), and the screen (px). */
-export interface EndMarks {
+interface EndMarks {
   midX: number;
   /** The land's front edge (its ground SHORE_AT down the screen). */
   shore: number;

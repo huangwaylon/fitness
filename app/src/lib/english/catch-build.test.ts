@@ -4,7 +4,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { captionWords, catchLinesOf, chunksOf, distractorsOf, locate, MAX_SPAN, MAX_TILES, plainLine, quoteOf, wordsIn } from './catch-build.ts';
+import { captionWords } from './json3.ts';
+import { catchLinesOf, chunksOf, distractorsOf, locate, MAX_SPAN, MAX_TILES, plainLine, quoteOf, wordsIn } from './catch-build.ts';
 import { CLIPS } from './clips/index.ts';
 import type { Clip, Question } from './types.ts';
 

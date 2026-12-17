@@ -7,11 +7,8 @@ import { cue } from '#lib/sound/cues.ts';
 import type { SceneSfx } from '#lib/sound/ids.ts';
 import { SPRING, inOval, pondAt, surfaceAt } from '#lib/world/world.ts';
 
+/** What the ground under a tap is (the bushes and the flowers answer through their 3D tap areas). */
 export type SceneHit =
-  /** A hedge bush or another bush (its node's data-bush id), found from the tapped element. */
-  | { kind: 'bush'; id: string }
-  /** A wild flower (its world.ts FLOWERS id: flowers.svelte.ts' tap area). */
-  | { kind: 'flower'; id: string }
   | { kind: 'grass' }
   | { kind: 'sand' }
   | { kind: 'sea' }
@@ -44,6 +41,3 @@ export const petalOf = (id: FlowerId): string => PETAL[id.slice(0, id.indexOf('-
 export function sceneSfx(kind: SceneSfx, at?: readonly [number, number]): void {
   cue(`scene-${kind}`, at ? { at } : undefined);
 }
-
-// (shownNow: placement.ts's, here too for the scenery's callers)
-export { shownNow } from './placement.ts';

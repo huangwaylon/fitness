@@ -6,7 +6,7 @@ import { ITEMS } from './items.ts';
 import { GADGETS, INSTRUMENTS, SWITCHED, codesOf, type Family } from './toggles.ts';
 import { MUSIC_PLAYERS } from './stereo.ts';
 import { ACT_PIECES, STAND_PIECES } from '../world3d/heldProps.ts';
-import seats3d from '../villager3d/seats3d.json' with { type: 'json' };
+import seats3d from './seats-own.json' with { type: 'json' };
 import seatsMore from './seats-more.json' with { type: 'json' };
 
 describe('INTERACTIVE', () => {

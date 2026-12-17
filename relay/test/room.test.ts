@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CLOSE, HB_PING, HB_PONG, dayStart, parseServer, tokyoDayNum, type ServerMsg, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
+import { CLOSE, HB_PING, HB_PONG, MAX_BYTES, SERVER_BYTES, dayStart, parseServer, tokyoDayNum, type ServerMsg, type Wx } from '../../app/src/lib/contract/live-protocol.ts';
 import { WORLD_X, WORLD_Z } from '../../app/src/lib/contract/layout.ts';
 /** The 20 × 156 grid's last land row, its last column's middle (app/src/lib/layout/grid.ts tileMid(19, 154): the grid's
  *  last row is its ring of sea) and its last chunk row. */
 const LAST_LAND: [number, number] = [495, 4545];
 const LAST_CHUNK_ROW = 19;
-import { HELLO_MS, MAX_PENDING, RING_MAX, RoomCore, SILENT_MS, type Held, type Meta, type RoomIO } from '../src/room.ts';
+import { HELLO_MS, RING_MAX, RoomCore, SILENT_MS, type Held, type Meta, type RoomIO } from '../src/room.ts';
 
 const KEY_A = 'a1'.repeat(16);
 const KEY_B = 'b2'.repeat(16);
@@ -15,10 +15,13 @@ class FakeSock {
   /** What it heard, a `replay`'s changes each in its place (`raw`: as sent). */
   sent: ServerMsg[] = [];
   raw: ServerMsg[] = [];
+  /** Each message's text as it went. */
+  texts: string[] = [];
   closed: { code?: number; reason?: string } | null = null;
   meta: Meta | null = null;
   send(d: string) {
     if (this.closed) throw new Error('closed');
+    this.texts.push(d);
     const m = JSON.parse(d) as ServerMsg;
     this.raw.push(m);
     if (m.kind === 'replay') this.sent.push(...(m.es as ServerMsg[]));
@@ -33,6 +36,9 @@ class FakeSock {
 }
 
 let now = 1_000_000;
+/** A decor op's own time (the sender's ms, as the record's parsers take it: contract/ops.ts isMs), apart from the room's
+ *  test clock. */
+const OP_AT = 1.79e12;
 let socks: FakeSock[];
 let saved: unknown[];
 let held: Held = {};
@@ -251,7 +257,7 @@ describe('the island room', () => {
     expect(ring).toHaveLength(RING_MAX);
     expect(ring[0].id).toBe('w10');
     // a hibernation wake rebuilds the room from storage
-    room = new RoomCore(io(), saved.at(-1) as never);
+    room = new RoomCore(io(), { ring: saved.at(-1) as never });
     const b = join(KEY_B, 0);
     expect(b.sent.filter((m) => m.kind === 'world')).toHaveLength(RING_MAX);
     // Tokyo midnight: a new day's world starts empty (1970-01-01 15:00 UTC)
@@ -275,6 +281,7 @@ describe('the island room', () => {
   });
 
   it('one device, one socket: a hello with `dev` replaces only that device, and the person\'s devices hear each other\'s decor ops', () => {
+    now = OP_AT; // (a decor op's at is a real time: the room checks it against its own clock)
     const hi = (key: string, dev?: string) => {
       const s = join();
       room.message(s, JSON.stringify({ v: 3, kind: 'hello', key, ...(dev ? { dev } : {}) }));
@@ -291,7 +298,7 @@ describe('the island room', () => {
     expect(phone.sent.at(-1)).toMatchObject({ kind: 'presence', who: 'A', on: true });
     expect(b.sent).toEqual([{ v: 3, kind: 'presence', who: 'A', on: true, t: now, re: true }]);
     // the Mac's editor op reaches the phone (and the partner); a presence-only intent stays off my own devices
-    say(mac, { kind: 'decor', sc: 'o', id: 'o1', at: now, k: 'bench', x: 3, z: 4, f: 0 });
+    say(mac, { kind: 'decor', sc: 'o', id: 'o1', at: OP_AT, k: 'bench', x: 3, z: 4, f: 0 });
     expect(phone.sent.at(-1)).toMatchObject({ kind: 'decor', who: 'A', id: 'o1' });
     expect(b.sent.at(-1)).toMatchObject({ kind: 'decor', who: 'A', id: 'o1' });
     phone.sent = [];
@@ -369,7 +376,7 @@ describe('the island room', () => {
     expect(a2.sent[0]).toMatchObject({ kind: 'welcome', here: [], gone: { A: left + 60_000, B: left } });
     expect(gone.at(-1)).toEqual({ B: left });
     // the Durable Object woke again: the same
-    room = new RoomCore(io(), [], null, {}, gone.at(-1) as never);
+    room = new RoomCore(io(), { gone: gone.at(-1) as never });
     socks = [];
     const b2 = join(KEY_B);
     expect(b2.sent[0]).toMatchObject({ kind: 'welcome', gone: { B: left } });
@@ -465,7 +472,7 @@ describe('the island room', () => {
     // one write a notify, both marks in it
     expect(marks).toEqual([[{ at: '2026-11-01T01:02:03.456Z', rev: 'e1' }, null], [{ at: '2026-11-01T01:02:03.456Z', rev: 'e1' }, { at: '2026-11-01T01:00:00.000Z', rev: 'e1' }]]);
     expect(join(KEY_B).sent[0]).toEqual({ v: 3, kind: 'welcome', me: 'B', peer: true, t: now, rec: { at: '2026-11-01T01:02:03.456Z', rev: 'e1' }, here: ['A'], hb: true });
-    room = new RoomCore(io(), [], { at: '2026-11-01T01:02:03.456Z', rev: 'e1' });
+    room = new RoomCore(io(), { rec: { at: '2026-11-01T01:02:03.456Z', rev: 'e1' } });
     socks = [];
     expect(join(KEY_A).sent[0]).toMatchObject({ kind: 'welcome', rec: { at: '2026-11-01T01:02:03.456Z', rev: 'e1' } });
   });
@@ -476,7 +483,6 @@ describe('the island room', () => {
     room.open(t, 'A');
     for (let i = 0; i < 8; i++) {
       now += 10;
-      room.makeRoom();
       join();
     }
     expect(t.closed).toBeNull();
@@ -495,34 +501,6 @@ describe('the island room', () => {
     now += HELLO_MS;
     room.sweep();
     expect(late.closed?.code).toBe(CLOSE.timeout);
-  });
-
-  it('silent sockets never lock the phones out: at most 4 wait for their hello, the oldest let go for a new one', () => {
-    // 2026-11-05 review: 8 sockets that never said hello filled the room (MAX 8 counted them) and both phones got 503
-    const enter = (key?: string) => {
-      room.makeRoom();
-      return join(key);
-    };
-    const silent: FakeSock[] = [];
-    for (let i = 0; i < 8; i++) {
-      now += 10;
-      silent.push(enter());
-    }
-    expect(silent.filter((s) => !s.closed)).toHaveLength(MAX_PENDING);
-    expect(silent.slice(0, 4).every((s) => s.closed?.code === CLOSE.timeout)).toBe(true);
-    // a hello on a socket already let go (it was closing) is no welcome
-    silent[0].closed = null;
-    say(silent[0], { kind: 'hello', key: KEY_A });
-    expect(silent[0].sent).toEqual([]);
-    silent[0].closed = { code: CLOSE.timeout };
-    const a = enter(KEY_A), b = enter(KEY_B), g = enter(KEY_C);
-    expect(a.sent[0]).toMatchObject({ kind: 'welcome', me: 'A' });
-    expect(b.sent[0]).toMatchObject({ kind: 'welcome', me: 'B', peer: true });
-    expect(g.sent[0]).toMatchObject({ kind: 'welcome', me: 'G' });
-    // more silent ones push out only silent ones, never a welcomed socket
-    for (let i = 0; i < 6; i++) enter();
-    expect([a, b, g].every((s) => s.closed === null)).toBe(true);
-    expect(socks.filter((s) => !s.closed && !s.meta?.who)).toHaveLength(MAX_PENDING);
   });
 
   it('a phrase (`say`) goes live to the partner, cleaned, at most one a second, and is never kept', () => {
@@ -555,6 +533,24 @@ describe('the island room', () => {
     expect(join(KEY_B, 0).kinds()).not.toContain('say');
   });
 
+  it('a snowball (`snow`) goes live to the others, one a person each 700 ms, never at oneself, and is never kept', () => {
+    const a = join(KEY_A);
+    const b = join(KEY_B);
+    b.sent = [];
+    say(a, { kind: 'snow', to: 'B', s: 1000, extra: 1 });
+    expect(b.sent).toEqual([{ v: 3, kind: 'snow', to: 'B', s: 1000, who: 'A', t: expect.any(Number) }]);
+    now += 300;
+    say(a, { kind: 'snow', to: 'vis', s: 1300 }); // too soon
+    now += 500;
+    say(a, { kind: 'snow', to: 'A', s: 1800 }); // at myself
+    say(a, { kind: 'snow', to: 'kk', s: 1800 }); // nobody: refused
+    say(a, { kind: 'snow', to: 'vis', s: 1800 });
+    expect(b.sent.map((m) => (m as { to: string }).to)).toEqual(['B', 'vis']);
+    expect(saved).toEqual([]);
+    expect(a.closed).toBeNull();
+    expect(join(KEY_B, 0).kinds()).not.toContain('snow');
+  });
+
   it('relays walks only to points within the world plan', () => {
     const a = join(KEY_A);
     const b = join(KEY_B);
@@ -573,12 +569,13 @@ describe('the island room', () => {
   });
 
   it('relays the layout\'s ops and drags at the grid\'s far end (its last row and chunk)', () => {
+    now = OP_AT; // (a decor op's at is a real time: the room checks it against its own clock)
     const a = join(KEY_A);
     const b = join(KEY_B);
     b.sent = [];
     const [x, z] = LAST_LAND;
-    say(a, { kind: 'decor', sc: 'o', id: 'o1', at: now, k: 'bench', x: 19, z: 155, f: 0 });
-    say(a, { kind: 'decor', sc: 'c', id: `c2x${LAST_CHUNK_ROW}`, at: now, g: '4'.repeat(64) });
+    say(a, { kind: 'decor', sc: 'o', id: 'o1', at: OP_AT, k: 'bench', x: 19, z: 155, f: 0 });
+    say(a, { kind: 'decor', sc: 'c', id: `c2x${LAST_CHUNK_ROW}`, at: OP_AT, g: '4'.repeat(64) });
     say(a, { kind: 'drag', sc: 'o', id: 'o1', x, z, f: 0 });
     expect(b.sent.map((m) => m.kind)).toEqual(['decor', 'decor', 'drag']);
     expect(b.sent[1]).toMatchObject({ sc: 'c', id: 'c2x19' });
@@ -709,6 +706,12 @@ describe('the shared world (docs/backend.md#shared-world)', () => {
     expect(b.sent.map((m) => m.kind)).toEqual(['pick']);
     say(b, { kind: 'pick', id: 'fr:B:gold', what: 'fruit:gold', at: [150, 40] });
     expect(a.sent.at(-1)).toMatchObject({ kind: 'pick', id: 'fr:B:gold', who: 'B' });
+    // a snowboy's large snowflake (contract/snow.ts): the person's own claim alone
+    a.sent = [];
+    say(b, { kind: 'pick', id: 'sf:A:t', what: 'large-snowflake', at: [150, 40] });
+    expect(a.sent).toEqual([]);
+    say(b, { kind: 'pick', id: 'sf:B:t', what: 'large-snowflake', at: [150, 40] });
+    expect(a.sent.at(-1)).toMatchObject({ kind: 'pick', id: 'sf:B:t', who: 'B' });
   });
 
   it('keeps the world while the partner is away, and replays it to a phone that opens later', () => {
@@ -898,7 +901,7 @@ describe('the shared world (docs/backend.md#shared-world)', () => {
     say(b, { kind: 'shake', tree: 'oak-k1', drop: 'nest' }); // the hour is up
     expect(a.sent.filter((m) => m.kind === 'shake').map((m) => (m as { tree: string }).tree)).toEqual(['cedar-k1', 'oak-k1']);
     // the rule survives a restart
-    room = new RoomCore(io(), saved.at(-1) as never);
+    room = new RoomCore(io(), { ring: saved.at(-1) as never });
     const a2 = join(KEY_A);
     const b2 = join(KEY_B);
     a2.sent = [];
@@ -927,13 +930,39 @@ describe('the shared world (docs/backend.md#shared-world)', () => {
     expect(walks.map((m) => [m.who, m.to]).sort()).toEqual([['A', [120, 520]], ['B', [300, 700]]]);
     expect(walks.every((m) => m.t >= now)).toBe(true);
     // days later, after a restart, still there (and a walk of today's replaces it as ever)
-    room = new RoomCore(io(), saved.at(-1) as never);
+    room = new RoomCore(io(), { ring: saved.at(-1) as never });
     now += 3 * 86_400_000;
     const a2 = join(KEY_A, now - 1);
     expect(a2.sent.filter((m) => m.kind === 'walk' && (m as { who: string }).who === 'B').map((m) => (m as { to: unknown }).to)).toEqual([[300, 700]]);
     say(a2, { kind: 'walk', to: [140, 540] });
     const b3 = join(KEY_B, now - 1);
     expect(b3.sent.filter((m) => m.kind === 'walk' && (m as { who: string }).who === 'A').map((m) => (m as { to: unknown }).to)).toEqual([[140, 540]]);
+  });
+
+  it('a snowball\'s roll: relayed, acked, the last of each ball kept for the day (anyone\'s), gone with the day', () => {
+    const a = join(KEY_A);
+    const b = join(KEY_B);
+    const g = join(KEY_C);
+    say(a, { kind: 'roll', id: 'sb1', at: [100, 500], s: 20, end: 'ok', c: 1 });
+    expect(b.sent.at(-1)).toMatchObject({ kind: 'roll', id: 'sb1', at: [100, 500], s: 20, end: 'ok', who: 'A' });
+    expect(a.sent.at(-1)).toMatchObject({ kind: 'ack', c: 1, ok: true });
+    now += 100;
+    say(g, { kind: 'roll', id: 'sb2', at: [200, 600], s: 0, end: 'broke', c: 1 });
+    now += 100;
+    say(b, { kind: 'roll', id: 'sb1', at: [140, 520], s: 35, end: 'stop', c: 1 });
+    // a resend of a kept one is acked again, not relayed twice
+    const heard = b.sent.length;
+    say(g, { kind: 'roll', id: 'sb2', at: [200, 600], s: 0, end: 'broke', c: 1 });
+    expect(g.sent.at(-1)).toMatchObject({ kind: 'ack', c: 1, ok: true });
+    expect(b.sent.length).toBe(heard);
+    const rolls = (saved.at(-1) as { kind: string; id?: string; who: string }[]).filter((e) => e.kind === 'roll');
+    expect(rolls.map((e) => [e.id, e.who])).toEqual([['sb2', 'G'], ['sb1', 'B']]);
+    const a2 = join(KEY_A, 0);
+    expect(a2.sent.filter((m) => m.kind === 'roll').map((m) => (m as { id: string; at: unknown }).at)).toEqual([[200, 600], [140, 520]]);
+    // a new Tokyo day starts with no balls rolled (the walks carried in, never a roll)
+    now = Date.UTC(2026, 10, 1, 15);
+    const b2 = join(KEY_B, now - 1);
+    expect(b2.kinds().filter((k) => k === 'roll')).toEqual([]);
   });
 
   it('a walk outlasts a busy day: past RING_MAX the oldest other change goes, never a walk', () => {
@@ -966,7 +995,7 @@ describe('the shared world (docs/backend.md#shared-world)', () => {
     }
     // the hibernation wake: the ring as saved, and the day's claims and nests
     socks = [];
-    room = new RoomCore({ ...io(), saveDay: (d) => void (day = structuredClone(d)) }, saved.at(-1) as never, null, {}, {}, null, day as never);
+    room = new RoomCore({ ...io(), saveDay: (d) => void (day = structuredClone(d)) }, { ring: saved.at(-1) as never, day: day as never });
     const b = join(KEY_B, 0);
     b.sent = [];
     say(b, { kind: 'pick', id: 's4560', what: 'shell:conch', at: [150, 40], c: 9 });
@@ -1078,10 +1107,10 @@ describe('high-fives (the relay only, never the record)', () => {
     const a = join(KEY_A, 0);
     say(a, { kind: 'highfive', at: now });
     expect(held['A>B']?.at).toBe(now);
-    room = new RoomCore(io(), [], null, held); // the Durable Object woke again
+    room = new RoomCore(io(), { held }); // the Durable Object woke again
     expect(fives(join(KEY_B, 0))).toHaveLength(1);
     socks = [];
-    room = new RoomCore(io(), [], null, held);
+    room = new RoomCore(io(), { held });
     now += 24 * 3600_000 + 1;
     expect(fives(join(KEY_B, 0))).toEqual([]);
     expect(held).toEqual({});
@@ -1113,7 +1142,7 @@ describe('high-fives (the relay only, never the record)', () => {
     const t = now;
     // the room wakes from hibernation: a new object with what it saved
     now += 2000;
-    room = new RoomCore(io(), [], null, {}, {}, null, null, null, kept as never);
+    room = new RoomCore(io(), { acked: kept as never });
     socks = [];
     const b2 = join(KEY_B, 0), a2 = join(KEY_A, 0);
     say(a2, { kind: 'highfive', at: t - 20, c: 7 });
@@ -1136,7 +1165,7 @@ describe('the real weather (wx)', () => {
 
   it('goes after the welcome, then to every phone when it changes', () => {
     now = at + 5 * 60_000;
-    room = new RoomCore(io(), [], null, {}, {}, wx);
+    room = new RoomCore(io(), { wx });
     const a = join(KEY_A);
     expect(a.kinds().slice(0, 2)).toEqual(['welcome', 'wx']);
     expect(a.sent[1]).toEqual({ v: 3, kind: 'wx', ...wx, t: now });
@@ -1165,11 +1194,11 @@ describe('the real weather (wx)', () => {
   });
 
   it('a timeline that no longer covers the hour, or 36 hours old, is never sent', () => {
-    room = new RoomCore(io(), [], null, {}, {}, wx);
+    room = new RoomCore(io(), { wx });
     now = at + 6 * H; // past its six hours
     expect(join(KEY_A).kinds()).toEqual(['welcome']);
     expect(room.setWx(wx, true)).toBe(0);
-    room = new RoomCore(io(), [], null, {}, {}, { ...wx, s: 'c'.repeat(36), at: at - 37 * H, h0: at / H - 37 });
+    room = new RoomCore(io(), { wx: { ...wx, s: 'c'.repeat(36), at: at - 37 * H, h0: at / H - 37 } });
     now = at;
     expect(join(KEY_B).kinds()).toEqual(['welcome']);
   });
@@ -1178,7 +1207,7 @@ describe('the real weather (wx)', () => {
 describe('the music stages (docs/sound-sync.md)', () => {
   const tunes = (s: FakeSock) => s.sent.filter((m) => m.kind === 'music');
   let kept: Record<string, Record<string, unknown>>;
-  const mk = () => new RoomCore({ ...io(), saveMusic: (m) => void (kept = structuredClone(m) as never) }, [], null, {}, {}, null, null, null, [], kept as never);
+  const mk = () => new RoomCore({ ...io(), saveMusic: (m) => void (kept = structuredClone(m) as never) }, { music: kept as never });
   beforeEach(() => {
     now = Date.UTC(2026, 10, 6, 3);
     kept = {};
@@ -1343,7 +1372,7 @@ describe('英語すごろく’s games, kept apart from the day’s ring', () =>
     }
     // folded every 32 moves: one row for the first 224, the last 26 their own
     expect(rows.size).toBe(1 + 26);
-    room = new RoomCore(sgIo(), saved.at(-1) as never, null, {}, {}, null, null, null, [], {}, [...rows.values()].reverse() as never);
+    room = new RoomCore(sgIo(), { ring: saved.at(-1) as never, sg: [...rows.values()].reverse() as never });
     const b = join(KEY_B, 0);
     expect(b.sent.filter((m) => m.kind === 'sg')).toHaveLength(250);
     expect(b.sent.filter((m) => m.kind === 'world')).toHaveLength(RING_MAX);
@@ -1392,7 +1421,7 @@ describe('英語すごろく’s games, kept apart from the day’s ring', () =>
     say(b, { kind: 'sg', g: G, i: 41, a: 'end', c: 1 });
     expect([...rows.keys()]).toEqual([`sg:${G}`]);
     // a wake (the rows in no order): the game as it was
-    room = new RoomCore(sgIo(), [], null, {}, {}, null, null, null, [], {}, [...rows.values()] as never);
+    room = new RoomCore(sgIo(), { sg: [...rows.values()] as never });
     const b2 = join(KEY_B, 0);
     expect(moves(b2)).toHaveLength(42);
     expect(moves(b2).at(-1)).toBe('41endB');
@@ -1410,7 +1439,7 @@ describe('英語すごろく’s games, kept apart from the day’s ring', () =>
     const a = join(KEY_A);
     say(a, { ...start, c: 1 });
     for (let i = 1; i < 40; i++) (now += 100), say(a, { kind: 'sg', g: G, i, a: 'roll', c: 1 + i });
-    room = new RoomCore(sgIo(), [], null, {}, {}, null, null, null, [], {}, [...rows.values()].reverse() as never);
+    room = new RoomCore(sgIo(), { sg: [...rows.values()].reverse() as never });
     const a2 = join(KEY_A, 0);
     for (let i = 40; i < 64; i++) (now += 100), say(a2, { kind: 'sg', g: G, i, a: 'roll', c: 100 + i });
     expect([...rows.keys()]).toEqual([`sg:${G}`]);
@@ -1517,18 +1546,39 @@ describe('rejoins (2026-11-22: a page back while the room held its old socket ne
     expect(x.meta?.pv).toBeUndefined();
   });
 
-  it('the presence kept outlives a hibernation (savePres) and its person\'s last socket does not', () => {
-    let pres: unknown = {};
-    room = new RoomCore({ ...io(), savePres: (p) => void (pres = structuredClone(p)) });
+  it('the presence kept outlives a hibernation (on its socket) and its socket does not: never a storage row', () => {
     const b = join(KEY_B);
     join(KEY_A);
+    const before = saved.length;
     say(b, seated);
-    expect(pres).toMatchObject({ B: { tent: { kind: 'tent', seat: 'dmh1sofa01', who: 'B' } } });
-    room = new RoomCore(io(), [], null, {}, {}, null, null, null, [], {}, undefined, pres as never);
+    expect(saved.length).toBe(before);
+    expect(b.meta?.te).toMatchObject({ kind: 'tent', seat: 'dmh1sofa01', who: 'B' });
+    // a hibernation: the attachments kept, the room made again
+    room = new RoomCore(io());
     expect(join(KEY_C).sent.filter((m) => m.kind === 'tent')).toMatchObject([{ who: 'B', seat: 'dmh1sofa01' }]);
-    room = new RoomCore({ ...io(), savePres: (p) => void (pres = structuredClone(p)) }, [], null, {}, {}, null, null, null, [], {}, undefined, pres as never);
     bye(b);
-    expect(pres).toEqual({});
+    expect(join(KEY_C).sent.filter((m) => m.kind === 'tent')).toEqual([]);
+  });
+
+  it('one device\'s presence goes with it while the person\'s other device stays (R-03): the Mac open, the phone gone from inside and its line out', () => {
+    const mac = join();
+    room.message(mac, JSON.stringify({ v: 3, kind: 'hello', key: KEY_A, dev: 'mac1' }));
+    const phone = join();
+    room.message(phone, JSON.stringify({ v: 3, kind: 'hello', key: KEY_A, dev: 'phone1' }));
+    say(phone, seated);
+    say(phone, { kind: 'fish', ph: 'cast', at: [100, 900] });
+    expect([phone.meta?.te?.kind, phone.meta?.fi?.kind]).toEqual(['tent', 'fish']);
+    bye(phone);
+    const g = join(KEY_C);
+    expect(g.sent.filter((m) => m.kind === 'tent' || m.kind === 'fish')).toEqual([]);
+  });
+
+  it('a socket\'s attachment at its largest (a page, a tent and a line of SERVER_BYTES each) stays under the 2 KB cap', () => {
+    const a = join();
+    room.message(a, JSON.stringify({ v: 3, kind: 'hello', key: KEY_A, dev: 'd'.repeat(32), beat: true, b: '2026-12-12.abcdef0', pr: 999, sv: 'abcdef1234' }));
+    const big = (kind: string) => ({ v: 3, kind, who: 'A', t: 1_799_999_999_999, pad: 'x'.repeat(SERVER_BYTES - 60) });
+    a.meta = { ...a.meta!, te: big('tent') as never, fi: big('fish') as never };
+    expect(JSON.stringify(a.meta).length).toBeLessThan(2048);
   });
 });
 
@@ -1540,9 +1590,11 @@ describe('the room\'s log (2026-11-22: what never reached webSocketClose, what i
   });
 
   it('room.shut: a replaced socket (with whose it was), a bad key, a socket silent before its hello', () => {
-    join(KEY_A);
+    const old = join(KEY_A);
     now += 3000;
     join(KEY_A);
+    // (what the replaced one still delivers goes nowhere: never shut again as a socket without its hello, R9c RB-L2)
+    room.message(old, JSON.stringify({ v: 3, kind: 'walk', to: [0, 0] }));
     join('d4'.repeat(16));
     const x = join();
     now += HELLO_MS;
@@ -1597,3 +1649,42 @@ describe('tolerant parsing (2026-11-22): the relay strict, a page reading what i
     expect(parseServer(JSON.stringify({ v: 3, kind: 'tent', in: true, to: [400, -900], who: 'A', t: 5 }))).toEqual({ v: 3, kind: 'tent', in: true, to: [50, -120], who: 'A', t: 5 });
   });
 });
+
+describe('a relayed intent fits the receiver (MAX_BYTES on the sender, the room adds `who` and `t`)', () => {
+  it('a walk the sender may send at its largest is one the partner parses', () => {
+    const a = join(KEY_A), b = join(KEY_B);
+    // (the longest walk under MAX_BYTES: negative corners, a facing, a ball, a seq)
+    const via: [number, number][] = [];
+    const msg = () => ({ v: 3, kind: 'walk', to: [-229, -459], from: [-228, -458], via, s: 1_799_999_999_999, ms: 59_999, f: 'home', b: 'sb1', c: 99 });
+    while (via.length < 10 && JSON.stringify({ ...msg(), via: [...via, [-227, -457]] }).length <= MAX_BYTES) via.push([-227, -457]);
+    expect(JSON.stringify(msg()).length).toBeGreaterThan(MAX_BYTES - 16);
+    b.texts.length = 0;
+    room.message(a, JSON.stringify(msg()));
+    const relayed = b.texts.find((t) => t.includes('"kind":"walk"'));
+    expect(relayed, 'relayed').toBeDefined();
+    expect(parseServer(relayed!), `${relayed!.length} chars`).not.toBeNull();
+  });
+});
+
+describe('a late hello (room review R-02)', () => {
+  it('from a socket older than one its device already has in: that one goes (4002), the newer stays', () => {
+    const stalled = new FakeSock();
+    socks.push(stalled);
+    room.open(stalled);
+    now += 3000;
+    const fresh = join();
+    room.message(fresh, JSON.stringify({ v: 3, kind: 'hello', key: KEY_A, dev: 'phone1' }));
+    expect(fresh.kinds()).toContain('welcome');
+    now += 1000;
+    room.message(stalled, JSON.stringify({ v: 3, kind: 'hello', key: KEY_A, dev: 'phone1' }));
+    expect([stalled.closed?.code, fresh.closed]).toEqual([CLOSE.replaced, null]);
+  });
+});
+
+describe('SERVER_BYTES (the receiver\'s limit) never below what the room relays', () => {
+  it('holds MAX_BYTES and the envelope the room adds (`who`, `t` at its widest, the v), less the seq it drops', () => {
+    const envelope = JSON.stringify({ who: 'G', t: 99_999_999_999_999 }).length + 2;
+    expect(SERVER_BYTES).toBeGreaterThanOrEqual(MAX_BYTES + envelope);
+  });
+});
+

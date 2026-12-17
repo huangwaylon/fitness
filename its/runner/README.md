@@ -47,7 +47,9 @@ monitor solves in its own thread; a proactive refresh waits for a booking in fli
 **Invariants** (`book_hotels.py`): `is_available()` matches `empty` and `a_little`; `_is_retryable()` excludes 302;
 `curl()` never raises; no bookings write after a failed `_load_bookings()`; names compare after `_norm_hotel`; the
 email POST is the only `retry=False` request; `RETRY_DELAY` ≥ `MIN_RETRY_DELAY` (15 s); debug dumps hold credentials
-and stay in the state dir.
+and stay in the state dir. A session that dies before the hold (steps 3–6 answered by the 302 to
+`/service_category/index`) is `book_one_hotel`'s `'retry'`: the facility searched again on a fresh session, never taken
+for "No services".
 
 **Confirming**: holds pair oldest-to-oldest with unclaimed links; no mail within `CONFIRM_MAIL_TIMEOUT` drops the hold
 with `HUMAN NEEDED`. `confirm_allowed()` (AUTO_CONFIRM and the 11-day floor) is checked at enqueue and again on the

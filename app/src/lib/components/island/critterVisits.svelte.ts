@@ -24,7 +24,7 @@ import { seaPool, type Pool, type Shared } from './critterTypes.ts';
 type Visit = Shared & { month: number; hour: number; sky: Sky };
 
 /** What the visits ask of the critters. */
-export interface Visited {
+interface Visited {
   scene(): HTMLElement | undefined;
   /** Live, not covered by a sheet, page visible. */
   enabled(): boolean;

@@ -18,8 +18,7 @@
 
   interface Props extends HTMLAttributes<HTMLElement> {
     room: 'tent' | 'museum' | 'shop';
-    /** The heading (read out only), the canvas's name and its data attribute (the e2e's handle), the failure's line. */
-    title: string;
+    /** The canvas's name and its data attribute (the e2e's handle), the failure's line. */
     label: string;
     mark: string;
     failText: string;
@@ -27,8 +26,7 @@
     /** The finger on the canvas, and the camera's wheel and pinch guard (rooms/gesture.ts roomCamera). */
     finger: Record<'down' | 'move' | 'up' | 'cancel', (e: PointerEvent) => void>;
     camera: { wheel: (e: WheelEvent) => void; attach: (el: HTMLElement) => void };
-    /** ‹'s words, and whether it's shown (not in もようがえ). */
-    back: string;
+    /** Whether ‹ (back to the island, tent.back) is shown (not in もようがえ). */
     backShown?: boolean;
     onback: () => void;
     wide?: boolean;
@@ -41,12 +39,14 @@
     onresize: () => void;
     under?: Snippet;
     children: Snippet;
+    /** The canvas's generation: a new one draws on a new canvas (rooms/madeGL.ts: a lost context's never gives another). */
+    gen: number;
     canvas?: HTMLCanvasElement;
     top?: HTMLElement;
     el?: HTMLElement;
   }
-  let { room, title, label, mark, failText, failed, finger, camera, back, backShown = true, onback, wide = false, end, reset, onreset, hint, untilPan = false,
-    onresize, under, children, canvas = $bindable(), top = $bindable(), el = $bindable(), ...rest }: Props = $props();
+  let { room, label, mark, failText, failed, finger, camera, backShown = true, onback, wide = false, end, reset, onreset, hint, untilPan = false,
+    onresize, under, children, gen, canvas = $bindable(), top = $bindable(), el = $bindable(), ...rest }: Props = $props();
 
   // bare: one finger's tap (no other down meanwhile) brings the chrome back, the room told it was cancelled (no walk)
   const ptrs = new Set<number>();
@@ -95,14 +95,13 @@
 
 <svelte:window onkeydown={(e) => void (shot.bare && e.key === 'Escape' && (shot.bare = false))} />
 <main class="room-shell" class:bare={shot.bare} bind:this={el} data-exact-taps data-bare={shot.bare || undefined} {...rest}>
-  <h1 class="sr-only">{title}</h1>
-  <canvas bind:this={canvas} class="room" {...{ [mark]: '' }} onpointerdown={fingerOf.down} onpointermove={fingerOf.move} onpointerup={fingerOf.up}
-    onpointercancel={fingerOf.cancel} onwheel={camera.wheel} {@attach camera.attach} aria-label={label}></canvas>
+  {#key gen}<canvas bind:this={canvas} class="room" {...{ [mark]: '' }} onpointerdown={fingerOf.down} onpointermove={fingerOf.move} onpointerup={fingerOf.up}
+    onpointercancel={fingerOf.cancel} onwheel={camera.wheel} {@attach camera.attach} aria-label={label}></canvas>{/key}
   {@render under?.()}
   {#if backHint}<div class="bare-hint" role="status" data-bare-hint>{t('room.bareBack')}</div>{/if}
   <div class="chrome">
   <div class="top" class:wide bind:this={top}>
-    {#if backShown}<NavButton kind="back" text={back} onclick={onback} sfx="self" />{/if}
+    {#if backShown}<NavButton kind="back" text={t('tent.back')} to={t('tent.back')} float onclick={onback} sfx="self" />{/if}
     {@render end?.()}
   </div>
   {#if reset}

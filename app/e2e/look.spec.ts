@@ -6,9 +6,9 @@
 // `savedLooks` pref; いつもの is one tap back (no pref: null). What's kept is on the record: a phone opening later, and
 // the partner's, have it. The guest has its own look and コーデ, the same closet; its いつもの is its villager.
 import { expect, test, type Browser, type Page } from './fixtures.ts';
-import { islandUp } from './island.ts';
 import { fromMenu } from './hud.ts';
-import { newRecord } from './record.ts';
+import { tapSettled } from './dresser.ts';
+import { newRecord, phone as pairedPhone } from './record.ts';
 import { DEFAULT_LOOKS } from '../src/lib/contract/look.ts';
 import { ROSTER } from '../src/lib/villagers/roster.ts';
 
@@ -17,12 +17,7 @@ type Who = 'A' | 'B' | 'G';
 
 /** A fresh phone paired as `who` on `rec`, its せってい open. */
 async function phone(browser: Browser, rec: Rec, who: Who) {
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
-  await context.addInitScript(() => localStorage.setItem('e2e.render', 'none'));
-  await rec.pair(context, who);
-  const page = await context.newPage();
-  await page.goto('');
-  await islandUp(page);
+  const page = await pairedPhone(browser, rec, who);
   await fromMenu(page, 'settings');
   await expect(settings(page).locator('[data-look-row]')).toBeVisible();
   return page;
@@ -165,7 +160,7 @@ test('コーデ: save, wear, うわがき, なまえ, けす with とりけす; 
 
   // うめ's phone: ウェイ's look is on its snapshot (the island draws it); its own すがた is still its いつもの
   const b = await phone(browser, rec, 'B');
-  expect(rec.prefs('B').filter(([w, d]) => w === 'A' && d.key === 'look').map(([, d]) => d.value)).toEqual([lastValue(rec, 'A', 'look')]);
+  expect(rec.rowsOf('pref', 'B').filter(([w, d]) => w === 'A' && d.key === 'look').map(([, d]) => d.value)).toEqual([lastValue(rec, 'A', 'look')]);
   await expect(settings(b).locator('[data-look-worn]')).toHaveText('いつもの');
   await openLook(b);
   await expect(settings(b).locator('[data-closet=top] [data-item=TopsTexTopYshirtsHPolo]')).toHaveAttribute('aria-checked', 'true');
@@ -237,6 +232,56 @@ test('ぼうし: a hat takes the hair ornament off (headwear, one at a time); �
   await b.context().close();
 });
 
+// 髪 and 顔's pickers (look/shots.svelte.ts): each option a picture of the look wearing it, drawn through the stage's
+// renderer as it comes near view; in the logic tier nothing's drawn and a tile shows its number (はな, ほお: the name).
+// (These phones draw, the record's draw nothing, but in the logic tier.)
+const drawing = process.env.E2E_RENDER !== 'none';
+async function pickers(browser: Browser) {
+  const rec = newRecord();
+  const a = await pairedPhone(browser, rec, 'A', { init: async (c) => void (drawing && (await c.addInitScript(() => localStorage.removeItem('e2e.render')))) });
+  await fromMenu(a, 'settings');
+  await openLook(a);
+  await expect(settings(a).locator('[data-look-preview=player][data-look-3d=on]')).toBeVisible({ timeout: 15_000 });
+  return { rec, a };
+}
+
+test('髪: each hairstyle a picture of my look wearing it (another hair colour: drawn again); a tap wears it; it goes out on leaving', async ({ browser }) => {
+  const { rec, a } = await pickers(browser);
+  await tab(a, 'hair');
+  const hair = settings(a).locator('[data-closet=hair]');
+  const worn = hair.locator(`[data-part=${DEFAULT_LOOKS.A.hair}] [data-shot]`);
+  await expect(hair.locator('[data-part] [data-shot]').first()).toHaveAttribute('data-shot', drawing ? 'on' : 'off', { timeout: 15_000 });
+  await expect(worn).toHaveAttribute('data-shot', drawing ? 'on' : 'off', { timeout: 15_000 });
+  const before = drawing ? await worn.locator('img').getAttribute('src') : null;
+  if (drawing) expect(before).toMatch(/^blob:/);
+  else await expect(hair.locator('.n').first()).toHaveText('0');
+  await settings(a).locator('[data-colour=hairColor] [data-hex="#9a6a43"]').click();
+  if (drawing) await expect.poll(() => worn.locator('img').getAttribute('src'), { timeout: 15_000 }).not.toBe(before);
+  // away and back (the panel kept, content-visibility: hidden meanwhile): a tile's tap lands at once
+  await tab(a, 'face');
+  await tab(a, 'hair');
+  await hair.locator('[data-part=PlayerHair03]').click();
+  await expect(hair.locator('[data-part=PlayerHair03]')).toHaveAttribute('aria-checked', 'true');
+  await back(a);
+  await expect.poll(() => lastValue(rec, 'A', 'look')).toMatchObject({ kind: 'player', look: { hair: 'PlayerHair03', hairColor: '#9a6a43' } });
+  await a.context().close();
+});
+
+test('め and はな: each option a picture of my face wearing it; はな’s three by name; a tap wears it', async ({ browser }) => {
+  const { rec, a } = await pickers(browser);
+  await tab(a, 'face');
+  await expect(settings(a).locator('[data-closet=eye] [data-part] [data-shot]').first()).toHaveAttribute('data-shot', drawing ? 'on' : 'off', { timeout: 15_000 });
+  await sub(a, 'nose');
+  const nose = settings(a).locator('[data-shape=nose]');
+  await expect(nose.getByRole('radio')).toHaveCount(3);
+  await expect(nose.locator('[data-shot]').last()).toHaveAttribute('data-shot', drawing ? 'on' : 'off', { timeout: 15_000 });
+  await nose.getByRole('radio', { name: '四角' }).click();
+  await expect(nose.getByRole('radio', { name: '四角' })).toHaveAttribute('aria-checked', 'true');
+  await back(a);
+  await expect.poll(() => lastValue(rec, 'A', 'look')).toMatchObject({ kind: 'player', look: { nose: 2 } });
+  await a.context().close();
+});
+
 test('むらびと tab: a pick swaps the stage, nothing goes out until leaving (then villager, look); いつもの brings the player back; とりけす re-sends', async ({ browser }) => {
   test.setTimeout(45_000);
   const rec = newRecord();
@@ -285,7 +330,7 @@ test('the round trip: a villager, then a top wears the player again with this vi
   await tab(a, 'acc');
   await settings(a).locator('[data-closet=glasses] [data-item=none]').click();
   await tab(a, 'villager');
-  await settings(a).locator('[data-villager=raymond]').click();
+  await tapSettled(settings(a).locator('[data-villager=raymond]'));
   await expect(settings(a).locator('[data-look-preview=villager]')).toBeVisible();
   await tab(a, 'wear');
   await expect(settings(a).locator('[data-look-villager-note]')).toBeVisible();
@@ -338,7 +383,7 @@ test('the guest: its villager is its いつもの; the same closet; its own look
   const before = lookKeys(rec, 'G').length;
   await openLook(g);
   await tab(g, 'villager');
-  await settings(g).locator('[data-villager=raymond]').click();
+  await tapSettled(settings(g).locator('[data-villager=raymond]'));
   await expect(status(g)).toHaveText(`★いつもの · ${ROSTER.raymond.nameJa}`);
   await back(g);
   await expect.poll(() => lookKeys(rec, 'G').slice(before)).toEqual(['villager', 'look']);

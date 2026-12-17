@@ -94,8 +94,8 @@ describe('the buy prices (scripts/shop-prices.ts)', () => {
     expect(buyPrice('f6991')).toBe(2400);
     expect(buyPrice('f13154')).toBe(1500);
     for (const c of ['f4081', 'f12214', 'f2220']) expect(buyPrice(c), c).toBeUndefined();
-    // everything the shop sells costs 1 to 10,000 かいがら: a dearer piece costs the cap (2026-11-10: every piece
-    // buyable; the grand piano and the golden toilet were out under the old 100,000-Bell cap)
+    // everything the shop sells costs 1 to 10,000 かいがら: a dearer piece costs the cap (every piece
+    // buyable: the grand piano and the golden toilet would be out under a 100,000-Bell cap)
     expect(buyPrice('f1875')).toBe(10_000);
     expect(buyPrice('f3472')).toBe(10_000);
     const all = Object.values(BUY);
@@ -197,7 +197,7 @@ describe('the ledger', () => {
     expect(shopLedger(caught, [buy('f3672'), buy('f3672')]).owned).toEqual(['f3672']); // still a piece once
   });
   it('a sold catch given back costs what it fetched; a stale low tally still owes nothing; a later catch pays it', () => {
-    // 2026-11-05 relay review R1: sold, then given back (a claim race lost): the pocket at −n, the かいがら spendable
+    // sold, then given back (a claim race lost): the pocket at −n, the かいがら spendable
     const K = sellPrice('fish:koi')!;
     const rows = [sell('fish:koi', 3), buy('f3672')];
     // 3 caught, 2 given back (caught is already less them): 2 of the 3 sold weren't hers

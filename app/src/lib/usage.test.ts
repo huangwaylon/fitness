@@ -7,8 +7,12 @@ import { FIXED_ART } from '#lib/world/fixedDecor.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import jaMain from '#lib/i18n/ja.json';
-import enMain from '#lib/i18n/en.json';
+import jaMainCore from '#lib/i18n/ja.json';
+import jaMainIsland from '#lib/i18n/island.ja.json';
+const jaMain = { ...jaMainCore, ...jaMainIsland };
+import enMainCore from '#lib/i18n/en.json';
+import enMainIsland from '#lib/i18n/island.en.json';
+const enMain = { ...enMainCore, ...enMainIsland };
 import jaTab from '#lib/i18n/kenkou.ja.json';
 import enTab from '#lib/i18n/kenkou.en.json';
 import jaSheets from '#lib/i18n/sheets.ja.json';
@@ -17,11 +21,17 @@ import jaFood from '#lib/i18n/food.ja.json';
 import enFood from '#lib/i18n/food.en.json';
 import jaTravel from '#lib/i18n/travel.ja.json';
 import enTravel from '#lib/i18n/travel.en.json';
-import jaLink from '#lib/i18n/link.ja.json';
-import enLink from '#lib/i18n/link.en.json';
+import jaLink from '../pub/i18n/link.ja.json';
+import enLink from '../pub/i18n/link.en.json';
+import jaCalboard from '#lib/i18n/calboard.ja.json';
+import enCalboard from '#lib/i18n/calboard.en.json';
 import jaWed from '#lib/i18n/wedding.ja.json';
 import enWed from '#lib/i18n/wedding.en.json';
 import jaTodo from '#lib/i18n/todo.ja.json';
+import jaShare from '#lib/i18n/share.ja.json';
+import enShare from '#lib/i18n/share.en.json';
+import jaCal from '#lib/i18n/calendar.ja.json';
+import enCal from '#lib/i18n/calendar.en.json';
 import jaMoney from '#lib/i18n/money.ja.json';
 import enMoney from '#lib/i18n/money.en.json';
 import enTodo from '#lib/i18n/todo.en.json';
@@ -62,7 +72,7 @@ const LIB = import.meta.dirname;
 const SRC = join(LIB, '..');
 /** Code outside the UI that hands i18n keys to it (the model's host line, labels, …). */
 const EMITTER_DIRS = ['lib/model', 'lib/scoring', 'lib/config', 'lib/contract', 'lib/time'];
-const UI_DIRS = ['lib/components', 'lib/world', 'lib/gym', 'lib/its', 'lib/kalori', 'lib/jobs', 'lib/store', 'lib/sync', 'lib/ui-state', 'lib/i18n', 'lib/villagers', 'routes', 'lib/art.ts', 'lib/sound/sound.svelte.ts', 'lib/sound/player.svelte.ts'];
+const UI_DIRS = ['lib/components', 'lib/world', 'lib/gym', 'lib/its', 'lib/kalori', 'lib/jobs', 'lib/store', 'lib/sync', 'lib/ui-state', 'lib/i18n', 'lib/villagers', 'routes', 'lib/art.ts', 'lib/sound/sound.svelte.ts', 'lib/sound/player.svelte.ts', 'pub'];
 
 function files(p: string): string[] {
   try {
@@ -99,8 +109,8 @@ const usedBy = (key: string, prefixOk = true) => literals.has(key) || (prefixOk 
 // (ボット → Jobs' strings, jobs.*, and its Chain menus row's, kalori.*, are English only by design: the user's ask,
 // 2026-11-24; one catalog each, i18n/jobs.ts and i18n/kalori.ts, standing in Japanese's place too)
 const jaJobs = enJobs, jaKalori = enKalori;
-const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaCatalog, ...jaTent, ...jaRooms, ...jaVisitors, ...jaTravel, ...jaLink, ...jaWed, ...jaTodo, ...jaMoney, ...jaGym, ...jaIts, ...jaKalori, ...jaJobs, ...jaBots };
-const en: Record<string, string> = { ...enMain, ...enTab, ...enSheets, ...enFood, ...enNames, ...enCatalog, ...enTent, ...enRooms, ...enVisitors, ...enTravel, ...enLink, ...enWed, ...enTodo, ...enMoney, ...enGym, ...enIts, ...enKalori, ...enJobs, ...enBots };
+const ja: Record<string, string> = { ...jaMain, ...jaTab, ...jaSheets, ...jaFood, ...jaNames, ...jaCatalog, ...jaTent, ...jaRooms, ...jaVisitors, ...jaTravel, ...jaLink, ...jaCalboard, ...jaWed, ...jaTodo, ...jaShare, ...jaCal, ...jaMoney, ...jaGym, ...jaIts, ...jaKalori, ...jaJobs, ...jaBots };
+const en: Record<string, string> = { ...enMain, ...enTab, ...enSheets, ...enFood, ...enNames, ...enCatalog, ...enTent, ...enRooms, ...enVisitors, ...enTravel, ...enLink, ...enCalboard, ...enWed, ...enTodo, ...enShare, ...enCal, ...enMoney, ...enGym, ...enIts, ...enKalori, ...enJobs, ...enBots };
 /** A lazily loaded catalog's own key prefixes. */
 const NAME_KEY = /^(critter|sea|beach|art)\.name\.|^art\.real\.|^fossil\.set\./;
 /** The rooms' and すがた's own (i18n/rooms.ts; the rooms' NH names, tent.item.* …, are tent.ts's), the visitors' lines (i18n/visitors.ts). */

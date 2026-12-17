@@ -43,7 +43,7 @@ export function wingHinge(parts: WingPart[]): Hinge {
   });
   // the root: a wing mesh's innermost points; a whole model's body edge (most of its points are the body's, packed in
   // the middle), within reason
-  const root = own ? Math.min(...dx) : Math.min(half * 0.15, Math.max(half * 0.04, quantile(dx.filter((d) => d < half * 0.25), 0.85)));
+  const root = own ? dx.reduce((m, d) => Math.min(m, d), Infinity) : Math.min(half * 0.15, Math.max(half * 0.04, quantile(dx.filter((d) => d < half * 0.25), 0.85)));
   return { x, y: median(ys), root, ramp: half * 0.1, flaps };
 }
 

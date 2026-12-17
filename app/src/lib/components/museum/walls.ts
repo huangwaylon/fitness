@@ -7,7 +7,7 @@ import { CORNICE, HALL_H, OPENINGS, PLAQUE, PLAQUE_H, PLAQUE_W, WALLS, WALL_T, W
 import { GAIN, LOOK, PORTAL, TINT, WALL_GLOW } from './look.ts';
 import { wallRamps } from './bake.ts';
 import { plaqueOf } from './camera.ts';
-import { HALL_NAME, PLAQUE_FOOT_Y } from './hud.ts';
+import { HALL_NAME } from './hud.ts';
 import { plaque, portalGlow } from './textures.ts';
 import type { MuseumKit } from './kit.ts';
 import type { MuseumLights } from './lighting.ts';
@@ -16,6 +16,8 @@ import type { Ctx } from './types.ts';
 const T = WALL_T;
 /** A cut wall's foot's height. */
 export const KICK = 5;
+/** A plaque's middle at a cut wall's foot: over its kick, the doorway's card cut to it. */
+const PLAQUE_FOOT_Y = KICK + 3 + PLAQUE_H / 2;
 
 /** A wall: its slab and its cornice, their own materials, its box (the cutaway's test: its middle, its yaw's cos and
  *  sin, its half length, height and thickness), whether it's cut away and how far faded in (1: all there). */

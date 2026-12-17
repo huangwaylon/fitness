@@ -10,14 +10,15 @@
 import type { Region } from '#lib/hiking/types.ts';
 import type { Prepared } from '#lib/hiking/track.ts';
 import type { NetFile } from '#lib/hiking/net.ts';
-import { buildStyle, C, CONES, coneImage, NET_LAYERS, PLACES_BEFORE, ROUTE, SRC, TOPO } from './style.ts';
+import { buildStyle, C, CONES, coneImage, NET_LAYERS, PLACES_BEFORE, rgba, ROUTE, SRC, TOPO } from './style.ts';
 import { progressOf, splitAt, stepAt } from './route.ts';
 import type { Cam } from './follow.ts';
 import { SAVED_MAX_Z } from '#lib/offline/plan.ts';
 import { attribOf, fitBox, fromUser, makeMap, removeMap, revealAbove, setData, settledOf, styleLife, tapRouter, watchMode, type EngineMode } from '../../map/gl.ts';
 import { canvasImage } from '../../map/gl-images.ts';
 import { FONT, fontFaces } from '../../map/fonts.ts';
-import { bboxOf, fc, ln, pt, type LL } from '../../map/geojson.ts';
+import type { LL } from '#lib/contract/geo.ts';
+import { bboxOf, fc, ln, pt } from '../../map/geojson.ts';
 import { LOC_LAYERS } from '../../map/style.ts';
 import type { Fix as MapFix } from '../../map/types.ts';
 import { placesLayer, type MapPlace } from '../../map/places/layer.ts';
@@ -86,9 +87,9 @@ const coneImg = (half: number) =>
   canvasImage(96, 96, (g) => {
     const r = 48, a = (half * Math.PI) / 180;
     const grad = g.createRadialGradient(r, r, 0, r, r, r);
-    grad.addColorStop(0, 'rgba(79,155,224,0.85)');
-    grad.addColorStop(0.6, 'rgba(79,155,224,0.4)');
-    grad.addColorStop(1, 'rgba(79,155,224,0)');
+    grad.addColorStop(0, rgba(C.gps, 0.85));
+    grad.addColorStop(0.6, rgba(C.gps, 0.4));
+    grad.addColorStop(1, rgba(C.gps, 0));
     g.fillStyle = grad;
     g.beginPath();
     g.moveTo(r, r);
@@ -106,7 +107,7 @@ const forkImg = () =>
     g.lineWidth = 3;
     g.strokeStyle = C.wpt;
     g.stroke();
-    g.fillStyle = '#4A3B2A';
+    g.fillStyle = C.ink;
     g.font = '700 12px sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -124,7 +125,7 @@ const topoMax = (r: Region, saved: boolean) => (saved ? Math.min(SAVED_MAX_Z, TO
 export function createEngine(
   el: HTMLElement,
   i: { region: Region; center: Fix; bottom: number; top: number; saved?: boolean },
-  on: { mode(m: EngineMode): void; tiles?(): void; bearing?(deg: number): void; pan?(): void; place?(id: string): void; miss?(): void }
+  on: { mode(m: EngineMode): void; tile?(): void; bearing?(deg: number): void; pan?(): void; place?(id: string): void; miss?(): void }
 ): Engine {
   const map = makeMap(el, {
     style: buildStyle(i.region, topoMax(i.region, !!i.saved), i.center.lat, fontFaces()),
@@ -156,7 +157,7 @@ export function createEngine(
   /** A gesture is moving the map: the camera holds still for it. */
   let busy = false;
   // (the first topo tile: the map's loading note goes)
-  const loadedNow = watchMode(map, SRC.base, 'hike', on.mode, on.tiles);
+  const loadedNow = watchMode(map, SRC.base, 'hike', on.mode, on.tile);
 
   function fit(): void {
     const box = track && bboxOf(track.pts);

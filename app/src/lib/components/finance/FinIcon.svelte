@@ -1,5 +1,5 @@
 <script module lang="ts">
-  // お金's glyphs: stroke 1.75, currentColor, hidden from a screen reader (the control is named).
+  // お金's glyphs: stroke 1.75, currentColor, aria-hidden (the control is named).
   const PATHS = {
     plus: ['M12 5v14M5 12h14'],
     close: ['M18 6L6 18M6 6l12 12'],
@@ -12,7 +12,8 @@
     check: ['M5 12.5l4.5 4.5L19 7'],
     swap: ['M7 10h13l-3-3M17 14H4l3 3'],
     repeat: ['M4 12V10.5A4 4 0 018 6.5h11', 'M16 3.5l3.5 3-3.5 3', 'M20 12v1.5a4 4 0 01-4 4H5', 'M8 20.5l-3.5-3 3.5-3'],
-    wallet: ['M2.5 10h19M16 14.5h2']
+    wallet: ['M2.5 10h19M16 14.5h2'],
+    warning: ['M12 3.5L2.5 20h19L12 3.5Z', 'M12 10v4.5', 'M12 17.25v.01']
   } as const;
   export type FinIconName = keyof typeof PATHS;
 </script>

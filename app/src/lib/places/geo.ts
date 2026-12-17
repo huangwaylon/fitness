@@ -1,16 +1,7 @@
-// 保存した場所's distances (docs/places.md): metres between two points (haversine), a distance as a row says it, and the
-// places near a trail's track (the trail map's layer: docs/hiking.md "Saved places"). Pure.
+// 保存した場所's distances (docs/places.md): a list's home, and the places near a trail's track (the trail map's layer: docs/hiking.md "Saved places"). Pure. (A distance as a row says
+// it: lib/units.ts fmtDist.)
 
-export type LL = [lng: number, lat: number];
-
-const R = 6_371_008.8;
-const RAD = Math.PI / 180;
-
-export function distM(a: LL, b: LL): number {
-  const dLat = (b[1] - a[1]) * RAD, dLng = (b[0] - a[0]) * RAD;
-  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * RAD) * Math.cos(b[1] * RAD) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
-}
+import { distM, M_LAT, mLon as mLonAt, type LL } from '#lib/contract/geo.ts';
 
 /** A list's home's reach (m: homeOf). */
 const HOME_M = 300_000;
@@ -29,32 +20,32 @@ export function homeOf(lls: readonly LL[]): LL[] {
   return near.length ? near : [m];
 }
 
-/** '350 m', '1.2 km', '12 km'. */
-export function fmtDist(m: number): string {
-  const tens = Math.round(m / 10) * 10, tenths = Math.round(m / 100) / 10;
-  if (tens < 1000) return `${Math.max(10, tens)} m`;
-  if (tenths < 10) return `${tenths.toFixed(1)} km`;
-  return `${Math.round(m / 1000).toLocaleString('en-US')} km`;
-}
-
 /**
- * The points within `maxM` of a track (its [lon, lat] points), nearest first, at most `cap`: a box test first (the
+ * The points within `maxM` of a track (its [lon, lat] points), nearest first, at most `cap` (the defaults: the saved
+ * places a trail's or a trip day's map shows, map/places/layer.svelte.ts): a box test first (the
  * track's box grown by maxM), then each survivor's distance to the segments in its grid cell (maxM square; each
  * segment filed under every cell its box grown by a cell touches), on a flat projection about the track's middle
- * latitude (true to a few metres over a day's walk). ~1 ms for 3,400 places and an 8,000-point track.
+ * latitude (true to a few metres over a day's walk). ~1 ms for 3,400 places and an 8,000-point track. A point of NaNs
+ * (TRACK_BREAK) ends a piece: no segment joins the points either side of it (a trip day's separate lines and stops,
+ * never a chord from the day's end back to its start); a piece of one point is that point.
  */
+export const TRACK_BREAK: readonly [number, number] = [NaN, NaN];
 export function nearTrack<T extends { lat: number; lng: number }>(items: readonly T[], track: readonly (readonly number[])[], maxM = 2000, cap = 40): { it: T; d: number }[] {
   if (!track.length) return [];
   let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
-  for (const [lon, lat] of track) ((w = Math.min(w, lon)), (e = Math.max(e, lon)), (s = Math.min(s, lat)), (n = Math.max(n, lat)));
-  const mLat = R * RAD, mLon = mLat * Math.cos(((s + n) / 2) * RAD);
+  for (const [lon, lat] of track) if (!Number.isNaN(lon) && !Number.isNaN(lat)) ((w = Math.min(w, lon)), (e = Math.max(e, lon)), (s = Math.min(s, lat)), (n = Math.max(n, lat)));
+  if (w === Infinity) return [];
+  const mLat = M_LAT, mLon = mLonAt((s + n) / 2);
   const gLat = maxM / mLat, gLon = maxM / mLon;
   const xs = track.map((p) => p[0] * mLon), ys = track.map((p) => p[1] * mLat);
   const cell = (v: number) => Math.floor(v / maxM);
   const at = (cx: number, cy: number) => cx * 1_000_003 + cy;
   const grid = new Map<number, number[]>();
+  /** A segment's end: the next point, or its own start at a piece's end (a break, the track's end). */
+  const next = (i: number) => (i + 1 < xs.length && !Number.isNaN(xs[i + 1]) && !Number.isNaN(ys[i + 1]) ? i + 1 : i);
   for (let i = 0; i < xs.length; i++) {
-    const j = Math.min(i + 1, xs.length - 1);
+    if (Number.isNaN(xs[i]) || Number.isNaN(ys[i])) continue;
+    const j = next(i);
     const x0 = cell(Math.min(xs[i], xs[j])) - 1, x1 = cell(Math.max(xs[i], xs[j])) + 1;
     const y0 = cell(Math.min(ys[i], ys[j])) - 1, y1 = cell(Math.max(ys[i], ys[j])) + 1;
     for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
@@ -72,7 +63,7 @@ export function nearTrack<T extends { lat: number; lng: number }>(items: readonl
     if (!segs) continue;
     let best = Infinity;
     for (const i of segs) {
-      const j = Math.min(i + 1, xs.length - 1);
+      const j = next(i);
       const ax = xs[i], ay = ys[i], dx = xs[j] - ax, dy = ys[j] - ay, len = dx * dx + dy * dy;
       const t = len ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len)) : 0;
       const ex = px - (ax + t * dx), ey = py - (ay + t * dy), d2 = ex * ex + ey * ey;

@@ -8,7 +8,7 @@
 //   T=$(node -p "require('/tmp/planet.json').tiles[0]")
 //   for f in tiles/*/*/*.pbf; do IFS=/ read -r _ z x y <<< "${f%.pbf}"; curl -s "$(echo $T | sed "s/{z}/$z/;s/{x}/$x/;s/{y}/$y/")" -o $f; done
 //   then copy /tmp/planet.json's fields into tilejson.json, keeping its tiles as …/planet/fixture/{z}/{x}/{y}.pbf.
-import { expect, type Page } from './fixtures.ts';
+import { PINNED_DATE, expect, type Page } from './fixtures.ts';
 import { openFreeMap } from './mapTiles.ts';
 import TILEJSON from './fixtures/travel/tilejson.json' with { type: 'json' };
 import type { MapState } from '../src/lib/components/travel/whole/types.ts';
@@ -26,8 +26,9 @@ export async function openTrips(page: Page) {
   // its unfold timed out. (A boolean, not island.ts is3d's wait: the JSHandle a waitForFunction returns to the island's
   // hooks object kept every island alive, which leaks.spec counts.)
   await page.waitForFunction(() => {
-    const w = window as unknown as { __world?: unknown; __world3d?: { loaded(): boolean } };
-    return !!w.__world && (!document.querySelector('.if-scene[data-3d]') || !!w.__world3d?.loaded());
+    const w = window as unknown as { __world?: unknown; __world3d?: { loaded(): boolean; fxWarmed(): boolean; stats(): { drawn: boolean } } };
+    // (drawn, the flourishes' warm-up over too: island.ts loaded3d)
+    return !!w.__world && (!document.querySelector('.if-scene[data-3d]') || (!!w.__world3d?.loaded() && (!w.__world3d.stats().drawn || w.__world3d.fxWarmed())));
   }, null, { timeout: 30_000 });
   await expect(hudMenu(page)).toBeVisible();
   await fromMenu(page, 'travel');
@@ -49,7 +50,7 @@ export async function openTrip(page: Page, trip = 'nz', tab: TripTab = 'map') {
   await pickTrip(page, trip, tab);
 }
 /** The demo on `date` (Nov 4 by default: before NZ, its days open, its map on day 1), the list; `q` more of the query (`as=B`). */
-export async function gotoTrips(page: Page, date = '2026-11-04T12:00', q = '') {
+export async function gotoTrips(page: Page, date = PINNED_DATE, q = '') {
   await page.goto(`${BASE}/?demo&date=${date}${q ? `&${q}` : ''}`);
   await openTrips(page);
 }

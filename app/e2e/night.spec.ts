@@ -1,7 +1,7 @@
 // The chrome at night (docs/design.md "Chrome and tokens"): one light theme, as NH's menus. At 22:00 the island's sky is
 // night, its sheets the day's paper and ink; each test opens sheets then and holds every visible text at 3:1 or more on
 // what it sits on (e2e/contrast.ts). The logic tier.
-import { expect, test, type Page } from './fixtures.ts';
+import { expect, howOf, test, type Page } from './fixtures.ts';
 import { islandUp, tapBoard } from './island.ts';
 import { fromMenu, openKenkou } from './hud.ts';
 import { lowContrast } from './contrast.ts';
@@ -20,7 +20,6 @@ async function low(page: Page) {
 }
 
 /** WebKit taps (the phones' input), Chromium clicks. */
-const howOf = (name: string) => (name.startsWith('webkit') ? 'tap' : 'click') as 'tap' | 'click';
 
 async function island(page: Page) {
   await page.goto(NIGHT);

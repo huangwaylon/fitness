@@ -28,6 +28,7 @@
   import type { Foliage } from '#lib/ui-state/season.ts';
   import { RING_FRUITS, GOALS_SHOWN } from '#lib/config/rules.ts';
   import OfficialArt from '../characters/OfficialArt.svelte';
+  import NavButton from '../ui/NavButton.svelte';
   import Fx from '../characters/Fx.svelte';
   import { fruitArt } from '#lib/art.ts';
   import { formatNum, t } from '#lib/i18n/index.ts';
@@ -36,17 +37,17 @@
   import { islandDay } from './ambientClock.ts';
   import { goalMark, todayPct } from '#lib/world/progress.ts';
   import { week } from '#lib/store/week.svelte.ts';
-  import { FRUIT_SPOTS, fruitLean, FRUIT_U, OAK_AR, TREE, TREE_FRUIT } from './scene.ts';
+  import { FRUIT_SPOTS, fruitLean, FRUIT_U, OAK_AR, TREE, TREE_FRUIT } from '#lib/world/scene.ts';
   import { useWorld } from './camera.svelte.ts';
-  import { tap as tap3, thing, things3, type Tap3 } from '../world3d/things3.ts';
+  import { probe, tap as tap3, thing, type Tap3 } from '../world3d/things3.ts';
   import { GOLD_ART, fruitDay, fruitGoods, fruitId, fruitMet, greyAt, markDropped, markPicked, stageOf, type TreeFruit } from '#lib/world/fruitDay.ts';
   import { cue } from '#lib/sound/cues.ts';
   import { shakeTap } from './treeShake.ts';
   import { partnerTurnTo, turnTo } from './avatar.ts';
   import { world as shared } from '#lib/store/world.svelte.ts';
   import { taken as takenBy } from '#lib/sync/world-day.ts';
-  import { fx3d } from '#lib/world/fx3d.ts';
-  import { echo3d } from './echo3d.ts';
+  import { fx3d } from './to3d.svelte.ts';
+  import { echo3d } from './to3d.svelte.ts';
   import { GOAL_TREES, offBuildingsAt } from '#lib/world/world.ts';
   import { site } from './site.svelte.ts';
   import { recordGoods } from '#lib/store/actions.ts';
@@ -246,15 +247,10 @@
   });
   // the e2e's row (things3 probe goal:<tree>): its popup open, the glints, and each fruit shown (its stage, up in the
   // canopy or down, its drop playing, its grey: greyAt), `id3` its model's (Island3D's box('fruit'))
-  $effect(() => {
-    const r = things3(w), key = `goal:${person.person}`;
-    const row = () => ({
-      open, glints: allMet,
-      fruit: spots.filter((s) => s.shown && s.stage !== 'gone').map((s) => ({ f: s.f, stage: s.stage, up: !s.down, dropping: falling.includes(s.f), grey: s.greyE2e, id3: fruitId3(s.f), at: s.at }))
-    });
-    r.probes.set(key, row);
-    return () => void (r.probes.get(key) === row && r.probes.delete(key));
-  });
+  $effect(() => probe(w, { probes: { [`goal:${person.person}`]: () => ({
+    open, glints: allMet,
+    fruit: spots.filter((s) => s.shown && s.stage !== 'gone').map((s) => ({ f: s.f, stage: s.stage, up: !s.down, dropping: falling.includes(s.f), grey: s.greyE2e, id3: fruitId3(s.f), at: s.at }))
+  }) } }));
 
   // ---- on the island (things3: the 3D island draws them): the tree's tap areas, its fruit in the canopy (NH's model on
   // the canopy's front, greyed by progress) and, once met, the same instance on its ground spot (its fall: `ms`) ----
@@ -472,7 +468,10 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="detail" data-tree-pop role="status" onpointerdown={() => cue('tick')} {@attach keepInside}>
       <!-- whose tree, then when their data last arrived (it explains a low tree; a soft dot once it is SYNC_LATE_MS old) -->
-      <span class="plate"><span class="nm">{person.villagerName}</span>{#if sync}<span class="sync" class:late={sync.late} role="img" aria-label={sync.text} data-sync>{sync.short}</span>{/if}</span>
+      <!-- ✕ on its top edge, as the plate is on the other side (every floating card has one: the tap-out and Esc too) -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <span class="x" data-tree-close onpointerdown={(e) => e.stopPropagation()}><NavButton kind="close" to={person.villagerName} onclick={() => ontoggle?.(false)} /></span>
+      <span class="plate"><span class="nm">{person.villagerName}</span>{#if sync}<span class="sync" class:late={sync.late} data-sync>{sync.short}</span>{/if}</span>
       <!-- the four goals, a 2 × 2 (🍎 🍐 / 🍑 🍒): the fruit, its mark (a dashed ring; ✓ once met; a yuzu star with
            +N, the day's ベル on it, once its がんばり pays) and today's amount over 「/ the goal」 -->
       <span class="goals">
@@ -496,7 +495,6 @@
           <!-- today's daily checks: each its own tap on my tree; the third tick sparkles -->
           {#if checks}
             <span class="row" data-checks data-all={checksAll || null}>
-              <span class="sr-only">{t('tree.checks')}</span>
               {#each CHECK_KINDS as k, i (k)}
                 {@const c = checks[k]}
                 <svelte:element this={mine ? 'button' : 'span'} role={mine ? undefined : 'img'} type={mine ? 'button' : undefined} class="it" class:tap={mine} style:grid-column={col(i)}
@@ -572,10 +570,11 @@
   .detail:global([data-tail='up'])::after { bottom: auto; top: -5px; }
   .detail:global([data-tail='none'])::after { display: none; }
   /* whose tree: NH's yuzu nameplate on the bubble's top edge, straight */
+  .x { position: absolute; right: 2px; top: 0; translate: 0 -50%; z-index: 1; display: flex; }
   .plate {
     position: absolute; left: 10px; top: 0; translate: 0 -55%; padding: 3px 10px; border-radius: var(--r-pill);
     background: var(--c-yuzu); color: var(--c-ink); font: 700 var(--fs-s)/1.2 var(--font-ui); box-shadow: 0 2px 0 var(--c-yuzu-lip);
-    max-width: calc(100% - 20px); display: flex; align-items: baseline; gap: 8px; white-space: nowrap;
+    max-width: calc(100% - 20px - var(--hit)); display: flex; align-items: baseline; gap: 8px; white-space: nowrap;
   }
   /* (16px between the two columns, 12px between the rows: the cells' boxes, so the art sits further apart still) */
   .goals { display: grid; grid-template-columns: repeat(2, auto); gap: 12px 16px; margin-bottom: 4px; }
@@ -597,7 +596,7 @@
   .amt .n { font: 700 var(--fs-body)/1.1 var(--font-num); }
   /* (the plate's soft ink, ≥ 4.5:1 on its cream day and night) */
   .amt .of { font: 600 var(--fs-s)/1.2 var(--font-num); color: var(--c-ink-soft); }
-  .amt.met .n { color: var(--c-leaf-text); }
+  .amt.met .n { color: var(--leaf-text); }
   .ok { width: 22px; height: 22px; flex: none; padding: 4px; border-radius: 50%; background: var(--c-leaf); color: var(--c-ink); display: block; }
   /* not met yet: the ✓'s place as a faint dashed ring, so an early morning's popup shows where the ✓ will come */
   .ok.todo {
@@ -641,7 +640,7 @@
   .it[data-pfc] .lb { line-height: 18px; }
   .mk { position: relative; justify-self: center; line-height: 0; transition: transform 120ms var(--ease-soft); }
   .mk .ok { width: 18px; height: 18px; padding: 3px; }
-  .it[data-done] .lb, .it[data-logged] .lb { color: var(--c-leaf-text); }
+  .it[data-done] .lb, .it[data-logged] .lb { color: var(--leaf-text); }
   /* P · F · C: 0 to 150 % of the goal, the goal a tick at two thirds: soft ink while under, leaf once met, coral past a
      ceiling (the plate is cream at every time of day, so its own inks) */
   .g, .left { flex: none; font: 700 var(--fs-s)/1 var(--font-num); color: var(--plate-ink); }
@@ -653,7 +652,7 @@
   .fl { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: color-mix(in srgb, var(--plate-ink) 45%, transparent); }
   .it[data-state='met'] .fl { background: var(--c-leaf); }
   .it[data-state='over'] .fl { background: var(--c-coral); }
-  .it[data-state='over'] .lb { color: var(--c-coral-text); }
+  .it[data-state='over'] .lb { color: var(--coral-text); }
   .tk { position: absolute; left: calc(200% / 3); top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--plate-ink); }
   /* when the data last arrived: on the plate after the name, lighter; the plate is yuzu at every time of day, so the
      ink's (≥ 7:1 on it), never the theme's soft text */
