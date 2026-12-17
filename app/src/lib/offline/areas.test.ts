@@ -30,6 +30,7 @@ vi.mock('./store.ts', () => ({
 import { areas, saveReport, saveWhy } from './areas.svelte.ts';
 import { configureStorage, DEVICE } from '#lib/sync/storage.ts';
 import { cleanData } from '#lib/contract/log.ts';
+import { OFM_MAX_BYTES } from './plan.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -129,5 +130,66 @@ describe('areas.refresh', () => {
     expect(fake.deleted).toEqual(['half-deleted']);
     expect([areas.state('half-deleted').k, areas.state('kept2').k]).toEqual(['none', 'partial']);
     expect(m.get(DEVICE.offlineDeleting)).toBe('[]');
+  });
+  it('may a save start: offline, over OpenFreeMap\'s asks, the 150 MB of every area (its own old copy not counted), the phone\'s free space', async () => {
+    const entry = (bytes: number) => ({ name: { ja: 'x', en: 'x' }, source: 'gsi', bytes, at: 0, done: true, tileVersion: null }) as never;
+    const plan = (id: string, bytes: number, source = 'gsi') => ({ id, source, tiles: ['14/0/0'], files: [], byZoom: { 14: 1 }, bytes }) as never;
+    areas.list = { a: entry(90_000_000), b: entry(40_000_000) };
+    areas.gone = {};
+    areas.held = {};
+    const space = (quota: number, usage: number) => vi.stubGlobal('navigator', { onLine: true, storage: { estimate: async () => ({ quota, usage }) } });
+    space(1e12, 0);
+    expect(await areas.refusal(plan('c', 20_000_000))).toBeNull();
+    expect(await areas.refusal(plan('c', 20_000_001))).toBe('cap');
+    // (b saved again: its 40 MB replaced, not added)
+    expect(await areas.refusal(plan('b', 60_000_000))).toBeNull();
+    // (a gone or held area counts nothing)
+    areas.gone = { a: true };
+    expect(await areas.refusal(plan('c', 100_000_000))).toBeNull();
+    areas.gone = {};
+    areas.held = { a: true };
+    expect(await areas.refusal(plan('c', 100_000_000))).toBeNull();
+    areas.held = {};
+    expect(await areas.refusal(plan('c', OFM_MAX_BYTES + 1, 'ofm'))).toBe('limit');
+    // free space: the plan and a fifth more
+    space(1_000_000_000, 1_000_000_000 - 12_000_000);
+    expect(await areas.refusal(plan('c', 10_000_000))).toBeNull();
+    expect(await areas.refusal(plan('c', 10_000_001))).toBe('space');
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(await areas.refusal(plan('c', 1))).toBe('offline');
+    // (no estimate on this browser: not refused for it)
+    vi.stubGlobal('navigator', { onLine: true, storage: { estimate: async () => { throw new Error('nope'); } } });
+    expect(await areas.refusal(plan('c', 1))).toBeNull();
+  });
+
+  it('削除 held for its 取り消す: gone to the eye at once, nothing deleted; undone, back; let be, deleted when the time is up', async () => {
+    vi.useFakeTimers();
+    try {
+      const m = new Map<string, string>();
+      configureStorage({ local: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) } });
+      fake.deleted.length = 0;
+      fake.disk.clear();
+      fake.disk.add('yari');
+      const entry = { name: { ja: 'x', en: 'x' }, source: 'gsi', bytes: 7, at: 0, done: true, tileVersion: null } as never;
+      areas.list = { yari: entry };
+      areas.gone = {};
+      areas.held = {};
+      const h = areas.removeHeld('yari', 4000);
+      expect([areas.state('yari').k, areas.total(), fake.deleted]).toEqual(['none', 0, []]);
+      expect(h.undo()).toBe(true);
+      expect([areas.state('yari').k, areas.total()]).toEqual(['saved', 7]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(fake.deleted).toEqual([]);
+
+      const h2 = areas.removeHeld('yari', 4000);
+      await vi.advanceTimersByTimeAsync(3999);
+      expect(fake.deleted).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect([fake.deleted, areas.list.yari, areas.held, h2.undo()]).toEqual([['yari'], undefined, {}, false]);
+      // (its mark cleared once the delete is through: a reload doesn't delete it again)
+      expect(m.get(DEVICE.offlineDeleting)).toBe('[]');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

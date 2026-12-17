@@ -134,6 +134,34 @@ describe('saving an area', () => {
     expect(await saveArea(p, { ...deps(host({ fail: (u) => u === NET })), fileUrl })).toMatchObject({ stored: 4, done: false });
   });
 
+  it('OpenFreeMap without its TileJSON (down, or no build in it): the save fails before anything is stored', async () => {
+    const down = (async () => new Response('', { status: 503 })) as unknown as typeof fetch;
+    await expect(saveArea(plan('ofm', 3), { ...deps(host()), fetch: down })).rejects.toThrow('tilejson 503');
+    const odd = (async () => Response.json({ tiles: ['https://tiles.example/{z}/{x}/{y}.pbf'] })) as unknown as typeof fetch;
+    await expect(saveArea(plan('ofm', 3), { ...deps(host()), fetch: odd })).rejects.toThrow('no build');
+    expect([await areaRec('t-ofm'), (await filesOf('t-ofm')).size]).toEqual([null, 0]);
+  });
+
+  it('an area saved from another map source starts again empty: its tiles gone, its tiles none there not carried over', async () => {
+    // (GSI and USGS both unversioned: only the source tells them apart)
+    expect(await saveArea(plan('gsi', 3), deps(host({ status: (u) => (u.endsWith('/14/1/7.png') ? 404 : 200) })))).toMatchObject({ stored: 2, empty: ['14/1/7'] });
+    const h = host();
+    const m = await saveArea({ ...plan('usgs', 3), id: 't-gsi' }, deps(h));
+    expect(m).toMatchObject({ source: 'usgs', tiles: 3, stored: 3, empty: [], bytes: 300, done: true });
+    expect(h.tiles()).toHaveLength(3);
+    expect([...(await filesOf('t-gsi')).keys()].every((k) => k.startsWith('https://basemap.nationalmap.gov/'))).toBe(true);
+  });
+
+  it('a tile or a file the host answers with an error (a 5xx) is asked again, not stored as it', async () => {
+    const NET = 'https://app.test/hiking/net/y.json';
+    const n = new Map<string, number>();
+    const h = host({ status: (u) => { n.set(u, (n.get(u) ?? 0) + 1); return (u.endsWith('/14/1/7.png') || u === NET) && n.get(u)! < 3 ? 502 : 200; } });
+    const m = await saveArea({ ...plan('gsi', 3), files: ['hiking/net/y.json'] }, { ...deps(h), fileUrl: (p) => `https://app.test/${p}` });
+    expect(m).toMatchObject({ stored: 3, bytes: 300, done: true });
+    expect([n.get(NET), h.tiles().filter((a) => a.url.endsWith('/14/1/7.png')).length]).toEqual([3, 3]);
+    expect(m.have[NET]).toEqual({ v: null, n: 100 });
+  });
+
   it('deleted: its record and files gone', async () => {
     await saveArea(plan('usgs', 2), deps(host()));
     await deleteArea('t-usgs');

@@ -245,6 +245,40 @@ describe('validEventData: each type\'s shape', () => {
     expect(ok('wtask', { id: 'a2' })).toBe(false);
     expect(ok('anything_else', {})).toBe(false);
   });
+
+  it('the record\'s own rows and the admin\'s are never a phone\'s: a wet day, a かいがら correction, an InBody sheet', () => {
+    // (any key, the guest's too, could mint かいがら with a shop_adjust it was let send)
+    expect(ok('wet', { date: '2026-11-05' })).toBe(false);
+    expect(ok('shop_adjust', { who: 'A', shells: 500, note: 'x' })).toBe(false);
+    expect(ok('inbody', { date: '2026-11-05', weight: 60 })).toBe(false);
+  });
+
+  it('a farm batch by its ops (an older build\'s day refused), a snowboy from yesterday to tomorrow, a room\'s save by its `at`', () => {
+    const water = { o: 'water', p: 'fd:f.0.0' };
+    expect(ok('farm', { ops: [water, { o: 'plant', p: 'fd:f.1.0', c: 'tomato', src: 'start' }] })).toBe(true);
+    expect(ok('farm', { d: '2026-11-05', ops: [water] })).toBe(false);
+    expect(ok('farm', { ops: [] })).toBe(false);
+    expect(ok('farm', { ops: [{ o: 'water', p: 'plot1' }] })).toBe(false);
+    const sb = (d: string, b = 90, h = 80) => ({ id: `sb-${d}`, d, at: [0, 0], b, h, perfect: b >= 85 && h >= 85 && h <= b * 0.95 && h >= b * 0.8 });
+    expect(ok('snowboy', sb('2026-11-05'))).toBe(true);
+    expect(ok('snowboy', sb('2026-11-04'))).toBe(true);
+    expect(ok('snowboy', sb('2026-11-06', 100, 90))).toBe(true);
+    expect(ok('snowboy', sb('2026-11-07'))).toBe(false);
+    expect(ok('snowboy', sb('2026-11-03'))).toBe(false);
+    // (the verdict the phone claims must be the rule's: a perfect one gives a large snowflake)
+    expect(ok('snowboy', { ...sb('2026-11-05'), perfect: true })).toBe(false);
+    expect(ok('room_save', { sc: 't', n: 1, at: T, rm: true })).toBe(true);
+    expect(ok('room_save', { sc: 't', n: 1, at: AHEAD, rm: true })).toBe(false);
+    expect(ok('room_save', { sc: 't', n: 4, at: T, rm: true })).toBe(false);
+  });
+
+  it('a daily check: its day from CHECK_PAST_DAYS (35) back to tomorrow', () => {
+    const check = (d: string) => ok('check', { d, k: 'face', v: true });
+    expect([check('2026-11-05'), check('2026-11-06'), check('2026-10-01')]).toEqual([true, true, true]);
+    expect([check('2026-11-07'), check('2026-09-30')]).toEqual([false, false]);
+    expect(ok('check', { d: '2026-11-05', k: 'face', v: true, by: 'A' })).toBe(false);
+    expect(ok('check', { d: '2026-11-05', k: 'yoga', v: true })).toBe(false);
+  });
 });
 
 describe('goalDay', () => {
@@ -293,6 +327,23 @@ describe('eventSlot: the other slots', () => {
     expect(eventSlot('pref', 'G', 'G', { key: 'weatherMode', value: 'game' }, at)).toBe('pref|island|weatherMode');
     expect(eventSlot('pref', 'A', 'A', { key: 'seasonLook', value: null }, at)).toBe('pref|island|seasonLook');
     expect(eventSlot('pref', 'A', 'A', { key: 'stepsGoal', value: 9000, day: '2026-11-01' }, at)).toBe('pref|A|stepsGoal|2026-11-01');
+  });
+
+  it('a wet day and a sheet per date, a snowboy per id, a room\'s save per scope and slot, a check per sender, day and check', () => {
+    expect(eventSlot('wet', 'A', 'A', { date: '2026-11-02' }, at)).toBe('wet|2026-11-02');
+    expect(eventSlot('wet', 'A', 'A', {}, at)).toBeNull();
+    expect(eventSlot('inbody', 'A', 'B', { date: '2026-11-02' }, at)).toBe('inbody|A|2026-11-02');
+    expect(eventSlot('inbody', 'A', 'B', {}, at)).toBeNull();
+    expect(eventSlot('farm_water', 'A', 'A', {}, at)).toBeNull();
+    expect(eventSlot('snowboy', 'A', 'A', { id: 'sb-2026-11-02' }, at)).toBe('snowboy|sb-2026-11-02');
+    expect(eventSlot('snowboy', 'B', 'B', { id: 3 }, at)).toBeNull();
+    expect(eventSlot('room_save', 'A', 'A', { sc: 'u', n: 2, at, rm: true }, at)).toBe('room_save|u|2');
+    expect(eventSlot('room_save', 'A', 'A', { sc: 'x', n: 2 }, at)).toBeNull();
+    // (each sender's own: A's tick never replaces B's on the same day)
+    expect(eventSlot('check', 'A', 'A', { d: '2026-11-02', k: 'hiit', v: true }, at)).toBe('check|A|2026-11-02|hiit');
+    expect(eventSlot('check', 'B', 'B', { d: '2026-11-02', k: 'hiit', v: null }, at)).toBe('check|B|2026-11-02|hiit');
+    expect(eventSlot('check', 'A', 'A', { d: '2026-11-02', k: 'hiit' }, at)).toBeNull();
+    expect(eventSlot('nope', 'A', 'A', { id: 'x' }, at)).toBeNull();
   });
 
   it('a pack op and a wedding op take their own module\'s slot', () => {

@@ -9,12 +9,12 @@ import { join } from 'node:path';
 
 export const FLOOR = 85;
 const SCOPE = /^src\/lib\/(contract|sync|offline)\/[^/]+\.ts$|^src\/service-worker\/[^/]+\.ts$|^src\/lib\/store\/(actions|meals)\.ts$/;
-/** below FLOOR: their own floors, the next to test (2026-11-10; the service worker's two 2026-12-12, as offline/ and
- *  service-worker/ came into scope: index.ts's install, activation and launch hold in index.test.ts, its fetch routes in the e2e) */
+/** below FLOOR: their own floors, the next to test (2026-11-10; the service worker's index.ts 2026-12-12, as offline/ and
+ *  service-worker/ came into scope: its install, activation and launch hold in index.test.ts, its fetch routes in the
+ *  e2e; money.ts left 2026-12-17, its wiring in money-worker.test.ts) */
 export const RATCHET: Record<string, number> = {
   'src/lib/contract/ticket.ts': 80,
-  'src/service-worker/index.ts': 30,
-  'src/service-worker/money.ts': 33
+  'src/service-worker/index.ts': 30
 };
 
 type Summary = Record<string, { lines: { pct: number; total: number } }>;

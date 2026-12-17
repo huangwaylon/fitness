@@ -415,6 +415,98 @@ describe('calSync', () => {
     expect(r.reads).toHaveLength(3);
   });
 
+  it('disposed, a write taken for a name switched from leaves its cells in the store (its key once none are left)', async () => {
+    page();
+    const r = relay();
+    const store = memStore({ me: A, pending: {} });
+    const s = calSync(r.io, cal(), store);
+    s.set('2027-01-02', 'o');
+    s.setMe(B);
+    expect(r.writes.map((w) => w.args)).toEqual([{ m: A, cells: [['2027-01-02', 'o']] }]);
+    s.dispose();
+    // (the one in flight isn't sent again as a keepalive)
+    expect(r.writes).toHaveLength(1);
+    expect(store.kept).toEqual({ me: B, pending: {}, others: { [A]: { '2027-01-02': 'o' } } });
+    await r.writes[0].answer(ok(cal({ [A]: { '2027-01': row('-o') } })));
+    expect(store.kept).toEqual({ me: B, pending: {}, others: {} });
+
+    // a board opened meanwhile marked another of A's: only the cell sent leaves the store
+    const r2 = relay(), store2 = memStore({ me: A, pending: {} });
+    const s2 = calSync(r2.io, cal(), store2);
+    s2.set('2027-01-02', 'o');
+    s2.setMe(B);
+    s2.dispose();
+    store2.kept = { me: B, pending: {}, others: { [A]: { '2027-01-02': 'o', '2027-01-09': 'x' } } };
+    await r2.writes[0].answer(ok(cal({ [A]: { '2027-01': row('-o') } })));
+    expect(store2.kept).toEqual({ me: B, pending: {}, others: { [A]: { '2027-01-09': 'x' } } });
+
+    // the store emptied since (the calendar gone): an ok reply writes nothing back
+    const r3 = relay(), store3 = memStore({ me: A, pending: {} });
+    const s3 = calSync(r3.io, cal(), store3);
+    s3.set('2027-01-02', 'o');
+    s3.dispose();
+    store3.kept = null;
+    await r3.writes[0].answer(ok(cal({ [A]: { '2027-01': row('-o') } })));
+    expect(store3.kept).toBeNull();
+  });
+
+  it('a read that finds the calendar gone ends the board: nothing more read or sent', async () => {
+    const r = relay(), store = memStore({ me: A, pending: {} });
+    const s = calSync(r.io, cal(), store);
+    void s.refresh();
+    await r.reads[0].answer({ ok: false, error: 'gone' });
+    expect(s.status).toBe('idle');
+    s.set('2027-01-02', 'o');
+    s.retry();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect([r.reads.length, r.writes.length]).toEqual([1, 0]);
+    // (a read made elsewhere after the end changes nothing)
+    s.adopt(cal({ [B]: { '2027-01': row('x') } }));
+    expect(s.data.marks[B]).toBeUndefined();
+  });
+
+  it('a read without my name: back to 見るだけ, its cells dropped unsent; a month gone drops its cells, the rest go', async () => {
+    const r = relay(), store = memStore({ me: A, pending: {} });
+    const s = calSync(r.io, cal(), store);
+    s.edit();
+    s.set('2027-01-02', 'o');
+    s.adopt(cal({}, { members: [{ id: B, name: 'たろう' }] }));
+    expect([s.me, s.mode, s.unsent, store.kept]).toEqual([null, 'results', 0, { me: null, pending: {} }]);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(r.writes).toHaveLength(0);
+    // (a name not on the calendar can't be picked)
+    s.setMe('cccccccc');
+    expect([s.me, s.mode]).toEqual([null, 'results']);
+
+    s.setMe(B);
+    s.set('2027-01-02', 'o');
+    s.set('2027-03-02', 'a');
+    s.adopt(cal({}, { months: ['2027-01'], members: [{ id: B, name: 'たろう' }] }));
+    expect(s.unsent).toBe(1);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(r.writes.map((w) => w.args)).toEqual([{ m: B, cells: [['2027-01-02', 'o']] }]);
+    // (a month no longer on the calendar takes no fill)
+    s.fill('empty-o', '2027-03');
+    expect(s.unsent).toBe(1);
+  });
+
+  it('stale, and its read gets no answer: the cells kept, offline, sent again on the retry table', async () => {
+    const r = relay();
+    const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));
+    s.set('2027-01-02', 'o');
+    await vi.advanceTimersByTimeAsync(1200);
+    await r.writes[0].answer({ ok: false, error: 'stale' });
+    await r.reads[0].answer({ ok: false, error: 'offline' });
+    expect([s.status, s.unsent]).toEqual(['offline', 1]);
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(r.writes).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(r.writes[1].args.cells).toEqual([['2027-01-02', 'o']]);
+    // (stale again for the same cells is bad now: the read once was spent)
+    await r.writes[1].answer({ ok: false, error: 'stale' });
+    expect([r.reads.length, s.unsent, s.status]).toEqual([1, 0, 'failed']);
+  });
+
   it('every date of the months is markable; one outside them is not', () => {
     const r = relay();
     const s = calSync(r.io, cal(), memStore({ me: A, pending: {} }));

@@ -56,6 +56,38 @@ describe('the saved areas in IndexedDB', () => {
     t.mockRestore();
   });
 
+  it('a read that fails (not a dead connection): the worker\'s lookup a miss at once, never a hang; a record none; a delete false; the list an error', async () => {
+    await putFile('trail-a', T1, new Blob(['a']), 'image/png', null);
+    await putArea(rec('trail-a', { stored: 1 }));
+    const t = vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => { throw new DOMException('gone', 'NotFoundError'); });
+    expect([await savedFile(T1), await areaRec('trail-a'), await deleteArea('trail-a')]).toEqual([undefined, null, false]);
+    await expect(allAreas()).rejects.toThrow('gone');
+    t.mockRestore();
+    // (nothing was lost: the next read finds it all)
+    expect([await (await savedFile(T1))!.text(), (await areaRec('trail-a'))?.stored]).toEqual(['a', 1]);
+  });
+
+  it('an open refused (blocked, an error, a throw): no database this time, and the next ask opens it again', async () => {
+    let opens = 0;
+    const real = new IDBFactory();
+    const flaky = (how: 'error' | 'blocked' | 'throw') => ({
+      open: (...a: Parameters<IDBFactory['open']>) => {
+        if (opens++ > 0) return real.open(...a);
+        if (how === 'throw') throw new DOMException('denied', 'SecurityError');
+        const r = {} as IDBOpenDBRequest;
+        queueMicrotask(() => (r[how === 'error' ? 'onerror' : 'onblocked'] as () => void)());
+        return r;
+      }
+    }) as unknown as IDBFactory;
+    for (const how of ['error', 'blocked'] as const) {
+      opens = 0;
+      configureOffline(flaky(how));
+      expect(await areaRec('x'), how).toBeNull();
+      await putArea(rec('x', { stored: 3 }));
+      expect([opens, (await areaRec('x'))?.stored], how).toEqual([2, 3]);
+    }
+  });
+
   it('no database (private mode): no areas, every lookup a miss, a write refused', async () => {
     configureOffline(null);
     expect([await allAreas(), await areaRec('x'), await savedFile(T1), await deleteArea('x')]).toEqual([[], null, undefined, false]);

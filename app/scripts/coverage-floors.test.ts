@@ -10,7 +10,7 @@ describe('coverage floors', () => {
       '/x/app/src/lib/sync/b.ts': at(FLOOR),
       '/x/app/src/lib/offline/c.ts': at(FLOOR - 1),
       '/x/app/src/service-worker/d.ts': at(FLOOR - 1),
-      '/x/app/src/service-worker/money.ts': at(RATCHET['src/service-worker/money.ts']),
+      '/x/app/src/service-worker/index.ts': at(RATCHET['src/service-worker/index.ts']),
       '/x/app/src/lib/store/actions.ts': at(FLOOR - 1),
       '/x/app/src/lib/store/meals.ts': at(FLOOR),
       '/x/app/src/lib/store/week.svelte.ts': at(10),
@@ -21,6 +21,6 @@ describe('coverage floors', () => {
   });
 
   it('names a ratchet floor 5 points under its file, to raise', () => {
-    expect(floors({ '/x/app/src/service-worker/money.ts': at(RATCHET['src/service-worker/money.ts'] + 5) }).raise).toHaveLength(1);
+    expect(floors({ '/x/app/src/service-worker/index.ts': at(RATCHET['src/service-worker/index.ts'] + 5) }).raise).toHaveLength(1);
   });
 });
