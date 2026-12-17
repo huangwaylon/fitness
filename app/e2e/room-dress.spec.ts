@@ -11,7 +11,7 @@ type Piece = { id: string; item: string; x: number; z: number; f: number };
 type T = {
   loading(): number; pieces(): Piece[]; fill(codes: string[]): number; tile(x: number, z: number): [number, number]; playing(): string | null;
   dressing(): boolean; sparking(): string | null; reaction(id: string): string | null; fx(id: string): { on: boolean; glow: number } | null;
-  stats(): { frames: number }; taps(): number; hit(x: number, y: number): { kind: string; id?: string } | undefined; who(w: string): { walking: boolean } | null;
+  stats(): { frames: number; queued: boolean }; taps(): number; switchTo(id: string, l: 0 | 1): void; hit(x: number, y: number): { kind: string; id?: string } | undefined; who(w: string): { walking: boolean } | null;
 };
 const te = <R,>(page: Page, fn: (t: T) => R) => page.evaluate(`(${fn.toString()})(window.__tent)`) as Promise<R>;
 const evalArg = <R, A>(page: Page, fn: (t: T, a: A) => R, a: A) => page.evaluate(`(${fn.toString()})(window.__tent, ${JSON.stringify(a)})`) as Promise<R>;
@@ -92,6 +92,29 @@ test("a clothes wardrobe opens すがた (the guest's own too); a fridge is stil
     await expect(sheet(a)).toHaveCount(0);
     await ctx.close();
   }
+});
+
+test('under すがた the tent draws no frames, a fan on behind it; closed, it draws again (review ISL-03)', async ({ browser, browserName }) => {
+  const touch = browserName === 'webkit', ctx = await ctxOf(browser, touch), a = await ctx.newPage();
+  const ps = await furnished(a, ['f3959', 'f2736']);
+  const wardrobe = ps.find((p) => p.item === 'f3959')!, fan = ps.find((p) => p.item === 'f2736')!;
+  await evalArg(a, (t, id) => t.switchTo(id, 1), fan.id);
+  // (the blades at the rest rate: a frame always asked for)
+  const f0 = await te(a, (t) => t.stats().frames);
+  await expect.poll(() => te(a, (t) => t.stats().frames)).toBeGreaterThan(f0 + 10);
+  await tapPiece(a, wardrobe, touch);
+  await expect(sheet(a).locator('[data-look-page]')).toBeVisible({ timeout: 8000 });
+  await sheet(a).evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
+  await expect.poll(() => te(a, (t) => t.stats().queued)).toBe(false);
+  const f1 = await te(a, (t) => t.stats().frames);
+  // (30 display frames on: a fan's 30 a second drew ~15 in them)
+  await a.evaluate(() => new Promise<void>((r) => { let n = 30; const f = () => (--n ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); }));
+  expect(await te(a, (t) => t.stats().frames)).toBe(f1);
+  const close = sheet(a).locator('.titlebar .close');
+  await (touch ? close.tap() : close.click());
+  await expect(sheet(a)).toHaveCount(0);
+  await expect.poll(() => te(a, (t) => t.stats().frames)).toBeGreaterThan(f1 + 10);
+  await ctx.close();
 });
 
 test('a clock: my villager says the Tokyo time in a balloon (?date)', async ({ browser, browserName }) => {

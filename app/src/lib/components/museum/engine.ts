@@ -262,7 +262,7 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
   }
 
   // ---- the warm-up (warm.ts) ----
-  const warmup = museumWarmup(c, walls, retired, (sc) => cutaway.stateOf(sc).fade, kit.pending);
+  const warmup = museumWarmup(c, walls, retired, (sc) => cutaway.stateOf(sc).fade, kit.pending, loop.off);
   function warmSoon() {
     warmup.soon();
   }
@@ -518,6 +518,7 @@ export function createMuseum(canvas: HTMLCanvasElement, o: { base: string; world
     stats: () => ({ frames: log.frames, draws, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, dpr: renderer.getPixelRatio(), cost: [...log.cost], queued: pace.asked(), ambient: ambientOn, loading: kit.pending(), warming: warmup.warming(),
       mem: gpuMem(renderer) }),
     ready: log.ready,
+    pause: loop.pause,
     dispose() {
       blink.clear();
       // (once: a second call ended an ended renderer, and the room's failure path may follow its own)

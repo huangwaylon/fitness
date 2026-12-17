@@ -7,8 +7,9 @@ import type { WallMesh } from './walls.ts';
 import type { Ctx, Exhibit, Screen } from './types.ts';
 
 /** `pending` the models still loading, `retired` the exhibits taken down but not yet disposed (disposed once a compile
- *  that had their programs is done), `fadeOf` a screen's fade (cutaway.ts). */
-export function museumWarmup(c: Ctx, walls: readonly WallMesh[], retired: Exhibit[], fadeOf: (sc: Screen) => number, pending: () => number) {
+ *  that had their programs is done), `fadeOf` a screen's fade (cutaway.ts), `off` nothing drawn for now (hidden, or
+ *  under a sheet: rooms/frameLoop.ts). */
+export function museumWarmup(c: Ctx, walls: readonly WallMesh[], retired: Exhibit[], fadeOf: (sc: Screen) => number, pending: () => number, off: () => boolean) {
   const { renderer, scene, camera, exhibits, alive } = c;
   /** Textures sent to the GPU, and those waiting (in order). A scan (warm, 250 ms after the last ask: soon) only
    *  adds to the queue; the queue's own chain (stepT, never cleared by a new ask) sends 8 every 32 ms and marks each
@@ -26,7 +27,7 @@ export function museumWarmup(c: Ctx, walls: readonly WallMesh[], retired: Exhibi
   function warm() {
     const loading = pending();
     if (!alive() || loading) return void (warming = !!loading);
-    if (document.hidden) return warmUp.hold();
+    if (off()) return warmUp.hold();
     scene.traverse((n) => {
       const ms = (n as Mesh).material;
       if (!ms) return;
@@ -40,7 +41,7 @@ export function museumWarmup(c: Ctx, walls: readonly WallMesh[], retired: Exhibi
     stepT = undefined;
     if (!alive()) return;
     // (the rest when shown: the queue kept)
-    if (document.hidden) return warmUp.hold();
+    if (off()) return warmUp.hold();
     let n = 0;
     for (const t of warmQ) {
       warmQ.delete(t);

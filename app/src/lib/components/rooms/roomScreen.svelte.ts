@@ -3,7 +3,8 @@
 // while they're in here (store/where.svelte.ts), walking where they walk: each only once their word says where they
 // are (`theirAt`), or, one said to be inside with no word of where, at their side of the door UNHEARD_MS after I came
 // in: never at a made-up spot meanwhile; the looks worn (a change swaps the model in place); the finger (a tap the
-// room's, a drag the camera's, two fingers a pinch: rooms/gesture.ts) and ↺; the room's night and lens.
+// room's, a drag the camera's, two fingers a pinch: rooms/gesture.ts) and ↺; the room's night and lens; its frames
+// paused under a full-height sheet or the harvest overlay (rooms/frameLoop.ts).
 import { untrack } from 'svelte';
 import type { Intent, Relayed, Pt, TentScope } from '#lib/contract/live-protocol.ts';
 import type { WeekView, Who } from '#lib/types.ts';
@@ -16,6 +17,7 @@ import { replayWalk, roomRelay } from './roomRelay.ts';
 import { gestures, roomCamera } from './gesture.ts';
 import { nightOf } from './speaker.ts';
 import { lens } from './lens.svelte.ts';
+import { ui } from '#lib/ui-state/ui.svelte.ts';
 import type { RoomEngine, RoomLook } from './roomCore.ts';
 
 type Tent = Extract<Relayed, { kind: 'tent' }>;
@@ -121,6 +123,11 @@ export function createRoomScreen<E extends Engine>(o: {
 
   $effect(() => o.eng()?.night(nightOf(theme.tod)));
   $effect(() => o.eng()?.lens(lens.fov));
+  // (a full-height sheet up, すがた from a mirror, or the harvest overlay: no frames, as the island's IslandScene covered)
+  $effect(() => {
+    const e = o.eng(), on = ui.up.length > 0 || ui.overlay;
+    if (e) untrack(() => e.pause(on));
+  });
 
   return {
     me, partner, others, nameOf, sideX, here, own, relay, relayNow, send, lookOf, heardTent, camera, fingers,

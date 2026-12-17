@@ -30,7 +30,7 @@ export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more:
     shown: () => (blinkSoon(), warmUp.resume()),
     restored: () => void (c.shadowsDirty = true)
   });
-  const { invalidate, hold, log, pace } = loop;
+  const { invalidate, hold, log, pace, off } = loop;
   function frame(t: number, dt: number): { more: boolean; ambient: number } {
     const { more, ambient } = d.step(t, dt);
     if (c.shadowsDirty) {
@@ -115,13 +115,13 @@ export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more:
   const warmUp = warmer(400, warm, () => !noDraw && !c.disposed);
   function warm() {
     if (c.disposed) return;
-    if (document.hidden) return warmUp.hold();
+    if (off()) return warmUp.hold();
     // (a change's frame coming waits; the ambience's own, armed the whole visit with a fan on, doesn't)
     if (d.pending() || pace.asked() || !log.frames) return void warmUp.soon();
     const meshes = meshesOf(false);
     const step = () => {
       if (c.disposed) return;
-      if (document.hidden) return warmUp.hold();
+      if (off()) return warmUp.hold();
       if (pace.asked()) return warmUp.later(step, 100);
       primeNext(meshes);
       if (meshes.length) warmUp.later(step, 20);
@@ -141,8 +141,9 @@ export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more:
   }
   function blinks() {
     if (c.disposed) return;
-    // (hidden: no timer till it's shown again, onVis; a frame coming: its own step shows the face, and asks again)
-    if (document.hidden) return;
+    // (hidden or under a sheet: no timer till it's shown again; a frame coming: its own step shows the face, and asks
+    // again)
+    if (off()) return;
     if (pace.queued()) return blinkSoon();
     let changed = false;
     for (const w of c.villagers.values()) if (w.v3 && !w.path && !w.posing && w.v3.blink(now())) changed = true;
@@ -151,7 +152,7 @@ export function createLoop(c: Ctx, d: { step: (t: number, dt: number) => { more:
   }
 
   return {
-    invalidate, redraw, hold, ready: log.ready,
+    invalidate, redraw, hold, ready: log.ready, pause: loop.pause,
     /** Frames drawn so far. */
     frames: () => log.frames,
     /** Every piece asked for is in: the warm-up soon. */

@@ -3,9 +3,11 @@
 // rate), the first held for the villagers' models (roomCore.ts entryHold). Each engine's `frame` does its step and its
 // draw (and counts its cost: `log.drew`, the budget checks' own measure); then another frame at once (`more`), else
 // its rest rate (`ambient` frames a second; 0: none) and `idle` (what changes while still: the faces' blinks, a timer).
-// Shown again or a lost context back: a frame, and the engine's own (`shown`, `restored`).
+// Shown again or a lost context back: a frame, and the engine's own (`shown`, `restored`). Paused (a full-height sheet
+// or the harvest overlay over the room: rooms/roomScreen.svelte.ts, as the island's engine.ts pause): no frame at all,
+// none asked for, the engines' timers (the faces' blinks, the warm-up) held by `off`; unpaused, a frame and `shown`.
 import { FPS } from '#lib/ui-state/frameRate.ts';
-import { pacer } from '../world3d/pace.ts';
+import { pacer, type PaceClock } from '../world3d/pace.ts';
 import { watchContext } from '../world3d/stage.ts';
 import { onShown } from '#lib/onReturn.ts';
 import { entryHold, frameLog } from './roomCore.ts';
@@ -23,18 +25,18 @@ export function frameLoop(d: {
   gl: Parameters<typeof watchContext>[1];
   shown: () => void;
   restored: () => void;
-}) {
+}, clock?: PaceClock) {
   const log = frameLog();
-  const pace = pacer((vsync) => frame(vsync));
+  const pace = pacer((vsync) => frame(vsync), clock);
   /** The first frame waits for the villagers' models (rooms/roomCore.ts entryHold). */
   const hold = entryHold(() => invalidate());
-  let lastT = 0;
+  let lastT = 0, paused = false;
   function invalidate() {
-    if (d.alive()) pace.kick();
+    if (d.alive() && !paused) pace.kick();
   }
   function frame(vsync = now()) {
     // (the first frame's programs made ready while it holds for the villagers too)
-    if (!d.alive() || (!log.frames && (!(d.primed?.() ?? true) || hold.holding(log.frames))) || !pace.due(vsync, FPS)) return;
+    if (!d.alive() || paused || (!log.frames && (!(d.primed?.() ?? true) || hold.holding(log.frames))) || !pace.due(vsync, FPS)) return;
     const t = now();
     const { more, ambient } = d.frame(t, lastT ? Math.min(100, t - lastT) : 16);
     lastT = t;
@@ -44,7 +46,7 @@ export function frameLoop(d: {
     d.idle(t, ambient > 0);
   }
   const offShown = onShown(() => {
-    if (!d.alive()) return;
+    if (!d.alive() || paused) return;
     invalidate();
     d.shown();
   });
@@ -55,6 +57,14 @@ export function frameLoop(d: {
   });
   return {
     invalidate, hold, log, pace,
+    /** Nothing is drawn for now (the page hidden, or paused): the engines' own timers wait for `shown`. */
+    off: () => document.hidden || paused,
+    pause(on: boolean) {
+      if (on === paused) return;
+      paused = on;
+      if (on) pace.stop();
+      else if (d.alive()) (invalidate(), d.shown());
+    },
     dispose() {
       pace.stop();
       hold.dispose();

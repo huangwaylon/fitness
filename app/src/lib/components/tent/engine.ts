@@ -170,6 +170,7 @@ export function createTent(canvas: HTMLCanvasElement, o: { shell?: Shell } = {})
     },
     drawMs: loop.drawMs,
     ready: loop.ready,
+    pause: loop.pause,
     dispose() {
       // (once: a second call ended an ended renderer, and the room's failure path may follow its own)
       if (c.disposed) return;

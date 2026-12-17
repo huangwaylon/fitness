@@ -78,6 +78,8 @@ export interface RoomEngine<A extends string = Who> {
   client(x: number, y: number, z: number): [number, number];
   /** The first frame was drawn (the room on screen). */
   ready: Promise<void>;
+  /** A full-height sheet or the harvest overlay over the room: no frames (rooms/frameLoop.ts); off, drawn again. */
+  pause(on: boolean): void;
   dispose(): void;
 }
 

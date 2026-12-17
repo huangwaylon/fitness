@@ -8,7 +8,6 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { compileModule } from 'svelte/compiler';
 import { transformWithOxc } from 'vite';
 import type { World } from './camera.svelte.ts';
-import type { WorldNews } from '#lib/store/world.svelte.ts';
 
 const BALL = { id: 'sb1', x: 300, z: 300, s: 0.3 };
 vi.mock('./ambientClock.ts', () => ({ islandDay: () => '2026-12-17' }));
@@ -26,10 +25,12 @@ const gen = new URL(`./snowballs.client-${process.pid}.gen.ts`, import.meta.url)
 afterAll(() => rmSync(gen, { force: true }));
 const src = (await transformWithOxc(readFileSync(new URL('./snowballs.svelte.ts', import.meta.url), 'utf8'), 'snowballs.svelte.ts', { lang: 'ts' })).code;
 writeFileSync(gen, compileModule(src, { generate: 'client', filename: 'snowballs.svelte.js' }).js.code);
-const $ = (await import('svelte/internal/client')) as unknown as { flush(): void };
+const runtime = 'svelte/internal/client'; // (the generated module's own; untyped)
+const $ = (await import(/* @vite-ignore */ runtime)) as { flush(): void };
 const flushSync = () => $.flush();
 const { world } = await import('#lib/store/world.svelte.ts');
 const { useSnowballs } = (await import(/* @vite-ignore */ gen.href)) as typeof import('./snowballs.svelte.ts');
+type WorldNews = Parameters<Parameters<typeof world.on>[0]>[0];
 
 describe('snowballs: one roll per ball at a time', () => {
   let heard: (n: WorldNews) => void = () => {};
