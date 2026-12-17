@@ -27,6 +27,16 @@ for (const room of ROOMS) {
   /** At rest: the camera's glide and the head's easing done, and my villager not walking (the museum's exhibits may
    *  move on: a wing seen through its opening). */
   const rest = (page: Page) => expect.poll(() => r(page, (h) => !h.fpv()?.busy && !h.walking('A')), { timeout: 15_000 }).toBe(true);
+  /** A tap's walk: my villager ends within 3 of `goal` (12 or more off before it), the room at rest. (Where it ends, not
+   *  `walking` seen on the way: a walk of 18 at PACE 45 is 0.4 s, and the hunt's loaded VM answered the click and the
+   *  first poll after it was over, 12-16.) */
+  const walksTo = async (page: Page, goal: [number, number]) => {
+    await expect.poll(async () => {
+      const [x, z] = await r(page, (h) => h.mine());
+      return Math.hypot(x - goal[0], z - goal[1]);
+    }).toBeLessThan(3);
+    await rest(page);
+  };
 
   test(`${room.name}: the eye button, a look round, a tap to walk, back to the room's camera; kept across a visit`, async ({ page }) => {
     test.setTimeout(60_000);
@@ -69,10 +79,7 @@ for (const room of ROOMS) {
     const goal: [number, number] = [f2.eye[0] + Math.sin(f2.yaw) * 18, f2.eye[2] + Math.cos(f2.yaw) * 18];
     const [tx, ty] = await page.evaluate(([h, x, z]) => (window as unknown as Record<string, R>)[h].px(x, z), [room.hook, ...goal] as const);
     await page.mouse.click(tx, ty);
-    await expect.poll(() => r(page, (h) => h.walking('A'))).toBe(true);
-    await rest(page);
-    const [mx, mz] = await r(page, (h) => h.mine());
-    expect(Math.hypot(mx - goal[0], mz - goal[1])).toBeLessThan(3);
+    await walksTo(page, goal);
     // standing at its eyes, its head settled: the idle never moves the eye, so nothing draws (the tent: a blink's
     // frames; the museum: at most its exhibits' 30 a second, under the e2e's 60 cap)
     await page.waitForTimeout(1500);
@@ -145,10 +152,7 @@ for (const room of ROOMS) {
     const goal: [number, number] = [f3.eye[0] + Math.sin(f3.yaw) * 18, f3.eye[2] + Math.cos(f3.yaw) * 18];
     const [tx, ty] = await page.evaluate(([h, x, z]) => (window as unknown as Record<string, R>)[h].px(x, z), [room.hook, ...goal] as const);
     await page.mouse.click(tx, ty);
-    await expect.poll(() => r(page, (h) => h.walking('A'))).toBe(true);
-    await rest(page);
-    const [mx, mz] = await r(page, (h) => h.mine());
-    expect(Math.hypot(mx - goal[0], mz - goal[1])).toBeLessThan(3);
+    await walksTo(page, goal);
     await page.mouse.move(cx, cy);
     await page.mouse.down();
     await page.mouse.move(cx + 150, cy, { steps: 5 });
