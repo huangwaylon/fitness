@@ -41,6 +41,9 @@
   let rows = $state<MemberRow[]>(untrack(() => (start ? rowsOf(start.cal) : [])));
   let bulk = $state('');
   let busy = $state(false);
+  /** Drawn (‹ ✕ unmount it while a save's re-read is out: nothing is then said or written for a form not there). */
+  let live = true;
+  $effect(() => () => void (live = false));
   /** 作成 tapped with a problem: it's said. */
   let tried = $state(false);
 
@@ -96,9 +99,14 @@
     busy = true;
     const d: CalDraft = { title: title.trim(), months, members: membersOut(), ...(base ? { id: base.cal.id, upd: base.cal.upd } : {}) };
     const r = await saveCal(d);
+    // (stale: busy till it's read again, else a second 保存 sends the old upd and comes back stale too)
+    if (base && !r.ok && r.error === 'bad_request' && r.detail === 'stale') {
+      await stale(base);
+      busy = false;
+      return;
+    }
     busy = false;
     if (r.ok) return onsaved(r.cal, r.share);
-    if (base && r.error === 'bad_request' && r.detail === 'stale') return void stale(base);
     if (base && r.error === 'bad_request' && r.detail === 'gone') return ongone(base.cal.id);
     toasts.show(failText(r, t, { cap: 'cal.cap', offline: 'cal.offline', other: 'cal.saveFailed' }), 2600, { low: true });
   }
@@ -106,7 +114,9 @@
    *  else the form as the calendar now is. */
   async function stale(was: Base) {
     const r = await getCal(was.cal.id);
-    if (!r.ok) return void toasts.show(t('cal.saveFailed'), 2600, { low: true });
+    if (!r.ok) return void (live && toasts.show(t('cal.saveFailed'), 2600, { low: true }));
+    // (the form gone: the page under still shows the calendar as it now is)
+    if (!live) return onfresh(r.cal, r.marks, r.share);
     const now: Base = { cal: r.cal, marks: r.marks };
     const theirs = { title: r.cal.title !== was.cal.title, months: r.cal.months.join() !== was.cal.months.join(), members: !sameMembers(r.cal.members, was.cal.members) };
     const mine = { title: titleChanged(was), months: monthsChanged(was), members: membersChanged(was) };

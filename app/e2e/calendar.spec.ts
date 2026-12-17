@@ -142,8 +142,20 @@ test('a save after another phone’s: said, and the form shows the calendar as i
   await form.locator('[data-cal-month="2027-03"]')[how]();
   // B renames it meanwhile
   expect((await call(b, { action: 'cal_save', id: cal.id, upd: cal.upd, title: 'しんねんかい', months: ['2027-01', '2027-02'], members: cal.members })).ok).toBe(true);
+  // (the re-read held: the form stays busy till it's back, 保存 can't send the old upd again meanwhile)
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await a.route(`${RELAY_ORIGIN}/**`, async (route) => {
+    if (route.request().postData()?.includes('"cal_get"')) await held;
+    return route.fallback();
+  });
+  const reread = a.waitForRequest((r) => !!r.postData()?.includes('"cal_get"'));
   await verb(a)[how]();
+  await reread;
+  expect(await form.getAttribute('aria-busy')).toBe('true');
+  release();
   await expect(banner(a)).toContainText('他の人が変更しました');
+  await expect(form).toHaveAttribute('aria-busy', 'false');
   await expect(form.locator('[data-cal-title]')).toHaveValue('しんねんかい');
   await expect(form.locator('[data-cal-month="2027-03"]')).toHaveAttribute('aria-pressed', 'true');
   await verb(a)[how]();
