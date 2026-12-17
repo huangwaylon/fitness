@@ -5,7 +5,8 @@
 # the schedule the backstop, skipping itself after a dispatched run in 20 h; and on demand. It gates nothing and stays
 # green: any test failing even once (or the hunt itself broken) opens or comments on the one `flake` issue with the
 # shards' summaries, worst first (.github/scripts/ops-issue.sh), a clean night closes it. A shard GitHub's macOS pool
-# never gave a machine is hunted once more after the rest (`unacquired`, `hunt-again`); never run, it is `no_machine`.
+# never gave a machine (or lost before its tests) is hunted once more after the rest (`unacquired`, `hunt-again`); never
+# run, it is `no_machine`.
 name: e2e flake hunt
 
 on:
@@ -115,7 +116,9 @@ jobs:
       # naming it out_of_time, before the job's 120 kill would lose them; 12-16's slowest shard was 104 min at 2 × 3,
       # ~1.2× that at 1 × 2 would pass 120: I5-01)
       # (the dispatch's `repeat` reaches the shell through env, digits only)
-      - id: e2e
+      # (named: .github/scripts/no-machine.sh reads whether it ever started)
+      - name: Tests
+        id: e2e
         continue-on-error: true
         env:
           REPEAT: ${{ inputs.repeat || '2' }}
@@ -158,8 +161,9 @@ jobs:
   # The shards GitHub's macOS arm64 pool never gave a machine: cancelled 15 min to 2 h after queueing with no step run
   # ("The job was not acquired by Runner of type hosted even after multiple attempts", "Due to capacity constraints, jobs
   # targeting macOS arm64 runners may experience longer queue times"; 1 of 5 on 11-09, 2 on 12-02, 4 on 12-14 and 2 of
-  # them again, 2 on 12-15 after 1 h 51), not the hunt's timeout. Their numbers as a JSON list for hunt-again, [] when
-  # every shard ran.
+  # them again, 2 on 12-15 after 1 h 51), not the hunt's timeout; or whose machine was lost before their tests ("The
+  # hosted runner lost communication with the server": the tier's 12-18 07:00, shard 4; .github/scripts/no-machine.sh).
+  # Their numbers as a JSON list for hunt-again, [] when every shard ran.
   unacquired:
     needs: [build, hunt]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
@@ -170,13 +174,15 @@ jobs:
     outputs:
       shards: ${{ steps.find.outputs.shards }}
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/
       - id: find
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          shards=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | select((.name | test("^hunt \\([0-9]+\\)$")) and .conclusion == "cancelled" and (.steps | length) == 0)
-              | .name | capture("\\((?<n>[0-9]+)\\)").n' | jq -cs 'map(tonumber) | sort') || shards='[]'
+          shards=$(.github/scripts/no-machine.sh hunt --only | jq -cs sort) || shards='[]'
           echo "no machine: $shards"
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
 
@@ -200,7 +206,7 @@ jobs:
 
   # The night's verdict → the `flake` issue: a shard red (a test failed that wasn't the browser crashing), a shard that
   # ran with no verdict or the build broken (hunt_broken), one stopped at its 110 min (out_of_time), one GitHub never
-  # gave a machine (no_machine: .github/scripts/no-machine.sh); all clean closes it. Flakes are the hunt's finds, not its
+  # gave a machine that ran its tests (no_machine: .github/scripts/no-machine.sh); all clean closes it. Flakes are the hunt's finds, not its
   # failure: the job fails on hunt_broken and out_of_time, and on no_machine while the issue says one of the three (nothing ran that could clear it; with
   # no flake found the title keeps the old reason: "still open from before: ..."); the Jobs page's
   # strip reads this job, not the run (a cancelled shard fails the run though hunt-again ran it: relay/src/jobs.ts).
