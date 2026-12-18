@@ -301,8 +301,14 @@ export async function tapAt<A>(page: Page, aim: Aim<A>, arg: A, o: { clear?: rea
     });
     return { x, y, on, ground };
   })(${aim.toString()}, ${JSON.stringify(arg)}, ${JSON.stringify(clear)}, ${!!o.dispatch}, ${o.twice ? 2 : 1})`) as Promise<Tapped | { why: string }>;
-  let last = { why: 'not tried' } as Tapped | { why: string };
-  await expect.poll(async () => 'x' in (last = await read()) || last.why, { timeout: o.timeout ?? 10_000, intervals: o.intervals, message: o.message ?? 'a frame-locked tap' }).toBe(true);
+  let last = { why: 'not tried' } as Tapped | { why: string }, reading: Promise<Tapped | { why: string }> | null = null;
+  await expect.poll(async () => 'x' in (last = await (reading = read())) || last.why, { timeout: o.timeout ?? 10_000, intervals: o.intervals, message: o.message ?? 'a frame-locked tap' }).toBe(true)
+    .catch(async (e: Error) => {
+      // (the poll's time ran out with a read under way: one that found its point has held the frames, or sent the taps,
+      // so the tap goes on. On the 12-17 macOS hunt's VM a 1.5 s read lost so a cast that had happened, and castIn's
+      // next try found the shadow gone: critters3d's missed bite)
+      if (!('x' in (last = await reading?.catch(() => last) ?? last))) throw e;
+    });
   const t = last as Tapped;
   if (o.dispatch) return t;
   try {
@@ -605,14 +611,15 @@ export async function tapWater(page: Page, water: string, zoom = 1, away = 40, {
 }
 
 /** A cast by the shadow in `water` from its bank (`tapWater`, frame-locked), checked, and tried again where the shadow
- *  has gone (at most four) until the tap cast. Where it cast (client px): a reel's tap there is on the island, never on
- *  a door (a door with the line out goes in). */
+ *  has gone (at most four: no water by it to tap within 1.5 s, my villager put by it again) until the tap cast. Where it
+ *  cast (client px): a reel's tap there is on the island, never on a door (a door with the line out goes in). */
 export async function castIn(page: Page, water: string, zoom = 1, away = 40): Promise<[number, number]> {
   for (let i = 0; i < 4; i++) {
     // (dispatched: a tree's tap area on the bank comes in as its lazy art loads, between a read and a real tap)
     const t = await tapWater(page, water, zoom, away, { timeout: 1500, dispatch: true }).catch(() => null);
-    if (t && (await expect.poll(() => page.evaluate(() => (window as unknown as { __fish: { line(): unknown } }).__fish.line()), { timeout: 1500 }).not.toBeNull().then(() => true, () => false)))
-      return [t.x, t.y];
+    // (the cast's own outcome: the taps' handlers ran in the read's task, so my line is out now or never was; no wait, as
+    // a poll whose one look took longer than its time failed a cast that had happened)
+    if (t && (await page.evaluate(() => !!(window as unknown as { __fish: { line(): unknown } }).__fish.line()))) return [t.x, t.y];
   }
   throw new Error(`no cast in the ${water}: ${await page.evaluate(() => (window as unknown as { __fish: { why(): string } }).__fish.why())}`);
 }

@@ -409,7 +409,14 @@ interface WalkOpts {
 /** Each actor's moves so far (a walk, a put, a cancel: a snowball's push knows it was cut short when this changes). */
 const gens: Partial<Record<ActorId, number>> = {};
 export const walkGen = (id: ActorId): number => gens[id] ?? 0;
-const bump = (id: ActorId) => void (gens[id] = (gens[id] ?? 0) + 1);
+/** Each actor's walk under way or last ended (where it set off, its waypoints), none after a put or a cancel: the e2e's
+ *  `__world.way` (the way itself, which feet sampled a round trip apart can cut a corner of). */
+const ways: Partial<Record<ActorId, { from: Pt; pts: readonly Pt[] }>> = {};
+export const wayOf = (id: ActorId) => ways[id] ?? null;
+const bump = (id: ActorId) => {
+  gens[id] = (gens[id] ?? 0) + 1;
+  delete ways[id];
+};
 
 /** A segment started (the scene keeps its one rAF running while anyone is on the way). */
 let moved: ((id: ActorId) => void) | null = null;
@@ -443,6 +450,7 @@ export function walkTo(id: ActorId, pts: readonly Pt[], o: WalkOpts = {}): numbe
     return 0;
   }
   const total = o.ms ?? (len / (o.speed ?? 90)) * 1000;
+  ways[id] = { from, pts };
   if (id === 'mine') ownMove?.({ id, from, pts, ms: total, face: o.face, ...(o.b ? { b: o.b } : {}) });
   if (o.remote) remoteWalk[id] = { from, pts, ms: total, t0: clock(), face: o.face };
   else delete remoteWalk[id];

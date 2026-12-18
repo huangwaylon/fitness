@@ -7,7 +7,7 @@ import { camTo, islandUp, quiet, tapWorld } from './island.ts';
 
 const DATE = PINNED_DATE;
 type E = { tileScreen(c: number, r: number): [number, number]; layout(): { objects: Map<string, { k: string; x: number; z: number }> } };
-type Wd = { put(x: number, z: number): void; mine(): [number, number] };
+type Wd = { put(x: number, z: number): void; mine(): [number, number]; way(): { from: [number, number]; pts: [number, number][] } | null };
 
 /** Press on a tile of the plan, drag through `via` (tiles), lift on the last. */
 async function dragTiles(page: Page, tiles: [number, number][]) {
@@ -93,13 +93,23 @@ test('my villager’s walk across a fence run goes round its end, never through 
   expect(to, 'bare ground east of the fence').not.toBeNull();
   await phone.evaluate(([x, z]) => (window as unknown as { __world: Wd }).__world.put(x, z), from);
   await tapWorld(phone, ...to!, { mouse: true });
-  const seen: [number, number][] = [];
   await expect.poll(async () => {
     const p = await phone.evaluate(() => (window as unknown as { __world: Wd }).__world.mine());
-    seen.push(p);
     return Math.hypot(p[0] - to![0], p[1] - to![1]);
-  }, { timeout: 20_000, intervals: [100] }).toBeLessThan(20);
-  for (const [x, z] of seen) expect(x > BOX.x0 + 2 && x < BOX.x1 - 2 && z > BOX.z0 + 2 && z < BOX.z1 - 2, `at ${x}, ${z}: on the fence`).toBe(false);
-  // round an end: out past row 11's or row 15's edge
-  expect(Math.max(...seen.map(([, z]) => Math.abs(z - 315)))).toBeGreaterThan(60);
+  }, { timeout: 20_000 }).toBeLessThan(20);
+  // the way it took (the director's: where it set off, its corners), not its feet polled a round trip apart, which on a
+  // slow runner (0.3 s an evaluate: 90 u of the run) stepped past the corner round the end (the 12-17 macOS hunt)
+  const way = await phone.evaluate(() => (window as unknown as { __world: Wd }).__world.way());
+  expect(way, 'the tap-walk').not.toBeNull();
+  const legs = [way!.from, ...way!.pts];
+  expect(Math.hypot(legs[0][0] - from[0], legs[0][1] - from[1]), JSON.stringify(legs)).toBeLessThan(1);
+  expect(Math.hypot(legs.at(-1)![0] - to![0], legs.at(-1)![1] - to![1]), JSON.stringify(legs)).toBeLessThan(20);
+  // every unit of it off the fence's tiles
+  const trail = legs.slice(1).flatMap((b, i) => {
+    const a = legs[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
+    return Array.from({ length: n + 1 }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  });
+  expect(trail.filter(([x, z]) => x > BOX.x0 + 2 && x < BOX.x1 - 2 && z > BOX.z0 + 2 && z < BOX.z1 - 2), `on the fence: ${JSON.stringify(legs)}`).toEqual([]);
+  // round an end: a corner out past row 11's or row 15's edge
+  expect(Math.max(...legs.map(([, z]) => Math.abs(z - 315))), JSON.stringify(legs)).toBeGreaterThan(60);
 });

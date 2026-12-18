@@ -2,7 +2,7 @@
 // (a busy main thread, a stepped test clock) has the feet where the walk has them by then; it stamped the firing's
 // time before, so a phone that watched fell behind one that jumped to the schedule (e2e/ambient-sync, 12-17).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { livePos, place, walkTo } from './director.svelte.ts';
+import { cancel, livePos, place, walkTo, wayOf } from './director.svelte.ts';
 
 let clock = 0;
 beforeEach(() => {
@@ -38,5 +38,22 @@ describe('walkTo: the segments on the walk’s clock', () => {
     expect(livePos('visitor')).toEqual([100, 0]);
     clock = 1250;
     expect(livePos('visitor')).toEqual([100, 25]);
+  });
+});
+
+describe('wayOf: the walk as set off (the e2e’s __world.way)', () => {
+  it('a walk’s start and waypoints, kept after it ends; none after a put or a cancel', () => {
+    expect(wayOf('visitor')).toBeNull();
+    walkTo('visitor', [[100, 0], [100, 100]], { ms: 2000, from: [0, 0] });
+    expect(wayOf('visitor')).toEqual({ from: [0, 0], pts: [[100, 0], [100, 100]] });
+    clock = 2000;
+    vi.advanceTimersByTime(2000);
+    expect(wayOf('visitor')).toEqual({ from: [0, 0], pts: [[100, 0], [100, 100]] });
+    place('visitor', 5, 5);
+    expect(wayOf('visitor')).toBeNull();
+    walkTo('visitor', [[50, 5]], { ms: 500 });
+    expect(wayOf('visitor')).toEqual({ from: [5, 5], pts: [[50, 5]] });
+    cancel('visitor');
+    expect(wayOf('visitor')).toBeNull();
   });
 });

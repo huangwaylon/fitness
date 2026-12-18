@@ -3,7 +3,7 @@
 // POC's address) opens it.
 import { PINNED_DATE, expect, test, type Page } from './fixtures.ts';
 import { openRewards } from './hud.ts';
-import { fxSince, islandUp, islandURL, lawnTap, loaded3d, pageNow, quiet, tapOn, type W3 as W3Probe } from './island.ts';
+import { fxSince, islandUp, islandURL, lawnTap, loaded3d, pageNow, quiet, tapAt, tapOn, type W3 as W3Probe } from './island.ts';
 import { BACK_TREES, tieredOps } from '../src/lib/components/world3d/tiered.cases.ts';
 
 type W3 = {
@@ -513,42 +513,44 @@ test('one source for screen ↔ world: at the default, zoomed in panned sideways
       return out;
     });
     await expect.poll(off, { message: name }).toEqual([]);
-    // a tap on open lawn ahead: my villager sets off to the very ground the camera has under the finger
-    const targets = await page.evaluate(() => {
-      const w = (window as unknown as { __world3d: W3x }).__world3d;
-      // open lawn in view (off the middle's path, a tap on which is no walk, and off the beach and the sea: a cast)
-      const z0 = w.view().camZ, out: { cx: number; cy: number; g: { x: number; z: number } }[] = [];
-      // (behind the pivot too: zoomed in at the far end, the land's last rows are just ahead of it)
-      for (const dz of [60, 110, 160, 30, 210, -40, -90]) for (const x of [150, 240, 120, 270, 90, 300]) {
-        const [cx, cy] = w.client(x, z0 + dz);
-        if (cx < 30 || cx > innerWidth - 30 || cy < 160 || cy > innerHeight - 120) continue;
-        const g = w.ground(cx, cy);
-        // (nothing's tap area there either: the board, the scenery have no node since R4 step 7)
-        if (g && document.elementFromPoint(cx, cy)?.matches('.stage') && !(w as unknown as { pick(x: number, y: number): unknown }).pick(cx, cy)) out.push({ cx, cy, g });
-      }
-      return out;
-    });
     // (the island at rest: no moment of the opening's under way, which would take my villager its own way)
     await expect.poll(() => page.evaluate(() => (window as unknown as { __world: { idle(): boolean } }).__world.idle()), { timeout: 20_000 }).toBe(true);
-    // (the first that walks: a flower, a find or a weed there takes the tap instead)
-    let target: (typeof targets)[number] | null = null;
-    for (const t of targets.slice(0, 8)) {
+    // a tap on open lawn ahead: my villager sets off to the very ground the camera has under the finger. The first that
+    // walks (a flower, a find or a weed there takes the tap instead), each picked in the tap's own held frame (tapAt): open
+    // ground a tap walks to (`__world.free`: never a building's footprint or by its door, nor water) with nothing's tap
+    // area over it then. (Points read once beforehand: at the far stop the first, (150, 1501), lies 2 u off the
+    // campsite's footprint, and a tap there knocks at the tent: no ring, my villager off to its door. Here the next tap
+    // came within a second and turned it; on the 12-17 macOS hunt's VM 5.5 s later, after it had gone in, the island
+    // gone for the next read.)
+    const tried: { x: number; z: number }[] = [];
+    let g: { x: number; z: number } | null = null;
+    for (let i = 0; i < 8 && !g; i++) {
       const fx0 = await w3(page, (w) => (w as unknown as { stats(): { fxShown: number } }).stats().fxShown), t0 = await pageNow(page);
-      await page.mouse.click(t.cx, t.cy);
+      const t = await tapAt(page, (w, tried) => {
+        const W3 = w.__world3d, z0 = W3.view().camZ;
+        // (off the middle's path, a tap on which is no walk; behind the pivot too: zoomed in at the far end, the land's
+        // last rows are just ahead of it)
+        for (const dz of [60, 110, 160, 30, 210, -40, -90]) for (const x of [150, 240, 120, 270, 90, 300]) {
+          const [cx, cy] = W3.client(x, z0 + dz);
+          if (cx < 30 || cx > innerWidth - 30 || cy < 160 || cy > innerHeight - 120) continue;
+          const g = W3.ground(cx, cy);
+          if (g && w.__world.free(g.x, g.z, 0) && document.elementFromPoint(cx, cy)?.matches('.stage') && !W3.pick(cx, cy) && !tried.some((p: { x: number; z: number }) => Math.hypot(p.x - g.x, p.z - g.z) < 5)) return [cx, cy] as const;
+        }
+        return null;
+      }, tried, { mouse: true, message: `${name}: open lawn in view (tried ${JSON.stringify(tried)})` });
+      tried.push(t.ground!);
       if (await expect.poll(() => fxSince(page, 'ring', t0, null), { timeout: 1500 }).toBeGreaterThan(0).then(() => true, () => false)) {
         // (its 3D ring: polled, its model's part comes in a moment after the tap; counted as it comes, the ambient ones
         // coming and going meanwhile)
         await expect.poll(() => w3(page, (w) => (w as unknown as { stats(): { fxShown: number } }).stats().fxShown), { timeout: 3000 }).toBeGreaterThan(fx0);
-        target = t;
-        break;
+        g = t.ground;
       }
     }
-    if (!target) throw new Error(`${name}: no lawn tap walked: ${JSON.stringify(targets)} ${JSON.stringify(await page.evaluate(() => [(window as unknown as { __world: Wd }).__world.mine(), document.querySelector(".scene")?.getAttribute("data-covered"), document.querySelector("[role=dialog]")?.getAttribute("aria-label")]))}`);
+    if (!g) throw new Error(`${name}: no lawn tap walked: ${JSON.stringify(tried)} ${JSON.stringify(await page.evaluate(() => [(window as unknown as { __world: Wd }).__world.mine(), document.querySelector(".scene")?.getAttribute("data-covered"), document.querySelector("[role=dialog]")?.getAttribute("aria-label")]))}`);
     // and my villager heads for the ground under the finger (the nav may snap it a little)
-    const g = target.g;
     await expect.poll(async () => {
       const [x, z] = await page.evaluate(() => (window as unknown as { __world: Wd }).__world.mine());
-      return Math.hypot(x - g.x, z - g.z);
+      return Math.hypot(x - g!.x, z - g!.z);
     }, { timeout: 8000, message: `${name}: walked to the tap` }).toBeLessThan(30);
   }
 });

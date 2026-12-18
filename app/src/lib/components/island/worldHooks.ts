@@ -18,7 +18,7 @@ import { canonical, hash } from '#lib/sync/world-day.ts';
 import { jst } from '#lib/time/clock.ts';
 import { world as shared } from '#lib/store/world.svelte.ts';
 import { layout as islandLayout } from '#lib/store/layout.svelte.ts';
-import { actors, eventsQuiet, livePos, place } from '../motion/director.svelte.ts';
+import { actors, eventsQuiet, livePos, place, wayOf } from '../motion/director.svelte.ts';
 import type { World } from './camera.svelte.ts';
 import { site } from './site.svelte.ts';
 import { kkSpot } from './kkSlider.ts';
@@ -72,6 +72,9 @@ export function worldHooks(c: HookCtx): { hooks: Record<string, unknown>; drop()
     feet: (id: Parameters<typeof livePos>[0]) => livePos(id),
     /** My villager's feet now (e2e: tap-to-walk). */
     mine: () => livePos('mine'),
+    /** My villager's (or another actor's) walk under way or last ended: where it set off and its waypoints, null after a
+     *  put (e2e: the way a tap-walk took, not feet sampled along it). */
+    way: (id: Parameters<typeof wayOf>[0] = 'mine') => wayOf(id),
     /** The partner's villager's feet now (e2e: the shared world). */
     partner: () => livePos('partner'),
     /** The seat a villager is on (its spot's name: world.ts SEATS), or null (e2e: sitting). */
