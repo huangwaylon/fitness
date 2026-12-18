@@ -218,7 +218,7 @@ too). The `KALORI_TAG` release must be published.
 | Status | Do |
 |---|---|
 | `drift`, `nonut` | fix fixtures (`food-data/scripts/tests/fixtures/`) and parsers, bump `PARSER_VERSION` (`RECORDS_FROM` if records change); the catch-up runs it |
-| `limits`, `incomplete` | none: the retry round, else the catch-up (recurring: lower `total_rate`) |
+| `limits`, `incomplete` | none: the retry round, else the catch-up (the site blocks an IP after ~1,000 requests a day, whatever the rate: a lower `total_rate` doesn't help) |
 | `diff_gate` (> 15 % changed or 5 % gone) | none: held 48 h, then the catch-up publishes it with `allow_big_diff`, merged as past a band (red Food data checks revert the deploy); sooner: dispatch with `allow_big_diff` |
 | `tests`, `main_moved` | held (1): the catch-up redoes it (`main_moved` passes then); a red test stays red till fixed |
 | `crash`, `publish`, `update`, `reverted` | the job's log, fix, dispatch or (3) |
